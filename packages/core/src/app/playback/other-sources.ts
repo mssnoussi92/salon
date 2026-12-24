@@ -23,6 +23,14 @@
 //   that follow. Anything else (a zap press, Back, a newer play, a stop: the controller's `intents`
 //   count at once, then its states) cancels the run while it looks or tries: its find is aborted,
 //   and nothing is played after it.
+//
+// One card per film and per series (CORE-20; core/app/sources/cards/DESIGN.md §7): with the cards met
+// in this session (`cards`), a film's list has its card's copies at once, and a copy of the card that
+// a person chooses is what they chose: it plays without an origin, so its record is its own. What the
+// policy tries by itself in another account keeps the origin. A film's copy that doesn't start, or
+// stops, is followed by the next one of its own account first (OD-26): at once, with no lookup, and
+// recorded as the one it follows. So is an episode, by the same one in the account's next series, once
+// the two lists are read. Without a card all is as above.
 import {
   AppFailure,
   appError,
@@ -48,7 +56,12 @@ import {
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
 import type { LIBRARY_STORES } from '../library/library-db.ts';
+import { copiesInOrder, nextCopies, unstatedCopies } from '../sources/cards/best.ts';
+import { cardKeyOf, createCardCopies } from '../sources/cards/card-copies.ts';
+import type { CardMemory, CopyChoice, EpisodeRef, TitleCard } from '../sources/cards/types.ts';
+import type { EpisodeCopy } from '../sources/episode-item.ts';
 import type {
+  AccountItem,
   AccountSearch,
   FindOpts,
   FindOrigin,
@@ -115,6 +128,17 @@ export const ACCOUNT_WIDE_FAILURES: readonly ErrorCode[] = [
   'PROVIDER_UNREACHABLE',
 ];
 
+/**
+ * The failures of one stream, which the next copy of the same account may cure (CORE-20, DESIGN.md §7;
+ * OD-26). Not ACCOUNT_BUSY nor the account-wide ones: the same account would refuse that one too.
+ */
+export const NEXT_COPY_TRIGGERS: readonly ErrorCode[] = [
+  'STREAM_FAILED',
+  'TITLE_REMOVED',
+  'FORMAT_UNSUPPORTED',
+  'PROVIDER_DOWN',
+];
+
 /** ADR-0020 §3.3, §3.4. */
 export interface OtherSourcesLimits {
   /** Copies tried per failure, in all. */
@@ -146,7 +170,8 @@ export const OTHER_SOURCES_LIMITS: OtherSourcesLimits = {
  * starts and kept in every state but `idle`: each try is a `PlaybackController.play`, so by the end
  * the controller's `failed` state holds the last copy's (account C's ACCOUNT_BUSY, say). While a
  * run lasts the failure panel words this one, with its external kinds, and Try again plays its
- * origin (`ctx.origin`, else `ctx`).
+ * origin (`ctx.origin`, else `ctx`). One other failure takes its place: that of the same account's next
+ * copy, which followed by itself (CORE-20).
  */
 export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 's'>;
 
@@ -157,9 +182,11 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
  * - `looking`: "Looking in your other accounts…";
  * - `trying` (`auto`, and an offer or a list row chosen during a run): "Trying ‹nickname›…", the
- *   try's number of at most `maxTries`;
- * - `offers` (`ask`): the Play-from buttons, best level first, at most `maxOffers`; a chosen offer
- *   that fails comes back without it;
+ *   try's number of at most `maxTries`; `version`: a copy of the account that failed ("Another
+ *   version takes over", CORE-20);
+ * - `offers` (`ask`): the Play-from buttons, the failed copy's own account first ("Play another
+ *   version", CORE-20), then best level first, at most `maxOffers`; a chosen offer that fails comes
+ *   back without it. `looking`: the other accounts are still looked in;
  * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
  *   "Also tried: ‹nickname›, ‹nickname›", under the run's failure.
  */
@@ -171,11 +198,13 @@ export type OtherSourcesState =
       readonly failure: FailedPlay;
       readonly accountId: AccountId;
       readonly attempt: number;
+      readonly version?: true;
     }
   | {
       readonly s: 'offers';
       readonly failure: FailedPlay;
       readonly offers: readonly SourceCandidate[];
+      readonly looking?: true;
     }
   | { readonly s: 'none'; readonly failure: FailedPlay; readonly tried: readonly AccountId[] };
 
@@ -199,12 +228,32 @@ export function lineOf(
     case 'trying':
       return { line: 'trying', accounts: [state.accountId] };
     case 'offers':
-      return { line: 'offers', accounts: state.offers.map((offer) => offer.accountId) };
+      return {
+        line: state.looking === true ? 'looking' : 'offers',
+        accounts: state.offers.map((offer) => offer.accountId),
+      };
     case 'none':
       return state.tried.length === 0
         ? { line: 'not-found', accounts: [] }
         : { line: 'also-tried', accounts: state.tried };
   }
+}
+
+/**
+ * The list of a film once a person chose another copy of it (CORE-20): `copy` stands in its place, and
+ * each of the others names its account, the list's own when it named none (without an origin,
+ * `contextAt` would take the copy's).
+ */
+export function listWith(
+  list: NonNullable<PlayContext['zapList']>,
+  { accountId, item, itemKey, langHint }: SourceCandidate | PlayContext,
+  own: AccountId,
+): NonNullable<PlayContext['zapList']> {
+  const copy = { accountId, item, itemKey, ...(langHint === undefined ? {} : { langHint }) };
+  const entries = list.entries.map((entry, at) =>
+    at === list.index ? copy : { ...entry, accountId: entry.accountId ?? own },
+  );
+  return { ...list, entries };
 }
 
 /**
@@ -218,7 +267,10 @@ export type SourceWord =
 /** One other account in the manual list (ADR-0020 §3.7), in saved order. */
 export interface SourceAccountRow {
   readonly accountId: AccountId;
-  /** Its copies, best level first, then the provider's order (`level` labels the others). */
+  /**
+   * Its copies (`level` labels the ones that aren't sure): the card's in the order a card opens them,
+   * the others best level first, then in the provider's order.
+   */
   readonly copies: readonly SourceCandidate[];
   /** The account's one word when it lists no copy; null when it does. */
   readonly word: SourceWord | null;
@@ -241,7 +293,10 @@ export interface OtherSourcesList {
    * (one of the rows' `copies`), marked "Playing"; null once playback failed.
    */
   readonly playing: { readonly accountId: AccountId; readonly itemKey: ItemKey } | null;
-  /** Every other saved account in saved order, as the find goes. */
+  /**
+   * Every other saved account in saved order, as the find goes; before them the origin's own account,
+   * when its card has other copies there (CORE-20).
+   */
   readonly rows: ReadableStore<readonly SourceAccountRow[]>;
   /** The final rows. Never rejects: an account's failure is its `no-answer` row. */
   readonly done: Promise<readonly SourceAccountRow[]>;
@@ -253,8 +308,11 @@ export interface OtherSources {
   /** Applies at once, then stores it; a failed write puts the old value back and rejects. */
   setMode(mode: OtherSourcesMode): Promise<void>;
   readonly state: ReadableStore<OtherSourcesState>;
-  /** The account a switch went to, for `noticeMs`: "Now playing from ‹nickname›". */
-  readonly notice: ReadableStore<AccountId | null>;
+  /**
+   * The account a switch went to, for `noticeMs`: "Now playing from ‹nickname›"; `version` when it is
+   * another copy of the same account: "Now playing another version" (CORE-20).
+   */
+  readonly notice: ReadableStore<AccountId | 'version' | null>;
   /** Accounts that answered ACCOUNT_BUSY within `busySkipMs`: "In use elsewhere" in the list. */
   readonly busy: ReadableStore<readonly AccountId[]>;
   /**
@@ -271,8 +329,14 @@ export interface OtherSources {
    */
   readonly refuse: RefuseStart;
   /**
-   * Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position.
-   * Ends its account's out mark first: the person asked for it. The origin itself is `retryOrigin`.
+   * The controller's `movesOn` hook (CORE-20): should `ctx` fail now, its account's next copy plays, or
+   * is offered. So a start that hangs isn't tried again: one waits 15 s for it, not 33.
+   */
+  readonly movesOn: (ctx: PlayContext) => boolean;
+  /**
+   * Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position. A
+   * copy of the origin's card plays without an `origin`, as what the person chose (CORE-20). Ends its
+   * account's out mark first: the person asked for it. The origin itself is `retryOrigin`.
    */
   choose(candidate: SourceCandidate): Promise<void>;
   /**
@@ -280,6 +344,11 @@ export interface OtherSources {
    * account's out mark first. If it fails again, a new run starts, as for any failure.
    */
   retryOrigin(): Promise<void>;
+  /**
+   * The person left the player: a film's or an episode's copy that failed may start by itself again.
+   * Until then, `auto` leaves it out, whichever account it is in; the person may still choose it.
+   */
+  leave(): void;
   /** Stops listening and cancels a run (the root's stop, tests). */
   dispose(): void;
 }
@@ -320,6 +389,19 @@ export interface OtherSourcesDeps {
    * is found in no other account.
    */
   readonly episodePlace?: (origin: PlayOrigin, signal: AbortSignal) => Promise<EpisodePlace | null>;
+  /**
+   * The cards met in this session, and what decides the order of a card's copies (CORE-20). Absent, or
+   * no card of what plays (one account chosen, a channel): every copy is another account's, as before.
+   */
+  readonly cards?: Pick<CardMemory, 'of'> & {
+    readonly choice: (card: TitleCard) => CopyChoice;
+    /** The same episode in another series of its card, read then (`CardEpisodes.same`). */
+    readonly same: (
+      episode: EpisodeRef,
+      series: AccountItem,
+      signal: AbortSignal,
+    ) => Promise<EpisodeCopy | null>;
+  };
   /** `salon-library`, for the setting record. */
   readonly db: Db;
   readonly clock: Clock;
@@ -347,8 +429,19 @@ interface Pending {
 
 /** One failure being handled. */
 interface Run {
-  readonly failure: FailedPlay;
-  readonly origin: PlayOrigin;
+  /**
+   * The next copy of its account that followed and failed too takes its place, and the origin's, when
+   * what failed had never shown a picture (`played`; C20).
+   */
+  failure: FailedPlay;
+  origin: PlayOrigin;
+  /**
+   * What failed is the copy that showed the last picture, here or in an earlier session: the title keeps
+   * to it (OD-26).
+   */
+  readonly played: boolean;
+  /** What failed had no `origin`, whatever it stands for: its account's next copy has none either. */
+  readonly chosen: boolean;
   /** Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). */
   readonly ac: AbortController;
   /**
@@ -358,8 +451,10 @@ interface Run {
   readonly startAt: number | undefined;
   /** Accounts tried, in order, once each: "Also tried". */
   readonly tried: AccountId[];
-  /** `ask`: every candidate found, best level first; a chosen one that fails leaves (B7). */
+  /** `ask`: the account's own, then those found, best level first; one that fails leaves (B7). */
   candidates: readonly SourceCandidate[];
+  /** `ask`: the other accounts are being looked in. */
+  finding: boolean;
   /** Tries made: the `trying` state's number. */
   attempts: number;
 }
@@ -424,15 +519,28 @@ function byLevel(candidates: readonly SourceCandidate[]): readonly SourceCandida
     .map(({ candidate }) => candidate);
 }
 
-const sameCandidate = (a: SourceCandidate, b: SourceCandidate): boolean =>
+type CopyKey = Pick<SourceCandidate, 'accountId' | 'itemKey'>;
+const sameCopy = (a: CopyKey, b: CopyKey): boolean =>
   a.accountId === b.accountId && a.itemKey === b.itemKey;
+/** Two subscriptions on one server share their keys, so a copy's name says its account too. */
+const copyId = ({ accountId, itemKey }: CopyKey): string => `${accountId} ${itemKey}`;
+
+const candidateAt =
+  (level: MatchLevel) =>
+  ({ accountId, item, itemKey, langHint }: AccountItem): SourceCandidate => ({
+    accountId,
+    item,
+    itemKey,
+    langHint,
+    level,
+  });
 
 /** An account's row in the sheet, from the finder's answer. */
 function rowOf(search: AccountSearch, busy: readonly AccountId[]): SourceAccountRow {
   const base = { accountId: search.accountId, busy: busy.includes(search.accountId) };
   switch (search.state) {
     case 'found':
-      return { ...base, copies: byLevel(search.candidates), word: null };
+      return { ...base, copies: search.candidates, word: null };
     case 'waiting':
     case 'looking':
       return { ...base, copies: [], word: 'looking' };
@@ -457,7 +565,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   const mode = writable<OtherSourcesMode>(DEFAULT_OTHER_SOURCES_MODE);
   const state = writable<OtherSourcesState>({ s: 'idle' });
-  const notice = writable<AccountId | null>(null);
+  const notice = writable<AccountId | 'version' | null>(null);
   const busy = writable<readonly AccountId[]>([]);
   const busyTimers = new Map<AccountId, Unsubscribe>();
   const out = new Map<AccountId, OutMark>();
@@ -477,6 +585,19 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * play ends.
    */
   let lastAt: { readonly ctx: PlayContext; readonly sec: number } | null = null;
+  /**
+   * A copy of the card that a person chose (`ctx`), until its first frame. It counts once it plays:
+   * should it show no picture, `as` says which source it was chosen from, as for any other copy.
+   */
+  let unproven: { readonly ctx: PlayContext; readonly as: PlayContext } | null = null;
+  /** The last play that showed a picture. Not `lastAt`: a start that never shows one may say a place. */
+  let shown: PlayContext | null = null;
+  /**
+   * The films' and episodes' copies that failed since the person came to the player, played or not.
+   * None starts by itself again, so two that both stop can't follow each other without end. A channel
+   * isn't here: an evening of zapping never leaves the player, and a channel's source comes back.
+   */
+  const failedHere = new Set<string>();
 
   const set = (next: OtherSourcesState): void => {
     state.set(next);
@@ -529,10 +650,16 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     out.delete(id);
   }
 
-  /** Every failed state seen: the busy mark (any mode, for the list) and the out mark (`auto`). */
+  const hasFailed = (copy: CopyKey): boolean => failedHere.has(copyId(copy));
+
+  /**
+   * Every failed state seen: the copy, unless the device had no network (that says nothing of it), the
+   * busy mark (any mode, for the list) and the out mark (`auto`).
+   */
   function noteFailure(st: Failed): void {
     if (!several()) return;
     const { code } = st.error;
+    if (st.ctx.item.kind !== 'live' && code !== 'DEVICE_OFFLINE') failedHere.add(copyId(st.ctx));
     if (code === 'ACCOUNT_BUSY') markBusy(st.ctx.accountId);
     if (mode.get() === 'auto' && ACCOUNT_WIDE_FAILURES.includes(code)) {
       markOut(st.ctx.accountId, code);
@@ -548,10 +675,18 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     notice.set(null);
   }
 
-  function showNotice(ctx: PlayContext): void {
+  /**
+   * A copy that takes the place of one of its own account, by the card: another version of the film
+   * (CORE-20). Without a card a copy is its account's, as before.
+   */
+  const isVersion = (copy: PlayOrigin, before: AccountId): boolean =>
+    copy.accountId === before && cardOf(copy) !== undefined;
+
+  /** `ctx` plays in the place of a copy of account `before`. */
+  function showNotice(ctx: PlayContext, before: AccountId): void {
     clearNotice();
     noticeCtx = ctx;
-    notice.set(ctx.accountId);
+    notice.set(isVersion(ctx, before) ? 'version' : ctx.accountId);
     noticeTimer = clock.after(limits.noticeMs, () => {
       noticeTimer = null;
       noticeCtx = null;
@@ -618,6 +753,127 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       ...(startAt === undefined ? {} : { startAtSec: startAt }),
     };
   }
+
+  /** The card of what the person chose, an episode's series'; undefined without one. */
+  function cardOf(origin: PlayOrigin): TitleCard | undefined {
+    const key = cardKeyOf(origin);
+    return key === null || origin.item.kind === 'live' ? undefined : deps.cards?.of(key);
+  }
+
+  /**
+   * The household has begun its card with this copy, an episode's series: it has a record, whenever
+   * that was. By its key alone, because two accounts on one server share the record.
+   */
+  function isBegun(ctx: PlayContext): boolean {
+    const card = cardOf(ctx);
+    const begun = card === undefined ? undefined : deps.cards?.choice(card).begun;
+    return begun !== undefined && begun.itemKey === cardKeyOf(ctx);
+  }
+
+  /** A copy with no origin: its record is its own, and the list it came from goes on (`listWith`). */
+  function ownContext(
+    base: PlayContext,
+    candidate: SourceCandidate,
+    origin: PlayOrigin,
+    startAt: number | undefined,
+  ): PlayContext {
+    const list = base.zapList;
+    return {
+      ...originContext(base, candidate, startAt),
+      ...(list === undefined ? {} : { zapList: listWith(list, candidate, origin.accountId) }),
+    };
+  }
+
+  /**
+   * The context of a copy that a person chose. One of the card is what they chose (ADR-0020 §12.3): it
+   * has no origin.
+   */
+  const chosenContext: typeof copyContext = (base, candidate, origin, startAt) => {
+    const as = copyContext(base, candidate, origin, startAt);
+    const key = cardKeyOf(candidate);
+    if (cardOf(origin)?.sources.some(({ itemKey }) => itemKey === key) !== true) return as;
+    const ctx = ownContext(base, candidate, origin, startAt);
+    unproven = { ctx, as };
+    return ctx;
+  };
+
+  /**
+   * The context of the copy that follows one of its own account by itself (DESIGN.md §7's table): as
+   * the one it follows, so with no origin when that one had none. After a copy that a person chose and
+   * that showed no picture, it counts once it plays too: until then it stands for the same source.
+   */
+  const nextContext: typeof copyContext = (base, candidate, origin, startAt) => {
+    const as = copyContext(base, candidate, origin, startAt);
+    if (run?.chosen !== true) return as;
+    const ctx = ownContext(base, candidate, origin, startAt);
+    if (base.origin !== undefined) unproven = { ctx, as };
+    return ctx;
+  };
+
+  /**
+   * The copies of its own account that may follow a film's (DESIGN.md §7; OD-26), known without a
+   * lookup; an episode's, the series that may have it ({@link inSeries}). `asked`: also those where one
+   * of the two doesn't say its language, and those that failed before, which only a person may choose.
+   * None without a card.
+   */
+  function nextOf(ctx: PlayContext, asked: boolean): readonly SourceCandidate[] {
+    const { cards } = deps;
+    const [card, key] = [cardOf(ctx), cardKeyOf(ctx)];
+    const failed = card?.sources.find(
+      ({ accountId, itemKey }) => accountId === ctx.accountId && itemKey === key,
+    );
+    if (cards === undefined || card === undefined || failed === undefined) return [];
+    const choice = cards.choice(card);
+    const next = nextCopies(card, failed, choice).map(candidateAt('exact'));
+    if (!asked) return next.filter((copy) => !hasFailed(copy));
+    return [...next, ...unstatedCopies(card, failed, choice).map(candidateAt('likely'))];
+  }
+
+  /** Those that follow this run's failure: none after one that the same account would repeat. */
+  const nextIn = ({ failure }: Run, asked: boolean): readonly SourceCandidate[] =>
+    NEXT_COPY_TRIGGERS.includes(failure.error.code) ? nextOf(failure.ctx, asked) : [];
+
+  const isEpisode = ({ failure }: Run): boolean => failure.ctx.item.kind === 'episode';
+
+  /**
+   * The episode that failed, in each of those `series`, or in the first one that has it and where it
+   * hasn't failed too.
+   */
+  async function inSeries(
+    { failure, ac }: Run,
+    series: readonly SourceCandidate[],
+    all: boolean,
+  ): Promise<readonly SourceCandidate[]> {
+    const { accountId, itemKey, seriesId = '' } = failure.ctx;
+    const sources = cardOf(failure.ctx)?.sources ?? [];
+    const found: SourceCandidate[] = [];
+    for (const next of series) {
+      const copy = sources.find((one) => sameCopy(one, next));
+      if (copy === undefined || deps.cards === undefined) continue;
+      const same = await deps.cards.same({ accountId, itemKey, seriesId }, copy, ac.signal);
+      if (same === null || (!all && hasFailed(same))) continue;
+      found.push({ ...candidateAt(next.level)(same), seriesId: same.seriesId });
+      if (!all) break;
+    }
+    return found;
+  }
+
+  /** One account's copies as the card orders them (its 4K one first); then the others, as found. */
+  function inCardOrder(
+    { origin }: Run,
+    copies: readonly SourceCandidate[],
+  ): readonly SourceCandidate[] {
+    const card = origin.item.kind === 'movie' ? cardOf(origin) : undefined;
+    if (card === undefined || deps.cards === undefined) return copies;
+    const order = copiesInOrder(card, deps.cards.choice(card)).map(({ itemKey }) => itemKey);
+    const place = ({ itemKey }: SourceCandidate): number =>
+      order.includes(itemKey) ? order.indexOf(itemKey) : order.length;
+    return [...copies].sort((a, b) => place(a) - place(b));
+  }
+
+  /** What a state's context stands for: a copy chosen that hasn't played yet is still a try. */
+  const standing = (ctx: PlayContext): PlayContext =>
+    unproven !== null && unproven.ctx === ctx ? unproven.as : ctx;
 
   /** The policy's own `play()`: the intent it bumps is its own. */
   function playOwn(ctx: PlayContext): void {
@@ -706,29 +962,48 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   const baseExclude = (r: Run): AccountId[] =>
     r.failure.ctx.accountId === r.origin.accountId ? [] : [r.failure.ctx.accountId];
 
-  /** `ask` (ADR-0020 §3.4): every other account looked in, then up to `maxOffers` offers. */
-  async function offer(r: Run): Promise<void> {
-    let candidates: readonly SourceCandidate[];
+  /** `ask`: what every other account has. */
+  async function lookEverywhere(r: Run): Promise<readonly SourceCandidate[]> {
     const sources = rowSources(r.failure.ctx, r.origin);
-    if (sources !== null) {
-      await Promise.resolve();
-      candidates = sources;
-    } else {
-      const found = await startFind(r.origin, {
-        mode: 'all',
-        signal: r.ac.signal,
-        exclude: baseExclude(r),
-      }).done;
-      candidates = found.flatMap((row) => (row.state === 'found' ? row.candidates : []));
-    }
-    if (run !== r) return;
-    r.candidates = byLevel(candidates.filter((c) => takingPart(c.accountId)));
-    showOffers(r);
+    if (sources !== null) return sources;
+    const { signal } = r.ac;
+    const find = startFind(r.origin, { mode: 'all', signal, exclude: baseExclude(r) });
+    return (await find.done).flatMap((row) =>
+      row.state === 'found' ? inCardOrder(r, row.candidates) : [],
+    );
   }
 
   /**
-   * `offers` with what is left, else `none` (B1, B2, B7): one "Play from ‹nickname›" per account,
-   * its best copy left, best level first, then saved order; at most `maxOffers`.
+   * `ask` (ADR-0020 §3.4): every other account looked in, then up to `maxOffers` offers. The account's
+   * own next copy is offered meanwhile, an episode's once its series' lists are read, and may be chosen
+   * before the others are found.
+   */
+  async function offer(r: Run): Promise<void> {
+    const next = nextIn(r, true);
+    const show = (own: readonly SourceCandidate[]): void => {
+      r.candidates = own;
+      if (own.length > 0) showOffers(r);
+    };
+    if (!isEpisode(r)) show(next);
+    const looking = lookEverywhere(r);
+    if (isEpisode(r) && next.length > 0) {
+      const own = await inSeries(r, next, true);
+      if (run !== r) return;
+      show(own);
+    }
+    const candidates = await looking;
+    if (run !== r) return;
+    r.finding = false;
+    const theirs = byLevel(candidates.filter((c) => takingPart(c.accountId)));
+    r.candidates = [...r.candidates, ...theirs];
+    // One of its own account's may be starting: its end shows them.
+    if (pending === null) showOffers(r);
+  }
+
+  /**
+   * `offers` with what is left, else `none` (B1, B2, B7), or `looking` while they are looked for: one
+   * "Play from ‹nickname›" per account, its best copy left, best level first, then saved order; at
+   * most `maxOffers`.
    */
   function showOffers(r: Run): void {
     const best = new Map<AccountId, SourceCandidate>();
@@ -737,11 +1012,16 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       if (!best.has(candidate.accountId)) best.set(candidate.accountId, candidate);
     }
     const offers = [...best.values()].slice(0, limits.maxOffers);
+    const { failure, finding } = r;
+    if (offers.length === 0 && finding) {
+      set({ s: 'looking', failure });
+      return;
+    }
     log.info('other sources: offers', { offers: offers.length });
     set(
       offers.length > 0
-        ? { s: 'offers', failure: r.failure, offers }
-        : { s: 'none', failure: r.failure, tried: [...r.tried] },
+        ? { s: 'offers', failure, offers, ...(finding ? { looking: true } : {}) }
+        : { s: 'none', failure, tried: [...r.tried] },
     );
   }
 
@@ -772,22 +1052,46 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     }).done;
     for (const row of rows) {
       if (row.state !== 'found' || skip.has(row.accountId)) continue;
-      const exact = row.candidates.filter(usable);
+      const exact = inCardOrder(r, row.candidates.filter(usable));
       if (exact.length > 0) return { accountId: row.accountId, exact };
     }
     return null;
   }
 
-  /** `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. */
+  /**
+   * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. First the next
+   * copy of the account that failed, whose second copy it is (OD-26). When it fails too, and the first
+   * one had never shown a picture either, it is the one that the others take the place of: the failure
+   * and the origin are its own. One that had played keeps its place. No copy that failed since the person
+   * came to the player: an account that has no other was tried, and the panel says so.
+   */
   async function switchOver(r: Run): Promise<void> {
+    const copies = nextIn(r, false);
+    const [next] = isEpisode(r) && copies.length > 0 ? await inSeries(r, copies, false) : copies;
+    if (run !== r) return;
+    if (next !== undefined) {
+      // After the controller's own turn: the failure is told, then the next play starts.
+      await Promise.resolve();
+      const outcome = run === r ? await tryCopy(r, next, nextContext) : null;
+      if (outcome === null) return;
+      if (!r.played) {
+        const { error, external } = outcome.state;
+        const ctx = standing(outcome.state.ctx);
+        r.failure = { ctx, error, external };
+        r.origin = originOf(ctx);
+      }
+      set({ s: 'looking', failure: r.failure });
+    }
     const done = new Set<AccountId>();
     while (r.attempts < limits.maxTries) {
       const next = await nextAccount(r, done);
       if (run !== r) return;
       if (next === null) break;
       const { accountId } = next;
+      const exact = next.exact.filter((copy) => !hasFailed(copy));
+      if (exact.length === 0 && !r.tried.includes(accountId)) r.tried.push(accountId);
       let tries = 0;
-      for (const candidate of next.exact) {
+      for (const candidate of exact) {
         if (tries >= limits.maxTriesPerAccount || r.attempts >= limits.maxTries) break;
         tries += 1;
         const outcome = await tryCopy(r, candidate);
@@ -803,26 +1107,35 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   }
 
   /**
-   * One try of a run: `trying`, then `play()`. Null when it played (the run ended with the notice)
+   * One try of a run: `trying`, then `play()`, with the context that `contextOf` gives: a copy's, one
+   * that a person chose, or the account's next. Null when it played (the run ended with the notice)
    * or the run was cancelled; else its failure.
    */
   async function tryCopy(
     r: Run,
     candidate: SourceCandidate,
+    contextOf = copyContext,
   ): Promise<Extract<Outcome, { readonly kind: 'failed' }> | null> {
     r.attempts += 1;
     const n = r.attempts;
-    if (!r.tried.includes(candidate.accountId)) r.tried.push(candidate.accountId);
-    set({ s: 'trying', failure: r.failure, accountId: candidate.accountId, attempt: n });
+    const { failure } = r;
+    const before = failure.ctx.accountId;
+    const { accountId } = candidate;
+    const version = isVersion(candidate, before);
+    // Another version isn't "Also tried: ‹nickname›": the failure on screen is that account's.
+    if (!version && !r.tried.includes(accountId)) r.tried.push(accountId);
+    set({ s: 'trying', failure, accountId, attempt: n, ...(version ? { version } : {}) });
     log.info('other sources: trying', { try: n });
-    const ctx = copyContext(r.failure.ctx, candidate, r.origin, r.startAt);
+    const ctx = contextOf(r.failure.ctx, candidate, r.origin, r.startAt);
     const outcome = await attempt(ctx);
     if (run !== r || outcome.kind === 'cancelled') return null;
     if (outcome.kind === 'played') {
       run = null;
+      // One of its own account's plays: the other accounts aren't looked in any more.
+      r.ac.abort();
       log.info('other sources: switched', { try: n });
       set({ s: 'idle' });
-      showNotice(ctx);
+      showNotice(ctx, before);
       return null;
     }
     log.info('other sources: try failed', { try: n, code: outcome.state.error.code });
@@ -835,14 +1148,18 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const how = mode.get();
     const { code } = st.error;
     if (how === 'off' || !several() || !FALLBACK_TRIGGERS.includes(code)) return;
-    const origin = originOf(st.ctx);
+    const ctx = standing(st.ctx);
+    const origin = originOf(ctx);
     const r: Run = {
-      failure: { ctx: st.ctx, error: st.error, external: st.external },
+      failure: { ctx, error: st.error, external: st.external },
       origin,
+      played: (shown !== null && sameCopy(shown, st.ctx)) || isBegun(st.ctx),
+      chosen: st.ctx.origin === undefined,
       ac: new AbortController(),
-      startAt: placeOf(st.ctx),
+      startAt: placeOf(ctx),
       tried: [],
       candidates: [],
+      finding: how === 'ask',
       attempts: 0,
     };
     run = r;
@@ -856,9 +1173,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * chosen offer that fails brings the others back without it, under the run's failure.
    */
   async function chooseInRun(r: Run, candidate: SourceCandidate): Promise<void> {
-    const outcome = await tryCopy(r, candidate);
+    const outcome = await tryCopy(r, candidate, chosenContext);
     if (outcome === null || run !== r) return;
-    r.candidates = r.candidates.filter((c) => !sameCandidate(c, candidate));
+    r.candidates = r.candidates.filter((c) => !sameCopy(c, candidate));
     showOffers(r);
   }
 
@@ -866,12 +1183,12 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * A candidate chosen with no run to keep (from ⋯ More while something plays, or while a run still
    * looks or tries): a play of its own. It plays: the notice. It fails: a run on its failure (A15).
    */
-  function chooseAlone(ctx: PlayContext): Promise<void> {
+  function chooseAlone(ctx: PlayContext, before: AccountId): Promise<void> {
     return new Promise<void>((resolve) => {
       pending = {
         ctx,
         settle(outcome) {
-          if (outcome.kind === 'played') showNotice(ctx);
+          if (outcome.kind === 'played') showNotice(ctx, before);
           if (outcome.kind === 'failed') startRun(outcome.state);
           resolve();
         },
@@ -898,6 +1215,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   function onState(st: PlaybackState): void {
     forgetPosition(st);
     if (st.s === 'releasing') return;
+    if (st.s === 'idle' || st.s === 'playing' || st.ctx !== unproven?.ctx) unproven = null;
+    if (st.s === 'playing') shown = st.ctx;
     if (st.s === 'failed') noteFailure(st);
     if (noticeCtx !== null && (st.s === 'idle' || st.ctx !== noticeCtx)) clearNotice();
     const p = pending;
@@ -925,7 +1244,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const s = state.get().s;
     // While it looks or tries, a zap press, Back, a newer play or a stop ends it; offers and "none"
     // wait for the state (a zap's settle, Try again, a play).
-    if (s === 'looking' || s === 'trying' || (run === null && pending !== null)) cancelRun();
+    const under = s === 'looking' || s === 'trying' || run?.finding === true;
+    if (under || (run === null && pending !== null)) cancelRun();
   }
 
   function onPosition(at: { readonly current: number }): void {
@@ -959,7 +1279,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   function baseContext(): PlayContext | null {
     if (run !== null) return run.failure.ctx;
     const st = playback.state.get();
-    return st.s === 'idle' || st.s === 'releasing' ? null : st.ctx;
+    return st.s === 'idle' || st.s === 'releasing' ? null : standing(st.ctx);
   }
 
   /** Try again (ADR-0020 §3.3 item 6): the origin from its own account; its out mark ends. */
@@ -980,14 +1300,12 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     }
   }
 
-  /** A list row or an offer (ADR-0020 §3.7): played like an automatic try; its out mark ends. */
+  /** A list row or an offer (ADR-0020 §3.7): the lease, the film's position; its out mark ends. */
   function choose(candidate: SourceCandidate): Promise<void> {
     const base = baseContext();
     if (base === null) return Promise.resolve();
     const origin = originOf(base);
-    if (candidate.accountId === origin.accountId && candidate.itemKey === origin.itemKey) {
-      return retryOrigin();
-    }
+    if (sameCopy(candidate, origin)) return retryOrigin();
     endOut(candidate.accountId);
     clearNotice();
     const r = run;
@@ -995,7 +1313,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     if (r !== null && (s === 'offers' || s === 'none')) return chooseInRun(r, candidate);
     const startAt = placeNow(base);
     cancelRun();
-    return chooseAlone(copyContext(base, candidate, origin, startAt));
+    return chooseAlone(chosenContext(base, candidate, origin, startAt), base.accountId);
   }
 
   return {
@@ -1049,12 +1367,17 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
           : null;
       const others = saved().filter((view) => view.id !== origin.accountId);
       const sources = deps.sourcesOf?.(base) ?? null;
+      // An episode's copies aren't its card's: they are looked for in each account.
+      const card = origin.item.kind === 'movie' ? cardOf(origin) : undefined;
       let found: FindRun;
-      if (sources === null) {
+      if (card !== undefined && deps.cards !== undefined) {
+        const { choice } = deps.cards;
+        found = createCardCopies({ accounts, finder }, card, origin, choice(card)).list(signal);
+      } else if (sources === null) {
         found = startFind(origin, { mode: 'all', signal });
       } else {
         const searches = others.map((view): AccountSearch => {
-          const copies = sources.filter((source) => source.accountId === view.id);
+          const copies = byLevel(sources.filter((source) => source.accountId === view.id));
           if (copies.length > 0) return { state: 'found', accountId: view.id, candidates: copies };
           if (takesPart(view)) return { state: 'not-found', accountId: view.id };
           const expired = view.status.state === 'expired' || view.countdown.band === 'expired';
@@ -1081,8 +1404,20 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       return appError(mark.code, 'play');
     },
 
+    movesOn(ctx) {
+      const how = mode.get();
+      if (how === 'off' || !several()) return false;
+      if (run === null) return nextOf(ctx, how === 'ask').length > 0;
+      // Only Ask me has candidates: under Switch automatically one follows by itself, and it is `ctx`.
+      return run.candidates.some((c) => c.accountId === ctx.accountId && !sameCopy(c, ctx));
+    },
+
     choose,
     retryOrigin,
+
+    leave() {
+      failedHere.clear();
+    },
 
     dispose() {
       for (const off of subscriptions.splice(0)) off();

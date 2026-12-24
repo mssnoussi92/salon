@@ -198,6 +198,17 @@ describe('continueFacts', () => {
   });
 });
 
+describe('the place of an episode whose title ends in it (CORE-20)', () => {
+  it('isn’t said twice: the card is as it was before the record had fields for it', () => {
+    const at = { season: 2, episode: 4, positionSec: 0, durationSec: 720 };
+    const of = (title: string) =>
+      continueFacts(inProgress('episode', '5', { ...at, snapshot: { title } }));
+    expect(of('Example Series · S02E04')).toEqual({ share: 0, leftMs: 720_000 });
+    // Another way of writing it, or none: the place is said.
+    expect(of('Example Series · S2 E4').episode).toEqual({ season: 2, episode: 4 });
+  });
+});
+
 describe('episodeCode', () => {
   it('pads to two digits, never cuts', () => {
     expect(episodeCode({ season: 2, episode: 4 })).toBe('S02E04');

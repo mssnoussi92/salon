@@ -18,7 +18,8 @@
 // Smart paste (US-03; 05 §4.2): the fields a paste filled are lit for a moment and named under the
 // paste box (or under the server field, for a link pasted there), and the focus goes to the first
 // field still empty (AC2), or to Check account: nothing is checked before it is pressed (AC1).
-// Unrecognised text changes nothing, and the formats the box reads are listed (AC4).
+// Unrecognised text changes nothing, and the formats the box reads are listed (AC4). A text whose
+// reader is still loading, or didn't load, says so in the same place (PasteWaitNote).
 // Replace in place (US-08; 05 §4.2 replace mode) at `/accounts/:id/replace`: the same page, titled
 // "Replace details for “‹nickname›”", with the saved account's server filled in, so the focus
 // starts on Username (05 §5.4); a short line while the account is read, and a message with ‹ Back
@@ -29,11 +30,12 @@
 import { parseAccountId, type FieldErrorCode } from '@salon/core/domain';
 import { writable, type ReadableStore, type WritableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { EmptyState, Notice } from '../../components/feedback.tsx';
 import { PasswordField, TextField } from '../../components/field.tsx';
+import { pointerPress, useStill } from '../../components/pointer-press.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
@@ -48,13 +50,14 @@ import styles from './account-form.module.css';
 import {
   createAccountFormModel,
   missingFields,
+  noteFrom,
   type AccountFormModel,
   type FormMode,
   type PasteNote,
   type ServerHint,
 } from './account-form-model.ts';
 import { CheckCard } from './check-card.tsx';
-import { PasteBox, pasteHow } from './paste-box.tsx';
+import { PASTE_AGAIN, PasteBox, pasteHow, PasteWaitNote, stillAtPaste } from './paste-box.tsx';
 import type {
   AccountFormDeps,
   AccountKeeping,
@@ -135,9 +138,21 @@ function Slot({ lit, onInput, children }: SlotProps) {
   );
 }
 
+/** The server field's place: after the paste box, with its own paste's Try again before Username. */
+const SERVER_ORDER = -1;
+
+interface PasteNoteProps {
+  readonly note: PasteNote;
+  readonly onAgain: () => void;
+}
+
 /** What the last paste did, in words: the fields filled and still empty, or the formats read. */
-function PasteNoteText({ note }: { readonly note: PasteNote }) {
+function PasteNoteText({ note, onAgain }: PasteNoteProps) {
   const { t } = useTranslator();
+  if (note.s === 'reading' || note.s === 'unread') {
+    const place = note.from === 'server' ? { order: SERVER_ORDER + 0.5 } : {};
+    return <PasteWaitNote wait={note} onAgain={onAgain} {...place} />;
+  }
   if (note.s === 'filled') {
     return <Notice live text={t('onboarding.form.paste.filled', note.filled, note.missing)} />;
   }
@@ -169,6 +184,8 @@ function FormBody({ model, keeping }: BodyProps) {
   serverBefore.current = fields.server;
   // The paste last acted on: a note already there when the form is drawn again moves nothing.
   const placed = useRef(pasteNote);
+  const atPaste = stillAtPaste(engine, scoped);
+  const atAgain = engine.focused.get()?.id === scoped(PASTE_AGAIN);
 
   /** The field focused and edited: its keyboard opens (TV: UNVERIFIED, G0-1, G0-2; 05 UV-5). */
   const editField = (field: LoginField): void => {
@@ -189,7 +206,9 @@ function FormBody({ model, keeping }: BodyProps) {
   useEffect(() => {
     if (pasteNote === placed.current) return;
     placed.current = pasteNote;
-    if (pasteNote?.s !== 'filled') return;
+    // Read after Try again, and not recognised: back to the text, to fix it (AC4).
+    if (pasteNote?.s === 'unknown' && atAgain) engine.focus(scoped('paste'));
+    if (pasteNote?.s !== 'filled' || (pasteNote.late && !atPaste)) return;
     const [first] = pasteNote.missing;
     if (first === undefined) engine.focus(scoped('submit'));
     else editField(first);
@@ -225,8 +244,12 @@ function FormBody({ model, keeping }: BodyProps) {
     serverBefore.current = target.value;
     if (how !== null) model.pasteServer(target.value);
   };
-  const serverNote = pasteNote?.s === 'filled' && pasteNote.from === 'server' ? pasteNote : null;
-  const boxNote = serverNote === null ? pasteNote : null;
+  // Leaving the paste box for a button reads what was typed in it: its note waits for the click.
+  const note = useStill(pasteNote);
+  const from = noteFrom(note);
+  const noteText = note !== null && (
+    <PasteNoteText note={note} onAgain={() => model.pasteAgain()} />
+  );
   return (
     <div ref={root}>
       <FocusZone id="form" layout="column" order={1} defaultChild={entry} class={styles.fields}>
@@ -241,13 +264,14 @@ function FormBody({ model, keeping }: BodyProps) {
               onType={(text) => model.typePaste(text)}
               onLeave={() => model.leavePaste()}
             />
-            {boxNote !== null && <PasteNoteText note={boxNote} />}
+            {from === 'box' && noteText}
             <p class={styles.or}>{t('onboarding.form.or')}</p>
           </div>
         )}
         <Slot lit={lit('server')} onInput={onServerInput}>
           <TextField
             id="server"
+            focus={{ order: SERVER_ORDER }}
             type="url"
             label={t('onboarding.form.server')}
             placeholder={EXAMPLE_SERVER}
@@ -259,7 +283,7 @@ function FormBody({ model, keeping }: BodyProps) {
             {...withText('error', errorOf('server'))}
           />
         </Slot>
-        {serverNote !== null && <PasteNoteText note={serverNote} />}
+        {from === 'server' && noteText}
         <Slot lit={lit('username')}>
           <TextField
             id="username"
@@ -338,34 +362,43 @@ function withText<K extends string>(
  * above the system keyboard (05 §4.2). One layout read when editing starts, none on a key press;
  * the outer box never moves, so the field's place is read without the shift. UNVERIFIED (G0-1,
  * G0-2): how much of the screen each TV's keyboard covers.
+ *
+ * The form never moves under a press (CHORE-FORM-16; `pointerPress`): it takes its new place after
+ * the click, read once the lines that waited for it too are on the page (CHORE-FORM-17).
  */
 function useTvLift(tv: boolean) {
   const [lift, setLift] = useState(0);
+  /** The box of the field being edited. */
+  const [edited, setEdited] = useState<HTMLElement | null>(null);
+  const pressing = useStore(pointerPress);
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (pressing) return;
+    const view = edited?.ownerDocument.defaultView ?? null;
+    const [from, moved] = [outer.current, inner.current];
+    if (edited === null || view === null || from === null || moved === null) {
+      setLift(0);
+      return;
+    }
+    // Where the field's bottom would be without the shift: the inner box's own offset.
+    const bottom =
+      from.getBoundingClientRect().top +
+      edited.getBoundingClientRect().bottom -
+      moved.getBoundingClientRect().top;
+    setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+  }, [edited, pressing]);
   return {
     outer,
     inner,
     lift: tv ? lift : 0,
     onFocusIn: (event: FocusEvent): void => {
       const target = event.target;
-      const box = target instanceof HTMLInputElement ? target.parentElement : null;
-      const view = box === null ? null : box.ownerDocument.defaultView;
-      const [from, moved] = [outer.current, inner.current];
-      if (!tv || box === null || view === null || from === null || moved === null) {
-        setLift(0);
-        return;
-      }
-      // Where the field's bottom would be without the shift: the inner box's own offset.
-      const bottom =
-        from.getBoundingClientRect().top +
-        box.getBoundingClientRect().bottom -
-        moved.getBoundingClientRect().top;
-      setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+      setEdited(tv && target instanceof HTMLInputElement ? target.parentElement : null);
     },
     onFocusOut: (event: FocusEvent): void => {
       const next = event.relatedTarget;
-      if (!(next instanceof Node) || outer.current?.contains(next) !== true) setLift(0);
+      if (!(next instanceof Node) || outer.current?.contains(next) !== true) setEdited(null);
     },
   };
 }

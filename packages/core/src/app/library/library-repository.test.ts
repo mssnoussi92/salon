@@ -6,11 +6,17 @@ import {
   itemKeyOf,
   type CategoryPref,
   type ItemKey,
+  type ItemSnapshot,
   type LibraryKey,
   type SourcePrefs,
 } from '../../domain/index.ts';
+import type { DbTx } from '../../ports/index.ts';
 import { LIBRARY_STORES } from './library-db.ts';
-import { TOMBSTONE_TTL_MS, type StoredRecords } from './library-repository.ts';
+import {
+  TOMBSTONE_TTL_MS,
+  type ImportedRecords,
+  type StoredRecords,
+} from './library-repository.ts';
 import {
   LIBRARY,
   OTHER_LIBRARY,
@@ -118,7 +124,7 @@ describe('favourites', () => {
     expect(favourites).toHaveLength(2);
   });
 
-  it('stores only the known snapshot fields, and drops an image that holds credentials', async () => {
+  it('stores only the known snapshot fields, and drops a picture that holds credentials', async () => {
     const { repo, log } = await openTestLibrary();
     const item = snapshotOf('movie', '1');
     await repo.setFavourite(
@@ -127,6 +133,7 @@ describe('favourites', () => {
         snapshot: {
           title: 'Example 1',
           image: 'http://provider.example:8080/movie/USER/PASS/1.jpg',
+          backdrop: 'http://provider.example:8080/wide/1.jpg?username=USER&password=PASS',
           year: 2020,
           num: Number.NaN,
           durationSec: 0,
@@ -157,11 +164,50 @@ describe('favourites', () => {
     ]);
   });
 
+  it('a backdrop is checked by itself: the image stays, the log says so without the address (CORE-11e)', async () => {
+    const { repo, log } = await openTestLibrary();
+    const image = 'http://img.example/1.jpg';
+    const save = (backdrop: unknown) =>
+      repo.setFavourite(
+        { ...snapshotOf('movie', '1'), snapshot: { title: 'Example 1', image, backdrop } as never },
+        true,
+      );
+    await save('http://provider.example:8080/movie/USER/PASS/1.jpg');
+    await save(7);
+    expect((await repo.favourites(LIBRARY))[0]?.snapshot).toEqual({ title: 'Example 1', image });
+    expect(log.lines).toHaveLength(1);
+    expect(JSON.stringify(log.lines)).not.toMatch(/USER|PASS|provider/);
+  });
+
+  it('a later copy without a backdrop keeps the one a page wrote; another one replaces it (CORE-11e)', async () => {
+    const { repo } = await openTestLibrary();
+    const save = (snapshot: Partial<ItemSnapshot>, on = true) =>
+      repo.setFavourite(
+        { ...snapshotOf('movie', '1'), snapshot: { title: 'Example 1', ...snapshot } },
+        on,
+      );
+    const stored = async () => (await repo.favourites(LIBRARY))[0]?.snapshot;
+    await save({ backdrop: 'http://img.example/wide/1.jpg' });
+    await save({ year: 2020 });
+    expect(await stored()).toEqual({
+      title: 'Example 1',
+      year: 2020,
+      backdrop: 'http://img.example/wide/1.jpg',
+    });
+    await save({ backdrop: 'http://img.example/wide/2.jpg' });
+    expect(await stored()).toMatchObject({ backdrop: 'http://img.example/wide/2.jpg' });
+    // Removed and added again: a new record, with what is known then.
+    await save({}, false);
+    await save({});
+    expect(await stored()).toEqual({ title: 'Example 1' });
+  });
+
   it('keeps an image without credentials and every optional field', async () => {
     const { repo } = await openTestLibrary();
     const snapshot = {
       title: 'Example 1',
       image: 'http://provider.example:8080/images/1.jpg',
+      backdrop: 'http://provider.example:8080/images/1-wide.jpg',
       num: 4,
       seriesId: '7',
       durationSec: 3600,
@@ -205,6 +251,40 @@ describe('progress', () => {
     // Saving again moves it to the front.
     await repo.saveProgress(episodeAt('1', 130));
     expect(titles(await repo.progress(LIBRARY, { limit: 1 }))).toEqual(['Example 1']);
+  });
+
+  it('a position without a backdrop keeps the record’s; not one removed since (CORE-11e)', async () => {
+    const { repo } = await openTestLibrary();
+    const backdrop = 'http://img.example/wide/1.jpg';
+    const at = (positionSec: number, snapshot: Partial<ItemSnapshot> = {}) =>
+      repo.saveProgress({
+        ...episodeAt('1', positionSec),
+        snapshot: { title: 'Example 1', ...snapshot },
+      });
+    const stored = async () => (await repo.progress(LIBRARY))[0];
+    await at(120, { backdrop });
+    await at(240);
+    expect(await stored()).toMatchObject({
+      positionSec: 240,
+      snapshot: { title: 'Example 1', backdrop },
+    });
+    await repo.removeProgress(episodeAt('1', 0).itemKey);
+    await at(300);
+    expect((await stored())?.snapshot).toEqual({ title: 'Example 1' });
+  });
+
+  it('a position that doesn’t say its episode’s place keeps the record’s; not a removed one’s (CORE-20)', async () => {
+    const { repo } = await openTestLibrary();
+    const { season, episode, ...unplaced } = episodeAt('4', 120);
+    await repo.saveProgress(episodeAt('4', 60));
+    await repo.saveProgress(unplaced);
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ positionSec: 120, season, episode }]);
+    // The provider numbers it anew: the new place wins.
+    await repo.saveProgress({ ...unplaced, season: 2, episode: 1 });
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ season: 2, episode: 1 }]);
+    await repo.removeProgress(unplaced.itemKey);
+    await repo.saveProgress(unplaced);
+    expect((await repo.progress(LIBRARY))[0]).not.toHaveProperty('season');
   });
 
   it('marks watched at 95 % (LIB-02) and lists in progress only after 60 s (US-40 AC2)', async () => {
@@ -656,6 +736,88 @@ describe('onStored: what is stored, once it is (CORE-11c)', () => {
     expect(heard).not.toHaveBeenCalled();
     stop();
     await repo.saveProgress(episodeAt('1', 120));
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe('runImport: one transaction over every store (US-41)', () => {
+  const ticked: ImportedRecords = { libraryKey: OTHER_LIBRARY, favourites: [], progress: [] };
+
+  it('writes to any store, then tells each library as imported, a choice alone included', async () => {
+    const { repo, storage } = await openTestLibrary();
+    const heard: StoredRecords[] = [];
+    repo.onStored((stored) => heard.push(stored));
+    const film = { ...snapshotOf('movie', '1'), addedAt: NOW, updatedAt: NOW };
+    const before = storage.calls.transactions;
+    const result = await repo.runImport(async (t) => {
+      await Promise.all([
+        t.put(LIBRARY_STORES.favourites, film),
+        t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs({ libraryKey: OTHER_LIBRARY })),
+        t.put(LIBRARY_STORES.settings, { key: 'one', value: true, updatedAt: NOW }),
+      ]);
+      expect(heard).toEqual([]);
+      return {
+        result: 3,
+        stored: [{ libraryKey: LIBRARY, favourites: [film], progress: [] }, ticked],
+      };
+    });
+    expect(result).toBe(3);
+    expect(storage.calls.transactions).toBe(before + 1);
+    expect(heard).toEqual([
+      { libraryKey: LIBRARY, favourites: [film], progress: [], imported: true },
+      { ...ticked, imported: true },
+    ]);
+  });
+
+  it('a listener that throws is logged by its code: the others are told, the result stands', async () => {
+    const { repo, log } = await openTestLibrary();
+    const heard: LibraryKey[] = [];
+    repo.onStored(({ libraryKey }) => {
+      throw new Error(`no ${libraryKey}`);
+    });
+    repo.onStored(({ libraryKey }) => heard.push(libraryKey));
+    const result = await repo.runImport(async (t) => {
+      await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+      return { result: 1, stored: [{ ...ticked, libraryKey: LIBRARY }, ticked] };
+    });
+    expect(result).toBe(1);
+    expect(heard).toEqual([LIBRARY, OTHER_LIBRARY]);
+    expect(await repo.sourcePrefs(LIBRARY)).toBeDefined();
+    const line = expect.objectContaining({ level: 'warn', fields: { code: 'UNKNOWN' } }) as unknown;
+    expect(log.find('a listener failed')).toEqual([line, line]);
+  });
+
+  it('past the quota it runs once more from the start, and is told once', async () => {
+    const evictCache = vi.fn(() => {
+      storage.quotaBytes = undefined;
+      return Promise.resolve();
+    });
+    const { repo, storage } = await openTestLibrary(evictCache);
+    const heard = vi.fn();
+    repo.onStored(heard);
+    storage.quotaBytes = 1;
+    const fn = vi.fn(async (t: DbTx) => {
+      await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+      return { result: undefined, stored: [ticked] };
+    });
+    await repo.runImport(fn);
+    expect(evictCache).toHaveBeenCalledOnce();
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('a failure half-way leaves every store as it was, op `import`, and nobody is told', async () => {
+    const { repo } = await openTestLibrary();
+    const heard = vi.fn();
+    repo.onStored(heard);
+    const failure = await failureOf(
+      repo.runImport(async (t) => {
+        await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+        throw new Error('no');
+      }),
+    );
+    expect(failure).toMatchObject({ code: 'UNKNOWN', op: 'import' });
+    expect(await repo.sourcePrefs(LIBRARY)).toBeUndefined();
     expect(heard).not.toHaveBeenCalled();
   });
 });

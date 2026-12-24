@@ -1,15 +1,16 @@
 // Builds dist/companion (CMP-01; ADR-0016 §2, docs/06 §5.2): what scripts/deploy.sh uploads and
 // salon-activate moves to companion/releases/<buildId>/.
-//   server.mjs      the bundle (rolldown.config.ts)
-//   node_modules/   fastify, @fastify/rate-limit and what they need, at the lockfile's versions
-//   version.json    the web build's own: one release, one buildId, which /api/v1/health reports
+//   server.mjs        the bundle (rolldown.config.ts)
+//   index-worker.mjs  the worker of an index build (CMP-03a), a bundle of its own
+//   node_modules/     fastify, @fastify/rate-limit and what they need, at the lockfile's versions
+//   version.json      the web build's own: one release, one buildId, which /api/v1/health reports
 // `pnpm build` runs it after the web build.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'rolldown';
-import config from './rolldown.config.ts';
+import config, { workerConfig } from './rolldown.config.ts';
 
 const DIST = fileURLToPath(new URL('../../dist', import.meta.url));
 const OUT = join(DIST, 'companion');
@@ -42,5 +43,6 @@ try {
 }
 
 await build(config);
+await build(workerConfig);
 copyFileSync(VERSION, join(OUT, 'version.json'));
 process.stdout.write('companion: dist/companion is built\n');

@@ -1,8 +1,9 @@
 // Several accounts together (ADR-0020; CORE-19a, CORE-19c to CORE-19f): the play holds around the
 // controller's resolver, the source finder, the account chooser's view, another account's
 // catalogue, grouped Live TV with its setting and each library's choices, the grouped film and
-// series rails, the limits, and the shapes of the pool and the finder. The pool itself is made
-// once, by the account services (`AccountServices.pool`), so it has one owner.
+// series rails, one card per film and per series (./cards, CORE-20), the limits, and the shapes of
+// the pool and the finder. The pool itself is made once, by the account services
+// (`AccountServices.pool`), so it has one owner.
 export {
   ACCOUNTS_VIEW_SETTING,
   DEFAULT_ACCOUNTS_VIEW,
@@ -11,6 +12,7 @@ export {
   GROUPED_LIVE_SETTING,
   POOL_LIMITS,
 } from './limits.ts';
+export * from './cards/index.ts';
 export { createAccountCatalogues } from './account-catalogues.ts';
 export { createAccountsView } from './accounts-view.ts';
 export { createSourceFinder } from './finder.ts';

@@ -9,6 +9,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- The only theme is dark (05 §2.2): the browser's own controls and canvas follow it. -->
     <meta name="color-scheme" content="dark" />
+    <!-- The wall's darkest colour (05 §2.2, tokens.css): the browser's bars take it before the styles
+         come. -->
+    <meta name="theme-color" content="#07030d" />
+    <!-- The Latin font (05 §2.4, UI-13a) is asked for with the page, once: `crossorigin` as the
+         stylesheet's own request, or the browser would ask for it twice. The Arabic one comes when an
+         Arabic letter shows. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="../../packages/ui/src/styles/fonts/salon-latin.woff2"
+    />
     <title>Salon</title>
     <script type="module" src="/src/main.ts"></script>
   </head>

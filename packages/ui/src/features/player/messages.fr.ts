@@ -10,6 +10,10 @@ export const playerFr = {
   'player.sound.tv': 'Appuyez sur OK pour activer le son',
   'player.sound.desktop': 'Appuyez sur Entrée ou cliquez pour activer le son',
   'player.sound.touch': 'Touchez l’écran pour activer le son',
+  /** A menu or a sheet pressed before its part has loaded (CHORE-SIZE-18): the chip, the toast. */
+  'player.sheets.loading': 'Chargement…',
+  'player.sheets.unloaded':
+    'Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis réessayez.',
   'player.live': 'En direct',
 
   'player.close': 'Fermer le lecteur',
@@ -58,6 +62,8 @@ export const playerFr = {
   'player.next': 'Épisode suivant',
   'player.next.title': (code: string, title: string) =>
     title === '' ? `Suivant : ${code}` : `Suivant : ${code} · ${isolate(title)}`,
+  'player.next.elsewhere': (code: string, nickname: string) =>
+    `Suivant\u00a0: ${code}, sur «\u00a0${isolate(nickname)}\u00a0»`,
   'player.ended.sentence':
     'Cet épisode est terminé. Le flux a été libéré pour les autres appareils.',
   'player.ended.film': 'Ce film est terminé',
@@ -91,6 +97,9 @@ export const playerFr = {
   'player.sources.tried': (nicknames: string) => `Essayé aussi\u00a0: ${nicknames}`,
   'player.sources.notice': (nickname: string) =>
     `Lecture depuis «\u00a0${isolate(nickname)}\u00a0»`,
+  'player.sources.version': 'Lire une autre version',
+  'player.sources.version.next': 'Une autre version prend le relais',
+  'player.sources.version.now': 'Lecture d’une autre version',
   'player.sources.title': 'Autres sources',
   'player.sources.playing': 'En lecture',
   'player.sources.retry': 'Réessayer',

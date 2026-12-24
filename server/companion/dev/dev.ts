@@ -7,9 +7,11 @@
 // The two addresses are two origins with separate storage: one plays the TV, the other the phone.
 // The companion runs from source, in this process. The pages get the server's CSP, read from the
 // Caddyfile. Loopback only, and nothing is logged about a request but the companion's own lines.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -29,6 +31,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2',
 };
 
 export interface DevOptions {
@@ -53,8 +56,10 @@ export function appCsp(caddyfile: string): string {
   return csp;
 }
 
-/** What the server's env file holds, for this page's own two origins. */
-function companionEnv(port: number): Record<string, string> {
+/** What the server's env file holds, for this page's own two origins and a folder of its own. */
+function companionEnv(port: number, state: string): Record<string, string> {
+  const key = join(state, 'index-hmac.key');
+  writeFileSync(key, randomBytes(32), { mode: 0o600 });
   const hosts = [`${LOOPBACK}:${String(port)}`, `localhost:${String(port)}`];
   return {
     SALON_INSTANCE: 'dev',
@@ -66,6 +71,9 @@ function companionEnv(port: number): Record<string, string> {
     SALON_ALLOWED_HOSTS: hosts.join(','),
     SALON_APP_ORIGINS: hosts.map((host) => `http://${host}`).join(','),
     SALON_TRUSTED_PROXY: LOOPBACK,
+    SALON_INDEX_DIR: join(state, 'index'),
+    SALON_INDEX_DISK_BUDGET_MB: '200',
+    SALON_INDEX_HMAC_KEY_FILE: key,
   };
 }
 
@@ -112,6 +120,8 @@ function proxy(incoming: IncomingMessage, answer: ServerResponse, port: number):
 export async function startDev({ port, dir, companion, log }: DevOptions): Promise<DevServer> {
   const csp = appCsp(readFileSync(CADDYFILE, 'utf8'));
   let api: RunningCompanion | undefined;
+  /** The search indexes, for as long as this runs. */
+  let state: string | undefined;
 
   const server = createServer((incoming, answer) => {
     const path = (incoming.url ?? '/').replace(/[?#].*$/, '');
@@ -137,8 +147,9 @@ export async function startDev({ port, dir, companion, log }: DevOptions): Promi
   });
   const bound = (server.address() as AddressInfo).port;
   if (companion) {
+    state = mkdtempSync(join(tmpdir(), 'salon-companion-dev-'));
     api = await start({
-      env: companionEnv(bound),
+      env: companionEnv(bound, state),
       log,
       versionFile: new URL('./version.json', import.meta.url), // none: the build is `dev`
     });
@@ -149,6 +160,7 @@ export async function startDev({ port, dir, companion, log }: DevOptions): Promi
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
       await api?.close();
+      if (state !== undefined) rmSync(state, { recursive: true, force: true });
     },
   };
 }

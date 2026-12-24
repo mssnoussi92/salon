@@ -1,11 +1,11 @@
 /* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). Logical longhands only
    (04 §1.6). The dialog's and the toast's own look is the component kit's (UI-02b). */
 .shell {
-  /* The screen's box (UI-07, UI-06a): what the header keeps at the top of the viewport (0 without
-     one), what a phone's tab bar keeps at the bottom, and the block size a screen that fills the
-     viewport takes instead of 100vh. A screen pads its top by --page-margin-block as always: the
-     header's space already counts it. A side rail's room (--nav-inline-start-size) is the
-     screen's padding, so the screen's own margins start after it. */
+  /* The screen's box (UI-07, UI-13c): what the header or the title's line keeps at the top of the
+     viewport (0 without one), what the table keeps at the foot, and the block size a screen that fills
+     the viewport takes instead of 100vh. A screen pads its top by --page-margin-block as always: the
+     header's space already counts it. The room of a table on its side (--nav-inline-start-size) is
+     the screen's padding, so the screen's own margins start after it. */
   --header-block-size: 0rem;
   --nav-block-end-size: 0rem;
   --nav-inline-start-size: 0rem;
@@ -18,7 +18,7 @@
   );
 
   position: relative;
-  min-block-size: 100vh;
+  min-block-size: var(--viewport-block-size);
 }
 
 /* The container takes the focus only when its screen has nothing focusable: no ring for it (the
@@ -60,10 +60,10 @@
   );
 }
 
-/* ---- Touch (UI-06a; 05 §3.1, §3.5): every screen inside the device's safe area; with the
-   header, a 56 px strip at the top, and the tabs in a bottom bar of 56 px (a phone held upright)
-   or a side rail of 64 px (a phone on its side, icons) or 80 px (a tablet, icons and labels),
-   each plus the inset on its side. The header's lines are drawn by header.module.css. ---- */
+/* ---- Touch (UI-13c; 05 §2.13, §3.1, §3.5): every screen inside the device's safe area; under the
+   title's line, 76 px (14 above its 48 px keys), 88 on the Fold, 56 on a phone held sideways, plus the
+   inset; and over the table or beside it: the room it takes is written on this element by the table
+   itself (touch/table.tsx), its inset counted. ---- */
 :root[data-ui='touch'] .shell {
   --header-block-size: var(--safe-area-top);
   --nav-block-end-size: var(--safe-area-bottom);
@@ -71,19 +71,22 @@
 }
 
 :root[data-ui='touch'] .withHeader {
-  --header-block-size: calc(3.5rem + var(--safe-area-top));
+  --header-block-size: calc(4.75rem + var(--safe-area-top));
 }
 
-:root[data-ui='touch'] .tabBar {
-  --nav-block-end-size: calc(3.5rem + var(--safe-area-bottom));
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 600px) and (height >= 500px) {
+  :root[data-ui='touch'] .withHeader {
+    --header-block-size: calc(5.5rem + var(--safe-area-top));
+    --round-size: 3.25rem;
+  }
 }
 
-:root[data-ui='touch'] .iconRail {
-  --nav-inline-start-size: calc(4rem + var(--safe-area-start));
-}
-
-:root[data-ui='touch'] .sideRail {
-  --nav-inline-start-size: calc(5rem + var(--safe-area-start));
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); the older form on purpose, as in header.module.css */
+@media (max-height: 499.98px) {
+  :root[data-ui='touch'] .withHeader {
+    --header-block-size: calc(3.5rem + var(--safe-area-top));
+  }
 }
 
 :root[data-ui='touch'] .screen {
@@ -164,7 +167,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--color-scrim);
+  background-color: var(--color-veil-sheet);
 }
 
 /* A popover under the header's account chip (05 §4.4): at the top end, below the strip. */
@@ -179,7 +182,8 @@
   padding-block-start: 6.875rem;
 }
 
-/* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end. */
+/* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end; on touch at
+   the top (below). */
 .toasts {
   position: fixed;
   bottom: 0;
@@ -196,10 +200,13 @@
   pointer-events: none;
 }
 
-/* Touch (UI-06a): centred, above the tab bar and the home indicator. */
+/* Touch (05 §2.16): centred, 12 px under the status bar, never over the table. */
 :root[data-ui='touch'] .toasts {
+  top: 0;
+  bottom: auto;
   align-items: center;
-  padding-block-end: calc(var(--nav-block-end-size, 0rem) + var(--space-4));
+  padding-block-start: calc(var(--safe-area-top) + var(--space-1));
+  padding-block-end: 0;
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
 }
@@ -219,6 +226,8 @@
   padding-inline-end: var(--space-4);
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
+  box-shadow: var(--key-edge);
   color: var(--color-text-primary);
 }
 

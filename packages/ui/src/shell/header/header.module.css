@@ -11,8 +11,29 @@
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
   right: 0;
   z-index: var(--z-header);
-  background-color: var(--color-bg-canvas);
+
+  /* The wall itself (base.css), so that what scrolls under the header disappears behind the wall and no
+     box shows: the same gradient over the same viewport. */
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+  background-repeat: no-repeat;
+  background-size: 100vw var(--viewport-block-size);
   transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* TV: the light under a focused picture on the first line fades before it reaches the header, which would
+   cut it. */
+:root[data-ui='tv'] .header::after {
+  position: absolute;
+  top: 100%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  block-size: 2rem;
+  background-image: linear-gradient(var(--color-wall-header), transparent);
+  content: '';
+  pointer-events: none;
 }
 
 /* TV: both lines slide up out of view while the screen's list is past its first line (05 §3.2:
@@ -39,7 +60,7 @@
 
 .wordmark {
   font-size: var(--type-title-2-size);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--type-title-2-line);
 }
 
@@ -83,9 +104,11 @@
   min-block-size: var(--control-height);
   padding-inline-start: var(--space-3);
   padding-inline-end: var(--space-3);
-  border: var(--edge-width) solid var(--color-line-subtle);
+  border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-surface-2);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
   color: var(--color-text-primary);
   font: inherit;
   cursor: pointer;
@@ -98,10 +121,10 @@
   margin-inline-end: var(--space-2);
 }
 
-/* The phone: the icon alone, a round target. */
+/* A narrow window: the icon alone, a round target. */
 .chipIcon {
   justify-content: center;
-  min-inline-size: var(--target-min-size);
+  min-inline-size: var(--control-height);
   padding-inline-start: 0;
   padding-inline-end: 0;
 }
@@ -131,7 +154,6 @@
 .oneLine .bar {
   flex-wrap: nowrap;
   block-size: 4rem;
-  border-block-end: var(--edge-width) solid var(--color-line-subtle);
 }
 
 .oneLine .brand {
@@ -159,10 +181,6 @@
 /* ---- A narrower desktop window (UI-06a: one line overlapped itself in a window under about
    1,024 px, or with long words in it): the strip, then the five tabs as a row of equal stacked
    tabs. The shell keeps 7.5 rem for both lines, so the strip must never wrap onto a third. ---- */
-.twoLines .bar {
-  border-block-end: var(--edge-width) solid var(--color-line-subtle);
-}
-
 .twoLines .brand,
 .twoLines .status {
   block-size: 3.5rem;
@@ -199,10 +217,6 @@
    their width and the wordmark takes what's left from a zero basis. In the narrowest window with
    Staging and the expiry chip in a wide font, the Staging badge gives way first: it wraps onto a
    second line of the brand, out of sight, rather than show cut in half. */
-.twoLines .chipIcon {
-  min-inline-size: var(--control-height);
-}
-
 .small .brand {
   flex: 1 1 0;
   flex-wrap: wrap;
@@ -228,137 +242,20 @@
   block-size: 100%;
 }
 
-/* A tab's slot: in a row of equal tabs (the narrow desktop, the bottom bar), or a rail's line. */
-.twoLines .slot,
-.bottomBar .slot {
+/* A tab's slot, in a row of equal tabs. */
+.twoLines .slot {
   display: flex;
   flex: 1 1 0;
   min-inline-size: 0;
 }
 
-.iconRail .slot,
-.sideRail .slot {
-  display: flex;
-  padding-inline-start: var(--space-1);
-  padding-inline-end: var(--space-1);
-}
-
-.twoLines .slot + .slot,
-.bottomBar .slot + .slot {
+.twoLines .slot + .slot {
   margin-inline-start: 0;
 }
 
-.iconRail .slot + .slot,
-.sideRail .slot + .slot {
-  margin-block-start: var(--space-1);
-  margin-inline-start: 0;
-}
-
-.twoLines .slot > *,
-.bottomBar .slot > * {
+.twoLines .slot > * {
   flex: 1 1 auto;
   min-inline-size: 0;
-}
-
-/* ---- Touch (UI-06a; 05 §3.1, §3.5, §8.2): a 56 px strip at the top, inside the safe area and
-   after the side rail: the section's name, the expiry chip, the account chip and ⚙ Settings
-   (05 §4.5–§4.7 phone wireframes). The tabs leave the strip: a bottom bar on a phone held
-   upright, a side rail on its side and on a tablet. The shell keeps their room
-   (`--nav-block-end-size`, `--nav-inline-start-size`, shell.module.css). ---- */
-.touch {
-  padding-block-start: var(--safe-area-top);
-  padding-inline-start: var(--nav-inline-start-size, 0);
-  padding-inline-end: var(--safe-area-end);
-}
-
-.touch .bar {
-  flex-wrap: nowrap;
-}
-
-.touch .brand,
-.touch .status {
-  block-size: 3.5rem;
-}
-
-/* The section's name (05 §4.6 "Live TV (TM) ⚙"), cut to one line before the chips. */
-.place {
-  font-size: var(--type-title-2-size);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--type-title-2-line);
-}
-
-/* ⚙ beside the account chip, 8 px apart (PRD §5.7). */
-.settings {
-  margin-inline-start: var(--space-2);
-}
-
-/* The tabs' bar or rail: fixed on the viewport's edge, over the screen, on surface 1 with an
-   edge towards the content (05 §2.7). */
-.touch .nav {
-  position: fixed;
-  background-color: var(--color-bg-surface-1);
-}
-
-/* A phone held upright: the bottom tab bar, 56 px plus the home indicator's inset (05 §3.1). */
-.bottomBar .nav {
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  right: 0;
-  block-size: var(--nav-block-end-size, 3.5rem);
-  padding-block-end: var(--safe-area-bottom);
-  padding-inline-start: var(--safe-area-start);
-  padding-inline-end: var(--safe-area-end);
-  border-block-start: var(--edge-width) solid var(--color-line-subtle);
-}
-
-.bottomBar .tabs {
-  align-items: stretch;
-  block-size: 100%;
-}
-
-/* A side rail at the inline start: 64 px of icons on a phone on its side, 80 px of icons and
-   labels on a tablet (05 §3.1), plus the inset on that side; its tabs start under the strip. */
-.iconRail .nav,
-.sideRail .nav {
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline start, with the [dir='rtl'] rule below */
-  left: 0;
-  overflow-y: auto;
-  inline-size: var(--nav-inline-start-size, 5rem);
-  padding-block-start: calc(var(--safe-area-top) + 3.5rem);
-  padding-block-end: calc(var(--safe-area-bottom) + var(--space-2));
-  padding-inline-start: var(--safe-area-start);
-  border-inline-end: var(--edge-width) solid var(--color-line-subtle);
-}
-
-[dir='rtl'] .iconRail .nav,
-[dir='rtl'] .sideRail .nav {
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
-  left: auto;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
-  right: 0;
-}
-
-.iconRail .tabs,
-.sideRail .tabs {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.iconRail .slot > * {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  min-block-size: 3.5rem;
-}
-
-.sideRail .slot > * {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  min-block-size: 4rem;
 }
 
 /* ---- TV: two lines on the 1920 × 1080 canvas (05 §3.2): safe area 0 → 54, strip 54 → 102,
@@ -381,11 +278,11 @@
   margin-block-start: 0.5rem;
 }
 
-/* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view on touch and in a narrow
-   window too, so the strip holds its words, the expiry chip, ⚙ and the section's name on one line
-   from 344 px on the phone and 360 px in a window, in French as in English. The nickname gives way first, cut to an ellipsis; then the
-   section's name, which keeps 3.5 rem ("Salon"); the Staging badge wraps out of sight, as in
-   `.small`. ---- */
+/* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view in a narrow window too, so
+   the strip holds its words and the expiry chip on one line from 360 px, in French as in English. The
+   nickname gives way first, cut to an ellipsis; then the wordmark, which keeps 3.5 rem ("Salon"); the
+   Staging badge wraps out of sight, as in `.small`. On touch the title's line does this
+   (touch/title-line.tsx). ---- */
 .several .chip:not(.chipIcon),
 .several .chipName {
   min-inline-size: 0;
@@ -400,19 +297,14 @@
   flex: none;
 }
 
-.several.bottomBar .status,
+/* The narrow window's bar wraps (its tabs are the second line), and it breaks on the items' sizes
+   before any shrinking: never wider than the room the wordmark leaves. */
 .several.small .status {
   flex: 0 1 auto;
   min-inline-size: 0;
-}
-
-/* The narrow window's bar wraps (its tabs are the second line), and it breaks on the items' sizes
-   before any shrinking: never wider than the room the section's name leaves. */
-.several.small .status {
   max-inline-size: calc(100% - 3.5rem);
 }
 
-.several.bottomBar .brand,
 .several.small .brand {
   flex: 1 1 0;
   flex-wrap: wrap;
@@ -420,42 +312,28 @@
   overflow: hidden;
 }
 
-.several.bottomBar .place,
-.several.bottomBar .wordmark {
-  line-height: 3.5rem;
-}
-
-.several.bottomBar .place {
-  margin-inline-end: var(--space-2);
-}
-
-.several.bottomBar .chip:not(.chipIcon),
 .several.small .chip:not(.chipIcon) {
   padding-inline-end: var(--space-2);
 }
 
-.several.bottomBar .chipName,
 .several.small .chipName {
   max-inline-size: 6.5rem;
   margin-inline-start: var(--space-1);
   margin-inline-end: var(--space-1);
 }
 
-.several.bottomBar .expiry,
 .several.small .expiry {
   margin-inline-end: var(--space-2);
 }
 
-/* Most phones held upright (Android's 360 px, a folded one's 344): the view's icon gives way before
-   its word. With the icon, "Tous" beside "23 h 41 min" needs 368 px, 380 in a wide system font. */
+/* The narrowest windows: the view's icon gives way before its word. With the icon, "Tous" beside
+   "23 h 41 min" needs 368 px, 380 in a wide system font. */
 /* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 380px)` to `not (min-width: 380px)`, which Chromium before 104 and iOS before 16.4 don't parse */
 @media (max-width: 379.98px) {
-  .several.bottomBar .chip:not(.chipIcon),
   .several.small .chip:not(.chipIcon) {
     padding-inline-start: var(--space-2);
   }
 
-  .several.bottomBar .chip:not(.chipIcon) > svg:first-child,
   .several.small .chip:not(.chipIcon) > svg:first-child {
     display: none;
   }

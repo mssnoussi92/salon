@@ -127,7 +127,8 @@ export function episodeFacts(episode: Episode): EpisodeFacts {
 /**
  * An episode as the player takes it (`PlayContext.item`, kind `episode`): its own ID and container
  * (the stream URL needs both), "Series Title · S02E04" for the player's title line, the series'
- * poster (what a later Continue watching card shows, a 2:3 card) and categories.
+ * poster (what a later Continue watching card shows, a 2:3 card), categories and year: its record
+ * then says which series of that title it is of (CORE-20). No screen shows an episode's year.
  */
 export function episodeItem(series: ItemSummary | null, episode: Episode): ItemSummary {
   const code = codeOf(episode);
@@ -141,6 +142,7 @@ export function episodeItem(series: ItemSummary | null, episode: Episode): ItemS
   };
   const image = series?.image ?? episode.image;
   if (image !== undefined) item.image = image;
+  if (series?.year !== undefined) item.year = series.year;
   if (series?.adult === true) item.adult = true;
   return item;
 }

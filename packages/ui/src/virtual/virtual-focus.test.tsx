@@ -4,7 +4,7 @@
 import type { InputEvent } from '@salon/core/ports';
 import type { FocusEngine, FocusNodeSpec, FocusTarget, IndexKeys } from '@salon/focus';
 import type { VNode } from 'preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveGeometry,
   tilePosition,
@@ -24,6 +24,7 @@ import {
   installDom,
   mount,
   NameTile,
+  pass,
   Screen,
   scrollWrites,
   shift,
@@ -42,7 +43,7 @@ import {
 import type { TileProps, VirtualGridProps, VirtualListProps } from './types.ts';
 import { VirtualGrid } from './virtual-grid.tsx';
 import { VirtualList } from './virtual-list.tsx';
-import { VirtualView } from './virtual-view.tsx';
+import { loadRace } from './virtual-view.tsx';
 import css from './virtual.module.css?raw';
 import styles from './virtual.module.css';
 import { anchoredOffset, poolCapacity, visibleLines } from './window.ts';
@@ -184,6 +185,7 @@ function ClickTile(props: TileProps<Film>): VNode {
 }
 
 let dom: Dom;
+beforeAll(async () => void (await loadRace()));
 beforeEach(() => {
   dom = installDom();
   clicks.length = 0;
@@ -264,21 +266,20 @@ describe('§8 the focus engine', () => {
     expect(first.onBack).not.toHaveBeenCalled();
   });
 
-  it('the core sees an arrow’s repeat and up phases first and never consumes them; the feature’s onAction runs after', () => {
+  it('an arrow’s repeat and up phases pass through the core to the feature’s onAction, then the engine; a long list keeps the repeats for its race (§17)', () => {
     const h = harness();
     const seen: string[] = [];
     const onAction = (event: InputEvent): undefined => {
-      seen.push(`${event.action}:${event.phase}:${pill(host)?.textContent ?? '-'}`);
+      seen.push(`${event.action}:${event.phase}`);
       return undefined;
     };
-    const host = mount(gridView(h, films(500), { onAction, pillText }));
+    mount(gridView(h, films(100), { onAction, pillText }));
     focus(h, 's/grid', 0);
     expect(h.press('down')).toBe(true);
     expect(h.press('down', 'repeat')).toBe(true);
     expect(at(h)).toEqual({ id: 's/grid', index: 12 });
-    expect(pill(host)?.textContent).toBe('13 of 500');
     expect(h.press('down', 'up')).toBe(false);
-    expect(seen).toEqual(['down:down:-', 'down:repeat:-', 'down:up:13 of 500']);
+    expect(seen).toEqual(['down:down', 'down:repeat', 'down:up']);
 
     // Without a feature handler the phases still pass through.
     const bare = harness();
@@ -286,6 +287,7 @@ describe('§8 the focus engine', () => {
     mount(gridView(bare, films(500)));
     focus(bare, 's/grid', 0);
     expect(bare.press('down', 'repeat')).toBe(true);
+    expect(at(bare)).toEqual({ id: 's/grid', index: 6 });
     expect(bare.press('down', 'up')).toBe(false);
   });
 
@@ -549,7 +551,10 @@ describe('§8 a second focus target per tile', () => {
 
     h.renderedCalls.clear();
     const before = indexes(host).join();
-    for (let step = 0; step < 20 && indexes(host).join() === before; step += 1) h.press('up');
+    for (let step = 0; step < 20 && indexes(host).join() === before; step += 1) {
+      h.press('up');
+      dom.afterMove();
+    }
     expect(indexes(host).join()).not.toBe(before);
     expect(h.renderedCalls.get('s/channels')).toBeGreaterThan(0);
     expect(h.renderedCalls.get('s/stars')).toBe(h.renderedCalls.get('s/channels'));
@@ -563,29 +568,30 @@ describe('§10 the position pill', () => {
     focus(h, 's/grid', 0);
     h.press('down');
     expect(pill(host)).toBeNull();
-    h.press('down', 'repeat');
-    h.press('down', 'repeat');
-    h.press('down', 'repeat');
-    expect(pill(host)?.textContent).toBe('25 of 500');
+    pass(h, dom, 800, 'down');
+    const index = at(h)?.index ?? 0;
+    expect(index).toBeGreaterThan(G.columns);
+    expect(pill(host)?.textContent).toBe(`${index + 1} of 500`);
     expect(pill(host)?.parentElement).toBe(viewport(host));
     expect(rule('.pill')).toContain('position: absolute;');
-    expect(rule('.pill')).toContain('top: var(--space-3);');
-    expect(rule('.pill')).toContain('right: var(--space-3);');
-    expect(rule("[dir='rtl'] .pill")).toContain('left: var(--space-3);');
+    expect(rule('.pill')).toContain('top: calc(var(--clip-start, 0px) + var(--space-3));');
+    expect(rule('.pill')).toContain('right: calc(var(--clip-inline, 0px) + var(--space-3));');
+    expect(rule("[dir='rtl'] .pill")).toContain(
+      'left: calc(var(--clip-inline, 0px) + var(--space-3));',
+    );
   });
 
   it('hides PILL_IDLE_MS after the last move (Clock), and on a list of 100 items or fewer never shows', () => {
     const h = harness();
     const host = mount(gridView(h, films(500), { pillText }));
     focus(h, 's/grid', 0);
-    h.press('down', 'repeat');
-    h.clock.advance(PILL_IDLE_MS - 1);
-    expect(pill(host)?.textContent).toBe('7 of 500');
-    h.press('down', 'repeat');
-    expect(h.clock.pending()).toBe(1);
-    h.clock.advance(PILL_IDLE_MS - 1);
-    expect(pill(host)?.textContent).toBe('13 of 500');
-    h.clock.advance(1);
+    h.press('down');
+    pass(h, dom, 800, 'down');
+    const shown = pill(host)?.textContent;
+    h.press('down', 'up');
+    pass(h, dom, PILL_IDLE_MS - 150);
+    expect(pill(host)?.textContent).toBe(shown);
+    pass(h, dom, 150);
     expect(pill(host)).toBeNull();
     expect(h.clock.pending()).toBe(0);
     unmount();
@@ -599,31 +605,35 @@ describe('§10 the position pill', () => {
     expect(few.clock.pending()).toBe(0);
   });
 
-  it('only the pill re-renders while it counts', () => {
+  it('while it counts, only the pill and the tiles that come on screen render', () => {
     const h = harness();
     const host = mount(gridView(h, films(500), { pillText }));
     focus(h, 's/grid', 0);
-    h.press('down', 'repeat');
-    let quiet = 0;
-    for (let step = 0; step < 40; step += 1) {
-      const before = indexes(host).join();
+    h.press('down');
+    pass(h, dom, 600, 'down');
+    let moves = 0;
+    for (let gone = 0; gone < 1_200; gone += 25) {
+      const from = at(h)?.index;
+      const shown = indexes(host);
+      h.clock.advance(25);
+      h.press('down', 'repeat');
       tileRenders.count = 0;
-      const seen = diffs(() => h.press('down', 'repeat'));
-      if (indexes(host).join() !== before) continue; // a window shift renders the window (§6)
-      quiet += 1;
-      expect(seen.get(PositionPill)).toBe(1);
-      expect(seen.has(VirtualView)).toBe(false);
-      expect(tileRenders.count).toBe(0);
+      const seen = diffs(dom.frames);
+      const moved = at(h)?.index !== from;
+      if (moved) moves += 1;
+      expect(seen.has(PositionPill)).toBe(moved);
+      expect(tileRenders.count).toBe(indexes(host).filter((i) => !shown.includes(i)).length);
     }
-    expect(quiet).toBeGreaterThan(10);
-    expect(pill(host)?.textContent).toBe(`${41 * G.columns + 1} of 500`);
+    expect(moves).toBeGreaterThan(8);
+    expect(pill(host)?.textContent).toBe(`${(at(h)?.index ?? 0) + 1} of 500`);
   });
 
   it('is aria-hidden; the native model and a list without pillText show none', () => {
     const h = harness();
     const host = mount(gridView(h, films(500), { pillText }));
     focus(h, 's/grid', 0);
-    h.press('down', 'repeat');
+    h.press('down');
+    pass(h, dom, 800, 'down');
     expect(pill(host)?.getAttribute('aria-hidden')).toBe('true');
     unmount();
 

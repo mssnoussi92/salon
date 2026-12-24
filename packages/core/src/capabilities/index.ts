@@ -8,6 +8,17 @@ export { CAPABILITY_TABLE } from './capability-table.ts';
 // The container → MIME type `canPlayType` is asked about (US-43: the RouteSelector and the html5
 // engine's error mapping read the same row).
 export { mimeOf } from './container-types.ts';
+// The formats Diagnostics asks the browser about, beside what the table believes (US-52b).
+export {
+  FORMAT_CHECKS,
+  FORMAT_IDS,
+  formatLines,
+  type FormatAnswer,
+  type FormatCheck,
+  type FormatId,
+  type FormatLine,
+  type FormatVerdict,
+} from './format-checks.ts';
 export { KEY_MAP_TABLE } from './key-maps.ts';
 export {
   actionForKey,
@@ -22,6 +33,10 @@ export {
   type MediaFacts,
   type ProfileMatch,
 } from './select.ts';
+// What this device's rules can't play, for a title's other copies (CORE-20).
+export { ruledOut } from './ruled-out.ts';
+// Where a film with no picture size at its first frame is one it can't draw (CORE-20): by profile ID.
+export { tellsPictureSize } from './picture-size.ts';
 // Where subtitle tracks may not show (US-44a; US-44 AC9): data keyed by profile ID.
 export { subtitleGapsFor } from './subtitle-gaps.ts';
 // Where the player offers a subtitle file (PLY-07a): data keyed by profile ID.

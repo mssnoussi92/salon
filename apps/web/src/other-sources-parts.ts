@@ -10,26 +10,37 @@
 //   the policy reads the same record at its load, then follows the store, so a choice made in
 //   Settings while the policy lives applies at once (its setMode writes the same value again).
 //   An episode's place in its series is read from the series details of its own account, the one
-//   in use or another (US-69: AccountCatalogues, ADR-0020 §12.4).
+//   in use or another (US-69: AccountCatalogues, ADR-0020 §12.4);
+// - with the household's libraries (./grouped-live-parts.ts, CORE-20): the finder leaves out what
+//   each library hides, and the policy knows the card of what plays, which of its copies follows one
+//   that doesn't start, and which this device can't play, by its profile's rules; the player's end
+//   screen asks for the next episode that only another account has. Without them, as before.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
   createOtherSources,
   createPlayHolds,
   createSourceFinder,
+  episodePlaceIn,
   lineOf,
+  listWith,
   type AccountCatalogues,
   type AccountServices,
   type AccountView,
+  type CopyChoice,
   type OtherSourcesDeps,
+  type OtherSourcesHandle,
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
   type RefuseStart,
+  type TitleCard,
 } from '@salon/core/app';
+import { ruledOut } from '@salon/core/capabilities';
 import type { DataClient } from '@salon/core/data';
-import type { EpisodePlace } from '@salon/core/domain';
-import type { Clock, Db, Logger, PlayOrigin, ReadableStore } from '@salon/core/ports';
+import type { AccountId, LangTag } from '@salon/core/domain';
+import type { CapabilityProfile, Clock, Db, Logger, ReadableStore } from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
+import type { GroupedParts } from './grouped-live-parts.ts';
 
 export interface SourcesPartsDeps {
   readonly playback: Pick<PlaybackControllerHandle, 'state' | 'position' | 'play' | 'intents'>;
@@ -37,7 +48,7 @@ export interface SourcesPartsDeps {
   readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account'>;
   /** SessionService.accounts: the saved accounts in the user's order, as screens show them. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** Any saved account's catalogue (an episode's place, `episodePlace`). */
+  /** Any saved account's catalogue (an episode's place, `episodePlaceIn`). */
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** Settings → Playback → When a stream fails (US-66): the choice the policy follows. */
   readonly mode: ReadableStore<OtherSourcesMode>;
@@ -46,6 +57,22 @@ export interface SourcesPartsDeps {
    * offered or tried at once, with no lookup. Absent: the finder looks, as for any item.
    */
   readonly sourcesOf?: OtherSourcesDeps['sourcesOf'];
+  /** The household by title (CORE-20): its parts, and what orders a card's copies. */
+  readonly household?: {
+    /** The parts once they are there, null before; `load` never rejects. */
+    readonly load: () => Promise<unknown>;
+    readonly loaded: () => Pick<
+      GroupedParts,
+      'cards' | 'cardMemory' | 'episodes' | 'languages'
+    > | null;
+    /** The accounts that take part, the one in use first (`AccountsView.takingPart`). */
+    readonly takingPart: ReadableStore<readonly AccountId[]>;
+    /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
+    readonly languages: () => readonly LangTag[];
+  };
+  /** This device's profile and engine: what it can't play is neither tried nor offered (CORE-20). */
+  readonly profile: CapabilityProfile;
+  readonly engineMajor: number;
   /** salon-library: the policy's setting record. */
   readonly db: Db;
   readonly clock: Clock;
@@ -55,13 +82,15 @@ export interface SourcesPartsDeps {
 export interface SourcesParts {
   readonly resolver: PlaybackResolver;
   readonly refuse: RefuseStart;
+  /** The controller's `movesOn` hook (CORE-20). */
+  readonly movesOn: OtherSourcesHandle['movesOn'];
   /** The player's `sources` dep. */
   readonly player: PlayerSources;
   dispose(): void;
 }
 
 export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
-  const { playback, data, services, accounts, catalogues, mode, db, clock, log } = deps;
+  const { playback, data, services, accounts, catalogues, household, mode, db, clock, log } = deps;
   const holds = createPlayHolds({ pool: services.pool, data, activeId: services.activeId, log });
   const unfollow = holds.follow(playback.state);
   const finder = createSourceFinder({
@@ -69,6 +98,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     data,
     accounts,
     account: services.account,
+    choices: (libraryKey) => household?.loaded()?.languages.of(libraryKey) ?? null,
     clock,
     log,
   });
@@ -81,24 +111,35 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     }
     hosts = now;
   });
-  const episodePlace = async (
-    origin: PlayOrigin,
-    signal: AbortSignal,
-  ): Promise<EpisodePlace | null> => {
-    const { seriesId } = origin;
-    if (seriesId === undefined) return null;
-    const catalogue = catalogues.of(origin.accountId);
-    const { data: series } = await catalogue.seriesDetail(seriesId, { signal, priority: 'user' });
-    const episode = series.episodes.find((one) => one.id === origin.item.id);
-    return episode === undefined ? null : { season: episode.season, number: episode.number };
+  const choice = (card: TitleCard): CopyChoice => {
+    const begun = household?.loaded()?.cards.begun(card)?.copy ?? null;
+    return {
+      accounts: household?.takingPart.get() ?? [],
+      languages: household?.languages() ?? [],
+      cannotPlay: ({ container = '' }) =>
+        ruledOut(deps.profile, { mode: 'vod', container }, deps.engineMajor),
+      ...(begun === null ? {} : { begun }),
+    };
   };
   const policy = createOtherSources({
     playback,
     intents: playback.intents,
     finder,
     accounts,
-    episodePlace,
+    episodePlace: (origin, signal) =>
+      episodePlaceIn(catalogues.of(origin.accountId), origin, { signal, priority: 'user' }),
     ...(deps.sourcesOf === undefined ? {} : { sourcesOf: deps.sourcesOf }),
+    ...(household === undefined
+      ? {}
+      : {
+          cards: {
+            of: (itemKey) => household.loaded()?.cardMemory.of(itemKey),
+            choice,
+            same: (episode, series, signal) =>
+              household.loaded()?.episodes.same(episode, series, 'user', signal) ??
+              Promise.resolve(null),
+          },
+        }),
     db,
     clock,
     log,
@@ -113,14 +154,21 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
   return {
     resolver: holds.resolver,
     refuse: policy.refuse,
+    movesOn: policy.movesOn,
     player: {
       state: policy.state,
       notice: policy.notice,
       accounts,
       lineOf,
+      listWith,
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
+      leave: () => {
+        policy.leave();
+      },
+      nextElsewhere: (episode, signal) =>
+        household?.loaded()?.episodes.next(episode, choice, signal) ?? Promise.resolve(null),
     },
     dispose() {
       stopMode();

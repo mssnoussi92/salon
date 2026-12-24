@@ -10,7 +10,8 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-/** 04 B5: JS, CSS, HTML, SVG, JSON (version.json and the Vite manifest). */
+/** 04 B5: JS, CSS, HTML, SVG, JSON (version.json and the Vite manifest). Not the fonts: a woff2 is
+    compressed already (UI-13a). */
 const COMPRESSIBLE = /\.(js|mjs|css|html|svg|json|webmanifest|txt|xml)$/i;
 /** 04 B5: "above 1 KB". */
 export const MIN_BYTES = 1024;

@@ -27,7 +27,7 @@ import type {
   Programme,
 } from '../../domain/index.ts';
 import type { MatchingRules, MatchLevel } from '../../domain/matching/types.ts';
-import type { DataClient, LibraryRepository, LoadOpts } from '../../data/index.ts';
+import type { DataClient, LoadOpts } from '../../data/index.ts';
 import type {
   Clock,
   Db,
@@ -41,7 +41,7 @@ import type {
 } from '../../ports/index.ts';
 import type { AccountView, Countdown, SessionService } from '../accounts/types.ts';
 import type { CatalogueService } from '../catalogue.ts';
-import type { ContentLanguageService } from '../languages/types.ts';
+import type { ContentLanguageService, LanguageRecords } from '../languages/types.ts';
 import type { LibraryStore } from '../library/library-repository.ts';
 import type { LibraryService } from '../library/service-types.ts';
 import type { ActiveAccount } from '../catalogue-service.ts';
@@ -270,6 +270,11 @@ export interface SourceFinderDeps {
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** The saved account records (CORE-19c): each copy's `itemKey` is under its account's library. */
   readonly account: (id: AccountId) => Account | undefined;
+  /**
+   * What a library shows (`LibraryLanguages.of`): a copy of a category it hides is no source (US-63;
+   * CORE-20). Absent, or null while the libraries' choices aren't loaded: nothing is left out.
+   */
+  readonly choices?: (libraryKey: LibraryKey) => Pick<LibraryChoices, 'ready' | 'state'> | null;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;
@@ -496,10 +501,7 @@ export interface LibraryLanguages {
 export interface LibraryLanguagesDeps {
   /** The app's: the choices of the library of the account in use (CORE-18b). */
   readonly languages: ContentLanguageService;
-  readonly library: Pick<
-    LibraryRepository,
-    'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs' | 'setSourcePrefs'
-  >;
+  readonly library: LanguageRecords;
   /** SessionService.accounts: the saved accounts in saved order, and the one in use. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** The saved account records: each account's LibraryKey. */

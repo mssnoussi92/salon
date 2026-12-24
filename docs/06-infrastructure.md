@@ -402,7 +402,7 @@ One user per companion instance means the staging process can't read production'
 │   ├── current -> releases/<buildId>  PRODUCTION: chooses index.html and version.json on :80
 │   └── staging -> releases/<buildId>  STAGING: the same on :8080
 ├── companion/                         deploy:deploy 0755 (empty until v0.2)
-│   ├── releases/<buildId>/            server.mjs (one bundled file) + any native add-ons
+│   ├── releases/<buildId>/            server.mjs, index-worker.mjs (two bundled files) + any native add-ons
 │   ├── current -> releases/<buildId>  read by salon-companion@prod
 │   └── staging -> releases/<buildId>  read by salon-companion@staging
 ├── probe/                             deploy:deploy 0755. Step A: the G0a probe page, served at /probe/ on :80
@@ -426,7 +426,7 @@ One user per companion instance means the staging process can't read production'
     └── staging/index-hmac.key         dir root:salon-staging 0750; key 0640, its own key
 
 /var/lib/salon/                        (v0.2) StateDirectory parent
-├── prod/                              salon-prod 0700: index/<indexId>.json.gz, later sync/ and catalogue/
+├── prod/                              salon-prod 0700: index/<indexId>.rows, later sync/ and catalogue/
 └── staging/                           salon-staging 0700: index/ (QA account only)
 
 /usr/local/bin/salon-activate          root:root 0755 (deploy, promote, roll back, list; §5.2)
@@ -763,6 +763,7 @@ SALON_INDEX_HMAC_KEY_FILE=/etc/salon/secrets/prod/index-hmac.key   # …/secrets
 #                                                              staging.env only: SALON_QA_SINK=1
 ```
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
+- **The companion refuses to start** when one that it reads is missing or wrong, and names it. Since `CMP-03a` these are also `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE`. It makes the index folder itself, inside the unit's `StateDirectory`; the key must have 32 bytes or more, as step E2 makes it. It doesn't read `SALON_STATE_DIR` and `SALON_QA_SINK`.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
 **Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.
@@ -1210,7 +1211,7 @@ sequenceDiagram
   participant S as CT 110 (deploy user, salon-activate)
   participant C as salon-companion@staging (v0.2)
   participant K as Caddy staging site (:8080)
-  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion/server.mjs from v0.2]
+  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion with server.mjs and index-worker.mjs from v0.2]
   L->>L: checks: size budgets, SEC-08 content-free scan, version.json.buildId == BUILD_ID, mode production|test
   L->>S: rsync -a dist/web/ → .incoming/BUILD_ID/web/ [and dist/companion/ → .incoming/BUILD_ID/companion/]
   L->>S: ssh salon salon-activate --channel staging BUILD_ID

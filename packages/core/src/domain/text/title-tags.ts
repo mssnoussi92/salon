@@ -3,7 +3,7 @@
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
 import type { LanguagePhrases } from '../language/types.ts';
 import { foldWords, withoutArticle } from './normalise.ts';
-import type { TitleRules } from './title-rules.ts';
+import { TITLE_RULES, type TitleRules } from './title-rules.ts';
 
 /** How far from brackets a tag may stand and still go; each reach includes the ones before it. */
 export const REACH = {
@@ -218,4 +218,24 @@ export function readTags(
 /** True when the word may be part of a tag outside brackets. */
 export function isOpenWord(word: NameWord | undefined, rules: TagRules): boolean {
   return word !== undefined && formsOf(word.word, false).some((form) => rules.openWords.has(form));
+}
+
+/**
+ * For each of the words of a search, folded: whether it is a tag, or part of one, that may go outside
+ * brackets. In any case, because people type in lower case. So a tag that is also a word (`it`, `us`)
+ * is one here: the caller must not take it for a tag only.
+ *
+ *   areTags(['larkhollow', 'full', 'hd', 'fr'])  // [false, true, true, true]
+ */
+export function areTags(words: readonly string[], rules: TitleRules = TITLE_RULES): boolean[] {
+  const tagRules = tagRulesOf(rules);
+  const typed = words.map((word): NameWord => ({ word, start: 0, end: 0, capitals: true }));
+  const found = words.map(() => false);
+  let at = 0;
+  while (at < words.length) {
+    const length = phraseAt(typed, at, REACH.separated, tagRules)?.words.length ?? 0;
+    found.fill(true, at, at + length);
+    at += Math.max(length, 1);
+  }
+  return found;
 }

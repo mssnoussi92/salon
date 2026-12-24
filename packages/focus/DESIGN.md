@@ -52,7 +52,7 @@ packages/focus/src/
 
 ## 4. Moves
 ### 4.1 Index nodes
-`stepIndex()` is the whole rule and ships in this PR: prev/next stay on the line, Up/Down keep the column, Down onto a shorter last line lands on its last item, nothing wraps (05 §5.3 rules 2–3). `null` means the edge: the move leaves the node (§4.3). One step per `down` or `repeat` event in v0.1 (05 §5.3 rule 5); a page step from `heldMs` is `US-14b` (v0.2), added as a `stepIndex` option.
+`stepIndex()` is the whole rule and ships in this PR: prev/next stay on the line, Up/Down keep the column, Down onto a shorter last line lands on its last item, nothing wraps (05 §5.3 rules 2–3). `null` means the edge: the move leaves the node (§4.3). One step per `down` or `repeat` event. A held key's faster steps through a long list are the virtualiser's (US-14b, `packages/ui/src/virtual/DESIGN.md` §17): it consumes the repeats in the node's `onAction` and calls `focus()` at its own rhythm, so this rule needs no option.
 
 ### 4.2 Containers
 - `row`: prev/next go to the previous or next focusable sibling by order. `column`: Up/Down. Any other direction leaves the container.
@@ -97,7 +97,7 @@ input.subscribe((event) => { press(event); return shell.handle(event); });
 | Action | What `handle()` does |
 |---|---|
 | any but `back` | First `onAction(event, at)` on the focused node, then each ancestor up to the nearest trap or the root. `true` → consumed. `'native'` → stop, return false (the platform default happens: a text field being edited). None is called while the focus is outside the topmost trap (a trap open with nothing focusable yet): nothing behind an overlay acts on a key. |
-| arrows, `down`/`repeat` | One move (§4). Consumed even at an edge. With nothing focused: the root's entry. A key move cancels a pending `focus` or `restore`. |
+| arrows, `down`/`repeat` | One move (§4). Consumed even at an edge, where a `down` (not a `repeat`) puts `data-focus-nudge` (`left`, `right`, `up`, `down`) on the focused element for 150 ms: `focus-ring.css` moves its frame that way and back (05 §2.9). With nothing focused: the root's entry. A key move cancels a pending `focus` or `restore`. |
 | arrows, `up` | Not a move: false. |
 | `ok` | `down`: `element.click()` on the focused position, consumed; one activation path for keys, pointer and touch, buttons keep `onClick`. `repeat` and `up`: consumed, so a native Enter or Space activation never doubles it. Not rendered: consumed, nothing. |
 | `back` | `down`: `onBack(at)` on the focused node, then each ancestor up to the nearest trap (05 §5.2 rows 3–7: hide controls, back to the primary pane, a grid to its first item); none while the focus is outside the topmost trap. Unconsumed → false, and the shell closes the overlay, pops the screen or asks "Leave Salon?" (03 §3.6). `repeat` and `up`: consumed, nothing called, so one press never does two things (a grid jumps to its top on `down`, and its `up` doesn't reach the shell) and holding Back never pops several screens. A Back from `popstate` or the launcher has no `up` (ports/input.ts). |
@@ -193,7 +193,7 @@ const input = createInputSource({
   keys: (key) => actionForKey(keyMap, key),                // focus imports ports only (03 §3.1)
   clock,                                                   // monotonic() for at and heldMs; after() for timers
   mode: INITIAL_INPUT_MODE[uiMode],                        // tv: keys, touch: touch, desktop: pointer
-  keyLog: (entry) => keyLog.push(entry),                   // the root's ring; CORE-14 persists it
+  keyLog: (entry) => keyTest?.(entry),                     // Diagnostics' key test, while it is open (US-52b)
 });
 ```
 
@@ -201,14 +201,14 @@ const input = createInputSource({
 |---|---|
 | Keys | `keydown` and `keyup` on the document (bubble phase, so a field's own handler runs first). The key map's lookup: by `key`, then `kc:<keyCode>`; a key mapped to `back` counts only where the profile takes Back from `keydown` (PLT-03). |
 | Phases | `down`, then `repeat` for each event the browser flags `repeat`, then `up`. A key is told apart by its code (by its name when the code is 0), because webOS may name the same key `'Unidentified'` on its down and `''` on its up. A `repeat` whose down came before the page listened starts the press; a `down` (in a text field too) replaces a press whose key-up never came, without an `up` for the lost one (US-42: a seek that commits on release sees that press end only through the next press, so it must not wait on the lost one); an `up` without its press is no event. A press belongs where its `down` came: a press of the app's keeps its repeats and its `up` even when its own action moved focus into a text field before they came (a Back that returns to the search field), and a key of the field's stays the field's (below). Whether the TVs flag their repeats is UNVERIFIED: the key log shows it. |
-| Hold | Every event carries `heldMs`, from the press's first event. `holdStage(heldMs, thresholds)` turns it into a step: the VOD seek's 10, 30 and 60 s (US-42, `[1000, 3000]`), a screen per repeat after 2 s (US-14b, `[2000]`). |
+| Hold | Every event carries `heldMs`, from the press's first event. `holdStage(heldMs, thresholds)` turns it into a step: the VOD seek's 10, 30 and 60 s (US-42, `[1000, 3000]`), the paces of a race through a long list (US-14b, `RACE` in the virtualiser). |
 | Consumption | The first subscriber that returns true consumes; later ones don't see the event; its default is prevented. A press consumed on its `down` keeps its repeats and `up` prevented too, so a Space that toggled play/pause never clicks the button under it on key-up. A listener unsubscribed by an earlier one isn't called for that event. |
 | Text fields | In an element that takes typed text (`isTextEntry`), a key that edits text (one character, Backspace, Delete, a `Dead` accent, an IME's `Process`) or an IME composition (`isComposing`, keyCode 229) stays with the field: no action, no key-log entry, no mode change. Arrows, Enter, Escape and 461 still act. Any other key pressed there with no action (Tab, a modifier, a shortcut) is not logged either; Tab still makes the mode `keys`. Each key pressed in a field is the field's until its key-up: its repeats and key-up are dropped wherever they land (no event, no log), because focus may leave the field while it is still held (Enter commits the field, Tab moves on). A window `blur` keeps that set (a typed key still held when the window comes back stays the field's); a key leaves it on its key-up or on its next `down`. |
 | Shortcuts | A key with Ctrl, Alt or Meta is the browser's: no action, default kept (Alt+← is the browser's Back, which US-12's trap catches). |
 | Blur | The window's `blur` ends each held key with an `up` (a seek commits on release; the `data-key-repeat` tail starts). |
 | Mode | `mode` (ReadableStore) and `data-input` on `<html>`: `keys` on a keydown (not a bare modifier, a shortcut or typing); `pointer` on a mouse press, a real mouse move (Chromium sends a `pointermove` when content scrolls under a still pointer: same position, no change) or a wheel; `touch` on a touch or a pen. focus-ring.css hides the ring for `data-input='touch'` in any UI mode and for the mouse on the desktop (05 §2.8); the LG pointer keeps it. |
 | Repeat cue | `data-key-repeat` on `<html>` from an arrow's first `repeat`, set before the subscribers see it, until 100 ms after its `up`; tokens.css makes motion instant meanwhile (05 §2.9). With no repeat and no `up` for 1 s it goes anyway (a lost key-up). Only arrows. |
-| Key log | Each key received, mapped or not: every `down` and `up` and the first `repeat` of a press, with its action and whether it was consumed (`KeyLogEntry`). Nothing pressed in a text field unless it is an action, nor the repeats and key-up of a key pressed there, wherever they land; no orphan key-up in a field; not the `up` a blur makes. The root keeps the last 100 (`App.keyLog`, CORE-03's ring); CORE-14 persists it, US-52a shows it. |
+| Key log | Each key received, mapped or not: every `down` and `up` and the first `repeat` of a press, with its action and whether it was consumed (`KeyLogEntry`). Nothing pressed in a text field unless it is an action, nor the repeats and key-up of a key pressed there, wherever they land; no orphan key-up in a field; not the `up` a blur makes. The root hands it to Diagnostics' key test and to nothing else: no key is recorded while the test isn't open (US-52 AC5, US-52b); CORE-14 keeps the test's last 50. |
 | Not here | The launcher's `salonhost` Back (US-18d; it joins §14's pairing), media keys' meaning in the player (US-14a), pointer hover focus (US-13). |
 
 ## 14. The history trap (US-12, `src/input/history-trap.ts`)

@@ -8,10 +8,11 @@
 //   - a load is cancelled when its `<img>` goes: the tile left the virtual list's window or the
 //     pool recycled it for another item (a new URL is a new `<img>`, keyed). Dropping `src` stops
 //     the request and releases a loaded image, so image memory stays bounded (US-56 AC2);
-//   - a failed load (an error, or no answer in IMAGE_TIMEOUT_MS) hides its `<img>`, leaving the
-//     initials tile, and its URL is not tried again this session (US-30 AC2).
+//   - a failed load (an error, or no answer in IMAGE_TIMEOUT_MS) hides its `<img>`, its slot draws
+//     the ornament or the initials, and its URL is not tried again this session (US-30 AC2).
 // The `<img>` is the loader: it is in the page from the start, without `src`, and the pipeline sets
-// `src`, `hidden` and `data-loaded` on it through the DOM, so a load renders no component.
+// `src`, `hidden` and `data-loaded` on it through the DOM, so a load renders no component; only a
+// failure renders its own slot.
 import { imageUrlFor, type ImageScreen, type ImageUse } from '@salon/core/domain';
 import type { Clock, ReadableStore, UiMode, Unsubscribe } from '@salon/core/ports';
 
@@ -34,13 +35,19 @@ const LOADED_ATTRIBUTE = 'data-loaded';
 export interface ImagePipeline {
   /** The URL to request for `src` (the provider's) used as `use` on this screen (05 §3.4). */
   urlFor(src: string, use: ImageUse): string;
-  /** This URL failed earlier this session: show the initials and request nothing (US-30 AC2). */
+  /** This URL failed earlier this session: show no image and request nothing (US-30 AC2). */
   failed(url: string): boolean;
   /**
    * Loads `url` into `img` when a slot is free. Returns the cancel: a waiting load never starts; a
    * running or finished one drops its `src` and gives its slot back. Call it when the `<img>` goes.
+   * `failed` is called once when the load fails: the slot draws its ornament or its initials then.
    */
-  load(img: HTMLImageElement, url: string): Unsubscribe;
+  load(img: HTMLImageElement, url: string, failed?: () => void): Unsubscribe;
+  /**
+   * Asks for no new image until the returned function is called: a held key races through a list
+   * (US-14b; 05 §2.9). What waits keeps its turn; what runs goes on.
+   */
+  hold(): Unsubscribe;
 }
 
 /** Tells the pipeline when a waiting `<img>` comes on screen or leaves it. */
@@ -87,6 +94,7 @@ const intersection: VisibilityFactory = (changed) => {
 interface Job {
   readonly img: HTMLImageElement;
   readonly url: string;
+  readonly failed: (() => void) | undefined;
   state: 'waiting' | 'running' | 'done';
   /** On screen now, as the Visibility last said. */
   visible: boolean;
@@ -105,6 +113,7 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
   const waiting: Job[] = [];
   const watched = new Map<Element, Job>();
   let running = 0;
+  let held = 0;
   let pumping = false;
 
   const visibility = (options.visibility ?? intersection)((img, visible) => {
@@ -150,10 +159,11 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
     if (loaded) {
       job.img.setAttribute(LOADED_ATTRIBUTE, '');
     } else {
-      // The initials tile shows through; a request still open (the timeout) stops.
+      // A request still open (the timeout) stops.
       job.img.hidden = true;
       job.img.removeAttribute('src');
       remember(job.url);
+      job.failed?.();
     }
     pump();
   };
@@ -176,7 +186,7 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
     if (pumping) return;
     pumping = true;
     try {
-      while (running < limit && waiting.length > 0) {
+      while (held === 0 && running < limit && waiting.length > 0) {
         const onScreen = waiting.findIndex((job) => job.visible);
         const [job] = waiting.splice(onScreen === -1 ? 0 : onScreen, 1);
         if (job !== undefined) start(job);
@@ -203,13 +213,14 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
   return {
     urlFor: (src, use) => imageUrlFor(src, use, screen()),
     failed: (url) => failures.has(url),
-    load(img, url) {
+    load(img, url, failed) {
       img.removeAttribute(LOADED_ATTRIBUTE);
       img.hidden = false;
-      const job: Job = { img, url, state: 'waiting', visible: false };
+      const job: Job = { img, url, failed, state: 'waiting', visible: false };
       if (failures.has(url)) {
         job.state = 'done';
         img.hidden = true;
+        failed?.();
         return () => undefined;
       }
       waiting.push(job);
@@ -217,6 +228,16 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
       visibility?.observe(img);
       pump();
       return () => cancel(job);
+    },
+    hold() {
+      held += 1;
+      let on = true;
+      return () => {
+        if (!on) return;
+        on = false;
+        held -= 1;
+        pump();
+      };
     },
   };
 }

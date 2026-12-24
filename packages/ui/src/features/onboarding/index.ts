@@ -29,6 +29,7 @@ export type {
   CleanServer,
   LoginFields,
   OnboardingDeps,
+  PasteReader,
   ReplaceTarget,
   Replacement,
   SaveResult,

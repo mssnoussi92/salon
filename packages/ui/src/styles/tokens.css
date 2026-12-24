@@ -1,5 +1,7 @@
-/* Design tokens (UI-02a): every value of UX §2 as a custom property with a semantic name (UX §2.1).
-   The only file with raw colours (04 §3.2). Values are in rem of the root font size:
+/* Design tokens (UI-02a; the new look: UI-13a, OD-22): every value of UX §2 as a custom property with
+   a semantic name (UX §2.1). The only file with raw colours (04 §3.2), written as plain literals so
+   that something else than a web page can read them. The names of v2 stay, as roles: a screen that
+   nobody has redrawn is repainted by this file alone. Values are in rem of the root font size:
    - `:root` holds the desktop values and everything the modes share;
    - `[data-ui='touch']` (phone, tablet) and `[data-ui='tv']` override only what differs. The UI
      mode (US-15) sets `data-ui` on the root element; without it the page is in the desktop family.
@@ -12,51 +14,191 @@
    arrow is held (motion becomes instant, UX §2.9) and `data-input` (focus-ring.css). */
 
 :root {
-  /* Colour, dark theme (UX §2.2). Contrast pairs are checked in tokens.test.ts. */
-  --color-bg-canvas: #0b0e14;
-  --color-bg-surface-1: #141923;
-  --color-bg-surface-2: #1c2230;
-  --color-bg-surface-3: #283043;
-  --color-line-subtle: #2e3646;
-  --color-line-strong: #6b768e;
-  --color-text-primary: #f3f5f9;
-  --color-text-secondary: #b7bfcd;
-  --color-text-tertiary: #8e98aa;
-  --color-text-disabled: #5f6878;
-  --color-text-inverse: #0b0e14;
-  --color-accent: #5b9dff;
-  --color-focus: #fff;
-  --color-success: #3dd68c;
-  --color-warning: #ffb547;
-  --color-danger: #ff7070;
-  --color-info: #6eb6ff;
-  --color-scrim: rgb(0 0 0 / 72%);
+  /* Colour, the one theme (UX §2.2), Velours: a plum wall, a warm lamp, a table of a cooler violet.
+     styles.test.ts computes the contrast pairs that UX §2.2 asks for. */
 
-  /* Over video (UX §2.7): top 0 → 0.72, bottom 0 → 0.85; text only where the scrim is ≥ 0.72. */
-  --color-scrim-clear: rgb(0 0 0 / 0%);
-  --color-scrim-strong: rgb(0 0 0 / 85%);
+  /* The wall: from its top to its foot, and its darkest value where a flat colour is needed. */
+  --color-bg-canvas: #07030d;
+  --color-wall-top: #230a30;
+  --color-wall-mid: #140720;
+  --color-wall-low: #090411;
 
-  /* Initials tiles for missing art, picked by a hash of the name (UX §2.2, §2.11). */
-  --color-tile-1: #2f4a7a;
-  --color-tile-2: #5a3a7a;
-  --color-tile-3: #2f6b5e;
-  --color-tile-4: #7a5530;
-  --color-tile-5: #7a3446;
-  --color-tile-6: #2f6273;
-  --color-tile-7: #5a6b2f;
-  --color-tile-8: #6b3a6b;
+  /* The wall under the TV's header (156 of its 1,080), where the header fades into it. */
+  --color-wall-header: #1f092b;
 
-  /* Typography (UX §2.4): system fonts only; size / line height / weight per style. The names are
-     quoted because a custom property is not a font-family declaration. */
+  /* A piece on the wall; the table, top and foot; a key on the table, top and foot (UX §2.7). */
+  --color-bg-surface-1: #2a0f3a;
+  --color-bg-surface-2: #21164f;
+  --color-table-low: #0e0928;
+  --color-bg-surface-3: #3a2a7a;
+  --color-key-low: #271b58;
+
+  /* The two lit edges: the table's, 90 % in the middle and nothing at both ends; a key's, 40 %. */
+  --color-table-edge: #ff8fa6;
+  --color-key-edge: #a996ff;
+  --color-line-subtle: #4c3169;
+  --color-line-strong: #92709a;
+
+  /* Words: linen; `on-table` for facts on the table and on a key; ink on linen and on the lamp;
+     `on-mark` on a fill made of a mark's colour (a status chip): ink, linen inside a focused control
+     (focus-ring.css), where the mark itself is ink. */
+  --color-text-primary: #fff3ec;
+  --color-text-secondary: #e9c3d6;
+  --color-text-tertiary: #b08cb6;
+  --color-text-on-table: #c9bdf2;
+  --color-text-disabled: #7d6884;
+  --color-text-inverse: #2b0522;
+  --color-text-inverse-soft: #5c1840;
+  --color-text-on-mark: #2b0522;
+
+  /* The focus: linen. The lamp: what is lit, the thread's start and an icon's second light, the main key's three
+     stops, and the halo under the focus. */
+  --color-focus: #fff3ec;
+  --color-accent: #ffc57d;
+  --color-accent-2: #ff6a85;
+  --color-accent-1-button: #ffdb97;
+  --color-accent-2-button: #ffa06e;
+  --color-accent-3-button: #ff6f88;
+  --color-glow: #ff4f86;
+  --color-thread-track: rgb(255 243 236 / 20%);
+
+  /* The plate behind a channel's logo, a middle tone: a white and a black logo both read on it. */
+  --color-plate-1: #c3b2f2;
+  --color-plate-2: #8d78cc;
+  --color-plate-3: #6a54ae;
+
+  /* Status (UX §2.3): always with an icon and a word. */
+  --color-success: #76dca8;
+  --color-warning: #ffde4d;
+  --color-danger: #ff8e86;
+  --color-info: #86c8ff;
+
+  /* The veil: behind words on a picture and behind a sheet. The three scrims are v2's names for it,
+     at the strengths v2's screens ask for, until UI-20. */
+  --color-veil: #12051c;
+  --color-veil-sheet: rgb(18 5 28 / 62%);
+  --color-scrim: rgb(18 5 28 / 72%);
+  --color-scrim-clear: rgb(18 5 28 / 0%);
+  --color-scrim-strong: rgb(18 5 28 / 85%);
+
+  /* The ornament for a missing picture (UX §2.11), four ways: its ground, the arch's three rings from
+     outside in, the bowl's three, the dot. */
+  --color-orn-1-ground: #1d1450;
+  --color-orn-1-arch-1: #30217a;
+  --color-orn-1-arch-2: #ff8a73;
+  --color-orn-1-arch-3: #241963;
+  --color-orn-1-bowl-1: #3d2c92;
+  --color-orn-1-bowl-2: #ffd6a0;
+  --color-orn-1-bowl-3: #1d1450;
+  --color-orn-1-dot: #ffc57d;
+  --color-orn-2-ground: #4a1050;
+  --color-orn-2-arch-1: #741c6e;
+  --color-orn-2-arch-2: #ff6e86;
+  --color-orn-2-arch-3: #4a1050;
+  --color-orn-2-bowl-1: #8a2a7c;
+  --color-orn-2-bowl-2: #ffd9c4;
+  --color-orn-2-bowl-3: #5c1660;
+  --color-orn-2-dot: #ffc57d;
+  --color-orn-3-ground: #8e1c4e;
+  --color-orn-3-arch-1: #b32b5e;
+  --color-orn-3-arch-2: #ffb27a;
+  --color-orn-3-arch-3: #8e1c4e;
+  --color-orn-3-bowl-1: #c43b66;
+  --color-orn-3-bowl-2: #3a2683;
+  --color-orn-3-bowl-3: #8e1c4e;
+  --color-orn-3-dot: #ffe3be;
+  --color-orn-4-ground: #2b0f3a;
+  --color-orn-4-arch-1: #4b1c61;
+  --color-orn-4-arch-2: #c9a2ff;
+  --color-orn-4-arch-3: #2b0f3a;
+  --color-orn-4-bowl-1: #5a2674;
+  --color-orn-4-bowl-2: #ff8a73;
+  --color-orn-4-bowl-3: #2b0f3a;
+  --color-orn-4-dot: #ffc57d;
+
+  /* The lamp's light on the wall (UX §2.2, §2.12): the stops of one ellipse, from the lamp's heart to
+     the wall, one set per section, for `radial-gradient(ellipse … at …, var(--wall-light))`; and how
+     strongly the lamp burns, the opacity of the layer that holds it. The heart is a token of its own:
+     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. The
+     phone and the Fold paint them behind a screen that is redrawn (UI-13c); the TV will (UI-13b). */
+  --wall-light-heart: rgb(255 154 102 / 96%);
+  --wall-light-hot: rgb(255 79 120 / 96%);
+  --wall-light:
+    var(--wall-light-heart) 0%, rgb(255 79 120 / 95%) 15%, rgb(255 79 120 / 82%) 26%,
+    rgb(179 29 124 / 76%) 41%, rgb(179 29 124 / 42%) 56%, rgb(70 18 95 / 46%) 70%,
+    rgb(70 18 95 / 18%) 86%, rgb(70 18 95 / 0%) 100%;
+  --wall-light-level: 1;
+
+  /* The matter of the table and of a key (UX §2.7), and the main key's on touch and desktop. One
+     token each, so that a lighter look on a TV that can't afford them is a change of this file. */
+  --matter-wall: linear-gradient(
+    to bottom,
+    var(--color-wall-top),
+    var(--color-wall-mid) 50%,
+    var(--color-wall-low)
+  );
+  --matter-table: linear-gradient(to bottom, var(--color-bg-surface-2), var(--color-table-low));
+  --matter-key: linear-gradient(to bottom, var(--color-bg-surface-3), var(--color-key-low));
+  --matter-button: linear-gradient(
+    105deg,
+    var(--color-accent-1-button),
+    var(--color-accent-2-button) 50%,
+    var(--color-accent-3-button)
+  );
+  --matter-plate:
+    radial-gradient(
+      ellipse 80% 60% at 22% 0%,
+      rgb(255 255 255 / 32%) 0%,
+      rgb(255 255 255 / 0%) 100%
+    ),
+    linear-gradient(160deg, var(--color-plate-1), var(--color-plate-2) 50%, var(--color-plate-3));
+
+  /* The table's lit top edge, painted 2 px high over its matter (`side`: down the inner edge of a table
+     that stands on its side), and a key's 1 px. */
+  --table-edge: linear-gradient(
+    to right,
+    rgb(255 143 166 / 0%) 5%,
+    rgb(255 143 166 / 90%) 50%,
+    rgb(255 143 166 / 0%) 95%
+  );
+  --table-edge-side: linear-gradient(
+    to bottom,
+    rgb(255 143 166 / 0%) 5%,
+    rgb(255 143 166 / 90%) 50%,
+    rgb(255 143 166 / 0%) 95%
+  );
+  --key-edge: inset 0 1px 0 rgb(169 150 255 / 40%);
+  --key-edge-hover: inset 0 1px 0 rgb(169 150 255 / 80%);
+  --plate-edge: inset 0 1px 0 rgb(255 255 255 / 55%);
+
+  /* The rim of light around the arch window (UX §2.14): the lamp's own colours, brighter where the lamp
+     stands, behind the picture. */
+  --window-rim: linear-gradient(
+    to bottom,
+    var(--color-accent-2),
+    var(--color-table-edge) 25%,
+    var(--color-line-strong)
+  );
+
+  /* Typography (UX §2.4): one bundled family for Latin and Arabic (fonts.css), then the system's fonts
+     for the letters it lacks; size / line height / weight per style. The names are quoted because a
+     custom property is not a font-family declaration. */
   --font-family-base:
-    system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Noto Sans', 'Helvetica Neue', 'Arial',
+    'Salon', system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Noto Sans', 'Noto Sans Arabic',
     sans-serif;
   --font-weight-regular: 400;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
+  --type-wall-1-size: 4rem;
+  --type-wall-1-line: 4.75rem;
+  --type-wall-1-weight: var(--font-weight-semibold);
+  --type-wall-2-size: 2.75rem;
+  --type-wall-2-line: 3.375rem;
+  --type-wall-2-weight: var(--font-weight-semibold);
+  --type-wall-tracking: -0.025em;
   --type-display-size: 2.5rem;
   --type-display-line: 3rem;
-  --type-display-weight: var(--font-weight-bold);
+  --type-display-weight: var(--font-weight-semibold);
   --type-title-1-size: 1.75rem;
   --type-title-1-line: 2.25rem;
   --type-title-1-weight: var(--font-weight-semibold);
@@ -92,25 +234,48 @@
   --space-8: 3rem;
   --space-9: 4rem;
 
-  /* Radii (UX §2.6). The focus ring adds its offset to the element's radius (focus-ring.css). */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-sheet: 1rem;
+  /* Radii (UX §2.6). The focus frame adds its offset to the element's radius (focus-ring.css). */
+  --radius-sm: 0.375rem;
+  --radius-md: 1rem;
+  --radius-poster: 1rem;
+  --radius-picture: 1.125rem;
+  --radius-lg: 1.75rem;
+  --radius-table: 2rem;
+  --radius-sheet: 1.75rem;
+  --radius-window-foot: 1.625rem;
   --radius-pill: 999px;
 
-  /* Elevation (UX §2.7): surface steps and a 1 px edge; a static shadow on touch and desktop only. */
+  /* Elevation (UX §2.7): three depths, told by their colour and one lit edge; a static shadow in the
+     wall's low colour on touch and desktop only: under a piece that floats, over a table's top. */
   --edge-width: 1px;
-  --shadow-raised: 0 0.5rem 1.5rem rgb(0 0 0 / 50%);
+  --shadow-raised: 0 1rem 2.5rem rgb(9 4 17 / 60%);
+  --shadow-table: 0 -1rem 2.5rem rgb(9 4 17 / 60%);
 
-  /* Focus and interaction (UX §2.8, UX-3): the same ring in every mode, 4 TV px with a 2 TV px
-     canvas gap, 6 TV px outside the element. */
+  /* Focus and interaction (UX §2.8). The frame of light around a picture, and around a control on the
+     desktop's keyboard: 3 px and a 3 px dark gap here, 7 and 7 TV px on TV. On TV a control of words
+     is filled instead, with a ring of 4 TV px in the lamp's colour 7 TV px away. The scale and the
+     halo are the TV's costly signs, each behind its own token: 1 and `none` take them away. The gap
+     and the ring keep the page's colours when a focused control redefines its own; `shade` and
+     `track` are ink on linen, for what is a key or a track inside such a control. */
+  --focus-frame-width: 0.1875rem;
+  --focus-frame-gap: 0.1875rem;
   --focus-ring-width: 0.25rem;
-  --focus-ring-gap: 0.125rem;
-  --focus-ring-offset: 0.375rem;
+  --focus-ring-gap: 0.4375rem;
+  --focus-gap-color: var(--color-bg-canvas);
+  --focus-ring-color: var(--color-accent);
+  --color-focus-shade: rgb(43 5 34 / 12%);
+  --color-focus-track: rgb(43 5 34 / 25%);
   --focus-scale: 1.08;
+  --focus-halo: radial-gradient(
+    ellipse closest-side,
+    rgb(255 79 134 / 70%) 0%,
+    rgb(255 79 134 / 42%) 50%,
+    rgb(255 79 134 / 12%) 75%,
+    rgb(255 79 134 / 0%) 100%
+  );
+  --focus-nudge: 0.375rem;
   --hover-scale: 1.04;
-  --pressed-scale: 0.96;
+  --pressed-scale: 0.98;
 
   /* Motion (UX §2.9), touch and desktop. Only transform and opacity animate. `--motion-fade` is for
      opacity-only fades of 100 ms or less, the one thing reduced motion keeps. */
@@ -119,6 +284,7 @@
   --motion-base: 200ms;
   --motion-slow: 300ms;
   --motion-fade: 100ms;
+  --motion-nudge: 150ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
 
@@ -151,22 +317,78 @@
      follows the toolbar (Chromium 108, iOS Safari 15.4; the TVs keep 100vh). */
   --viewport-block-size: 100vh;
 
-  /* Sizes (UX §2.10, §3.3): controls, targets, chips, progress bars and icons. */
+  /* Sizes (UX §2.10, §3.3): controls, targets, chips, icons, and the dot of what is open (UX §2.8). */
   --control-height: 2.5rem;
   --control-min-inline-size: 0rem;
   --target-min-size: 2rem;
   --chip-height: 1.25rem;
-  --progress-height: 0.25rem;
+  --lamp-dot-size: 0.5rem;
   --icon-size-control: 1.25rem;
   --icon-size-feature: 1.5rem;
+
+  /* The thread (UX §2.15): its line and the dot it ends in, on a card, on a small one, in the
+     player and on a film's page. */
+  --thread-card: 0.25rem;
+  --thread-card-dot: 0.75rem;
+  --thread-small: 0.1875rem;
+  --thread-small-dot: 0.5625rem;
+  --thread-player: 0.25rem;
+  --thread-player-dot: 0.75rem;
 
   /* The text-size setting multiplies the TV root size by 1.15 or 1.3 (A11Y-02, Later; UX §7.2).
      v0.1 layouts must already hold at 1.3: set this to check them. */
   --tv-text-scale: 1;
 }
 
+/* The sections' lights: Home's is above; none in the player. How strongly the lamp burns: `low` while
+   another source is tried, `faint` when nothing plays (UX §2.2). */
+:root[data-light='live'] {
+  --wall-light-heart: rgb(255 176 102 / 96%);
+  --wall-light-hot: rgb(255 91 98 / 96%);
+  --wall-light:
+    var(--wall-light-heart) 0%, rgb(255 91 98 / 95%) 15%, rgb(255 91 98 / 82%) 26%,
+    rgb(184 31 98 / 76%) 41%, rgb(184 31 98 / 42%) 56%, rgb(74 18 88 / 46%) 70%,
+    rgb(74 18 88 / 18%) 86%, rgb(74 18 88 / 0%) 100%;
+}
+
+:root[data-light='films'] {
+  --wall-light-heart: rgb(255 127 160 / 96%);
+  --wall-light-hot: rgb(233 54 143 / 96%);
+  --wall-light:
+    var(--wall-light-heart) 0%, rgb(233 54 143 / 95%) 15%, rgb(233 54 143 / 82%) 26%,
+    rgb(142 31 147 / 76%) 41%, rgb(142 31 147 / 42%) 56%, rgb(56 20 106 / 46%) 70%,
+    rgb(56 20 106 / 18%) 86%, rgb(56 20 106 / 0%) 100%;
+}
+
+:root[data-light='series'] {
+  --wall-light-heart: rgb(229 140 255 / 96%);
+  --wall-light-hot: rgb(167 69 240 / 96%);
+  --wall-light:
+    var(--wall-light-heart) 0%, rgb(167 69 240 / 95%) 15%, rgb(167 69 240 / 82%) 26%,
+    rgb(91 40 184 / 76%) 41%, rgb(91 40 184 / 42%) 56%, rgb(38 23 107 / 46%) 70%,
+    rgb(38 23 107 / 18%) 86%, rgb(38 23 107 / 0%) 100%;
+}
+
+:root[data-light='off'] {
+  --wall-light: transparent, transparent;
+}
+
+:root[data-lamp='low'] {
+  --wall-light-heart: var(--wall-light-hot);
+  --wall-light-level: 0.6667;
+}
+
+:root[data-lamp='faint'] {
+  --wall-light-heart: var(--wall-light-hot);
+  --wall-light-level: 0.3333;
+}
+
 /* Phone and tablet (UX §2.4 phone column, §3.1, §3.3). */
 :root[data-ui='touch'] {
+  --type-wall-1-size: 2.25rem;
+  --type-wall-1-line: 2.75rem;
+  --type-wall-2-size: 1.875rem;
+  --type-wall-2-line: 2.375rem;
   --type-display-size: 1.75rem;
   --type-display-line: 2.125rem;
   --type-title-1-size: 1.375rem;
@@ -177,21 +399,31 @@
   --type-body-lg-line: 1.5rem;
   --type-numeral-xl-size: 2.25rem;
   --type-numeral-xl-line: 2.75rem;
-  --pressed-scale: 0.98;
+  --pressed-scale: 0.97;
   --page-margin-inline: 1rem;
   --control-height: 3rem;
-  --target-min-size: 2.75rem;
+  --target-min-size: 3rem;
   --icon-size-control: 1.5rem;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-start: env(safe-area-inset-left, 0px);
   --safe-area-end: env(safe-area-inset-right, 0px);
+
+  /* On touch the lamp stands behind the window's inline-end side: the rim is lit there and along the
+     top, and hardly shows at the foot. */
+  --window-rim-angle: 235deg;
+  --window-rim: linear-gradient(
+    var(--window-rim-angle),
+    rgb(255 143 166 / 64%) 36%,
+    rgb(200 150 190 / 22%) 62%
+  );
 }
 
 /* The insets are physical: in a right-to-left layout the start is the right edge (UX §7.7). */
 :root[data-ui='touch'][dir='rtl'] {
   --safe-area-start: env(safe-area-inset-right, 0px);
   --safe-area-end: env(safe-area-inset-left, 0px);
+  --window-rim-angle: 125deg;
 }
 
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- a feature query: the TVs keep 100vh */
@@ -202,31 +434,50 @@
   }
 }
 
+/* From 400 px wide: 20 px of margin, the phone's and the Fold's (UX §2.5, §3.1). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time, see below */
+@media (width >= 400px) {
+  :root[data-ui='touch'] {
+    --page-margin-inline: 1.25rem;
+  }
+}
+
 /* Tablet: touch, 600 px wide or more and not a phone in landscape (height < 500, UX §3.1).
    Lightning CSS lowers the range syntax to min-width / min-height for Chromium 79 (04 §1.6). */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time, see above */
 @media (width >= 600px) and (height >= 500px) {
   :root[data-ui='touch'] {
-    --page-margin-inline: 1.5rem;
+    --type-wall-1-size: 2.75rem;
+    --type-wall-1-line: 3.375rem;
+    --type-wall-2-size: 2rem;
+    --type-wall-2-line: 2.5rem;
+    --type-title-2-size: 1.25rem;
+    --type-title-2-line: 1.625rem;
+    --type-numeral-xl-size: 2.5rem;
+    --type-numeral-xl-line: 3rem;
   }
 }
 
 /* TV, in TV px ÷ 16 (UX §2.4–§2.9 TV columns, §3.2, §3.3). */
 :root[data-ui='tv'] {
+  --type-wall-1-size: 7rem;
+  --type-wall-1-line: 7.75rem;
+  --type-wall-2-size: 5.25rem;
+  --type-wall-2-line: 6rem;
   --type-display-size: 3.5rem;
   --type-display-line: 4rem;
   --type-title-1-size: 2.5rem;
   --type-title-1-line: 3rem;
   --type-title-2-size: 2rem;
-  --type-title-2-line: 2.5rem;
+  --type-title-2-line: 2.75rem;
   --type-body-lg-size: 1.75rem;
-  --type-body-lg-line: 2.25rem;
+  --type-body-lg-line: 2.375rem;
   --type-body-size: 1.5rem;
   --type-body-line: 2rem;
-  --type-secondary-size: 1.25rem;
-  --type-secondary-line: 1.75rem;
-  --type-label-size: 1.25rem;
-  --type-label-line: 1.5rem;
+  --type-secondary-size: 1.375rem;
+  --type-secondary-line: 1.875rem;
+  --type-label-size: 1.375rem;
+  --type-label-line: 1.75rem;
   --type-numeral-xl-size: 4rem;
   --type-numeral-xl-line: 4.5rem;
   --space-5: 1.5rem;
@@ -234,9 +485,17 @@
   --space-7: 3rem;
   --space-8: 4rem;
   --space-9: 6rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 1.5rem;
+  --radius-poster: 1.25rem;
+  --radius-picture: 1.5rem;
+  --radius-lg: 2.5rem;
+  --radius-table: 3.5rem;
+  --radius-sheet: 3.5rem;
+  --radius-window-foot: 0rem;
+  --focus-frame-width: 0.4375rem;
+  --focus-frame-gap: 0.4375rem;
+  --pressed-scale: 0.96;
   --motion-fast: 100ms;
   --motion-base: 150ms;
   --page-margin-inline: 6rem;
@@ -244,10 +503,16 @@
   --control-height: 4rem;
   --control-min-inline-size: 10rem;
   --target-min-size: 4rem;
-  --chip-height: 2rem;
-  --progress-height: 0.375rem;
+  --chip-height: 2.125rem;
+  --lamp-dot-size: 0.75rem;
   --icon-size-control: 2rem;
   --icon-size-feature: 2.5rem;
+  --thread-card: 0.375rem;
+  --thread-card-dot: 1rem;
+  --thread-small: 0.375rem;
+  --thread-small-dot: 1rem;
+  --thread-player: 0.625rem;
+  --thread-player-dot: 1.875rem;
 }
 
 /* Low effects (PERF-11; PRD US-15 AC3: "keeps effects light: no blur, no animated shadows,
@@ -258,6 +523,7 @@
    the durations 0. */
 :root[data-effects='low'] {
   --shadow-raised: none;
+  --shadow-table: none;
   --motion-base: 150ms;
   --motion-slow: 150ms;
 }
@@ -270,6 +536,7 @@
     --motion-fast: 0ms;
     --motion-base: 0ms;
     --motion-slow: 0ms;
+    --motion-nudge: 0ms;
   }
 }
 

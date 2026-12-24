@@ -20,6 +20,7 @@ export {
   type FailureRules,
 } from './classify.ts';
 export { createPlaybackController } from './controller.ts';
+export { episodePlaceIn } from './episode-place.ts';
 export { createStreamLease } from './lease.ts';
 export {
   NEXT_EPISODE_MAX_AGE_MS,
@@ -34,6 +35,7 @@ export {
   OTHER_SOURCES_LIMITS,
   createOtherSources,
   lineOf,
+  listWith,
   type FailedPlay,
   type OtherSources,
   type OtherSourcesDeps,
@@ -63,12 +65,7 @@ export {
   type RouteSelectorDeps,
   type RouteSelectorHandle,
 } from './route-selector.ts';
-export {
-  SUBTITLE_FILE_MAX_BYTES,
-  readSubtitleFile,
-  type SubtitleFileProblem,
-  type SubtitleFileResult,
-} from './subtitle-file.ts';
+export { loadSubtitleReader } from './subtitle-reader.ts';
 export {
   chooseTrack,
   createTrackPolicy,
@@ -76,8 +73,10 @@ export {
   type TrackPolicyDeps,
 } from './track-policy.ts';
 export {
+  TRACK_PREFS_SETTING,
   createTrackService,
   moveLanguage,
+  parseTrackPreferences,
   type TrackService,
   type TrackServiceDeps,
   type TrackServiceHandle,
@@ -106,6 +105,7 @@ export {
   STALL_VOD_MS,
   START_TIMEOUT_MS,
   STILL_WATCHING_MS,
+  SUBTITLE_FILE_MAX_BYTES,
   WATCHDOG_MS,
   type ActivitySource,
   type CreatePlaybackController,
@@ -124,12 +124,16 @@ export {
   type PlaybackResolver,
   type PlaybackTimings,
   type PositionSnapshot,
+  type ReadSubtitleFile,
   type RefuseStart,
   type ResumeMoment,
   type SeekInPlace,
+  type SoundAlone,
   type StartFailure,
   type StartMarks,
   type SubtitleCue,
+  type SubtitleFileProblem,
+  type SubtitleFileResult,
   type TrackChoice,
   type TrackLists,
   type TrackPolicy,

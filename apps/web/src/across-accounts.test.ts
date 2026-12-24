@@ -2,21 +2,28 @@
 // lazy ./grouped-live-parts.ts), over the root's real parts: the account services, the view, the
 // choices and the LibraryService on an in-memory `salon-library`. The household's library with two
 // servers, with two accounts on one server, and with one saved account, where nothing is made and
-// nothing more is read; what the player saves for another account's film reaches it. Placeholders
-// only (AGENTS.md rule 2).
+// nothing more is read; what the player saves for another account's film reaches it; a film left has
+// its minute in the other account's library too (CORE-20). Placeholders only (AGENTS.md rule 2).
 import {
   adultCategoryRule,
   createCatalogueService,
   createContentLanguageService,
   createLibraryService,
   createResumeSaver,
+  type AccountItem,
   type OneLibrary,
 } from '@salon/core/app';
-import { itemKeyOf, type ItemSummary, type LibrarySnapshot } from '@salon/core/domain';
-import type { PlayContext } from '@salon/core/ports';
+import {
+  itemKeyOf,
+  type ItemSummary,
+  type LastChannel,
+  type LibrarySnapshot,
+} from '@salon/core/domain';
+import { writable, type PlaybackState, type PlayContext } from '@salon/core/ports';
 import { afterEach, describe, expect, it } from 'vitest';
 import { device, savedSession, SERVER, signIn, startOn } from './accounts.test-support.ts';
 import { createGroupedLiveSlot } from './grouped-live.ts';
+import type { GroupedParts } from './grouped-live-parts.ts';
 import { startSeveralAccounts } from './several-accounts.ts';
 
 const SECOND = 'http://second.example:8080';
@@ -76,7 +83,11 @@ async function setup(...servers: readonly string[]) {
     catalogue,
     isAdult: adultCategoryRule(),
   });
-  const app = createLibraryService({ ...own, languages });
+  /** The channel watched last on the device (CORE-11e), as the root holds it. */
+  const lastChannel = writable<LastChannel | null>(null);
+  const app = createLibraryService({ ...own, languages, lastChannel });
+  /** The PlaybackController's state. */
+  const playback = writable<PlaybackState>({ s: 'idle' });
   const slot = createGroupedLiveSlot({
     zap: { keep: () => undefined },
     setting: several.groupedLive,
@@ -89,6 +100,8 @@ async function setup(...servers: readonly string[]) {
     languages,
     library: app,
     records,
+    lastChannel,
+    playback,
     clock: on.clock,
     log,
   });
@@ -100,17 +113,29 @@ async function setup(...servers: readonly string[]) {
   };
   await app.ready();
   /** What the root gives the PlaybackController: it saves through the app's LibraryService. */
-  const saver = createResumeSaver({ library: () => app });
+  const saver = createResumeSaver({
+    library: () => app,
+    catalogueOf: (id) => several.catalogues.of(id),
+  });
   return {
     across: slot.across,
     app,
+    lastChannel,
+    playback,
+    stored: stored.library,
+    clock: on.clock,
     add,
     saved,
     reads,
     /** The film was left at `minutes` in the player (Back), and the position is stored. */
-    async left({ accountId, libraryKey }: Saved, id: string, minutes: number): Promise<void> {
+    async left(
+      { accountId, libraryKey }: Saved,
+      id: string,
+      minutes: number,
+      item = film(id),
+    ): Promise<void> {
       const itemKey = itemKeyOf(libraryKey, 'movie', id);
-      const context = { accountId, item: film(id), itemKey };
+      const context = { accountId, item, itemKey };
       saver.position?.(context, { current: minutes * 60, duration: 6000 }, 'back');
       await app.flush();
     },
@@ -165,6 +190,33 @@ describe('two servers (ADR-0020 §10)', () => {
     expect(t.reads).toHaveLength(4);
   });
 
+  it('the channel watched last has the account it opens, whichever server it is of (CORE-11e)', async () => {
+    const t = await setup(SERVER, SECOND);
+    const [first, second] = two(t.saved);
+    const lists = await t.across.load();
+    if (lists === null) throw new Error('not loaded');
+    await lists.library.ready();
+    const watched = ({ libraryKey }: Saved): void =>
+      t.lastChannel.set({
+        itemKey: itemKeyOf(libraryKey, 'live', '5'),
+        libraryKey,
+        kind: 'live',
+        snapshot: { title: 'Example TV' },
+        watchedAt: 1,
+      });
+    for (const one of [first, second]) {
+      watched(one);
+      expect(lists.library.lastChannel.get()).toMatchObject({
+        accountId: one.accountId,
+        watchedAt: 1,
+      });
+    }
+    // One server alone (the one in use): the app's own.
+    expect(t.app.lastChannel.get()).toMatchObject({ libraryKey: second.libraryKey });
+    watched(first);
+    expect(t.app.lastChannel.get()).toBeNull();
+  });
+
   it('what the app’s service stores for the other account (the player’s position, a star) reaches the rows, the page’s library and the film rail', async () => {
     const t = await setup(SERVER, SECOND);
     const [first] = two(t.saved);
@@ -194,6 +246,46 @@ describe('two servers (ADR-0020 §10)', () => {
     // Removed on the page: gone from the rows too, and the app's own server is untouched.
     await page.removeProgress(itemKey);
     expect(library.continueWatching.get()).toEqual([]);
+  });
+});
+
+describe('the libraries by title (CORE-20)', () => {
+  it('a film left in the player has its minute in the other account’s library; Back waits for nothing', async () => {
+    const t = await setup(SERVER, SECOND);
+    const [first, second] = two(t.saved);
+    const lists = await t.across.load();
+    if (lists === null) throw new Error('not loaded');
+    // The slot's own: no screen has them before US-71.
+    const { cards, cardMemory } = lists as GroupedParts;
+    // Made with nothing read.
+    expect(new Set(t.reads).size).toBe(2);
+    const copyOf = ({ accountId, libraryKey }: Saved, id: string): AccountItem => ({
+      accountId,
+      libraryKey,
+      itemKey: itemKeyOf(libraryKey, 'movie', id),
+      item: { ...film(id), name: 'Larkhollow (2021)', title: 'Larkhollow', year: 2021 },
+      langHint: [],
+    });
+    const own = copyOf(second, '22');
+    cardMemory.note({ key: 'card', sources: [copyOf(first, '11'), own] });
+    const minutes = async ({ libraryKey }: Saved): Promise<number[]> =>
+      (await t.stored.progress(libraryKey)).map(({ positionSec }) => positionSec / 60);
+    t.playback.set({
+      s: 'playing',
+      ctx: { accountId: own.accountId, item: own.item, itemKey: own.itemKey },
+      route: { via: 'direct', engine: 'html5', confidence: 'verified' },
+      paused: false,
+      muted: false,
+    });
+    await t.left(second, '22', 40, own.item);
+    expect([await minutes(first), await minutes(second)]).toEqual([[], [40]]);
+    t.playback.set({ s: 'idle' });
+    await expect.poll(() => minutes(first)).toEqual([40]);
+    t.clock.advance(10);
+    await expect
+      .poll(() => cards.begun({ key: 'card', sources: [copyOf(first, '11'), own] })?.copy)
+      .toBe(own);
+    expect(cards.continueWatching.get()).toHaveLength(1);
   });
 });
 

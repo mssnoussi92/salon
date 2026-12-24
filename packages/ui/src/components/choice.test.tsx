@@ -347,7 +347,7 @@ describe('OptionsMenu', () => {
     expect(onChoose).not.toHaveBeenCalled();
   });
 
-  it('on the phone, the same list in the kit’s Sheet: its handle and ✕, entered on the chosen option (UI-06a)', () => {
+  it('on the phone, the same list in the kit’s Sheet: its title and ✕, entered on the chosen option (UI-06a)', () => {
     k = kit();
     const onChoose = vi.fn();
     const onClose = vi.fn();
@@ -363,7 +363,7 @@ describe('OptionsMenu', () => {
     );
     const sheet = k.item('menu');
     expect(sheet.classList.contains(cls(overlayStyles, 'sheet'))).toBe(true);
-    expect(byClass(sheet, overlayStyles, 'handle')).not.toBeNull();
+    expect(byClass(sheet, overlayStyles, 'grab')).not.toBeNull();
     expect(k.focused()).toBe('menu.az');
     const menu = sheet.querySelector('[role="menu"]');
     expect(document.getElementById(menu?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(

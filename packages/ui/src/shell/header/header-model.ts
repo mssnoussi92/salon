@@ -16,8 +16,11 @@ import type {
 } from '../types.ts';
 import { sectionDef, TOP_SECTIONS } from './sections.ts';
 
-/** The header's focus scope: its IDs are `header/…`, apart from every screen's (`s<n>/…`). */
+/** The header's focus scope: its IDs are `header/…`, apart from every screen's (`s<n>/…`). On touch, the title's line. */
 export const HEADER_SCOPE = 'header';
+
+/** The table's on touch (UI-13c): the tabs and the slot, under every screen. */
+export const TABLE_SCOPE = 'table';
 
 /**
  * The scope of the banner under the header at the top of Home ("Update available", CORE-13; 05
@@ -34,11 +37,10 @@ const MINUTE_MS = 60_000;
 /** A tab's local focus ID. */
 export const tabId = (section: TopSection): string => `tab.${section}`;
 
-/** The section of a focused position, when it is one of the header's tabs. */
+/** The section of a focused position, when it is one of the header's tabs or of the table's. */
 export function tabOf(id: string | undefined): TopSection | undefined {
-  const prefix = `${HEADER_SCOPE}/tab.`;
-  if (id === undefined || !id.startsWith(prefix)) return undefined;
-  const name = id.slice(prefix.length);
+  const [scope, name] = id?.split('/tab.') ?? [];
+  if (scope !== HEADER_SCOPE && scope !== TABLE_SCOPE) return undefined;
   return TOP_SECTIONS.find((section) => section.id === name)?.id;
 }
 
@@ -75,8 +77,11 @@ export interface HeaderModel extends HeaderControl {
    * sub-screens, 05 §5.2), or into its content.
    */
   choose(section: TopSection): void;
-  /** Down on a tab not selected yet: it is selected now and the focus goes into it. True when it did. */
-  down(section: TopSection): boolean;
+  /**
+   * The key that leads into the screen, on a tab not selected yet: it is selected now and the focus
+   * goes into it. True when it did.
+   */
+  enter(section: TopSection): boolean;
   /** Stops the clock and the pending selection; drops the subscriptions. */
   dispose(): void;
 }
@@ -148,7 +153,7 @@ export function createHeaderModel(options: HeaderModelOptions): HeaderModel {
 
     choose,
 
-    down(section) {
+    enter(section) {
       if (navigation.section.get() === section) return false;
       choose(section);
       return true;

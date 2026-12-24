@@ -9,6 +9,7 @@
 import { writable, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -18,7 +19,6 @@ import {
   fakeData,
   fakeOtherSources,
   LICENCES_BODY,
-  settle,
   startSettings,
   stopSettings,
   stubPage,
@@ -46,13 +46,6 @@ const HINT = {
 
 type Locale = keyof typeof HINT;
 
-/** Lets the renders, the resize observers and the header's slide (05 §3.2: 150 ms) finish. */
-async function still(): Promise<void> {
-  await settle();
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await settle();
-}
-
 /**
  * Every section the app shows (05 §4.12's seven), so the section list is as long as the app's, and
  * About as tall as it gets: a test build's, with its badge (`pnpm build:test`, `--test-build`).
@@ -77,14 +70,14 @@ async function start(mode: UiMode, locale: Locale, width: number, height: number
     header: { account: { active: writable(null) } },
     ...(open === undefined ? {} : { open }),
   });
-  await still();
+  await atRest();
   return s;
 }
 
 /** Presses `action` until the focus is on `id`, at most `limit` times. */
 async function pressTo(s: SettingsHarness, action: 'down' | 'up', id: string, limit = 12) {
   for (let i = 0; i < limit && s.focused() !== id; i += 1) s.press(action);
-  await still();
+  await atRest();
   expect(s.focused()).toBe(id);
 }
 
@@ -137,61 +130,61 @@ describe('TV: About’s Open-source licences row in Settings’ pane stays on sc
       await pressTo(s, 'down', 'section.about');
       expectShown(focusedBox(), 'tv');
       s.press('right');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('about.licences');
       expectShown(focusedBox(), 'tv');
       expectShown(hintBox(locale), 'tv');
       // Back to the section list: the selected section shows, and so does the page's title.
       s.press('back');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('section.about');
       expectShown(focusedBox(), 'tv');
       expectTitleShown();
       // Into the licences page and Back: the row has the focus again, on screen.
       s.press('right');
       s.press('ok');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('licence.0');
       s.press('back');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('about.licences');
       expectShown(focusedBox(), 'tv');
       expectShown(hintBox(locale), 'tv');
     });
   }
 
-  it('every other pane’s rows show at 1366×650 too, the page back at its top on the list', async () => {
-    const s = await start('tv', 'fr-FR', 1366, 650);
-    for (const section of ['accounts', 'playback', 'content', 'display', 'data', 'diagnostics']) {
-      await pressTo(s, section === 'accounts' ? 'up' : 'down', `section.${section}`);
+  for (const section of ['accounts', 'playback', 'content', 'display', 'data', 'diagnostics']) {
+    it(`fr-FR 1366×650, ${section}: every row of its pane shows, the page back at its top on the list`, async () => {
+      const s = await start('tv', 'fr-FR', 1366, 650);
+      await pressTo(s, 'down', `section.${section}`);
       s.press('right');
-      await still();
+      await atRest();
       // Down through the pane's rows, each on screen; then back to the list.
       let last = s.focused();
       for (let i = 0; i < 6; i += 1) {
         expectShown(focusedBox(), 'tv');
         s.press('down');
-        await still();
+        await atRest();
         if (s.focused() === last) break;
         last = s.focused();
       }
       s.press('back');
-      await still();
+      await atRest();
       expect(s.focused()).toBe(`section.${section}`);
       expectShown(focusedBox(), 'tv');
       expectTitleShown();
-    }
-  });
+    });
+  }
 
   it('the header slides away for the row and comes back with the list (05 §3.2)', async () => {
     const s = await start('tv', 'fr-FR', 1366, 650);
     await pressTo(s, 'down', 'section.about');
     expect(headerBottom()).toBeGreaterThan(0);
     s.press('right');
-    await still();
+    await atRest();
     expect(headerBottom()).toBeLessThanOrEqual(0.5);
     s.press('back');
-    await still();
+    await atRest();
     expect(headerBottom()).toBeGreaterThan(0);
     expectTitleShown();
     expect(pageShift()).toBe('');
@@ -201,11 +194,11 @@ describe('TV: About’s Open-source licences row in Settings’ pane stays on sc
     const s = await start('tv', 'en-GB', 1366, 500);
     await pressTo(s, 'down', 'section.about');
     s.press('right');
-    await still();
+    await atRest();
     expect(pageShift()).not.toBe('');
     sync(() => void s.ui.choose('desktop'));
     document.documentElement.setAttribute('data-ui', 'desktop');
-    await still();
+    await atRest();
     expect(pageShift()).toBe('');
   });
 });
@@ -224,7 +217,7 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
     const s = await start('desktop', 'en-GB', 1366, 650);
     await pressTo(s, 'down', 'section.about');
     s.press('right');
-    await still();
+    await atRest();
     expect(s.focused()).toBe('about.licences');
     expectShown(focusedBox(), 'desktop');
     expect(pageShift()).toBe('');
@@ -236,11 +229,11 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
       await pressTo(s, 'down', 'section.about');
       s.press('right');
       s.press('ok');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('licence.0');
       // Settings comes back at the window's top, where the restored row sat under its bottom.
       s.press('back');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('about.licences');
       expectShown(focusedBox(), 'desktop');
       expectShown(hintBox(locale), 'desktop');
@@ -249,7 +242,7 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
       expect(window.pageYOffset).toBeGreaterThan(0);
       window.scrollTo(0, 0);
       window.dispatchEvent(new Event('resize'));
-      await still();
+      await atRest();
       expect(window.pageYOffset).toBe(0);
     });
   }
@@ -341,7 +334,7 @@ describe('When a stream fails (US-66; 05 §4.12.4): each choice whole, its help 
       const s = await start(mode, locale, width, height);
       await pressTo(s, 'down', 'section.playback');
       s.press('right');
-      await still();
+      await atRest();
       expect(s.focused()).toBe('row.other-sources.ask');
       expectShown(focusedBox(), mode);
       expectChoicesWhole(width);
@@ -352,7 +345,7 @@ describe('When a stream fails (US-66; 05 §4.12.4): each choice whole, its help 
     const s = await start('tv', 'en-GB', 1920, 1080);
     await pressTo(s, 'down', 'section.playback');
     s.press('right');
-    await still();
+    await atRest();
     const focused = document.activeElement as HTMLElement;
     const dot = focused.querySelector('[aria-hidden="true"] > span');
     if (dot === null) throw new Error('no dot');

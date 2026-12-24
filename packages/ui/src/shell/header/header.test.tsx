@@ -9,7 +9,6 @@ import { createFocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Button } from '../../components/button.tsx';
-import { Sheet } from '../../components/overlays.tsx';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from '../create-shell.ts';
@@ -160,8 +159,8 @@ const ACCOUNT: HeaderAccountView = {
 };
 
 /**
- * A stand-in account switcher (US-07's is the accounts feature's): a popover under the chip on TV
- * and desktop, a sheet on the phone, one row that closes it. It keeps how it was opened.
+ * A stand-in account switcher (US-07's is the accounts feature's): a popover under the chip, one row
+ * that closes it. It keeps how it was opened.
  */
 function standInSwitcher(): AccountSwitcher & { readonly openings: SwitcherOpening[] } {
   const openings: SwitcherOpening[] = [];
@@ -170,31 +169,16 @@ function standInSwitcher(): AccountSwitcher & { readonly openings: SwitcherOpeni
     canSwitch: writable(true),
     open(ctx, opening) {
       openings.push(opening);
-      const sheet = ctx.ui.mode.get() === 'touch';
-      const row = (close: () => void) => (
-        <Button id="switcher.other" label="Other account" onPress={close} />
-      );
       ctx.overlays.openDialog({
         labelledBy: 'switcher-title',
         ...(opening.onClose === undefined ? {} : { onClose: opening.onClose }),
-        ...(sheet ? {} : { placement: 'top-end' as const }),
-        render: (close) =>
-          sheet ? (
-            <Sheet
-              id="switcher"
-              titleId="switcher-title"
-              title="Accounts"
-              onClose={close}
-              defaultChild="switcher.other"
-            >
-              {row(close)}
-            </Sheet>
-          ) : (
-            <FocusZone id="switcher" type="trap" layout="column" defaultChild="switcher.other">
-              <h2 id="switcher-title">Accounts</h2>
-              {row(close)}
-            </FocusZone>
-          ),
+        placement: 'top-end',
+        render: (close) => (
+          <FocusZone id="switcher" type="trap" layout="column" defaultChild="switcher.other">
+            <h2 id="switcher-title">Accounts</h2>
+            <Button id="switcher.other" label="Other account" onPress={close} />
+          </FocusZone>
+        ),
       });
     },
   };
@@ -618,91 +602,14 @@ describe('the mouse and touch', () => {
     expect(s.focused()).toBe('shell-leave.stay');
     expect(document.activeElement).toBe(stay);
   });
-
-  it('the phone: the account icon named "Account: …", the switcher in a sheet; no clock', async () => {
-    viewport(412, 915);
-    const s = await start({ mode: 'touch' });
-    const chip = s.button('Account: Living room');
-    expect(chip?.textContent).toBe('');
-    expect(plain(s.header()?.textContent)).not.toContain('21:40');
-    mouseClick(chip as HTMLButtonElement);
-    expect(s.button('Close', s.dialog() ?? s.element)).toBeDefined();
-    expect(s.switcher.openings.map((opening) => opening.from)).toEqual(['chip']);
-    // The sheet's own first focus, never its ✕ above it (UI-06a).
-    expect(s.focused()).toBe('switcher.other');
-    expect(document.activeElement).toBe(s.button('Other account', s.dialog() ?? s.element));
-    // A tap inside keeps it; a tap on the scrim closes it as Back does, the focus on the chip.
-    mouseClick(s.dialog()?.querySelector('h2') as HTMLElement);
-    expect(s.dialog()).not.toBeNull();
-    expect(mouseClick(s.dialog()?.parentElement as HTMLElement).prevented).toBe(true);
-    expect(s.dialog()).toBeNull();
-    expect(s.focused()).toBe('header/account');
-  });
 });
 
-describe('the touch layouts (UI-06a; 05 §3.1, §3.5, §8.2)', () => {
+// (The phone and the Fold have no header: shell/touch/touch.test.tsx.)
+describe('the desktop’s narrower windows (UI-06a; 05 §3.1, §8.2)', () => {
   const navLabels = (s: Awaited<ReturnType<typeof start>>): string[] =>
     [...s.element.querySelectorAll('nav button')].map((b) => b.textContent ?? '');
   const has = (s: Awaited<ReturnType<typeof start>>, name: string): boolean =>
     s.header()?.classList.contains(styles[name] ?? 'none') ?? false;
-
-  it('a phone held upright: the strip names the section beside the chips and ⚙; four tabs in a bottom bar', async () => {
-    viewport(412, 915);
-    const s = await start({ mode: 'touch' });
-    expect(has(s, 'touch') && has(s, 'bottomBar')).toBe(true);
-    expect(navLabels(s)).toEqual(['Home', 'Live TV', 'Movies', 'Series']);
-    // Home shows the wordmark; another section its name.
-    expect(s.header()?.querySelector(`.${styles['place'] ?? 'none'}`)).toBeNull();
-    sync(() => s.tab('Live TV')?.click());
-    await settle();
-    expect(s.header()?.querySelector(`.${styles['place'] ?? 'none'}`)?.textContent).toBe('Live TV');
-    expect(s.tab('Live TV')?.getAttribute('aria-current')).toBe('page');
-    // ⚙ in the strip, named, after the account chip; the keys reach it from the chip.
-    const gear = s.button('Settings', s.header()?.querySelector('[data-focus-id]') ?? s.element);
-    expect(gear?.closest('nav')).toBeNull();
-    expect(gear?.textContent).toBe('');
-    s.press('up');
-    expect(s.focused()).toBe('header/tab.live');
-    s.press('up');
-    expect(s.focused()).toBe('header/account');
-    s.press('right');
-    expect(s.focused()).toBe('header/settings');
-  });
-
-  it('⚙ opens Settings as a page of its own: no header, its own ‹ Back (05 §4.12 phone)', async () => {
-    viewport(412, 915);
-    const s = await start({ mode: 'touch' });
-    mouseClick(s.button('Settings') as HTMLButtonElement);
-    await settle();
-    expect(s.path()).toBe('/settings');
-    expect(s.header()).toBeNull();
-    s.press('back');
-    await settle();
-    expect(s.path()).toBe('/home');
-    expect(s.header()).not.toBeNull();
-  });
-
-  it('a phone on its side: a 64 px rail of icons, each named by its label', async () => {
-    viewport(915, 412);
-    const s = await start({ mode: 'touch' });
-    expect(has(s, 'iconRail')).toBe(true);
-    expect(navLabels(s)).toEqual(['Home', 'Live TV', 'Movies', 'Series']);
-    const label = s.tab('Live TV')?.querySelector('span:last-child');
-    expect(label?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(true);
-  });
-
-  it('a tablet, or the Fold opened: an 80 px rail of icons and labels; a rotation moves the tabs', async () => {
-    const turn = viewport(840, 900);
-    const s = await start({ mode: 'touch' });
-    expect(has(s, 'sideRail')).toBe(true);
-    const label = s.tab('Live TV')?.querySelector('span:last-child');
-    expect(label?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(false);
-    turn(412, 915);
-    expect(has(s, 'bottomBar')).toBe(true);
-    expect(has(s, 'sideRail')).toBe(false);
-    turn(915, 412);
-    expect(has(s, 'iconRail')).toBe(true);
-  });
 
   it('the desktop under 1,024 px: two lines, the strip over the five tabs, the keys as on TV', async () => {
     const turn = viewport(700, 800);
@@ -795,7 +702,7 @@ describe('the touch layouts (UI-06a; 05 §3.1, §3.5, §8.2)', () => {
   it('TV keeps its two lines whatever the window', async () => {
     viewport(412, 915);
     const s = await start({ mode: 'tv' });
-    expect(['oneLine', 'twoLines', 'touch'].some((name) => has(s, name))).toBe(false);
+    expect(['oneLine', 'twoLines'].some((name) => has(s, name))).toBe(false);
     expect(navLabels(s)).toHaveLength(5);
   });
 });

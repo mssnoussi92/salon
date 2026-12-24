@@ -27,12 +27,13 @@ import type { ExternalKind, UiMode } from '@salon/core/ports';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
-import { LanguageChips, PlayabilityBadge, ProgressBar, TagChip } from '../../components/badges.tsx';
+import { LanguageChips, PlayabilityBadge, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { ErrorPanel } from '../../components/feedback.tsx';
 import { Dialog } from '../../components/overlays.tsx';
 import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
@@ -41,6 +42,7 @@ import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { takenOff } from '../browse/raw-name.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { clockOf } from '../player/time.ts';
 import { appKindOf, opensApp } from '../stream-link/kinds.ts';
@@ -346,13 +348,14 @@ function MetaLine({
  * parts, so they don't mix. Absent while it holds nothing.
  */
 function TagLine(props: {
+  readonly item: ItemSummary | null;
   readonly state: DetailState;
   readonly chips: readonly LanguageChip[];
   readonly playable: Playable | null;
 }) {
   const { t } = useTranslator();
-  const { chips } = props;
-  const tags = tagsOf(detailOf(props.state));
+  const { chips, item } = props;
+  const tags = tagsOf(item === null ? [] : takenOff(item).tags, detailOf(props.state));
   const badge = badgeProps(t, props.playable);
   if (chips.length === 0 && tags.length === 0 && badge === null) return null;
   return (
@@ -471,7 +474,7 @@ function ProgressLine({ point }: { readonly point: ResumePoint | null }) {
   if (point === null || point.durationSec === undefined) return null;
   return (
     <p class={styles.progress}>
-      <ProgressBar value={point.atSec / point.durationSec} class={styles.progressBar} />
+      <Thread at={point.atSec / point.durationSec} size="player" class={styles.progressBar} />
       <span class={styles.progressWords}>
         {t(
           'movie.progress',
@@ -740,7 +743,7 @@ function Info(props: {
     <div class={styles.info}>
       <Title item={item} />
       <MetaLine item={item} state={state} />
-      <TagLine state={state} chips={chips} playable={playable} />
+      <TagLine item={item} state={state} chips={chips} playable={playable} />
       <Actions model={model} item={item} point={point} playable={playable} compact={compact} />
       <ProgressLine point={point} />
       {notice && (

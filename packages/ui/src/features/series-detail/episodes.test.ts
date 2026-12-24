@@ -191,4 +191,12 @@ describe('episodeItem (the player’s item)', () => {
     expect(episodeItem({ ...SERIES, adult: true }, ep(1, 1)).adult).toBe(true);
     expect(episodeItem(SERIES, ep(1, 1))).not.toHaveProperty('adult');
   });
+
+  it('R1 has its series’ year, which its record keeps; none when the series says none (CORE-20)', () => {
+    expect(episodeItem({ ...SERIES, year: 2016 }, ep(2, 4))).toMatchObject({
+      title: 'Series 42 · S02E04',
+      year: 2016,
+    });
+    expect(episodeItem(SERIES, ep(2, 4))).not.toHaveProperty('year');
+  });
 });

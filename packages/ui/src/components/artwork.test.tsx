@@ -1,6 +1,6 @@
 // Artwork through the image pipeline (US-30; LIVE-13, US-56 AC2; 05 §2.11, §3.4, §4.15.1): the size
-// for its use on this screen, the initials under every image, the logo fallback, no request for a
-// URL that failed, a load cancelled when its tile goes or a virtual grid recycles it. happy-dom
+// for its use on this screen, the ornament or the initials where there is none (UI-13a), no request for
+// a URL that failed, a load cancelled when its tile goes or a virtual grid recycles it. happy-dom
 // loads no image: a test fires the `<img>`'s `load` or `error` itself.
 import type { ImageScreen } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
@@ -26,10 +26,12 @@ import {
 } from '../virtual/test-support.tsx';
 import { VirtualGrid } from '../virtual/virtual-grid.tsx';
 import artworkCss from './artwork.module.css?raw';
-import artworkStyles from './artwork.module.css';
 import { Artwork } from './artwork.tsx';
 import { ChannelTile, PosterCard } from './cards.tsx';
 import { createImagePipeline, type ImagePipeline } from './image-pipeline.ts';
+import ornamentStyles from './ornament.module.css';
+import pictureCss from './picture.module.css?raw';
+import plateStyles from './plate.module.css';
 import { ChannelRow } from './rows.tsx';
 import { byClass, kit, sync, type Kit, unmountKits } from './test-support.tsx';
 
@@ -111,8 +113,10 @@ describe('Artwork: the size for its use on this screen (US-30 AC1, AC2; 05 §3.4
   });
 });
 
-describe('Artwork: the initials stay under the image (05 §2.11, §4.15.1; US-30 AC2)', () => {
-  it('without a URL (or an empty one): the initials only, no img, no request', () => {
+describe('Artwork: a missing image keeps its place (05 §2.11, §4.15.1; US-30 AC2)', () => {
+  const ornaments = () => host.querySelectorAll(`.${ornamentStyles.ornament ?? ''}`).length;
+
+  it('without a URL (or an empty one): the ornament, or a logo’s initials; no img, no request', () => {
     show(
       <>
         <Artwork name="Zorvane" shape="poster" width={185} height={278} />
@@ -121,10 +125,11 @@ describe('Artwork: the initials stay under the image (05 §2.11, §4.15.1; US-30
       pipeline(),
     );
     expect(imgs()).toEqual([]);
-    expect(host.textContent).toBe('ZOKE');
+    expect(ornaments()).toBe(1);
+    expect(host.textContent).toBe('KE');
   });
 
-  it('while it waits and loads: the initials show, the img has its size and no src until its turn', () => {
+  it('while it waits and loads: the flat slot, no ornament that flickers; the img has its size and no src until its turn', () => {
     const images = pipeline();
     show(
       Array.from({ length: 7 }, (_, i) => (
@@ -140,44 +145,46 @@ describe('Artwork: the initials stay under the image (05 §2.11, §4.15.1; US-30
     expect(waiting?.getAttribute('height')).toBe('278');
     expect(waiting?.getAttribute('decoding')).toBe('async');
     expect(waiting?.getAttribute('alt')).toBe('');
-    const box = waiting?.parentElement;
-    expect(box?.querySelector(`.${artworkStyles.initials ?? ''}`)?.textContent).toBe('ZO');
+    expect(waiting?.parentElement?.children).toHaveLength(1);
+    expect(ornaments()).toBe(0);
     fire(list[0], 'load');
     expect(list[0]?.hasAttribute('data-loaded')).toBe(true);
     expect(waiting?.getAttribute('src')).toBe(url(6));
   });
 
-  it('no layout shift: the box keeps its size from its shape, and the image sits over the initials', () => {
+  it('no layout shift: the box keeps its size from its shape, and the image fills it', () => {
     /** The declarations of the rule with exactly this selector (not one in a selector list). */
-    const rule = (selector: string): string =>
+    const rule = (css: string, selector: string): string =>
       new RegExp(`(?:^|\\n)(?<!,\\n)${selector.replace(/[.[\]()']/g, '\\$&')} \\{([^}]*)\\}`).exec(
-        artworkCss,
+        css,
       )?.[1] ?? '';
-    expect(rule('.poster')).toMatch(/padding-block-start: 150%/);
-    expect(rule('.initials,\n.image')).toMatch(/position: absolute/);
-    expect(rule('.image')).toMatch(/opacity: 0/);
-    expect(rule('.image[data-loaded]')).toMatch(/opacity: 1/);
-    // Low effects (TV) drop the fade only: a waiting logo's surface-1 box never covers the initials.
-    expect(rule(":root[data-effects='low'] .image")).not.toMatch(/opacity/);
+    expect(rule(artworkCss, '.poster')).toMatch(/padding-block-start: 150%/);
+    expect(rule(artworkCss, '.wide')).toMatch(/padding-block-start: 56\.25%/);
+    expect(rule(pictureCss, '.image')).toMatch(/position: absolute/);
+    expect(rule(pictureCss, '.image')).toMatch(/opacity: 0/);
+    expect(rule(pictureCss, '.image[data-loaded]')).toMatch(/opacity: 1/);
+    // Low effects (TV) drop the fade only: a waiting picture shows nothing of itself.
+    expect(rule(pictureCss, ":root[data-effects='low'] .image")).not.toMatch(/opacity/);
   });
 
-  it('a failed image hides itself over the initials, and its URL is not requested again', () => {
+  it('a failed image gives its place up, and its URL is not requested again', () => {
     const images = pipeline();
     show(<Artwork name="Zorvane" src={url(1)} shape="wide" width={300} height={169} />, images);
     const [failed] = imgs();
     fire(failed, 'error');
-    expect(failed?.hidden).toBe(true);
+    expect(imgs()).toEqual([]);
     expect(failed?.hasAttribute('src')).toBe(false);
-    expect(byClass(host, artworkStyles, 'initials')?.textContent).toBe('ZO');
+    expect(ornaments()).toBe(1);
     show(
       <>
         <Artwork name="Zorvane" src={url(1)} shape="wide" width={300} height={169} />
-        <Artwork name="Kelvo" src={url(1)} shape="poster" width={185} height={278} />
+        <Artwork name="Kelvo" src={url(1)} shape="logo" width={185} height={278} />
       </>,
       images,
     );
     expect(imgs()).toEqual([]);
-    expect(host.textContent).toBe('ZOKE');
+    expect(ornaments()).toBe(1);
+    expect(host.textContent).toBe('KE');
   });
 
   it('a new URL is a new img: the old load is cancelled and the new one starts clean', () => {
@@ -231,13 +238,14 @@ describe('the logo fallback (US-19 AC3, LIVE-13)', () => {
         <Row id="b" name="Zorvane Sport" logo={url(1)} />
       </>,
     );
-    const [first, second] = Array.from(k.host.querySelectorAll(`.${artworkStyles.art ?? ''}`));
+    const [first, second] = Array.from(k.host.querySelectorAll(`.${plateStyles.plate ?? ''}`));
     expect(first?.querySelector('img')).toBeNull();
     expect(first?.textContent).toBe('KN');
     const logo = second?.querySelector('img') ?? undefined;
     expect(logo?.getAttribute('src')).toBe(url(1));
+    expect(second?.textContent).toBe('');
     fire(logo, 'error');
-    expect(logo?.hidden).toBe(true);
+    expect(second?.querySelector('img')).toBeNull();
     expect(second?.textContent).toBe('ZS');
     expect(k.images.failed(url(1))).toBe(true);
   });
@@ -251,8 +259,8 @@ describe('the logo fallback (US-19 AC3, LIVE-13)', () => {
     const logo = k.host.querySelector('img');
     expect(logo?.getAttribute('src')).toBe(url(2));
     k.clock.advance(10_000);
-    expect(logo?.hidden).toBe(true);
-    expect(byClass(k.host, artworkStyles, 'initials')?.textContent).toBe('KE');
+    expect(k.host.querySelector('img')).toBeNull();
+    expect(byClass(k.host, plateStyles, 'initials')?.textContent).toBe('KE');
   });
 });
 

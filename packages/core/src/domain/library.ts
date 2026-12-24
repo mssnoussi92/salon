@@ -25,6 +25,12 @@ export interface ItemSnapshot {
   /** The provider's raw name of a film or a series, when its clean title is another text. */
   readonly name?: string;
   readonly image?: string;
+  /**
+   * The address of a film's or a series' wide picture (16:9), for the window on the wall (05 §2.14):
+   * without it the poster stands there. Only the item's detail knows it, so the pages write it when
+   * they save a record (`UI-16`). Checked as `image` is, and never a reason to ask for the detail.
+   */
+  readonly backdrop?: string;
   readonly year?: number;
   /** Live channel number. */
   readonly num?: number;
@@ -54,6 +60,17 @@ export interface LibrarySnapshot {
 /** Ordered by `addedAt` (US-25 AC2). */
 export interface Favourite extends LibrarySnapshot, Tombstoned {
   readonly addedAt: number;
+}
+
+/**
+ * The channel watched last on this device (OD-22, J1; 05 §4.5): one record, replaced by the next
+ * one, so never a history, and never a progress record (US-40 AC5). A device `Setting` (03 §5.2),
+ * not a synced library record: removed for good, with no tombstone.
+ */
+export interface LastChannel extends LibrarySnapshot {
+  readonly kind: 'live';
+  /** Epoch ms: when it had played long enough to count. Its date in the row "Continue". */
+  readonly watchedAt: number;
 }
 
 /** Live never creates progress (US-40 AC5). */

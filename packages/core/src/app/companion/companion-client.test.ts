@@ -1,17 +1,17 @@
 // The CompanionClient, lite (CORE-12; ADR-0003 (b), 03 §3.4.8, §6.2): one bare GET of
-// `/api/v1/capabilities` per start; a 404, another status, a network error, a timeout and a body
-// that isn't valid all leave `capabilities` null ("no companion"); nothing in the way of the start.
+// `/api/v1/capabilities` each time it is asked for, never by itself; a 404, another status, a network
+// error, a timeout and a body that isn't valid all leave `capabilities` null ("no companion"); nothing
+// in the way of the start.
 // A fake transport (the HttpTransport port's contract: any status resolves, failures reject with
 // an AppFailure, the timeout is the transport's) and a fake clock. Build IDs are made up.
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { AppFailure, fail, parseIndexId, type IndexId } from '../../domain/index.ts';
+import { fail, type AppFailure } from '../../domain/index.ts';
 import type {
   CompanionClient,
   HttpRequest,
   HttpResponse,
   HttpTransport,
   LogEntry,
-  SearchRequest,
   ServerCapabilities,
 } from '../../ports/index.ts';
 import { createLogger } from '../diagnostics/logger.ts';
@@ -24,6 +24,7 @@ import {
   type CompanionClientDeps,
   type CompanionClientLite,
 } from './companion-client.ts';
+import type { IndexCalls } from './index-calls.ts';
 
 const BASE = '/api/v1';
 const MINUTE = 60_000;
@@ -36,6 +37,7 @@ const BODY = {
   features: {
     handoff: true,
     searchIndex: true,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -241,7 +243,7 @@ describe('what each answer means', () => {
     },
   );
 
-  it('a timeout: the transport gives up at 2 s, no companion, and nothing is asked again', async () => {
+  it('a timeout: the transport gives up at 2 s, no companion, and nothing asks again by itself', async () => {
     const { time, client, requests, last } = setup(timesOut);
     let settled = false;
     void client.start().then(() => {
@@ -263,7 +265,7 @@ describe('what each answer means', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('a companion that never answers holds nothing up and is never asked again', async () => {
+  it('a companion that never answers holds nothing up', async () => {
     const { time, client, requests, seen } = setup(hang);
     void client.start();
     await time.run(10 * MINUTE);
@@ -322,14 +324,14 @@ describe('what each answer means', () => {
   });
 });
 
-describe('once, and never in the way', () => {
+describe('one at a time, and never in the way', () => {
   it('sends nothing until start(), which returns at once while the companion keeps quiet', async () => {
     const companion = later();
     const { client, requests, seen } = setup(companion.send);
     expect(requests).toEqual([]);
     const started = client.start();
     expect(requests).toHaveLength(1);
-    // Asked once: a second start shares the first.
+    // One at a time: a second call shares the first.
     expect(client.start()).toBe(started);
     await flush();
     expect(client.capabilities.get()).toBeNull();
@@ -337,15 +339,41 @@ describe('once, and never in the way', () => {
     await started;
     expect(client.capabilities.get()).toStrictEqual(EXPECTED);
     expect(seen).toHaveLength(1);
+    // It has said what it can do: from now on nothing is asked again, whoever calls it.
     await client.start();
     expect(requests).toHaveLength(1);
   });
 
-  it('is not asked again after a 404 either', async () => {
-    const { client, requests } = setup(reply(404));
+  it.each([
+    ['a 404', reply(404)],
+    ['a 502: it was starting again', reply(502)],
+    ['no answer', () => Promise.reject(fail('PROVIDER_UNREACHABLE', 'probe-companion'))],
+  ])('can be asked again after %s, and the companion is there (CORE-16)', async (_, first) => {
+    let answer: Answer = first;
+    const { client, requests, seen } = setup((request, time) => answer(request, time));
     await client.start();
+    expect(client.capabilities.get()).toBeNull();
+    answer = json(BODY);
     await client.start();
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(2);
+    expect(client.capabilities.get()).toStrictEqual(EXPECTED);
+    expect(seen).toStrictEqual([EXPECTED]);
+  });
+
+  it('says the same thing once in the log, however often it is asked', async () => {
+    let answer: Answer = reply(404);
+    const { client, requests, log } = setup((request, time) => answer(request, time));
+    for (let i = 0; i < 5; i += 1) await client.start();
+    answer = reply(502);
+    for (let i = 0; i < 5; i += 1) await client.start();
+    answer = reply(404);
+    await client.start();
+    expect(requests).toHaveLength(11);
+    expect(log.entries().map(({ message }) => message)).toEqual([
+      'companion: none',
+      'companion: unavailable',
+      'companion: none',
+    ]);
   });
 
   it('dispose() aborts the ask and drops a late answer, without a warning', async () => {
@@ -384,40 +412,22 @@ describe('once, and never in the way', () => {
   });
 });
 
-const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
-const SEARCH: SearchRequest = {
-  q: 'example',
-  kinds: ['movie'],
-  excludeCategoryIds: {},
-  includeAdultItems: false,
-  limitPerKind: 50,
-};
-
 describe('the port’s other parts', () => {
-  it('has no handoff calls of its own: with createHandoffCalls they make the whole port', () => {
+  it('has no calls of its own: the handoff’s and the index’s are made beside it', () => {
     expectTypeOf<CompanionClientLite>().not.toHaveProperty('handoff');
-    expectTypeOf<
-      CompanionClientLite & { readonly handoff: HandoffCalls }
-    >().toExtend<CompanionClient>();
-    expect(setup(reply(404)).client).not.toHaveProperty('handoff');
+    expectTypeOf<CompanionClientLite>().not.toHaveProperty('index');
+    const { client } = setup(reply(404));
+    expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'start']);
   });
 
-  it.each<[string, (client: CompanionClientLite) => Promise<unknown>]>([
-    ['index.ensure', (c) => c.index.ensure({ type: 'xtream', config: {}, secrets: {} })],
-    ['index.status', (c) => c.index.status(INDEX)],
-    ['index.search', (c) => c.index.search(INDEX, SEARCH)],
-    ['index.items', (c) => c.index.items(INDEX, 'movie', '1', { offset: 0, limit: 500 })],
-  ])('%s rejects until CORE-16, and sends nothing', async (_, call) => {
-    const { client, requests } = setup(reply(200));
-    const failure = await call(client).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-    expect(failure).toBeInstanceOf(AppFailure);
-    expect((failure as AppFailure).error).toStrictEqual({
-      code: 'COMPANION_UNAVAILABLE',
-      op: 'search',
-    });
-    expect(requests).toEqual([]);
+  it('makes the port with them, but for `items`, the data worker’s, and `titles`, which no route answers yet', () => {
+    type Index = CompanionClient['index'];
+    expectTypeOf<
+      CompanionClientLite & {
+        readonly handoff: HandoffCalls;
+        readonly index: IndexCalls & Pick<Index, 'items' | 'titles'>;
+      }
+    >().toExtend<CompanionClient>();
+    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items' | 'titles'>();
   });
 });

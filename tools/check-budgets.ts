@@ -6,10 +6,15 @@
 //   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
 //   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
-//   - first load: index.html, the first-download JS, the entry CSS and the images      ≤ 400 KB
+//   - the Latin font, preloaded (UI-13a)                                               ≤ 28 KB
+//   - the Arabic font, loaded with the first Arabic letter (UI-13a)                    ≤ 20 KB
+//   - first load: index.html, the first-download JS, the entry CSS, the images and
+//     the Latin font                                                                   ≤ 400 KB
 //   - About's licence list (tools/licences.ts, US-54), loaded when it opens            ≤ 5 KB
 // KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
-// download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
+// download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit. The parts of LAZY_PARTS are
+// kept out of it too (CHORE-SIZE-17): each loads with the screens that use it. A part that loads
+// after its screen, or beside it, is kept out of that screen's chunk as well (CHORE-SIZE-18).
 // CHORE-BUDGET-1 split the CSS line: the entry CSS blocks the first paint, so it keeps a tight
 // limit; a lazy screen's CSS loads only when the screen opens, and each new file pays gzip's
 // restart (all the CSS as one file is about two thirds of the per-file sum), so the total has room.
@@ -27,12 +32,74 @@ export const BUDGETS = {
   entryCss: 15 * KB,
   css: 45 * KB,
   images: 50 * KB,
+  latinFont: 28 * KB,
+  arabicFont: 20 * KB,
   firstLoad: 400 * KB,
   licences: 5 * KB,
 } as const;
 
 /** Playback engine sources: never in the first download, no limit when lazy. */
 const ENGINE_SOURCES: readonly RegExp[] = [/(^|\/)hls\.js\//];
+export interface LazyPart {
+  readonly source: string;
+  readonly text: string;
+  /** The screen it is a part of, by its chunk's name: it is kept out of that chunk too. */
+  readonly partOf?: string;
+}
+/**
+ * Modules that load with the screens that use them, never with the first download (CHORE-SIZE-17).
+ * One import too many brings a module back whole, and the manifest names no module inside a chunk;
+ * so each is known by a text of its own, which the minifier keeps, looked for in every file of the
+ * first download, the data worker's included. With `partOf`, in every file its screen's chunk adds
+ * too. A text that is in no file at all would let its module go anywhere unseen: the check fails
+ * (CHORE-SIZE-18). The languages' words don't count there: they name what they translate.
+ */
+export const LAZY_PARTS: readonly LazyPart[] = [
+  // The reader of pasted logins: one of its label words.
+  { source: 'packages/core/src/sources/xtream/paste.ts', text: 'بورتال' },
+  // The reader of a subtitle file: an entity it knows.
+  { source: 'packages/core/src/app/playback/subtitles.ts', text: 'nbsp' },
+  // The expiry banner, in Home's chunk: a message of its own.
+  {
+    source: 'packages/ui/src/features/accounts/expiry-banner.tsx',
+    text: 'accounts.banner.expired.unknown',
+  },
+  // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
+  { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
+  { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
+  // The player's parts (CHORE-SIZE-18). The channel list, a channel's alone: its second panel.
+  {
+    source: 'packages/ui/src/features/player/guide.tsx',
+    text: 'guide-rail-panel',
+    partOf: 'player-screen',
+  },
+  // What a press opens over the picture: ⋯ More's menu, the sources, sound and subtitles, the link.
+  {
+    source: 'packages/ui/src/features/player/sheets-part.tsx',
+    text: 'player-more',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/player/sources-sheet.tsx',
+    text: 'player.sources.word.notfound',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/tracks/track-panel.tsx',
+    text: 'tracks.timing.hint',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/stream-link/stream-link.tsx',
+    text: 'link.warning.sentence',
+    partOf: 'player-screen',
+  },
+];
+/** The languages' words, a chunk each (packages/ui/src/i18n). */
+const WORDS = /(^|\/)i18n\/[a-z]{2}\.ts$/;
+const FONT = /\.(woff2?|ttf|otf)$/i;
+const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;
+const ARABIC_FONT = /(^|\/)salon-arabic[-.][^/]*$/;
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
 
 export interface ManifestChunk {
@@ -75,7 +142,11 @@ function staticClosure(manifest: Manifest, start: readonly string[]): Set<string
 const isEngine = (chunk: ManifestChunk | undefined) =>
   ENGINE_SOURCES.some((pattern) => pattern.test(chunk?.src ?? ''));
 
-export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
+export function measureBudgets(
+  dir: string,
+  manifest: Manifest,
+  parts: readonly LazyPart[] = LAZY_PARTS,
+): BudgetReport {
   const size = (file: string) => transferSize(file, readFileSync(join(dir, file)));
   const sum = (files: Iterable<string>) => [...new Set(files)].reduce((n, f) => n + size(f), 0);
   const problems: string[] = [];
@@ -99,8 +170,47 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
   }
 
   const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
+  const words = keys.flatMap((key) => (WORDS.test(key) ? [manifest[key]?.file] : []));
+  const texts = new Map(
+    all
+      .filter((file) => /\.m?js$/.test(file) && !words.includes(file))
+      .map((file) => [file, readFileSync(join(dir, file), 'utf8')]),
+  );
+  const holds = (files: readonly string[], text: string) =>
+    files.some((file) => texts.get(file)?.includes(text) === true);
+  for (const { source, text, partOf } of parts) {
+    if (!holds([...texts.keys()], text)) {
+      problems.push(`${source}: its text “${text}” is in no file of the build; name another one`);
+    }
+    if (holds(firstJs, text)) {
+      problems.push(`${source} is in the first download: it loads with the screens that use it`);
+    }
+    if (partOf === undefined) continue;
+    const screen = keys.find((key) => manifest[key]?.name === partOf);
+    if (screen === undefined) {
+      problems.push(`${source}: no chunk is named ${partOf}, the screen it is a part of`);
+      continue;
+    }
+    const added = [...staticClosure(manifest, [screen])]
+      .filter((key) => !first.has(key))
+      .map((key) => manifest[key]?.file ?? key);
+    if (holds(added, text)) {
+      problems.push(`${source} is in the chunk of ${partOf}: it is a part of its own`);
+    }
+  }
+
   const css = all.filter((file) => file.endsWith('.css'));
   const images = all.filter((file) => IMAGE.test(file));
+  const fonts = all.filter((file) => FONT.test(file));
+  const latin = fonts.filter((file) => LATIN_FONT.test(file));
+  const arabic = fonts.filter((file) => ARABIC_FONT.test(file));
+  for (const file of fonts) {
+    if (![...latin, ...arabic].includes(file)) {
+      problems.push(
+        `${file}: a font without a budget (docs/05 §2.4: the Latin and the Arabic file)`,
+      );
+    }
+  }
   const indexHtml = existsSync(join(dir, 'index.html')) ? ['index.html'] : [];
 
   const measures: Measure[] = [
@@ -108,9 +218,15 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
     { label: 'entry CSS', bytes: sum(firstCss), budget: BUDGETS.entryCss },
     { label: 'CSS, all files', bytes: sum(css), budget: BUDGETS.css },
     { label: 'images', bytes: sum(images), budget: BUDGETS.images },
+    ...(latin.length > 0
+      ? [{ label: 'Latin font', bytes: sum(latin), budget: BUDGETS.latinFont }]
+      : []),
+    ...(arabic.length > 0
+      ? [{ label: 'Arabic font, on demand', bytes: sum(arabic), budget: BUDGETS.arabicFont }]
+      : []),
     {
       label: 'first load',
-      bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images]),
+      bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images, ...latin]),
       budget: BUDGETS.firstLoad,
     },
     // Its presence is tools/check-web-build.ts's to check; this is its size.

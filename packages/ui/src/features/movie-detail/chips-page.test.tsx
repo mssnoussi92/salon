@@ -2,7 +2,8 @@
 // show on this device" (US-44 AC9) in the real shell, focus engine, page and kit: every chip first
 // on the tags line, before MULTI and the playability badge, from the section's categories; a page
 // opened by its path gets them once both arrive; the notice for a subtitled MKV film on a device
-// that can't show its subtitles, never a focus stop; French; touch. Placeholders only.
+// that can't show its subtitles, never a focus stop; what the list's name says, kept when the details'
+// name says less (US-29b); French; touch. Placeholders only.
 import type { Category } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import badgeStyles from '../../components/badges.module.css';
@@ -10,6 +11,7 @@ import { spokenText } from '../../components/test-support.tsx';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { tracksEn } from '../tracks/messages.en.ts';
 import { tracksFr } from '../tracks/messages.fr.ts';
+import { movieEn } from './messages.en.ts';
 import styles from './movie-detail.module.css';
 import {
   cached,
@@ -125,6 +127,42 @@ describe('the film page’s chips (05 §4.8, §4.18)', () => {
   it('on the phone: the same line under the meta line', async () => {
     const d = await page('mp4', { uiMode: 'touch' });
     expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI4K']);
+  });
+});
+
+describe('what the clean title took off the name (US-29b)', () => {
+  const RAW = 'Film 42 [مترجم] MULTI';
+  /** The film as the list names it, before details whose own name is `name`. */
+  async function named(name: string, tags: readonly string[], options: DetailOptions = {}) {
+    const catalogue = catalogueWith();
+    const summary = chosenFilm('42', { name });
+    catalogue.movieDetail.mockResolvedValue(cached(detail('42', { summary, tags })));
+    const d = await startDetail({ uiMode: 'tv', catalogue, ...options });
+    await d.choose(chosenFilm('42', { name: RAW, container: 'mkv' }));
+    await settle();
+    return d;
+  }
+
+  it('stays when the details’ name says less: the chip, the tag, the raw name, the notice', async () => {
+    const d = await named('Film 42', [], { tracks: trackService(['mkv']) });
+    expect(d.text()).toContain('A made-up plot'); // the details are in
+    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI']);
+    expect(d.text()).toContain(`${movieEn['movie.raw.name']}${RAW}`);
+    expect(d.text()).toContain(NOTICE);
+  });
+
+  it('with the details’ own tags after the list’s, each once', async () => {
+    const d = await named('Film 42 Multi 4K', ['Multi', '4K']);
+    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI4K']);
+  });
+
+  it('shows before the details come', async () => {
+    const catalogue = catalogueWith();
+    catalogue.movieDetail.mockReturnValue(new Promise<never>(() => undefined));
+    const d = await startDetail({ catalogue });
+    await d.choose(chosenFilm('42', { name: RAW }));
+    await settle();
+    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI']);
   });
 });
 

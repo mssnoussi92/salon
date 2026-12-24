@@ -1,7 +1,8 @@
 // `/version.json` as the About pane reads it (UI-08; FND-07, tools/version-json.ts; US-54 AC1).
 // The file is the app's own, on its own origin, but it is checked field by field all the same: a
 // field that is missing or of the wrong kind makes the whole answer unusable, never "undefined" on
-// screen.
+// screen. With Settings and Diagnostics, not in the first download (CHORE-SIZE-17): what looks for a
+// new version there is apps/web's own reader (updates.ts).
 import type { VersionInfo } from './types.ts';
 
 /** `YYYYMMDD-HHMM-<git short sha>` (04 §7.5, ADR-0009; tools/build-id.ts `BUILD_ID_PATTERN`). */
@@ -31,6 +32,6 @@ export function fetchVersionJson(): Promise<unknown> {
   return fetch('/version.json', { cache: 'no-store' }).then((response) =>
     response.ok
       ? (response.json() as Promise<unknown>)
-      : Promise.reject(new Error(`version.json: HTTP ${String(response.status)}`)),
+      : Promise.reject(new Error(`about: version.json: HTTP ${String(response.status)}`)),
   );
 }

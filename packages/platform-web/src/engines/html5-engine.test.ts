@@ -5,7 +5,8 @@
 // required`) and exposes `audioTracks` (`--enable-blink-features=AudioVideoTracks`); see
 // vitest.config.ts. Films are `vod.mp4` (10 s, H.264/AAC, audio `fre` and `ara`), or
 // `vod-long.mp4` (60 s) where the mock's `longFilm` asks for it (BUG-SEEK-1). The outside
-// subtitles' `<track>` (PLY-07a) is checked here too.
+// subtitles' `<track>` (PLY-07a) is checked here too. `vod-hevc.mp4` has a picture that this Chromium
+// can't draw (CORE-20).
 import type { OutsideTextEngine, OutsideTextTrack, SeekInPlace } from '@salon/core/app';
 import type { EngineEvents, PlaybackSource, PlayerEngine } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -173,6 +174,48 @@ describe('autoplay refused: blocked, then muted on the attached source (DESIGN.m
     expect(t.video.muted).toBe(true);
     engine.setMuted(false);
     expect(t.video.muted).toBe(false);
+  });
+});
+
+describe('a picture this browser can’t draw (CORE-20): it plays the sound of an HEVC film, with no error', () => {
+  /** An HEVC film; the engine is told whether the element says a picture's size. */
+  async function hevcOn(pictureSize: boolean): Promise<PlaybackSource> {
+    engine = await createHtml5EngineFactory({ clock: realClock(), pictureSize }).create(t.host);
+    const source = film();
+    await mock.configure({ hevcStreams: [fileOf(source).replace('.mp4', '')] });
+    return source;
+  }
+
+  it('what the browser says: it plays, and the picture has no size', async () => {
+    await engine.load(await hevcOn(false), { muted: true, signal: live() });
+    expect(t.video.readyState).toBeGreaterThanOrEqual(HTMLMediaElement.HAVE_CURRENT_DATA);
+    expect([t.video.paused, t.video.error, t.video.videoWidth]).toEqual([false, null, 0]);
+  });
+
+  it('load() rejects with decode at the first frame, and nothing plays after the release', async () => {
+    const source = await hevcOn(true);
+    expect(await outcome(engine.load(source, { muted: true, signal: live() }))).toEqual({
+      kind: 'decode',
+      soundAlone: true,
+    });
+    await engine.release();
+    expect(t.video.hasAttribute('src')).toBe(false);
+    expect((await mock.counters()).streamStarts).toBe(1);
+  });
+
+  it('so does the muted start of a load that was blocked', async () => {
+    const source = await hevcOn(true);
+    expect(await outcome(engine.load(source, { signal: live() }))).toEqual({ kind: 'blocked' });
+    engine.setMuted(true);
+    expect(await outcome(engine.play())).toEqual({ kind: 'decode', soundAlone: true });
+  });
+
+  it.each(['mp4', 'mkv'])('an H.264 .%s has its size by then: it plays', async (ext) => {
+    engine = await createHtml5EngineFactory({ clock: realClock(), pictureSize: true }).create(
+      t.host,
+    );
+    expect(await outcome(engine.load(film(ext), { muted: true, signal: live() }))).toBe('resolved');
+    expect(t.video.videoWidth).toBe(320);
   });
 });
 

@@ -3,11 +3,11 @@
 
 /** The focus look, drawn from the focus engine's `is-focused` class (focus-ring.css; UX §2.8). */
 export const FOCUS_RING_CLASSES = {
-  /** Every focusable element: the 4 TV px ring with its canvas gap, outside the element. */
+  /** Every focusable element: a frame of linen with a dark gap, outside the element. */
   ring: 'focusRing',
-  /** Text controls (buttons, rows, tabs): white fill and inverse text, on TV. */
+  /** Controls of words (buttons, rows, tabs), on TV: linen, ink, and the lamp's ring around. */
   fill: 'focusFill',
-  /** Posters and tiles: scale 1.08 above their neighbours, on TV. Use it with `ring`. */
+  /** Posters and tiles, on TV: scale 1.08 and the lamp's halo behind. Use it with `ring`. */
   scale: 'focusScale',
 } as const;
 
@@ -16,9 +16,9 @@ export const FOCUS_RING_CLASSES = {
  * `[data-pressed]` (OK on the keys); a control with `aria-disabled="true"` shows neither.
  */
 export const INTERACTION_CLASSES = {
-  /** Buttons, rows, tabs, switches: surface-3 fill on hover and press; scale on press (TV, touch). */
+  /** Buttons, rows, tabs, switches: a key's matter on hover and press; the pressed scale. */
   control: 'stateControl',
-  /** Posters and tiles: scale 1.04 on hover (desktop), the pressed scale on press (TV, touch). */
+  /** Posters and tiles: scale 1.04 on hover (desktop), the pressed scale on press. */
   tile: 'stateTile',
 } as const;
 

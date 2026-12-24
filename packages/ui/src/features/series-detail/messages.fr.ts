@@ -21,6 +21,7 @@ export const showFr = {
   'show.episode.title': (n: string, title: string) => `${n} · ${isolate(title)}`,
   'show.episode.untitled': (n: string) => `Épisode ${n}`,
   'show.episode.progress': (at: string, of: string) => `${at} sur ${of}`,
+  'show.position': (position: string, total: string) => `${position} sur ${total}`,
   'show.loading': 'Chargement des épisodes…',
   'show.failed': 'Impossible de charger les épisodes',
   'show.failed.page': 'Impossible de charger cette série',

@@ -9,6 +9,7 @@
 // accounts "Trial Monday", "Backup" and "Spare" on provider.example.
 import {
   lineOf,
+  listWith,
   type AccountView,
   type OtherSourcesState,
   type SourceAccountRow,
@@ -25,6 +26,7 @@ import {
 import { writable, type PlayContext, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -43,12 +45,6 @@ afterEach(() => {
   stopPlayers();
   document.documentElement.removeAttribute('data-ui');
 });
-
-/** Lets the renders, the controls' fade and the sheet's slide (05 §2.9) finish. */
-async function still(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  await new Promise((resolve) => setTimeout(resolve, 400));
-}
 
 const A = contextOf(FILM).accountId;
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
@@ -108,6 +104,7 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
       notice: writable(null),
       accounts: writable([view(A, 1, 'Trial Monday'), view(B, 2, 'Backup'), view(C, 3, 'Spare')]),
       lineOf,
+      listWith,
       list: () => {
         const ctx = failedCtx;
         if (ctx === null) return null;
@@ -116,6 +113,8 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
       },
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
+      leave: () => undefined,
+      nextElsewhere: () => Promise.resolve(null),
     }),
   });
   const ctx = await p.open(FILM);
@@ -125,7 +124,7 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
   p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
   p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
   p.act(() => state.set({ s: 'offers', failure: { ctx, error, external: [] }, offers: OFFERS }));
-  await still();
+  await atRest();
   return p;
 }
 
@@ -201,7 +200,7 @@ describe('the sheet’s title in line with its rows', () => {
     it(`${mode} ${String(width)}×${String(height)}`, async () => {
       const p = await offered(mode, width, height);
       p.act(() => p.button(playerFr['player.sources.more']).click());
-      await still();
+      await atRest();
       const sheet = document.querySelector('[role="dialog"]');
       const title = sheet?.querySelector('h2');
       const subtitle = sheet?.querySelector(`.${sheetStyles.subtitle ?? 'none'}`);

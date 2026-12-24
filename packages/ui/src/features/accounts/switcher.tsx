@@ -146,7 +146,7 @@ function AllAccountsRow(props: {
       aria-current={shown ? 'true' : undefined}
       onClick={props.onSelect}
     >
-      <span class={styles.allBar} aria-hidden="true" />
+      <span class={styles.allDot} aria-hidden="true" />
       <span class={styles.allIcon}>
         <Icon name="all-accounts" />
       </span>

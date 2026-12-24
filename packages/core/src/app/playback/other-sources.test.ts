@@ -14,6 +14,7 @@ import {
   itemKeyOf,
   libraryKeyOf,
   sourceKeyOf,
+  splitItemKey,
   type AccountId,
   type AppError,
   type Episode,
@@ -22,8 +23,10 @@ import {
   type LangTag,
   type LibraryKey,
   type Programme,
+  type ProgressInput,
   type SeriesDetail,
 } from '../../domain/index.ts';
+import { RecordingLogger } from '../../data/catalogue.test-support.ts';
 import type { MatchLevel } from '../../domain/matching/types.ts';
 import {
   writable,
@@ -38,9 +41,18 @@ import {
 import type { AccountView } from '../accounts/types.ts';
 import { LIBRARY_STORES } from '../library/library-db.ts';
 import { itemSnapshotOf } from '../library/snapshot.ts';
+import { copiesInOrder } from '../sources/cards/best.ts';
+import { createCardCopies } from '../sources/cards/card-copies.ts';
+import { createCardMemory } from '../sources/cards/card-memory.ts';
+import { episodeOf, fakeSeriesLists } from '../sources/cards/cards.test-support.ts';
+import { createCardEpisodes } from '../sources/cards/episodes.ts';
+import type { CopyChoice, TitleCard } from '../sources/cards/types.ts';
+import { episodeCopy } from '../sources/episode-item.ts';
 import { createPlayHolds } from '../sources/play-holds.ts';
 import { IDLE, setupPool, type TestPool } from '../sources/sources.test-support.ts';
+import { createTurns } from '../sources/turns.ts';
 import type {
+  AccountItem,
   AccountSearch,
   FindOpts,
   FindOrigin,
@@ -54,6 +66,7 @@ import {
   ACCOUNT_WIDE_FAILURES,
   DEFAULT_OTHER_SOURCES_MODE,
   FALLBACK_TRIGGERS,
+  NEXT_COPY_TRIGGERS,
   OTHER_SOURCES_LIMITS,
   OTHER_SOURCES_MODES,
   OTHER_SOURCES_SETTING,
@@ -300,18 +313,19 @@ interface SetupOptions {
 }
 
 /**
- * A controller on the harness, then the policy, whose `refuse` the controller asks as the root
- * binds it (the policy is made after the controller).
+ * A controller on the harness, then the policy, whose `refuse` and `movesOn` the controller asks as
+ * the root binds them (the policy is made after the controller).
  */
 async function setup(o: SetupOptions = {}): Promise<Setup> {
   const answers = new Map<AccountId, ErrorCode>();
-  const late: { refuse: RefuseStart | null } = { refuse: null };
+  const late: { policy: Pick<OtherSources, 'refuse' | 'movesOn'> | null } = { policy: null };
   const spec = specs.open({
     ...o.spec,
     timings: { watchdogMs: 0, ...o.spec?.timings },
     deps: {
       classify: scripted(answers),
-      refuse: (ctx) => (late.refuse === null ? null : late.refuse(ctx)),
+      refuse: (ctx) => late.policy?.refuse(ctx) ?? null,
+      movesOn: (ctx) => late.policy?.movesOn(ctx) === true,
       ...o.spec?.deps,
     },
   });
@@ -331,7 +345,7 @@ async function setup(o: SetupOptions = {}): Promise<Setup> {
     ...o.deps,
   });
   policies.push(policy);
-  late.refuse = policy.refuse;
+  late.policy = policy;
   const seen: string[] = [policy.state.get().s];
   policy.state.subscribe((st) => seen.push(st.s));
   if (o.mode !== undefined && o.mode !== policy.mode.get()) await policy.setMode(o.mode);
@@ -564,7 +578,9 @@ describe('the shapes PLY-28 writes to (ADR-0020 §3)', () => {
     expectTypeOf<OtherSourcesState['s']>().toEqualTypeOf<
       'idle' | 'looking' | 'trying' | 'offers' | 'none'
     >();
-    expectTypeOf<OtherSources['notice']>().toEqualTypeOf<ReadableStore<AccountId | null>>();
+    expectTypeOf<OtherSources['notice']>().toEqualTypeOf<
+      ReadableStore<AccountId | 'version' | null>
+    >();
     expect(true).toBe(true);
   });
 
@@ -1753,6 +1769,7 @@ describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)',
         },
         flush: () => Promise.resolve(),
       }),
+      catalogueOf: () => null,
     });
     saver.position?.(ctx, at, 'pause');
     expect(recorded).toEqual([expected]);
@@ -2093,5 +2110,1206 @@ describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)',
     await t.spec.h.time.run(400);
     expect(lastOf(resolvedAccounts(t))).toBe(C);
     await copyPlays(t);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The copies of a card (CORE-20; core/app/sources/cards/DESIGN.md §7): the names are the design's
+// ---------------------------------------------------------------------------------------------
+
+describe('the copies of a card (CORE-20)', () => {
+  const named = (id: string, name: string): ItemSummary => ({
+    ...film(id),
+    name,
+    title: 'Larkhollow',
+    year: 2021,
+  });
+  const LARKHOLLOW = named('201', 'Larkhollow (2021)');
+  /** Account `account`'s copy of a film or a series, as its list gives it. */
+  const onCard = (account: AccountId, item: ItemSummary): AccountItem => {
+    const libraryKey =
+      account === A
+        ? (splitItemKey(keyOf(item))?.libraryKey as LibraryKey)
+        : libraryOfAccount(account);
+    return {
+      accountId: account,
+      libraryKey,
+      item,
+      itemKey: itemKeyOf(libraryKey, item.kind, item.id),
+      langHint: ['fr'],
+    };
+  };
+  const mine = onCard(A, LARKHOLLOW);
+  const mineIn4K = onCard(A, named('202', 'Larkhollow 4K (2021)'));
+  const inB = onCard(B, named('801', 'FR - Larkhollow (2021)'));
+  const inC = onCard(C, named('901', 'Larkhollow [FR] (2021)'));
+  const CARD: TitleCard = { key: 'movie|larkhollow|2021', sources: [mine, mineIn4K, inB, inC] };
+  /** `of` as the finder and the list give it. */
+  const chosen = ({ accountId, item, itemKey, langHint }: AccountItem): SourceCandidate => ({
+    accountId,
+    item,
+    itemKey,
+    langHint,
+    level: 'exact',
+  });
+  const ownOf = (copy: AccountItem): PlayContext => ownContext(chosen(copy));
+
+  /** A policy that knows `cards`, with every minute recorded by the real saver. */
+  async function carded(
+    cards: readonly TitleCard[] | null,
+    o: SetupOptions & {
+      readonly cannotPlay?: CopyChoice['cannotPlay'];
+      /** The copy begun in an earlier session: a film's, or the series of the episode seen last. */
+      readonly begun?: AccountItem;
+      /** What the accounts' series list (E9 to E11). */
+      readonly lists?: ReturnType<typeof fakeSeriesLists>;
+    } = {},
+    byTitle = true,
+  ): Promise<Setup & { readonly recorded: ProgressInput[]; opens(card: TitleCard): AccountItem }> {
+    const memory = createCardMemory({ byTitle: () => byTitle });
+    for (const card of cards ?? []) memory.note(card);
+    const late: { t?: Setup } = {};
+    const episodes = createCardEpisodes({
+      catalogues: (o.lists ?? fakeSeriesLists()).catalogues,
+      turns: createTurns(3, () => false),
+      playback: writable({ s: 'idle' }),
+      memory,
+      clock: {
+        monotonic: () => 0,
+        after: (ms, fn) => late.t?.spec.h.deps.clock.after(ms, fn) ?? (() => undefined),
+      },
+      log: new RecordingLogger(),
+    });
+    const same: NonNullable<OtherSourcesDeps['cards']>['same'] = (episode, series, signal) =>
+      episodes.same(episode, series, 'user', signal);
+    const recorded: ProgressInput[] = [];
+    const observer = createResumeSaver({
+      library: () => ({
+        recordProgress: (input) => {
+          recorded.push(input);
+        },
+        flush: () => Promise.resolve(),
+      }),
+      catalogueOf: () => null,
+    });
+    /** The card's copy recorded last is the one begun (`CardLibrary.begun`). */
+    const begunOf = (card: TitleCard): AccountItem | undefined => {
+      const last = lastOf(recorded);
+      if (last === undefined) return o.begun;
+      const { itemKey, libraryKey, seriesId } = last;
+      return card.sources.find((copy) =>
+        seriesId === undefined
+          ? copy.itemKey === itemKey
+          : copy.libraryKey === libraryKey && copy.item.id === seriesId,
+      );
+    };
+    const choice = (card: TitleCard): CopyChoice => {
+      const begun = begunOf(card);
+      return {
+        accounts: [A, B, C],
+        languages: ['fr'],
+        ...(o.cannotPlay === undefined ? {} : { cannotPlay: o.cannotPlay }),
+        ...(begun === undefined ? {} : { begun }),
+      };
+    };
+    const t = await setup({
+      ...o,
+      deps: {
+        ...(cards === null ? {} : { cards: { of: (itemKey) => memory.of(itemKey), choice, same } }),
+        ...o.deps,
+      },
+      spec: { ...o.spec, deps: { observer, ...o.spec?.deps } },
+    });
+    late.t = t;
+    return {
+      ...t,
+      recorded,
+      /** What the card opens now. */
+      opens: (card) => copiesInOrder(card, choice(card))[0],
+    };
+  }
+  /** The film watched to `sec`. */
+  const watched = async (t: Setup, sec: number): Promise<void> => {
+    // The controller says a position at most four times a second.
+    await t.spec.h.time.run(1_000);
+    t.vod.emit('timeupdate', sec);
+    await flush();
+  };
+
+  it('C6 the player’s list of a film opened from a card has the same rows, in the same order', async () => {
+    const t = await carded([CARD]);
+    await playing(t, vodContext(LARKHOLLOW));
+    const sheet = new AbortController();
+    const list = t.policy.list(sheet.signal);
+    const page = createCardCopies({ accounts: t.accounts, finder: t.finder }, CARD, mine, {
+      accounts: [A, B, C],
+      languages: ['fr'],
+    });
+    const rows = await list?.done;
+    expect(rows?.map(({ accountId, copies }) => [accountId, copies.map((c) => c.item.id)])).toEqual(
+      [
+        [A, ['202']],
+        [B, ['801']],
+        [C, ['901']],
+      ],
+    );
+    expect(rows?.map(({ copies }) => copies)).toEqual(
+      page.known.map(({ candidates }) => candidates),
+    );
+    // There at once, and no account of the card is looked in.
+    expect(list?.rows.get()).toEqual(rows);
+    expect(t.finder.calls[0]?.opts.exclude).toEqual([A, B, C]);
+  });
+
+  it('C9 a copy chosen in Sources and left is the one the card opens next, from the page and from the player', async () => {
+    const t = await carded([CARD]);
+    expect(t.opens(CARD)).toBe(mineIn4K);
+    await playing(t, vodContext(LARKHOLLOW));
+    await watched(t, 600);
+    void t.policy.choose(chosen(inB));
+    await settle();
+    // What the page would play too: the copy itself, from the minute reached.
+    expect(controllerCtx(t)).toEqual({ ...ownOf(inB), startAtSec: 600 });
+    await copyPlays(t, t.vod);
+    expect(t.policy.notice.get()).toBe(B);
+    await watched(t, 900);
+    await t.pc.stop('back');
+    expect(lastOf(t.recorded)).toMatchObject({ itemKey: inB.itemKey, positionSec: 900 });
+    expect(t.opens(CARD)).toBe(inB);
+  });
+
+  it('C10 the same for an episode: the series opens in that account next, and goes on with its next episode', async () => {
+    const seriesOf = (id: string): ItemSummary => ({ ...LARKHOLLOW, kind: 'series', id });
+    const series = [onCard(A, seriesOf('50')), onCard(B, seriesOf('90'))] as const;
+    const card: TitleCard = { key: 'series|larkhollow|2021', sources: series };
+    const t = await carded([card], {
+      deps: { episodePlace: () => Promise.resolve({ season: 1, number: 1 }) },
+    });
+    const origin: PlayContext = { ...vodContext(episode('301')), seriesId: '50' };
+    const copy = copyOf(origin.item, B, { seriesId: '90' });
+    t.finder.give(origin.item, copy);
+    await playing(t, origin);
+    // Its copies are looked for in each account, as before.
+    expect((await t.policy.list(new AbortController().signal)?.done)?.[0]?.copies).toEqual([copy]);
+    void t.policy.choose(copy);
+    await settle();
+    await copyPlays(t, t.vod);
+    expect(controllerCtx(t)).toEqual({ ...ownContext(copy), seriesId: '90' });
+    await watched(t, 300);
+    await t.pc.stop('back');
+    expect(lastOf(t.recorded)).toMatchObject({ itemKey: copy.itemKey, seriesId: '90' });
+    expect(t.opens(card)).toBe(series[1]);
+
+    // Another account's series of that name that isn't on the card: recorded for the first, as today.
+    await playing(t, origin);
+    const stranger = copyOf(origin.item, B, { n: 1, seriesId: '91' });
+    void t.policy.choose(stranger);
+    await settle();
+    expect(controllerCtx(t)).toMatchObject({ seriesId: '91', origin: { seriesId: '50' } });
+    await copyPlays(t, t.vod);
+  });
+
+  it('C11 so is one chosen among the offers after a failure', async () => {
+    const t = await carded([CARD]);
+    t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
+    await failsToStart(t, vodContext(LARKHOLLOW, 600));
+    expect(stateOf(t)).toMatchObject({
+      s: 'offers',
+      offers: [chosen(mineIn4K), chosen(inB), chosen(inC)],
+    });
+    void t.policy.choose(chosen(inC));
+    await settle();
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C });
+    expect(controllerCtx(t)).toEqual({ ...ownOf(inC), startAtSec: 600 });
+    await copyPlays(t, t.vod);
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    await watched(t, 660);
+    await t.pc.stop('back');
+    expect(t.opens(CARD)).toBe(inC);
+  });
+
+  it('C12 a copy of another account that Switch automatically plays is recorded for the one that failed', async () => {
+    const t = await carded([{ ...CARD, sources: [mine, inB, inC] }], { mode: 'auto' });
+    t.finder.give(LARKHOLLOW, chosen(inB));
+    await failsToStart(t, vodContext(LARKHOLLOW));
+    expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { itemKey: mine.itemKey } });
+    await copyPlays(t, t.vod);
+    await watched(t, 120);
+    await t.pc.stop('back');
+    expect(lastOf(t.recorded)?.itemKey).toBe(mine.itemKey);
+  });
+
+  describe('C13 so is one that isn’t on the card, and any with one account chosen, as today', () => {
+    it.each<[string, readonly TitleCard[] | null, boolean]>([
+      ['it isn’t on the card', [{ ...CARD, sources: [mine, inC] }], true],
+      ['no card was met', [], true],
+      ['one account chosen: the memory keeps none', [CARD], false],
+      ['a root without the cards', null, true],
+    ])('%s', async (_what, cards, byTitle) => {
+      const t = await carded(cards, {}, byTitle);
+      const entries: readonly ZapEntry[] = [mine, onCard(A, named('203', 'Harrowmere (2019)'))];
+      const zapList = { listId: 'movie:2', entries, index: 0 };
+      await playing(t, { ...vodContext(LARKHOLLOW), zapList });
+      void t.policy.choose(chosen(inB));
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        ...ownOf(inB),
+        zapList,
+        origin: { accountId: A, itemKey: mine.itemKey, item: LARKHOLLOW },
+      });
+      expect(controllerCtx(t)?.zapList?.entries).toBe(entries);
+      await copyPlays(t, t.vod);
+      await watched(t, 60);
+      await t.pc.stop('back');
+      expect(lastOf(t.recorded)?.itemKey).toBe(mine.itemKey);
+    });
+
+    it('a channel too: it is on no card', async () => {
+      const t = await carded([CARD]);
+      const copy = copyOf(channel(1), B);
+      await playing(t, ch(0));
+      void t.policy.choose(copy);
+      await settle();
+      expect(controllerCtx(t)?.origin?.itemKey).toBe(ch(0).itemKey);
+      await copyPlays(t);
+    });
+  });
+
+  describe('C14 a copy chosen that shows no picture writes nothing: the other offers come back, and Try again plays the source from before it', () => {
+    it('chosen among the offers', async () => {
+      const t = await carded([CARD]);
+      t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
+      await failsToStart(t, vodContext(LARKHOLLOW, 600));
+      void t.policy.choose(chosen(inB));
+      await settle();
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(mineIn4K), chosen(inC)] });
+      expect(t.recorded).toEqual([]);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual(vodContext(LARKHOLLOW, 600));
+      await copyPlays(t, t.vod);
+    });
+
+    // The run is the film's, as for any copy; its account isn't looked in again.
+    const ofTheFilm = {
+      s: 'offers',
+      offers: [chosen(inC)],
+      failure: { ctx: { accountId: B, origin: { itemKey: mine.itemKey } } },
+    };
+    it.each([
+      ['ask', ofTheFilm],
+      ['off', { s: 'idle' }],
+    ] as const)('chosen in Sources while the film plays (%s)', async (mode, after) => {
+      const t = await carded([CARD], { mode });
+      t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
+      await playing(t, vodContext(LARKHOLLOW));
+      await watched(t, 600);
+      void t.policy.choose(chosen(inB));
+      await settle();
+      const before = t.recorded.length;
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject(after);
+      expect(t.recorded.slice(before)).toEqual([]);
+      const list = t.policy.list(new AbortController().signal);
+      expect([list?.origin.itemKey, list?.playing]).toEqual([mine.itemKey, null]);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ ...vodContext(LARKHOLLOW, 600) });
+      await copyPlays(t, t.vod);
+    });
+
+    it('a busy account gets the one retry of any film that a person opens', async () => {
+      const t = await carded([CARD]);
+      await playing(t, vodContext(LARKHOLLOW));
+      t.answers.set(B, 'ACCOUNT_BUSY');
+      void t.policy.choose(chosen(inB));
+      await settle();
+      await copyFails(t, t.vod);
+      expect(t.pc.state.get()).toMatchObject({ s: 'releasing' });
+      await t.spec.h.time.run(3_000);
+      await copyPlays(t, t.vod);
+      expect(controllerCtx(t)).toEqual(ownOf(inB));
+    });
+  });
+
+  it('C15 once it plays, Try again and the list are the chosen copy’s', async () => {
+    const t = await carded([CARD]);
+    t.finder.give(inB.item, chosen(mine));
+    await playing(t, vodContext(LARKHOLLOW));
+    void t.policy.choose(chosen(inB));
+    await settle();
+    await copyPlays(t, t.vod);
+    const list = t.policy.list(new AbortController().signal);
+    expect(list?.origin).toMatchObject({ accountId: B, itemKey: inB.itemKey });
+    expect(list?.playing).toEqual({ accountId: B, itemKey: inB.itemKey });
+    expect((await list?.done)?.map(({ accountId }) => accountId)).toEqual([A, C]);
+    // It stops in the middle: a run of its own, and Try again plays it from there.
+    await watched(t, 1_200);
+    await breaksAfterTries(t, t.vod);
+    expect(stateOf(t)).toMatchObject({ failure: { ctx: { accountId: B } } });
+    void t.policy.retryOrigin();
+    await settle();
+    expect(controllerCtx(t)).toEqual({ ...ownOf(inB), startAtSec: 1_200 });
+    await copyPlays(t, t.vod);
+  });
+
+  it('C16 Next film then goes on in the same list, each film from its own account', async () => {
+    const t = await carded([CARD]);
+    const next = onCard(A, named('203', 'Harrowmere (2019)'));
+    const theirs = onCard(C, named('905', 'Ambleforth (2008)'));
+    const entries: readonly ZapEntry[] = [
+      { item: next.item, itemKey: next.itemKey },
+      { item: LARKHOLLOW, itemKey: mine.itemKey },
+      theirs,
+    ];
+    await playing(t, {
+      ...vodContext(LARKHOLLOW),
+      zapList: { listId: 'movie:2', entries, index: 1 },
+    });
+    void t.policy.choose(chosen(inB));
+    await settle();
+    await copyPlays(t, t.vod);
+    const ctx = controllerCtx(t);
+    if (ctx === null) throw new Error('nothing plays');
+    expect(ctx.zapList?.entries[1]).toMatchObject({ accountId: B, itemKey: inB.itemKey });
+    expect([0, 1, 2].map((at) => contextAt(ctx, at)?.accountId)).toEqual([A, B, C]);
+  });
+
+  describe('one that doesn’t start: its account’s next copy follows (DESIGN.md §7; OD-26)', () => {
+    const IN_4K = vodContext(mineIn4K.item);
+    const inSd = onCard(A, named('203', 'Larkhollow SD (2021)'));
+    const in4KThere = onCard(B, named('802', 'FR - Larkhollow (2021) UHD'));
+    /** The card, with these copies. */
+    const cardOf = (...sources: [AccountItem, ...AccountItem[]]): TitleCard => ({
+      ...CARD,
+      sources,
+    });
+    /** A start that may have been refused: every one that failed with no status to read. */
+    const maybeBusy: FailureClassifier = () =>
+      Promise.resolve({ ...appError('STREAM_FAILED', 'play'), maybeRefused: true });
+    /** When each stream was asked for, in s. */
+    const askedAt = (t: Setup): [string, number][] =>
+      t.spec.h.meter.requestsSince(0).map(({ target, at }) => [target.slice(0, 3), at / 1000]);
+    const offersOf = (t: Setup): readonly SourceCandidate[] => {
+      const s = stateOf(t);
+      return s.s === 'offers' ? s.offers : [];
+    };
+    /** What comes next: the copy that starts by itself, or those offered, in their order. */
+    const nextIds = (t: Setup, mode: OtherSourcesMode): (string | undefined)[] =>
+      mode === 'auto' ? [controllerCtx(t)?.item.id] : offersOf(t).map(({ item }) => item.id);
+
+    it('C17 4K doesn’t start, Switch automatically: its account’s next copy in that language plays, with no lookup, before any other account', async () => {
+      const english = onCard(A, named('204', 'EN: Larkhollow 4K (2021)'));
+      const t = await carded([cardOf(mineIn4K, { ...english, langHint: ['en'] }, mine, inB)], {
+        mode: 'auto',
+      });
+      t.finder.give(mineIn4K.item, chosen(inB));
+      await failsToStart(t, IN_4K);
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A, attempt: 1 });
+      await copyPlays(t, t.vod);
+      expect(resolvedIds(t)).toEqual(['202', '201']);
+      expect(t.finder.calls).toEqual([]);
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      // The first one was let go before the next was asked for (`maxOpen`, checked after each test).
+      expect(t.spec.h.meter.maxOpen).toBe(1);
+    });
+
+    it('C18 it plays without an origin, as the 4K one did: the card opens it the next time, not the 4K one', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      const entries: readonly ZapEntry[] = [mineIn4K, onCard(A, named('205', 'Ambleforth (2008)'))];
+      await failsToStart(t, { ...IN_4K, zapList: { listId: 'movie:2', entries, index: 0 } });
+      const ctx = controllerCtx(t);
+      expect(ctx).toMatchObject({ accountId: A, itemKey: mine.itemKey });
+      expect(ctx?.origin).toBeUndefined();
+      // Next film goes on in the list, from its place.
+      expect(ctx?.zapList).toMatchObject({ index: 0, entries: [{ itemKey: mine.itemKey }, {}] });
+      await copyPlays(t, t.vod);
+      await watched(t, 120);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
+      expect(t.opens(CARD)).toBe(mine);
+    });
+
+    it('C18 one that follows another account’s copy keeps the origin of that one', async () => {
+      const t = await carded([cardOf(mine, inB, in4KThere)], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inB), chosen(in4KThere));
+      await failsToStart(t, vodContext(LARKHOLLOW));
+      // The card's order in that account too: its 4K one first.
+      expect(controllerCtx(t)?.itemKey).toBe(in4KThere.itemKey);
+      await copyPlays(t, t.vod);
+      await watched(t, 300);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({
+        itemKey: inB.itemKey,
+        startAtSec: 300,
+        origin: { itemKey: mine.itemKey },
+      });
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe('version');
+    });
+
+    it('C19 4K stops in the middle: the next copy goes on at that minute, in its own record', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      await playing(t, IN_4K);
+      await watched(t, 1_200);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mine), startAtSec: 1_200 });
+      expect(lastLoad(t.vod)).toMatch(loadsAt(1_200));
+      await copyPlays(t, t.vod);
+      await watched(t, 1_260);
+      await t.pc.stop('back');
+      expect(lastOf(t.recorded)).toMatchObject({ itemKey: mine.itemKey, positionSec: 1_260 });
+      expect(t.opens(CARD)).toBe(mine);
+    });
+
+    it('C20 that one fails too: its words are on the screen, Try again plays it, and another account’s copy is recorded for it, not for the 4K one', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inB));
+      void t.pc.play({ ...IN_4K, startAtSec: 600 });
+      await flush();
+      // A start may say its place before any picture (the seek to it): it hasn't played for that.
+      await watched(t, 600);
+      expect(t.pc.state.get().s).toBe('starting');
+      t.vod.failLoad({ kind: 'network' });
+      await settle();
+      t.answers.set(A, 'TITLE_REMOVED');
+      await copyFails(t, t.vod);
+      const itsOwn = { ctx: { itemKey: mine.itemKey }, error: { code: 'TITLE_REMOVED' } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 2, failure: itsOwn });
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: B,
+        startAtSec: 600,
+        origin: { itemKey: mine.itemKey },
+      });
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'none', failure: itsOwn, tried: [B] });
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mine), startAtSec: 600 });
+      await copyPlays(t, t.vod);
+    });
+
+    it('C20 the first one had played: it keeps its place when the next one doesn’t start, its words, Try again and the record', async () => {
+      const t = await carded([cardOf(mineIn4K, mine, inSd, inB, inC)], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inB));
+      await playing(t, vodContext(LARKHOLLOW));
+      await watched(t, 2_400);
+      await breaksAfterTries(t, t.vod);
+      const toIt = { ctx: { itemKey: mine.itemKey }, error: { code: 'STREAM_FAILED' } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', version: true, failure: toIt });
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mineIn4K), startAtSec: 2_400 });
+      t.answers.set(A, 'TITLE_REMOVED');
+      await copyFails(t, t.vod);
+      const forIt = { startAtSec: 2_400, origin: { itemKey: mine.itemKey } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: toIt });
+      expect(controllerCtx(t)).toMatchObject({ ...forIt, accountId: B });
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'none', failure: toIt, tried: [B] });
+      // Try again plays it. It doesn't start now, nor does its third: it is still the one that played.
+      t.answers.delete(A);
+      t.finder.give(LARKHOLLOW, chosen(inC));
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({ ...vodContext(LARKHOLLOW), startAtSec: 2_400 });
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)?.itemKey).toBe(inSd.itemKey);
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ ...forIt, accountId: C });
+      await copyPlays(t, t.vod);
+      await watched(t, 2_460);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
+      expect(t.opens(CARD)).toBe(mine);
+    });
+
+    it('the one begun in an earlier session doesn’t start, nor does the next one: the title keeps to it, its words, Try again and the record (CHORE-CARDS-18)', async () => {
+      const t = await carded([CARD], { mode: 'auto', begun: mine });
+      t.finder.give(LARKHOLLOW, chosen(inB));
+      expect(t.opens(CARD)).toBe(mine);
+      await failsToStart(t, vodContext(LARKHOLLOW, 2_400));
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      t.answers.set(A, 'TITLE_REMOVED');
+      await copyFails(t, t.vod);
+      const itsOwn = { ctx: { itemKey: mine.itemKey }, error: { code: 'STREAM_FAILED' } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: itsOwn });
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: B,
+        startAtSec: 2_400,
+        origin: { itemKey: mine.itemKey },
+      });
+      await copyPlays(t, t.vod);
+      await watched(t, 2_460);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
+      expect(t.opens(CARD)).toBe(mine);
+    });
+
+    describe('none that failed starts by itself again until the person leaves the player (CHORE-CARDS-18)', () => {
+      it('the 4K one didn’t start, the next one played and stops: another account’s at once, recorded for the one that played', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        t.finder.give(LARKHOLLOW, chosen(inB));
+        await failsToStart(t, IN_4K);
+        await copyPlays(t, t.vod);
+        await watched(t, 2_400);
+        await breaksAfterTries(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 1 });
+        expect(controllerCtx(t)).toMatchObject({
+          accountId: B,
+          startAtSec: 2_400,
+          origin: { itemKey: mine.itemKey },
+        });
+        await copyPlays(t, t.vod);
+        expect(resolvedIds(t).filter((id) => id === mineIn4K.item.id)).toHaveLength(1);
+      });
+
+      it('two that both stop after their first picture don’t follow each other in turn: the panel says that none is left', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await playing(t, IN_4K);
+        await breaksAfterTries(t, t.vod);
+        await copyPlays(t, t.vod);
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await breaksAfterTries(t, t.vod);
+        expect(t.vod.loading).toBe(false);
+        expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: ownOf(mine) }, tried: [] });
+      });
+
+      it('one that the person chooses starts, and so does Try again', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await failsToStart(t, IN_4K);
+        await copyFails(t, t.vod);
+        expect(stateOf(t).s).toBe('none');
+        void t.policy.retryOrigin();
+        await settle();
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await copyFails(t, t.vod);
+        expect(stateOf(t).s).toBe('none');
+        void t.policy.choose(chosen(mineIn4K));
+        await settle();
+        expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('once the person has left the player it may again', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await failsToStart(t, IN_4K);
+        await copyFails(t, t.vod);
+        t.policy.leave();
+        await t.pc.stop('back');
+        await failsToStart(t, IN_4K);
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('in another account too, card or not: the next account is looked in, and the panel names both', async () => {
+        const t = await carded([], { mode: 'auto' });
+        t.finder.give(LARKHOLLOW, chosen(inB));
+        await failsToStart(t, vodContext(LARKHOLLOW));
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+        t.finder.give(LARKHOLLOW, chosen(inC));
+        void t.policy.retryOrigin();
+        await settle();
+        await copyFails(t, t.vod);
+        expect(controllerCtx(t)?.accountId).toBe(C);
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B, C] });
+        expect(resolvedIds(t)).toEqual(['201', '801', '201', '901']);
+      });
+
+      it('a failure of the device’s network says nothing of the copy: it may start by itself', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        t.answers.set(A, 'DEVICE_OFFLINE');
+        await failsToStart(t, IN_4K);
+        expect(stateOf(t)).toEqual({ s: 'idle' });
+        t.answers.delete(A);
+        await failsToStart(t, vodContext(LARKHOLLOW));
+        expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('a channel’s copy isn’t left out: the evening goes on in the player', async () => {
+        const t = await carded([], { mode: 'auto' });
+        t.finder.give(ch(0).item, copyOf(channel(1), B));
+        for (let n = 0; n < 2; n += 1) {
+          await failsToStart(t, ch(0));
+          expect(controllerCtx(t)?.accountId).toBe(B);
+          await copyFails(t);
+        }
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+      });
+
+      it('one that hangs and has none left after it is tried a second time, as one without a card', async () => {
+        const t = await carded([CARD], { mode: 'auto', spec: { deps: { classify: maybeBusy } } });
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        await copyPlays(t, t.vod);
+        void t.pc.play(vodContext(LARKHOLLOW));
+        await t.spec.h.time.run(33_000);
+        await settle();
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+          ['201', 15],
+          ['201', 33],
+        ]);
+      });
+    });
+
+    it('C20 it follows a copy that a person chose and that showed no picture: Try again plays the source from before the choice, and another account’s copy is recorded for that one', async () => {
+      const t = await carded([cardOf(mine, inB, in4KThere, inC)], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inC));
+      await playing(t, vodContext(LARKHOLLOW));
+      await watched(t, 600);
+      void t.policy.choose(chosen(in4KThere));
+      await settle();
+      await copyFails(t, t.vod);
+      // What the person chose doesn't start, so its next one is what they get: its record is its own.
+      expect(controllerCtx(t)).toEqual({ ...ownOf(inB), startAtSec: 600 });
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: C,
+        origin: { accountId: A, itemKey: mine.itemKey },
+      });
+      expect(stateOf(t)).toMatchObject({ failure: { ctx: { itemKey: inB.itemKey } } });
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mine), langHint: undefined, startAtSec: 600 });
+      await copyPlays(t, t.vod);
+    });
+
+    it('C21 it is its account’s second copy of two and the first try of three: two are left for the other accounts', async () => {
+      const t = await carded([cardOf(mineIn4K, mine, inSd, inB, in4KThere, inC)], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inB), chosen(in4KThere), chosen(inC));
+      await failsToStart(t, IN_4K);
+      for (let n = 0; n < 3; n += 1) await copyFails(t, t.vod);
+      expect(resolvedIds(t)).toEqual(['202', '201', '802', '801']);
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+    });
+
+    it('C22 the failures of one stream lead to it, on any copy, 4K or not', async () => {
+      expect(NEXT_COPY_TRIGGERS).toEqual([
+        'STREAM_FAILED',
+        'TITLE_REMOVED',
+        'FORMAT_UNSUPPORTED',
+        'PROVIDER_DOWN',
+      ]);
+      for (const code of NEXT_COPY_TRIGGERS) {
+        const t = await carded([CARD], { mode: 'auto' });
+        t.answers.set(A, code);
+        await failsToStart(t, vodContext(LARKHOLLOW));
+        expect(controllerCtx(t)?.itemKey, code).toBe(mineIn4K.itemKey);
+        t.policy.dispose();
+        await t.pc.stop('back');
+      }
+    });
+
+    it.each(['ACCOUNT_BUSY', ...ACCOUNT_WIDE_FAILURES] as const)(
+      'C23 %s doesn’t: the other accounts at once, as today',
+      async (code) => {
+        for (const mode of ['auto', 'ask'] as const) {
+          const t = await carded([CARD], { mode });
+          t.finder.give(mineIn4K.item, chosen(inB));
+          t.answers.set(A, code);
+          await failsToStart(t, IN_4K);
+          if (code === 'ACCOUNT_BUSY') {
+            await t.spec.h.time.run(3_000);
+            await copyFails(t, t.vod);
+          }
+          expect(nextIds(t, mode)).toEqual([inB.item.id]);
+          t.policy.dispose();
+          await t.pc.stop('back');
+        }
+      },
+    );
+
+    it('C24 Ask me: "Play another version" is the first offer, there while the other accounts are looked in; nothing plays by itself', async () => {
+      const t = await carded([cardOf(mineIn4K, mine, inSd, inB, inC)]);
+      t.finder.give(mineIn4K.item, chosen(inB), chosen(inC));
+      t.finder.hold = true;
+      await failsToStart(t, IN_4K);
+      // One for each account.
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(mine)], looking: true });
+      expect(lineOf(stateOf(t))).toEqual({ line: 'looking', accounts: [A] });
+      t.finder.releaseHeld();
+      await settle();
+      const offers = [chosen(mine), chosen(inB), chosen(inC)];
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers });
+      expect(stateOf(t)).not.toHaveProperty('looking');
+      expect(lineOf(stateOf(t))?.line).toBe('offers');
+      expect(resolvedIds(t)).toEqual(['202']);
+      expect(t.vod.loading).toBe(false);
+    });
+
+    it.each(['the 4K one says its language', 'the other one says it'])(
+      'C24 %s and the next doesn’t: offered with "Language not stated", never played by itself',
+      async (which) => {
+        const none = { ...mine, langHint: [] };
+        const [failed, next] = which.startsWith('the 4K')
+          ? [mineIn4K, none]
+          : [{ ...mineIn4K, langHint: [] }, mine];
+        for (const mode of ['ask', 'auto'] as const) {
+          const t = await carded([cardOf(failed, next, inB)], { mode });
+          t.finder.give(mineIn4K.item, chosen(inB));
+          await failsToStart(t, IN_4K);
+          const ask = mode === 'ask';
+          expect(nextIds(t, mode)).toEqual([...(ask ? [mine.item.id] : []), inB.item.id]);
+          expect(offersOf(t).map(({ level }) => level)).toEqual(ask ? ['likely', 'exact'] : []);
+          t.policy.dispose();
+          await t.pc.stop('back');
+        }
+      },
+    );
+
+    it('C24 Next film pressed while they are looked in: the lookup and the offers end at once', async () => {
+      const t = await carded([CARD]);
+      t.finder.hold = true;
+      const next = onCard(A, named('205', 'Ambleforth (2008)'));
+      const entries: readonly ZapEntry[] = [mineIn4K, next];
+      await failsToStart(t, { ...IN_4K, zapList: { listId: 'movie:2', entries, index: 0 } });
+      expect(stateOf(t)).toMatchObject({ s: 'offers', looking: true });
+      t.pc.zap(1);
+      // Before it settles: the controller is still on the film that failed.
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
+      await t.spec.h.time.run(400);
+      expect(controllerCtx(t)?.itemKey).toBe(next.itemKey);
+      await copyPlays(t, t.vod);
+    });
+
+    it('C24 chosen while they are looked in: it plays, and the lookup ends; Back ends it too', async () => {
+      const t = await carded([CARD]);
+      t.finder.give(mineIn4K.item, chosen(inB));
+      t.finder.hold = true;
+      await failsToStart(t, IN_4K);
+      void t.policy.choose(chosen(mine));
+      await settle();
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A });
+      await copyPlays(t, t.vod);
+      const signalOf = (at: number) =>
+        (t.finder.calls[at]?.opts as { readonly signal?: AbortSignal } | undefined)?.signal;
+      expect(signalOf(0)?.aborted).toBe(true);
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      await failsToStart(t, IN_4K);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', looking: true });
+      await t.pc.stop('back');
+      expect([stateOf(t), signalOf(1)?.aborted]).toEqual([{ s: 'idle' }, true]);
+    });
+
+    it('C25 Ask me: the one chosen doesn’t start either: the offers come back without it, its account’s next one first', async () => {
+      const t = await carded([cardOf(mineIn4K, mine, inSd, inB)]);
+      t.finder.give(mineIn4K.item, chosen(inB));
+      t.finder.hold = true;
+      await failsToStart(t, IN_4K);
+      void t.policy.choose(chosen(mine));
+      await settle();
+      await copyFails(t, t.vod);
+      const failure = { ctx: { itemKey: mineIn4K.itemKey } };
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(inSd)], failure });
+      // The others are found while the next one is tried: they are there when it fails.
+      void t.policy.choose(chosen(inSd));
+      await settle();
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A });
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(inB)], failure });
+      // Nobody's place was taken: the first copy is the one that Try again plays.
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      await copyPlays(t, t.vod);
+    });
+
+    it('C25 none left while the others are looked in: "Looking…" again, then "Not in your other accounts"', async () => {
+      const t = await carded([CARD]);
+      t.finder.hold = true;
+      await failsToStart(t, IN_4K);
+      void t.policy.choose(chosen(mine));
+      await settle();
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'looking' });
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [] });
+    });
+
+    it('C26 Do nothing: nothing follows, and the card opens the same copy the next time', async () => {
+      const t = await carded([CARD], { mode: 'off' });
+      await failsToStart(t, IN_4K);
+      expect(t.pc.state.get()).toMatchObject({ s: 'failed', ctx: { itemKey: mineIn4K.itemKey } });
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      expect(resolvedIds(t)).toEqual(['202']);
+      expect(t.opens(CARD)).toBe(mineIn4K);
+    });
+
+    it('C27 one known not to play here is neither tried nor offered; a learned failure of its container, the 4K copy’s own, doesn’t count', async () => {
+      const inside = (copy: AccountItem, container: string): AccountItem => ({
+        ...copy,
+        item: { ...copy.item, container },
+      });
+      const failed = inside(mineIn4K, 'mkv');
+      const card = cardOf(failed, inside(mine, 'avi'), inside(inSd, 'mkv'), inB);
+      const cannotPlay = ({ container }: ItemSummary): boolean => container === 'avi';
+      for (const mode of ['auto', 'ask'] as const) {
+        const t = await carded([card], { mode, cannotPlay });
+        void t.pc.play(vodContext(failed.item));
+        await flush();
+        // The route's memo of a format error is for MKV as a whole (US-28 AC3).
+        t.answers.set(A, 'FORMAT_UNSUPPORTED');
+        t.vod.failLoad({ kind: 'format', mediaErrorCode: 4 });
+        await settle();
+        expect(nextIds(t, mode)).toEqual([inSd.item.id]);
+        // It stays in Sources, last.
+        const list = t.policy.list(new AbortController().signal);
+        const own = list?.rows.get()[0]?.copies.map(({ item }) => item.id);
+        expect(own).toEqual(['203', '201']);
+        t.policy.dispose();
+        await t.pc.stop('back');
+      }
+    });
+
+    it('C28 it waits once for a busy account, as any item without an origin', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      await failsToStart(t, IN_4K);
+      t.answers.set(A, 'ACCOUNT_BUSY');
+      await copyFails(t, t.vod);
+      expect(t.pc.state.get()).toMatchObject({ s: 'releasing' });
+      await t.spec.h.time.run(3_000);
+      await copyPlays(t, t.vod);
+      expect(controllerCtx(t)).toEqual(ownOf(mine));
+    });
+
+    it('C29 the notice and the source line: "Now playing another version", the same account', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      await failsToStart(t, IN_4K);
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe('version');
+      expect(controllerCtx(t)?.accountId).toBe(A);
+      await t.spec.h.time.run(4_000);
+      expect(t.policy.notice.get()).toBeNull();
+      // One chosen in Sources too; another account's names it.
+      void t.policy.choose(chosen(mineIn4K));
+      await settle();
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe('version');
+      void t.policy.choose(chosen(inB));
+      await settle();
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe(B);
+    });
+
+    describe('how long one waits for a copy that hangs', () => {
+      it.each(['auto', 'ask'] as const)(
+        '%s, with a next copy in its account: 15 s, and it isn’t tried again',
+        async (mode) => {
+          const t = await carded([CARD], { mode, spec: { deps: { classify: maybeBusy } } });
+          void t.pc.play(IN_4K);
+          await t.spec.h.time.run(15_000);
+          await settle();
+          expect(nextIds(t, mode)).toEqual([mine.item.id]);
+          if (mode === 'ask') void t.policy.choose(chosen(mine));
+          await settle();
+          expect(askedAt(t)).toEqual([
+            ['202', 0],
+            ['201', 15],
+          ]);
+          // The next one has no other after it: tried twice, as today.
+          await t.spec.h.time.run(33_000);
+          await settle();
+          expect(askedAt(t).slice(1)).toEqual([
+            ['201', 15],
+            ['201', 33],
+          ]);
+          expect(stateOf(t)).toMatchObject({ s: 'none' });
+        },
+      );
+
+      it('ask, the one chosen hangs too and its account has a third: 15 s again, then that one is offered', async () => {
+        const t = await carded([cardOf(mineIn4K, mine, inSd)], {
+          spec: { deps: { classify: maybeBusy } },
+        });
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        void t.policy.choose(chosen(mine));
+        await settle();
+        await t.spec.h.time.run(15_000);
+        await settle();
+        expect(nextIds(t, 'ask')).toEqual([inSd.item.id]);
+        await t.spec.h.time.run(18_000);
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+        ]);
+      });
+
+      it('ask, the one chosen hangs too and only another account has one left: it is tried a second time (CHORE-CARDS-18)', async () => {
+        const t = await carded([cardOf(mineIn4K, mine, inB)], {
+          spec: { deps: { classify: maybeBusy } },
+        });
+        t.finder.give(mineIn4K.item, chosen(inB));
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        expect(nextIds(t, 'ask')).toEqual([mine.item.id, inB.item.id]);
+        void t.policy.choose(chosen(mine));
+        await settle();
+        await t.spec.h.time.run(33_000);
+        await settle();
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+          ['201', 33],
+        ]);
+        expect(nextIds(t, 'ask')).toEqual([inB.item.id]);
+      });
+
+      it.each<[string, readonly TitleCard[], OtherSourcesMode]>([
+        ['no card', [], 'auto'],
+        ['no next copy', [cardOf(mineIn4K, inB)], 'auto'],
+        ['Do nothing', [CARD], 'off'],
+      ])('%s: 15 s, 3 s, and 15 s again, as today', async (_what, cards, mode) => {
+        const t = await carded(cards, { mode, spec: { deps: { classify: maybeBusy } } });
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(32_999);
+        expect(t.pc.state.get().s).not.toBe('failed');
+        await t.spec.h.time.run(1);
+        await settle();
+        expect(t.pc.state.get().s).toBe('failed');
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['202', 18],
+        ]);
+      });
+
+      it('one that fails at once is still tried again after 3 s: its account may have been busy', async () => {
+        const t = await carded([CARD], {
+          mode: 'auto',
+          spec: { deps: { classify: maybeBusy } },
+        });
+        await failsToStart(t, IN_4K);
+        await t.spec.h.time.run(3_000);
+        await copyFails(t, t.vod);
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['202', 3],
+          ['201', 3],
+        ]);
+        await copyPlays(t, t.vod);
+      });
+    });
+  });
+
+  describe('an episode: the same one in its account’s next series (DESIGN.md §7, §9)', () => {
+    const seriesOf = (account: AccountId, id: string, name: string): AccountItem =>
+      onCard(account, { ...named(id, name), kind: 'series' });
+    const uhd = seriesOf(A, '50', 'Larkhollow 4K (2021)');
+    const hd = seriesOf(A, '51', 'Larkhollow (2021)');
+    const theirs = seriesOf(B, '90', 'Larkhollow (2021)');
+    const SERIES: TitleCard = { key: 'series|larkhollow|2021', sources: [uhd, hd, theirs] };
+    /** Season 2's episode `number` of a series, as its page hands it over. */
+    const contextIn = (series: AccountItem, number: number): PlayContext => {
+      const { accountId, item, itemKey, langHint, seriesId } = episodeCopy(
+        series,
+        episodeOf(series, number),
+      );
+      return { accountId, item, itemKey, langHint, seriesId };
+    };
+    const candidateIn = (series: AccountItem, number: number): SourceCandidate => ({
+      ...(contextIn(series, number) as SourceCandidate),
+      level: 'exact',
+    });
+    /** The three series have episodes 1 to 5; the finder knows account B's of the one that fails. */
+    async function inTwoSeries(
+      mode: OtherSourcesMode,
+      o: Parameters<typeof carded>[1] = {},
+      card = SERIES,
+    ) {
+      const lists = fakeSeriesLists();
+      for (const series of [uhd, hd, theirs]) lists.has(series, 1, 2, 3, 4, 5);
+      const t = await carded([card], {
+        mode,
+        lists,
+        deps: { episodePlace: () => Promise.resolve({ season: 2, number: 4 }) },
+        ...o,
+      });
+      for (const series of [uhd, hd]) {
+        t.finder.give(contextIn(series, 4).item, candidateIn(theirs, 4));
+      }
+      return { t, lists };
+    }
+
+    it('E9 an episode of a 4K series doesn’t start: the same episode of its account’s next series plays, before any other account', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A, attempt: 1, version: true });
+      expect(controllerCtx(t)).toEqual(contextIn(hd, 4));
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe('version');
+      expect(t.finder.calls).toEqual([]);
+      expect(t.spec.h.meter.maxOpen).toBe(1);
+    });
+
+    it('E9 it stops in the middle: the other one goes on at that minute', async () => {
+      const { t } = await inTwoSeries('auto');
+      await playing(t, contextIn(uhd, 4));
+      await watched(t, 1_200);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toEqual({ ...contextIn(hd, 4), startAtSec: 1_200 });
+      await copyPlays(t, t.vod);
+    });
+
+    it('E9 Ask me: it is offered first, as another version, while the other accounts are looked in', async () => {
+      const { t } = await inTwoSeries('ask');
+      t.finder.hold = true;
+      await failsToStart(t, contextIn(uhd, 4));
+      const offers = [candidateIn(hd, 4)];
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers, looking: true });
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toMatchObject({
+        s: 'offers',
+        offers: [candidateIn(hd, 4), candidateIn(theirs, 4)],
+      });
+      void t.policy.choose(candidateIn(hd, 4));
+      await settle();
+      expect(controllerCtx(t)).toEqual(contextIn(hd, 4));
+      await copyPlays(t, t.vod);
+    });
+
+    it('E10 it is recorded with its own series: the card opens that one, and goes on with it', async () => {
+      const { t } = await inTwoSeries('auto');
+      expect(t.opens(SERIES)).toBe(uhd);
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyPlays(t, t.vod);
+      await watched(t, 300);
+      const ctx = controllerCtx(t);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ seriesId }) => seriesId))).toEqual(new Set(['51']));
+      expect(lastOf(t.recorded)).toMatchObject({ itemKey: contextIn(hd, 4).itemKey });
+      expect(t.opens(SERIES)).toBe(hd);
+      // Its next episode is that series' own.
+      expect([ctx?.seriesId, ctx?.origin]).toEqual(['51', undefined]);
+    });
+
+    it('E10 that one fails too: another account’s copy is recorded for it', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: B,
+        seriesId: '90',
+        origin: { itemKey: contextIn(hd, 4).itemKey, seriesId: '51' },
+      });
+      await copyPlays(t, t.vod);
+    });
+
+    it('an episode that failed isn’t started by itself again: the other accounts; the next episode of its series may be (CHORE-CARDS-18)', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyPlays(t, t.vod);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '51' } });
+      await copyPlays(t, t.vod);
+      await failsToStart(t, contextIn(hd, 5));
+      expect(controllerCtx(t)).toEqual(contextIn(uhd, 5));
+      await copyPlays(t, t.vod);
+    });
+
+    it('the series begun earlier keeps the title when its episode doesn’t start, nor the next one’s (CHORE-CARDS-18)', async () => {
+      const { t } = await inTwoSeries('auto', { begun: hd });
+      await failsToStart(t, contextIn(hd, 4));
+      expect(controllerCtx(t)).toEqual(contextIn(uhd, 4));
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '51' } });
+      await copyPlays(t, t.vod);
+      await watched(t, 300);
+      await t.pc.stop('back');
+      expect(t.opens(SERIES)).toBe(hd);
+    });
+
+    it('E11 that series’ list is read then, in the user lane, from the cache of a day', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      await playing(t, contextIn(uhd, 4));
+      expect(lists.asked).toEqual([]);
+      await breaksAfterTries(t, t.vod);
+      expect(lists.asked.map(({ seriesId, priority }) => [seriesId, priority])).toEqual([
+        ['50', 'user'],
+        ['51', 'user'],
+      ]);
+      await copyPlays(t, t.vod);
+    });
+
+    it('E11 the two count differently: the other accounts, as today', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      lists.has(hd, 1, 3, 4, 5);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '50' } });
+      await copyPlays(t, t.vod);
+    });
+
+    it('E11 and under Ask me: another account’s is the only offer, as today', async () => {
+      const { t, lists } = await inTwoSeries('ask');
+      lists.has(hd, 1, 3, 4, 5);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [candidateIn(theirs, 4)] });
+    });
+
+    it('E11 a list that doesn’t come: 5 s, then the other accounts', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      lists.hold(hd);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'looking' });
+      await t.spec.h.time.run(5_000);
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ accountId: B });
+      await copyPlays(t, t.vod);
+    });
+
+    it.each(['auto', 'ask'] as const)(
+      'Back while the lists are read: nothing plays after it (%s)',
+      async (mode) => {
+        const { t, lists } = await inTwoSeries(mode);
+        const answer = lists.hold(hd);
+        await failsToStart(t, contextIn(uhd, 4));
+        await t.pc.stop('back');
+        expect(lists.asked[1]?.signal?.aborted).toBe(true);
+        answer();
+        await settle();
+        expect([stateOf(t), resolvedIds(t)]).toEqual([{ s: 'idle' }, ['5004']]);
+      },
+    );
+
+    it('a start that hangs has a next one to go to: 15 s, not 33', async () => {
+      const classify: FailureClassifier = () =>
+        Promise.resolve({ ...appError('STREAM_FAILED', 'play'), maybeRefused: true });
+      const { t } = await inTwoSeries('auto', { spec: { deps: { classify } } });
+      void t.pc.play(contextIn(uhd, 4));
+      await t.spec.h.time.run(15_000);
+      await settle();
+      expect(controllerCtx(t)?.itemKey).toBe(contextIn(hd, 4).itemKey);
+      await copyPlays(t, t.vod);
+    });
+
+    it.each(['auto', 'ask'] as const)(
+      'its series alone in its account, or on no card: no list is read, as today (%s)',
+      async (mode) => {
+        const alone: TitleCard = { ...SERIES, sources: [uhd, theirs] };
+        const elsewhere: TitleCard = { ...SERIES, sources: [hd, theirs] };
+        for (const card of [alone, elsewhere]) {
+          const { t, lists } = await inTwoSeries(mode, {}, card);
+          await failsToStart(t, contextIn(uhd, 4));
+          expect(lists.asked).toEqual([]);
+          expect(t.finder.calls).toHaveLength(1);
+          t.policy.dispose();
+          await t.pc.stop('back');
+        }
+      },
+    );
   });
 });

@@ -1,6 +1,6 @@
-/* PosterCard, ContinueCard, ChannelTile, SectionTile and their skeletons (UI-02b; UX §2.8, §2.11,
-   §3.3, §4.7, §4.18). A card fills its slot (the virtualiser sizes the slot, UI-04). Its words come
-   first in the document, for the screen reader's name; `order` draws the art above them. */
+/* PosterCard, ContinueCard, ChannelTile, SectionTile and their skeletons (UI-02b; UI-13a; UX §2.8,
+   §2.11, §2.16, §3.3, §4.7, §4.18). A card fills its slot (the virtualiser sizes the slot, UI-04). Its
+   words come first in the document, for the screen reader's name; `order` draws the art above them. */
 
 .card {
   display: flex;
@@ -12,11 +12,56 @@
   padding-inline-start: 0;
   padding-inline-end: 0;
   border: 0;
-  border-radius: var(--radius-md);
   background-color: transparent;
   color: var(--color-text-primary);
   text-align: start;
   cursor: pointer;
+}
+
+/* The focus is the picture's, not the words' under it (UX §2.8): the frame and the halo take the art's
+   height, a share of the card's width (percentages of padding and margin are of the width). The frame:
+   the art and, on each side, a gap and the border. The halo: 2.2 × the art's height, 0.6 above it. */
+.posterCard {
+  --art-ratio: 1.5;
+  --focus-ring-radius: var(--radius-poster);
+}
+
+.plateCard {
+  --art-ratio: 0.5625;
+  --focus-ring-radius: var(--radius-picture);
+}
+
+.posterCard,
+.plateCard {
+  border-radius: var(--focus-ring-radius);
+}
+
+.posterCard::after,
+.plateCard::after {
+  bottom: auto;
+  padding-block-start: calc(100% * var(--art-ratio) + 2 * var(--ring-gap));
+}
+
+/* On TV the frame is there at once, as the scale and the halo are (UX §2.8). A fade is two pictures of
+   their own for the browser, one per card, and splits the grid around them: Chromium 79 drew every
+   poster again when the fade began and again when it ended (CHORE-GRID-16). */
+:root[data-ui='tv'] .posterCard::after,
+:root[data-ui='tv'] .plateCard::after {
+  transition: none;
+}
+
+:root[data-ui='tv'] .posterCard::before,
+:root[data-ui='tv'] .plateCard::before {
+  top: 0;
+  bottom: auto;
+  margin-block-start: calc(-60% * var(--art-ratio));
+  padding-block-start: calc(220% * var(--art-ratio));
+}
+
+/* It grows from the picture's middle. */
+:root[data-ui='tv'] .posterCard,
+:root[data-ui='tv'] .plateCard {
+  transform-origin: 50% calc(var(--tile-inline, 11rem) * var(--art-ratio) / 2);
 }
 
 .artBox {
@@ -33,6 +78,14 @@
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
 }
+
+/* The focused card's words make room for its frame. */
+/* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .posterCard:global(.is-focused) .words,
+:root[data-ui='tv'] .plateCard:global(.is-focused) .words {
+  transform: translateY(0.625rem);
+}
+/* stylelint-enable selector-pseudo-class-no-unknown, selector-class-pattern */
 
 /* One title line with the year kept at its end (UX §4.7); the full title is in the name. */
 .titleLine {
@@ -72,6 +125,24 @@
   white-space: normal;
 }
 
+/* A real space before it, in place of the margin: the line breaks there and leaves no indent. Without
+   one, a year beside a long last word ran past the poster and lost its last figure. */
+:root[data-ui='touch'] .year {
+  margin-inline-start: 0;
+}
+
+:root[data-ui='touch'] .year::before {
+  content: ' ';
+  word-spacing: var(--space-1);
+}
+
+/* A channel's name: one line on every device, the one its rail keeps (Home's layouts.ts), cut at its
+   end. */
+:root[data-ui] .plateCard .title {
+  display: block;
+  white-space: nowrap;
+}
+
 /* The account's name under a title another account's card has too (UX §4.5): one line, cut at its
    end. The rail keeps the line for the whole row (Home's layouts.ts). */
 .account {
@@ -92,8 +163,16 @@
   -webkit-line-clamp: 2;
 }
 
-/* Over the art: chips at the top start, badges at the top end, progress at the bottom. Text on art
-   always sits on its own dark fill (UX §2.2). Left and right are equal: either direction works. */
+/* The thread at the picture's foot: clear of its edges and of its round corners (UX §2.15). */
+.thread {
+  display: block;
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+}
+
+/* Over the art: chips at the top start, badges at the top end. Text on art always sits on its own
+   dark fill (UX §2.2). Left and right are equal: either direction works. */
 .overlay {
   position: absolute;
   top: 0;
@@ -102,9 +181,6 @@
   left: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
   right: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   padding-block-start: var(--space-2);
   padding-block-end: var(--space-2);
   padding-inline-start: var(--space-2);
@@ -148,10 +224,12 @@
 
 .posterSkeleton {
   padding-block-start: 150%;
+  border-radius: var(--radius-poster);
 }
 
 .wideSkeleton {
   padding-block-start: 56.25%;
+  border-radius: var(--radius-picture);
 }
 
 .textSkeleton {

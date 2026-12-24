@@ -10,9 +10,7 @@
 //   still in flight when its account is closed, opened again or the server closes forwards nothing.
 // - The `log` channel carries the worker's entries, redacted with the secrets the worker holds.
 //   The main side passes them to its logger's `ingest`, which redacts them again (CORE-03).
-// - `searchCached` (v0.2, US-37 AC5) is not served yet: the proxy has none, so callers see that
-//   the fallback search is missing.
-import type { AccountId } from '../domain/index.ts';
+import { fail, type AccountId } from '../domain/index.ts';
 import type { CatalogueRepository, DataClient, Revalidated } from '../data/index.ts';
 import { LOG_LEVELS } from '../ports/index.ts';
 import type { LogEntry, SourceCapabilities, Unsubscribe } from '../ports/index.ts';
@@ -27,7 +25,7 @@ const LOG_CHANNEL = 'log';
 const REVALIDATED_CHANNEL = 'revalidated';
 
 /** The repository methods that cross as calls; `onRevalidated` is a channel. */
-type RemoteCatalogue = Omit<CatalogueRepository, 'onRevalidated' | 'searchCached'>;
+type RemoteCatalogue = Required<Omit<CatalogueRepository, 'onRevalidated'>>;
 
 /** The DataClient as the wire sees it: flat, with the account first in each repository call. */
 type DataWire = Omit<DataClient, 'catalogue'> & {
@@ -55,6 +53,7 @@ const DATA_CLIENT_METHODS: RpcMethods<DataWire> = {
   'catalogue.movieDetail': { op: 'load-detail', signal: options(2) },
   'catalogue.seriesDetail': { op: 'load-detail', signal: options(2) },
   'catalogue.nowNext': { op: 'load-epg', signal: options(2) },
+  'catalogue.searchCached': { op: 'search', signal: options(2) },
   'catalogue.clear': { op: 'clear-cache' },
 };
 
@@ -99,6 +98,7 @@ export function connectDataClient(
     movieDetail: (id, o) => rpc.call('catalogue.movieDetail', accountId, id, o),
     seriesDetail: (id, o) => rpc.call('catalogue.seriesDetail', accountId, id, o),
     nowNext: (channels, o) => rpc.call('catalogue.nowNext', accountId, channels, o),
+    searchCached: (request, o) => rpc.call('catalogue.searchCached', accountId, request, o),
     clear: (scope) => rpc.call('catalogue.clear', accountId, scope),
     onRevalidated: (listener) =>
       rpc.on(REVALIDATED_CHANNEL, (payload) => {
@@ -187,6 +187,8 @@ export function serveDataClient(
       'catalogue.movieDetail': (id, ...args) => data.catalogue(id).movieDetail(...args),
       'catalogue.seriesDetail': (id, ...args) => data.catalogue(id).seriesDetail(...args),
       'catalogue.nowNext': (id, ...args) => data.catalogue(id).nowNext(...args),
+      'catalogue.searchCached': (id, ...args) =>
+        data.catalogue(id).searchCached?.(...args) ?? Promise.reject(fail('UNKNOWN', 'search')),
       'catalogue.clear': (id, scope) => data.catalogue(id).clear(scope),
     },
     serverOptions,

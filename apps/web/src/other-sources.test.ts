@@ -12,8 +12,18 @@ import {
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type SessionHold,
+  type TitleCard,
 } from '@salon/core/app';
-import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
+import { capabilityProfileFor } from '@salon/core/capabilities';
+import {
+  accountIdFromBytes,
+  appError,
+  itemKeyOf,
+  type AccountId,
+  type ItemKey,
+  type ItemSummary,
+  type LibraryKey,
+} from '@salon/core/domain';
 import {
   writable,
   type Clock,
@@ -97,6 +107,11 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
     catalogues: { of: vi.fn() as never },
     mode: writable<OtherSourcesMode>('ask'),
+    profile: capabilityProfileFor({
+      family: 'desktop-chromium',
+      engine: { name: 'chromium', major: 120 },
+    }),
+    engineMajor: 120,
     db: db as Db,
     clock,
     log,
@@ -111,6 +126,7 @@ function fakeLoader() {
   const whole: SourcesParts = {
     resolver: { resolvePlayback },
     refuse: () => appError('ACCOUNT_EXPIRED', 'play'),
+    movesOn: () => true,
     player: {} as SourcesParts['player'],
     dispose,
   };
@@ -135,6 +151,7 @@ describe('the slot in the first download', () => {
     await slot.resolver.resolvePlayback(A, { kind: 'movie', id: '1' } as never, {} as never);
     expect(data.resolvePlayback).toHaveBeenCalledOnce();
     expect(slot.refuse(ctx)).toBeNull();
+    expect(slot.movesOn(ctx)).toBe(false);
     // No saved account yet (the page's session): null.
     expect(await slot.load()).toBeNull();
     slot.connect(deps(1));
@@ -157,10 +174,33 @@ describe('the slot in the first download', () => {
     expect(loader.resolvePlayback).toHaveBeenCalledOnce();
     expect(data.resolvePlayback).not.toHaveBeenCalled();
     expect(slot.refuse(ctx)?.code).toBe('ACCOUNT_EXPIRED');
+    expect(slot.movesOn(ctx)).toBe(true);
     slot.dispose();
     expect(loader.dispose).toHaveBeenCalledOnce();
     expect(slot.refuse(ctx)).toBeNull();
     expect(await slot.load()).toBeNull();
+  });
+
+  it("the household's libraries are there before the player has the sources (CORE-20)", async () => {
+    const loader = fakeLoader();
+    const slot = createSourcesSlot({ resolvePlayback: vi.fn() }, loader.load);
+    let come: (() => void) | undefined;
+    const household: SourcesPartsDeps['household'] = {
+      load: () => new Promise<void>((resolve) => (come = resolve)),
+      loaded: () => null,
+      takingPart: writable([A, B]),
+      languages: () => [],
+    };
+    slot.connect({ ...deps(2), household });
+    let answered = false;
+    const loading = slot.load().then((player) => {
+      answered = true;
+      return player;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).toBe(false);
+    come?.();
+    expect(await loading).toBe(loader.whole.player);
   });
 
   it('a chunk that did not load: null, a warning with no detail, and the next opening tries again', async () => {
@@ -224,6 +264,147 @@ describe('the parts', () => {
     expect(seriesDetail).toHaveBeenCalledWith('3', expect.objectContaining({ priority: 'user' }));
     done.abort();
     parts.dispose();
+  });
+
+  it("a film's card is asked of the household, with who takes part and the languages; without it, the finder's list (CORE-20)", () => {
+    const given = deps(2);
+    const film = (id: string, name: string): ItemSummary =>
+      ({ kind: 'movie', id, name, title: name, categoryIds: [] }) as unknown as ItemSummary;
+    const keyOf = (byte: number, id: string): ItemKey =>
+      itemKeyOf(`${byte.toString(16).padStart(2, '0').repeat(16)}` as LibraryKey, 'movie', id);
+    const mine = { accountId: A, item: film('1', 'Example Film'), itemKey: keyOf(1, '1') };
+    const own = { accountId: A, item: film('2', 'Example Film 4K'), itemKey: keyOf(1, '2') };
+    const theirs = { accountId: B, item: film('9', 'Example Film'), itemKey: keyOf(2, '9') };
+    const card: TitleCard = {
+      key: `m:${mine.itemKey}`,
+      sources: [mine, own, theirs].map((copy) => ({ ...copy, langHint: [] })),
+    } as unknown as TitleCard;
+    (given.playback.state as WritableStore<PlaybackState>).set({
+      s: 'playing',
+      ctx: mine,
+    } as unknown as PlaybackState);
+    const rows = (of: (key: ItemKey) => TitleCard | undefined, begun = vi.fn(() => null)) => {
+      const parts = createSourcesParts({
+        ...given,
+        household: {
+          load: () => Promise.resolve(null),
+          loaded: () =>
+            ({ cardMemory: { of }, cards: { begun }, languages: { of: () => null } }) as never,
+          takingPart: writable([A, B]),
+          languages: () => ['fr'],
+        },
+      });
+      const done = new AbortController();
+      const found = parts.player.list(done.signal)?.rows.get() ?? [];
+      done.abort();
+      parts.dispose();
+      return found.map((row) => [row.accountId, row.copies.map((each) => each.item.id)]);
+    };
+    const begun = vi.fn(() => null);
+    expect(rows((key) => (key === mine.itemKey ? card : undefined), begun)).toEqual([
+      [A, ['2']],
+      [B, ['9']],
+    ]);
+    expect(begun).toHaveBeenCalledWith(card);
+    // No card of it: the other account alone, looked in as before.
+    expect(rows(() => undefined)).toEqual([[B, []]]);
+  });
+
+  describe('a hanging film', () => {
+    const film = (id: string, container: string): ItemSummary => ({
+      kind: 'movie',
+      id,
+      name: 'Example Film',
+      title: 'Example Film',
+      categoryIds: [],
+      container,
+    });
+    const copyOf = (id: string, container: string) => ({
+      accountId: A,
+      item: film(id, container),
+      itemKey: itemKeyOf('01'.repeat(16) as LibraryKey, 'movie', id),
+      langHint: [],
+    });
+    const failed = copyOf('1', 'mkv');
+    /** The parts, once the household knows a card with these copies, or none. */
+    const carded = (sources: readonly unknown[] | null, given = deps(2)): SourcesParts =>
+      createSourcesParts({
+        ...given,
+        household: {
+          load: () => Promise.resolve(null),
+          loaded: () =>
+            ({
+              cardMemory: { of: () => (sources === null ? undefined : { key: 'k', sources }) },
+              cards: { begun: () => null },
+              languages: { of: () => null },
+            }) as never,
+          takingPart: writable([A, B]),
+          languages: () => ['fr'],
+        },
+      });
+
+    it('C27 moves on only to a copy of its account that this device’s rules let play (CORE-20)', () => {
+      const movesOnTo = (container: string | null): boolean => {
+        const parts = carded(container === null ? null : [failed, copyOf('2', container)]);
+        const answer = parts.movesOn(failed);
+        parts.dispose();
+        return answer;
+      };
+      expect(movesOnTo('mkv')).toBe(true);
+      // Desktop Chrome plays no AVI: the table's rule, whatever failed here before.
+      expect(movesOnTo('avi')).toBe(false);
+      expect(movesOnTo(null)).toBe(false);
+    });
+
+    it('not by itself to one that failed, until the player says that the person has left it (CHORE-CARDS-18)', () => {
+      const given = { ...deps(2), mode: writable<OtherSourcesMode>('ask') };
+      const other = copyOf('2', 'mkv');
+      const parts = carded([failed, other], given);
+      given.mode.set('auto');
+      expect(parts.movesOn(failed)).toBe(true);
+      const state = given.playback.state as WritableStore<PlaybackState>;
+      const error = { code: 'STREAM_FAILED', op: 'play' };
+      state.set({ s: 'failed', ctx: other, error, external: [] } as unknown as PlaybackState);
+      state.set({ s: 'idle' });
+      expect(parts.movesOn(failed)).toBe(false);
+      parts.player.leave();
+      expect(parts.movesOn(failed)).toBe(true);
+      parts.dispose();
+    });
+  });
+
+  it('the end screen asks the household for the next episode elsewhere, with the card’s choice (CORE-20)', async () => {
+    const episode = { accountId: A, seriesId: '70' } as PlayContext;
+    const card = { key: 'k', sources: [] } as unknown as TitleCard;
+    const copy = { accountId: B };
+    const next = vi.fn((_from: unknown, choiceOf: (of: TitleCard) => unknown) =>
+      Promise.resolve(choiceOf(card) === null ? null : copy),
+    );
+    let there: unknown = null;
+    const whole = createSourcesParts({
+      ...deps(2),
+      household: {
+        load: () => Promise.resolve(null),
+        loaded: () => there as never,
+        takingPart: writable([A, B]),
+        languages: () => ['fr'],
+      },
+    });
+    const { signal } = new AbortController();
+    // Its part isn't there: as without a household.
+    expect(await whole.player.nextElsewhere(episode, signal)).toBeNull();
+    there = { episodes: { next }, cards: { begun: () => ({ copy }) } };
+    expect(await whole.player.nextElsewhere(episode, signal)).toBe(copy);
+    expect(next).toHaveBeenCalledWith(episode, expect.any(Function), signal);
+    expect(next.mock.calls[0]?.[1](card)).toMatchObject({
+      accounts: [A, B],
+      languages: ['fr'],
+      begun: copy,
+    });
+    whole.dispose();
+    const alone = createSourcesParts(deps(2));
+    expect(await alone.player.nextElsewhere(episode, signal)).toBeNull();
+    alone.dispose();
   });
 
   it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {

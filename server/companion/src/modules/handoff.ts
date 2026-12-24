@@ -54,7 +54,7 @@ function isToken(expected: Buffer, given: string | readonly string[] | undefined
 
 export const handoff: CompanionModule = {
   name: 'handoff',
-  feature: 'handoff',
+  features: ['handoff'],
   routes(app, { now, counts }) {
     const open = new Map<string, OpenCode>();
     const wrongCodes = createWrongCodes(now);

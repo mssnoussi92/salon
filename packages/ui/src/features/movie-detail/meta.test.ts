@@ -61,8 +61,13 @@ describe('creditsOf and tagsOf', () => {
   });
 
   it('the tags the clean title removed, without blanks', () => {
-    expect(tagsOf(detail({ tags: ['MULTI', ' ', '4K'] }))).toEqual(['MULTI', '4K']);
-    expect(tagsOf(null)).toEqual([]);
+    expect(tagsOf([], detail({ tags: ['MULTI', ' ', '4K'] }))).toEqual(['MULTI', '4K']);
+    expect(tagsOf([], null)).toEqual([]);
+  });
+
+  it('the tags of the shown name first, then what the details add, each once (US-29b)', () => {
+    expect(tagsOf(['MULTI'], detail({ tags: ['4K', 'Multi'] }))).toEqual(['MULTI', '4K']);
+    expect(tagsOf(['MULTI'], null)).toEqual(['MULTI']);
   });
 });
 

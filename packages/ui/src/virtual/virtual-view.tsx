@@ -3,11 +3,11 @@
 // the focus (`transform`) or follows the browser's scroller (`native`), and renders a window of a
 // fixed tile pool. A focus move inside the window renders nothing (04 §2.1) and no key press reads
 // layout (04 §7.3).
-import { writable, type InputEvent } from '@salon/core/ports';
+import { writable, type Clock, type InputEvent } from '@salon/core/ports';
 import {
   FOCUS_ID_ATTRIBUTE,
   FOCUS_INDEX_ATTRIBUTE,
-  isArrow,
+  KEY_REPEAT_ATTRIBUTE,
   type ActionResult,
   type FocusEngine,
   type FocusId,
@@ -19,6 +19,8 @@ import {
 } from '@salon/focus';
 import { Component, type ComponentType, type VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ImagePipeline } from '../components/image-pipeline.ts';
+import { useApp, useImagePipeline } from '../shell/context.ts';
 import {
   useFocusEngine,
   useFocusIndexed,
@@ -27,6 +29,7 @@ import {
 } from '../shell/focus/index.ts';
 import {
   contentSize,
+  lineCount,
   lineOf,
   resolveGeometry,
   tilePosition,
@@ -38,6 +41,7 @@ import { listKeys } from './keys.ts';
 import { nextPill, PILL_HIDDEN, type PillEvent, type PillState } from './pill.ts';
 import { assignSlots } from './pool.ts';
 import { PositionPill } from './position-pill.tsx';
+import type { LineTools, ListRace } from './race-list.ts';
 import type {
   SecondTarget,
   SecondTileControl,
@@ -50,7 +54,11 @@ import {
   anchoredOffset,
   clampOffset,
   EMPTY_RANGE,
+  holds,
   keepInPlace,
+  lineOn,
+  OVERSCAN_SCREENS,
+  screenLines,
   settleOffset,
   visibleLines,
   wheelLines,
@@ -92,6 +100,29 @@ function visibleIndexes(offset: number, count: number, g: Geometry): IndexRange 
     : { start: lines.start * g.columns, end: Math.min(count, lines.end * g.columns) };
 }
 
+/** Handed to the race, whose chunk imports nothing of this one (race-list.ts says why). */
+const LINE_TOOLS: LineTools = {
+  lineCount,
+  lineOf,
+  visibleLines,
+  holds,
+  overscan: (g) => screenLines(OVERSCAN_SCREENS, g),
+  repeating: KEY_REPEAT_ATTRIBUTE,
+};
+
+type RaceCode = typeof import('./race-list.ts');
+
+let raceCode: RaceCode | undefined;
+
+/**
+ * A held key's race (§17), in a chunk of its own: the first list on a TV asks for it, the later ones
+ * have it at once. Without it, or until it is here, a held key moves one item a repeat.
+ */
+export async function loadRace(): Promise<RaceCode> {
+  raceCode ??= await import('./race-list.ts');
+  return raceCode;
+}
+
 /** The core's state: one per mount, mutated by reveal, scroll, measure and render, never rendered from a store. */
 class Core<T> {
   props!: ViewProps<T>;
@@ -123,9 +154,11 @@ class Core<T> {
   waiting: number | undefined;
   /** The node (list or second) that held the focus last, for the second target's entry. */
   last: FocusId | undefined;
-  /** An arrow is held (its `repeat` phase): the pill shows. */
-  held = false;
+  /** A held key's race through a long list, on the TV once its code is here (§17). */
+  race: ListRace | undefined;
+  images: ImagePipeline | undefined;
   carry = 0;
+  /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
   frame = 0;
   /** What `onScrolled` said last: the view is past its first line. */
   scrolled = false;
@@ -137,11 +170,13 @@ class Core<T> {
   readonly pill = writable<PillState>(PILL_HIDDEN);
   primary: FocusIndexedHandle | null = null;
   second: FocusIndexedHandle | null = null;
-  private readonly engine: FocusEngine;
-  private readonly render: () => void;
+  readonly engine: FocusEngine;
+  readonly clock: Pick<Clock, 'monotonic' | 'after'>;
+  readonly render: () => void;
 
-  constructor(engine: FocusEngine, render: () => void) {
+  constructor(engine: FocusEngine, clock: Pick<Clock, 'monotonic' | 'after'>, render: () => void) {
     this.engine = engine;
+    this.clock = clock;
     this.render = render;
   }
 
@@ -223,26 +258,61 @@ class Core<T> {
     this.checkScrolled(index, resized);
   }
 
-  /** Native: the track is as long as the content, so the browser's scroller has its range. */
+  /**
+   * The track is as long as the content. Native: the browser's scroller has its range. Transform, on
+   * the block axis: the layer it is drawn on keeps its place when the window shifts, and with it the
+   * tiles drawn already (DESIGN.md §4).
+   */
   sizeTrack(): void {
     const { geometry: g, track } = this;
-    if (g === null || track === null || !this.native()) return;
+    if (g === null || track === null || (!this.native() && g.axis === 'inline')) return;
     const size = `${contentSize(this.items.length, g)}px`;
     if (g.axis === 'block') track.style.blockSize = size;
     else track.style.inlineSize = size;
   }
 
-  /** The window for the offset now; a render only if it changed (DESIGN.md §6). */
-  refresh(): void {
+  /**
+   * The window for the offset now; a render only if it changed (DESIGN.md §6). `moved`: a key moved
+   * the focus, and what it shows is rendered already: the new line waits until that is on screen.
+   */
+  refresh(moved = false): void {
     const g = this.geometry;
     if (g === null) return;
-    const lines = windowLines(this.lines, this.offset, this.items.length, g);
+    const count = this.items.length;
+    const lines = this.window(count, g);
     const old = this.lines;
     if (old === null || old.start !== lines.start || old.end !== lines.end) {
-      this.lines = lines;
-      this.render();
+      if (moved && old !== null && holds(old, visibleLines(this.offset, count, g))) {
+        this.shiftLater();
+      } else {
+        this.lines = lines;
+        this.render();
+      }
     }
     this.checkVisible();
+  }
+
+  /** The lines to render now. */
+  window(count: number, g: Geometry): IndexRange {
+    return this.race?.window(count, g) ?? windowLines(this.lines, this.offset, count, g);
+  }
+
+  /** In the frame after the next, which shows the move: the window one line on. */
+  private shiftLater(): void {
+    if (this.frame !== 0) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        const { geometry: g, lines } = this;
+        if (g === null || lines === null) return;
+        const count = this.items.length;
+        const target = this.window(count, g);
+        if (target === lines) return;
+        // One line, or the whole shift where one isn't enough: keys faster than these frames.
+        this.lines = windowLines(lineOn(lines, target), this.offset, count, g);
+        this.render();
+      });
+    });
   }
 
   /**
@@ -261,10 +331,13 @@ class Core<T> {
     }
     if (scrolled === this.scrolled) return;
     this.scrolled = scrolled;
+    this.viewport?.toggleAttribute('data-scrolled', scrolled);
     this.props.onScrolled?.(scrolled);
   }
 
   checkVisible(): void {
+    // Nobody reads the rows that race past, and what the screen asks for them can wait too (§17).
+    if (this.race?.racing === true) return;
     const g = this.geometry;
     const range = g === null ? EMPTY_RANGE : visibleIndexes(this.offset, this.items.length, g);
     if (range.start === this.visible.start && range.end === this.visible.end) return;
@@ -296,12 +369,16 @@ class Core<T> {
     const viewport = this.viewport;
     if (viewport === null) return;
     const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // The content box: the TV's viewport has padding, room for the focus (virtual.module.css).
+    const css = getComputedStyle(viewport);
+    const room = (...sides: readonly string[]): number =>
+      sides.reduce((sum, side) => sum + (parseFloat(side) || 0), 0);
     const g = resolveGeometry(this.props.layout, {
-      inline: viewport.clientWidth,
-      block: viewport.clientHeight,
+      inline: viewport.clientWidth - room(css.paddingLeft, css.paddingRight),
+      block: viewport.clientHeight - room(css.paddingTop, css.paddingBottom),
       rootPx: root > 0 ? root : 16,
     });
-    const dir = getComputedStyle(viewport).direction === 'rtl' ? 'rtl' : 'ltr';
+    const dir = css.direction === 'rtl' ? 'rtl' : 'ltr';
     const before = this.geometry;
     const model = this.props.layout.scroll;
     if (before !== null && dir === this.dir && model === this.model && sameGeometry(before, g)) {
@@ -396,7 +473,10 @@ class Core<T> {
       this.waiting = index;
       return;
     }
-    if (source === 'keys') this.pillEvent({ type: 'move', index, held: this.held });
+    if (source === 'keys')
+      this.pillEvent({ type: 'move', index, held: this.race?.racing === true });
+    // The focus went elsewhere by itself: only a refreshed list lets the race go on, on its item.
+    else if (this.swap === null) this.race?.stop();
     if (source === 'pointer') return;
     this.wheeled = false;
     const swap = this.swap;
@@ -410,14 +490,30 @@ class Core<T> {
     } else {
       this.write(anchoredOffset(index, count, g), false, index);
     }
-    this.refresh();
+    this.refresh(source === 'keys' && !this.native());
   };
 
-  /** Sees an arrow's phases first (the pill), then the feature's handler. */
-  readonly action = (event: InputEvent, at: FocusTarget): ActionResult => {
-    if (isArrow(event.action)) this.held = event.phase === 'repeat';
-    return this.props.onAction?.(event, at);
-  };
+  /** The race first (§17), then the feature's handler. */
+  readonly action = (event: InputEvent, at: FocusTarget): ActionResult =>
+    this.race?.see(event) === true ? true : this.props.onAction?.(event, at);
+
+  /** The list is there, on the TV: a held key may race through it. */
+  enter(): void {
+    const here = (code: RaceCode): void => {
+      if (this.viewport !== null && !this.native())
+        this.race ??= new code.ListRace(this, LINE_TOOLS);
+    };
+    if (raceCode === undefined) loadRace().then(here, () => undefined);
+    else here(raceCode);
+  }
+
+  /** The list goes, or changes its scroll model: nothing of it is left to run. */
+  leave(): void {
+    this.race?.leave();
+    this.race = undefined;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
 
   /** The feature's Back first, then Back to the start (US-12 AC5). */
   readonly back = (at: FocusTarget): boolean => {
@@ -519,6 +615,7 @@ interface SlotProps<T> {
   readonly y: number;
   readonly count: number;
   readonly secondId: FocusId | undefined;
+  readonly passing: boolean;
 }
 
 /** One pooled tile: patched in place when it is recycled, untouched when nothing it shows changed. */
@@ -545,12 +642,13 @@ class Slot<T> extends Component<SlotProps<T>> {
       next.x !== now.x ||
       next.y !== now.y ||
       next.count !== now.count ||
-      next.secondId !== now.secondId
+      next.secondId !== now.secondId ||
+      next.passing !== now.passing
     );
   }
 
   override render(): VNode {
-    const { index, item, Tile, x, y, count, secondId } = this.props;
+    const { index, item, Tile, x, y, count, secondId, passing } = this.props;
     const control: TileControl = { ref: this.own, tabIndex: -1, 'data-focus-index': index };
     const second: SecondTileControl | undefined =
       secondId === undefined
@@ -565,9 +663,9 @@ class Slot<T> extends Component<SlotProps<T>> {
         style={{ transform: `translate(${x}px, ${y}px)` }}
       >
         {second === undefined ? (
-          <Tile item={item} index={index} control={control} />
+          <Tile item={item} index={index} control={control} passing={passing} />
         ) : (
-          <Tile item={item} index={index} control={control} second={second} />
+          <Tile item={item} index={index} control={control} second={second} passing={passing} />
         )}
       </li>
     );
@@ -639,8 +737,12 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
   const { engine, scoped } = useFocusEngine();
   const [, setVersion] = useState(0);
   const ref = useRef<Core<T> | null>(null);
-  if (ref.current === null) ref.current = new Core<T>(engine, () => setVersion((n) => n + 1));
+  const { clock } = useApp();
+  if (ref.current === null) {
+    ref.current = new Core<T>(engine, clock, () => setVersion((n) => n + 1));
+  }
   const core = ref.current;
+  core.images = useImagePipeline();
   core.props = props;
   core.list = scoped(props.id);
   const second = props.type === 'column' ? props.second : undefined;
@@ -691,14 +793,17 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       viewport.addEventListener('scroll', core.scroll, { passive: true });
       return () => {
         viewport.removeEventListener('scroll', core.scroll);
-        if (core.frame !== 0) cancelAnimationFrame(core.frame);
-        core.frame = 0;
       };
     }
     if (!blockAxis) return undefined;
     viewport.addEventListener('wheel', core.wheel, { passive: true });
     return () => viewport.removeEventListener('wheel', core.wheel);
   }, [core, native, blockAxis]);
+
+  useLayoutEffect(() => {
+    if (!native) core.enter();
+    return () => core.leave();
+  }, [core, native]);
 
   const { items, Tile, label } = props;
   const count = items.length;
@@ -709,9 +814,10 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
     const block = blockAxis ? g.tileSize : g.tileCross;
     sizes = { '--tile-inline': `${inline}px`, '--tile-block': `${block}px` };
     if (count > 0) {
-      const lines = windowLines(core.lines, core.offset, count, g);
+      const lines = core.window(count, g);
       core.lines = lines;
-      const indexes = windowIndexes(lines, count, g, core.focusedIndex());
+      const shown = windowIndexes(lines, count, g, core.focusedIndex());
+      const indexes = core.race?.pool(core.slots, shown, count) ?? shown;
       core.slots = native
         ? new Map(indexes.map((index) => [index, index]))
         : assignSlots(core.slots, indexes);
@@ -734,6 +840,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
             y={y}
             count={count}
             secondId={core.secondId}
+            passing={core.race?.passes(index) === true}
           />,
         );
       });
@@ -766,8 +873,9 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       ref={core.setViewport}
       class={className(
         styles.viewport,
-        native && styles.native,
+        native ? styles.native : styles.transform,
         !blockAxis && styles.rail,
+        props.type === 'grid' && styles.grid,
         props.class,
       )}
       onClickCapture={core.click}

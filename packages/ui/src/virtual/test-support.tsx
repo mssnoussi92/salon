@@ -70,6 +70,8 @@ export interface Dom {
   readonly resize: () => void;
   /** Runs the queued animation frames. */
   readonly frames: () => void;
+  /** The frame that shows a key's move, and the next one, where the window shifts (DESIGN.md §6). */
+  readonly afterMove: () => void;
   readonly queuedFrames: () => number;
   readonly restore: () => void;
 }
@@ -99,6 +101,10 @@ export function installDom(inline = 1388, block = 1004): Dom {
         frames = [];
         due.forEach((fn) => fn?.(0));
       }),
+    afterMove: () => {
+      dom.frames();
+      dom.frames();
+    },
     queuedFrames: () => frames.filter((fn) => fn !== undefined).length,
     restore: () => {
       undo.forEach((fn) => fn());
@@ -375,6 +381,26 @@ export function harness(): Harness {
       return consumed;
     },
   };
+}
+
+/**
+ * Time goes by, frames included; the remote repeats `held` every 50 ms, if one is held. `h`: a
+ * harness, or a whole screen's (features/).
+ */
+export function pass(
+  h: {
+    press(action: InputAction, phase?: InputEvent['phase']): unknown;
+    readonly clock: { advance(ms: number): void };
+  },
+  dom: Dom,
+  ms: number,
+  held?: InputAction,
+): void {
+  for (let gone = 0; gone < ms; gone += 25) {
+    h.clock.advance(25);
+    if (held !== undefined && gone % 50 === 25) h.press(held, 'repeat');
+    dom.frames();
+  }
 }
 
 function Button(props: { readonly id: string }): VNode {

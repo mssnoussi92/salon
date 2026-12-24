@@ -31,6 +31,8 @@
 // moves to it at once (its title, "Starting…"), and stays on it: Try again and Play again start it.
 // At an episode's end the next one starts by itself after a countdown (US-35, ./autoplay.ts), unless
 // Settings says no; after three in a row with no input it asks "Still watching?" first.
+// After the last one, what only another account has is offered on the end screen, never started by
+// itself (CORE-20, ./next-elsewhere.ts); a press plays it there, and the series goes on there.
 // Previous and next film (US-70, ./films.ts): the buttons, CH± and the sideways swipe step through
 // the list the film came from. The screen moves to the film pressed at once (its title, where it was
 // left, "Starting…"), and only the last press's film is played, 400 ms after it; until then the one
@@ -70,6 +72,7 @@
 // leaves them at once. The source line names the account in use.
 import {
   chooseTrack as pickTrack,
+  chosenOf,
   DEFAULT_SETTLE_MS,
   outsideSubtitlesOf,
   type BusyRefusal,
@@ -96,6 +99,7 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
+import { servicesOf } from '../../shell/account-page.tsx';
 import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { moviePath } from '../movie-detail/path.ts';
@@ -110,10 +114,12 @@ import {
 import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
-import { createChannelGuide, groupedGuide, type ChannelGuide } from './guide-model.ts';
+import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
+import { watchNextElsewhere, type NextElsewhere } from './next-elsewhere.ts';
 import { createEpisodeNext } from './next-episode.ts';
-import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
+import type { PlayerParts } from './parts.ts';
+import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
 import {
   contextOf,
@@ -124,7 +130,7 @@ import {
   type PlayerSourcesModel,
   type SourcesRun,
 } from './sources-model.ts';
-import { createPlayerTouch, type PlayerTouch } from './touch.ts';
+import type { PlayerTouch } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
@@ -239,6 +245,8 @@ export interface PlayerModel extends ScreenModel {
   readonly busyRetry: ReadableStore<boolean>;
   /** The container of the film or episode on screen (`mkv`), for a failure's words; none for live. */
   readonly container: ReadableStore<string | undefined>;
+  /** The account a failure is about, when the copy that failed is another one's; else null. */
+  elsewhere(): AccountId | null;
   /** The controls (or live's overlay) are shown. */
   readonly controls: ReadableStore<boolean>;
   readonly time: ReadableStore<PlayerTime>;
@@ -517,8 +525,11 @@ const FILE_NEWS = {
   'too-large': 'tracks.file.large',
   'no-cues': 'tracks.file.empty',
   unreadable: 'tracks.file.unreadable',
+  'not-loaded': 'tracks.file.unloaded',
   'not-shown': 'tracks.file.unsupported',
 } as const satisfies Readonly<Record<Exclude<SubtitleFileNews['kind'], 'added'>, MessageKey>>;
+/** That one is two sentences with something to do: longer than a toast's 3 s. */
+const NOT_LOADED_MS = 8000;
 
 /** A stopped film starts again where it was, unless it was near its end (then from the start). */
 const RESUME_BEFORE_END_SEC = 10;
@@ -536,6 +547,8 @@ const NO_REFUSAL: ReadableStore<BusyRefusal | null> = writable(null);
 /** One saved account, or no policy: never a run. */
 const IDLE: OtherSourcesState = { s: 'idle' };
 const NO_RUN: ReadableStore<OtherSourcesState> = writable(IDLE);
+/** A film, a channel: no next episode in another account. */
+const NOT_ELSEWHERE: ReadableStore<NextElsewhere | null> = writable(null);
 /** Autoplay next episode is on by default (US-35 AC2): a root without the setting. */
 const AUTOPLAY_ON: ReadableStore<boolean> = writable(true);
 
@@ -563,6 +576,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     view: writable<PlayerView>({ s: 'failed', error: appError('UNKNOWN', 'play') }),
     busyRetry: writable(false),
     container: writable<string | undefined>(undefined),
+    elsewhere: () => null,
     controls: writable(false),
     time: writable<PlayerTime>({ position: 0, duration: 0, buffered: 0, seeking: false }),
     tracks: writable(NO_TRACKS),
@@ -619,6 +633,8 @@ export function createPlayerModel(
   sources: PlayerSources | null = null,
   /** Autoplay next episode (US-35); grouped Live TV's lists for the list over the video (US-67b). */
   more: Pick<PlayerDeps, 'autoplay' | 'grouped'> = {},
+  /** The parts that came with the screen (CHORE-SIZE-18). */
+  parts: PlayerParts = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -651,6 +667,10 @@ export function createPlayerModel(
   const external = derived([onScreen], ([film]) =>
     playback.externalOptions(film).filter((kind) => kind === 'copy-link' || opensApp(kind)),
   );
+  // A copy of the card chosen here (CORE-20) plays as what the person chose, with no origin: it is
+  // this screen's too, though the film on screen stays the one before it until it plays. So is the
+  // account's next copy, which follows one that doesn't start.
+  let picked: ItemKey | null = null;
   // Other sources (US-65): the policy's run while it is this screen's. A zap press leaves the run's
   // failure behind at once (`leftRun`), before the policy sees the zap settle.
   let leftRun: FailedPlay | null = null;
@@ -669,7 +689,7 @@ export function createPlayerModel(
   const ownedRun = derived(
     [sources?.state ?? NO_RUN, playback.state, playback.banner, onScreen],
     ([run, state, banner, film]): SourcesRun | null =>
-      ownRun(run, leftRun, screenCtx(state, banner, film)),
+      ownRun(run, leftRun, screenCtx(state, banner, film), picked),
   );
   /** A zap is pressed (a key, ▲ ▼, Last channel, the list, a swipe): the run stays behind. */
   const leaveRun = (): void => {
@@ -687,6 +707,18 @@ export function createPlayerModel(
   // as it was (`kept`), without the run's offers, until something starts here: Try again, a zap,
   // another film or episode.
   let kept: PlayerView | null = null;
+  /** The key of what this screen plays: a channel tuned now, a film's own, a copy chosen here. */
+  const mineIn = (
+    state: PlaybackState,
+    banner: ChannelBanner | null,
+    film: PlayContext,
+  ): ItemKey => {
+    if (live) return zapping.mine(banner);
+    const on = contextOf(state);
+    return picked === null || (on !== null && chosenOf(on).itemKey !== picked)
+      ? film.itemKey
+      : picked;
+  };
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
@@ -700,13 +732,16 @@ export function createPlayerModel(
   const view = derived(
     [playback.state, settled, playback.banner, onScreen, asking, ownedRun],
     ([state, done, banner, film, , run]) => {
-      const mine = live ? zapping.mine(banner) : film.itemKey;
+      const mine = mineIn(state, banner, film);
       if (kept !== null) {
         shown = kept;
         return shown;
       }
       // The policy handles this screen's failure: its panel stays through every try (US-65).
       if (run !== null) {
+        if (!live && run.s === 'trying' && state.s === 'starting' && !state.ctx.origin) {
+          picked = state.ctx.itemKey;
+        }
         shown = runView(run.failure, shown);
         asked = null;
         failedOn = run.failure.ctx;
@@ -731,7 +766,9 @@ export function createPlayerModel(
     asked = null;
   };
   // Previous and next film (US-70): a film's list, its own category's once it plays.
-  const { catalogue, languages, library } = ctx.services;
+  const { catalogue, languages } = ctx.services;
+  /** What an item is read from: the page's own, another account's for a copy chosen there. */
+  const servicesAt = servicesOf(ctx, item.accountId);
   const films =
     item.item.kind === 'movie'
       ? createFilms({
@@ -739,10 +776,13 @@ export function createPlayerModel(
           film: onScreen,
           catalogue,
           languages,
-          library,
+          libraryOf: (film) => servicesAt(film.accountId).library,
+          listWith: sources?.listWith,
         })
       : null;
   const stepped = writable(false);
+  const elsewhere = (accountId = onScreen.get().accountId): AccountId | null =>
+    accountId === item.accountId ? null : accountId;
   /** Another film than the one handed over is on screen: Back opens its page (AC10). */
   const movedTo = (): PlayContext | null => {
     const film = onScreen.get();
@@ -755,8 +795,9 @@ export function createPlayerModel(
   const openFilmPage = (): boolean => {
     const film = movedTo();
     if (film === null || handoff.onPage === true) return false;
-    // The page of the same account (US-69): the route named it unless it was the account in use.
-    return ctx.navigation.navigate(accountPath(moviePath(film.item.id), account, ''), {
+    // The page of its account (US-69): the route named this screen's unless it was the one in use.
+    const its = elsewhere() ?? account;
+    return ctx.navigation.navigate(accountPath(moviePath(film.item.id), its, ''), {
       replace: true,
     });
   };
@@ -778,7 +819,7 @@ export function createPlayerModel(
         if (refusal !== null && state.s === 'releasing') waiting = refusal.itemKey;
       }
       if (!retryingAfterRefusal(state)) waiting = null;
-      return waiting !== null && waiting === (live ? zapping.mine(banner) : film.itemKey);
+      return waiting === mineIn(state, banner, film);
     },
   );
   const controls = writable(true);
@@ -813,18 +854,22 @@ export function createPlayerModel(
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
-      ? createEpisodeNext({ catalogue, library: ctx.services.library })
+      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt)
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
-  /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
+  /**
+   * The channel list over the video (US-21): live, with a catalogue to read the categories from. Its
+   * part is there before a channel's screen is (./index.ts).
+   */
+  const list = parts.guide;
   const guide =
-    live && catalogue !== undefined
-      ? createChannelGuide({
+    live && catalogue !== undefined && list !== undefined
+      ? list.createChannelGuide({
           ctx,
           catalogue,
           item,
-          ...groupedGuide(more.grouped),
+          ...list.groupedGuide(more.grouped),
           channel: zapping.channel,
           // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
           tune(next) {
@@ -966,15 +1011,28 @@ export function createPlayerModel(
       ? null
       : createSubtitleFiles({
           control: outside,
+          item: () => onScreen.get().itemKey,
+          // A step's film or episode is on screen before the controller lets the last one go.
+          away: () => left || moving || settleFilm !== undefined,
           tell(news) {
             const { t } = ctx.i18n.translator.get();
             const text =
               news.kind === 'added' ? t('tracks.file.added', news.name) : t(FILE_NEWS[news.kind]);
-            ctx.overlays.showToast({ text });
+            ctx.overlays.showToast(
+              news.kind === 'not-loaded' ? { text, durationMs: NOT_LOADED_MS } : { text },
+            );
           },
         });
   let picking = false;
   let stoppedWhilePicking = false;
+
+  // The next copy of the account, which followed by itself, failed too (CORE-20): unless the film on
+  // screen had played, it has taken its place, so its words, Try again and Next film are its own.
+  const stopTaking = ownedRun.subscribe((run) => {
+    const failed = run?.failure.ctx;
+    if (failed?.itemKey !== picked || failed?.origin !== undefined) return;
+    if (failed.itemKey !== onScreen.get().itemKey) onScreen.set(failed);
+  });
 
   let was = view.get();
   const stopWatching = view.subscribe((now) => {
@@ -986,6 +1044,12 @@ export function createPlayerModel(
     zapping.follow(now.s);
     if (now.s === 'playing') {
       keepPosition(playback.position.get());
+      // The copy of the card chosen plays: it is the film on screen from now on, as after Next film.
+      // Not one that keeps its origin (on one server it has the same key), nor a channel.
+      const on = playback.state.get();
+      if (!live && on.s === 'playing' && on.ctx.origin === undefined && on.ctx.itemKey === picked) {
+        onScreen.set(on.ctx);
+      }
       // A film with no list plays: its own category is read now (US-70 AC2), never before.
       films?.read();
     }
@@ -1009,6 +1073,7 @@ export function createPlayerModel(
   /** A start of this screen's item: `play` asks the controller, or the policy (US-65). */
   const begin = (play: () => Promise<void>): void => {
     kept = null;
+    picked = null;
     forgetAsk();
     settled.set(false);
     dropHead();
@@ -1038,6 +1103,7 @@ export function createPlayerModel(
   /** The screen moves to another episode: its title at once, "Starting…" until it plays. */
   const moveTo = (film: PlayContext): void => {
     kept = null;
+    picked = null;
     settled.set(false);
     shown = STARTING;
     lastPosition = { current: 0 };
@@ -1081,6 +1147,7 @@ export function createPlayerModel(
   let settleFilm: Unsubscribe | undefined;
   let leaving: {
     readonly film: PlayContext;
+    readonly picked: ItemKey | null;
     readonly view: PlayerView;
     readonly position: typeof lastPosition;
   } | null = null;
@@ -1091,7 +1158,7 @@ export function createPlayerModel(
     leaveRun();
     settleFilm?.();
     settleFilm = undefined;
-    leaving ??= { film: onScreen.get(), view: view.get(), position: lastPosition };
+    leaving ??= { film: onScreen.get(), picked, view: view.get(), position: lastPosition };
     if (leaving.film.itemKey === target.itemKey) {
       // Back on the film that plays (or failed, or ended): as it was, never asked for again.
       const was = leaving;
@@ -1099,6 +1166,8 @@ export function createPlayerModel(
       if (was.view.s !== 'starting') settled.set(true);
       shown = was.view;
       lastPosition = was.position;
+      // A copy chosen there may still be starting: it is this screen's again.
+      picked = was.picked;
       onScreen.set(was.film);
       return true;
     }
@@ -1130,6 +1199,20 @@ export function createPlayerModel(
             // Once the episode ended its stream is let go already (US-35 AC3).
             if (!left && view.get().s !== 'stopped') void playback.stop('idle-timeout');
           },
+        });
+
+  // The next episode that only another account has (CORE-20): the end screen's offer, on a press.
+  const nextThere =
+    episodes === null || sources === null
+      ? null
+      : watchNextElsewhere({
+          find: (episode, signal) => sources.nextElsewhere(episode, signal),
+          view,
+          own: episodes.next,
+          episode: () => onScreen.get(),
+          nicknameOf: (id) => nicknameOf(sources.accounts.get(), id),
+          servicesOf: servicesAt,
+          clock,
         });
 
   const retry = (): void => {
@@ -1172,11 +1255,9 @@ export function createPlayerModel(
             picking = false;
             stoppedWhilePicking = false;
             if (left) return;
-            const after = (): void => {
-              if (!left && resume && view.get().s === 'stopped') retry();
-            };
-            if (file === null) after();
-            else void files.load(file).then(after);
+            if (file !== null) void files.load(file);
+            // The film never waits for the file, nor for what reads it (CHORE-SIZE-17).
+            if (resume && view.get().s === 'stopped') retry();
           },
           shift(deltaSec) {
             show();
@@ -1232,12 +1313,12 @@ export function createPlayerModel(
     };
   };
   const touch =
-    uiMode === 'touch'
-      ? createPlayerTouch({
+    uiMode === 'touch' && parts.touch !== undefined
+      ? parts.touch.createPlayerTouch({
           clock,
           offers,
           tap,
-          nudge: (deltaSec) => moveHead(deltaSec, false),
+          nudge: (direction) => moveHead(direction * SKIP_SEC, false),
           setVolume(level, done) {
             if (sound === null || left) return;
             sound.volume = level;
@@ -1261,7 +1342,7 @@ export function createPlayerModel(
   const sourceId = derived(
     [playback.state, playback.banner, onScreen, ownedRun],
     ([state, banner, film, run]) => {
-      const mine = live ? zapping.mine(banner) : film.itemKey;
+      const mine = mineIn(state, banner, film);
       const tunedNow = contextOf(state);
       if (run !== null) sourceNow = run.failure.ctx.accountId;
       else if (tunedNow !== null && isOurs(tunedNow, mine)) sourceNow = tunedNow.accountId;
@@ -1281,18 +1362,30 @@ export function createPlayerModel(
           source: derived([sourceId, sources.accounts], ([id, views]) =>
             views.length >= 2 ? nicknameOf(views, id) || null : null,
           ),
-          notice: derived([sources.notice, sources.accounts], ([id, views]) =>
-            id === null ? null : nicknameOf(views, id) || null,
-          ),
+          notice: derived([sources.notice, sources.accounts], ([id, views]) => {
+            if (id === 'version') return '';
+            return id === null ? null : nicknameOf(views, id) || null;
+          }),
           accounts: sources.accounts,
           lineOf: sources.lineOf,
           listable: () => kept === null,
           list: (signal) => (left ? null : sources.list(signal)),
           choose(candidate) {
-            if (!left) begin(() => sources.choose(candidate));
+            if (left) return;
+            begin(() => {
+              picked = candidate.itemKey;
+              return sources.choose(candidate);
+            });
           },
           retry() {
             if (!left) begin(() => sources.retryOrigin());
+          },
+          next: nextThere?.offer ?? NOT_ELSEWHERE,
+          playNext() {
+            const found = nextThere?.offer.get() ?? null;
+            if (left || found === null) return;
+            moveTo(found.ctx);
+            start();
           },
         };
 
@@ -1314,6 +1407,9 @@ export function createPlayerModel(
     view,
     busyRetry,
     container,
+    // The account of the copy that failed, a channel's too: not the page's, nor that of the film on
+    // screen (a copy that shows no picture never becomes it).
+    elsewhere: () => elsewhere(failedOn?.accountId),
     controls,
     time,
     tracks: playback.tracks,
@@ -1444,14 +1540,17 @@ export function createPlayerModel(
       cancelCommit();
       stopWatching();
       stopSource();
+      stopTaking();
       stopPositions();
       stopCovered();
       stopFollowing();
+      nextThere?.dispose();
       episodes?.dispose();
       autoLine.dispose();
       guide?.dispose();
       touch?.dispose();
       zapping.dispose();
+      sources?.leave();
       // Back, Close, Stop or any other way off the screen: the lease is released (US-47 AC3).
       void playback.stop('back');
     },

@@ -34,8 +34,11 @@
   --ring-room: 0rem;
 }
 
-/* The rail beside the main column (TV, desktop). */
+/* The rail beside the main column (TV, desktop). The screen's height changes as the header slides, and
+   an inherited value that changes restyles everything under it, each card included: it ends here. */
 .panes {
+  --screen-block-size: initial;
+
   display: flex;
   flex: 1 1 auto;
   min-block-size: 0;
@@ -248,6 +251,12 @@
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
   white-space: nowrap;
+}
+
+/* As tall as the chips, which are taller than a line on TV: a film without any left the grid 2 px. */
+:root[data-ui='tv'] .status,
+:root[data-ui='tv'] .info {
+  min-block-size: var(--chip-height);
 }
 
 .infoTitle {

@@ -1,4 +1,6 @@
 // Settings' words in English (UI-08; 05 §4.12, §4.12.3, §4.16, §7.6; PRD US-54, L6).
+import { plural } from '../../i18n/plural.ts';
+
 export const settingsEn = {
   'settings.title': 'Settings',
   'settings.back': 'Back',
@@ -98,6 +100,79 @@ export const settingsEn = {
   'settings.mode.changed': (mode: string) => `Interface mode: ${mode}`,
   'settings.mode.unsaved':
     'The interface mode changed for now, but this device didn’t keep the choice.',
+
+  /**
+   * Data and privacy → Export library, Import library (US-41, LIB-08; 05 §4.12): the phone's and the
+   * desktop's. What a file holds is said in counts; `settings.backup.*` are their parts.
+   */
+  'settings.export': 'Export library',
+  'settings.export.hint':
+    'Favourites, resume points, languages and settings in one file, to import on another device. The file names your provider’s server: keep it private.',
+  'settings.export.busy': 'Exporting…',
+  'settings.export.accounts': 'Include accounts (contains passwords)',
+  'settings.export.accounts.warning':
+    'Anyone who opens the file can read your passwords. Don’t send it to anyone, and delete it once it is imported.',
+  /** The browser saves it, or asks first: what Salon knows is that the file is made. */
+  'settings.export.done': (file: string, held: string) =>
+    `${file} is ready, with ${held}. Look for it in your downloads.`,
+  /** For a library with nothing in it yet. */
+  'settings.export.choices': 'your languages and settings',
+  'settings.export.left': (left: string) => `The file stops at 5\u00a0MB. Left out: ${left}.`,
+  'settings.import': 'Import library',
+  'settings.import.hint':
+    'Choose a file that Salon exported. What it holds is added to this device; nothing is removed.',
+  'settings.import.busy': 'Importing…',
+  'settings.import.added': (items: string) => `Added ${items}.`,
+  /** Every position of the file took the place of an older one. */
+  'settings.import.updated': (items: string) => `Updated ${items}.`,
+  /** After "Added …", when some of them did; `marks`: only Watched marks came in (for French). */
+  'settings.import.newer': ({ n }: { readonly n: number; readonly marks: boolean }) =>
+    plural('en', n, {
+      one: '# of them is more recent than the one this device had.',
+      other: '# of them are more recent than the ones this device had.',
+    }),
+  'settings.import.choices': (n: number) =>
+    plural('en', n, {
+      one: '# choice changed (languages, categories, sound or settings).',
+      other: '# choices changed (languages, categories, sound or settings).',
+    }),
+  'settings.import.nothing': 'Nothing new in this file.',
+  /** Kept, and shown once an account on their server is saved here. */
+  'settings.import.waiting': (n: number) =>
+    plural('en', n, {
+      one: '# item needs an account this device doesn’t have. It shows once you add that account.',
+      other:
+        '# items need an account this device doesn’t have. They show once you add that account.',
+    }),
+  'settings.import.password': (name: string) =>
+    `“${name}” has another password in the file. This device keeps its own.`,
+  'settings.import.replace': (name: string) => `Replace details of “${name}”`,
+  'settings.import.clocks':
+    'This device’s clock and the file’s don’t agree, so the file only filled in what was missing.',
+  'settings.import.notsalon': 'This file isn’t a Salon backup. Nothing was changed.',
+  'settings.import.toolarge':
+    'This file is over 5\u00a0MB, too big for a Salon backup. Nothing was changed.',
+  'settings.import.newerfile':
+    'This backup comes from a newer Salon. Nothing was changed. Reload Salon, then try again.',
+  'settings.import.damaged': 'This Salon backup is damaged or incomplete. Nothing was changed.',
+  'settings.backup.favourites': (n: number) =>
+    plural('en', n, { one: '# favourite', other: '# favourites' }),
+  'settings.backup.positions': (n: number) =>
+    plural('en', n, { one: '# resume point', other: '# resume points' }),
+  'settings.backup.watched': (n: number) =>
+    plural('en', n, { one: '# Watched mark', other: '# Watched marks' }),
+  /** Resume points and Watched marks together. */
+  'settings.backup.started': (n: number) =>
+    plural('en', n, { one: '# title started or watched', other: '# titles started or watched' }),
+  'settings.backup.accounts': (n: number) =>
+    plural('en', n, { one: '# account', other: '# accounts' }),
+  'settings.backup.pictures': (n: number) =>
+    plural('en', n, { one: '# picture', other: '# pictures' }),
+  /** "12 favourites, 5 resume points and 1 account". */
+  'settings.backup.list': (parts: readonly string[]) =>
+    parts.length < 2
+      ? parts.join('')
+      : `${parts.slice(0, -1).join(', ')} and ${parts.slice(-1).join('')}`,
 
   /**
    * Data and privacy (US-53, SET-04; 05 §4.12). Each row's second line says whom it applies to

@@ -1,27 +1,30 @@
 // The DOM side of the perf log (CORE-14): the image pipeline's hook and Home's first frame, in
 // happy-dom with stand-ins for the pipeline, the focus keeper and the frame.
 import type { PerfSpan } from '@salon/core/app';
-import type { FocusKeeper, ImagePipeline } from '@salon/ui';
+import { createImagePipeline, type FocusKeeper, type ImagePipeline } from '@salon/ui';
 import { describe, expect, it, vi } from 'vitest';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 
 function pipeline() {
   const cancels: string[] = [];
+  const release = vi.fn();
   const inner: ImagePipeline = {
     urlFor: (src, use) => `${src}#${use}`,
     failed: (url) => url === 'gone.png',
     load: (_img, url) => () => {
       cancels.push(url);
     },
+    hold: () => release,
   };
-  return { inner, cancels };
+  return { inner, cancels, release };
 }
 
 describe('watchImages', () => {
   it('tells each image shown, once; a cancelled load tells nothing; the rest is the pipeline’s', () => {
-    const { inner, cancels } = pipeline();
+    const { inner, cancels, release } = pipeline();
     const shown = vi.fn();
     const images = watchImages(inner, shown);
+    expect(images.hold()).toBe(release);
     expect(images.urlFor('poster.jpg', 'poster')).toBe('poster.jpg#poster');
     expect(images.failed('gone.png')).toBe(true);
 
@@ -43,6 +46,17 @@ describe('watchImages', () => {
     images.load(third, 'c.png');
     third.dispatchEvent(new Event('error'));
     expect(shown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchImages and a failed load', () => {
+  it('the slot is told, through the wrapper: it draws its ornament or its initials (US-30 AC2)', () => {
+    const inner = createImagePipeline();
+    const failed = vi.fn();
+    const img = document.createElement('img');
+    watchImages(inner, vi.fn()).load(img, 'http://provider.example:8080/gone.png', failed);
+    img.dispatchEvent(new Event('error'));
+    expect(failed).toHaveBeenCalledTimes(1);
   });
 });
 

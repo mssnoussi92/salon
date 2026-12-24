@@ -8,15 +8,17 @@
 // on nothing (CHORE-PLAYER-15).
 // TV and the desktop keep their one line and Last channel's word. happy-dom lays nothing out:
 // player-last, player-banner and player-sources.test.tsx check the behaviour. Placeholders only.
-import { lineOf, type AccountView } from '@salon/core/app';
+import { lineOf, listWith, type AccountView } from '@salon/core/app';
 import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
 import { writable, type PlaybackTracks, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { shellFr } from '../../shell/messages.fr.ts';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { fakeCatalogue } from '../live/test-support.tsx';
 import { playerEn } from './messages.en.ts';
@@ -28,18 +30,18 @@ import {
   filmContextOf,
   filmList,
   liveChannels,
-  settle,
   startPlayer,
   stopPlayers,
   zapContextOf,
   type Player,
 } from './test-support.tsx';
 
-beforeAll(() => {
-  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+beforeAll(async () => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
   const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
+  await latinFontLoaded();
 });
 afterEach(() => {
   stopPlayers();
@@ -90,12 +92,6 @@ function view(id: AccountId, order: number, nickname: string): AccountView {
   };
 }
 
-/** Lets the renders and the controls' fade (05 §2.9) finish. */
-async function still(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  await new Promise((resolve) => setTimeout(resolve, 400));
-}
-
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
 
 function part(p: Player, name: string): HTMLElement {
@@ -132,9 +128,12 @@ async function start(
       notice: writable(null),
       accounts: writable(views),
       lineOf,
+      listWith,
       list: () => null,
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
+      leave: () => undefined,
+      nextElsewhere: () => Promise.resolve(null),
     }),
   });
 }
@@ -151,8 +150,7 @@ async function live(p: Player, last = true, title = LONG): Promise<void> {
   }
   p.act(() => p.playback.tracks.set(TRACKS));
   if (!p.shown()) p.act(() => p.picture().click());
-  await settle();
-  await still();
+  await atRest();
 }
 
 /** Each button of `row` whole on screen, at least 44 px each way (05 §5.8), on one line, apart. */
@@ -193,7 +191,7 @@ describe('the live bottom row on touch: every control whole', () => {
         p.act(() => p.playback.zap(1));
         p.clock.advance(400);
         p.act(() => p.playback.playing());
-        await still();
+        await atRest();
         expectWhole(part(p, 'liveRow'), rowNames(locale, true));
         // The phone upright has no room for its word: the icon, named for screen readers.
         expect(lastWord(p)).toBe(size[0] >= 600);
@@ -213,10 +211,10 @@ describe('the live bottom row on touch: every control whole', () => {
     if (state.s !== 'playing') throw new Error('not playing');
     const error = appError('STREAM_FAILED', 'play');
     p.act(() => p.playback.state.set({ s: 'failed', ctx: state.ctx, error, external: [] }));
-    await still();
+    await atRest();
     expectWhole(part(p, 'liveRow'), rowNames('fr-FR', true));
     p.act(() => void p.playback.stop('external'));
-    await still();
+    await atRest();
     expectWhole(part(p, 'liveRow'), rowNames('fr-FR', true));
   });
 });
@@ -255,7 +253,7 @@ describe('the account that plays, with two or more saved accounts', () => {
         expect(account.top >= box(name).bottom - 0.5).toBe(phone);
         expect(inBanner.top >= box(bannerName).bottom - 0.5).toBe(phone);
         // The name gives way (always on the phone), with enough of it left to know the channel by:
-        // five times the font's size, not pixels, as each machine has its own font.
+        // five times the font's size.
         expect(!phone || (cut(name) && cut(bannerName))).toBe(true);
         for (const shown of [name, bannerName]) {
           const em = Number.parseFloat(getComputedStyle(shown).fontSize);
@@ -275,7 +273,7 @@ describe('the account that plays, with two or more saved accounts', () => {
       await live(p);
       p.act(() => p.playback.zap(1));
       p.clock.advance(400);
-      await still();
+      await atRest();
       expect(part(p, 'banner').textContent).toContain(playerFr['player.starting']);
       // Beside "Starting…" and the clock, the narrowest phone may cut it: most of it stays.
       if (size[0] >= 400) expectAccountWhole(part(p, 'banner'), ACCOUNT);
@@ -286,7 +284,7 @@ describe('the account that plays, with two or more saved accounts', () => {
       expect(state.right).toBeLessThanOrEqual(box(part(p, 'bannerClock')).left + 0.5);
       // The sound prompt, in the state chip under the top bar.
       p.act(() => p.playback.playing({ muted: true }));
-      await still();
+      await atRest();
       expect(box(part(p, 'status')).top).toBeGreaterThanOrEqual(box(part(p, 'title')).bottom);
     });
 
@@ -299,7 +297,7 @@ describe('the account that plays, with two or more saved accounts', () => {
         p.playback.position.set({ current: 600, duration: 6000 });
         p.playback.playing();
       });
-      await still();
+      await atRest();
       expectAccountWhole(part(p, 'title'), ACCOUNT);
       expect(cut(part(p, 'name'))).toBe(true);
     });
@@ -328,7 +326,7 @@ describe('the banner’s card while a channel starts (CHORE-PLAYER-15)', () => {
         const [before, at] = [box(part(p, 'banner')), clock()];
         p.act(() => p.playback.zap(1));
         p.clock.advance(400);
-        await still();
+        await atRest();
         const state = part(p, 'bannerState');
         expect(state.textContent).toBe(playerFr['player.starting']);
         const card = box(part(p, 'banner'));

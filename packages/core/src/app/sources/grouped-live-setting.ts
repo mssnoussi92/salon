@@ -64,10 +64,11 @@ export function createGroupedLiveSetting(deps: GroupedLiveSettingDeps): GroupedL
     },
 
     async load() {
+      const before = writes;
       try {
         const record = await db.get<SettingRecord>(SETTINGS_STORE, GROUPED_LIVE_SETTING);
         const value = record?.value;
-        if (writes === 0 && typeof value === 'boolean') {
+        if (writes === before && typeof value === 'boolean') {
           kept = value;
           setting.set(value);
         }

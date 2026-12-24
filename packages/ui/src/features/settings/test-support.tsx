@@ -1,13 +1,20 @@
 // Test support for Settings' component tests (UI-08): the real shell, focus engine, kit and UI
 // mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
 // a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`,
-// the build's licence list (US-54), the adult switch (US-49), When a stream fails (US-66) and Data
-// and privacy's actions (US-53). Imported by tests only: happy-dom's (settings.test.tsx and the others) and a real
-// Chromium's (settings-layout.browser.test.tsx, which leaves out `width`).
-import { DEFAULT_OTHER_SOURCES_MODE, type OtherSourcesMode } from '@salon/core/app';
+// the build's licence list (US-54), the adult switch (US-49), When a stream fails (US-66), Data
+// and privacy's actions (US-53) and the export and import service (US-41). Imported by tests only:
+// happy-dom's (settings.test.tsx and the others) and a real Chromium's
+// (settings-layout.browser.test.tsx, which leaves out `width`).
+import {
+  DEFAULT_OTHER_SOURCES_MODE,
+  type BackupService,
+  type ImportReport,
+  type OtherSourcesMode,
+} from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import {
   writable,
+  type Clock,
   type InputAction,
   type InputEvent,
   type UiMode,
@@ -46,7 +53,12 @@ export { settle };
 
 // Settings' chunk, loaded before the tests of every file that imports this support. The first test
 // used to load it cold, longer than settle() waited under a full coverage run (CHORE-FLAKE-8, -9).
-warmUp(() => import('./settings-screen.tsx'));
+// The French words too: the language is chosen here, and the test's 1 s to see it ran out while they
+// loaded cold (CHORE-FLAKE-17).
+warmUp(
+  () => import('./settings-screen.tsx'),
+  () => import('../../i18n/fr.ts'),
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -235,6 +247,52 @@ export function fakeData(
   };
 }
 
+/** Export and Import library as the root gives them (US-41), with what each call asked. */
+export interface FakeBackup extends BackupService {
+  readonly exportFile: Mock<BackupService['exportFile']>;
+  readonly importFile: Mock<BackupService['importFile']>;
+}
+
+/** What an import says of a file with nothing new in it; `over` for what a test changes. */
+export const importReport = (over: Partial<ImportReport> = {}): ImportReport => ({
+  favourites: 0,
+  progress: { added: 0, updated: 0, watched: 0 },
+  choices: 0,
+  settings: [],
+  accounts: { added: [], same: 0, otherPassword: [], opened: null, openError: null },
+  waiting: { servers: 0, favourites: 0, progress: 0 },
+  clocksApart: false,
+  ...over,
+});
+
+/**
+ * Both done at once: a file of 12 favourites and 5 titles, with one account when it is asked for;
+ * and an import that adds 12 favourites and 5 resume points.
+ */
+export function fakeBackup(): FakeBackup {
+  return {
+    exportFile: vi.fn<BackupService['exportFile']>((o) =>
+      Promise.resolve({
+        text: '{"format":"salon-export"}',
+        bytes: 25,
+        favourites: 12,
+        progress: 5,
+        accounts: o?.accounts === true ? 1 : 0,
+        leftOut: { favourites: 0, progress: 0, pictures: 0 },
+      }),
+    ),
+    importFile: vi.fn<BackupService['importFile']>(() =>
+      Promise.resolve({
+        kind: 'imported',
+        report: importReport({
+          favourites: 12,
+          progress: { added: 5, updated: 0, watched: 0 },
+        }),
+      }),
+    ),
+  };
+}
+
 /** A page another item builds behind a row (US-44a, US-63b, US-52a). */
 export const stubPage = (title: string): (() => Promise<ScreenModule>) =>
   vi.fn(() => Promise.resolve(page(title)));
@@ -307,12 +365,16 @@ export interface SettingsOptions {
   readonly pages?: SettingsPages;
   /** Data and privacy's actions (US-53); absent: no such section. */
   readonly data?: SettingsData;
+  /** How the root's part with them loads (CHORE-SIZE-17). Default: at once, with `data`. */
+  readonly loadData?: () => Promise<SettingsData>;
   /** Where the app starts; Settings opens on top of it. Default `/home`. */
   readonly open?: string;
   /** The app services (the Content languages row's summary reads two, US-63b). Default none. */
   readonly services?: AppServices;
   /** The header above Settings (UI-07), as the root has it; absent: none, a test's shell. */
   readonly header?: HeaderOptions;
+  /** The app's clock (an exported file's date, its address's end, US-41). Default: stopped at 0. */
+  readonly clock?: Clock;
 }
 
 export interface SettingsHarness {
@@ -356,6 +418,7 @@ export function stopSettings(): void {
 /** The shell with Settings, the root's way, open on `/settings` above Home. */
 export async function startSettings(options: SettingsOptions = {}): Promise<SettingsHarness> {
   if (options.width !== undefined) setWindowWidth(options.width);
+  const { data, loadData = data && (() => Promise.resolve(data)) } = options;
   const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({
@@ -374,7 +437,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
   document.body.append(host);
   const shell = createShell({
     env: { staging: false },
-    clock: { now: () => 0, monotonic: () => 0, after: () => () => undefined },
+    clock: options.clock ?? { now: () => 0, monotonic: () => 0, after: () => () => undefined },
     i18n,
     ui,
     features: [
@@ -388,7 +451,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
-        ...(options.data === undefined ? {} : { data: options.data }),
+        ...(loadData === undefined ? {} : { data: loadData }),
       }),
     ],
     root: '/home',

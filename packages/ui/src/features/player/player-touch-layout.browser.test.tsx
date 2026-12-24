@@ -10,6 +10,7 @@
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -34,12 +35,6 @@ afterEach(() => {
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** Lets the renders and the controls' fade (05 §2.9: 200 ms at most) finish. */
-async function still(): Promise<void> {
-  for (let i = 0; i < 3; i++) await frame();
-  await new Promise((resolve) => setTimeout(resolve, 300));
-}
-
 /** The player in `mode` at `width` × `height`. */
 async function start(mode: UiMode, width: number, height: number, locale?: 'fr-FR') {
   await browser.viewport(width, height);
@@ -56,7 +51,7 @@ async function film(mode: UiMode, width: number, height: number): Promise<Player
     p.playback.position.set({ current: 600, duration: 6000 });
     p.playback.playing();
   });
-  await still();
+  await atRest();
   return p;
 }
 
@@ -106,7 +101,7 @@ describe('controls fading out take no tap (CHORE-PLAYER-12)', () => {
       expect(getComputedStyle(pause).visibility).toBe('visible');
       expect(reached(pause)).toBe(p.picture());
       expect(reached(close)).toBe(p.picture());
-      await still();
+      await atRest();
       expect(reached(pause)).toBe(p.picture());
       // Shown again, they take taps again.
       p.act(() => p.picture().click());
@@ -129,7 +124,7 @@ describe('a side tap’s controls while a slow double-tap may still come (CHORE-
     // Hidden first, by a tap in the middle.
     tapPicture(p, 206, 600);
     expect(p.shown()).toBe(false);
-    await still();
+    await atRest();
     // A tap at the top left, where Back will show.
     const close = p.button(playerEn['player.close']);
     const pause = p.button(playerEn['player.pause']);
@@ -139,7 +134,7 @@ describe('a side tap’s controls while a slow double-tap may still come (CHORE-
     await frame();
     expect(reached(close)).toBe(p.picture());
     expect(reached(pause)).toBe(p.picture());
-    await still();
+    await atRest();
     // Fully shown, and still the picture's until the window has passed.
     expect(reached(close)).toBe(p.picture());
     p.clock.advance(SEEK_RUN_MS - DOUBLE_TAP_MS);
@@ -151,7 +146,7 @@ describe('a side tap’s controls while a slow double-tap may still come (CHORE-
   it('touch 344×882: the second tap on Back’s place seeks −10 s; nothing leaves', async () => {
     const p = await film('touch', 344, 882);
     tapPicture(p, 172, 600);
-    await still();
+    await atRest();
     const close = p.button(playerEn['player.close']);
     const box = close.getBoundingClientRect();
     const x = box.left + box.width / 2;
@@ -227,7 +222,7 @@ describe('the live title (CHORE-PLAYER-12)', () => {
       p.act(() => p.playback.playing());
       // Live opens with its banner alone: a tap brings the controls and the title.
       p.act(() => p.picture().click());
-      await still();
+      await atRest();
       const title = p.host.querySelector<HTMLElement>(`.${styles.title ?? 'none'}`);
       if (title === null) throw new Error('no title');
       const tag = [...title.children].find(

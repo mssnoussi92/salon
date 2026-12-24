@@ -100,6 +100,7 @@ Added by `FND-09` on 2026-12-08, with the same rule: the newest release at least
 | pnpm/action-setup | **v6.1.1** | 2026-11-03 | `73e46992e05b19abd31f2f3c20e0e7370d762115` (annotated tag `9bbca1e9…`) | — | Installs pnpm from `packageManager` (pnpm 12 support since v6.1.0) and caches the store. Node comes from `devEngines.runtime`, so `actions/setup-node` isn't used. |
 | actions/upload-artifact | **v7.0.2** | 2026-10-07 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | — | `release.yml`: `dist/web` as `web-<buildId>`, `dist/companion` as `companion-<buildId>` |
 | actions/setup-node | not used | — | — | v7.2.0 (2026-12-02) | Listed so the next resolver knows it was left out on purpose |
+| actions/cache | not used | — | — | v6.1.0 (2026-06-26) | For Playwright's Chromium: 5 s with it, 9 to 13 s without, and 307 MB for each runner image (`CHORE-CI-17`, 2026-12-24). pnpm/action-setup has its own for the store |
 
 ## Removed from the earlier plan
 | Package | Reason |
@@ -109,6 +110,14 @@ Added by `FND-09` on 2026-12-08, with the same rule: the newest release at least
 | `@commitlint/cli` | PR-title check in CI instead |
 | preact 11.3.0 | Preact 10 by default (ADR-0014) |
 | lucide-static 1.78.0 | The 45 icons are self-drawn in `packages/ui/src/icons` (`UI-02a`, #35), so no build-time sprite tool is needed. Removed from the catalog and this file on 2026-12-09 (`CHORE-M1a`; ADR-0017, AM-22). If the sprite is ever generated from Lucide, it comes back with a new pin under Policy 1 and a TL review. |
+
+## Tools from outside npm, run by hand
+Added by `UI-13a` on 2026-12-23 (TL sign-off pending, PR review). Neither is an app dependency nor a step of the build or of CI: they remake the two committed font files (`packages/ui/src/styles/fonts/`) when the subset changes, with `tools/fonts/build-font.py`, whose head gives the command. `uvx` runs them from a cache of its own and installs nothing in the repository.
+
+| Tool | Version | Released | Licence | Why this one |
+|---|---|---|---|---|
+| fonttools (PyPI) | **4.69.1** | 2026-11-25 | MIT | Cuts Rubik 2.300 into the Latin and the Arabic file. The script refuses another version: the committed bytes come from this one |
+| brotli (PyPI) | **1.2.1** | 2026-10-22 | MIT | `woff2` is Brotli inside; fonttools asks for it |
 
 ## Test browsers from outside npm
 Added by `GZ-04` on 2026-12-08 (TL sign-off pending, PR review). Not a package: nothing is installed into the workspace, and the binary is never committed. The 14-day rule holds trivially (a 2019 build); upgrades don't apply, since the point is to stay on the floor engine.

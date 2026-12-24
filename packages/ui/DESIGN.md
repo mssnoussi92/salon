@@ -8,7 +8,7 @@ kit's own files. Virtualiser: [`src/virtual/DESIGN.md`](src/virtual/DESIGN.md). 
 Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6). It lives in
 `src/shell/header/` and is the shell's, not a feature's:
 
-- **The account strip:** the clock (not on touch), the expiry chip from the session's status
+- **The account strip** (TV, desktop): the clock, the expiry chip from the session's status
   and countdown (by the provider's clock, US-09 AC3), and the account chip. The chip opens a small
   menu: the account's name, masked host and status, and Sign out (WSK-02's, behind a confirm
   whose safe action is Cancel). A popover under the chip on TV and desktop, a sheet on touch.
@@ -36,16 +36,7 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
     keep their width and the Staging badge is the first thing to go, whole, in the narrowest
     window. A real Chromium checks the boxes, in a wide font too (`header-layout.browser.test.tsx`,
     the `ui-layout` Vitest project).
-  - Touch (05 §3.1, §3.5): a 56 px strip at the top (the section's name, or the wordmark on
-    Home; the expiry chip, the account icon and ⚙ Settings) and the four tabs, Settings apart:
-    a **bottom tab bar** (56 px) on a phone held upright (under 600 wide), a **rail of icons**
-    (64 px, each named by its label) on a phone on its side (under 500 high), a **side rail of
-    icons and labels** (80 px) on a tablet or the Fold opened. Settings on touch is a page of its
-    own with its ‹ Back (05 §4.12 phone): no header there.
-  - Every touch layout stays inside the safe area (`--safe-area-*` in `tokens.css`, the
-    browser's insets since `viewport-fit=cover` in `index.html`, UI-06b). The shell keeps the
-    tabs' room: `--nav-block-end-size` (the bar) and `--nav-inline-start-size` (a rail) pad the
-    screen, and `--screen-block-size` already takes the bar off.
+  - Touch: the title's line and the table instead, §5.
   - A screen picks its own touch layout with `useTouchLayout(mode)` (`'phone' | 'landscape' |
     'tablet'`, `null` off touch; the header's queries), UI-06b: browse's grid has 3 columns on
     the phone, at least 140 px each on a tablet, 112 on its side; the category Select shows its
@@ -64,15 +55,16 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
 - **The account chip's nickname** never shows the whole host (05 P8): the root's default nickname
   is the partly hidden host and the date, "pro••• 2026-12-12", and the header's view hides the
   host in an older one (`apps/web/src/session.ts`, CHORE-UI-8).
-- **Menus on touch:** every menu and picker is the kit's `Sheet` (a handle that drags it down to
-  close, a ✕, Back, a tap on its scrim): `OptionsMenu` with `sheet={{ onClose }}`, the account
-  menu, the category sheets. A sheet's first focus is its `defaultChild` (the chosen option),
+- **Menus on touch:** every menu and picker is the kit's `Sheet` (✕ at the end of its title, a
+  drag down by the title, Back, a tap on its scrim; no handle): `OptionsMenu` with
+  `sheet={{ onClose }}`, the account menu, the category sheets. On the Fold and on a phone held
+  sideways it comes from the inline-end edge, and a drag doesn't move it. A sheet's first focus is its `defaultChild` (the chosen option),
   never the ✕ above it.
 - **A screen's own layout:** `useMediaQuery(query, fallback)` follows a query (a resize, a
   rotation, the Fold opening); `TABLET_QUERY` is the touch tablet's.
 - **Two or more saved accounts** (US-69; ADR-0020 §9; `HeaderAccount.several`, null with one): the
-  chip names the view, "All accounts" (`◫`) or the nickname, on touch too, where "All" is the
-  phone's word and a nickname drops the account icon. Under All accounts the expiry chip is the
+  chip names the view, "All accounts" (`◫`) or the nickname; in a window under 600 px wide "All" is
+  the word and a nickname drops the account icon. Under All accounts the expiry chip is the
   account's that expires soonest, named for a screen reader and in the banner. The strip's rules
   sit under `.several` in `header.module.css`, so a single account's header is untouched.
 - **Focus:** the header is its own `FocusScope` (`header`, order -1), above the screen's. Up from
@@ -157,11 +149,72 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   Back too, and opens Home. A category of another account opens its section while one account is
   shown alone.
 
-## 4. Open points
+## 4. The look (UI-13a; 05 §2)
+What a screen gets without asking, and the few rules that keep it so:
+
+- **Colours are roles.** A screen names a token by what it paints (`--color-text-secondary`,
+  `--color-bg-surface-1`, `--matter-table`), never a value. All values are plain literals in one
+  file, `src/styles/tokens.css`; the wall's gradient is on `body`. `--wall-light` and `data-lamp`
+  hold the lamp's light, which nothing paints yet (`UI-13b`, `UI-13c`).
+- **The focus** is two classes from `FOCUS_RING_CLASSES`: `ring` + `scale` for a picture, `ring` +
+  `fill` for a control of words. On TV the fill redefines every mark token to ink on the control, so
+  a dot, a thread, a star or a chip inside needs no rule of its own, and one with a colour of its
+  own is a bug (`focus-fill.browser.test.tsx` measures it). A container that clips keeps 24 TV px
+  around its items; the virtual lists already do (`virtual/DESIGN.md` §3).
+- **Each costly effect on TV is behind one token:** the halo `--focus-halo`, the scale
+  `--focus-scale`, the matters `--matter-*`. A lighter look (05 §3.7) sets them to `none` or `1` in
+  one place.
+- **Icons:** `<Icon lit>` for what is on, never to decorate; the sprite holds the icons the app uses
+  and no gradient (Chromium 79 paints none from an external file). A new one follows 05 §2.10's
+  rules, which `icons.test.tsx` checks; the drawings not used yet are in
+  `docs/design/icons/sprite.svg`.
+- **The font:** two files in `src/styles/fonts/`, made by `tools/fonts/build-font.py` (its version,
+  hash and characters are written in it); nothing else makes or edits them. `apps/web/index.html`
+  preloads the Latin one; the browser asks for the Arabic one with the first Arabic letter. A new
+  character in a message must be in the script's list (`tools/build-font.test.ts` compares it with
+  `fonts.css`), or the system's font draws it.
+- **New pieces**, each independent of the wall and the shell: `Thread` (what is begun; it replaced
+  `ProgressBar`), `EndsAt` (the hour something ends, new each minute, nothing for an unknown
+  length), `Plate` (a channel's logo or initials), `Ornament` (a film or a series without a picture:
+  two neighbours that draw the same are told apart by `next`, which their row or grid sets after
+  comparing `ornamentOf`; no screen sets it yet). `EndsAt` and `Mark` wait for their screens.
+
+## 5. The touch stage (UI-13c; 05 §2.12 to §2.14, §3.6, §4.4)
+What stands around a screen on the phone and the Fold: `src/shell/touch/`, drawn by the shell. The
+calls a screen makes, and their types, are `src/shell/stage/`'s, reviewed in `UI-13b`'s design and
+shared with the TV's stage; on TV and on the desktop they do nothing yet.
+
+- **What a screen says** (`stage/use-stage.ts`), each as long as it is mounted, the last one said wins:
+  `useTitleLine({ title, onMore? })`, the title and ⋯; `useCategoryChoices`, ⋯ that opens a sheet of
+  rows; `useNoticeLine`, a line under the title; `useTableSlot({ main?, others? })`, what one does most;
+  `useStage`, the player's light when nothing plays. Say nothing and the line has the section's name;
+  a page without a `section` has no line until it says a title, and keeps its own ‹ Back.
+- **The table's room** is measured and written on the frame (`--nav-block-end-size`, or
+  `--nav-inline-start-size` when it stands on its side), so a slot that comes or goes never covers the
+  page's end. `--header-block-size` is the title's line's. `--screen-block-size` counts both.
+- **In the slot** the shell draws the main key; `others` is the screen's own, and isn't drawn when the
+  table stands on its side, where 72 px hold the one key. Everything in it is on the page too.
+- **The light** needs a place: `touchLight` on the route. A route without one has none, and its words
+  can stand anywhere; a route with one keeps 05 §2.12's limits for words on the wall. The title's line
+  keeps them itself, and repeats the wall and the light as its ground, so that what scrolls under it
+  disappears without a box showing.
+- **`Window`** gives itself its size (05 §2.14) and draws its words at once; its picture is a chunk. It
+  draws nothing on a phone held sideways, its words included: the screen says them another way there.
+- **Keys and the focus:** the order is the line, the banners, the screen, the table. Up from the line
+  goes round to the tabs, which stand at the other end of a long page.
+- **Weight:** the first download has `entry.ts` and `tabs.ts` alone. The views come in one chunk, which
+  a screen's loading waits for on touch (`navigation.ts`, `around`), so the first paint has them;
+  `Window`'s picture and the choices' sheet are chunks of their own. Import nothing else of `touch/`
+  from a file the first download holds, and nothing of `entry.ts` from the chunk it loads.
+
+## 6. Open points
 - The TV account chip is 48 TV px tall (the strip's height, 05 §3.2), under the 64 TV px minimum
   for a focusable control (05 §7.6). UNVERIFIED on the TVs; 05 may need to say which wins.
 - The selected tab's bold label widens it by a few pixels, so its neighbours move slightly.
 - The slide and the chip are UNVERIFIED on the LG and CHiQ TVs (owner's test, OD-08).
-- The touch layouts (UI-06a) are checked in Chromium at 412 × 915, 840 × 900 and 915 × 412 only:
-  UNVERIFIED on the Fold 4 (its widths), the iPhone (its insets, US-17) and the S20.
+- The touch layouts are checked in Chromium from 344 × 882 to 1104 × 884 and on their side
+  (`touch-layout.browser.test.tsx`): UNVERIFIED on the Fold 4 (its insets on both screens, while
+  folding), the iPhone (its insets, US-17) and the S20.
+- On the Fold's Home the English greetings are long enough to pass over the lamp: 3.8:1 at the lowest,
+  under 05 §2.12's 4.5 (the French ones stop before it). `UI-14` lights that page and settles it.
 - Long press has nothing to open yet: the ⋯ menus it would open come with US-40 and US-48.

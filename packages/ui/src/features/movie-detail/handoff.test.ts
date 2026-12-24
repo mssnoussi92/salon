@@ -1,6 +1,7 @@
 // What a detail page shows of the list's item and the details' summary (US-27, US-33, US-29b): the
 // list's fields, the details' for the gaps, and one title, name and year that belong together.
 // Made-up names only.
+import { itemTitleOf } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
 import { completed } from './handoff.ts';
 import { chosenFilm } from './test-support.tsx';
@@ -38,6 +39,40 @@ describe('completed', () => {
     const given = chosenFilm('1', { name: 'Umbrella Court', title: 'Umbrella Court' });
     const details = chosenFilm('1', { name: 'FR - Umbrella Court [4K]', title: 'Umbrella Court' });
     expect(completed(given, details)?.name).toBe('FR - Umbrella Court [4K]');
+  });
+
+  // A provider may name a film shorter in its details than in its list.
+  it.each([
+    ['Umbrella Court [مترجم] MULTI', 'Umbrella Court'],
+    ['Umbrella Court [مترجم]', 'Umbrella Court MULTI'],
+    ['TR - Umbrella Court', 'Umbrella Court'],
+    ['Umbrella Court 4K', 'Umbrella Court (2021)'],
+  ])('details that lack a mark or a tag of the list’s name: %s stays, not %s', (name, less) => {
+    const given = chosenFilm('1', { name, title: 'Umbrella Court' });
+    const details = chosenFilm('1', { name: less, title: 'Umbrella Court' });
+    expect(completed(given, details)).toMatchObject({ name, title: 'Umbrella Court', year: 2021 });
+  });
+
+  it.each(['Umbrella Court 2021 [مترجم]', 'Umbrella Court MULTI 2021'])(
+    'the same with a year only the details know: %s, and the year once (OD-19)',
+    (name) => {
+      const given = chosenFilm('1', { name, title: itemTitleOf(name).title, ...noYear });
+      const details = chosenFilm('1', { name: 'Umbrella Court', title: 'Umbrella Court' });
+      expect(completed(given, details)).toMatchObject({
+        name,
+        title: 'Umbrella Court',
+        year: 2021,
+      });
+    },
+  );
+
+  it.each([
+    ['FR - Umbrella Court [Multi]', 'FR - Umbrella Court (2021) MULTI [مترجم] 4K'],
+    ['Umbrella Court (2021)', 'Umbrella Court'],
+  ])('details that lack none: %s gives way to %s', (listed, name) => {
+    const given = chosenFilm('1', { name: listed, title: 'Umbrella Court' });
+    const details = chosenFilm('1', { name, title: 'Umbrella Court' });
+    expect(completed(given, details)?.name).toBe(name);
   });
 
   it('another year, or none in the details: the list keeps its own three', () => {

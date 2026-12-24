@@ -298,7 +298,6 @@
   bottom: 0;
   z-index: var(--z-raised);
   padding-block-start: var(--space-2);
-  background-color: var(--color-bg-canvas);
 }
 
 /* With the servers' chooser over the switches (US-68) a button that stays would leave them no room
@@ -321,7 +320,6 @@
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
   border-block-start: var(--edge-width) solid var(--color-line-subtle);
-  background-color: var(--color-bg-canvas);
 }
 
 /* ---- The review pane: the section tabs, then the list of the selected section ---- */
@@ -361,7 +359,18 @@
   margin-block-end: 0;
   padding-block-start: var(--space-2);
   padding-block-end: var(--space-3);
-  background-color: var(--color-bg-canvas);
+}
+
+/* What sticks while the rows scroll under it has the wall itself behind it (base.css), at the place of
+   the window where it is, so that no box shows. */
+.sideBySide .saveSlot,
+.saveBar,
+.column .tabs {
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100vw var(--viewport-block-size);
 }
 
 .loading {

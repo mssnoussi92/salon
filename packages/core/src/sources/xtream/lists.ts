@@ -10,6 +10,7 @@ import {
   type ItemSummary,
   type OperationId,
 } from '../../domain/index.ts';
+import type { SourceDeps } from '../../ports/index.ts';
 import { accountBlockFailure } from './account.ts';
 import { notXtream } from './answer.ts';
 import {
@@ -138,15 +139,16 @@ export function readRating(fields: Fields): number | undefined {
  * the item's own `category_id` and `category_ids` (XUI), as strings without repeats.
  */
 function readCategoryIds(fields: Fields, categoryId: string | undefined): string[] {
-  const ids = categoryId === undefined ? [] : [categoryId];
+  // A set keeps the order, and one title may be in a great many categories.
+  const ids = new Set(categoryId === undefined ? [] : [categoryId]);
   const add = (value: unknown): void => {
     const id = readId(value);
-    if (id !== undefined && !ids.includes(id)) ids.push(id);
+    if (id !== undefined) ids.add(id);
   };
   add(fields['category_id']);
   const more = fields['category_ids'];
   if (Array.isArray(more)) more.forEach(add);
-  return ids;
+  return [...ids];
 }
 
 function addLiveFields(item: MutableItem, fields: Fields): void {
@@ -160,7 +162,7 @@ function addLiveFields(item: MutableItem, fields: Fields): void {
   }
 }
 
-function addTitleFields(item: MutableItem, fields: Fields): void {
+function addTitleFields(item: MutableItem, fields: Fields, role: SourceDeps['role']): void {
   // Duplicate fields in a fixed order (03 §3.4.2): `year`, then `releaseDate`, then `release_date`.
   const given = firstOf(readYear, [fields['year'], fields['releaseDate'], fields['release_date']]);
   const { title, year } = itemTitleOf(item.name, given, readText(fields['title']));
@@ -168,6 +170,8 @@ function addTitleFields(item: MutableItem, fields: Fields): void {
   if (year !== undefined) item.year = year;
   const rating = readRating(fields);
   if (rating !== undefined) item.rating = rating;
+  const genre = role === 'server' ? readText(fields['genre']) : undefined;
+  if (genre !== undefined) item.genre = genre;
 }
 
 /**
@@ -178,13 +182,15 @@ function addTitleFields(item: MutableItem, fields: Fields): void {
  * `name` is the raw name. `title` is it for a channel; for a film or a series it is the clean title
  * (US-29b) of the provider's own `title`, else of the name, and `year` is the provider's, else the
  * one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
- * episode).
+ * episode). A film's or a series' `genre`, as the list writes it, is for the home server's index
+ * alone (US-64): no device's list or cache grows by it.
  */
 export function readItem(
   kind: CatalogueKind,
   entry: unknown,
   categoryId: string | undefined,
   secrets: readonly string[],
+  role: SourceDeps['role'] = 'device',
 ): ItemSummary | undefined {
   const fields = fieldsOf(entry);
   const id = readId(fields?.[ID_FIELD[kind]]);
@@ -207,7 +213,7 @@ export function readItem(
   if (kind === 'live') {
     addLiveFields(item, fields);
   } else {
-    addTitleFields(item, fields);
+    addTitleFields(item, fields, role);
   }
   if (kind === 'movie') {
     const container = readContainer(fields['container_extension']);

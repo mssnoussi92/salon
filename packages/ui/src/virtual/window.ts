@@ -95,7 +95,7 @@ export interface WindowOptions {
 }
 
 /** Whole lines covering `screens` viewports, at least one. */
-function screenLines(screens: number, g: Geometry): number {
+export function screenLines(screens: number, g: Geometry): number {
   return Math.max(1, Math.ceil((screens * g.viewport) / g.pitch));
 }
 
@@ -127,6 +127,19 @@ export function windowLines(
   }
   const over = screenLines(options.overscan ?? OVERSCAN_SCREENS, g);
   return { start: Math.max(0, visible.start - over), end: Math.min(lines, visible.end + over) };
+}
+
+/** Whether a window has all of these lines. */
+export function holds(window: IndexRange, lines: IndexRange): boolean {
+  return window.start <= lines.start && window.end >= lines.end;
+}
+
+/** The window one line on toward `target`: a shift that renders one line of tiles, not two or three. */
+export function lineOn(window: IndexRange, target: IndexRange): IndexRange {
+  return {
+    start: window.start + Math.sign(target.start - window.start),
+    end: window.end + Math.sign(target.end - window.end),
+  };
 }
 
 /**

@@ -128,7 +128,8 @@
   line-height: var(--type-body-line);
 }
 
-.choice {
+.choice,
+.box {
   display: block;
   inline-size: 100%;
   min-block-size: var(--control-height);
@@ -228,6 +229,27 @@
 
 :root[data-ui='touch'] .choice:last-child {
   border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+/* ---- Data and privacy → Export and Import library (US-41): the box on the choices' surface, its tick
+   at the start; what is told under a row, after its shape ---- */
+.box {
+  display: flex;
+  align-items: center;
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+}
+
+.told {
+  display: flex;
+  align-items: flex-start;
+  color: var(--color-text-primary);
+}
+
+.box > svg,
+.told > svg {
+  margin-inline-end: var(--space-3);
 }
 
 /* ---- Touch: a grouped list (05 §4.12 phone wireframe) ---- */

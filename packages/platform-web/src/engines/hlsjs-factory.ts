@@ -17,22 +17,33 @@ const BASELINE_TYPE = 'video/mp4; codecs="avc1.42E01E,mp4a.40.2"';
 const MEDIA_SOURCE_NAMES = ['ManagedMediaSource', 'MediaSource', 'WebKitMediaSource'] as const;
 
 /**
- * Can hls.js play here: does `scope` (the window) offer Media Source Extensions that take
- * baseline H.264 and AAC? Asked without loading hls.js. The iPhone has no MediaSource before
- * iOS 17.1, which is why its table plays live natively (03 §3.7).
+ * Does one of `scope`'s (the window's) Media Source Extensions take this MIME type? Undefined when
+ * the browser has none. Asked without loading hls.js.
+ */
+export function supportsMediaType(scope: object, type: string): boolean | undefined {
+  let answer: boolean | undefined;
+  for (const name of MEDIA_SOURCE_NAMES) {
+    const source: unknown = Reflect.get(scope, name);
+    if (typeof source !== 'function') continue;
+    const isTypeSupported: unknown = Reflect.get(source, 'isTypeSupported');
+    if (typeof isTypeSupported !== 'function') continue;
+    try {
+      if (Reflect.apply(isTypeSupported, source, [type]) === true) return true;
+      answer = false;
+    } catch {
+      // This one can't say; another may.
+    }
+  }
+  return answer;
+}
+
+/**
+ * Can hls.js play here: does the window offer Media Source Extensions that take baseline H.264 and
+ * AAC? The iPhone has no MediaSource before iOS 17.1, which is why its table plays live natively
+ * (03 §3.7).
  */
 export function hasMediaSource(scope: object): boolean {
-  return MEDIA_SOURCE_NAMES.some((name) => {
-    const source: unknown = Reflect.get(scope, name);
-    if (typeof source !== 'function') return false;
-    const isTypeSupported: unknown = Reflect.get(source, 'isTypeSupported');
-    if (typeof isTypeSupported !== 'function') return false;
-    try {
-      return Reflect.apply(isTypeSupported, source, [BASELINE_TYPE]) === true;
-    } catch {
-      return false;
-    }
-  });
+  return supportsMediaType(scope, BASELINE_TYPE) === true;
 }
 
 /**

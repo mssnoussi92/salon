@@ -284,7 +284,7 @@ class XtreamSourceProvider implements SourceProvider {
     const seen = new Set<string>();
     const items: ItemSummary[] = [];
     for (const entry of entries) {
-      const item = readItem(kind, entry, categoryId, secrets);
+      const item = readItem(kind, entry, categoryId, secrets, this.deps.role);
       if (item === undefined || seen.has(item.id)) continue;
       seen.add(item.id);
       items.push(item);

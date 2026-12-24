@@ -6,6 +6,14 @@ export { engineFocusKeeper } from './focus-keeper.ts';
 export { useHeaderSlide } from './header/header.tsx';
 export { browserAddressBar, buildPath } from './router.ts';
 export { defineScreen } from './screen.ts';
+export type { CategoryChoices, NoticeLine, SlotKey, TableSlot, TitleLine } from './stage/types.ts';
+export {
+  useCategoryChoices,
+  useNoticeLine,
+  useTableSlot,
+  useTitleLine,
+} from './stage/use-stage.ts';
+export { Window, type WindowProps } from './touch/window.tsx';
 export type {
   AccountPages,
   AccountSwitcher,
@@ -37,6 +45,7 @@ export type {
   ToastSpec,
   TogetherLists,
   TopSection,
+  TouchLight,
   UiModeChoice,
   UiModeControl,
   UiModeSource,

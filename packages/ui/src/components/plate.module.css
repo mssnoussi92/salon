@@ -1,0 +1,40 @@
+/* Plate (UI-13a; UX §2.2 color-plate-*, §2.11, §2.16): a lacquered plate, a middle tone, with a light
+   along its top. The logo keeps a margin of a seventh of the plate's height (padding percentages are of
+   the width: 56.25 % ÷ 7), whole, never recoloured. */
+.plate {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  inline-size: 100%;
+  padding-block-start: 56.25%;
+  border-radius: var(--plate-radius, var(--radius-picture));
+  background-color: var(--color-plate-2);
+  background-image: var(--matter-plate);
+  box-shadow: var(--plate-edge);
+}
+
+.logo {
+  padding-block-start: 8%;
+  padding-block-end: 8%;
+  padding-inline-start: 8%;
+  padding-inline-end: 8%;
+  object-fit: contain;
+}
+
+/* The letters fill the plate; left and right are equal, so either direction works. */
+.initials {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-inverse);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-2-line);
+}

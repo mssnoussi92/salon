@@ -17,6 +17,8 @@
 //   next `load()`. One case the engine can't close: a release just as the answer's headers arrive,
 //   before its first body byte, can leave Chromium holding that connection until the body starts,
 //   or about 5 s if it doesn't (seen with the mock; PLY-01c brief §11).
+// - A film that starts with no picture rejects with `decode` (CORE-20), where the device's `<video>`
+//   says so (`pictureSize`): Chromium plays the sound of an HEVC film it can't draw, with no error.
 // - `canSeekInPlace(sec)` (BUG-SEEK-1; the L7 `SeekInPlace` extension, DESIGN.md §7.3) is true only
 //   inside a range the element holds (`video.buffered`). A seek anywhere else makes Chromium ask the
 //   post-302 token URL for a new byte range, which a provider with short-lived tokens or a strict
@@ -40,7 +42,7 @@ import {
   type PlayerEngineFactory,
   type Unsubscribe,
 } from '@salon/core/ports';
-import type { OutsideTextEngine, OutsideTextTrack, SeekInPlace } from '@salon/core/app';
+import type { OutsideTextEngine, OutsideTextTrack, SeekInPlace, SoundAlone } from '@salon/core/app';
 import { mimeOf } from '@salon/core/capabilities';
 import { EngineListeners, showsFrame, whenEmptied, type PendingLoad } from './engine-parts.ts';
 import {
@@ -58,15 +60,25 @@ import { mediaFailure, playFailure } from './media-errors.ts';
 import { OutsideTrack } from './outside-track.ts';
 import { videoOf } from './video-host.ts';
 
+/** CORE-20: a film starts with its sound and no picture. */
+const SOUND_ALONE: SoundAlone = { kind: 'decode', soundAlone: true };
+
 export interface Html5EngineDeps {
   /** For the teardown's safety limit only. */
   readonly clock: Clock;
+  /**
+   * This device's element has the picture's size by the first frame (`tellsPictureSize`): a film that
+   * starts with none plays its sound alone, so it failed to start (CORE-20). Default: false.
+   */
+  readonly pictureSize?: boolean;
 }
 
 /** The source this engine attached, until it lets it go. */
 interface Attached {
   /** For the error mapping's `canPlayType` question; never the URL. */
   readonly container: string;
+  /** A film whose container holds a picture, on a device that tells its size (CORE-20). */
+  readonly pictured: boolean;
   /** The resume point, applied once at `loadedmetadata` (a `blocked` load still needs it). */
   startAtSec: number | undefined;
   /** Text tracks already on the element: not this source's (see `readTracks`). */
@@ -76,6 +88,7 @@ interface Attached {
 class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
   private readonly video: HTMLVideoElement;
   private readonly clock: Clock;
+  private readonly pictureSize: boolean;
   private readonly listeners = new EngineListeners();
   /** PLY-07a's subtitles from outside the stream, while this engine holds a source. */
   private readonly outside: OutsideTrack;
@@ -84,9 +97,10 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
   /** The last detach, until the element confirmed it (`emptied`); null when none is under way. */
   private teardown: Promise<void> | null = null;
 
-  constructor(video: HTMLVideoElement, clock: Clock) {
+  constructor(video: HTMLVideoElement, { clock, pictureSize = false }: Html5EngineDeps) {
     this.video = video;
     this.clock = clock;
+    this.pictureSize = pictureSize;
     this.outside = new OutsideTrack(video);
     this.watch();
   }
@@ -131,6 +145,10 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
         const start = options.startAtSec;
         this.attached = {
           container: source.container,
+          pictured:
+            this.pictureSize &&
+            source.mode === 'vod' &&
+            mimeOf(source.container)?.startsWith('video/') === true,
           startAtSec: start !== undefined && start > 0 ? start : undefined,
           foreign: textTracksNow(listsOf(video)),
         };
@@ -155,7 +173,10 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
   play(): Promise<void> {
     if (this.attached === null) return Promise.reject(new EngineFailure({ kind: 'aborted' }));
     return this.video.play().then(
-      () => undefined,
+      () => {
+        // The muted start of a load that was `blocked`: its first frame is here, not in `load()`.
+        if (this.soundAlone()) throw new EngineFailure(SOUND_ALONE);
+      },
       (error: unknown) => {
         throw new EngineFailure(playFailure(error, this.elementError()));
       },
@@ -304,7 +325,15 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
   private checkFirstFrame(): void {
     const pending = this.pending;
     if (pending === null || !pending.played || !showsFrame(this.video)) return;
-    this.settle(null);
+    this.settle(this.soundAlone() ? SOUND_ALONE : null);
+  }
+
+  /**
+   * The film plays and has no picture (CORE-20): Chromium drops a picture it has no decoder for, HEVC
+   * for one, plays the sound and says no error. Its size, known with the metadata, stays 0.
+   */
+  private soundAlone(): boolean {
+    return this.attached?.pictured === true && this.video.videoWidth === 0;
   }
 
   /** Settles the waiting load, if any: resolved for null, else rejected with the error. */
@@ -360,7 +389,7 @@ export function createHtml5EngineFactory(deps: Html5EngineDeps): PlayerEngineFac
     isAvailable: () => true,
     create: (host) =>
       new Promise<PlayerEngine>((resolve) => {
-        resolve(new Html5Engine(videoOf(host), deps.clock));
+        resolve(new Html5Engine(videoOf(host), deps));
       }),
   };
 }

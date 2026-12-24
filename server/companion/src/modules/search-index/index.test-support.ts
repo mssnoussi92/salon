@@ -1,0 +1,92 @@
+// What the tests of the search share (CMP-03b): finished indexes of a few invented titles.
+import { readFileSync, writeFileSync } from 'node:fs';
+import {
+  itemTitleOf,
+  type CatalogueKind,
+  type Category,
+  type IndexId,
+  type ItemSummary,
+} from '@salon/core/domain';
+import type { SearchRequest } from '@salon/core/ports';
+import { createIndexFileMaker } from './index-file.ts';
+import { FORMAT_WITHOUT_FACTS, type FileHeader } from './rows.ts';
+import type { IndexFiles } from './types.ts';
+
+export const category = (
+  kind: CatalogueKind,
+  id: string,
+  langTags: Category['langTags'] = [],
+): Category => ({ kind, id, name: `${kind} ${id}`, order: 0, adult: false, langTags });
+
+/** A title as a source reads it from this name, in category 1. */
+export const item = (
+  kind: CatalogueKind,
+  id: string,
+  name: string,
+  more: Partial<ItemSummary> = {},
+): ItemSummary => ({
+  kind,
+  id,
+  name,
+  ...(kind === 'live' ? { title: name } : itemTitleOf(name)),
+  categoryIds: ['1'],
+  ...more,
+});
+
+/** Puts an index of these titles in the folder, as a build does. */
+export async function putIndex(
+  files: IndexFiles,
+  indexId: IndexId,
+  items: readonly ItemSummary[],
+  { builtAt = 1_798_000_000_000, categories = [] as readonly Category[] } = {},
+): Promise<void> {
+  const maker = createIndexFileMaker(categories);
+  for (const one of items) maker.add(one.kind as CatalogueKind, one);
+  await files.keep(indexId, await maker.write(files.begin(indexId), builtAt));
+}
+
+/** A file's header, and what follows it. */
+function takenApart(path: string): { header: FileHeader; content: Buffer } {
+  const bytes = readFileSync(path);
+  const end = bytes.indexOf('\n');
+  const header = JSON.parse(bytes.toString('utf8', 0, end)) as FileHeader;
+  return { header, content: bytes.subarray(end + 1) };
+}
+
+const putTogether = (path: string, header: object, ...content: Buffer[]): void => {
+  writeFileSync(path, Buffer.concat([Buffer.from(`${JSON.stringify(header)}\n`), ...content]));
+};
+
+/** The file without the rules that made it, as before CHORE-SEARCH-17: whole otherwise. */
+export function withoutRules(path: string): void {
+  const { header, content } = takenApart(path);
+  const { rules, ...others } = header;
+  if (rules === undefined) throw new Error('withoutRules: it says none');
+  putTogether(path, others, content);
+}
+
+/**
+ * The file as the release before the facts left it, staging's own: format 1, and rules that say
+ * nothing of the genres. index-format.test.ts holds it to what that release wrote (F7).
+ */
+export function asFormat1(path: string): void {
+  const { header, content } = takenApart(path);
+  const { rules, facts, ...others } = header;
+  if (rules === undefined || facts === undefined) throw new Error('asFormat1: it is no format 2');
+  const { titles, languages } = rules;
+  const sum = (sizes: readonly number[]) => sizes.reduce((all, size) => all + size, 0);
+  const from = sum(header.matcher);
+  const to = from + sum(Object.values(facts));
+  const old = { ...others, format: FORMAT_WITHOUT_FACTS, rules: { titles, languages } };
+  putTogether(path, old, content.subarray(0, from), content.subarray(to));
+}
+
+/** A search in every kind that hides nothing. */
+export const searchFor = (q: string, more: Partial<SearchRequest> = {}): SearchRequest => ({
+  q,
+  kinds: ['live', 'movie', 'series'],
+  excludeCategoryIds: {},
+  includeAdultItems: false,
+  limitPerKind: 50,
+  ...more,
+});

@@ -9,6 +9,8 @@
     "./eslint-rules": "./eslint-rules/index.ts",
     "./build-id": "./build-id.ts",
     "./licences": "./licences.ts",
+    "./retry-styles": "./retry-styles.ts",
+    "./short-class-names": "./short-class-names.ts",
     "./strict-build": "./strict-build.ts",
     "./targets": "./targets.ts",
     "./version-json": "./version-json.ts"

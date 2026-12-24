@@ -33,10 +33,10 @@
 //      that follows `session.active`; the view of the saved accounts, every account's catalogue
 //      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
 //      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
-//      badges, Home's rows); Live TV across the accounts over them all (US-67: grouped-live.ts, its
-//      lists a lazy chunk; its zap lists' rows kept for other sources and the player, US-67b), with
-//      the household's library and the film and series rails across them (US-69b);
-//      Data and privacy's actions over them (US-53: data-privacy.ts);
+//      badges, Home's rows), with the channel watched last (CORE-11e); Live TV across the accounts
+//      over them all (US-67: grouped-live.ts, its lists a lazy chunk; its zap lists' rows kept for
+//      other sources and the player, US-67b), with the household's library and the film and series
+//      rails across them (US-69b); Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -73,17 +73,20 @@ import {
   createTrackPolicy,
   createTrackService,
   createUpdateService,
+  followLastChannel,
   joinObservers,
   openDiagDb,
   watchBusyRetry,
   type AccountCheck,
   type AppLogger,
+  type BackupService,
   type BootStorage,
   type CreatePlaybackController,
   type DiagnosticsService,
   type LibraryService,
   type NowNextLookup,
   type PlaybackControllerHandle,
+  type ResumeSaverDeps,
   type UpdateService,
   type UpdateServiceDeps,
 } from '@salon/core/app';
@@ -95,6 +98,7 @@ import {
   keyMapFor,
   subtitleFilesFor,
   subtitleGapsFor,
+  tellsPictureSize,
 } from '@salon/core/capabilities';
 import {
   derived,
@@ -146,6 +150,7 @@ import {
   movieDetailFeature,
   moviesFeature,
   onboardingFeature,
+  parseLanguageChoice,
   playerFeature,
   pseudoCatalogue,
   receiveFeature,
@@ -160,7 +165,9 @@ import {
   type AccountSession,
   type AddressBar,
   type CreateFocusEngine,
+  type DiagnosticsPageDeps,
   type FocusEngine,
+  type SettingsData,
   type Shell,
   type UiModeControl,
 } from '@salon/ui';
@@ -170,11 +177,11 @@ import {
   type CreateAccountServices,
   type StartedAccounts,
 } from './accounts.ts';
-import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
-import { createDataPrivacy } from './data-privacy.ts';
+import { createBackupSlot } from './backup.ts';
+import { afterFirstPaint, indexPlaceOf, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
-import { createAutoplaySetting } from './stored-setting.ts';
+import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
   createPageSession,
@@ -247,6 +254,8 @@ export interface App {
   readonly diagnostics: DiagnosticsService;
   /** CORE-12: `capabilities` is null without a companion (v0.1); `requires.server` reads it (v0.2). */
   readonly companion: Pick<CompanionClient, 'capabilities'>;
+  /** Export and Import library (US-41), a lazy part; null when the browser keeps nothing. */
+  readonly backup: BackupService | null;
   /**
    * Tests (and a reload's stand-in): unmounts the shell, stops the playback, removes every
    * listener, and closes the library and the data client.
@@ -343,7 +352,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   bindDocumentLanguage(i18n, doc.documentElement);
 
   // 3. The data worker. Its failure can come before the shell exists: shown once it does.
-  const mounted: { shell?: Shell } = {};
+  const mounted: { shell?: Shell; accounts?: StartedAccounts } = {};
   let workerFailed = false;
   const reportFailure = (): void => {
     workerFailed = true;
@@ -354,6 +363,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const data = connectDataWorker(parts.worker(), {
     limits: profile.limits,
     log,
+    // The saved accounts come with step 7, before any category is opened.
+    indexOf: (id) => indexPlaceOf(mounted.accounts?.services.account(id)),
     onFailed: reportFailure,
   });
 
@@ -367,9 +378,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     randomBytes,
   });
+  // At start, and again after an import (US-41).
+  const readLanguage = (): Promise<void> =>
+    stored === undefined
+      ? Promise.resolve()
+      : connectLanguageSetting(i18n, { db: stored.db, boot, clock, log });
   if (stored !== undefined) {
     const settings = { db: stored.db, boot, clock, log };
-    await Promise.all([connectUiModeSetting(ui, settings), connectLanguageSetting(i18n, settings)]);
+    await Promise.all([connectUiModeSetting(ui, settings), readLanguage()]);
   }
   // The track preferences (US-44a), read while the rest starts: the first play is the user's, long
   // after. US-44 AC9's notice reads this device's capability data.
@@ -388,18 +404,23 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // Settings → Playback → Autoplay next episode (US-35), which the player follows.
   const autoplay = createAutoplaySetting(kept);
   void autoplay.load();
+  // The channel watched last (CORE-11e), for Home's row "Continue"; step 7 follows the player.
+  const lastChannel = createLastChannelSetting(kept);
+  void lastChannel.load();
 
   // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
   // passed in. The history trap goes in at the first input; where Back comes from is the map's.
   const keyMap = keyMapFor(device);
+  // No key is kept but by Diagnostics' key test, while it runs (US-52 AC5).
+  let keyTest: Parameters<DiagnosticsPageDeps['listenToKeys']>[0] = null;
   const input = createInputSource({
     document: doc,
     window: browser.window,
     keys: (key) => actionForKey(keyMap, key),
     clock,
     mode: INITIAL_INPUT_MODE[ui.mode.get()],
-    keyLog: (entry) => diagnostics.recordKey(entry),
+    keyLog: (entry) => keyTest?.(entry),
     history: browser.history,
     backDelivery: keyMap.backDelivery,
   });
@@ -419,20 +440,25 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // 6. The controller, before the focus engine (see the header). The classifier's account check,
   // resume saving and the banner's now/next reach services step 7 makes: the session's paced
   // check once it exists (03 §6.3: `play-refused` bypasses the 30 s pacing once), else the data
-  // runtime's; the library; the CatalogueService (US-23b).
+  // runtime's; the library; an account's catalogue (US-23b, and an episode's place, CORE-20).
   const playDiagnostics = createPlaybackDiagnostics(diagnostics);
   const late: {
     check: AccountCheck;
     library: LibraryService | null;
+    catalogueOf: ResumeSaverDeps['catalogueOf'];
     nowNext: NowNextLookup | null;
   } = {
     check: (id, signal) => data.checkAccount(id, signal),
     library: null,
+    catalogueOf: () => null,
     nowNext: null,
   };
   // The engines and the RouteSelector (US-43) over them; its learned failures are read while the
   // rest starts (`routes()` is synchronous; a play before then goes by the table alone).
-  const engines = [createHtml5EngineFactory({ clock }), createHlsjsEngineFactory({ clock })];
+  const engines = [
+    createHtml5EngineFactory({ clock, pictureSize: tellsPictureSize(profile.id) }),
+    createHlsjsEngineFactory({ clock }),
+  ];
   const routes = createRouteSelector({
     device,
     profile,
@@ -457,6 +483,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     resolver: sources.resolver,
     refuse: sources.refuse,
+    movesOn: sources.movesOn,
     routes,
     profile,
     device,
@@ -489,7 +516,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       }),
     ),
     observer: joinObservers(
-      createResumeSaver({ library: () => late.library }),
+      createResumeSaver({
+        library: () => late.library,
+        catalogueOf: (id) => late.catalogueOf(id),
+      }),
       playDiagnostics.observer,
     ),
     nowNext: (channel, signal, accountId) =>
@@ -513,6 +543,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { createAccountServices: parts.createAccountServices }),
         });
   if (accounts !== undefined) {
+    mounted.accounts = accounts;
     const saved = accounts.services.session;
     late.check = (id) => saved.refreshStatus(id, 'play-refused');
   }
@@ -534,6 +565,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue, for the banner and a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
+  /** What the accounts have together, made below. */
+  let groupedLive: GroupedLiveSlot | undefined;
+  late.catalogueOf = (id) => several?.catalogues.of(id) ?? catalogue;
   // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
   // account it plays from: a row of grouped Live TV and a copy have their own provider's channel
   // ID, which is another channel in the account in use (ADR-0020 §4.8). The page session has the
@@ -562,11 +596,25 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       catalogues: several.catalogues,
       mode: otherSources.mode,
       sourcesOf: zap.sourcesOf,
+      household: {
+        load: () => groupedLive?.across.load() ?? Promise.resolve(null),
+        loaded: () => groupedLive?.across.loaded() ?? null,
+        takingPart: several.view.takingPart,
+        languages: () => trackService.prefs.get().audio,
+      },
+      profile,
+      engineMajor: device.engine.major,
       db: stored.db,
       clock,
       log,
     });
   }
+  const stopLastChannel = followLastChannel({
+    kept: lastChannel,
+    playback: playback.state,
+    clock,
+    ...(accounts === undefined ? {} : { services: accounts.services }),
+  });
   // The active host's choices and library: for the page only when salon-library didn't open.
   const keep = stored === undefined ? {} : { library: stored.library };
   const languages = createContentLanguageService({
@@ -583,12 +631,20 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     clock,
     log,
     lifecycle,
+    lastChannel: lastChannel.value,
     ...keep,
+    ...(stored === undefined
+      ? {}
+      : {
+          onStored: (listener) =>
+            stored.library.onStored((records) => {
+              if (records.imported === true) listener(records);
+            }),
+        }),
   });
   late.library = library;
   // Live TV, the library and the film and series rails across the accounts (US-67, US-69b): one
   // lazy chunk, loaded by the first screen that needs it with two or more saved accounts.
-  let groupedLive: GroupedLiveSlot | undefined;
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
     groupedLive = createGroupedLiveSlot({
       zap,
@@ -602,26 +658,56 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       languages,
       library,
       records: stored.library,
+      lastChannel: lastChannel.value,
+      playback: playback.state,
       clock,
       log,
     });
   }
-  // Settings → Data and privacy (US-53): each action stops playback first.
-  const dataPrivacy = createDataPrivacy({
-    playback,
-    session,
-    data,
-    library,
-    libraryOpened: stored !== undefined,
-    deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
-    boot,
-    clock,
-    log,
-    reload: () => browser.location.reload(),
-    welcome: WELCOME_PATH,
-    ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
-    ...(stored === undefined ? {} : { canary: stored.canary }),
-  });
+  // Export and import (US-41): what it changes, its owners here read again.
+  const backup =
+    stored === undefined || accounts === undefined || several === undefined
+      ? null
+      : createBackupSlot({
+          stored,
+          services: accounts.services,
+          flush: () => library.flush(),
+          reload: {
+            tracks: () => trackService.load(),
+            autoplay: autoplay.load,
+            otherSources: otherSources.load,
+            groupedLive: () => several.groupedLive.load(),
+            language: readLanguage,
+          },
+          parseLanguage: parseLanguageChoice,
+          buildId: runningBuild(),
+          randomBytes,
+          clock,
+          log,
+        });
+  // Settings → Data and privacy (US-53): each action stops playback first. A part of its own, asked
+  // for with Settings' chunk (CHORE-SIZE-17).
+  const dataPrivacy = async (): Promise<SettingsData> => {
+    const { createDataPrivacy } = await import('./data-privacy.ts');
+    const actions = createDataPrivacy({
+      playback,
+      session,
+      data,
+      library,
+      lastChannel,
+      libraryOpened: stored !== undefined,
+      deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
+      boot,
+      clock,
+      log,
+      reload: () => browser.location.reload(),
+      welcome: WELCOME_PATH,
+      ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
+      ...(stored === undefined ? {} : { canary: stored.canary }),
+    });
+    // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
+    return filePicker && backup !== null ? { ...actions, backup } : actions;
+  };
 
   // 8. The focus engine. The DOM focus moved by itself (a click, the Tab key): it follows (05 §5.7).
   const engine = (parts.createFocusEngine ?? createFocusEngine)({
@@ -647,11 +733,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // loads a subtitle file where the device has a file picker (PLY-07a: capability data). The
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
+  const filePicker = subtitleFilesFor(profile.id, device);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();
     },
-    subtitleFiles: subtitleFilesFor(profile.id, device),
+    subtitleFiles: filePicker,
     ...(stored === undefined ? {} : { settings: stored.db }),
     links,
     busyRetry: busy.refused,
@@ -707,6 +794,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     home: HOME_PATH,
     welcome: WELCOME_PATH,
   };
+  // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕; under
+  // All accounts up to two, each naming its account (US-69). It comes with Home's chunk.
+  const expiry = expiryBanner(accountsDeps);
   // Every poster and logo loads through one queue, at the size its use needs on this screen.
   const imageScreen = watchImageScreen(browser.window, ui.mode);
   // The screens' lists and their first images, timed for the perf log (CORE-14).
@@ -761,6 +851,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { accounts: { takingPart: several.view.takingPart, zap } }),
+        banner: expiry,
       }),
       liveFeature({
         session,
@@ -822,6 +913,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             viewport: () => ({ w: browser.window.innerWidth, h: browser.window.innerHeight }),
             rules: { formats: CAPABILITY_TABLE.dataVersion, keys: KEY_MAP_TABLE.dataVersion },
             hosts: () => session.hosts(),
+            listenToKeys: (listener) => {
+              keyTest = listener;
+            },
+            report: async () => {
+              const { readDeviceReport } = await import('./device-report.ts');
+              const { window, navigator } = browser;
+              return readDeviceReport({ device, profile, clock, window, navigator });
+            },
           }),
         },
         data: dataPrivacy,
@@ -832,9 +931,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // check card's Switch account. With two or more saved accounts it names the view (US-69).
     header: { account: { ...session.header, several: headerAccountsView(accountsDeps) } },
     switcher: accountSwitcher(accountsDeps),
-    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕;
-    // under All accounts up to two, each naming its account (US-69).
-    banner: expiryBanner(accountsDeps),
+    banner: expiry.banner,
     // A route may name another saved account (`?acc=`, US-69; ADR-0020 §12).
     ...(several === undefined ? {} : { accounts: several.pages }),
     // An error about the account in use offers its replace form (US-08) and its Status (US-50).
@@ -905,6 +1002,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     diagnostics,
     companion,
+    backup,
     async stop() {
       stopAsking();
       companion.dispose();
@@ -918,6 +1016,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await playback.stop('back');
       sources.dispose();
       playback.dispose();
+      stopLastChannel();
       groupedLive?.dispose();
       several?.catalogues.dispose();
       // The positions still paced are stored before the library closes.

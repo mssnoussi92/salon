@@ -62,6 +62,7 @@ describe('the error words', () => {
     if (english === undefined || french === undefined) throw new Error('no translators');
     expect(actionLabel('retry', english, 'format-unsupported')).toBe('Try here anyway');
     expect(actionLabel('retry', french, 'format-unsupported')).toBe('Essayer ici quand même');
+    expect(actionLabel('retry', french, 'no-picture')).toBe('Essayer ici quand même');
     expect(actionLabel('back', english, 'format-unsupported')).toBe('Back');
     expect(actionLabel('retry', english, 'provider-down')).toBe('Try again');
   });
@@ -100,6 +101,17 @@ describe('the error words', () => {
     expect(wordsFor(appError('FORMAT_UNSUPPORTED', 'play'), { container: 'mkv' }).sentence).toBe(
       'This video is MKV, which this device can’t play.',
     );
+    // The sound without the picture (CHORE-CARDS-18): the container isn't why, so it isn't named.
+    const noPicture = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
+    expect(wordsFor(noPicture, { container: 'mp4' })).toEqual({
+      title: 'Sound, but no picture',
+      sentence: 'This device plays the sound of this video, but can’t show its picture in Salon.',
+    });
+    expect(wordsFor(noPicture, { container: 'mp4', tv: true }, 'fr')).toEqual({
+      title: 'Du son, mais pas d’image',
+      sentence:
+        'Ce téléviseur lit le son de cette vidéo, mais ne peut pas en afficher l’image dans Salon.',
+    });
     const expired = wordsFor(appError('ACCOUNT_EXPIRED', 'check-account'), {
       expiresAt: new Date(2026, 11, 7, 21, 40).getTime(),
     });

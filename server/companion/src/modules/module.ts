@@ -1,5 +1,5 @@
 // What a companion module is (ADR-0010 §2, ADR-0016 §1): the routes under `/api/v1/<name>`, behind
-// every guard and limit of app.ts, and the capability it turns on. Adding one is adding it to
+// every guard and limit of app.ts, and the capabilities it turns on. Adding one is adding it to
 // MODULES in modules/index.ts; `GET /capabilities` follows.
 import type { ServerCapabilities } from '@salon/core/ports';
 import type { FastifyInstance } from 'fastify';
@@ -22,8 +22,8 @@ export interface ModuleContext {
 export interface CompanionModule {
   /** The path under /api/v1, and the `module` of its log lines (03 §6.7). */
   readonly name: string;
-  /** The flag that shows the module's screens on the devices (03 §3.4.8). */
-  readonly feature?: FeatureName;
+  /** The flags that show the module's screens on the devices (03 §3.4.8). */
+  readonly features?: readonly FeatureName[];
   /** Registers the routes on `app`, whose prefix is `/api/v1/<name>`. */
   readonly routes: (app: FastifyInstance, context: ModuleContext) => void;
 }

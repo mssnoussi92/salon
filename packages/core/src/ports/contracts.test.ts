@@ -3,9 +3,14 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
   AccountId,
+  CatalogueKind,
+  ErrorCode,
+  IndexId,
   ItemKey,
   ItemSummary,
   LangTag,
+  SmartKind,
+  SmartWhere,
   SourceSecrets,
   SourceType,
 } from '../domain/index.ts';
@@ -20,6 +25,7 @@ import {
   type BackDeliveries,
   type BackDelivery,
   type CapabilityProfile,
+  type CategoryItemsPage,
   type Clock,
   type CompanionClient,
   type DataRuntime,
@@ -36,6 +42,7 @@ import {
   type HttpRequest,
   type HttpResponse,
   type HttpTransport,
+  type IndexStatus,
   type KeyMapProfile,
   type LogFields,
   type Logger,
@@ -51,10 +58,16 @@ import {
   type RequestPriority,
   type RequestScheduler,
   type SalonHost,
+  type SearchHit,
+  type SearchRequest,
+  type SearchResults,
   type SecretStore,
+  type ServerCapabilities,
   type SourceCallOpts,
   type SourceProvider,
   type StreamLease,
+  type TitlesPage,
+  type TitlesRequest,
   type Unsubscribe,
   type UpgradeFn,
   type ZapEntry,
@@ -349,6 +362,86 @@ describe('the phone-to-TV handoff (ADR-0012 §3; CORE-01c)', () => {
     type Calls = CompanionClient['handoff'];
     expectTypeOf<Parameters<Calls['send']>>().toEqualTypeOf<[string, HandoffEnvelope]>();
     expectTypeOf<ReturnType<Calls['poll']>>().toEqualTypeOf<Promise<HandoffEnvelope | null>>();
+  });
+});
+
+describe('an index build: its step, its error and a stop (ADR-0011 §1; CORE-01e)', () => {
+  /** IndexStatus as CORE-01 froze it, before CORE-01e. */
+  interface IndexStatusBefore {
+    readonly indexId: IndexId;
+    readonly state: 'building' | 'ready' | 'failed';
+    readonly builtAt?: number;
+    readonly counts?: Readonly<Record<CatalogueKind, number>>;
+  }
+
+  it('adds two optional fields to the status, and changes no other', () => {
+    expectTypeOf<IndexStatus['step']>().toEqualTypeOf<
+      'categories' | 'live' | 'movie' | 'series' | 'saving' | undefined
+    >();
+    expectTypeOf<IndexStatus['error']>().toEqualTypeOf<ErrorCode | undefined>();
+    expectTypeOf<Omit<IndexStatus, 'step' | 'error'>>().toEqualTypeOf<IndexStatusBefore>();
+    expectTypeOf<IndexStatusBefore>().toExtend<IndexStatus>();
+  });
+
+  it('adds `cancel` to the calls: an index ID, and nothing to read', () => {
+    type Calls = CompanionClient['index'];
+    expectTypeOf<keyof Calls>().toEqualTypeOf<
+      'ensure' | 'status' | 'cancel' | 'search' | 'titles' | 'items'
+    >();
+    expectTypeOf<Calls['cancel']>().toEqualTypeOf<(indexId: IndexId) => Promise<void>>();
+  });
+});
+
+describe('a title found (ADR-0011 §2; CORE-16)', () => {
+  it('is the item, its tags and its rank: what puts several accounts in one order', () => {
+    expectTypeOf<SearchHit>().toExtend<ItemSummary>();
+    expectTypeOf<Omit<SearchHit, keyof ItemSummary>>().toEqualTypeOf<{
+      readonly langTags: readonly LangTag[];
+      readonly rank: number;
+    }>();
+    expectTypeOf<SearchResults>().toEqualTypeOf<{
+      readonly scope: 'full' | 'cached-only';
+      readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
+    }>();
+  });
+});
+
+describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
+  it('asks one index, with no place for an account or a second index', () => {
+    expectTypeOf<CompanionClient['index']['titles']>().toEqualTypeOf<
+      (indexId: IndexId, request: TitlesRequest, signal?: AbortSignal) => Promise<TitlesPage>
+    >();
+    expectTypeOf<TitlesRequest>().toEqualTypeOf<{
+      readonly kind: SmartKind;
+      readonly where: SmartWhere;
+      readonly excludeCategoryIds: readonly string[];
+      readonly includeAdultItems: SearchRequest['includeAdultItems'];
+      readonly offset: number;
+      readonly limit: number;
+    }>();
+  });
+
+  it('answers with titles as a hit of the search is, without its rank', () => {
+    expectTypeOf<Omit<SearchHit, 'rank'>>().toExtend<TitlesPage['items'][number]>();
+    expectTypeOf<TitlesPage['items'][number]>().toExtend<Omit<SearchHit, 'rank'>>();
+    expectTypeOf<Omit<TitlesPage, 'builtAt'>>().toExtend<CategoryItemsPage>();
+    expectTypeOf<TitlesPage['builtAt']>().toEqualTypeOf<number>();
+  });
+
+  it('is a feature of its own: a companion that searches may not have it', () => {
+    expectTypeOf<ServerCapabilities['features']>().toEqualTypeOf<
+      Readonly<
+        Record<
+          'handoff' | 'searchIndex' | 'titles' | 'relay' | 'sync' | 'catalogueCache' | 'qaSink',
+          boolean
+        >
+      >
+    >();
+  });
+
+  it('has a genre that an item needn’t say: only a source of the server gives it', () => {
+    expectTypeOf<ItemSummary['genre']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Omit<ItemSummary, 'genre'>>().toExtend<ItemSummary>();
   });
 });
 

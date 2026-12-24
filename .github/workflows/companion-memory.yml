@@ -1,0 +1,51 @@
+# Gate G20 (QA-15; ADR-0011 §6, docs/04 §6.8): the companion's memory against its budget, with the
+# mock provider and the generated catalogue. On pull requests that touch what it measures, every
+# night (called by nightly.yml), and by hand.
+#
+# Never make it a required check: a pull request outside these paths doesn't run it, and GitHub
+# would wait for it for ever. A red run is for the reviewer to read; the log has the numbers.
+name: Companion memory
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      # The four of ADR-0011 §6.
+      - 'server/companion/**'
+      - 'packages/core/src/search/**'
+      - 'packages/core/src/domain/text/**'
+      - 'packages/core/src/sources/**'
+      # What it measures with.
+      - 'packages/test-fixtures/generate-catalogue/**'
+      - 'packages/test-fixtures/mock-provider/**'
+      - 'infra/ct/salon/etc/systemd/system/salon-companion@prod.service.d/**'
+      - '.github/workflows/companion-memory.yml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: companion-memory-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmark:
+    name: Companion memory (G20, not required)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: pnpm build (the companion's bundle takes the web build's version.json)
+        run: pnpm build
+
+      - name: pnpm companion:memory (idle, build peak, resident indexes, reload, searches)
+        run: pnpm companion:memory

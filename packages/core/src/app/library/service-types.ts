@@ -5,6 +5,7 @@ import type {
   CatalogueKind,
   Favourite,
   ItemKey,
+  LastChannel,
   LibraryKey,
   LibrarySnapshot,
   Progress,
@@ -42,9 +43,12 @@ export interface LibraryServiceDeps {
   /**
    * What is stored in the library this service holds, its own writes included (CORE-11c): its memory
    * follows it. For a service that records no position itself: an older one of its own would come
-   * back over a newer one. Absent for the app's own service, whose memory is ahead of the library.
+   * back over a newer one. The app's own service, whose memory is ahead of the library, is told of
+   * imports only (US-41).
    */
   readonly onStored?: LibraryStore['onStored'];
+  /** The channel watched last on the device, whatever its server (last-channel.ts). Absent: none. */
+  readonly lastChannel?: ReadableStore<LastChannel | null>;
 }
 
 /** The active host and whether its library has been read (Home waits for it before "empty"). */
@@ -91,6 +95,17 @@ export interface LibraryService {
   /** The O(1) badge index; a new value only when a badge changed (not at every position saved). */
   readonly badges: ReadableStore<BadgeIndex>;
   /**
+   * Every film and episode with a record, watched ones too, newest first, without those the
+   * visibility rule hides: what the two rows below are taken from, and what the cards across the
+   * accounts read by title (CORE-20).
+   */
+  readonly progress: ReadableStore<readonly Progress[]>;
+  /**
+   * Every record, those that the visibility rule hides too, in no order. For no row and no screen: it
+   * says that a title is adult, and what is taken off by title (CORE-20).
+   */
+  readonly records: ReadableStore<readonly (Progress | Favourite)[]>;
+  /**
    * Continue watching (US-40 AC4, US-16 AC2): films and episodes in progress, newest first, at most
    * {@link CONTINUE_WATCHING_LIMIT}, without those the visibility rule hides (US-16 AC5).
    */
@@ -106,6 +121,11 @@ export interface LibraryService {
    * without those the visibility rule hides: Home's rows and each section's Favourites category.
    */
   readonly favourites: Readonly<Record<CatalogueKind, ReadableStore<readonly Favourite[]>>>;
+  /**
+   * The channel watched last (CORE-11e; 05 §4.5, J1), when it is the active host's and the
+   * visibility rule shows it; null otherwise. The device keeps one, whatever the host.
+   */
+  readonly lastChannel: ReadableStore<LastChannel | null>;
   isFavourite(itemKey: ItemKey): boolean;
   /** The item's progress record on the active host, if any (US-34's `nextEpisode` reads it). */
   progressOf(itemKey: ItemKey): Progress | undefined;

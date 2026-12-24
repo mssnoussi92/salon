@@ -1,10 +1,36 @@
-/* Icon sizes (UX §2.10, §8.2): `control` in rows, buttons and tabs (TV 32, phone 24, desktop 20);
-   `feature` in the player and on Home tiles (TV 40, phone and desktop 24); `inline` follows the
-   text it sits in (chips, badges). The colour is the text's: the sprite draws with currentColor. */
+/* Icon sizes and paints (UX §2.10, §8.2). Sizes: `control` in rows, buttons and tabs (TV 32, phone 24,
+   desktop 20); `feature` in the player and on Home tiles (TV 40, phone and desktop 24); `inline`
+   follows the text it sits in (chips, badges).
+   The sprite's shapes inherit everything from the <svg>: the edges and the body take the text's colour,
+   and the part that holds the light takes --lit and --lit2 with the opacity --glow. At rest these are
+   the text's colour, and each drawing keeps the faint opacity it was given. Lit, they are the lamp's
+   two colours. In a focused control on TV the lamp's tokens are ink (focus-ring.css), so both turn. */
 .icon {
+  --lit: currentcolor;
+  --lit2: currentcolor;
+
   display: inline-block;
   flex-shrink: 0;
+  fill: currentcolor;
+  fill-rule: evenodd;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   vertical-align: middle;
+}
+
+.lit {
+  --lit: var(--color-accent);
+  --lit2: var(--color-accent-2);
+  --glow: 1;
+}
+
+/* The mark: the arch in the text's colour, its dot always the lamp's. */
+.mark {
+  --lit: var(--color-accent);
+
+  inline-size: 1.25em;
+  block-size: 1.25em;
 }
 
 .control {

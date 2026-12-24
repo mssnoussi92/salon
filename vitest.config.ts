@@ -3,11 +3,15 @@
 // projects on the files changed since origin/main; `pnpm verify` runs everything with coverage.
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { hangGuard } from './tools/hang-guard.ts';
 
 /** A V8 floor: lines and branches, in per cent (04 §6.7). CI fails below it. */
 const floor = (lines: number, branches: number) => ({ lines, branches });
 
 export default defineConfig({
+  // A file that says nothing for two minutes, or for longer than its tests may take, is named, and the
+  // run ends (CHORE-FLAKE-17).
+  plugins: [hangGuard()],
   test: {
     // The workspace starts empty; a project with no test files yet is not a failure.
     passWithNoTests: true,
@@ -91,8 +95,12 @@ export default defineConfig({
       },
       {
         // The companion (CMP-01): its routes and guards through Fastify's `inject()`, the start and
-        // the laptop's dev server on loopback sockets.
-        test: { name: 'server', environment: 'node', include: ['server/*/{src,dev}/**/*.test.ts'] },
+        // the laptop's dev server on loopback sockets; the memory benchmark's own rules (QA-15).
+        test: {
+          name: 'server',
+          environment: 'node',
+          include: ['server/*/{src,dev,bench}/**/*.test.ts'],
+        },
       },
     ],
     coverage: {

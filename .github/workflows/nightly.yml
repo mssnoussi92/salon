@@ -1,6 +1,7 @@
 # Nightly gates on main (FND-09; docs/04 §7.6, docs/07 §9.2). Every per-PR gate again, plus the
 # nightly-only ones that exist so far: G7 knip and G13 pnpm audit. Each step after the setup runs
-# even when an earlier one failed, so one morning shows every red gate.
+# even when an earlier one failed, so one morning shows every red gate. G20, the companion's
+# memory, is a workflow of its own that this one calls.
 # Jobs whose items don't exist yet are PLACEHOLDERS below (`if: false`, shown as skipped).
 # CI holds no secret and never uses the real provider (docs/07 §9.8).
 name: Nightly
@@ -34,7 +35,8 @@ jobs:
 
       - name: Install Playwright Chromium (browser-mode tests only)
         if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
 
       - name: pnpm verify (G1–G6, SEC-08 on the fixtures)
         run: pnpm verify
@@ -55,6 +57,11 @@ jobs:
       - name: pnpm build:check (layout, G10 es-check, G11 SEC-08, G9 budgets, .gz)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm build:check
+
+  companion-memory:
+    # Also on pull requests that touch what it measures (QA-15).
+    name: Companion memory
+    uses: ./.github/workflows/companion-memory.yml
 
   # ---------------------------------------------------------------------------------------------
   # PLACEHOLDERS: the owning item replaces `if: false` with the real job.
@@ -77,7 +84,8 @@ jobs:
       - name: GT-1, Chromium 79 headless with CDP keys (downloads ~124 MB each night)
         run: pnpm smoke:old-chromium
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
       - name: GT-4, key 461 through a Playwright CDP session
         run: pnpm smoke:key-461
 

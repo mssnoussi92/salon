@@ -17,6 +17,9 @@
 //   once (OD-13 item 3): the category is asked again, and the guard marks it again if it still
 //   doesn't fit. A download of that category that succeeds (a forced refresh) removes the marker,
 //   stored or not.
+// - A refused category comes from the account's index instead, when there is one (CMP-05:
+//   index-pages.ts): right after the provider's refusal, and while a marker blocks, without asking
+//   the provider. If the index doesn't have it, the refusal stands, and so does the marker as it was.
 // - 50 MB per sourceKey: each write walks that source's entries least recently used first and
 //   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
 //   recently used first, and the write retried once; then the entry stays in memory for the session
@@ -26,6 +29,7 @@
 // - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
 //   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
 //   read, from the raw names and with no request, so an update shows at once.
+// - The search among what is cached (CORE-16) reads through `cached`: no request, no mark of use.
 // The cache is best effort: a failed read is a miss, a failed write keeps the data in memory, and
 // only the provider's failures reach the caller. Nothing stored holds a credential: the provider
 // hands over domain objects only (03 §3.4.2), and nothing here adds a URL. Logs carry codes, ops,
@@ -68,7 +72,9 @@ import {
   type UsageRecord,
 } from './catalogue-cache.ts';
 import { contentHash } from './content-hash.ts';
+import type { ListRefused } from './index-pages.ts';
 import { createNowNextLoader } from './now-next.ts';
+import type { CachedSearch, SearchableCache } from './search-cached.ts';
 import { SharedFlights, type Flight } from './shared-flights.ts';
 
 const HOUR = 3_600_000;
@@ -112,12 +118,18 @@ export interface CatalogueRepositoryDeps {
    * Absent (a test, a server without a guard): no limit is known, and every fresh marker blocks.
    */
   readonly maxCategoryBytes?: number;
+  /** A category past the byte guard, from the account's index (CMP-05). Absent: there is none. */
+  readonly listRefused?: ListRefused;
   /** Default `CONTENT_LANGUAGE_RULES`. */
   readonly languageRules?: ContentLanguageRules;
+  /** The runtime's search: it stands back while a list or a detail is read from the cache. */
+  readonly search?: Pick<CachedSearch, 'after'>;
 }
 
 /** The repository plus what closing the session needs. */
 export interface SessionCatalogue extends CatalogueRepository {
+  /** What the search reads. Its calls reject once the session is closed. */
+  readonly cached: SearchableCache;
   /** Aborts every request (revalidations too) and drops the listeners; later calls reject UNKNOWN. */
   dispose(): void;
 }
@@ -141,12 +153,10 @@ interface Lookup<T> {
   readonly oversize?: { readonly approxBytes?: number };
 }
 
-/** Which entry: its data's store and its key. */
-interface EntryAddress {
-  readonly store: PayloadStore;
-  readonly kind: CatalogueKind;
-  /** `''` for a kind's category list. */
-  readonly id: string;
+/** Which entry: its data's store and its key. `id` is `''` for a kind's category list. */
+type EntryName = Pick<UsageRecord, 'store' | 'kind' | 'id'>;
+
+interface EntryAddress extends EntryName {
   readonly op: OperationId;
 }
 
@@ -157,6 +167,8 @@ interface EntrySpec<T> extends EntryAddress {
   /** A shallow check of what storage handed back. */
   readonly isData: (value: unknown) => value is T;
   readonly fetch: (o: SourceCallOpts) => Promise<T>;
+  /** What the byte guard refused, from elsewhere; undefined: the refusal stands. */
+  readonly fetchRefused?: (o: SourceCallOpts) => Promise<T | undefined>;
   /**
    * What rules the data was made with: categories' tags, films' and series' titles. `apply` makes
    * it again from data stored by the rules `storedBy`, or before they had a version.
@@ -261,7 +273,7 @@ function seriesTitled(detail: SeriesDetail, storedBy: number | undefined): Serie
 }
 
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
-  const { accountId, source, db, clock, log } = deps;
+  const { accountId, source, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
   const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
@@ -274,14 +286,14 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   const nowNext = createNowNextLoader({ source, clock, log });
   const listeners = new Set<{ readonly listener: (event: Revalidated) => void }>();
   /** Entries storage refused, newest last. */
-  const memory = new Map<string, Stored<unknown>>();
+  const memory = new Map<string, Stored<unknown> & EntryName>();
   let memoryBytes = 0;
   /** Oversize markers seen in this session, so a marker that failed to store still counts. */
   const markers = new Map<string, OversizeRecord>();
   let generation = 0;
   let disposed = false;
 
-  const entryKey = (spec: EntryAddress): string => `${spec.store}|${spec.kind}|${spec.id}`;
+  const entryKey = (spec: EntryName): string => `${spec.store}|${spec.kind}|${spec.id}`;
   const payloadKey = (spec: EntryAddress): string[] => [accountId, spec.kind, spec.id];
   const usageKey = (spec: EntryAddress): string[] =>
     usageKeyOf({ accountId, store: spec.store, kind: spec.kind, id: spec.id });
@@ -302,7 +314,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   function remember<T>(spec: EntrySpec<T>, fetched: Fetched<T>): void {
     forget(spec);
     if (fetched.bytes > MEMORY_FALLBACK_BYTES) return;
-    memory.set(entryKey(spec), { ...fetched, lastUsedAt: clock.now() });
+    const { store, kind, id } = spec;
+    memory.set(entryKey(spec), { ...fetched, store, kind, id, lastUsedAt: clock.now() });
     memoryBytes += fetched.bytes;
     for (const [key, entry] of memory) {
       if (memoryBytes <= MEMORY_FALLBACK_BYTES) break;
@@ -355,6 +368,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     };
   }
 
+  function logFailedRead(caught: unknown, { op, store }: EntryAddress): void {
+    log.warn('catalogue cache read failed', { code: toAppError(caught, op).code, op, store });
+  }
+
   /** The cached entry and the oversize marker. A failed read is logged and counts as a miss. */
   async function lookup<T>(spec: EntrySpec<T>): Promise<Lookup<T>> {
     const remembered = memory.get(entryKey(spec));
@@ -376,11 +393,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         // This session's own marker first: it is the newest, and stays if its write failed.
         if (marker === undefined && isOversize(read.marker)) marker = read.marker;
       } catch (caught) {
-        log.warn('catalogue cache read failed', {
-          code: toAppError(caught, spec.op).code,
-          op: spec.op,
-          store: spec.store,
-        });
+        logFailedRead(caught, spec);
       }
     }
     if (
@@ -600,12 +613,22 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     }
   }
 
-  async function fetchEntry<T>(spec: EntrySpec<T>, o: SourceCallOpts): Promise<Fetched<T>> {
+  /** `marked`: what the oversize marker says. The provider isn't asked then. */
+  async function fetchEntry<T>(
+    spec: EntrySpec<T>,
+    o: SourceCallOpts,
+    marked: AppFailure | undefined,
+  ): Promise<Fetched<T>> {
     let data: T;
     try {
+      if (marked !== undefined) throw marked;
       data = await spec.fetch(o);
     } catch (caught) {
-      throw asFailure(caught, spec.op);
+      const failure = asFailure(caught, spec.op);
+      const isTooLarge = failure.error.code === 'CATEGORY_TOO_LARGE';
+      const refused = isTooLarge ? await spec.fetchRefused?.(o) : undefined;
+      if (refused === undefined) throw failure;
+      data = refused;
     }
     return {
       ...measure(data),
@@ -620,9 +643,11 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     signal: AbortSignal,
     priority: RequestPriority | undefined,
     previousHash: string | undefined,
+    marked?: AppFailure,
   ): Flight<Fetched<T>> {
     const startedIn = generation;
-    const data = fetchEntry(spec, { signal, ...(priority === undefined ? {} : { priority }) });
+    const call = { signal, ...(priority === undefined ? {} : { priority }) };
+    const data = fetchEntry(spec, call, marked);
     const done = data.then(
       (fetched) => {
         // The category fits now. This session's marker goes at once, whatever the write does:
@@ -636,7 +661,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       },
       async (caught: unknown) => {
         const { code, approxBytes } = toAppError(caught, spec.op);
-        if (code !== 'CATEGORY_TOO_LARGE' || signal.aborted || startedIn !== generation) return;
+        // The provider refused, even if the caller left while the index was asked. A marker that was
+        // there stays as it is: its 6 h count from the last time the provider was asked.
+        if (code !== 'CATEGORY_TOO_LARGE' || marked !== undefined) return;
+        if (disposed || startedIn !== generation) return;
         await markOversize(spec, approxBytes);
       },
     );
@@ -647,11 +675,12 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     spec: EntrySpec<T>,
     o: LoadOpts,
     previousHash: string | undefined,
+    marked?: AppFailure,
   ): Promise<Cached<T>> {
     const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
     const fetched = await spec.flights.join(
       entryKey(spec),
-      (signal) => startFlight(spec, signal, o.priority, previousHash),
+      (signal) => startFlight(spec, signal, o.priority, previousHash, marked),
       caller,
     );
     return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
@@ -683,7 +712,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     if (disposed) throw fail('UNKNOWN', spec.op);
     throwIfAborted(o.signal, spec.op);
     if (o.forceRefresh !== true) {
-      const { entry, oversize } = await lookup(spec);
+      const reading = lookup(spec);
+      deps.search?.after(reading);
+      const { entry, oversize } = await reading;
       throwIfAborted(o.signal, spec.op);
       if (entry !== undefined) {
         const now = clock.now();
@@ -695,7 +726,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         touch(spec, entry, now);
         return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
       }
-      if (oversize !== undefined) throw fail('CATEGORY_TOO_LARGE', spec.op, oversize);
+      if (oversize !== undefined) {
+        return fromNetwork(spec, o, undefined, fail('CATEGORY_TOO_LARGE', spec.op, oversize));
+      }
     }
     return fromNetwork(spec, o, undefined);
   }
@@ -731,56 +764,100 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       langTags: classifyCategory(category.name, category.kind, rules).tags,
     }));
 
-  return {
-    categories(kind, o = {}) {
-      return load<Category[]>(
-        {
-          store: 'categories',
-          kind,
-          id: '',
-          op: 'load-categories',
-          ttlMs: CATALOGUE_TTL_MS.categories,
-          ref: { store: 'categories', kind },
-          flights: flights.categories,
-          isData: isList,
-          fetch: async (call) => tag(await source.listCategories(kind, call)),
-          rules: { version: rules.dataVersion, apply: tag },
-        },
-        o,
+  const categoriesSpec = (kind: CatalogueKind): EntrySpec<Category[]> => ({
+    store: 'categories',
+    kind,
+    id: '',
+    op: 'load-categories',
+    ttlMs: CATALOGUE_TTL_MS.categories,
+    ref: { store: 'categories', kind },
+    flights: flights.categories,
+    isData: isList,
+    fetch: async (call) => tag(await source.listCategories(kind, call)),
+    rules: { version: rules.dataVersion, apply: tag },
+  });
+
+  const itemsSpec = (kind: CatalogueKind, categoryId: string): EntrySpec<ItemSummary[]> => ({
+    store: 'items',
+    kind,
+    id: categoryId,
+    op: 'load-category',
+    ttlMs: CATALOGUE_TTL_MS.items,
+    ref: { store: 'items', kind, categoryId },
+    flights: flights.items,
+    isData: isList,
+    async fetch(call) {
+      const items: ItemSummary[] = [];
+      for await (const page of source.listItems(kind, categoryId, call)) {
+        for (const item of page) items.push(item);
+      }
+      return items;
+    },
+    ...(listRefused === undefined
+      ? {}
+      : { fetchRefused: (call: SourceCallOpts) => listRefused(kind, categoryId, call) }),
+    // A channel's title is its name.
+    ...(kind === 'live'
+      ? {}
+      : {
+          rules: {
+            version: TITLE_RULES.dataVersion,
+            apply: (items, storedBy) => items.map((item) => titled(item, storedBy)),
+          },
+        }),
+  });
+
+  function throwIfClosed(op: OperationId): void {
+    if (disposed) throw fail('UNKNOWN', op);
+  }
+
+  const cached: SearchableCache = {
+    async lists() {
+      throwIfClosed('search');
+      // Every key that starts with these two: an array sorts after any text.
+      const range = { lower: [accountId, 'items'], upper: [accountId, 'items', []] };
+      const stored = (await db.query<unknown>(USAGE, { range })).filter(isUsage);
+      const kept = [...memory.values()].filter(({ store }) => store === 'items');
+      return [...kept, ...stored.filter((record) => !memory.has(entryKey(record)))].map(
+        ({ kind, id, hash, lastUsedAt }) => ({ kind, id, hash, lastUsedAt }),
       );
+    },
+
+    async items(kind, categoryId) {
+      const spec = itemsSpec(kind, categoryId);
+      let stored: unknown = memory.get(entryKey(spec));
+      try {
+        stored = stored ?? (await db.get<unknown>(spec.store, payloadKey(spec)));
+      } catch (caught) {
+        logFailedRead(caught, spec);
+      }
+      throwIfClosed('search');
+      const items = isObject(stored) ? field(stored, 'data') : undefined;
+      if (!isObject(stored) || !spec.isData(items)) return undefined;
+      const storedBy = field(stored, 'rulesVersion') as number | undefined;
+      const titles = spec.rules;
+      return titles === undefined || titles.version === storedBy
+        ? { items }
+        : { items, titled: (some) => titles.apply(some, storedBy) };
+    },
+
+    async categories(kind) {
+      const { entry } = await lookup(categoriesSpec(kind));
+      throwIfClosed('search');
+      return entry?.data ?? [];
+    },
+  };
+
+  return {
+    cached,
+
+    categories(kind, o = {}) {
+      return load(categoriesSpec(kind), o);
     },
 
     async items(kind, categoryId, o = {}) {
       checkId(categoryId, 'load-category');
-      return load<ItemSummary[]>(
-        {
-          store: 'items',
-          kind,
-          id: categoryId,
-          op: 'load-category',
-          ttlMs: CATALOGUE_TTL_MS.items,
-          ref: { store: 'items', kind, categoryId },
-          flights: flights.items,
-          isData: isList,
-          async fetch(call) {
-            const items: ItemSummary[] = [];
-            for await (const page of source.listItems(kind, categoryId, call)) {
-              for (const item of page) items.push(item);
-            }
-            return items;
-          },
-          // A channel's title is its name.
-          ...(kind === 'live'
-            ? {}
-            : {
-                rules: {
-                  version: TITLE_RULES.dataVersion,
-                  apply: (items, storedBy) => items.map((item) => titled(item, storedBy)),
-                },
-              }),
-        },
-        o,
-      );
+      return load(itemsSpec(kind, categoryId), o);
     },
 
     async movieDetail(id, o = {}) {

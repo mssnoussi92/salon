@@ -2,25 +2,27 @@
 // ContinueCard, ChannelTile, SectionTile, and the skeletons a VirtualGrid or a rail shows while its
 // first page loads. A card is one control named from its visible content in reading order
 // (05 §7.3): its words come first in the document and the art is drawn above them. Focused: the
-// ring, scale 1.08 and above the neighbours (TV); pressed: the pressed scale. Error: the initials
-// tile stays where the image failed.
+// frame around the picture, scale 1.08 and the lamp's halo behind it (TV); pressed: the pressed scale.
+// No picture, or it failed: the ornament with the title on it, or the channel's initials.
 import type { LanguageChip as ChipCode } from '@salon/core/domain';
 import { ProviderText } from '../i18n/provider-text.tsx';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import { Artwork } from './artwork.tsx';
+import { FlatSlot, Slot } from './artwork.tsx';
 import {
   LanguageChipNames,
   LanguageChips,
   PlayabilityBadge,
-  ProgressBar,
   WatchedBadge,
   CARD_CHIPS,
 } from './badges.tsx';
 import styles from './cards.module.css';
 import { cx, useControl, type ControlBinding, type FocusableProps } from './control.ts';
+import { usePicture } from './picture.tsx';
+import { Plate } from './plate.tsx';
 import { Skeleton } from './spinner.tsx';
+import { Thread } from './thread.tsx';
 
 const TILE = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.scale, INTERACTION_CLASSES.tile];
 
@@ -29,7 +31,6 @@ const TILE = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.scale, INTERACTION_CLA
  * (pixel ratio 2 off TV, 05 §3.4); the box, not the image, sets the size on screen.
  */
 const POSTER = { width: 185, height: 278 } as const;
-const LOGO = { width: 120, height: 86 } as const;
 
 /** The account a card opens or plays from, on a screen of several (US-69; 05 §4.5). */
 export interface CardAccountProps {
@@ -48,7 +49,7 @@ export interface PosterCardProps extends CardAccountProps {
   readonly year?: string;
   /** Under the title: "32 min left", "S01 E04" (Home rails). */
   readonly subLabel?: string;
-  /** The poster URL; omitted or failed: the initials tile. */
+  /** The poster URL; omitted or failed: the ornament, with the title and the year on its plate. */
   readonly art?: string;
   /** Language chips at the top-start corner, two at most (05 §4.18). */
   readonly chips?: readonly ChipCode[];
@@ -57,12 +58,16 @@ export interface PosterCardProps extends CardAccountProps {
   /** The Watched tick at the top end, named "Watched" (05 §2.3, §4.18). */
   readonly watched?: boolean;
   /**
-   * Watch progress from 0 to 1, at the bottom of the art. The bar is a shape only: the sub-label
+   * Watch progress from 0 to 1, the thread at the picture's foot. It is a shape only: the sub-label
    * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
    */
   readonly progress?: number;
+  /** The ornament's arrangement after its own (`Ornament`): the card before it draws the same. */
+  readonly next?: boolean;
   /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
   readonly menuRoom?: boolean;
+  /** A held key races past (virtual DESIGN.md §17): the flat slot and the title's line, no more. */
+  readonly passing?: boolean;
   readonly onSelect?: () => void;
 }
 
@@ -81,16 +86,20 @@ const From = ({ from }: { readonly from: string | undefined }) =>
 /** A poster in a grid or a rail (05 §8.1 PosterCard). */
 export function PosterCard(props: PosterCardProps) {
   const { t } = useTranslator();
-  const { title, chips = [], badge, watched = false, progress } = props;
+  const { title, chips = [], badge, watched = false, progress, passing = false } = props;
+  const picture = usePicture(props.art, 'poster');
   return (
     <button
       {...props.control}
       type="button"
-      class={cx(styles.card, ...TILE)}
+      class={cx(styles.card, styles.posterCard, ...TILE)}
       onClick={() => props.onSelect?.()}
     >
       <span class={styles.words}>
-        <span class={styles.titleLine}>
+        {/* Without a picture the title stands on the ornament's plate: here for screen readers only. */}
+        <span
+          class={picture.missing && !passing ? UTILITY_CLASSES.visuallyHidden : styles.titleLine}
+        >
           <ProviderText text={title} as="span" class={styles.title} />
           {props.year !== undefined && <span class={styles.year}>{props.year}</span>}
         </span>
@@ -103,17 +112,36 @@ export function PosterCard(props: PosterCardProps) {
         )}
       </span>
       <span class={styles.artBox}>
-        <Artwork name={title} shape="poster" {...POSTER} src={props.art} />
-        <span class={styles.overlay}>
-          <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
-            <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
-            <span class={styles.overlayEnd}>
-              {badge !== undefined && <PlayabilityBadge text={badge} />}
-              {watched && <WatchedBadge />}
+        {passing ? (
+          <FlatSlot shape="poster" />
+        ) : (
+          <>
+            <Slot
+              name={title}
+              shape="poster"
+              {...POSTER}
+              picture={picture}
+              titled
+              year={props.year}
+              next={props.next}
+            >
+              {progress !== undefined && (
+                <span class={styles.thread}>
+                  <Thread at={progress} size="card" />
+                </span>
+              )}
+            </Slot>
+            <span class={styles.overlay}>
+              <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
+                <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
+                <span class={styles.overlayEnd}>
+                  {badge !== undefined && <PlayabilityBadge text={badge} />}
+                  {watched && <WatchedBadge />}
+                </span>
+              </span>
             </span>
-          </span>
-          {progress !== undefined && <ProgressBar value={progress} />}
-        </span>
+          </>
+        )}
         <From from={props.from} />
       </span>
     </button>
@@ -126,7 +154,7 @@ export interface ContinueCardProps extends Omit<PosterCardProps, 'progress' | 's
   readonly subLabel: string;
 }
 
-/** A Continue watching card: the poster, its progress and a sub-label (05 §8.1 ContinueCard). */
+/** A Continue watching card: the poster, its thread and a sub-label (05 §8.1 ContinueCard). */
 export function ContinueCard(props: ContinueCardProps) {
   return <PosterCard {...props} />;
 }
@@ -145,18 +173,18 @@ export interface ChannelTileProps extends CardAccountProps {
   readonly control: ControlBinding;
   /** The channel's name (provider text). */
   readonly name: string;
-  /** The logo URL; omitted or failed: the initials tile. */
+  /** The logo URL; omitted or failed: the channel's initials on the plate. */
   readonly logo?: string;
   readonly onSelect?: () => void;
 }
 
-/** A channel on Home and in search: its logo box centred and its name below (05 §3.3). No chips. */
+/** A channel on Home and in search: its plate and its name below (05 §2.16, §3.3). No chips. */
 export function ChannelTile(props: ChannelTileProps) {
   return (
     <button
       {...props.control}
       type="button"
-      class={cx(styles.card, ...TILE)}
+      class={cx(styles.card, styles.plateCard, ...TILE)}
       onClick={() => props.onSelect?.()}
     >
       <span class={styles.words}>
@@ -168,7 +196,7 @@ export function ChannelTile(props: ChannelTileProps) {
         <AccountLine account={props.account} />
       </span>
       <span class={styles.artBox}>
-        <Artwork name={props.name} shape="logo" inset {...LOGO} src={props.logo} />
+        <Plate name={props.name} logo={props.logo} />
         <From from={props.from} />
       </span>
     </button>
@@ -192,7 +220,7 @@ export interface SectionTileProps extends FocusableProps {
   readonly onSelect: () => void;
 }
 
-/** A Home browse tile: a 40 TV px icon and a label; focused, the white fill (05 §3.3, §8.1). */
+/** A Home browse tile: a 40 TV px icon and a label; focused, the linen fill (05 §3.3, §8.1). */
 export function SectionTile(props: SectionTileProps) {
   const ref = useControl(props.id, props.focus);
   return (

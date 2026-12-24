@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PO for the test set and §11 |
 | Design PR first? | no: a pure function over the frozen `LangTag` |
 | Brief written by, date | BE-2, 2026-12-22; part 2 by BE-1, part 3 by FE-3, the same day |
-| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: merged (PR #70). Part 3: merged (PR #78) |
+| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: merged (PR #70). Part 3: merged (PR #78); its follow-up, details that say less (§10.8): merged (PR #87) |
 
 ## 1. Goal
 Films and series show the title a person would say: "Le Phare de Brumeval", not "FR - Le Phare de Brumeval (2019) 4K". Part 1 built and measured the rule. Part 2 uses it in the data worker: every film and series reaches the screens with its clean title and its year, and with its raw name beside them. **Part 3 shows what the title lost:** the languages as chips, the other tags and the raw name on the pages; it also cleans what the library saved before.
@@ -87,10 +87,11 @@ Pure functions: no ID, URL, credential, host or log. The raw name is the provide
 1. **Chips = the categories' tags joined with the marks of the item's own name,** for the cards on screen only (`takenOff`, once per item). `Title [مترجم]` says `Sub` on its poster, in the TV line, on its page, in Favourites and on Home; in "FR | …" a card still leaves `FR` off.
 2. **☆ saves the union** (`categoryExtras`), **but no tag when no category of the film has one:** the visibility rule reads a record's tags as its categories', so `TR - Title` in a category the classifier isn't sure of, which is shown, would leave Home. The cards read the marks from the saved name.
 3. **The series page** shows the other tags at the end of its meta line and the raw name under the plot. On TV three whole episodes still fit under the header.
-4. **The year once** (OD-19): `completed` (`movie-detail/handoff.ts`, both pages). The list's fields win, but the title and the raw name come from the details together: `Umbrella Court 2021` becomes `Umbrella Court`, `2021` when only the details have the year. When the two give different years, or the details none, the list keeps its own three. The grid still says `Umbrella Court 2021`: the list has no year.
+4. **The year once** (OD-19): `completed` (`movie-detail/handoff.ts`, both pages). The list's fields win, but the title and the raw name come from the details (the name with the exception of 8): `Umbrella Court 2021` becomes `Umbrella Court`, `2021` when only the details have the year. When the two give different years, or the details none, the list keeps its own three. The grid still says `Umbrella Court 2021`: the list has no year.
 5. **The first day:** a film or a series saved with its raw title and no `name` is cleaned as it is drawn (`cleanSaved`; Home, Favourites of one account and of several), never in the library. Its page, ☆ and the player get the clean title **with** the raw name, so the next save writes both and no later read cleans it again.
 6. **Never clean a title twice:** `EN | IT | SEASON 2` and `Title (1931) (2014)` would lose more. The rules read `name`.
 7. `zapEntriesOf` (channels) moved from `home/rows.ts` to `live/lists.ts`, so the player and Live TV don't bring the rules in.
+8. **Details that say less than the list** (#78's review; both pages): the raw name stays the list's when it holds a mark or a tag that the details' name lacks. `Title [مترجم] MULTI` in the list and `Title` in the details: `Sub`, `MULTI` and the raw name stay, ☆ saves that name, and Favourites and Home say `Sub`. In every other case the name is the details', as before; no title and no year changes. The film page's other tags are those of the name it shows, then what the details' name adds, each once; they show before the details come, as on the series page.
 
 ## 11. Open points (owner; the default is built, each is a line of data or a few of code)
 1. **Closed by OD-19:** a year without brackets (§5).

@@ -1,12 +1,31 @@
 import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { SourceSecrets } from '../domain/index.ts';
-import type { HandoffAccount, HandoffEnvelope, ServerCapabilities } from '../ports/index.ts';
+import { ERROR_CODES, presetsFor, whereOf, type SourceSecrets } from '../domain/index.ts';
+import type {
+  CompanionClient,
+  HandoffAccount,
+  HandoffEnvelope,
+  IndexStatus,
+  SearchHit,
+  SearchRequest,
+  SearchResults,
+  ServerCapabilities,
+  TitlesPage,
+  TitlesRequest,
+} from '../ports/index.ts';
 import {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  CategoryPageQuerySchema,
+  IndexBuildRequestSchema,
+  IndexStatusSchema,
+  SEARCH_LIMITS,
+  SearchRequestSchema,
+  SearchResultsSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
+  TitlesPageSchema,
+  TitlesRequestSchema,
   parseWith,
 } from './index.ts';
 
@@ -19,6 +38,7 @@ const capabilities = {
   features: {
     handoff: true,
     searchIndex: true,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -45,8 +65,36 @@ describe('schemas match their port types', () => {
     type Envelope = Out<typeof HandoffEnvelopeSchema>;
     expectTypeOf<Omit<HandoffEnvelope, 'accounts'>>().toExtend<Omit<Envelope, 'accounts'>>();
     expectTypeOf<HandoffAccount>().toExtend<Envelope['accounts'][number]>();
+    // Stricter than what `ensure` takes: an Xtream account has both halves of its login.
+    type Ensured = Parameters<CompanionClient['index']['ensure']>[0];
+    expectTypeOf<Out<typeof IndexBuildRequestSchema>>().toExtend<Ensured>();
+    expectTypeOf<Out<typeof IndexStatusSchema>>().toExtend<IndexStatus>();
+    expectTypeOf<IndexStatus>().toExtend<Out<typeof IndexStatusSchema>>();
     expectTypeOf<Out<typeof SourceSecretsSchema>>().toExtend<SourceSecrets>();
     expectTypeOf<SourceSecrets>().toExtend<Out<typeof SourceSecretsSchema>>();
+    expectTypeOf<Out<typeof SearchRequestSchema>>().toExtend<SearchRequest>();
+    expectTypeOf<Out<typeof SearchResultsSchema>>().toExtend<SearchResults>();
+    // Their lists are read-only in the port, like the envelope's: each field is compared.
+    type Request = Out<typeof SearchRequestSchema>;
+    expectTypeOf<keyof SearchRequest>().toEqualTypeOf<keyof Request>();
+    expectTypeOf<SearchRequest['kinds'][number]>().toEqualTypeOf<Request['kinds'][number]>();
+    type Results = Out<typeof SearchResultsSchema>;
+    expectTypeOf<keyof SearchResults['groups']>().toEqualTypeOf<keyof Results['groups']>();
+    type Hit = NonNullable<Results['groups']['movie']>[number];
+    // The genre is the server's own: no answer brings it to a device.
+    expectTypeOf<Exclude<keyof SearchHit, 'genre'>>().toEqualTypeOf<keyof Hit>();
+    // An episode is an item too, and never in a catalogue: its kind is refused.
+    type Others = 'categoryIds' | 'langTags' | 'kind';
+    expectTypeOf<Omit<SearchHit, Others>>().toExtend<Omit<Hit, Others>>();
+    // The smart categories' (US-64).
+    expectTypeOf<Out<typeof TitlesRequestSchema>>().toExtend<TitlesRequest>();
+    expectTypeOf<Out<typeof TitlesPageSchema>>().toExtend<TitlesPage>();
+    type Titles = Out<typeof TitlesRequestSchema>;
+    expectTypeOf<keyof TitlesRequest>().toEqualTypeOf<keyof Titles>();
+    expectTypeOf<keyof TitlesRequest['where']>().toEqualTypeOf<keyof Titles['where']>();
+    type Page = Out<typeof TitlesPageSchema>;
+    expectTypeOf<keyof TitlesPage>().toEqualTypeOf<keyof Page>();
+    expectTypeOf<Omit<Hit, 'rank'>>().toEqualTypeOf<Page['items'][number]>();
   });
 });
 
@@ -58,6 +106,25 @@ describe('ServerCapabilitiesSchema (CORE-12)', () => {
       features: { ...capabilities.features, laterFeature: true },
     });
     expect(result).toEqual({ ok: true, value: capabilities });
+  });
+
+  it('reads a body without `titles` as a companion that hasn’t the route (US-64)', () => {
+    const { titles, ...older } = capabilities.features;
+    expect(titles).toBe(false);
+    expect(parseWith(ServerCapabilitiesSchema, { ...capabilities, features: older })).toEqual({
+      ok: true,
+      value: capabilities,
+    });
+    const features = { ...capabilities.features, titles: true };
+    expect(parseWith(ServerCapabilitiesSchema, { ...capabilities, features })).toEqual({
+      ok: true,
+      value: { ...capabilities, features },
+    });
+    const wrong = { ...capabilities, features: { ...features, titles: 'yes' } };
+    expect(parseWith(ServerCapabilitiesSchema, wrong)).toEqual({
+      ok: false,
+      error: ['features.titles'],
+    });
   });
 
   it('accepts a body without app origins', () => {
@@ -146,5 +213,404 @@ describe('HandoffEnvelopeSchema (ADR-0012 §3)', () => {
     expect(parseWith(HandoffEnvelopeSchema, envelopeOf({ ...account, config: null })).ok).toBe(
       true,
     );
+  });
+});
+
+describe('IndexBuildRequestSchema (CMP-03a)', () => {
+  const body = {
+    type: 'xtream',
+    config: { baseUrl: 'http://provider.example:8080' },
+    secrets: { username: 'USER', password: 'PASS' },
+  };
+  const text = (length: number) => 'x'.repeat(length);
+
+  it('takes what ensure sends, and drops every other key, inside too', () => {
+    const result = parseWith(IndexBuildRequestSchema, {
+      ...body,
+      nickname: text(5_000),
+      config: { ...body.config, extra: text(5_000) },
+      secrets: { ...body.secrets, token: text(5_000) },
+    });
+    expect(result).toEqual({ ok: true, value: body });
+  });
+
+  it('bounds the length of each string', () => {
+    const longest = {
+      type: 'xtream',
+      config: { baseUrl: text(300) },
+      secrets: { username: text(256), password: text(256) },
+    };
+    expect(parseWith(IndexBuildRequestSchema, longest).ok).toBe(true);
+    const longer = {
+      type: text(5_000),
+      config: { baseUrl: text(301) },
+      secrets: { username: text(257), password: text(257) },
+    };
+    expect(parseWith(IndexBuildRequestSchema, longer)).toEqual({
+      ok: false,
+      error: ['type', 'config.baseUrl', 'secrets.username', 'secrets.password'],
+    });
+  });
+
+  it.each([
+    ['another source type', { ...body, type: 'stalker' }, ['type']],
+    ['no config', { ...body, config: null }, ['config']],
+    ['half a login', { ...body, secrets: { username: 'USER' } }, ['secrets.password']],
+    [
+      'a login that is no text',
+      { ...body, secrets: { ...body.secrets, username: 1 } },
+      ['secrets.username'],
+    ],
+  ])('refuses %s, naming the field', (_what, given, error) => {
+    expect(parseWith(IndexBuildRequestSchema, given)).toEqual({ ok: false, error });
+  });
+});
+
+describe('IndexStatusSchema (ADR-0011 §1; CORE-01e)', () => {
+  const indexId = '0123456789abcdef0123456789abcdef';
+  const counts = { live: 6_000, movie: 71_234, series: 8_573 };
+  const refreshing = { indexId, state: 'building', builtAt: 1_798_000_000_000, counts };
+  const building = { ...refreshing, step: 'movie' };
+
+  it('reads each state, with the last good build beside it or without', () => {
+    for (const status of [
+      building,
+      { indexId, state: 'building', step: 'categories' },
+      { indexId, state: 'ready', builtAt: 1_798_000_000_000, counts },
+      { indexId, state: 'failed', error: 'AUTH_REFUSED', builtAt: 1_798_000_000_000, counts },
+      { indexId, state: 'failed' },
+    ]) {
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+  });
+
+  it('knows every step and every error code', () => {
+    for (const step of ['categories', 'live', 'movie', 'series', 'saving']) {
+      const status = { indexId, state: 'building', step };
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+    for (const error of ERROR_CODES) {
+      const status = { indexId, state: 'failed', error };
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+  });
+
+  const unknown = ['sorting', 'toString', '', 3, null, {}];
+  it.each(unknown)('drops a step it does not know (%j), and keeps the rest', (value) => {
+    expect(parseWith(IndexStatusSchema, { ...refreshing, step: value })).toStrictEqual({
+      ok: true,
+      value: refreshing,
+    });
+  });
+
+  it.each(unknown)(
+    'I15 a status whose `error` this app doesn’t know reads as UNKNOWN, not as stopped (%j)',
+    (value) => {
+      const failed = { indexId, state: 'failed', builtAt: 1_798_000_000_000, counts };
+      expect(parseWith(IndexStatusSchema, { ...failed, error: value })).toStrictEqual({
+        ok: true,
+        value: { ...failed, error: 'UNKNOWN' },
+      });
+      // Without one, a device stopped the build (CORE-01e).
+      expect(parseWith(IndexStatusSchema, failed)).toStrictEqual({ ok: true, value: failed });
+    },
+  );
+
+  it('drops unknown keys', () => {
+    expect(parseWith(IndexStatusSchema, { ...building, etaMs: 9_000 })).toStrictEqual({
+      ok: true,
+      value: building,
+    });
+  });
+
+  it.each([
+    ['an ID that is not one', { ...building, indexId: '../builds' }, 'indexId'],
+    ['no ID', { state: 'ready' }, 'indexId'],
+    ['another state', { ...building, state: 'queued' }, 'state'],
+    ['a date that is no number', { ...building, builtAt: '2026-12-23' }, 'builtAt'],
+    ['a count missing', { ...building, counts: { live: 1, movie: 2 } }, 'counts.series'],
+  ])('refuses %s, naming the field', (_, body, field) => {
+    expect(parseWith(IndexStatusSchema, body)).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('CategoryPageQuerySchema (CMP-05; ADR-0011 §7)', () => {
+  it('reads both numbers from a URL’s text', () => {
+    for (const [offset, limit] of [
+      ['0', '500'],
+      ['35000', '1'],
+    ] as const) {
+      expect(parseWith(CategoryPageQuerySchema, { offset, limit, more: 'x' })).toEqual({
+        ok: true,
+        value: { offset: Number(offset), limit: Number(limit) },
+      });
+    }
+  });
+
+  it('refuses anything but a whole number from 0, and from 1 to 500, naming the field', () => {
+    for (const offset of [undefined, '', '-1', '1.5', '1e3', ' 1', '1'.repeat(10), ['1', '2']]) {
+      const refused = parseWith(CategoryPageQuerySchema, { offset, limit: '500' });
+      expect(refused, String(offset)).toEqual({ ok: false, error: ['offset'] });
+    }
+    for (const limit of [undefined, '0', '501', 'all']) {
+      const refused = parseWith(CategoryPageQuerySchema, { offset: '0', limit });
+      expect(refused, limit).toEqual({ ok: false, error: ['limit'] });
+    }
+  });
+});
+
+describe('SearchRequestSchema (CMP-03b; ADR-0011 §2)', () => {
+  const request = {
+    q: 'le phare',
+    kinds: ['live', 'movie', 'series'],
+    excludeCategoryIds: { live: ['1', '2'], movie: [] },
+    includeAdultItems: false,
+    limitPerKind: 50,
+  };
+  const queryOf = (q: string) => {
+    const result = parseWith(SearchRequestSchema, { ...request, q });
+    return result.ok ? result.value.q : result.error;
+  };
+
+  it('takes what search sends, as it is, and drops every other key', () => {
+    for (const given of [
+      request,
+      { ...request, q: '', kinds: [], excludeCategoryIds: {}, includeAdultItems: true },
+    ]) {
+      expect(parseWith(SearchRequestSchema, { ...given, nickname: 'Salon' })).toStrictEqual({
+        ok: true,
+        value: given,
+      });
+    }
+    const more = { ...request.excludeCategoryIds, radio: ['3'] };
+    expect(parseWith(SearchRequestSchema, { ...request, excludeCategoryIds: more })).toStrictEqual({
+      ok: true,
+      value: request,
+    });
+  });
+
+  it('refuses a query of more than 100 characters', () => {
+    expect(SEARCH_LIMITS).toEqual({ letters: 100, words: 16, perKind: 50 });
+    const longest = 'x'.repeat(100);
+    expect(queryOf(longest)).toBe(longest);
+    expect(queryOf(`${longest}x`)).toEqual(['q']);
+  });
+
+  it('leaves out what follows the 16th word, counted as the search does', () => {
+    const letters = 'abcdefghijklmnop'.split('');
+    const sixteen = letters.join('  ');
+    expect(queryOf(sixteen)).toBe(sixteen);
+    expect(queryOf(`${sixteen} q`)).toBe(letters.join(' '));
+    // Fifty words without a space.
+    expect(queryOf('a.'.repeat(50))).toBe('a '.repeat(16).trim());
+  });
+
+  it('has no limit of its own for the number of categories', () => {
+    const live = Array.from({ length: 6_000 }, (_, at) => `${1_000_000 + at}`);
+    const given = { ...request, excludeCategoryIds: { live } };
+    expect(parseWith(SearchRequestSchema, given)).toEqual({ ok: true, value: given });
+  });
+
+  it.each([
+    ['no query', { q: undefined }, 'q'],
+    ['a query that is no text', { q: ['phare'] }, 'q'],
+    ['another kind', { kinds: ['live', 'radio'] }, 'kinds'],
+    ['more kinds than there are', { kinds: ['live', 'live', 'live', 'live'] }, 'kinds'],
+    ['one kind outside a list', { kinds: 'live' }, 'kinds'],
+    ['no exclusions', { excludeCategoryIds: undefined }, 'excludeCategoryIds'],
+    ['a list that is none', { excludeCategoryIds: { movie: '1' } }, 'excludeCategoryIds.movie'],
+    [
+      'an ID that is longer than a source’s can be',
+      { excludeCategoryIds: { live: ['1'], series: ['x'.repeat(65)] } },
+      'excludeCategoryIds.series',
+    ],
+    ['no word on adult items', { includeAdultItems: undefined }, 'includeAdultItems'],
+    ['no limit', { limitPerKind: undefined }, 'limitPerKind'],
+    ['a limit of none', { limitPerKind: 0 }, 'limitPerKind'],
+    ['a limit above 50', { limitPerKind: 51 }, 'limitPerKind'],
+    ['half a title', { limitPerKind: 1.5 }, 'limitPerKind'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    const result = parseWith(SearchRequestSchema, { ...request, ...wrong });
+    expect(result).toEqual({ ok: false, error: [field] });
+  });
+
+  it('names a list once, however many of its entries are wrong', () => {
+    const movie = Array.from({ length: 30_000 }, () => 0);
+    const result = parseWith(SearchRequestSchema, { ...request, excludeCategoryIds: { movie } });
+    expect(result).toEqual({ ok: false, error: ['excludeCategoryIds.movie'] });
+  });
+});
+
+describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
+  const film = {
+    kind: 'movie',
+    id: '7',
+    name: 'FR - Le Phare Gris (2024)',
+    title: 'Le Phare Gris',
+    year: 2024,
+    image: 'http://images.example/7.png',
+    rating: 7.5,
+    addedAt: 1_798_000_000_000,
+    categoryIds: ['1', '12'],
+    container: 'mkv',
+    adult: true,
+    langTags: ['fr'],
+    rank: 0,
+  };
+  const channel = {
+    kind: 'live',
+    id: '8',
+    name: 'Brivo Un',
+    title: 'Brivo Un',
+    categoryIds: [],
+    num: 3,
+    epgChannelId: 'brivo.example',
+    archiveDays: 7,
+    langTags: [],
+    rank: 3,
+  };
+
+  it('reads a full answer and one of the cached categories', () => {
+    for (const results of [
+      { scope: 'full', groups: { live: [channel], movie: [film], series: [] } },
+      { scope: 'cached-only', groups: {} },
+    ]) {
+      expect(parseWith(SearchResultsSchema, results)).toStrictEqual({ ok: true, value: results });
+    }
+  });
+
+  it('drops unknown keys, and a language tag this build does not know', () => {
+    const later = { ...film, langTags: ['xx', 'fr'], score: 3 };
+    const results = { scope: 'full', groups: { movie: [later], radio: [film] }, tookMs: 5 };
+    expect(parseWith(SearchResultsSchema, results)).toStrictEqual({
+      ok: true,
+      value: { scope: 'full', groups: { movie: [film] } },
+    });
+  });
+
+  it('refuses a title without its ID or its rank, naming the field', () => {
+    const broken = [
+      { ...film, id: 7 },
+      { ...film, rank: undefined },
+    ];
+    const results = { scope: 'full', groups: { movie: [film, ...broken] } };
+    const error = ['groups.movie.1.id', 'groups.movie.2.rank'];
+    expect(parseWith(SearchResultsSchema, results)).toEqual({ ok: false, error });
+  });
+});
+
+describe('TitlesRequestSchema (US-64; ADR-0011 §2)', () => {
+  const request = {
+    kind: 'movie',
+    where: { ratingMin: 7, yearFrom: 2023, yearTo: 2026, languages: ['fr'], genres: ['comedy'] },
+    excludeCategoryIds: ['1', '2'],
+    includeAdultItems: false,
+    offset: 0,
+    limit: 100,
+  };
+  const errorOf = (given: unknown) => {
+    const result = parseWith(TitlesRequestSchema, given);
+    return result.ok ? [] : result.error;
+  };
+
+  it('takes a filter as an index is asked it, and one without a condition', () => {
+    for (const given of [
+      request,
+      { ...request, kind: 'series', where: {}, excludeCategoryIds: [], offset: 13_200, limit: 1 },
+    ]) {
+      expect(parseWith(TitlesRequestSchema, given)).toStrictEqual({ ok: true, value: given });
+    }
+  });
+
+  it('takes each preset', () => {
+    const presets = (['fr', 'ar', 'en'] as const).flatMap((language) =>
+      presetsFor({ audio: [language], shown: ['fr', 'ar', 'en'] }),
+    );
+    expect(new Set(presets.map(({ id }) => id)).size).toBe(7);
+    for (const { id, filter } of presets) {
+      const given = { ...request, kind: filter.kind, where: whereOf(filter, 2026) };
+      expect(errorOf(given), id).toEqual([]);
+    }
+  });
+
+  it('has no limit of its own for the number of categories', () => {
+    const excludeCategoryIds = Array.from({ length: 6_000 }, (_, at) => `${1_000_000 + at}`);
+    expect(errorOf({ ...request, excludeCategoryIds })).toEqual([]);
+  });
+
+  it('refuses a condition it doesn’t know: the answer would be another filter’s', () => {
+    expect(errorOf({ ...request, where: { ratingMin: 7, quality: '4k' } })).toEqual([
+      'where.quality',
+    ]);
+    expect(errorOf({ ...request, sort: 'rating' })).toEqual(['sort']);
+  });
+
+  it.each([
+    ['channels', { kind: 'live' }, 'kind'],
+    ['no filter', { where: undefined }, 'where'],
+    ['half a point', { where: { ratingMin: 7.5 } }, 'where.ratingMin'],
+    ['a rating that no title is believed to have', { where: { ratingMin: 10 } }, 'where.ratingMin'],
+    ['years that move', { where: { yearFrom: { last: 3 } } }, 'where.yearFrom'],
+    ['a year that no title has', { where: { yearTo: 20_260 } }, 'where.yearTo'],
+    ['an empty list', { where: { languages: [] } }, 'where.languages'],
+    ['a language that is none', { where: { languages: ['fr', 'other'] } }, 'where.languages'],
+    ['a genre that nobody knows', { where: { genres: ['talk'] } }, 'where.genres'],
+    ['a genre outside a list', { where: { genres: 'comedy' } }, 'where.genres'],
+    ['categories by kind', { excludeCategoryIds: { movie: ['1'] } }, 'excludeCategoryIds'],
+    [
+      'an ID longer than a source’s',
+      { excludeCategoryIds: ['x'.repeat(65)] },
+      'excludeCategoryIds',
+    ],
+    ['no word on adult items', { includeAdultItems: undefined }, 'includeAdultItems'],
+    ['a place before the first', { offset: -1 }, 'offset'],
+    ['half a title', { offset: 0.5 }, 'offset'],
+    ['a page of none', { limit: 0 }, 'limit'],
+    ['a page above 100', { limit: 101 }, 'limit'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    expect(errorOf({ ...request, ...wrong })).toEqual([field]);
+  });
+
+  it('names a list once, however many of its entries are wrong', () => {
+    const genres = Array.from({ length: 10_000 }, () => 'talk');
+    expect(errorOf({ ...request, where: { genres } })).toEqual(['where.genres']);
+  });
+});
+
+describe('TitlesPageSchema (US-64)', () => {
+  const film = {
+    kind: 'movie',
+    id: '7',
+    name: 'FR - Le Phare Gris (2024)',
+    title: 'Le Phare Gris',
+    year: 2024,
+    rating: 7.5,
+    addedAt: 1_798_000_000_000,
+    categoryIds: ['1', '12'],
+    langTags: ['fr'],
+  };
+  const page = { items: [film], total: 356, builtAt: 1_798_000_000_000 };
+
+  it('reads a page, and one that has nothing', () => {
+    for (const given of [page, { ...page, items: [], total: 0 }]) {
+      expect(parseWith(TitlesPageSchema, given)).toStrictEqual({ ok: true, value: given });
+    }
+  });
+
+  it('drops unknown keys and tags, and a genre: no device keeps one', () => {
+    const later = { ...film, langTags: ['xx', 'fr'], genre: 'Comedy', rank: 0 };
+    expect(parseWith(TitlesPageSchema, { ...page, items: [later], tookMs: 5 })).toStrictEqual({
+      ok: true,
+      value: page,
+    });
+  });
+
+  it.each([
+    ['a title without its ID', { items: [film, { ...film, id: undefined }] }, 'items.1.id'],
+    ['no total', { total: undefined }, 'total'],
+    ['no time of the build', { builtAt: undefined }, 'builtAt'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    const result = parseWith(TitlesPageSchema, { ...page, ...wrong });
+    expect(result).toEqual({ ok: false, error: [field] });
   });
 });

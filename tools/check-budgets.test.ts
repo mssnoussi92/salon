@@ -1,9 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUDGETS, main, measureBudgets, type Manifest } from './check-budgets.ts';
+import {
+  BUDGETS,
+  LAZY_PARTS,
+  main,
+  measureBudgets,
+  type LazyPart,
+  type Manifest,
+} from './check-budgets.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -62,10 +69,13 @@ function writeBuild(sizes: Partial<Record<string, number>> = {}) {
   });
 }
 
+/** The sizes alone: the parts kept out by name have tests of their own. */
+const measured = (manifest = MANIFEST) => measureBudgets(dir, manifest, []);
+
 describe('measureBudgets', () => {
   it('counts the entry, its static imports and the data worker as the first download', () => {
     writeBuild();
-    const { measures, problems } = measureBudgets(dir, MANIFEST);
+    const { measures, problems } = measured();
     expect(problems).toEqual([]);
     expect(measures).toEqual([
       { label: 'first-download JS', bytes: 6000, budget: BUDGETS.firstDownloadJs },
@@ -87,7 +97,7 @@ describe('measureBudgets', () => {
       'assets/logo.svg': 50_001,
       'assets/forms.js': 60_001,
     });
-    const { problems } = measureBudgets(dir, MANIFEST);
+    const { problems } = measured();
     expect(problems).toEqual([
       expect.stringMatching(/^first-download JS: .* over the 150\.0 KB budget/),
       expect.stringMatching(/^entry CSS: 15\.3 KB is over the 15\.0 KB budget/),
@@ -102,7 +112,7 @@ describe('measureBudgets', () => {
     expect(BUDGETS.css).toBe(45_000);
     const problems = (sizes: Partial<Record<string, number>>) => {
       writeBuild(sizes);
-      return measureBudgets(dir, MANIFEST).problems;
+      return measured().problems;
     };
     // At the limits: entry 14,700 + 300; all 15,000 + 30,000.
     expect(problems({ 'assets/index.css': 14_700, 'assets/settings.css': 30_000 })).toEqual([]);
@@ -121,13 +131,40 @@ describe('measureBudgets', () => {
     ]);
   });
 
+  it('holds the two font files to their own budgets, the Latin one in the first load (UI-13a)', () => {
+    writeBuild();
+    const before = measured().measures.find((m) => m.label === 'first load');
+    write({
+      'assets/salon-latin-AbC1.woff2': bytes(27_000),
+      'assets/salon-arabic-x_-9.woff2': bytes(20_001),
+    });
+    const { measures, problems } = measured();
+    expect(measures).toContainEqual({ label: 'Latin font', bytes: 27_000, budget: 28_000 });
+    expect(measures).toContainEqual({
+      label: 'Arabic font, on demand',
+      bytes: 20_001,
+      budget: 20_000,
+    });
+    const load = measures.find((m) => m.label === 'first load');
+    expect(load?.bytes).toBe((before?.bytes ?? 0) + 27_000);
+    expect(problems).toEqual([expect.stringMatching(/^Arabic font, on demand: 20\.0 KB is over/)]);
+  });
+
+  it('refuses a font it has no budget for', () => {
+    writeBuild();
+    write({ 'assets/other.woff2': bytes(10) });
+    expect(measured().problems).toEqual([
+      expect.stringMatching(/^assets\/other\.woff2: a font without a budget/),
+    ]);
+  });
+
   it('counts a stylesheet two first-download chunks list once', () => {
     writeBuild();
     const shared: Manifest = {
       ...MANIFEST,
       '_vendor.js': { file: 'assets/vendor.js', css: ['assets/vendor.css', 'assets/index.css'] },
     };
-    expect(measureBudgets(dir, shared).measures).toContainEqual({
+    expect(measured(shared).measures).toContainEqual({
       label: 'entry CSS',
       bytes: 400 + 300,
       budget: BUDGETS.entryCss,
@@ -137,13 +174,13 @@ describe('measureBudgets', () => {
   it('measures About’s licence list when the build has one (US-54)', () => {
     writeBuild();
     write({ 'assets/licences.json': bytes(900) });
-    expect(measureBudgets(dir, MANIFEST).measures).toContainEqual({
+    expect(measured().measures).toContainEqual({
       label: 'licence list',
       bytes: 900,
       budget: BUDGETS.licences,
     });
     write({ 'assets/licences.json': bytes(5001) });
-    expect(measureBudgets(dir, MANIFEST).problems).toEqual([
+    expect(measured().problems).toEqual([
       expect.stringMatching(/^licence list: 5\.0 KB is over the 5\.0 KB budget/),
     ]);
   });
@@ -161,7 +198,7 @@ describe('measureBudgets', () => {
       },
       '_forms.js': { file: 'assets/forms.js', name: 'forms' },
     };
-    const { measures, problems } = measureBudgets(dir, merged);
+    const { measures, problems } = measured(merged);
     expect(measures).toContainEqual({
       label: 'lazy forms',
       bytes: 60_001,
@@ -179,7 +216,7 @@ describe('measureBudgets', () => {
       ...MANIFEST,
       '_forms.js': { file: 'assets/forms.js', src: engine },
     };
-    const lazy = measureBudgets(dir, lazyEngine);
+    const lazy = measured(lazyEngine);
     expect(lazy.problems).toEqual([]);
     expect(lazy.measures.at(-1)).toEqual({
       label: 'lazy settings (playback engine)',
@@ -192,9 +229,83 @@ describe('measureBudgets', () => {
       ...MANIFEST,
       '_vendor.js': { file: 'assets/vendor.js', src: engine },
     };
-    expect(measureBudgets(dir, eager).problems).toEqual([
+    expect(measured(eager).problems).toEqual([
       '_vendor.js: a playback engine is in the first download (PRD §5.1, US-43 AC2)',
     ]);
+  });
+});
+
+describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
+  const root = new URL('../', import.meta.url);
+
+  const problemsOf = (part: LazyPart, manifest = MANIFEST) =>
+    measureBudgets(dir, manifest, [part]).problems;
+
+  it('is refused in the first download only', () => {
+    const part = { source: 'src/part.ts', text: 'known by this' };
+    writeBuild();
+    write({ 'assets/settings.js': `const part = "${part.text}";` });
+    expect(problemsOf(part)).toEqual([]);
+    // In the entry, in a chunk it imports, in the data worker.
+    for (const file of ['assets/index.js', 'assets/vendor.js', 'assets/data-worker.js']) {
+      writeBuild();
+      write({ [file]: `const part = "${part.text}";` });
+      expect(problemsOf(part)).toEqual([
+        'src/part.ts is in the first download: it loads with the screens that use it',
+      ]);
+    }
+  });
+
+  it('a part of a screen is refused in what the screen’s chunk adds too (CHORE-SIZE-18)', () => {
+    const part = { source: 'src/part.ts', text: 'known by this', partOf: 'settings' };
+    writeBuild();
+    write({ 'assets/part.js': `const part = "${part.text}";` });
+    expect(problemsOf(part)).toEqual([]);
+    // In the screen's own file, in a chunk it imports.
+    for (const file of ['assets/settings.js', 'assets/forms.js']) {
+      writeBuild();
+      write({ [file]: `const part = "${part.text}";` });
+      expect(problemsOf(part)).toEqual([
+        'src/part.ts is in the chunk of settings: it is a part of its own',
+      ]);
+    }
+    writeBuild();
+    expect(problemsOf({ ...part, partOf: 'forms' })).toEqual([
+      'src/part.ts: no chunk is named forms, the screen it is a part of',
+    ]);
+  });
+
+  it('a text no file of the build has is refused: its module could be anywhere (CHORE-SIZE-18)', () => {
+    const part = { source: 'src/part.ts', text: 'part.title' };
+    const unseen = [
+      'src/part.ts: its text “part.title” is in no file of the build; name another one',
+    ];
+    writeBuild();
+    expect(problemsOf(part)).toEqual(unseen);
+    // The languages' words name every message, whether its module is in the build or not.
+    const words = 'packages/ui/src/i18n/en.ts';
+    write({ 'assets/en.js': `const words = { "${part.text}": "Title" };` });
+    expect(problemsOf(part, { ...MANIFEST, [words]: { file: 'assets/en.js' } })).toEqual(unseen);
+    write({ 'assets/part.js': `const part = "${part.text}";` });
+    expect(problemsOf(part, { ...MANIFEST, [words]: { file: 'assets/en.js' } })).toEqual([]);
+  });
+
+  it.each(LAZY_PARTS)('$source has the text it is known by, and no other source', (part) => {
+    const holders = [
+      'packages/core/src',
+      'packages/ui/src',
+      'packages/platform-web/src',
+      'apps/web/src',
+    ]
+      .flatMap((folder) =>
+        readdirSync(new URL(`${folder}/`, root), { recursive: true, encoding: 'utf8' }).map(
+          (file) => `${folder}/${file}`,
+        ),
+      )
+      // The catalogues are lazy, and name what they translate.
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test|test-support|messages\./.test(file))
+      .filter((file) => readFileSync(new URL(file, root), 'utf8').includes(part.text));
+    expect(holders).toEqual([part.source]);
   });
 });
 
@@ -207,7 +318,19 @@ describe('main', () => {
     expect(main([dir, dir])).toBe(2);
 
     writeBuild();
-    write({ '.vite/manifest.json': JSON.stringify(MANIFEST) });
+    // The screens that have parts of their own (LAZY_PARTS).
+    const screens = Object.fromEntries(
+      LAZY_PARTS.flatMap(({ partOf: name }) =>
+        name === undefined ? [] : [[name, { file: 'assets/screen.js', name }]],
+      ),
+    );
+    write({
+      '.vite/manifest.json': JSON.stringify({ ...MANIFEST, ...screens }),
+      'assets/screen.js': 'a screen',
+    });
+    // The parts kept out by name are nowhere in this build.
+    expect(main([dir])).toBe(1);
+    write({ 'assets/parts.js': LAZY_PARTS.map(({ text }) => text).join('\n') });
     expect(main([dir])).toBe(0);
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 

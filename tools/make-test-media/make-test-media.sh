@@ -22,6 +22,8 @@
 #   vod-long.mp4        60 s, one audio track (fre 440 Hz), at a lower quality: long enough that a
 #                       player holds only part of it, so a far seek asks for a byte range of its
 #                       own (BUG-SEEK-1)
+#   vod-hevc.mp4        4 s, the picture in HEVC (H.265) and one audio track (fre 440 Hz): what a
+#                       browser with no HEVC decoder makes of a 4K copy (CORE-20)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -72,6 +74,17 @@ ffmpeg "${q[@]}" \
   -g 50 -keyint_min 50 -sc_threshold 0 -bf 0 -crf 40 -preset medium -threads 1 \
   -c:a aac -b:a 24k -ac 1 \
   "${bitexact[@]}" -metadata:s:a:0 language=fre -movflags +faststart "$work/vod-long.mp4"
+
+# 2c. A film whose picture is HEVC, with the tone in AAC: a browser with no HEVC decoder plays its
+#     sound alone. x265 writes its settings into the stream unless told not to (info=0).
+ffmpeg "${q[@]}" \
+  -f lavfi -i "testsrc=size=320x180:rate=25:duration=4" \
+  -f lavfi -i "sine=frequency=440:beep_factor=2:sample_rate=48000:duration=3.97" \
+  -map 0:v -map 1:a \
+  -c:v libx265 -tag:v hvc1 -pix_fmt yuv420p -crf 40 -preset medium \
+  -x265-params "log-level=error:info=0:keyint=50:pools=1:frame-threads=1" \
+  -c:a aac -b:a 24k -ac 1 \
+  "${bitexact[@]}" -metadata:s:a:0 language=fre -movflags +faststart "$work/vod-hevc.mp4"
 
 # 3. HLS: video and each audio track as their own renditions, 2 s segments, from one run so the
 #    timestamps line up.
@@ -134,8 +147,7 @@ fi
 # 6. Replace the generated files only (README.md stays).
 mkdir -p "$out"
 rm -rf -- "$out/hls"
-rm -f -- "$out/vod.mp4" "$out/vod-long.mp4" "$out/vod.mkv" "$out/live.mpegts" "$out/master.m3u8"
+rm -f -- "$out"/vod*.mp4 "$out/vod.mkv" "$out/live.mpegts" "$out/master.m3u8"
 cp -r "$work/hls" "$out/hls"
-cp "$work/vod.mp4" "$work/vod-long.mp4" "$work/vod.mkv" "$work/live.mpegts" "$work/master.m3u8" \
-  "$out/"
+cp "$work"/vod*.mp4 "$work/vod.mkv" "$work/live.mpegts" "$work/master.m3u8" "$out/"
 echo "make-test-media: $total bytes in $out ($segments segments per HLS rendition)"

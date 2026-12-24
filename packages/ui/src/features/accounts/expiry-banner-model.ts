@@ -19,6 +19,7 @@ import type { AccountId } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { hasExpired } from '../../shell/header/expiry.ts';
 import type { ChooserView, ManagedAccount, SavedAccounts } from './types.ts';
+import { usable } from './usable.ts';
 
 /** What a banner says about an account: the one in use, or under All accounts the one it names. */
 export type ExpiryNotice =
@@ -48,15 +49,6 @@ export interface ExpiryBannerModel {
   readonly canSwitch: ReadableStore<boolean>;
   /** ✕ on an account's: hidden until the next start, the 1 h mark or the expiry, whichever is first. */
   dismiss(id: AccountId): void;
-}
-
-/** An account a switch would open on something to watch: Active, and not refused in this page. */
-export function usable(account: ManagedAccount): boolean {
-  return (
-    account.status.state === 'active' &&
-    account.countdown.band !== 'expired' &&
-    account.checkError?.code !== 'AUTH_REFUSED'
-  );
 }
 
 /** How urgent: ✕ hides the banner until it gets more urgent than when it was pressed. */

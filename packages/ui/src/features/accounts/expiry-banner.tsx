@@ -15,7 +15,8 @@
 //   in 5 h 12 min."; the account in use's once it has expired: "“Trial” has expired. Its channels
 //   and films are left out until you replace its details."), with Replace for it and ✕ only.
 // - It never takes the focus: Up from Home's first row reaches it, Up again the tabs (05 §5.4).
-// The view is small and stays in the first download, with the rules it draws.
+// The view and its rules are in Home's chunk (CHORE-SIZE-17): Home puts them in the shell as it
+// opens (`expiryBanner`, index.ts), so the banner and Home are drawn together.
 import { derived, writable } from '@salon/core/ports';
 import { Banner, type PanelAction } from '../../components/feedback.tsx';
 import { isolate } from '../../i18n/bidi.ts';

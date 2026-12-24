@@ -137,20 +137,21 @@ describe('the header’s chip names the view (AC1, AC8)', () => {
     expect(s.chip().getAttribute('aria-label')).toBeNull();
   });
 
-  it('the phone: "All", or the nickname without the icon; the tablet the whole words; one account its icon alone', async () => {
+  it('the phone and the Fold: the view’s icon alone, a pill with the nickname on one account; the name in full', async () => {
     const phone = await start([main(), backup()], { uiMode: 'touch', width: 412 });
-    expect(plain(phone.chip().textContent)).toBe('All');
-    expect(plain(phone.chip().getAttribute('aria-label'))).toBe('Showing: All accounts');
+    expect(phone.chip().textContent).toBe('');
+    expect(plain(phone.chip().getAttribute('aria-label'))).toBe('All accounts');
     sync(() => phone.view.view.set('one'));
     expect(plain(phone.chip().textContent)).toBe('Main');
-    expect(phone.chip().querySelectorAll('svg')).toHaveLength(1);
+    expect(plain(phone.chip().getAttribute('aria-label'))).toBe('Showing: Main');
     sync(() => phone.accounts.list.set([main()]));
     expect(phone.chip().textContent).toBe('');
     expect(plain(phone.chip().getAttribute('aria-label'))).toBe('Account: Main');
     stopAccounts();
 
     const tablet = await start([main(), backup()], { uiMode: 'touch', width: 884 });
-    expect(plain(tablet.chip().textContent)).toBe('All accounts');
+    expect(tablet.chip().textContent).toBe('');
+    expect(plain(tablet.chip().getAttribute('aria-label'))).toBe('All accounts');
   });
 });
 
@@ -541,8 +542,7 @@ describe('French (05 §4.4)', () => {
       { uiMode: 'touch', width: 412, locale: 'fr-FR' },
       { staging: true },
     );
-    expect(plain(s.chip().textContent)).toBe('Tous');
-    expect(plain(s.chip().getAttribute('aria-label'))).toBe('Affichage : Tous les comptes');
+    expect(plain(s.chip().getAttribute('aria-label'))).toBe('Tous les comptes');
     sync(() => s.chip().click());
     await opened(s);
     expect(said(s.rows()[0])).toBe(
@@ -564,6 +564,8 @@ describe('French (05 §4.4)', () => {
         banners: [],
       }),
     );
-    expect(said(s.host.querySelector('header'))).toContain('« Backup » expire dans 41 min');
+    expect(plain(s.chip().getAttribute('aria-label'))).toBe(
+      'Tous les comptes, « Backup » se termine dans 41 min',
+    );
   });
 });

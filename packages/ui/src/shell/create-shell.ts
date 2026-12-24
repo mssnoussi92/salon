@@ -14,6 +14,8 @@ import { openLeaveDialog } from './leave-dialog.tsx';
 import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
+import { createStage } from './stage/stage-store.ts';
+import { loadTouchStage, stageOfTouch } from './touch/entry.ts';
 import type {
   AccountPages,
   AccountSwitcher,
@@ -97,9 +99,10 @@ export interface ShellOptions {
   readonly updates?: ShellUpdates;
   /**
    * The accounts' banners at the top of Home (US-09: the account in use's; US-69: up to two under
-   * All accounts), above "Update available". Absent: none (a test's shell).
+   * All accounts), above "Update available"; null until Home, whose chunk has them, first opens.
+   * Absent: none (a test's shell).
    */
-  readonly banner?: HomeBanner;
+  readonly banner?: ReadableStore<HomeBanner | null>;
   /** A screen's chunk or model failed (the Logger arrives with CORE-03). */
   readonly onError?: (error: unknown) => void;
 }
@@ -148,6 +151,7 @@ export function createShell(options: ShellOptions): Shell {
             ),
           ],
     root: options.root,
+    around: () => (context.ui.mode.get() === 'touch' ? loadTouchStage() : undefined),
     address: options.address,
     focus: options.focus,
     context: () => context,
@@ -166,6 +170,10 @@ export function createShell(options: ShellOptions): Shell {
           engine: options.engine,
           navigation,
         });
+  const stage = createStage({
+    route: stageOfTouch(navigation.touchLight),
+    section: navigation.section,
+  });
   const context: AppContext = {
     env: options.env,
     clock: options.clock,
@@ -177,6 +185,7 @@ export function createShell(options: ShellOptions): Shell {
     navigation,
     overlays,
     ...(header === undefined ? {} : { header }),
+    stage,
     ...(options.switcher === undefined ? {} : { switcher: options.switcher }),
     ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
     ...(options.replaceActive === undefined ? {} : { replaceActive: options.replaceActive }),
@@ -216,6 +225,7 @@ export function createShell(options: ShellOptions): Shell {
           engine: options.engine,
           navigation,
           overlays,
+          stage,
           ...(header === undefined ? {} : { header }),
           ...(updates === undefined ? {} : { updates }),
           ...(options.banner === undefined ? {} : { banner: options.banner }),

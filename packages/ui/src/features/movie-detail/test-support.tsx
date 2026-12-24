@@ -97,6 +97,8 @@ export const OTHER: PageAccount = {
 export interface SavedPage extends PageAccount {
   readonly nickname: string;
   readonly catalogue: CatalogueService;
+  /** What its last check said, in epoch ms. */
+  readonly expiresAt?: number;
 }
 
 /** The saved accounts as the root gives them to the pages (US-69), the first in use. */
@@ -104,10 +106,10 @@ export function fakePages(
   saved: readonly SavedPage[],
 ): AccountPages & { readonly together: WritableStore<boolean>; remove(id: AccountId): void } {
   const list = writable<ReturnType<AccountPages['list']['get']>>(
-    saved.map(({ id, nickname }, i) => ({
+    saved.map(({ id, nickname, expiresAt }, i) => ({
       id,
       nickname,
-      status: { state: 'active', checkedAt: 0 },
+      status: { state: 'active', checkedAt: 0, ...(expiresAt === undefined ? {} : { expiresAt }) },
       isActive: i === 0,
     })),
   );

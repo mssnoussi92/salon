@@ -1,4 +1,4 @@
-// The matching rules, v1 (ADR-0020 §2.2; OD-14 item 4). DATA: the PO tunes it in a data PR with
+// The matching rules, v2 (ADR-0020 §2.2; OD-14 item 4). DATA: the PO tunes it in a data PR with
 // fixture tests, bumping `dataVersion` (like the content-language rules, ADR-0019 §1). Quality and
 // version words only, already folded; never a real provider's channel or category names (ADR-0001).
 //
@@ -9,12 +9,13 @@ import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { MatchingRules, MatchRules } from './types.ts';
 
 export const MATCH_RULES: MatchRules = {
-  dataVersion: 1,
+  dataVersion: 2,
   qualityWords: [
     'sd',
     'hd',
     'fhd',
     'uhd',
+    'ultrahd',
     'qhd',
     '4k',
     '8k',
