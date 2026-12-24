@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, round 18, after `CORE-20` and before `US-71` (whose screens note a card) |
 | Priority, size, lane | M; M; L7 Playback, PLT, with listed edits in L3 (`core/app/errors`) and L6 (`ui/features/{player,errors}`). Reviewer: a different agent. No design PR |
-| Written, status | PLT for the orchestrator, 2026-12-24. In progress |
+| Written, status | PLT for the orchestrator, 2026-12-24. In review (PR #143) |
 
 **Goal.** Five points from the reviews of #127, #134 and #138. What Salon starts by itself comes to an end, the title keeps to the copy that really played, and the failure's panel says what happened and to which account. With one saved account nothing changes.
 
