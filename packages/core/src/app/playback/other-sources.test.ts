@@ -2534,7 +2534,13 @@ describe('the copies of a card (CORE-20)', () => {
     it('C20 that one fails too: its words are on the screen, Try again plays it, and another account’s copy is recorded for it, not for the 4K one', async () => {
       const t = await carded([CARD], { mode: 'auto' });
       t.finder.give(LARKHOLLOW, chosen(inB));
-      await failsToStart(t, { ...IN_4K, startAtSec: 600 });
+      void t.pc.play({ ...IN_4K, startAtSec: 600 });
+      await flush();
+      // A start may say its place before any picture (the seek to it): it hasn't played for that.
+      await watched(t, 600);
+      expect(t.pc.state.get().s).toBe('starting');
+      t.vod.failLoad({ kind: 'network' });
+      await settle();
       t.answers.set(A, 'TITLE_REMOVED');
       await copyFails(t, t.vod);
       const itsOwn = { ctx: { itemKey: mine.itemKey }, error: { code: 'TITLE_REMOVED' } };
@@ -2550,6 +2556,40 @@ describe('the copies of a card (CORE-20)', () => {
       await settle();
       expect(controllerCtx(t)).toEqual({ ...ownOf(mine), startAtSec: 600 });
       await copyPlays(t, t.vod);
+    });
+
+    it('C20 the first one had played: it keeps its place when the 4K one doesn’t start again, its words, Try again and the record', async () => {
+      const t = await carded([CARD], { mode: 'auto' });
+      t.finder.give(LARKHOLLOW, chosen(inB));
+      // The 4K copy doesn't start, the next one follows, plays to 40 min, and breaks for good.
+      await failsToStart(t, IN_4K);
+      await copyPlays(t, t.vod);
+      await watched(t, 2_400);
+      await breaksAfterTries(t, t.vod);
+      const toIt = { ctx: { itemKey: mine.itemKey }, error: { code: 'STREAM_FAILED' } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', version: true, failure: toIt });
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mineIn4K), startAtSec: 2_400 });
+      t.answers.set(A, 'TITLE_REMOVED');
+      await copyFails(t, t.vod);
+      const forIt = { accountId: B, startAtSec: 2_400, origin: { itemKey: mine.itemKey } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: toIt });
+      expect(controllerCtx(t)).toMatchObject(forIt);
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'none', failure: toIt, tried: [B] });
+      // Try again plays it. It doesn't start now, nor does the 4K one: it is still the one that played.
+      t.answers.delete(A);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({ ...ownOf(mine), startAtSec: 2_400 });
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject(forIt);
+      await copyPlays(t, t.vod);
+      await watched(t, 2_460);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
+      expect(t.opens(CARD)).toBe(mine);
     });
 
     it('C20 it follows a copy that a person chose and that showed no picture: Try again plays the source from before the choice, and another account’s copy is recorded for that one', async () => {
@@ -2657,7 +2697,24 @@ describe('the copies of a card (CORE-20)', () => {
       },
     );
 
-    it('C24 chosen while they are looked in: it plays, and the lookup ends; a zap or Back ends it too', async () => {
+    it('C24 Next film pressed while they are looked in: the lookup and the offers end at once', async () => {
+      const t = await carded([CARD]);
+      t.finder.hold = true;
+      const next = onCard(A, named('205', 'Ambleforth (2008)'));
+      const entries: readonly ZapEntry[] = [mineIn4K, next];
+      await failsToStart(t, { ...IN_4K, zapList: { listId: 'movie:2', entries, index: 0 } });
+      expect(stateOf(t)).toMatchObject({ s: 'offers', looking: true });
+      t.pc.zap(1);
+      // Before it settles: the controller is still on the film that failed.
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
+      await t.spec.h.time.run(400);
+      expect(controllerCtx(t)?.itemKey).toBe(next.itemKey);
+      await copyPlays(t, t.vod);
+    });
+
+    it('C24 chosen while they are looked in: it plays, and the lookup ends; Back ends it too', async () => {
       const t = await carded([CARD]);
       t.finder.give(mineIn4K.item, chosen(inB));
       t.finder.hold = true;
@@ -2806,6 +2863,25 @@ describe('the copies of a card (CORE-20)', () => {
           expect(stateOf(t)).toMatchObject({ s: 'none' });
         },
       );
+
+      it('ask, the one chosen hangs too and its account has a third: 15 s again, then that one is offered', async () => {
+        const t = await carded([cardOf(mineIn4K, mine, inSd)], {
+          spec: { deps: { classify: maybeBusy } },
+        });
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        void t.policy.choose(chosen(mine));
+        await settle();
+        await t.spec.h.time.run(15_000);
+        await settle();
+        expect(nextIds(t, 'ask')).toEqual([inSd.item.id]);
+        await t.spec.h.time.run(18_000);
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+        ]);
+      });
 
       it.each<[string, readonly TitleCard[], OtherSourcesMode]>([
         ['no card', [], 'auto'],

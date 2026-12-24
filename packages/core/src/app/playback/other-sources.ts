@@ -416,9 +416,14 @@ interface Pending {
 
 /** One failure being handled. */
 interface Run {
-  /** The next copy of its account that followed and failed takes its place, and the origin's (C20). */
+  /**
+   * The next copy of its account that followed and failed too takes its place, and the origin's, when
+   * what failed had shown no picture (`played`; C20).
+   */
   failure: FailedPlay;
   origin: PlayOrigin;
+  /** What failed is the copy that showed the last picture: the title keeps to it (OD-26). */
+  readonly played: boolean;
   /** What failed had no `origin`, whatever it stands for: its account's next copy has none either. */
   readonly chosen: boolean;
   /** Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). */
@@ -567,6 +572,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * should it show no picture, `as` says which source it was chosen from, as for any other copy.
    */
   let unproven: { readonly ctx: PlayContext; readonly as: PlayContext } | null = null;
+  /** The last play that showed a picture. Not `lastAt`: a start that never shows one may say a place. */
+  let shown: PlayContext | null = null;
 
   const set = (next: OtherSourcesState): void => {
     state.set(next);
@@ -976,8 +983,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   /**
    * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. First the next
-   * copy of the account that failed, whose second copy it is (OD-26). When it fails too, it is the one
-   * that the others take the place of: the failure and the origin are its own.
+   * copy of the account that failed, whose second copy it is (OD-26). When it fails too, and the first
+   * one had shown no picture either, it is the one that the others take the place of: the failure and
+   * the origin are its own. One that had played keeps its place.
    */
   async function switchOver(r: Run): Promise<void> {
     const [next] = NEXT_COPY_TRIGGERS.includes(r.failure.error.code)
@@ -988,10 +996,12 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       await Promise.resolve();
       const outcome = run === r ? await tryCopy(r, next, nextContext) : null;
       if (outcome === null) return;
-      const { error, external } = outcome.state;
-      const ctx = standing(outcome.state.ctx);
-      r.failure = { ctx, error, external };
-      r.origin = originOf(ctx);
+      if (!r.played) {
+        const { error, external } = outcome.state;
+        const ctx = standing(outcome.state.ctx);
+        r.failure = { ctx, error, external };
+        r.origin = originOf(ctx);
+      }
       set({ s: 'looking', failure: r.failure });
     }
     const done = new Set<AccountId>();
@@ -1063,6 +1073,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const r: Run = {
       failure: { ctx, error: st.error, external: st.external },
       origin,
+      played: shown !== null && sameCopy(shown, st.ctx),
       chosen: st.ctx.origin === undefined,
       ac: new AbortController(),
       startAt: placeOf(ctx),
@@ -1125,6 +1136,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     forgetPosition(st);
     if (st.s === 'releasing') return;
     if (st.s === 'idle' || st.s === 'playing' || st.ctx !== unproven?.ctx) unproven = null;
+    if (st.s === 'playing') shown = st.ctx;
     if (st.s === 'failed') noteFailure(st);
     if (noticeCtx !== null && (st.s === 'idle' || st.ctx !== noticeCtx)) clearNotice();
     const p = pending;
@@ -1316,11 +1328,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       const how = mode.get();
       if (how === 'off' || !several()) return false;
       if (run === null) return nextOf(ctx, how === 'ask').length > 0;
-      // Under Switch automatically one follows by itself, and this is that one.
-      return (
-        how === 'ask' &&
-        run.candidates.some((c) => c.accountId === ctx.accountId && !sameCopy(c, ctx))
-      );
+      // Only Ask me has candidates: under Switch automatically one follows by itself, and it is `ctx`.
+      return run.candidates.some((c) => c.accountId === ctx.accountId && !sameCopy(c, ctx));
     },
 
     choose,

@@ -919,7 +919,8 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
    * `server`: Backup's; the first account's own for two subscriptions on one server.
    */
   const refused = writable<BusyRefusal | null>(null);
-  async function start(
+  /** The player opened on `opened`, asked for and not started yet. */
+  async function open(
     card: TitleCard | null = CARD,
     opened: PlayContext = filmContextOf(FILMS, 1),
     server: LibraryKey = libraryOf(B),
@@ -950,6 +951,11 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       },
     });
     await s.p.openContext(opened);
+    return s;
+  }
+  /** `open`, and the film plays at 600 s. */
+  async function start(...args: Parameters<typeof open>): Promise<Setup> {
+    const s = await open(...args);
     plays(s.p, 600);
     return s;
   }
@@ -1224,17 +1230,25 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       expect(last(p)).toMatchObject({ ...its4K, startAtSec: 0 });
     });
 
-    it('C20 it fails too: its own words, Try again plays it, and Next film goes on from its place', async () => {
-      const s = await start();
+    /** Switch automatically: the film fails, its next copy follows and fails too, for a cause of its own. */
+    async function bothFail(s: Setup): Promise<void> {
       const { p, finder } = s;
       await s.policy().setMode('auto');
       finder.give(copyOf(FILM_2, C));
       await fail(p, last(p));
+      expect(last(p)).toMatchObject(its4K);
       starts(p);
       const down = appError('PROVIDER_DOWN', 'play');
       p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
       p.act(() => p.playback.state.set({ s: 'failed', ctx: last(p), error: down, external: [] }));
       await settle();
+    }
+
+    it('C20 neither starts: the next one’s own words, Try again plays it, and Next film goes on from its place', async () => {
+      const s = await open(CARD, { ...filmContextOf(FILMS, 1), startAtSec: 600 });
+      const { p } = s;
+      starts(p);
+      await bothFail(s);
       // Another account's copy is tried in its place, under its own failure.
       expect(last(p)).toMatchObject({ accountId: C, origin: { itemKey: mineIn4K.itemKey } });
       expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Spare')));
@@ -1247,9 +1261,25 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       starts(p);
       plays(p, 601);
       expect(line(p)).toBe('Film 2·, Trial Monday');
+      expect(p.text()).not.toContain('Starting');
       p.press('channelUp');
       p.act(() => p.clock.advance(400));
       expect(last(p)).toMatchObject(contextOf(FILM_3));
+    });
+
+    it('C20 the film had played: it stays the film on screen, with its own words, and Try again plays it', async () => {
+      const s = await start();
+      const { p } = s;
+      await bothFail(s);
+      expect(last(p)).toMatchObject({ accountId: C, origin: { itemKey: mine.itemKey } });
+      expect(p.text()).not.toContain('The provider is having problems');
+      await fail(p, last(p));
+      p.act(() => p.button(labelFor('retry')).click());
+      expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey, startAtSec: 600 });
+      expect(last(p).origin).toBeUndefined();
+      starts(p);
+      plays(p, 601);
+      expect(p.text()).not.toContain('Starting');
     });
   });
 

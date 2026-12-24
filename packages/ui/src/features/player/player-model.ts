@@ -1021,8 +1021,8 @@ export function createPlayerModel(
   let picking = false;
   let stoppedWhilePicking = false;
 
-  // The next copy of the account, which followed by itself, failed too (CORE-20): it has taken the
-  // place of the film on screen, so its words, Try again and Next film are its own.
+  // The next copy of the account, which followed by itself, failed too (CORE-20): unless the film on
+  // screen had played, it has taken its place, so its words, Try again and Next film are its own.
   const stopTaking = ownedRun.subscribe((run) => {
     const failed = run?.failure.ctx;
     if (failed?.itemKey !== picked || failed?.origin !== undefined) return;
