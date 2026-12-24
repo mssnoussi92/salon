@@ -106,6 +106,12 @@ const ANDROID_TV_KEYS: Keys = {
 };
 
 /**
+ * In an Android app of ours the WebView never gets the Back key. The app sends it as Escape: a step
+ * back in the history, as a browser does, was lost in the player on the owner's TV (CHORE-BACK-19).
+ */
+const LAUNCHER_KEYS: Keys = { ...ANDROID_TV_KEYS, Escape: 'back' };
+
+/**
  * The desktop keyboard (05 §5.7, §6.1). Escape and Backspace are Back; the normaliser ignores
  * Backspace, Space and the digits inside a text field (US-11b). Space is play/pause: unconsumed, it
  * keeps its default and activates the focused button. PageUp and PageDown are CH±. OD-08 default;
@@ -132,7 +138,7 @@ const NO_KEYS: Keys = {};
  * The CHiQ launcher bridges Back as a `salonhost` event and the WebView may add a history step
  * (ports/launcher.ts). OD-08 default; revisit after the owner's device test (G0-2, GA-3, UV-6).
  */
-const LAUNCHER_BACK: BackDeliveries = ['native-event', 'popstate'];
+const LAUNCHER_BACK: BackDeliveries = ['native-event', 'keydown', 'popstate'];
 
 const keyMap = (
   family: DeviceFamily,
@@ -160,7 +166,7 @@ export const KEY_MAP_TABLE: KeyMapTable = {
     // The packaged LG app, only under D-9 (WOS-04).
     keyMap('lg-webos-app', LG_KEYS, START_BACK_DELIVERY, 79),
     // The CHiQ through the DIST-07 launcher; its tuning is PLT-01.
-    keyMap('android-launcher', ANDROID_TV_KEYS, LAUNCHER_BACK),
+    keyMap('android-launcher', LAUNCHER_KEYS, LAUNCHER_BACK),
     keyMap('android-tv-browser', ANDROID_TV_KEYS, START_BACK_DELIVERY),
     // The Capacitor APK is Later (DIST-01): a placeholder until it has its own key bridge.
     keyMap('android-apk', ANDROID_TV_KEYS, START_BACK_DELIVERY),

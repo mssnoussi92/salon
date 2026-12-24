@@ -68,10 +68,12 @@ describe('the key-map profiles v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () 
     expect(lg.keys['kc:461']).toBe('back');
   });
 
-  it('the CHiQ launcher takes Back from its bridge and the history step, never from a key', () => {
+  it('the CHiQ launcher takes Back from its bridge, from the Escape its app sends, and from the history step', () => {
     const launcher = mapOf('android-launcher');
-    expect(launcher.backDelivery).toEqual(['native-event', 'popstate']);
-    expect(Object.values(launcher.keys)).not.toContain('back');
+    expect(launcher.backDelivery).toEqual(['native-event', 'keydown', 'popstate']);
+    expect(Object.entries(launcher.keys).filter(([, key]) => key === 'back')).toEqual([
+      ['Escape', 'back'],
+    ]);
   });
 
   it('every other profile takes OD-08’s starting Back delivery', () => {
@@ -108,6 +110,7 @@ describe('actionForKey on the v1 data: by key, then kc:<keyCode> (05 §6.1)', ()
     ['lg-webos-app', k('', 461), 'back'],
     // The CHiQ launcher (names UNVERIFIED, G0-2). Back comes from the bridge, not a key.
     ['android-launcher', k('ArrowLeft', 37), 'left'],
+    ['android-launcher', k('Escape', 27), 'back'],
     ['android-launcher', k('Enter', 13), 'ok'],
     ['android-launcher', k('ChannelUp', 166), 'channelUp'],
     ['android-launcher', k('ChannelDown', 167), 'channelDown'],
