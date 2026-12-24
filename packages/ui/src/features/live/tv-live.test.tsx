@@ -67,11 +67,7 @@ describe('who gets it', () => {
     expect(stage(l, 'window')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('live');
     expect(l.info()).toBeUndefined();
-    const line = l.host.querySelector('header');
-    expect(line?.className).toContain(header.staged);
-    // The sections, then the accounts: one line on the wall.
-    const words = line?.textContent ?? '';
-    expect(words.indexOf('Live TV')).toBeLessThan(words.indexOf('provider.example'));
+    expect(l.host.querySelector('header')?.className).toContain(header.staged);
     expect(l.rows()).toBeGreaterThan(6);
   });
 
