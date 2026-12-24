@@ -7,7 +7,7 @@
 # start at the end proves it: Playwright 1.65's own check of the libraries looks in a folder that
 # its new builds don't have, and says nothing.
 #
-# No cache either: it saved 6 to 8 s of a job of 5 minutes (docs/briefs/CHORE-CI-17.md).
+# No cache either: it saved 4 to 8 s of a job of 5 minutes (docs/briefs/CHORE-CI-17.md).
 #
 # A try normally takes 10 s. One that is stopped can be run again: Playwright keeps the browsers it
 # finished and starts the others over. Two tries and the start end within 4 minutes.

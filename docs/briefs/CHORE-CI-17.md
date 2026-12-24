@@ -23,7 +23,7 @@ Every CI run from 19 to 24 December (400): median 27 s; 19 took more than a minu
 
 apt was the slow part every time. It installs nothing Chromium needs: nine font packages, and newer versions of 13 packages the image already has.
 
-**Without apt, on the pull request:** 13, 11 and 10 s. **With a cache of the browser as well:** 5 s, and 5 s more to save it each time it is missing. So **no cache**: 6 to 8 s of a job of 5 minutes don't pay for one more action to keep up to date, 307 MB for each runner image and branch, and one more server that can be slow.
+**Without apt, on the pull request:** 9 to 13 s (six runs). **With a cache of the browser as well:** 5 s, and 5 s more to save it each time it is missing. So **no cache**: 4 to 8 s of a job of 5 minutes or more don't pay for one more action to keep up to date, 307 MB for each runner image and branch, and one more server that can be slow.
 
 ## 3. Acceptance criteria
 1. The step asks nothing of apt while the image has every library Chromium needs. If one goes missing, the step fails and names it.
