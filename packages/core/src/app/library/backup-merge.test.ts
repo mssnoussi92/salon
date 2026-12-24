@@ -88,6 +88,18 @@ describe('the newest position wins', () => {
     });
   });
 
+  it('the file’s, made before CORE-20, with the place and the year this device has', () => {
+    const { season, episode, ...older } = at(200, 2000);
+    const mine = at(100, 1000);
+    const here = { ...mine, snapshot: { ...mine.snapshot, year: 2021 } };
+    expect(mergeProgress(here, older, dates)).toEqual({
+      ...older,
+      season,
+      episode,
+      snapshot: { ...older.snapshot, year: 2021 },
+    });
+  });
+
   it('this device’s when the file’s is older, as old, or the same position', () => {
     expect(mergeProgress(at(100, 2000), at(200, 1000), dates)).toBeNull();
     expect(mergeProgress(at(100, 2000), at(200, 2000), dates)).toBeNull();

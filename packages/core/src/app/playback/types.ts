@@ -321,8 +321,11 @@ export type ResumeMoment = 'tick' | 'pause' | 'recovering' | ReleaseReason;
  * delay the release (US-47 AC1: within 2 s). PlayInfo carries kind and ID, never a URL.
  */
 export interface PlaybackObserver {
-  /** The first frame of an attempt (not of a route fallback that failed, a recovery or a reopen). */
-  started?(info: PlayInfo, route: PlaybackRoute, marks: StartMarks): void;
+  /**
+   * The first frame of an attempt (not of a route fallback that failed, a recovery or a reopen).
+   * `ctx` names the item, as `position`'s does.
+   */
+  started?(info: PlayInfo, route: PlaybackRoute, marks: StartMarks, ctx: PlayContext): void;
   /** Before the detach of an in-app holder, with the reason the state shows. */
   releasing?(info: PlayInfo, reason: ReleaseReason, at: PositionSnapshot): void;
   /**

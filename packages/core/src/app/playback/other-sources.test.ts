@@ -1753,6 +1753,7 @@ describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)',
         },
         flush: () => Promise.resolve(),
       }),
+      catalogueOf: () => null,
     });
     saver.position?.(ctx, at, 'pause');
     expect(recorded).toEqual([expected]);

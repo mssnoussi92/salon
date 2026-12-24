@@ -334,6 +334,8 @@ describe('playing an episode (US-42)', () => {
         categoryIds: ['100'],
         container: 'mkv',
         image: 'http://images.example/poster/42.jpg',
+        // Its series', which its record keeps (CORE-20).
+        year: 2016,
       },
       itemKey: itemKeyOf(ACCOUNT.libraryKey, 'episode', four.id),
       seriesId: '42',
