@@ -313,7 +313,7 @@ flowchart LR
 | AccountIndexes | main | Which account has an index on the companion; asks for one, follows it, stops it when something plays (v0.2) | SRCH-03, US-37 AC3 |
 | HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
-| DiagnosticsService | main | Logger, redactor, performance log, key log, capability report, data versions | DIAG-05/10 |
+| DiagnosticsService | main | Logger, redactor, performance log, the key test's keys, data versions; the screen adds the capability report (`core/capabilities/format-checks.ts`, US-52b) | DIAG-05/10 |
 | Image pipeline | main | TMDB size rewriting; queue of at most 6; cancels work for tiles that left the screen; placeholders | PERF-04, MOV-06 |
 | CatalogueRepository | worker | Categories (with language tags) and per-category lists with stale-while-revalidate, oversize markers, details, now/next, cache budget | PERF-01/02/05, US-55 |
 | Content-language classifier | worker | Tags each category when the category lists load; tags are cached with them and recomputed when the rules' `dataVersion` changes | OD-01, ADR-0019 |
@@ -1835,7 +1835,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 |---|---|
 | `logs` | Last 200 redacted entries |
 | `perf` | Last 50 perf events (`DIAG-10`): type, item kind + id, `appMs`, `networkMs`, `settleMs`, outcome code |
-| `keys` | Last 50 key events: `key`, `code`, `keyCode`, the mapped action (DIAG-05) |
+| `keys` | Last 50 key events of Diagnostics' key test: `key`, `code`, `keyCode`, the mapped action (DIAG-05). No other key is recorded (US-52 AC5, 2026-12-24); the store's version 2 dropped the ones that version 1 kept |
 | `counters` | Plays started, plays failed by code (M8) |
 
 **`localStorage`** holds only `salon.boot = { v: 1, installId, uiMode? }`. It's read synchronously before the first paint, and it's used to detect evicted storage (§6.5).
@@ -2059,8 +2059,9 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Diagnostics screen (US-52):**
   - version and `buildId`, the platform profile and data versions (capability table, key maps, content-language rules)
   - UI mode, user agent, screen and pixel ratio
-  - `canPlayType` results, the last engine used, companion status, cache sizes
-  - the key log, and the last errors (code + redacted details)
+  - the device report (US-52b): one line per format, by `canPlayType`, `MediaSource.isTypeSupported` and, where it exists, `mediaCapabilities.decodingInfo`; what the capability table believes when it is the opposite. It is asked when the screen opens (a lazy part), plays nothing, sends no request and makes no `<video>`; an API that is missing, throws or stays silent for 1 s says "Not known"
+  - the last engine used, companion status, cache sizes
+  - the keys of the **key test**, and the last errors (code + redacted details). The root gives the input source's key log to the test alone, and only while it is open: nothing listens otherwise
   - **Show report as text**. Nothing is uploaded.
 - **Counters** for M8: plays started, and failures per code, split into provider-side and app-side.
 

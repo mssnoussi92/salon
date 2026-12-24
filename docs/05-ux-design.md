@@ -2840,7 +2840,10 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 
 **Diagnostics rows (v0.1, US-52 AC1–AC4):** app version and build date · UI mode (and whether it was automatic) · interface language (and whether it was automatic) · **content-language rules version** (US-63 AC14) · the **performance log** summary (P50, P90 and the app's share per event type, from the last 50 events) · **Show report as text** (a selectable text block; nothing is uploaded, US-52 AC4).
 
-**v0.2 adds the device report** (`DIAG-05`, US-52 AC5): browser identification · screen size and pixel ratio · formats the browser says it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3; each "✓ Yes", "✕ No" or "? Maybe") · the playback engine used last · **remote keys received this session** (key name and code, newest first). Until then, the **G0a probe page** records the keys and formats for each device (OD-02 D-7): it's the household's Gate 0 tool, where you press every remote key and see what arrives.
+**v0.2 adds the device report** (`DIAG-05`, US-52 AC5): browser identification · screen size and pixel ratio · formats the browser says it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3; each "Yes", "No", "The browser isn't sure" or "Not known", then "may stutter" when the browser says so and "Salon expects yes/no" when Salon's own table believes the opposite) · the browser's engine and version, touch or not · the playback engine used last · **the key test**. Built as `US-52b` (2026-12-24):
+- **One picture has it.** The formats are 14 lines in the facts' own box, in two columns wherever each has 20 rem (TV, laptop, the open Fold), and Down to **Test the keys** under them brings the whole section on screen with the device's facts above it. The text report has the browser's exact answers too.
+- **Test the keys** opens the report's panel (the kit's sheet on touch): one sentence, the profile and the engine, then the last keys, newest first (28 on TV, 20 on a laptop, 8 on touch): the key's name, "→" and what Salon does with it, or "no action", and its codes (the code's name only when it isn't the key's). The box has the focus, and no key does anything there but show: the arrows and OK can't leave it by accident, **Back always leaves it**, and it closes by itself after 30 seconds without a key, for a remote whose Back Salon doesn't know. **Close** is for the mouse, the sheet's ✕ for a finger. The focus then comes back to **Test the keys**.
+- **Only the test records keys** (US-52 AC5): the Keys tab says so while it is empty.
 
 ```text
 ┌─ TV · Diagnostics (v0.1) ────────────────────────────────────────────────────────────────────────┐
@@ -2859,7 +2862,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 │ ╔══════════════════════════╗                                                                     │
 │ ║  Show report as text     ║                                                                     │
 │ ╚══════════════════════════╝                                                                     │
-│ v0.2 adds the device report: browser, screen, formats, last engine, keys (DIAG-05)               │
+│ v0.2 (US-52b), between the facts and the table: What this browser says it plays, Test the keys   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -3068,6 +3071,8 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | Content languages, no hand changes (Settings) | (Reset to automatic is disabled, with the hint "Nothing to reset") | — |
 | Accounts, all removed | Goes to Welcome (S01). | — |
 | Diagnostics, no performance events | Timings appear here after you play something. | — |
+| Diagnostics, no key in the Keys tab (US-52b) | No key yet. Only “Test the keys” records them. | — |
+| Diagnostics, the key test just opened (US-52b) | No key yet. | — |
 
 ### 4.16 Small dialogs
 **The look** (OD-22): §2.16's dialog. On TV it stands in the middle on a veil of 62 %, the safe key focused first; on the phone it stands at the foot, without a close key: upright its keys stand one under the other, the safe one last, under the thumb; held sideways side by side, the safe one at the end. Both are always in sight, whatever the length of the words, which scroll above them. Rows of options (category options, the list of sources) are sheets: at the side on TV and desktop, at the foot on the phone, with its close key.
