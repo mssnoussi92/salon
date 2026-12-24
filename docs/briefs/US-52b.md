@@ -5,7 +5,7 @@
 | Release / milestone | v0.2 V2.3 (07 §5 row 19) |
 | Priority, size, lane | S; S; L7 Playback and platform, PLT, with listed edits in L6's `ui/features/diagnostics` |
 | Reviewer | A different agent (FE-3 or BE-2); the TL for what is recorded and shown (privacy). No design PR |
-| Written, status | PLT for the orchestrator, 2026-12-24. In progress |
+| Written, status | PLT for the orchestrator, 2026-12-24. In review (PR #141) |
 
 ## 1. Goal
 No agent touches a real device (OD-08): the owner is the one who can send what a device says. Diagnostics says, in one picture or one copied text, which formats this browser says it plays, where Salon's own table thinks otherwise, and which keys it receives.
