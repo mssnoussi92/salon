@@ -1,7 +1,8 @@
 // Specifications of one card per film and per series (CORE-20's DESIGN PR; PRD US-71; ADR-0020
 // §13). What the types promise is checked now; each `it.todo` becomes a test of the same name, beside
 // its code, in the pull request its section names (DESIGN.md §12). The rules have theirs already:
-// join, place, best, languages, records, series and limits.
+// join, place, best, languages, records, series and limits. PR 1's (S1 to S5) are in
+// core/app/search/cards.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
@@ -61,14 +62,6 @@ describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
   it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
   it.todo('R5 an older record is whole once its episode plays again');
   it.todo('R6 the older way of writing a place is read, and no other text is');
-});
-
-describe('PR 1, one rule: core/app/search/cards.ts (DESIGN.md §2)', () => {
-  it.todo('S1 a film found in French and in English is one card when both say the same year');
-  it.todo('S2 the copies of one account are one card too, the one that matches best first');
-  it.todo('S3 "4k" and "vostfr" open the copy that has it');
-  it.todo('S4 a film without a year is grouped as in the grids: across accounts, one of each');
-  it.todo('S5 a channel is grouped as Live TV groups it, unchanged');
 });
 
 describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', () => {

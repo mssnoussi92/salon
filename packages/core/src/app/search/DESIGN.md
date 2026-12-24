@@ -88,16 +88,16 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 - *Running the matcher again on the hits, on the device:* it gives the same ranks, for one more copy of the matcher on the main thread or a trip through the worker.
 - *The accounts one after another, each with its own rows:* five accounts would show the same film five times. That is what the household asked not to see (OD-14).
 
-**The list keeps still.** `hold(kind, count)`: the first `count` cards of a kind don't move any more. The screen gives the cards up to the last one it shows, as soon as the person is among them: the remote's focus is in the results, a finger has touched them, the pointer is over them. While the focus is in the field nothing is held, and a late exact title can still come first. A held card can gain accounts; it keeps its poster and opens the same thing (`placed`).
+**The list keeps still.** `hold(kind, count)`: the first `count` cards of a kind don't move any more. The screen gives the cards up to the last one it shows, as soon as the person is among them: the remote's focus is in the results, a finger has touched them, the pointer is over them. While the focus is in the field nothing is held, and a late exact title can still come first. A held card can gain copies; it keeps its poster and opens the same thing (`placed`). It can lose one too: a film without a year, when an account's index brings a second copy of it (§6).
 
 ## 6. The same title in several accounts
 
-The rules are ADR-0020's (§2.3, §4.6), not new ones. Two titles are one card when they are an `exact` match: the same title key, years equal or both unknown, a language in common or none known on both sides. Anything less sure stays two cards.
+The rules are those of the screens where one browses, not new ones: a person who sees one card there would not understand three here.
 
-- **Channels** are grouped as Live TV groups them, `HD` and `FHD` of one account included. A person who sees one row there would not understand three here. Who types "brivo hd" gets the HD ones only: a channel's tag is required (`US-38`).
-- **Films and series** are grouped across accounts only. In one account, two copies are two posters in Movies too, and "larkhollow 4k" must find the 4K one.
-- **A card opens the best match,** then the account in use's. So "4k" opens the copy in 4K even when the account in use has the other one. The other accounts' copies are one step away, in the page's and the player's Sources (US-65).
-- **At most 50 cards after grouping** (US-37 AC1). Each account is asked for 50, so several accounts never give fewer films than one would. For channels they can: 50 hits of one account may be 20 rows.
+- **Channels** are grouped as Live TV groups them (ADR-0020 §4.6), `HD` and `FHD` of one account included. Who types "brivo hd" gets the HD ones only: a channel's tag is required (`US-38`).
+- **Films and series** are grouped as Movies and Series group them (`CORE-20`: ADR-0020 §13.1, `../sources/cards/DESIGN.md` §2), by the same code, `createCardJoin`: the title and the year agree. **Neither the language nor the quality makes a second card** (OD-25 item 1), so a film in French and in English is one, and so are one account's HD and 4K. Without a year, copies join only across accounts, in one language, and only from an account that has a single one: when it has two, nobody can say which of them the other account's is. "A single one" is said of its answer, 50 at most, not of its whole catalogue.
+- **A card opens the best match,** then the account in use's. So "4k" opens the copy in 4K, and "vostfr" the subtitled one, even when the account in use has another one first. The other copies are one step away, in the page's and the player's Sources (US-65, US-71). This order is the search's own: in a grid the first copy is the first that came. So is the card's key, its first copy's, which a held card keeps (§5).
+- **At most 50 cards after grouping** (US-37 AC1). Each account is asked for 50, so several accounts never give fewer titles than one would. The cards can be fewer than 50 all the same: 50 hits of one account may be 20 channels, or 30 films in HD and in 4K.
 - **What it can't do:** when an account's copy is not among its own best 50, the card doesn't name that account. The page's Sources finds it.
 
 Under one account nothing is grouped, exactly as in its lists.
@@ -160,10 +160,21 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 | Three kinds merged into cards: 1, 2 and 5 accounts of 150 hits | 10, 16, 16 ms | 84, 128, 233 ms (first time 279) |
 
 - **Merging five accounts is over the 200 ms a task may take on the TV.** So each kind is merged in a task of its own, channels first: under 100 ms each.
+- **With the grids' rule** (§6, PR 1 of `CORE-20`), the films of five accounts, 50 of each, on `QA-04`'s names. Before and after in the same run, the least disturbed of ten, slowed 6 times:
+
+  | | Before | After |
+  |---|---|---|
+  | Every film has its year: the first merge; half of the next ones; the longest | 82; 31; 78 ms | 72; 31; 67 ms |
+  | None has: the same | 81; 32; 80 ms | 221; 86; 151 ms |
+  | None has, and every name ends in its language (`… [FR]`): the same | 77; 30; 82 ms | 340; 139; 224 ms |
+  | The three kinds, one after another: the first merge with years; without | 273; 272 ms | 253; 484 ms |
+  | Memory held by an answer, three kinds, with years; made on the way | 102 KB; 5.6 MB | 133 KB; 4.8 MB |
+
+  A film without a year is slower because its language is part of its key, and is read in its name. So **where no film has a year, the first merge passes 200 ms**, and with a language behind every name a later one can. How many real films have none is UNVERIFIED. If a TV shows it, an account's names can be read when its answer arrives (`keyCopies`), in a task of its own. An answer holds more because more copies are on its cards.
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
+**Weight** (minified, gzip): these rules 3.0 KB beside what the app already has, 0.7 of them the grids' rule, which the chunk of several accounts will have too; that rule also needs `cleanTitle` (6.2 KB), which the grids, the pages and Home load and share. The service and the calls bring Search's chunk to an estimated 8 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 

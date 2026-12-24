@@ -25,9 +25,9 @@ import type {
   SecretStore,
 } from '../../ports/index.ts';
 import type { AccountView, SessionService } from '../accounts/types.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
 import type {
   AccountCatalogues,
-  AccountItem,
   AccountsView,
   GroupedLiveSetting,
   LibraryLanguages,
@@ -70,18 +70,14 @@ export interface SearchLimits {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * One title or one channel with its accounts. The shape of a grouped Live TV row (`GroupedChannel`),
- * so the zap order of a list of channels is `zapEntriesOfRows`.
+ * One title or one channel with its copies: a card of Movies and Series, or a row of grouped Live TV
+ * (`GroupedChannel`), so the zap order of a list of channels is `zapEntriesOfRows`.
+ *
+ * Two things are the search's own. The first copy, which is shown, opened and played, is the best
+ * match, and between equals the account in use's, then the saved order. The key is that copy's: the
+ * same as long as the first copy is, so a held card keeps it (`placed`).
  */
-export interface SearchCard {
-  /** Unique among the cards of its kind, and the same as long as its first source is. */
-  readonly key: string;
-  /**
-   * The first is shown, opened and played: the best match, and between equals the account in use's,
-   * then the saved order. Each is an `exact` match of every other (ADR-0020 §2.3).
-   */
-  readonly sources: readonly [AccountItem, ...AccountItem[]];
-}
+export type SearchCard = TitleCard;
 
 export type SearchCards = Readonly<Record<CatalogueKind, readonly SearchCard[]>>;
 
