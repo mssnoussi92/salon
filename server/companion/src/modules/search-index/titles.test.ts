@@ -206,6 +206,9 @@ it.each<[string[], string[]]>([
     expect(idsOf(page.items).sort()).toEqual(shown);
     expect(page.total).toBe(shown.length);
     expect(await searchedWith(hidden, false)).toEqual(shown);
+    // The choices of a request are its own kind's: the one series is in the category 1.
+    const series = await pageOf(filmsWhere({}, { kind: 'series', excludeCategoryIds: hidden }));
+    expect(idsOf(series.items)).toEqual(hidden.includes('1') ? [] : ['5']);
 
     const listed = new Set<string>();
     for (const id of ['1', '2', '3'].filter((one) => !hidden.includes(one))) {

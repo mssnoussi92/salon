@@ -287,8 +287,15 @@ describe('what a smart category asks of the titles (US-64)', () => {
   });
 
   it('N8 says nothing of a kind without a title, nor of a list that failed', async () => {
-    const films = await panelOf(FILMS);
-    expect((await build(films.url)).told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
+    // The series have a category, so their list is read: it is empty.
+    const films = await panelOf({
+      ...FILMS,
+      get_series_categories: [{ category_id: '1', category_name: 'Moths' }],
+      get_series: [],
+    });
+    const read = await build(films.url);
+    expect(read.steps).toContain('series');
+    expect(read.told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
     const { url } = await panelOf({ ...LISTS, get_series: (res) => res.writeHead(401).end() });
     const { end, told } = await build(url);
     expect(end.ok).toBe(false);
