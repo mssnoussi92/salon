@@ -80,6 +80,9 @@ const everyRecordOf = (libraries: readonly WholeLibrary[]): OnAccount<Progress |
     records.map((record) => ({ ...record, accountId })),
   );
 
+const isMinute = (record: OnAccount<Progress | Favourite>): record is OnAccount<Progress> =>
+  'positionSec' in record;
+
 const alone = <T extends LibrarySnapshot>(record: OnAccount<T>): TitleRecords<T> => [record];
 
 /** The same titles with the same records: a row that didn't change is the same array. */
@@ -232,16 +235,20 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     return { copy: null, record: found.record };
   }
 
-  /** The stars of a card's title: its copies' own, and those found by the title and the year. */
-  function starsOf(card: TitleCard): ReadonlyMap<ItemKey, LibrarySnapshot> {
+  /** The stars of a card's title: its copies' own, and those that `find` has by the title and the year. */
+  function starsOf(
+    card: TitleCard,
+    find: (card: TitleCard) => readonly LibrarySnapshot[] = starsBy[kindOf(card)].get(),
+  ): ReadonlyMap<ItemKey, LibrarySnapshot> {
     const own = card.sources.filter(({ libraryKey, itemKey }) =>
       library.of(libraryKey).isFavourite(itemKey),
     );
+    const adult = isAdult(card, []);
     return new Map(
-      [
-        ...own.map((copy) => recordOf(copy, isAdult(card, []))),
-        ...starsBy[kindOf(card)].get()(card),
-      ].map((star) => [star.itemKey, star]),
+      [...own.map((copy) => recordOf(copy, adult)), ...find(card)].map((star) => [
+        star.itemKey,
+        star,
+      ]),
     );
   }
 
@@ -252,6 +259,21 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   ): readonly AccountItem[] {
     const starred = new Set([...stars.values()].map(({ libraryKey }) => libraryKey));
     return copies.filter((copy) => isShown(copy) && !starred.has(copy.libraryKey));
+  }
+
+  /** `copy`'s, and one in each other library that has none. */
+  function starsToAdd(card: TitleCard, copy: AccountItem): readonly LibrarySnapshot[] {
+    const stars = starsOf(card);
+    const own = stars.has(copy.itemKey) ? [] : [copy];
+    const others = withoutStar(copiesToWrite(card, copy), stars);
+    const adult = isAdult(card, [...stars.values()]);
+    return [...own, ...others].map((one) => recordOf(one, adult));
+  }
+
+  /** Those that a library's choices hide too: shown again, one would come back in every library. */
+  function starsToTakeOff(card: TitleCard): readonly LibrarySnapshot[] {
+    const every = everyRecordOf(library.whole.get()).filter((record) => !isMinute(record));
+    return [...starsOf(card, recordsOfTitle(every)).values()];
   }
 
   // --- The writes -------------------------------------------------------------------------------
@@ -327,13 +349,7 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     star(card, copy, on) {
       if (!byTitle.get()) return setStar(recordOf(copy, isAdult(card, [])), on);
       return inTurn(async () => {
-        const stars = starsOf(card);
-        const others = withoutStar(copiesToWrite(card, copy), stars);
-        const own = stars.has(copy.itemKey) ? [] : [copy];
-        const adult = isAdult(card, [...stars.values()]);
-        const changes = on
-          ? [...own, ...others].map((one) => recordOf(one, adult))
-          : [...stars.values()];
+        const changes = on ? starsToAdd(card, copy) : starsToTakeOff(card);
         const done: LibrarySnapshot[] = [];
         try {
           for (const star of changes) {
@@ -372,7 +388,9 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
       };
       if (!byTitle.get()) return removeAll(records);
       return inTurn(() => {
-        const others = recordsLike(saved.progress.get(), records).filter(
+        // The hidden ones too, as for a star.
+        const every = everyRecordOf(library.whole.get()).filter(isMinute);
+        const others = recordsLike(every, records).filter(
           ({ itemKey }) => !records.some((record) => record.itemKey === itemKey),
         );
         return removeAll([...records, ...others]);
