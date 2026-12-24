@@ -12,7 +12,8 @@ export interface PlacedCards {
 /**
  * The cards to show when more have come. The first `held` cards shown stay where they are, with the
  * copies found since; after them everything is in `order` at once; what belongs before the last of
- * them waits, and is counted. With nothing held, everything takes its place.
+ * them waits, and is counted. With nothing held, everything takes its place. Films that are equal in
+ * `order` stay as they were shown: to change the order, `shown` is empty.
  *
  * A card that is no longer among `found` (its category was read again) goes, as in one account's grid.
  */
@@ -33,14 +34,13 @@ export function placeCards(
     });
   const still = currentOf(shown.slice(0, Math.max(0, held)));
   const last = still[still.length - 1];
-  if (last === undefined) {
-    return { cards: order === null ? found : [...found].sort(compare), waiting: 0 };
-  }
-  const rest = currentOf(shown.slice(held));
+  if (last === undefined && order === null) return { cards: found, waiting: 0 };
+  // Already in order: sorting them with a few more is quick, sorting everything isn't.
+  const rest = currentOf(shown.slice(Math.max(0, held)));
   // Not shown yet, in the order the accounts gave them.
   const fresh = [...now.values()];
   if (order === null) return { cards: [...still, ...rest, ...fresh], waiting: 0 };
-  const after = fresh.filter((card) => compare(card, last) >= 0);
+  const after = last === undefined ? fresh : fresh.filter((card) => compare(card, last) >= 0);
   return {
     cards: [...still, ...[...rest, ...after].sort(compare)],
     waiting: fresh.length - after.length,

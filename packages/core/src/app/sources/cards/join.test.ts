@@ -285,6 +285,15 @@ describe('what comes later', () => {
     const twice = copy(1, 'Larkhollow (2021)', { id: '9' });
     expect(cardsOf([twice, { ...twice }])[0]?.sources).toHaveLength(1);
   });
+
+  it('and when the second category comes after other accounts: two accounts of a server keep one each', () => {
+    const stream = (n: number, name: string): AccountItem => copy(n, name, { id: '9', server: 1 });
+    for (const name of ['Larkhollow (2021)', 'Larkhollow', 'FHD']) {
+      const [mine, theirs] = [stream(1, name), stream(2, name)];
+      const cards = cardsOf([mine], [theirs], [{ ...mine }], [{ ...theirs }]);
+      expect(cards.map(({ sources }) => sources)).toEqual([[mine, theirs]]);
+    }
+  });
 });
 
 /** What this test reads of QA-02b's catalogues (packages/test-fixtures/accounts/catalogues.ts). */
