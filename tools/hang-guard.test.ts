@@ -65,8 +65,8 @@ function pageOf({ stack, answer }: { stack?: readonly string[]; answer?: Answer 
   };
 }
 
-/** A run of one file, in the browser when there is a page; a tick a second, 10 s of silence. */
-function runOf(page?: ReturnType<typeof pageOf>, silentMs = 10_000) {
+/** A run of one file or more, in the browser when there is a page; a tick a second, 10 s of silence. */
+function runOf(page?: ReturnType<typeof pageOf>, silentMs = 10_000, files = 1) {
   const vitest = { config: { root: ROOT, watch: false } };
   const project = {
     name: page === undefined ? 'core' : 'ui-layout',
@@ -98,7 +98,13 @@ function runOf(page?: ReturnType<typeof pageOf>, silentMs = 10_000) {
     end,
   });
   guard.onInit(vitest as unknown as Vitest);
-  guard.onTestRunStart([module()] as unknown as Parameters<HangGuard['onTestRunStart']>[0]);
+  const others = Array.from({ length: files - 1 }, (_, i) => ({
+    moduleId: `${ROOT}/${String(i)}.test.ts`,
+    project,
+  }));
+  guard.onTestRunStart([module(), ...others] as unknown as Parameters<
+    HangGuard['onTestRunStart']
+  >[0]);
   return { guard, module, test, pending, words, end };
 }
 const seconds = (n: number): Promise<unknown> => vi.advanceTimersByTimeAsync(n * 1_000);
@@ -221,6 +227,17 @@ it('a file that says something now and then goes on, whatever its length', async
   expect(words).toEqual([]);
 });
 
+it('a file that has ended stays so when a test’s result comes after its end', async () => {
+  const { guard, module, test, words, end } = runOf(undefined, 10_000, 2);
+  await guard.onTestModuleQueued(module());
+  guard.onTestCaseReady(test('last'));
+  guard.onTestModuleEnd(module());
+  guard.onTestCaseResult(test('last'));
+  // The other file, which hasn't begun, has its own limit.
+  await seconds(19);
+  expect([words, end.mock.calls]).toEqual([[], []]);
+});
+
 it('a file that goes quiet in Node ends the run: its worker can’t be asked', async () => {
   const { guard, module, words, end } = runOf();
   await guard.onTestModuleQueued(module());
@@ -244,6 +261,16 @@ describe('a run where no file says anything', () => {
         '  The run ends here.',
       ].join('\n'),
     ]);
+    expect(end).toHaveBeenCalledOnce();
+  });
+
+  it('ends soon when Vitest still waits for a page that was closed', async () => {
+    const page = pageOf();
+    const { guard, module, words, end } = runOf(page);
+    await guard.onTestModuleQueued(module());
+    await seconds(20);
+    expect(page.close).toHaveBeenCalledOnce();
+    expect(words[1]).toContain('no file has said anything for 20 s.\n  Files still to end: none.');
     expect(end).toHaveBeenCalledOnce();
   });
 

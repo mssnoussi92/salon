@@ -154,12 +154,15 @@ export class HangGuard implements Reporter {
   private root = '';
   /** By name: Vitest has a new `TestModule` for a file once it is read. */
   private readonly running = new Map<string, Running>();
-  /** Files whose page is closed: what still comes of them counts for nothing. */
-  private readonly given = new Set<string>();
   private readonly watched = new Map<Page, Promise<Watched | undefined>>();
   private timer: NodeJS.Timeout | undefined;
-  /** The files of this run still to end. */
+  /**
+   * The files of this run still to end; one closed here counts as ended. What comes for any other is
+   * late, and counts for nothing: Vitest's reports overtake each other, a file's end its last test.
+   */
   private readonly left = new Set<string>();
+  /** A page was closed: Vitest has the run to end, and no coverage report to make first. */
+  private isGivenUp = false;
   /** Since any file said something. */
   private silentMsOfAll = 0;
 
@@ -175,9 +178,9 @@ export class HangGuard implements Reporter {
   }
   onTestRunStart(files: readonly TestSpecification[]): void {
     this.running.clear();
-    this.given.clear();
     this.left.clear();
     for (const file of files) this.left.add(nameOf(file));
+    this.isGivenUp = false;
     this.silentMsOfAll = 0;
     clearInterval(this.timer);
     this.timer = setInterval(() => void this.tick(), this.tickMs);
@@ -228,7 +231,7 @@ export class HangGuard implements Reporter {
   private heard(module: TestModule, last: string): Running {
     const { outOfTime = 0 } = this.running.get(nameOf(module)) ?? {};
     const now = { module, silentMs: 0, last, outOfTime };
-    if (!this.given.has(nameOf(module))) this.running.set(nameOf(module), now);
+    if (this.left.has(nameOf(module))) this.running.set(nameOf(module), now);
     this.silentMsOfAll = 0;
     return now;
   }
@@ -243,13 +246,14 @@ export class HangGuard implements Reporter {
     // All of them at once: the next tick comes while their pages are asked.
     for (const { module } of hung) {
       this.running.delete(nameOf(module));
-      this.given.add(nameOf(module));
+      this.left.delete(nameOf(module));
+      this.isGivenUp = true;
     }
     await Promise.all(hung.map((each) => this.closeFor(each)));
     this.silentMsOfAll += this.tickMs;
     // Nothing from any file: a page that never opened its next one, or that is closed here and that
     // Vitest still waits for. The coverage report comes after the last file, and is long.
-    const limit = this.silentMs * (this.left.size > 0 ? 2 : 5);
+    const limit = this.silentMs * (this.left.size > 0 || this.isGivenUp ? 2 : 5);
     if (this.silentMsOfAll >= limit) await this.endAll();
   }
 
