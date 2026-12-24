@@ -55,7 +55,7 @@ CompanionClient['index']['items'](indexId, kind, categoryId, page: { offset; lim
 - **By hand** (done, laptop, the test build with the companion and the mock, a TV's user agent): without an index, the message of today, and no second download on the next visit. With one, "34,661 films" from 70 pages, sorted A–Z, no list asked of the provider. A category of 37,551 films is above the bound: one page, then the message. No CSP violation.
 
 ## 8. Budgets
-A page: 100 ms on the server. First download: 150 KB, and the data worker counts in it: 148.2 KB before, 149.3 KB after. No style.
+A page: 100 ms on the server. First download: 150 KB, and the data worker counts in it: 148.6 KB before, 149.7 KB after. No style.
 
 **Measured** on `QA-04`'s 85,807 titles (build container, 351 categories, every page of the first 3,000 titles):
 
