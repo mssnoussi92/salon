@@ -108,6 +108,8 @@ describe('P1 a page', () => {
     expect(idsOf((await pageOf(filmsWhere({ languages: ['ar'] }))).items)).toEqual(['7']);
     const series = await pageOf(filmsWhere({ ratingMin: 7 }, { kind: 'series' }));
     expect(series.items.map(({ title }) => title)).toEqual(['Le Phare Bleu']);
+    // Years the wrong way round, which no filter of a device has, are a condition that nothing meets.
+    expect((await pageOf(filmsWhere({ yearFrom: 2025, yearTo: 2024 }))).total).toBe(0);
   });
 
   it('can be one title, or none past the last, with the same total', async () => {
