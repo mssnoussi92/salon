@@ -21,6 +21,8 @@ describe('parseConfigPatch', () => {
       longFilm: true,
     };
     expect(parseConfigPatch(strict)).toEqual(strict);
+    // CORE-20's 4K copy that this browser can't draw.
+    expect(parseConfigPatch({ hevcStreams: ['92001'] })).toEqual({ hevcStreams: ['92001'] });
     // US-46's line that stalls.
     expect(parseConfigPatch({ stallStreams: true })).toEqual({ stallStreams: true });
     // CMP-03a's panel that has moved.
@@ -47,6 +49,7 @@ describe('parseConfigPatch', () => {
     );
     expect(() => parseConfigPatch({ longFilm: 'yes' })).toThrow('longFilm must be a boolean');
     expect(() => parseConfigPatch({ stallStreams: 1 })).toThrow('stallStreams must be a boolean');
+    expect(() => parseConfigPatch({ hevcStreams: 'all' })).toThrow('hevcStreams must be a list');
     for (const redirectApi of [8899, 'localhost:8899', 'http://localhost/player_api.php']) {
       expect(() => parseConfigPatch({ redirectApi })).toThrow('redirectApi must be');
     }

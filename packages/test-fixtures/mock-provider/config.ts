@@ -77,6 +77,11 @@ export interface MockConfig {
    */
   readonly longFilm: boolean;
   /**
+   * Stream IDs whose `.mp4` is `vod-hevc.mp4`, a film with its picture in HEVC (CORE-20: a 4K copy):
+   * a browser with no HEVC decoder plays its sound alone, and says no error. Empty by default.
+   */
+  readonly hevcStreams: readonly string[];
+  /**
    * A line that stalls (US-46): while true, the streams given out before it was turned on get no
    * more media bytes. Their answers open now stop where they are and keep their connections (and
    * the account's slot) until the client goes away; a new request on their tokens gets nothing.
@@ -141,6 +146,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   connectionsPer: 'stream',
   mediaBytesPerSec: 0,
   longFilm: false,
+  hevcStreams: [],
   stallStreams: false,
   redirectHost: 'same',
   liveWindow: 3,
@@ -230,7 +236,9 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   if (value['accountState'] !== undefined) {
     patch.accountState = oneOf(ACCOUNT_STATES, value['accountState'], 'accountState');
   }
-  if (value['failStreams'] !== undefined) patch.failStreams = streamIds(value['failStreams']);
+  for (const key of ['failStreams', 'hevcStreams'] as const) {
+    if (value[key] !== undefined) patch[key] = streamIds(value[key], key);
+  }
   if (value['failStatus'] !== undefined) {
     const status = count(value['failStatus'], 'failStatus', 400);
     if (status > 599) throw new TypeError('failStatus must be an integer from 400 to 599');
@@ -239,12 +247,12 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   return patch;
 }
 
-/** `failStreams`: stream IDs, each a string of digits as in a stream URL. */
-function streamIds(value: unknown): readonly string[] {
+/** Stream IDs, each a string of digits as in a stream URL. */
+function streamIds(value: unknown, name: string): readonly string[] {
   if (Array.isArray(value) && value.every((id) => typeof id === 'string' && /^\d+$/.test(id))) {
     return [...(value as string[])];
   }
-  throw new TypeError('failStreams must be a list of stream IDs (strings of digits)');
+  throw new TypeError(`${name} must be a list of stream IDs (strings of digits)`);
 }
 
 function parseReply(value: unknown): FixtureReply {
