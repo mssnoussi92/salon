@@ -57,6 +57,14 @@ describe('a sorted grid', () => {
     expect([letters(cards), waiting]).toEqual(['ABDEFGHI', 0]);
   });
 
+  it('sorts the cards shown with the ones that came, nobody being in it: the same as all of them', () => {
+    const third = cardsOf(mine, theirs, [copy(3, 'Cove (2020)'), copy(3, 'Brook 4K (2020)')]);
+    const now = placeCards(first, both, 0, aToZ).cards;
+    const { cards, waiting } = placeCards(now, third, 0, aToZ);
+    expect([letters(cards), waiting]).toEqual(['ABCDEFGHI', 0]);
+    expect(cards).toEqual(placeCards([], third, 0, aToZ).cards);
+  });
+
   it('puts a film with the same value after the held one', () => {
     const at = (n: number, name: string, addedAt: number) => copy(n, name, { addedAt });
     const own = [at(1, 'Brook (2020)', 9), at(1, 'Delta (2020)', 5)];

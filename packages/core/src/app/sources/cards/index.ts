@@ -1,5 +1,6 @@
 // One card per film and per series across the accounts (CORE-20; OD-24): the shapes, the numbers, the
-// pure rules and the libraries by title; the rest comes with DESIGN.md §12's pull requests.
+// pure rules, the entry that is open and the libraries by title. A card's copies come with DESIGN.md
+// §12's pull requests.
 export { copiesInOrder, nextCopies } from './best.ts';
 export { createCardLibrary, goesByTitle, type CardLibraryDeps } from './card-library.ts';
 export { createCardMemory, followLeft, type CardMemoryDeps, type LeftDeps } from './card-memory.ts';
@@ -18,6 +19,7 @@ export {
   type RecordsOptions,
 } from './records.ts';
 export { nextElsewhere, sameEpisode } from './series.ts';
+export { createTitleCards } from './title-cards.ts';
 export type {
   CardCopies,
   CardLibrary,
@@ -29,6 +31,7 @@ export type {
   MemberApart,
   TitleCard,
   TitleCards,
+  TitleCardsDeps,
   TitleCardsVisit,
   TitleRecords,
 } from './types.ts';
