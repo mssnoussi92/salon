@@ -6,10 +6,18 @@ import { parseXtreamConfig, xtreamSourceKey, type XtreamConfig } from './config.
 import { parseXtreamPaste } from './paste.ts';
 import { createXtreamProvider } from './provider.ts';
 
-export const xtreamFactory: SourceFactory<XtreamConfig> = {
+/**
+ * The data worker's: without the reading of pasted text, which is the login form's, on the main
+ * thread. It weighs 3 KB (gzip) in the worker's file, a part of the first download (04 §1.5 B6).
+ */
+export const xtreamDataFactory: SourceFactory<XtreamConfig> = {
   type: 'xtream',
   parseConfig: parseXtreamConfig,
-  parsePaste: parseXtreamPaste,
   sourceKey: xtreamSourceKey,
   create: createXtreamProvider,
+};
+
+export const xtreamFactory: SourceFactory<XtreamConfig> = {
+  ...xtreamDataFactory,
+  parsePaste: parseXtreamPaste,
 };
