@@ -236,6 +236,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | The largest answer | 50 KB | 38 | 42 |
 
 - **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
+- **Since the lists are weighed** (§6; two runs of each, 2026-12-24) the build peaks are lower with five accounts searched: 237 and 255 MB, and 255 and 258 with the sizes of account-5. Alone: 222 and 226, 219 and 227. The other rows are as above.
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
