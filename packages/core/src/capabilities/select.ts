@@ -91,6 +91,21 @@ export function selectRule(
   return profile.rules.find((rule) => ruleMatches(rule, media, engineMajor));
 }
 
+/**
+ * The profile's own rule says that this device doesn't play it: nothing in the app does, another app
+ * comes first, or its badge says so. The rules alone, never a learned failure, which is about a whole
+ * container (CORE-20: `CopyChoice.cannotPlay`), nor a warning ("Likely no sound").
+ */
+export function ruledOut(
+  profile: CapabilityProfile,
+  media: MediaFacts,
+  engineMajor: number,
+): boolean {
+  const rule = selectRule(profile, media, engineMajor);
+  const first = rule?.routes[0];
+  return first === undefined || first.via === 'external' || rule?.badge === 'format-unsupported';
+}
+
 /** The parts of a `KeyboardEvent` the lookup reads. */
 export interface KeyFacts {
   readonly key: string;
