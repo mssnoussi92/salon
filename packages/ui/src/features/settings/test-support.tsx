@@ -53,7 +53,12 @@ export { settle };
 
 // Settings' chunk, loaded before the tests of every file that imports this support. The first test
 // used to load it cold, longer than settle() waited under a full coverage run (CHORE-FLAKE-8, -9).
-warmUp(() => import('./settings-screen.tsx'));
+// The French words too: the language is chosen here, and the test's 1 s to see it ran out while they
+// loaded cold (CHORE-FLAKE-17).
+warmUp(
+  () => import('./settings-screen.tsx'),
+  () => import('../../i18n/fr.ts'),
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);

@@ -1,7 +1,7 @@
 // A held key in the TV's poster grid (US-14b; virtual DESIGN.md §17), in a real Chromium with the real
 // stylesheets: what a step costs, counted in tiles and not in milliseconds, what is on screen at each
 // frame, and when the posters are asked for. Placeholders only: made-up names, a one-pixel picture.
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
@@ -20,6 +20,10 @@ import {
 const COLUMNS = 6;
 const COUNT = 2_000;
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+// The one test's work is 200 drawn frames: 4 s in CI, 9 s on the build container, and 17 to 19 s
+// measured with three pages and a busy process on one core, above the project's 15 s.
+vi.setConfig({ testTimeout: 45_000 });
 
 beforeAll(() => {
   const global = document.createElement('style');
