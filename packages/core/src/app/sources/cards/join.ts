@@ -69,8 +69,7 @@ export function createCardJoin(): CardJoin {
   const streams = new Map<ItemKey, number>();
   /** The undated keys that an account has had, by its server: no other account of it joins by them. */
   const settled = new Map<LibraryKey, Set<string>>();
-  /** This account's streams, and its undated cards: where, or -1 when there are two by a key. */
-  let given = new Set<ItemKey>();
+  /** This account's undated cards: where, or -1 when there are two by a key. */
   let undated = new Map<string, number>();
   let server: LibraryKey | undefined;
 
@@ -84,13 +83,15 @@ export function createCardJoin(): CardJoin {
   return {
     add(copies) {
       for (const { copy, match } of copies) {
-        const { itemKey, libraryKey } = copy;
-        if (given.has(itemKey)) continue;
-        given.add(itemKey);
+        const { accountId, itemKey, libraryKey } = copy;
         server = libraryKey;
-        const at = streams.get(itemKey) ?? (match?.dated ? places.get(match.key) : undefined);
+        const same = streams.get(itemKey);
+        const at = same ?? (match?.dated ? places.get(match.key) : undefined);
         if (at !== undefined) {
-          join(at, [copy]);
+          // Asked of the card, not of this turn: an account's second list may come after others'.
+          const has = (one: AccountItem): boolean =>
+            one.itemKey === itemKey && one.accountId === accountId;
+          if (same === undefined || !cards[at]?.sources.some(has)) join(at, [copy]);
           continue;
         }
         if (match !== null) {
@@ -120,7 +121,6 @@ export function createCardJoin(): CardJoin {
       if (server !== undefined) {
         settled.set(server, new Set([...(settled.get(server) ?? []), ...undated.keys()]));
       }
-      given = new Set();
       undated = new Map();
       server = undefined;
     },

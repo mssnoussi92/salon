@@ -119,6 +119,9 @@ export interface TitleCards {
    * same accounts, servers, categories and adult switches are the same entry, and what is held stays
    * held; else it is read anew. `order` is the same function for the same order. The visit before,
    * whichever screen has it, does nothing any more.
+   *
+   * `group` has a visible category, as every entry of the rail: with none there is nothing to read,
+   * and the state stays `loading`.
    */
   open(kind: TitleKind, group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
   /**

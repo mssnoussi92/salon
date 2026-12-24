@@ -77,6 +77,8 @@ export function createEntry(
   let unended: AccountId | null = null;
   /** The first list was joined in the order chosen then, not in its provider's. */
   let sorted = false;
+  /** The first list, while its names are read: its cards are shown before it is among `joined`. */
+  let growing: Part | null = null;
   /** A list was read again since it was joined. */
   let outdated = false;
 
@@ -121,11 +123,23 @@ export function createEntry(
     return [...cards].sort((a, b) => placeOf(a) - placeOf(b));
   }
 
-  function place(found = join.cards()): void {
+  /**
+   * The cards that may be shown: those of an account that has more to come wait for its last list.
+   * While a list left half read is read again, the join has none, and those shown are all there is.
+   */
+  function ended(): readonly TitleCard[] {
+    const found = join.cards();
+    if (found.length === 0) return shown;
+    return unended === null ? found : found.slice(0, shown.length + waiting);
+  }
+
+  function place(found: readonly TitleCard[]): void {
     const given = order === null && sorted ? asGiven(found) : found;
     ({ cards: shown, waiting } = placeCards(shown, given, held, order));
     behind = false;
-    untidy = held > 0 && (untidy || waiting > 0);
+    // In Provider order nothing waits, but those held may be as another order had them.
+    const inPlace = order !== null || given.every((card, at) => card === shown[at]);
+    untidy = held > 0 && (untidy || waiting > 0 || !inPlace);
     show();
   }
 
@@ -234,27 +248,33 @@ export function createEntry(
       sorted = true;
     }
     // While there is nothing to look at, its films show as their names are read.
-    const growing = others === 0 && shown.length === 0;
+    const grows = others === 0 && shown.length === 0;
+    if (grows) growing = part;
     let last = -limits.publishEveryMs;
     const keyed = await namesOf(part, inOrder, signal, (slice, read) => {
-      if (!growing) return;
+      if (!grows) return;
       join.add(slice);
       // The first films together, enough for a screen, however short the first tasks are.
       if (read < Math.min(limits.sliceItems, items.length)) return;
       if (clock.monotonic() - last < limits.publishEveryMs) return;
       last = clock.monotonic();
-      place();
+      place(join.cards());
     });
     if (keyed === null) {
-      // Half a list is no use to the join: the next visit reads it again.
-      if (growing) join = createCardJoin();
+      // Half a list is no use to the join: the next visit reads it again, before any other.
+      if (grows) {
+        join = createCardJoin();
+        unended = null;
+      }
       return;
     }
-    if (!growing) join.add(keyed);
+    growing = null;
+    if (!grows) join.add(keyed);
     part.list = { items, keyed };
     joined = [...joined, part];
     unended = part.member.accountId;
-    await settled(part, signal, growing ? place : show);
+    // None of the first cards can go on another's, whatever its account has to come.
+    await settled(part, signal, others === 0 ? () => place(join.cards()) : show);
   }
 
   /** Joins every list again, some having been read again: in the order they came the first time. */
@@ -269,7 +289,7 @@ export function createEntry(
     join = again;
     outdated = false;
     untidy = true;
-    place();
+    place(join.cards());
   }
 
   // --- Reading: one list after another ----------------------------------------------------------
@@ -308,8 +328,9 @@ export function createEntry(
     const late = new Set<Promise<void>>();
     while (!signal.aborted) {
       const next = parts.filter(({ todo, asked }) => todo && !asked);
-      // What is new before what is read again.
-      const part = next.find(isComing) ?? next[0];
+      // First the list that was left half read: its cards are shown, and only it gives them again.
+      // Then what is new, before what is read again.
+      const part = next.find((one) => one === growing) ?? next.find(isComing) ?? next[0];
       if (part !== undefined) {
         const { answer, done } = take(part, signal);
         late.add(done);
@@ -370,14 +391,15 @@ export function createEntry(
     order = next;
     held = 0;
     if (shown.length === 0) return;
+    const found = ended();
     // Equal ones go by the providers' order, not by the one before.
     shown = [];
-    place();
+    place(found);
   }
 
   function settle(): void {
     held = 0;
-    if (behind || untidy) place();
+    if (behind || untidy) place(ended());
   }
 
   function retry(): void {

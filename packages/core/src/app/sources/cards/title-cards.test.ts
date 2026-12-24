@@ -443,6 +443,88 @@ describe('the lists, one account after another (DESIGN.md §3)', () => {
     await rest(t);
     expect(cardsIn(t, visit)).toEqual(['1:614001', '2:624001', '3:634001 2:624501']);
   });
+
+  it('one stream in its two categories is one copy, when the second is slow or asked again too', async () => {
+    const twice: FixtureCategory = {
+      id: 6245,
+      name: 'FR: EXAMPLE FILMS',
+      items: [{ id: 624001, name: 'Example B (2020)' }],
+    };
+    for (const what of ['slow', 'asked again'] as const) {
+      const t = await setup({
+        films: { 1: ['Example A (2020)'], 2: ['Example B (2020)'], 3: ['Example C (2020)'] },
+        more: { 2: [twice] },
+      });
+      const films = await entry(t);
+      const [, , second] = films.members;
+      expect(second?.category.id).toBe('6245');
+      if (what === 'asked again') {
+        const items = t.titles.movie.items.bind(t.titles.movie);
+        const once = vi.spyOn(t.titles.movie, 'items').mockImplementation(async (member, o) => {
+          if (member !== second) return items(member, o);
+          once.mockImplementation(items);
+          throw fail('PROVIDER_DOWN', 'load-category');
+        });
+      }
+      t.transport.holding = what === 'slow';
+      const visit = t.cards.open('movie', films, null);
+      for (const n of [1, 2]) {
+        await rest(t);
+        t.transport.release(n);
+      }
+      await rest(t);
+      t.clock.advance(CARD_LIMITS.overtakeAfterMs);
+      await rest(t);
+      expect(apartIn(t, visit)).toEqual(what === 'slow' ? [] : ['2:6245 failed PROVIDER_DOWN']);
+      t.transport.holding = false;
+      t.transport.release();
+      visit.retry();
+      await rest(t);
+      expect(ready(visit)).toMatchObject({ coming: [], apart: [] });
+      expect(cardsIn(t, visit)).toEqual(['1:614001', '2:624001', '3:634001']);
+      t.cards.forget();
+      t.close();
+    }
+    current = undefined;
+  });
+
+  it.each(['sorted', 'settled'] as const)(
+    '%s between two lists of one account: its cards still wait for its last one',
+    async (what) => {
+      const second: FixtureCategory = {
+        id: 6345,
+        name: 'FR: EXAMPLE FILMS',
+        items: [{ id: 634501, name: 'Example Wendelgrove (2020)' }],
+      };
+      const t = await setup({
+        // Without a year: account 3's goes on account 1's card, once account 3 has ended.
+        films: { 1: ['Example Larkhollow'], 2: ['Example Arbor'], 3: ['Example Larkhollow'] },
+        more: { 3: [second] },
+      });
+      const films = await entry(t);
+      t.transport.holding = true;
+      const visit = t.cards.open('movie', films, aToZ);
+      for (const n of [1, 2, 3]) {
+        await rest(t);
+        t.transport.release(n);
+        await rest(t);
+        visit.hold(1);
+      }
+      expect(t.transport.pending()).toEqual(['3:get_vod_streams:6345']);
+      expect([titlesIn(visit), ready(visit).waiting]).toEqual([['Larkhollow'], 1]);
+      if (what === 'sorted') visit.sort(zToA);
+      else visit.settle();
+      const placed = what === 'sorted' ? ['Larkhollow', 'Arbor'] : ['Arbor', 'Larkhollow'];
+      expect(titlesIn(visit)).toEqual(placed);
+      visit.hold(2);
+      t.transport.release();
+      await rest(t);
+      expect(titlesIn(visit).slice(0, 2)).toEqual(placed);
+      visit.settle();
+      const all = ['2:624001', '1:614001 3:634001', '3:634501'];
+      expect(cardsIn(t, visit)).toEqual(what === 'sorted' ? all.reverse() : all);
+    },
+  );
 });
 
 describe('what a device may hold (DESIGN.md §3)', () => {
@@ -617,6 +699,32 @@ describe('the grid keeps still (DESIGN.md §4)', () => {
     visit.sort(null);
     expect(titlesIn(visit)).toEqual(['C', 'A', 'B', 'D']);
   });
+
+  it('T13 Provider order chosen while the first list is read in another one: put right by `settle`', async () => {
+    const names = numbered(100, 400).reverse();
+    const t = await setup({ films: { 1: names, 2: [], 3: [] } });
+    const films = await entry(t);
+    let visit = t.cards.open('movie', films, aToZ);
+    const asWritten = ['499', '498', '497', '496'];
+    for (const how of ['settle', 'open'] as const) {
+      for (let i = 0; i < 3; i += 1) await task(t);
+      visit.sort(null);
+      visit.hold(4);
+      await rest(t);
+      // Those that are held keep their place, in the order they were read in.
+      expect(titlesIn(visit).slice(0, 4)).toEqual(['100', '101', '102', '103']);
+      if (how === 'settle') {
+        visit.settle();
+      } else {
+        visit.close();
+        visit = t.cards.open('movie', films, null);
+      }
+      expect(titlesIn(visit).slice(0, 4)).toEqual(asWritten);
+      expect(titlesIn(visit)).toHaveLength(400);
+      t.cards.forget();
+      visit = t.cards.open('movie', films, aToZ);
+    }
+  });
 });
 
 describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
@@ -709,7 +817,7 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(titlesIn(again)).toEqual(['Delta', 'Fen', 'Grove', 'Heath']);
     expect(cardsIn(t, again)[0]).toBe('1:614002');
     expect(ready(again)).toMatchObject({ waiting: 2, coming: [], apart: [] });
-    // Each list was asked for once: the others' names aren't read again for one that changed.
+    // Each list was asked for once.
     expect(askedIn(t)).toEqual(['1:6140', '2:6240', '3:6340']);
     again.settle();
     expect(titlesIn(again)).toEqual(['Arbor', 'Cove', 'Delta', 'Fen', 'Grove', 'Heath']);
@@ -744,22 +852,27 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
   });
 
   it('T15 changed while a film was open: as it was left at once, then with what is new', async () => {
-    const t = await setup({ films: { 1: ['Example B (2020)'], 2: [], 3: [] } });
+    const t = await setup({ films: { 1: ['Example B (2020)'], 2: [], 3: ['Example C'] } });
     const visit = t.cards.open('movie', await entry(t), null);
     await rest(t);
+    const [, before] = ready(visit).cards;
     visit.close();
     t.clock.advance(13 * HOUR);
     give(1, ['Example A (2020)', 'Example B (2020)']);
     await t.titles.movie.items((await entry(t)).members[0] as CategoryGroup['members'][number]);
     await rest(t);
-    expect(titlesIn(visit)).toEqual(['B']);
+    expect(titlesIn(visit)).toEqual(['B', 'C']);
     const back = t.cards.open('movie', await entry(t), null);
     back.hold(1);
-    expect(titlesIn(back)).toEqual(['B']);
+    expect(titlesIn(back)).toEqual(['B', 'C']);
     await rest(t);
-    expect(titlesIn(back)).toEqual(['B', 'A']);
+    expect(titlesIn(back)).toEqual(['B', 'C', 'A']);
+    // Account 3's names weren't read again for a list of account 1: its copy is the one it was.
+    const [, after] = ready(back).cards;
+    expect(after).not.toBe(before);
+    expect(after?.sources[0]).toBe(before?.sources[0]);
     back.settle();
-    expect(titlesIn(back)).toEqual(['A', 'B']);
+    expect(titlesIn(back)).toEqual(['A', 'B', 'C']);
   });
 
   it('T16 closed, it asks for nothing more, and what comes late is dropped', async () => {
@@ -860,6 +973,86 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(titlesIn(back)).toEqual(names.map((name) => name.slice('Example '.length, -7)));
     // The first list was in the cache.
     expect(askedIn(t)).toEqual(['2:6240', '3:6340']);
+  });
+
+  it('T19 and another account’s, the first one being slow: the cards held at Back stay', async () => {
+    const t = await setup({ films: { 1: numbered(100, 60), 2: numbered(200, 300), 3: [] } });
+    const films = await entry(t);
+    t.transport.holding = true;
+    const visit = t.cards.open('movie', films, null);
+    await rest(t);
+    t.clock.advance(CARD_LIMITS.overtakeAfterMs);
+    await rest(t);
+    t.transport.release(2);
+    await task(t);
+    expect(cardsIn(t, visit)).toHaveLength(50);
+    visit.close();
+    t.clear();
+    t.transport.holding = false;
+    const back = t.cards.open('movie', films, null);
+    back.hold(4);
+    const seen = new Set<string>();
+    const stop = back.state.subscribe(() => seen.add(titlesIn(back).slice(0, 4).join(' ')));
+    await rest(t);
+    stop();
+    expect([...seen]).toEqual(['200 201 202 203']);
+    expect(comingIn(t, back)).toEqual([]);
+    // As if it had not been left: account 2's, then what account 1 adds.
+    const written = [...numbered(200, 300), ...numbered(100, 60)];
+    expect(titlesIn(back)).toEqual(written.map((name) => name.slice('Example '.length, -7)));
+    expect(askedIn(t)).toEqual(['1:6140', '3:6340']);
+  });
+
+  it('T19 what is shown of a list left half read stays while it is read again, in any order', async () => {
+    const t = await setup({ films: { 1: numbered(100, 400).reverse(), 2: [], 3: [] } });
+    const films = await entry(t);
+    const visit = t.cards.open('movie', films, aToZ);
+    await task(t);
+    await task(t);
+    visit.sort(zToA);
+    visit.hold(4);
+    t.clock.advance(CARD_LIMITS.publishEveryMs);
+    await task(t);
+    const { cards, waiting } = ready(visit);
+    expect(waiting).toBeGreaterThan(0);
+    visit.close();
+    await rest(t);
+    // Back puts things in their places, and so does another order: no card goes.
+    const back = t.cards.open('movie', films, zToA);
+    expect(titlesIn(back)).toEqual([...titlesIn(back)].sort().reverse());
+    expect(ready(back).cards).toHaveLength(cards.length);
+    back.sort(null);
+    expect(ready(back).cards).toHaveLength(cards.length);
+    back.hold(4);
+    await rest(t);
+    expect(titlesIn(back).slice(0, 4)).toEqual(['149', '148', '147', '146']);
+    back.settle();
+    expect(titlesIn(back)).toEqual(Array.from({ length: 400 }, (_, i) => String(499 - i)));
+  });
+
+  it('T19 so does it when its account’s list before it was empty, and it takes over 3 s', async () => {
+    const second: FixtureCategory = {
+      id: 6145,
+      name: 'FR: EXAMPLE FILMS',
+      items: numbered(100, 120).map((name, at) => ({ id: 614501 + at, name })),
+    };
+    const t = await setup({ films: { 1: [], 2: [], 3: [] }, more: { 1: [second] } });
+    const films = await entry(t);
+    const visit = t.cards.open('movie', films, null);
+    await vi.waitFor(async () => {
+      await task(t);
+      expect(cardsIn(t, visit)).toHaveLength(50);
+    });
+    visit.close();
+    await rest(t);
+    const back = t.cards.open('movie', films, null);
+    const least: number[] = [];
+    const stop = back.state.subscribe(() => least.push(ready(back).cards.length));
+    t.clock.advance(CARD_LIMITS.overtakeAfterMs);
+    await rest(t);
+    stop();
+    expect(Math.min(...least)).toBeGreaterThanOrEqual(50);
+    expect(cardsIn(t, back)).toHaveLength(120);
   });
 
   it('T19 left in any task and opened again, sorted in any task: the same cards in the end', async () => {
