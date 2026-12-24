@@ -276,7 +276,7 @@ describe("a film's page: its poster from the list, then its backdrop (05 §4.8)"
     expect(clock.pending()).toBe(0);
   });
 
-  it('it leaves like any other once the words name another film', () => {
+  it('the poster leaves like any other once the words name another film', () => {
     const { say, now, clock, model } = standing(POSTER_A);
     say(A);
     clock.advance(WINDOW_REST_MS);
