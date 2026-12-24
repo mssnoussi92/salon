@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, round 18 (room for `CORE-20`, `UI-18`, `CHORE-PLAYER-16`) |
 | Priority, size, lane | M; M; L6 Features, FE-3, with L1's `tools/check-budgets` listed. Reviewer: a different agent. No design PR |
-| Written, status | FE-3 for the orchestrator, 2026-12-24. In progress |
+| Written, status | FE-3 for the orchestrator, 2026-12-24. In review (PR #129) |
 
 **Goal.** `player-screen` is at 59.7 of its 60 KB. What a picture doesn't need to start leaves it. Nothing changes for the household.
 
