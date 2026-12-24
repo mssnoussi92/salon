@@ -172,13 +172,14 @@ describe('pickTitles: one pass, newest first', () => {
 describe('PR 1, the facts in the file, format 2 (DESIGN.md §3)', () => {
   it.todo('N1 a file of format 1 is removed and asks for a build, as any other format');
   it.todo('N2 the four lists come back as they were written, each as long as the titles');
-  it.todo('N3 a list the header doesn’t name, or names with another length, is a broken file');
+  it.todo('N3 one of the four that the header doesn’t name, or with another length: a broken file');
   it.todo(
     'N4 a list that this build doesn’t know is passed over: HOME-03 adds one without a format 3',
   );
   it.todo('N5 the bytes of an open index count them: residents keep to 48 MB');
   it.todo('N6 a genre reaches the build from the film and series lists, and no device keeps one');
   it.todo('N7 the genre rules’ version is among the file’s rules: another one makes it old');
+  it.todo('N7b F7 holds the four lists: another order of the tags or the genres takes a format');
   it.todo(
     'N8 a build says how many titles have a rating, one above 9.5, a year, a genre: counts only',
   );

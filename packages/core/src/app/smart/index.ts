@@ -2,7 +2,7 @@
 // as one list of cards. Nothing makes them before the rails have them (DESIGN.md §12), and then in
 // the chunk of Movies and Series.
 export { SMART_PAGES } from './limits.ts';
-export { mergePages, NEWEST_FIRST, type AccountPages, type MergedCards } from './merge.ts';
+export { mergePages, type AccountPages, type MergedCards, type MergeOptions } from './merge.ts';
 export type {
   AccountCount,
   SmartCards,

@@ -1,9 +1,10 @@
-// The accounts' answers as one list of cards (US-64; DESIGN.md §5), pure. Each account gives its
+// The accounts' answers as one list of cards (US-64; DESIGN.md §5, §6), pure. Each account gives its
 // titles newest first, a page at a time, and only as far as the grid needs: this puts the pages
-// together in one order that later pages never change.
-import type { AccountId } from '../../domain/index.ts';
-import { createCardJoin, type KeyedCopy } from '../sources/cards/join.ts';
-import type { ItemOrder, TitleCard } from '../sources/cards/types.ts';
+// together in one order that later pages never change, and keeps the cards on screen where they are
+// when an account comes late.
+import type { AccountId, ItemSummary } from '../../domain/index.ts';
+import { createCardJoin, keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
 
 /** What an account has given so far. */
 export interface AccountPages {
@@ -17,17 +18,37 @@ export interface AccountPages {
   readonly hasMore: boolean;
 }
 
+export interface MergeOptions {
+  /**
+   * `AccountsView.together`: the copies of a film are one card. False with one account chosen, and
+   * under All accounts while one alone takes part: each of its titles is a card then, HD and 4K two
+   * (US-71 AC12), because its pages have no list of a card's copies.
+   */
+  readonly together: boolean;
+  /** Cards at most, the held ones among them: what the grid may soon show, `maxCards` at the end. */
+  readonly wanted: number;
+  /** `SmartPages.maxCards`: also the titles that are read of an account that comes late. */
+  readonly maxCards: number;
+  /** The first cards shown, up to the last one on screen: they stay as they are. None: nobody looks. */
+  readonly held?: readonly TitleCard[];
+}
+
 export interface MergedCards {
-  /** At most as many as were wanted. More pages add cards after these and copies on them. */
+  /**
+   * The held ones, then the others, newest first. Without a late account, more pages only add cards
+   * after these and copies on them.
+   */
   readonly cards: readonly TitleCard[];
-  /** Whose next page is needed for more cards; empty: there are enough, or there are no others. */
+  /**
+   * Newer than the last held card, and not shown: they take their place once nothing is held. A held
+   * card may go up then too, with a newer copy, and it isn't counted: put them in order at 0 as well.
+   */
+  readonly waiting: number;
+  /** Whose next page is needed; empty: there are enough cards, or there are no others. */
   readonly awaited: readonly AccountId[];
 }
 
-const addedAt = ({ copy }: KeyedCopy): number => copy.item.addedAt ?? 0;
-
-/** The order of a smart category, for `placeCards`: an account that comes late moves no card held. */
-export const NEWEST_FIRST: ItemOrder = (a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0);
+const addedAt = ({ addedAt: at = 0 }: ItemSummary): number => at;
 
 /**
  * The next titles of all the accounts, the newest first, one added at the same time from the account
@@ -45,11 +66,11 @@ function inOrder(accounts: readonly AccountPages[]): {
     let head: KeyedCopy | undefined;
     const awaited: AccountId[] = [];
     accounts.forEach((account, at) => {
-      const copy = account.copies[taken[at] as number];
-      if (copy === undefined) {
+      const next = account.copies[taken[at] as number];
+      if (next === undefined) {
         if (account.hasMore) awaited.push(account.accountId);
-      } else if (head === undefined || addedAt(copy) > addedAt(head)) {
-        head = copy;
+      } else if (head === undefined || addedAt(next.copy.item) > addedAt(head.copy.item)) {
+        head = next;
         newest = at;
       }
     });
@@ -57,6 +78,20 @@ function inOrder(accounts: readonly AccountPages[]): {
     copies.push(head);
     (taken[newest] as number) += 1;
   }
+}
+
+/** The copies of the held cards with their keys: read again only for one that no page has any more. */
+function copiesOf(
+  held: readonly TitleCard[],
+  accounts: readonly AccountPages[],
+): readonly KeyedCopy[] {
+  if (held.length === 0) return [];
+  const known = new Map(
+    accounts.flatMap(({ copies }) => copies.map((one) => [one.copy, one] as const)),
+  );
+  return held.flatMap(({ sources }) =>
+    sources.flatMap((copy) => known.get(copy) ?? keyCopies([copy])),
+  );
 }
 
 /**
@@ -67,16 +102,46 @@ function inOrder(accounts: readonly AccountPages[]): {
  * Copies without a year stay apart, two accounts' too: they join only when an account has a single
  * one by that title, and nobody has seen the whole of its list (`endAccount` is never said).
  *
- * An account that is left out, because it didn't answer, isn't in `accounts`. One that comes late is
- * added once its pages reach the last card shown: before that, the cards below its last title would
- * be missing here, and `placeCards` would take them off the screen.
+ * **What is held** goes into the join first, so a held card keeps its place, its key and the copy it
+ * shows, gets the others behind it, and stays when no page has it any more (the search's `placed`).
+ * `placeCards` isn't for this list: there an account that comes later never changes a card's first
+ * copy, and here the newest copy leads.
+ *
+ * **An account that comes late** is one whose pages all stand above the last held card. Until they
+ * reach it, or `maxCards` titles are read, its next page is asked for, whatever the others gave; and
+ * the others' cards don't wait for it. After that it is an account like the others, or, when all it
+ * gave is newer, it waits as a whole.
+ *
+ * An account that is left out, because it didn't answer, isn't in `accounts`.
  */
-export function mergePages(accounts: readonly AccountPages[], wanted: number): MergedCards {
-  const { copies, awaited } = inOrder(accounts);
+export function mergePages(
+  accounts: readonly AccountPages[],
+  { together, wanted, maxCards, held = [] }: MergeOptions,
+): MergedCards {
+  const last = held[held.length - 1]?.sources[0].item;
+  const isAbove = (item: ItemSummary): boolean =>
+    last !== undefined && addedAt(item) > addedAt(last);
+  const isLate = ({ copies, hasMore }: AccountPages): boolean => {
+    const end = copies[copies.length - 1];
+    return hasMore && last !== undefined && (end === undefined || isAbove(end.copy.item));
+  };
+  const { copies, awaited } = inOrder(
+    accounts.map((account) => (isLate(account) ? { ...account, hasMore: false } : account)),
+  );
+
   const join = createCardJoin();
-  join.add(copies);
+  const all = [...copiesOf(held, accounts), ...copies];
+  // Without a key a copy joins nothing: a title that two pages have is still there once.
+  join.add(together ? all : all.map(({ copy }) => ({ copy, match: null })));
   const cards = join.cards();
-  return cards.length >= wanted
-    ? { cards: cards.slice(0, wanted), awaited: [] }
-    : { cards, awaited };
+  const others = cards.slice(held.length);
+  const after = others.filter(({ sources: [first] }) => !isAbove(first.item));
+
+  const late = accounts.filter((one) => isLate(one) && one.copies.length < maxCards);
+  const isEnough = held.length + after.length >= wanted;
+  return {
+    cards: [...cards.slice(0, held.length), ...after.slice(0, Math.max(0, wanted - held.length))],
+    waiting: Math.min(others.length - after.length, maxCards),
+    awaited: [...late.map(({ accountId }) => accountId), ...(isEnough ? [] : awaited)],
+  };
 }

@@ -13,7 +13,13 @@ export type SmartKind = Exclude<CatalogueKind, 'live'>;
 /** What a filter may ask for as a language: the chips a card can show (ADR-0019 §5). */
 export type SmartLanguage = Exclude<LangTag, 'other'>;
 
-/** The genres, whatever words a provider writes them in (genre-rules.ts). */
+/**
+ * The genres, whatever words a provider writes them in (genre-rules.ts).
+ *
+ * Their order is part of the companion's index file: a bit each, all 16 taken (facts.ts there). To
+ * move one, or to add one, takes a new format of the file, or every file that is there answers
+ * "comedy" with crime films.
+ */
 export const GENRE_IDS = [
   'action',
   'animation',

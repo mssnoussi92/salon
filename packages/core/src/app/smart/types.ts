@@ -42,12 +42,16 @@ export type SmartCards =
       readonly s: 'ready';
       /** Newest added first. A card that didn't change is the same object. */
       readonly cards: readonly TitleCard[];
-      /** Found, and to be placed above what the person looks at: `SmartVisit.settle`. */
+      /**
+       * Found, and to be placed above what the person looks at: `SmartVisit.settle`. 500 at most
+       * (`MergedCards.waiting`).
+       */
       readonly waiting: number;
       /**
        * - `more`: others come when the grid nears its last card (`SmartVisit.need`);
        * - `whole`: these are all, of the accounts that answer;
-       * - `cut`: `SmartPages.maxCards` are there, and there are more.
+       * - `cut`: there are more, and they don't come. `SmartPages.maxCards` are there, or an account
+       *   that came late has more newer ones than are read: those wait (DESIGN.md §6).
        */
       readonly end: 'more' | 'whole' | 'cut';
     };
@@ -62,8 +66,12 @@ export interface SmartVisit {
   readonly line: ReadableStore<ScopeLine | null>;
   /** The grid may soon show this many cards: the pages they need are asked for. */
   need(count: number): void;
-  /** The first `count` cards keep their places, whatever arrives (`TitleCardsVisit.hold`). */
+  /**
+   * The first `count` cards keep their places and their pictures, whatever arrives
+   * (`TitleCardsVisit.hold`): those up to the last one on screen.
+   */
   hold(count: number): void;
+  /** Nothing is held any more: every card takes its place, a held one with a newer copy too. */
   settle(): void;
   /** Asks the accounts that didn't answer again. */
   retry(): void;
@@ -80,8 +88,9 @@ export interface AccountCount {
 export interface SmartTitles {
   /**
    * Each rail's, presets first: those of the household's languages, without the hidden ones, then its
-   * own. Empty while there is no companion that answers (`features.titles`). A preset that turned out
-   * to have no title isn't in it from the next opening of the section on.
+   * own. Empty while there is no companion that answers (`features.titles`). A preset for which every
+   * account that takes part answered 0 isn't in it from the next opening of the section on, until an
+   * account, an index or what a library shows changes (DESIGN.md §6).
    */
   readonly entries: Readonly<Record<SmartKind, ReadableStore<readonly SmartEntry[]>>>;
   /**
@@ -113,7 +122,10 @@ export interface SmartPages {
   readonly titles: number;
   /** Cards kept ready below the last one on screen. */
   readonly ahead: number;
-  /** A smart category holds no more: rule 5, and nobody walks further. */
+  /**
+   * A smart category holds no more: rule 5, and nobody walks further. Titles read of an account that
+   * comes late, too.
+   */
   readonly maxCards: number;
   /** Cards of a row of Home. */
   readonly homeCards: number;

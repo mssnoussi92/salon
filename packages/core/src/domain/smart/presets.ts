@@ -39,8 +39,8 @@ const FILTERS: Readonly<Record<PresetId, SmartFilter>> = {
 /**
  * In the order of the rails, films first. "Recent" is in the first language of the household that an
  * account shows, "Dubbed into Arabic" is there when one shows Arabic: a preset that is empty by the
- * household's own choices is never offered. One that is empty for another reason leaves the rail when
- * its answer says so (DESIGN.md §6).
+ * household's own choices is never offered. One that is empty for another reason leaves the rail once
+ * every account has answered that it has nothing (DESIGN.md §6).
  */
 export function presetsFor({ audio, shown }: PresetHousehold): readonly SmartPreset[] {
   const first = audio.find((language) => shown.includes(language));

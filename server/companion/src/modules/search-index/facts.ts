@@ -16,7 +16,12 @@ import {
 } from '@salon/core/domain';
 import type { PackedRows } from '@salon/core/search';
 
-/** One number a title in each list, in the order of the matcher's rows: newest first in a kind. */
+/**
+ * One number a title in each list, in the order of the matcher's rows: newest first in a kind.
+ *
+ * The orders of `LANG_TAGS` and of `GENRE_IDS` are the layout of the file: changing one takes a new
+ * format (PR 1's test F7 holds them).
+ */
 export interface TitleFacts {
   /** Tenths; 0: none to believe (`ratingTenths`). */
   readonly ratings: Uint8Array;

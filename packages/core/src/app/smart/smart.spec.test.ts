@@ -83,15 +83,23 @@ describe('PR 3, what an index is asked and what the accounts answer (DESIGN.md �
   );
   it.todo('D8 40 cards stay ready below the last one on screen; 500 cards are the end');
   it.todo('D9 the last three years are the home server’s, whatever the TV’s clock says');
-  it.todo('D10 with one account chosen, or one that takes part, nothing is joined across accounts');
+  it.todo(
+    'D10 `together` is AccountsView’s: one account chosen, or one alone that takes part, has nothing joined, HD and 4K are two cards',
+  );
 });
 
 describe('PR 3, an account that can’t answer (DESIGN.md §6)', () => {
   it.todo(
     'E1 one without an index is left out and named; a build is asked for by the rule of DESIGN.md §6',
   );
-  it.todo('E2 its cards join once it is built: what is on screen keeps its place');
-  it.todo('E2b its pages are read down to the last card shown first, so that no card leaves');
+  it.todo(
+    'E2 its cards join once it is built: a card on screen keeps its place, its key and its picture',
+  );
+  it.todo(
+    'E2b it is read until its pages reach the last card held, 500 titles at most: five requests',
+  );
+  it.todo('E2c a list shorter than the one shown isn’t shown while a page is awaited');
+  it.todo('E2d `settle` puts everything in order, also when nothing was said to wait');
   it.todo('E3 one whose provider refuses an index is named, and nothing is asked again');
   it.todo(
     'E4 the others are shown after 400 ms, and one that comes later joins; after 3 s it is named',
@@ -107,13 +115,21 @@ describe('PR 3, an account that can’t answer (DESIGN.md §6)', () => {
 describe('PR 3, the entry that is open', () => {
   it.todo('O1 Back from a film finds the cards as they were left, without a request');
   it.todo('O2 another entry closes the one before: its answers go nowhere');
-  it.todo('O3 a library’s choices that change ask again, from the first page');
+  it.todo(
+    'O3 a library’s choices that change ask again, from the first page; what they hide goes at once, held or not',
+  );
   it.todo('O4 no filter, no name and no index ID in a log line');
 });
 
 describe('PR 4, the setting and the presets (DESIGN.md §7, §8)', () => {
   it.todo('T1 the entries are the presets of the household’s languages, then its own');
-  it.todo('T2 a hidden preset isn’t there, and one with no title leaves at the next opening');
+  it.todo('T2 a hidden preset isn’t there');
+  it.todo(
+    'T2b one without a title leaves at the next opening once every account that takes part has answered 0, and stays while one has no index, failed or wasn’t asked',
+  );
+  it.todo(
+    'T2c it is offered again once an account, the `builtAt` of an index or what a library shows is another one',
+  );
   it.todo('T3 the rail that is open never changes by itself');
   it.todo('T4 a change that couldn’t be stored rejects, and the entries are as before');
   it.todo('T5 the backup carries the setting, and an older Salon ignores it');

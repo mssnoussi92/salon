@@ -9,7 +9,7 @@ A smart category is a saved filter over whole catalogues: "films in French, 7 an
 | The filter, the ratings, the genres, the presets | `core/domain/smart` | The rules, with their tests |
 | The setting and what a file may say | `core/schemas/smart.ts` | The schemas, with their tests |
 | The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; not in the file yet |
-| Several accounts, one list of cards | `core/app/smart/merge.ts` | The rule, with its tests |
+| Several accounts, one list of cards that keeps still | `core/app/smart/merge.ts` | The rule, with its tests |
 | The service, its setting, the states | `core/app/smart/types.ts` | The types; `smart.spec.test.ts` says what they must do |
 
 ## 1. The way of one question
@@ -62,7 +62,9 @@ Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its
 **Genres** (`genre-rules.ts`): 16, as data, with the words of the public databases in English, French and Arabic, because panels copy those. A word that nobody knows gives no genre. Adventure is with action, mystery with thriller, children's with family: fewer rows in a form, and each has films in it. In a series list the field is usual, in a film list it is optional and may be empty in all of them (UNVERIFIED). Reading a genre from a category's name comes later (07 §6.2 row 10) and would fill the same bits.
 
 **The format becomes 2, once.** A file of format 1 has no lists: it is removed when it is opened, as any other format, and built again when an index is next asked for: a minute per account, once, and until then the search says that it is limited. Languages, years and ratings alone could have done without the genre; it goes in now so that the files are built again once and not twice.
-- **The lists have names in the header** (`facts: { ratings: <size>, … }`), each a gzip member of its own, after the matcher's. A build that doesn't know a name passes over it, and one that misses a list reads it as "not known". So the next list needs no format 3 (§10).
+- **Why not let a file of format 1 go on answering the search,** as one made by older rules does with `CHORE-SEARCH-17`? The index would then be there for the search and not for a smart category, one state more for the route, the device and the line of §6 to tell apart, to save each account one minute, once. As it is, `/titles` never meets an index without its lists: it has the four, or it is a 404. Only staging has files of format 1: production has no companion yet. If it has one before PR 1, look at this again.
+- **The lists have names in the header** (`facts: { ratings: <size>, … }`), each a gzip member of its own, after the matcher's. A file without one of these four is broken. A name that a build doesn't know is passed over, and a list added later is read as "not known" where a file doesn't have it. So the next list needs no format 3 (§10).
+- **The order of `LANG_TAGS` and of `GENRE_IDS` is layout:** a bit each. Moving one would make files that still answer say something else, so it takes a new format, and test F7, which holds the words and the tags today, holds the four lists too.
 - **`CHORE-SEARCH-17` writes the rules' versions in the header** (titles, languages). `GENRE_RULES.dataVersion` joins them: new words make an index old, and the next build that is asked for reads the lists again.
 
 **Counts in the build's log** (PR 1): how many films and series have a rating, one above 9.5, a year, a genre. Numbers only. No tool may read a provider (OD-08), so this is how staging says what the lists are worth.
@@ -89,7 +91,7 @@ Not taken: leaving out whole ratings (7.0, 8.0), which would empty the panels th
 **What is left out:** the categories that the library hides, languages included (`exclusionsOf`), adult titles unless the household shows them, and the filter's own names. The request says it, by the rule that the search and the lists have (`isItemVisible`), and the device looks again at what comes back. An account whose category list can't be read isn't asked: nobody could say what it hides.
 
 **Several accounts, one list** (`mergePages`). Each account's page is newest first, so the list is a merge: the newest title at the head of any account is next, and of two added at the same time, the first account's. It stops when an account has more that isn't here yet, and that account alone is asked for its next page. So the order is right from the first card and **a later page only adds: cards at the end, copies on the cards that are there.** No account is read further than the grid needs. The first pages of all the accounts go together.
-- **One card for one film,** by the rule of the grids (`createCardJoin`, ADR-0020 §13): one stream, or one title and one year. A card stands where its newest copy stands, shows that copy, and opens the one that `copiesInOrder` says, as everywhere.
+- **One card for one film,** by the rule of the grids (`createCardJoin`, ADR-0020 §13): one stream, or one title and one year. A card stands where its newest copy stands, shows that copy, and opens the one that `copiesInOrder` says, as everywhere. Once it is on screen it keeps the copy it shows, whatever comes (§6).
 - **Without a year two copies stay two cards,** here only. The rule needs to know that an account has a single title of that name, and nobody has seen the whole of its list. A film without a year isn't in a filter by years at all.
 - **A copy that isn't in the filter** (the other account gives the film no rating) isn't on the card. The page's Sources looks for it when it is opened, as for any card.
 - **No total on screen.** Two accounts' totals can't be added, because they have the same films. The grid says "40 films" when it has them all, and nothing otherwise.
@@ -97,7 +99,7 @@ Not taken: leaving out whole ratings (7.0, 8.0), which would empty the panels th
 
 **The numbers** (`limits.ts`): pages of 100; 40 cards ready below the last one on screen (about seven rows of six); 500 cards, then the grid says that these are the newest 500. The home server answers in milliseconds, so 40 is a comfortable lead for a held key (UNVERIFIED on the TV).
 
-**One account chosen, or one alone:** the same, with one list and nothing to join across accounts.
+**One account chosen, or one alone that takes part** (`AccountsView.together` is false, and so is `mergePages`' option): one list, and nothing is joined, its own copies neither. HD and 4K are two posters, as in that account's grid and in the search (US-71 AC12, `cards/DESIGN.md` §11): its pages have no Sources list of a card's copies, so the second one couldn't be reached. When two take part and one can't answer yet, the other's copies are joined: the pages have Sources then.
 
 ## 6. When an account can't answer
 A smart category uses the search's `AccountIndexes` (`core/app/search`), so there is one place that knows which account has an index and what builds are doing. `SmartVisit.line` is the search's `scopeLineOf`, at the foot of the grid.
@@ -106,16 +108,24 @@ A smart category uses the search's `AccountIndexes` (`core/app/search`), so ther
 |---|---|---|
 | No companion, or an older one without this route (`features.titles`) | No smart category anywhere, and nothing says there could be. Decided when the section opens: the rail never changes under the person | |
 | An account has no index | The others' titles | "‹nickname› isn't in this list yet", with what the search says about when |
-| Its index becomes ready meanwhile | Its cards join. What is on screen keeps its place (`placeCards`, as in US-71 AC3); what belongs above waits | Goes |
+| Its index becomes ready meanwhile | Its cards join by the rule below: no card on screen changes | Goes |
 | Its provider refuses an index, or it is busy or has expired | The others' titles | The search's "limited" |
-| It hasn't answered after 400 ms | The others' titles; it joins when it comes | |
+| It hasn't answered after 400 ms | The others' titles; it joins when it comes, by the same rule | |
 | No answer after 3 s, or a page that fails later | What it gave stays | It is named; Try again asks it again |
 | No account has an index | `preparing`: the line in the middle of the grid, and the way to prepare it (below) | |
 | The companion is gone | `failed`, with Try again; cards that are there stay | |
 
-- **An account that joins late** is read down to the last card shown before it is placed. Its first page alone could end above it, and the merge would stop there: the cards below would leave the screen.
+- **An account that joins late changes no card on screen.** It is the usual first evening, not a corner: an account passes the 400 ms, or its index becomes ready. The grids' `placeCards` isn't enough here: there a later account never changes the copy a card shows, and here the newest copy leads. So the rule is the search's (`placed`), in `mergePages`, for the cards **held**: those up to the last one on screen, once the person is among them. While nobody is (the remote is in the rail), nothing is held and the list is made anew, in order, as in the grids.
+  1. **A held card** keeps its place, its key and the copy it shows. The other copies go behind it. It stays when no page has it any more, and when 500 newer ones came.
+  2. **After them** everything is newest first at once. What is newer than the last held card **waits** and is counted. It takes its place when nothing is held any more (`settle`: the grid is back at its top, or left). So does a held film that got a newer copy: it goes up, and shows that one.
+  3. **What is read of it:** pages until they reach the last held card, 500 titles at most (`maxCards`), so five requests. The others' cards don't wait for it. When all 500 are newer they all wait, the grid goes on with what it had, and the account isn't asked again while those cards are held.
+  4. **Below the screen** its cards go between the others', and the list ends for a moment where its pages end. A list shorter than the one shown isn't shown while a page is awaited.
+
+  Not taken: reading down to the last card shown. Nothing bounds it: "Top rated" has 13,212 films on `QA-04` (§7), and an account whose dates are those of one import has them all above, 130 requests away.
+- **What a library no longer shows goes at once, held or not:** a category that was just hidden, adult titles, an account that was removed. The list shown loses them first (`onlyWith`, as in the search), then the accounts are asked again.
 - **No answer from the opened categories instead.** The search falls back to the categories that the device has. "Top rated" out of three opened categories would look like an answer and be wrong, and the device's part would be a second engine for these filters. Nothing is better.
-- **A preset without a title** in any account that answered isn't offered from the next opening of the section on, until the app starts again.
+- **A preset without a title leaves the rail when that is sure:** every account that takes part has answered it, each with a total of 0. An account without an index, refused, silent, or not asked because its category list can't be read has not answered, and the preset stays. The indexes are built one after another: the Arabic account's, ready first, has no recent film in French, and says nothing of the French one's. The rail changes at the next opening of the section, never while it is open.
+- **And it comes back.** The conclusion is kept in memory with what it was drawn from: the accounts that take part, the `builtAt` of each one's index as this device knows it, and what each library shows. At each opening of the section it holds only if all of that is still so. So a TV that stays on for days offers the preset again after the next build that it hears of.
 
 **Who asks for a build: not decided.** OD-23 item 2 says that a build starts only when a person opens Search. As it stands, a smart category asks for none: the accounts that have been searched once have an index, the others are named, and the key is **Open Search**. **Proposed:** opening a smart category counts as opening Search. It is the same act of a person, on the same screen, with the same rules: never beside a stream, cancelled when one starts, one account at a time, not again after a refusal. In the code it is one call, `AccountIndexes.follow`. The owner decides, through the orchestrator, before PR 3. A row of Home never asks for one, whatever the answer.
 
@@ -139,7 +149,7 @@ Five at most, there without a setting (`presetsFor`):
 - A preset is hidden, never edited: "Change" on one makes a copy of the household's own, and hides it.
 
 ## 8. Where it is kept
-One setting of the device, `smart.categories` in `salon-library`: `SmartCategories`, the household's own (20 at most), the presets it hid, and Home's rows. `SmartCategoriesSchema` reads it, from the store and from a file: what can't be read goes alone, the rest stays.
+One setting of the device, `smart.categories` in `salon-library`: `SmartCategories`, the household's own (20 at most), the presets it hid, and Home's rows. `SmartCategoriesSchema` reads it, from the store and from a file: what can't be read goes alone, the rest stays. **After a return to an older Salon,** what that one can't read isn't shown, and is still stored until the household changes something there: a change writes the setting as that build reads it. Keeping what it can't read would take a second, raw copy of the setting, for a case that a new release ends.
 
 **The backup carries it** as one more `PortableSetting` (`core/app/library/backup-types.ts`): the format `salon-export` stays version 1, an older Salon ignores a setting it doesn't know, and a file's setting replaces the device's as the others do. Names of categories are in such a file already (`CategoryPref.nameSnapshot`); no account and no host is in a filter.
 
@@ -189,9 +199,9 @@ Each ends green and changes nothing that shows until PR 5.
 
 1 and 2 can be on staging weeks before the screens: the counts of PR 1 then say whether 8, 7 and 9.5 are the right numbers, and whether genres are worth a preset, before anyone draws a screen.
 
-The device's part weighs 1.9 KB gzip (the merge, the schemas, the presets), in the chunk of Movies and Series. Nothing in the first download.
+The device's part weighs 2.2 KB gzip (the merge, the schemas, the presets), in the chunk of Movies and Series. Nothing in the first download.
 
 ## 13. Not known
-- **UNVERIFIED on any provider:** the share of titles with a rating, a year, a genre; what the ratings are worth; whether `added` is a date of arrival or of an import of the whole list, where everything has one day.
+- **UNVERIFIED on any provider:** the share of titles with a rating, a year, a genre; what the ratings are worth; whether `added` is a date of arrival or of an import of the whole list, where everything has one day. The account imported last would then fill the 500 cards alone.
 - **UNVERIFIED on the owner's devices:** the 400 ms, the 40 cards, a held key in a grid that comes in pages.
 - **The five largest accounts** leave 1.6 MB of the 48 for the open indexes. A sixth of that size makes the longest unused one go, and come back in 40 to 50 ms: as today.

@@ -14,19 +14,21 @@ export function categoriesLeftOut(
   leaveOut: readonly string[] = [],
   rules: MatchingRules = MATCHING_RULES,
 ): readonly string[] {
-  if (leaveOut.length === 0) return [];
+  const [first] = categories;
+  if (first === undefined || leaveOut.length === 0) return [];
+  const { kind } = first;
   const names = new Set(leaveOut);
-  const isNamed = (category: Category): boolean => {
-    if (names.has(category.name)) return true;
-    const key = categoryKeyOf(category, rules);
-    // A name with no word of its own groups with nothing: only the very same name leaves it out.
-    return (
-      key !== null &&
-      leaveOut.some((name) => {
-        const { tags } = classifyCategory(name, category.kind, rules.language);
-        return categoryKeyOf({ ...category, name, langTags: tags }, rules) === key;
-      })
-    );
-  };
-  return categories.filter(isNamed).map(({ id }) => id);
+  // Reading a name is the long part: each once, whatever the number of categories. A category that
+  // its provider marks as adult has a key of its own, and a name leaves out that one too.
+  const keys = new Set(
+    leaveOut.flatMap((name) => {
+      const langTags = classifyCategory(name, kind, rules.language).tags;
+      return [false, true].map((adult) => categoryKeyOf({ kind, name, adult, langTags }, rules));
+    }),
+  );
+  // A name with no word of its own groups with nothing: only the very same name leaves it out.
+  keys.delete(null);
+  return categories
+    .filter((category) => names.has(category.name) || keys.has(categoryKeyOf(category, rules)))
+    .map(({ id }) => id);
 }

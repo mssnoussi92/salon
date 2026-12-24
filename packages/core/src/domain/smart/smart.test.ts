@@ -122,9 +122,15 @@ describe('categoriesLeftOut: names in the filter, IDs in an account', () => {
     expect(categoriesLeftOut(categories, ['***'])).toEqual(['5']);
   });
 
+  it('leaves out one that its provider marks as adult too', () => {
+    const marked = [...categories, category('7', 'FR: Concerts', true)];
+    expect(categoriesLeftOut(marked, ['FR | Concerts'])).toEqual(['1', '2', '7']);
+  });
+
   it('leaves out nothing for a name that no category has, or for no name', () => {
     expect(categoriesLeftOut(categories, ['FR | Opera'])).toEqual([]);
     expect(categoriesLeftOut(categories)).toEqual([]);
+    expect(categoriesLeftOut([], ['FR | Concerts'])).toEqual([]);
   });
 });
 
