@@ -1199,7 +1199,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
-**`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `false` until it has the route.
+**`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
@@ -1535,6 +1535,7 @@ sequenceDiagram
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
 - **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
+- **A smart category's titles** (`US-64`; ADR-0011, AM-43) come from the same index: `POST /api/v1/index/<indexId>/titles` takes a filter and the excluded categories, and answers at most 100 titles and 50 KB, the newest added first, with the total and `builtAt`. What a household hides is left out by the search's own code (`shownPlaces`, `core/search`). The server keeps nothing between two pages. 404 means no index, or one of format 1 (§5.5). [`core/app/smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §5 has the reasons.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
 - **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order, each with this category first in `categoryIds`; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
@@ -1884,7 +1885,7 @@ The records are §5.2's, which later sync uses too, with three differences: a fa
 
 **v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 2: a header line of JSON (`builtAt`, the versions of the rules for titles, language tags and genres, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then what a smart category asks (`US-64`: a title's rating, year, languages and genres, 5 bytes in all, in the order of those rows), then the items in compressed blocks of 500. Format 1 is the same without those lists: such a file answers the search and the pages until its account's next build, and no smart category (ADR-0011, AM-42). `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
 
-Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** the indexes in use stay resident together, within one budget, and the one unused for longest goes first; any other is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account, unless it was made by other rules than today's (ADR-0011, AM-40). The same file serves search and the paged category endpoint.
+Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** the indexes in use stay resident together, within one budget, and the one unused for longest goes first; any other is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account, unless it was made by other rules than today's (ADR-0011, AM-40). The same file serves search, the smart categories and the paged category endpoint.
 
 **Later: sync database (SQLite, sketch):**
 ```sql
@@ -2159,7 +2160,7 @@ It runs hls.js with `enableWorker: false`, so it starts no worker of its own. It
   - route parameters are parsed as IDs
   - imports are validated against a schema
 - **Server:**
-  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, search ≤ 64 KB (it carries the excluded category IDs)
+  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
   - codes must be exactly 6 digits
   - `indexId` must be 32 hex characters
   - the outbound guard from §7.2 applies

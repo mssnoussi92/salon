@@ -2,7 +2,8 @@
 // The specifications are tests beside their files. DESIGN.md §13: F1 to F9 (index-file, format), G1 to
 // G12 (outbound), B1 to B17 (build, run-build), M1 to M21 (module, builds, rules, index-files, and the
 // companion's config). §12: R1 to R12 (residents), S1 to S16 (search, module). The facts of format 2
-// (US-64; core/app/smart/DESIGN.md §3): N1 to N8 (index-file, module, format, rules, build).
+// (US-64; core/app/smart/DESIGN.md §3): N1 to N8 (index-file, module, format, rules, build). Its route
+// (§5 there): P1 to P8 (titles, module, bench); CMP-05's pages have a P1 to P8 of their own.
 import type { AppError, CatalogueKind, IndexId } from '@salon/core/domain';
 import type { CompanionClient, IndexStatus } from '@salon/core/ports';
 import { describe, expect, expectTypeOf, it } from 'vitest';

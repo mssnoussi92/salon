@@ -1,0 +1,42 @@
+// One page of a smart category in one index (US-64 PR 2; core/app/smart/DESIGN.md §5): the titles that
+// meet the filter, newest first, with the total and the index's date. Nothing is kept from one page to
+// the next: each is a pass over the kind's rows from the start, by the search's own rule of what a
+// household sees.
+import type { Result } from '@salon/core/domain';
+import type { TitlesPage, TitlesRequest } from '@salon/core/ports';
+import { shownPlaces } from '@salon/core/search';
+import type { OpenIndex } from './index-file.ts';
+import { langTagsAmong } from './lang-tags.ts';
+import { pickTitles } from './pick-titles.ts';
+import { ANSWER_BYTES } from './search.ts';
+import type { FileProblem } from './types.ts';
+
+/** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
+export async function titlesIn(
+  { header, rows, facts, itemsAt }: Pick<OpenIndex, 'header' | 'rows' | 'facts' | 'itemsAt'>,
+  request: TitlesRequest,
+): Promise<Result<TitlesPage | undefined, FileProblem>> {
+  if (facts === undefined) return { ok: true, value: undefined };
+  const { kind, excludeCategoryIds, includeAdultItems } = request;
+  const shown = shownPlaces(rows.places, {
+    excludeCategoryIds: { [kind]: excludeCategoryIds },
+    includeAdultItems,
+  });
+  const { positions, total } = pickTitles(rows, facts, shown, request);
+  const found = await itemsAt(positions);
+  if (!found.ok) return found;
+
+  const langTagsOf = langTagsAmong(header.categories);
+  const items: TitlesPage['items'][number][] = [];
+  const page: TitlesPage = { items, total, builtAt: header.builtAt };
+  let room = ANSWER_BYTES - Buffer.byteLength(JSON.stringify(page));
+  for (const item of found.value) {
+    const title = { ...item, langTags: langTagsOf(kind, item) };
+    room -= Buffer.byteLength(JSON.stringify(title)) + 1; // and its comma
+    // The next page starts after the titles of this one: an empty one would be asked for again and
+    // again, so a title that has no room alone goes alone.
+    if (room < 0 && items.length > 0) break;
+    items.push(title);
+  }
+  return { ok: true, value: page };
+}

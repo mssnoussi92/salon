@@ -1,12 +1,13 @@
-// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b): over its API, as a device does. It
-// has an index built, then searches it, in French, English and Arabic.
+// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b, US-64): over its API, as a device
+// does. It has an index built, then searches it, in French, English and Arabic, and asks it for the
+// titles of smart categories.
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { buffer } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
 import { CATALOGUE_KINDS, foldWords, type CatalogueKind } from '@salon/core/domain';
-import type { IndexStatus, SearchRequest, SearchResults } from '@salon/core/ports';
-import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
+import type { IndexStatus, SearchRequest, SearchResults, TitlesRequest } from '@salon/core/ports';
+import { parseWith, SearchResultsSchema, TitlesPageSchema } from '@salon/core/schemas';
 import { LAN_HOST } from '../src/env.test-support.ts';
 import type { Account, Companion } from './processes.ts';
 
@@ -63,9 +64,12 @@ export async function residentsOf(companion: Companion): Promise<number> {
   return health.counts.residentIndexes;
 }
 
-export interface Searched {
+/** An answer, from the question to its last byte. */
+export interface Answered {
   readonly ms: number;
   readonly bytes: number;
+}
+export interface Searched extends Answered {
   readonly results: SearchResults;
 }
 
@@ -92,6 +96,47 @@ export async function searchIndex(
   const results = parseWith(SearchResultsSchema, JSON.parse(answer.toString('utf8')));
   if (!results.ok) throw new Error(`a search: ${answer.toString('utf8', 0, 200)}`);
   return { ms, bytes: answer.byteLength, results: results.value };
+}
+
+/**
+ * What the smart categories ask that are there without a setting (core/domain/smart, presets.ts), and
+ * no condition at all. A year, not "the last three", so that each run asks the same.
+ */
+export const FILTERS: readonly Pick<TitlesRequest, 'kind' | 'where'>[] = [
+  { kind: 'movie', where: { ratingMin: 8 } },
+  { kind: 'movie', where: { ratingMin: 7, yearFrom: 2023, languages: ['fr'] } },
+  { kind: 'movie', where: { languages: ['dub-ar'] } },
+  { kind: 'series', where: { ratingMin: 8 } },
+  { kind: 'movie', where: {} },
+];
+export const PAGE = 100;
+
+/** One page of a smart category (US-64), and how many titles it has in all. */
+export async function askTitles(
+  companion: Companion,
+  indexId: string,
+  filter: (typeof FILTERS)[number],
+  offset: number,
+  hidden: Hidden,
+): Promise<Answered & { readonly total: number }> {
+  const body: TitlesRequest = {
+    ...filter,
+    excludeCategoryIds: hidden[filter.kind] ?? [],
+    includeAdultItems: false,
+    offset,
+    limit: PAGE,
+  };
+  const from = performance.now();
+  const answer = await ask(companion, `index/${indexId}/titles`, body);
+  const ms = performance.now() - from;
+  const page = parseWith(TitlesPageSchema, JSON.parse(answer.toString('utf8')));
+  if (!page.ok) throw new Error(`a page of titles: ${answer.toString('utf8', 0, 200)}`);
+  const { items, total } = page.value;
+  // An empty page would measure nothing, and a short one something else.
+  if (items.length === 0 || items.length !== Math.min(PAGE, total - offset)) {
+    throw new Error(`a page of titles: ${String(items.length)} from ${String(offset)}`);
+  }
+  return { ms, bytes: answer.byteLength, total };
 }
 
 export const titlesOf = ({ groups }: SearchResults): string[] =>

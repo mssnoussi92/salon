@@ -1,6 +1,6 @@
 # The companion
 
-The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, carries accounts from a phone to a TV, and builds and searches the index of an account ([its design](src/modules/search-index/DESIGN.md)). The web app works without it: `/api/*` answering 404 means "no companion".
+The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, carries accounts from a phone to a TV, builds and searches the index of an account, and answers its smart categories ([its design](src/modules/search-index/DESIGN.md)). The web app works without it: `/api/*` answering 404 means "no companion".
 
 | Route | Answer |
 |---|---|
@@ -13,6 +13,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
 | `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 | `POST /api/v1/index/:indexId/search` | A `SearchRequest`: 200 with `SearchResults`; 404 when there is no index |
+| `POST /api/v1/index/:indexId/titles` | A `TitlesRequest`, a smart category's filter: 200 with a `TitlesPage`, the newest first, 100 at most; 404 when there is no index, or one from before the filters (format 1) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | A page of a category: 200 with a `CategoryItemsPage`; 404 when there is no index |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.
@@ -37,7 +38,7 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 pnpm build && pnpm companion:memory
 ```
 
-It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with as many indexes in memory as it keeps, and during a build beside searches. It also judges the time to reload an index, a hundred searches in five accounts (French, English, Arabic) and the size of the answers. All of it goes over the API. About 40 seconds, Linux only; it ends with 1 above any limit. The times are wall-clock times: on a busy laptop they can be ten times longer. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
+It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with as many indexes in memory as it keeps, and during a build beside searches. It also judges the time to reload an index, a hundred searches in five accounts (French, English, Arabic), the first and the last pages of five smart categories there, and the size of the answers. All of it goes over the API. About 40 seconds, Linux only; it ends with 1 above any limit. The times are wall-clock times: on a busy laptop they can be ten times longer. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
 ## The handoff
 
@@ -68,6 +69,7 @@ curl -X POST -H "$json" -d '{"type":"xtream","config":{"baseUrl":"http://127.0.0
 curl $api/INDEX_ID                                          # building, then ready
 curl -X POST -H "$json" -d '{}' $api/builds/INDEX_ID/cancel
 curl -X POST -H "$json" -d '{"q":"a","kinds":["movie"],"excludeCategoryIds":{},"includeAdultItems":false,"limitPerKind":5}' $api/INDEX_ID/search
+curl -X POST -H "$json" -d '{"kind":"movie","where":{"ratingMin":7},"excludeCategoryIds":[],"includeAdultItems":false,"offset":0,"limit":5}' $api/INDEX_ID/titles
 ```
 
 Loopback is for `companion:dev` alone: on the server the build asks public addresses only.
@@ -102,7 +104,7 @@ Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit
 
 ## Adding a module
 
-Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in `src/modules/index.ts`. Its routes are under `/api/v1/<name>`, behind everything above. Its `feature` turns `true` in `capabilities`, which is what shows its screens. A number it adds to `counts` shows in `health`. Give each body a Valibot schema from `@salon/core/schemas` in the route's `schema.body`: a body that fails answers 400 with the names of the fields.
+Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in `src/modules/index.ts`. Its routes are under `/api/v1/<name>`, behind everything above. Its `features` turn `true` in `capabilities`, which is what shows their screens. A number it adds to `counts` shows in `health`. Give each body a Valibot schema from `@salon/core/schemas` in the route's `schema.body`: a body that fails answers 400 with the names of the fields.
 
 ## Build and deploy
 

@@ -1,13 +1,15 @@
-// The search index over HTTP (CMP-03a, CMP-03b, CMP-05; ADR-0011 §1, §2, §7; US-37, US-26 AC5;
+// The search index over HTTP (CMP-03a, CMP-03b, CMP-05, US-64; ADR-0011 §1, §2, §7; US-37, US-26 AC5;
 // DESIGN.md §2, §12): a device sends an account's login once, and asks how the build goes; the login
-// ends with the build. Then it searches, a request for each account, and reads a category that is too
-// large for it, a page at a time. Neither the query nor a title is logged.
+// ends with the build. Then it searches, a request for each account, asks for a smart category's
+// titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
+// query nor a filter nor a title is logged.
 import { CATALOGUE_KINDS, parseIndexId, type Result } from '@salon/core/domain';
-import type { LogFields, SearchRequest } from '@salon/core/ports';
+import type { LogFields, SearchRequest, TitlesRequest } from '@salon/core/ports';
 import {
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   SearchRequestSchema,
+  TitlesRequestSchema,
 } from '@salon/core/schemas';
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
 import { ApiError } from '../../errors.ts';
@@ -21,6 +23,7 @@ import { pageIn } from './pages.ts';
 import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
+import { titlesIn } from './titles.ts';
 import type { BuildRequest, FileProblem } from './types.ts';
 
 /** An address and a login, each at its limit. */
@@ -31,7 +34,7 @@ const RETRY_AFTER_S = 15;
 
 /**
  * 03 §7.5. The excluded categories fill it: 458 of the largest account measured take 5 KB, and it
- * has room for 6,500 with IDs of 7 digits.
+ * has room for 6,500 with IDs of 7 digits. A smart category's request has the same list, of one kind.
  */
 export const SEARCH_BODY_LIMIT = 64 * 1024;
 /**
@@ -39,6 +42,11 @@ export const SEARCH_BODY_LIMIT = 64 * 1024;
  * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
  */
 export const SEARCHES_PER_MINUTE = 600;
+/**
+ * The same for the pages of the smart categories: one of 500 cards is 5 of them in an account, and a
+ * filter that is being made asks each account for its total at every change.
+ */
+export const TITLES_PER_MINUTE = 600;
 /** The longest list a device keeps is 189 pages (32 MB: core/data/index-pages.ts): three of them. */
 export const PAGES_PER_MINUTE = 600;
 
@@ -55,7 +63,7 @@ interface OfCategory {
 
 export const index: CompanionModule = {
   name: 'index',
-  feature: 'searchIndex',
+  features: ['searchIndex', 'titles'],
   routes(app, { config, now, counts }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -93,11 +101,12 @@ export const index: CompanionModule = {
 
     /**
      * What `read` makes of the index, whatever its state says: a refresh, a failure and a stop all
-     * keep the last good file. 404 without one. It is a use: the file stays another 30 days.
+     * keep the last good file. 404 without one, or when `read` finds nothing it could answer from.
+     * Otherwise it is a use: the file stays another 30 days.
      */
     async function answerFrom<T>(
       { indexId: given }: OfIndex['Params'],
-      read: (index: OpenIndex) => Promise<Result<T, FileProblem>>,
+      read: (index: OpenIndex) => Promise<Result<T | undefined, FileProblem>>,
     ): Promise<T> {
       const indexId = parseIndexId(given);
       const answer = indexId === null ? undefined : await residents.use(indexId, read);
@@ -145,6 +154,16 @@ export const index: CompanionModule = {
         schema: { body: SearchRequestSchema },
       },
       ({ params, body }) => answerFrom(params, (index) => searchIn(index, body)),
+    );
+
+    app.post<OfIndex & { Body: TitlesRequest }>(
+      '/:indexId/titles',
+      {
+        bodyLimit: SEARCH_BODY_LIMIT,
+        config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: TitlesRequestSchema },
+      },
+      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
     );
 
     app.get<OfCategory>(

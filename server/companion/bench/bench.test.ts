@@ -8,7 +8,7 @@ import { nodeOptionsOf } from './processes.ts';
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 describe('the budget', () => {
-  it('is the ADR-0011 table, and the two limits of a search', () => {
+  it('is the ADR-0011 table, and the limits of a search and of a page of titles', () => {
     const adr = read('docs/adr/0011-whole-catalogue-search-index.md');
     const limitOf = (row: RegExp) => Number(row.exec(adr)?.[1]);
     expect(BUDGET).toEqual({
@@ -17,6 +17,7 @@ describe('the budget', () => {
       residentIndexesMb: limitOf(/^ *\| Resident indexes \| \*\*≤ (\d+) MB together/m),
       reloadMs: limitOf(/^ *\| Resident indexes .*\(target < (\d+) s\)/m) * 1_000,
       searchP95Ms: limitOf(/^ *It returns grouped results in under (\d+) ms on the server/m),
+      titlesP95Ms: limitOf(/^ *It returns a page of titles in under (\d+) ms on the server/m),
       answerKb: limitOf(/^ *It returns grouped results .* and under (\d+) KB\./m),
     });
   });

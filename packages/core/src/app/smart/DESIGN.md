@@ -8,7 +8,7 @@ A smart category is a saved filter over whole catalogues: "films in French, 7 an
 |---|---|---|
 | The filter, the ratings, the genres, the presets | `core/domain/smart` | The rules, with their tests |
 | The setting and what a file may say | `core/schemas/smart.ts` | The schemas, with their tests |
-| The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; in the file since PR 1 |
+| The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; in the file since PR 1, asked over HTTP since PR 2 (`titles.ts` there) |
 | Several accounts, one list of cards that keeps still | `core/app/smart/merge.ts` | The rule, with its tests |
 | The setting, what the household chose already, the entries of each rail | `core/app/smart/{setting,household,rails}.ts` | Built by PR 4, with their tests |
 | The service, the states | `core/app/smart/types.ts` | The types; `smart.spec.test.ts` says what they must do |
@@ -85,10 +85,12 @@ It is compared as the card shows it, in tenths: a film shown as 7.0 is in "7 and
 Not taken: leaving out whole ratings (7.0, 8.0), which would empty the panels that round, or that only have `rating_5based`; a mean pulled towards the middle, which needs the votes; other limits for each provider, which need a measure first. **What stays wrong:** 9.0 by two people is in "Top rated". With an outside source (`CMP-06`, O-34) the votes come, and then a sort by rating too; the numbers go in the same byte.
 
 ## 5. The route, the order, several accounts
-**`POST /api/v1/index/<indexId>/titles`** with `TitlesRequest`: the kind, the filter, the categories left out, whether adult titles are wanted, `offset`, `limit` (100 at most). The answer, `TitlesPage`: titles as a hit of the search has them, the total, and when the index was built. Under 50 KB, as the search: 100 titles took 21 to 25 KB. When a page would pass it, its last titles go, and the device asks for the next page from the number it got.
+**`POST /api/v1/index/<indexId>/titles`** with `TitlesRequest`: the kind, the filter, the categories left out, whether adult titles are wanted, `offset`, `limit` (100 at most). The answer, `TitlesPage`: titles as a hit of the search has them, the total, and when the index was built. Under 50 KB, as the search: 100 titles take 27 KB at most in the benchmark. When a page would pass it, its last titles go, and the device asks for the next page from the number it got. **A title that has no room alone goes alone,** above the limit: with an empty page the device would ask for the same one for ever, and a title left out would shift every page after it. A page is empty only when nothing is left.
 - **One index a request,** as the search. An answer for several indexes would be simpler for the device, and would tell the companion which accounts belong to one household (OD-23, ADR-0011).
 - **404: no index, or one of format 1** (§3), which has nothing to filter on. The device forgets it, as after a search's 404 (`AccountIndexes.gone`), and the next build that is asked for starts at once. Its first answer has the old file's `builtAt`, so the search goes on with that one. **For PR 3:** a smart category must then not ask it again before `builtAt` is another one. The second 404 would be a second `gone`, and that gives the account's build up (`afterGone`).
-- **No state.** Each page is a pass over the kind's rows from the start: 0.4 to 0.7 ms for the films, less than 0.1 for the series. Then the titles are read from their blocks: 1 to 13 ms for a page, up to 32 the first time. A cursor kept on the server would save nothing.
+- **No state.** Each page is a pass over the kind's rows from the start: 0.4 to 0.7 ms for the films, less than 0.1 for the series. Then the titles are read from their blocks, 100 of them at most. A cursor kept on the server would save nothing: the last page of 47,098 films takes as long as the first one, 5 ms over HTTP, and 8 at P95 ([its measures](../../../../../server/companion/src/modules/search-index/DESIGN.md) §12).
+- **The limits are the search's:** a body of 64 KB, for the hidden categories, and 600 requests a minute from one device, counted apart from its searches. 500 cards are five pages in an account; a filter that is being made (§9) asks each account once for every change.
+- **A request that isn't the contract's gets 400,** with the names of its fields: a condition of a newer Salon too, because an answer without it would be another filter's.
 - **Not the search's own route with an empty text.** `SearchRequest` answers at most 50 of a kind, by rank, and has no pages; a query with a filter is a good idea for later (both are passes over the same rows), and would be the search's.
 
 **One order: the title added last comes first,** then the provider's order. The index has it for nothing, the devices' "Recently added" has the same, and it needs no trust in a rating (§4). A title without a date comes last.
@@ -190,7 +192,7 @@ Done by PR 0, in these four points.
 3. **`ItemSummary.genre?: string`** (`core/domain/catalogue.ts`): the list's own text. The Xtream source gives it only with `role: 'server'`: a device never keeps it, so its lists and caches don't grow. OD-09 item 6 asks to keep such facts where the contracts allow it.
 4. **The schemas** (`core/schemas/companion.ts`): `TitlesRequestSchema`, strict like the filter, and `TitlesPageSchema`. The answers' schemas, the search's too, don't name the genre: if a companion sent one, the device would drop it.
 
-**ADR-0011** has an amendment for the contract (AM-41) and one for PR 1 (AM-42: the lists, the format), and gets one with PR 2 (the route: decision 2's sibling). **03** §4.4 and §5.5 (the file) with the same.
+**ADR-0011** has an amendment for the contract (AM-41), one for PR 1 (AM-42: the lists, the format), and one for PR 2 (AM-43: the route, in decision 2). **03** §3.4.8, §4.4, §5.5 (the file) and §7.5 with the same.
 
 ## 12. The pull requests
 Each ends green and changes nothing that shows until PR 5.
@@ -199,7 +201,7 @@ Each ends green and changes nothing that shows until PR 5.
 |---|---|---|---|---|
 | 0 | The contract of §11, its schemas, stubs. **Done** (PR #132) | TL | S | this one |
 | 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8). **In review** (PR #136) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
-| 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
+| 2 | The route, its limits, the benchmark with pages (P1 to P8). **In review** (PR #137) | L4 | S | 1 |
 | 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O); its `entries` and `opened` are `rails.ts`'s, which it tells the first totals (`answered`) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
 | 4 | The setting, the presets by household, the backup (T1 to T6). **In review** (PR #135) | L3 | S | 0 |
 | 5 | The rails of Movies and Series, and the root's wiring: the setting and the household read first, `opened` at each opening, `SmartSetting.load` after an import (`apps/web/src/backup-service.ts`) | L6, L5 for the root | M | 2, 3, 4, `UI-15` |
