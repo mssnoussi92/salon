@@ -362,7 +362,7 @@ There are three depths, and the eye reads them from their colour and one lit edg
 | **Error** | Danger icon + message; fields get a danger border and a message under them | Same | Same | Same |
 
 **Implementation notes:**
-- Frame, gap and halo are **one `::before` and one `::after`** of the focused element, always there at opacity 0 and shown by opacity. They are not `outline`s: Chromium before version 94 (the webOS 6 and 22 browsers) draws outlines as square boxes around rounded corners, and the `inset` shorthand needs Chromium 87. The frame is a border and a static, unblurred inset shadow, as today (`focus-ring.css`). In TV mode it is driven by the class the focus engine sets, not by `:focus-visible` (Chromium 86).
+- Frame, gap and halo are **one `::before` and one `::after`** of the focused element, always there at opacity 0 and shown by opacity. They are not `outline`s: Chromium before version 94 (the webOS 6 and 22 browsers) draws outlines as square boxes around rounded corners, and the `inset` shorthand needs Chromium 87. The frame is a border and a static, unblurred inset shadow, as today (`focus-ring.css`). In TV mode it is driven by the class the focus engine sets, not by `:focus-visible` (Chromium 86). *(2026-12-24, OD-28: on the TV's lists and walls `UI-21` tries one frame and one halo in a layer of their own above the rows, which moves; this rule changes there if the prototype passes.)*
 - **Room for the frame:** 14 TV px around a control, 14 + 4 % of the width around a picture. Rows, rails and grids keep that padding inside whatever clips them (**24 TV px**, was 16), so that a focused card is never cut.
 - Selected and focused together: the dot or the tick stays, in ink.
 - Moving the focus changes two elements and the wall's words, never the layout.
@@ -681,6 +681,8 @@ The plot keeps §4.8's 720: it stands lower than the lamp's heart. The words kee
 Salon ships as **one Android app for the phone, the tablet and Android TV**, made of these same web screens with Android's own player under them (OD-22 item 4). [ADR-0021](adr/0021-android-app.md) holds the technique. Where this document still names the `DIST-07` launcher, read this app: those words change with `AND-01`, once the TV is measured. This section says what the design asks of each surface. The screens themselves are those of §4; they keep working in a browser, for the iPhone, the laptop and the LG.
 
 **The TV is measured first** ([`AND-00`](briefs/AND-00.md), on the CHiQ): the frame that shows the focus must come within 100 ms, half of the time, and 150 ms, nine times out of ten (P50, P90). If the look is too heavy for that TV, **the look gets lighter first**, in this order: the lamp's light becomes one still picture or a plain gradient, the halo under the focused picture goes, the scale of 1.08 goes, the window's fade goes. Each is one token or one class (§2.1), so nothing else changes. Only if that isn't enough would the TV's screens be drawn by the system instead, with the same places, words and paths. Until the measure is known, the TV's stage (§3.6) isn't frozen.
+
+*(2026-12-24, OD-28)* **Measured** ([results](qa/and-00-results.md)): today's page is too slow, without its effects too. So before a lighter look the TV's lists and walls are drawn another way (`UI-21`), with this whole look, the lamp's light and the window included; the order above serves if that is still too slow. The TV's stage isn't frozen before `UI-21`'s result.
 
 | Surface | What the design asks |
 |---|---|
@@ -3712,7 +3714,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 ## 6. Remote key mapping
 
 ### 6.1 Keys by device
-Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED are logged by the G0a probe page in Step A (OD-02 D-7) and, from v0.2, on the Diagnostics screen (S18); the map is then corrected. **The key map is data** (one table per platform, PRD §5.9 E3), matched on `event.key` first and `keyCode` second; webOS often reports `Unidentified` for its special keys, so the code is the reliable part there.
+Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED are logged by the G0a probe page in Step A (OD-02 D-7) and, from v0.2, on the Diagnostics screen (S18); the map is then corrected. **The key map is data** (one table per platform, PRD §5.9 E3), matched on `event.key` first and `keyCode` second; webOS often reports `Unidentified` for its special keys, so the code is the reliable part there. *(2026-12-24: the CHiQ's column is still UNVERIFIED. `AND-00`'s own test of the keys doesn't count; the key test of `US-52b` will settle it. The keys that its remote has are in the [results](qa/and-00-results.md).)*
 
 | Logical key | LG webOS browser (`keyCode`) | CHiQ `DIST-07` launcher's WebView (`event.key`, UNVERIFIED, G0-2) | Desktop | iPhone |
 |---|---|---|---|---|
@@ -4034,7 +4036,7 @@ Components are named as the design system names them in code. Each lists its sta
 | UV-14 | The TV engines format French dates and numbers through `Intl` | First build on each TV (G0b) | Catalogue fallback for French day and month names (§7.6) |
 | UV-15 | The classifier's pre-ticks match what the household expects on the real category list (about 210 kept) | G0-7 run on the QA account's list | Adjust the rule data (`dataVersion`); the review list lets the owner fix the rest |
 | UV-16 | The five French tabs fit the TV tab band | First build on the LG (G0b) | Shorter French labels ("Direct" for "TV en direct") |
-| UV-17 | (OD-22) The wall's light shows no steps on the household's TVs, and costs nothing while the focus moves | `AND-00` and the first TV build of `UI-13b` | The lighter looks of §3.7, in their order |
+| UV-17 | (OD-22) The wall's light shows no steps on the household's TVs, and costs nothing while the focus moves | `UI-21`'s measure on the TV (2026-12-24: the page that `AND-00` measured had no lamp's light) | The lighter looks of §3.7, in their order |
 | UV-18 | (OD-22) The big picture's change keeps the focus under 100 ms on the modest TV | Chromium 79 with a slowed processor, each item; the CHiQ at its turn | Wait 500 ms instead of 300; then `w300` in the window |
 | UV-19 | (OD-22) The chosen font reads well at 3 m, in French and Arabic, at 22 and 28 TV px | The owner, on a TV | One size up for `type-secondary`; then the system font under 24 TV px |
 
