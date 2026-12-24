@@ -34,11 +34,12 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
-      # Only the platform-web Vitest project runs in a real browser. Install Playwright's Chromium
-      # (and its system libraries) only once that project has a test file.
+      # The platform-web and ui-layout Vitest projects run in a real browser. No system packages and
+      # no cache: the script says why (CHORE-CI-17).
       - name: Install Playwright Chromium (browser-mode tests only)
         if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
 
       - name: pnpm verify (format, lint, types, depcruise, SEC-08 fixtures and repo, tests + coverage)
         # ESLint's typed lint of the whole workspace outgrew the runner's default heap (about 2 GB
