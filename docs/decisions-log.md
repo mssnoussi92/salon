@@ -4,6 +4,19 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-27 · Opening a smart category may prepare the catalogue too, as opening Search does (2026-12-24)
+Owner decision, given in chat on 2026-12-24 ("Ok oui"), to the orchestrator's question and recommendation. Recorded by the orchestrator.
+
+**Decision:** when a person opens a smart category (`US-64`) and an account that takes part has no index, or one of more than 24 h, Salon asks the companion to prepare it, **by the same rules as Search** (OD-23 item 2): never beside something that plays on that device, and stopped when a film or a channel starts there. This widens OD-23 item 2 from one occasion to two.
+
+**How** (the orchestrator's part):
+- The rest is Search's own too: the account in use first, one account at a time, not again after a refusal. One piece of code serves both (`AccountIndexes`).
+- **Only what a person opens counts.** A smart category's row on Home never asks for a build, and neither does opening Movies or Series, or starting the app.
+- `US-64`'s third pull request builds both behaviours behind one argument, because it was written before the answer. The app's wiring, in the fifth, gives it the yes.
+- Whether preparing a catalogue disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14). The owner tries it once, as OD-23 item 2 says.
+
+---
+
 ## OD-26 · A version named 4K is no longer kept back: Salon tries to open it (2026-12-23)
 Owner decision, given in chat on 2026-12-23, the evening of OD-25: what the household's providers name 4K isn't really 4K, "so we try to open it" (in French). Recorded by the orchestrator.
 
@@ -50,7 +63,7 @@ Owner decision, given in chat on 2026-12-23. The owner asked whether films and s
 1. **The search of v0.2 looks in one account or in every account together, from its first day** (`CORE-16`, `US-37`). This changes OD-20 item 4 for the search only: it had moved the search across accounts to the films and series phase. One card per film with all its versions stays there. *(OD-24, the same day, brings it forward too.)*
    - **Why now:** the household's own wish is every account together by default, with the choice of one (OD-14, OD-15). The reason to wait was memory, and the file built in `CMP-03a` takes 20 to 35 MB per account once in memory, not 109 to 140 (ADR-0011, AM-31).
    - **What changes with it,** each in the pull request of its item: ADR-0011 §6, 03 and the PRD's memory lines in `CMP-03b`; PRD `ACC-14` and US-69 AC7, and ADR-0020, in `CORE-16`'s design.
-2. **A build starts only when a person opens Search,** never by itself, never while something plays on that device; it stops when a film or a channel starts there. This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
+2. **A build starts only when a person opens Search,** never by itself, never while something plays on that device; it stops when a film or a channel starts there. *(OD-27: or a smart category.)* This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
    - **Why:** whether preparing a catalogue disturbs a film that plays elsewhere on the same account was never measured (G0-14), and no tool may measure it (OD-08). The owner tries it once; then builds in quiet moments are decided again.
 
 ---
