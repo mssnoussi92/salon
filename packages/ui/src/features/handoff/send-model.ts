@@ -84,7 +84,7 @@ export type ShownProblem =
   | { readonly s: 'unsure' }
   /** Ticked accounts whose saved details can't be read: unticked; nothing was sent. */
   | { readonly s: 'accounts'; readonly count: number }
-  /** More than 20 (the button stops it first). */
+  /** More than 40 (the button stops it first). */
   | { readonly s: 'too-many' }
   /** The new account's check (ONB-06): the error table's words. */
   | { readonly s: 'check'; readonly error: AppError; readonly status?: AccountStatus };
@@ -276,13 +276,14 @@ export function createSendModel(
     [code, mode, count, newAccount, waiting],
     ([digits, now, ticked, typed, wait]): SendBlock | null => {
       if (wait) return { s: 'wait' };
+      // Before the code: nobody should type six digits to learn that the list is too long.
+      if (now !== 'new' && ticked > HANDOFF_MAX_ACCOUNTS) return { s: 'too-many' };
       if (digits.length < CODE_LENGTH) return { s: 'code' };
       if (now === 'new') {
         const missing = missingFields(typed.fields);
         return missing.length === 0 ? null : { s: 'fields', missing };
       }
-      if (ticked === 0) return { s: 'tick' };
-      return ticked > HANDOFF_MAX_ACCOUNTS ? { s: 'too-many' } : null;
+      return ticked === 0 ? { s: 'tick' } : null;
     },
   );
 
