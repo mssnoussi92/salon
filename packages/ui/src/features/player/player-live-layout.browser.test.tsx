@@ -132,6 +132,7 @@ async function start(
       list: () => null,
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
+      nextElsewhere: () => Promise.resolve(null),
     }),
   });
 }

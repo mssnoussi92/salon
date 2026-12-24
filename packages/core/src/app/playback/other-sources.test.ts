@@ -26,6 +26,7 @@ import {
   type ProgressInput,
   type SeriesDetail,
 } from '../../domain/index.ts';
+import { RecordingLogger } from '../../data/catalogue.test-support.ts';
 import type { MatchLevel } from '../../domain/matching/types.ts';
 import {
   writable,
@@ -43,9 +44,13 @@ import { itemSnapshotOf } from '../library/snapshot.ts';
 import { copiesInOrder } from '../sources/cards/best.ts';
 import { createCardCopies } from '../sources/cards/card-copies.ts';
 import { createCardMemory } from '../sources/cards/card-memory.ts';
+import { episodeOf, fakeSeriesLists } from '../sources/cards/cards.test-support.ts';
+import { createCardEpisodes } from '../sources/cards/episodes.ts';
 import type { CopyChoice, TitleCard } from '../sources/cards/types.ts';
+import { episodeCopy } from '../sources/episode-item.ts';
 import { createPlayHolds } from '../sources/play-holds.ts';
 import { IDLE, setupPool, type TestPool } from '../sources/sources.test-support.ts';
+import { createTurns } from '../sources/turns.ts';
 import type {
   AccountItem,
   AccountSearch,
@@ -2152,11 +2157,29 @@ describe('the copies of a card (CORE-20)', () => {
   /** A policy that knows `cards`, with every minute recorded by the real saver. */
   async function carded(
     cards: readonly TitleCard[] | null,
-    o: SetupOptions & { readonly cannotPlay?: CopyChoice['cannotPlay'] } = {},
+    o: SetupOptions & {
+      readonly cannotPlay?: CopyChoice['cannotPlay'];
+      /** What the accounts' series list (E9 to E11). */
+      readonly lists?: ReturnType<typeof fakeSeriesLists>;
+    } = {},
     byTitle = true,
   ): Promise<Setup & { readonly recorded: ProgressInput[]; opens(card: TitleCard): AccountItem }> {
     const memory = createCardMemory({ byTitle: () => byTitle });
     for (const card of cards ?? []) memory.note(card);
+    const late: { t?: Setup } = {};
+    const episodes = createCardEpisodes({
+      catalogues: (o.lists ?? fakeSeriesLists()).catalogues,
+      turns: createTurns(3, () => false),
+      playback: writable({ s: 'idle' }),
+      memory,
+      clock: {
+        monotonic: () => 0,
+        after: (ms, fn) => late.t?.spec.h.deps.clock.after(ms, fn) ?? (() => undefined),
+      },
+      log: new RecordingLogger(),
+    });
+    const same: NonNullable<OtherSourcesDeps['cards']>['same'] = (episode, series, signal) =>
+      episodes.same(episode, series, 'user', signal);
     const recorded: ProgressInput[] = [];
     const observer = createResumeSaver({
       library: () => ({
@@ -2175,11 +2198,12 @@ describe('the copies of a card (CORE-20)', () => {
     const t = await setup({
       ...o,
       deps: {
-        ...(cards === null ? {} : { cards: { of: (itemKey) => memory.of(itemKey), choice } }),
+        ...(cards === null ? {} : { cards: { of: (itemKey) => memory.of(itemKey), choice, same } }),
         ...o.deps,
       },
       spec: { ...o.spec, deps: { observer, ...o.spec?.deps } },
     });
+    late.t = t;
     return {
       ...t,
       recorded,
@@ -2917,5 +2941,189 @@ describe('the copies of a card (CORE-20)', () => {
         await copyPlays(t, t.vod);
       });
     });
+  });
+
+  describe('an episode: the same one in its account’s next series (DESIGN.md §7, §9)', () => {
+    const seriesOf = (account: AccountId, id: string, name: string): AccountItem =>
+      onCard(account, { ...named(id, name), kind: 'series' });
+    const uhd = seriesOf(A, '50', 'Larkhollow 4K (2021)');
+    const hd = seriesOf(A, '51', 'Larkhollow (2021)');
+    const theirs = seriesOf(B, '90', 'Larkhollow (2021)');
+    const SERIES: TitleCard = { key: 'series|larkhollow|2021', sources: [uhd, hd, theirs] };
+    /** Season 2's episode `number` of a series, as its page hands it over. */
+    const contextIn = (series: AccountItem, number: number): PlayContext => {
+      const { accountId, item, itemKey, langHint, seriesId } = episodeCopy(
+        series,
+        episodeOf(series, number),
+      );
+      return { accountId, item, itemKey, langHint, seriesId };
+    };
+    const candidateIn = (series: AccountItem, number: number): SourceCandidate => ({
+      ...(contextIn(series, number) as SourceCandidate),
+      level: 'exact',
+    });
+    /** The three series have episodes 1 to 5; the finder knows account B's of the one that fails. */
+    async function inTwoSeries(
+      mode: OtherSourcesMode,
+      o: Parameters<typeof carded>[1] = {},
+      card = SERIES,
+    ) {
+      const lists = fakeSeriesLists();
+      for (const series of [uhd, hd, theirs]) lists.has(series, 1, 2, 3, 4, 5);
+      const t = await carded([card], {
+        mode,
+        lists,
+        deps: { episodePlace: () => Promise.resolve({ season: 2, number: 4 }) },
+        ...o,
+      });
+      for (const series of [uhd, hd]) {
+        t.finder.give(contextIn(series, 4).item, candidateIn(theirs, 4));
+      }
+      return { t, lists };
+    }
+
+    it('E9 an episode of a 4K series doesn’t start: the same episode of its account’s next series plays, before any other account', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A, attempt: 1, version: true });
+      expect(controllerCtx(t)).toEqual(contextIn(hd, 4));
+      await copyPlays(t, t.vod);
+      expect(t.policy.notice.get()).toBe('version');
+      expect(t.finder.calls).toEqual([]);
+      expect(t.spec.h.meter.maxOpen).toBe(1);
+    });
+
+    it('E9 it stops in the middle: the other one goes on at that minute', async () => {
+      const { t } = await inTwoSeries('auto');
+      await playing(t, contextIn(uhd, 4));
+      await watched(t, 1_200);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toEqual({ ...contextIn(hd, 4), startAtSec: 1_200 });
+      await copyPlays(t, t.vod);
+    });
+
+    it('E9 Ask me: it is offered first, as another version, while the other accounts are looked in', async () => {
+      const { t } = await inTwoSeries('ask');
+      t.finder.hold = true;
+      await failsToStart(t, contextIn(uhd, 4));
+      const offers = [candidateIn(hd, 4)];
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers, looking: true });
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toMatchObject({
+        s: 'offers',
+        offers: [candidateIn(hd, 4), candidateIn(theirs, 4)],
+      });
+      void t.policy.choose(candidateIn(hd, 4));
+      await settle();
+      expect(controllerCtx(t)).toEqual(contextIn(hd, 4));
+      await copyPlays(t, t.vod);
+    });
+
+    it('E10 it is recorded with its own series: the card opens that one, and goes on with it', async () => {
+      const { t } = await inTwoSeries('auto');
+      expect(t.opens(SERIES)).toBe(uhd);
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyPlays(t, t.vod);
+      await watched(t, 300);
+      const ctx = controllerCtx(t);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ seriesId }) => seriesId))).toEqual(new Set(['51']));
+      expect(lastOf(t.recorded)).toMatchObject({ itemKey: contextIn(hd, 4).itemKey });
+      expect(t.opens(SERIES)).toBe(hd);
+      // Its next episode is that series' own.
+      expect([ctx?.seriesId, ctx?.origin]).toEqual(['51', undefined]);
+    });
+
+    it('E10 that one fails too: another account’s copy is recorded for it', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: B,
+        seriesId: '90',
+        origin: { itemKey: contextIn(hd, 4).itemKey, seriesId: '51' },
+      });
+      await copyPlays(t, t.vod);
+    });
+
+    it('E11 that series’ list is read then, in the user lane, from the cache of a day', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      await playing(t, contextIn(uhd, 4));
+      expect(lists.asked).toEqual([]);
+      await breaksAfterTries(t, t.vod);
+      expect(lists.asked.map(({ seriesId, priority }) => [seriesId, priority])).toEqual([
+        ['50', 'user'],
+        ['51', 'user'],
+      ]);
+      await copyPlays(t, t.vod);
+    });
+
+    it('E11 the two count differently: the other accounts, as today', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      lists.has(hd, 1, 3, 4, 5);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '50' } });
+      await copyPlays(t, t.vod);
+    });
+
+    it('E11 and under Ask me: another account’s is the only offer, as today', async () => {
+      const { t, lists } = await inTwoSeries('ask');
+      lists.has(hd, 1, 3, 4, 5);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [candidateIn(theirs, 4)] });
+    });
+
+    it('E11 a list that doesn’t come: 5 s, then the other accounts', async () => {
+      const { t, lists } = await inTwoSeries('auto');
+      lists.hold(hd);
+      await failsToStart(t, contextIn(uhd, 4));
+      expect(stateOf(t)).toMatchObject({ s: 'looking' });
+      await t.spec.h.time.run(5_000);
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ accountId: B });
+      await copyPlays(t, t.vod);
+    });
+
+    it.each(['auto', 'ask'] as const)(
+      'Back while the lists are read: nothing plays after it (%s)',
+      async (mode) => {
+        const { t, lists } = await inTwoSeries(mode);
+        const answer = lists.hold(hd);
+        await failsToStart(t, contextIn(uhd, 4));
+        await t.pc.stop('back');
+        expect(lists.asked[1]?.signal?.aborted).toBe(true);
+        answer();
+        await settle();
+        expect([stateOf(t), resolvedIds(t)]).toEqual([{ s: 'idle' }, ['5004']]);
+      },
+    );
+
+    it('a start that hangs has a next one to go to: 15 s, not 33', async () => {
+      const classify: FailureClassifier = () =>
+        Promise.resolve({ ...appError('STREAM_FAILED', 'play'), maybeRefused: true });
+      const { t } = await inTwoSeries('auto', { spec: { deps: { classify } } });
+      void t.pc.play(contextIn(uhd, 4));
+      await t.spec.h.time.run(15_000);
+      await settle();
+      expect(controllerCtx(t)?.itemKey).toBe(contextIn(hd, 4).itemKey);
+      await copyPlays(t, t.vod);
+    });
+
+    it.each(['auto', 'ask'] as const)(
+      'its series alone in its account, or on no card: no list is read, as today (%s)',
+      async (mode) => {
+        const alone: TitleCard = { ...SERIES, sources: [uhd, theirs] };
+        const elsewhere: TitleCard = { ...SERIES, sources: [hd, theirs] };
+        for (const card of [alone, elsewhere]) {
+          const { t, lists } = await inTwoSeries(mode, {}, card);
+          await failsToStart(t, contextIn(uhd, 4));
+          expect(lists.asked).toEqual([]);
+          expect(t.finder.calls).toHaveLength(1);
+          t.policy.dispose();
+          await t.pc.stop('back');
+        }
+      },
+    );
   });
 });

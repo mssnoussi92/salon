@@ -43,7 +43,6 @@ import {
   type CatalogueKind,
   type Category,
   type CategoryMatchKey,
-  type Episode,
   type ItemMatchFacts,
   type ItemSummary,
   type LangTag,
@@ -55,7 +54,9 @@ import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
 import { writable, type RequestPriority, type Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
+import { episodeItem } from './episode-item.ts';
 import { FINDER_LIMITS } from './limits.ts';
+import { linked } from './linked.ts';
 import { categoriesShown, itemsShown } from './shown.ts';
 import { outOf } from './taking-part.ts';
 import type {
@@ -127,49 +128,6 @@ function originKeyOf({ accountId, item, episode }: FindOrigin): string {
 }
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);
-const two = (n: number): string => (n < 10 ? `0${String(n)}` : String(n));
-
-/**
- * A copy's episode as the player takes it, as the series page builds one (US-33): its own ID and
- * container, "Series Title · S02E04", the series' categories, poster and year.
- */
-function episodeItem(series: ItemSummary, episode: Episode): ItemSummary {
-  const code = `S${two(episode.season)}E${two(episode.number)}`;
-  const name = episode.title?.trim() ?? '';
-  const item: { -readonly [K in keyof ItemSummary]: ItemSummary[K] } = {
-    kind: 'episode',
-    id: episode.id,
-    name: name === '' ? code : name,
-    title: `${series.title} · ${code}`,
-    categoryIds: series.categoryIds,
-    container: episode.container,
-  };
-  const image = series.image ?? episode.image;
-  if (image !== undefined) item.image = image;
-  if (series.year !== undefined) item.year = series.year;
-  if (series.adult === true) item.adult = true;
-  return item;
-}
-
-/** A signal that aborts when one of `signals` does; `unlink` stops listening to them. */
-function linked(signals: readonly (AbortSignal | undefined)[]): {
-  readonly signal: AbortSignal;
-  unlink(): void;
-} {
-  const controller = new AbortController();
-  const abort = (): void => controller.abort();
-  const own = signals.filter((signal): signal is AbortSignal => signal !== undefined);
-  for (const signal of own) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', abort, { once: true });
-  }
-  return {
-    signal: controller.signal,
-    unlink: () => {
-      for (const signal of own) signal.removeEventListener('abort', abort);
-    },
-  };
-}
 
 export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   const { pool, data, accounts, clock, log } = deps;

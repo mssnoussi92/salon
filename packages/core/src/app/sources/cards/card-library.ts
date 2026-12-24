@@ -29,6 +29,7 @@ import type { AccountsLibrary, OnAccount, WholeLibrary } from '../../library/acc
 import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/library-service.ts';
 import type { LibraryService } from '../../library/service-types.ts';
 import { librarySnapshotOf } from '../../library/snapshot.ts';
+import { episodeCopy, type EpisodeCopy } from '../episode-item.ts';
 import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
 import {
   adultTitlesIn,
@@ -41,13 +42,23 @@ import {
   recordsLike,
   recordsOfTitle,
 } from './records.ts';
-import type { CardLibrary, CardMemory, TitleCard, TitleRecords } from './types.ts';
+import { sameEpisode } from './series.ts';
+import type {
+  CardEpisodes,
+  CardLibrary,
+  CardMemory,
+  SeriesList,
+  TitleCard,
+  TitleRecords,
+} from './types.ts';
 
 export interface CardLibraryDeps {
   readonly library: Omit<AccountsLibrary, 'dispose'>;
   /** The app's LibraryService: it writes every position, whatever its library. */
   readonly positions: Pick<LibraryService, 'recordProgress' | 'flush'>;
   readonly memory: Pick<CardMemory, 'of'>;
+  /** The same episode in another account: an episode's minute goes there. */
+  readonly episodes: Pick<CardEpisodes, 'list' | 'same'>;
   readonly view: Pick<AccountsView, 'together' | 'playsFrom'>;
   /** {@link goesByTitle} of the app's view and accounts. */
   readonly byTitle: ReadableStore<boolean>;
@@ -65,7 +76,7 @@ export const goesByTitle = (
 ): ReadableStore<boolean> =>
   derived([view, accounts], ([chosen, saved]) => chosen === 'all' && saved.length >= 2);
 
-/** A film's own record is written this long after the others': its date is the newest on any clock. */
+/** The own record is written this long after the others': its date is the newest on any clock. */
 const LATER_MS = 10;
 
 /** A store made at its first use: a row that no screen asks for reads no library. */
@@ -116,19 +127,28 @@ const markedAdult = <T extends LibrarySnapshot>(record: T): T => ({
   snapshot: { ...record.snapshot, adult: true },
 });
 
-/** A film's record as another copy's: the same point, of the length that it was saved with. */
+/** A record as another copy's: the same point, of the length that it was saved with. */
 function minuteOn(
-  copy: AccountItem,
+  copy: AccountItem | EpisodeCopy,
   { positionSec, durationSec, snapshot }: Progress,
   adult: boolean,
-) {
+): ProgressInput {
   const length = durationSec ?? snapshot.durationSec;
-  const minute: ProgressInput = { ...recordOf(copy, adult, length), kind: 'movie', positionSec };
-  return length === undefined ? minute : { ...minute, durationSec: length };
+  const said = { positionSec, ...(length === undefined ? {} : { durationSec: length }) };
+  const { snapshot: item, ...record } = recordOf(copy, adult, length);
+  if (!('episode' in copy)) return { ...record, ...said, kind: 'movie', snapshot: item };
+  const { seriesId } = copy;
+  const { season, number: episode } = copy.episode;
+  const place = { seriesId, season, episode, snapshot: { ...item, seriesId } };
+  return { ...record, ...said, ...place, kind: 'episode' };
 }
 
+/** The minute that both say, of one film or of one episode. */
+const sameMinute = (a: Progress | undefined, b: Progress): boolean =>
+  a?.positionSec === b.positionSec && a.season === b.season && a.episode === b.episode;
+
 export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
-  const { library, positions, memory, view, byTitle, clock, log } = deps;
+  const { library, positions, memory, episodes, view, byTitle, clock, log } = deps;
   const { saved } = library;
 
   // --- The rows ---------------------------------------------------------------------------------
@@ -299,10 +319,15 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     library.of(star.libraryKey).setFavourite(star, on);
 
   /**
-   * A film's minute goes to `copies`, each for its library, unless that one has the title at the same
-   * minute already. Then its own record is written again, so that it stays the newest.
+   * A film's or an episode's minute goes to `copies`, each for its library, unless that one has the
+   * title at the same minute already. Then the title's newest record, `record` or the next episode's
+   * by now, is written again, so that it stays the newest.
    */
-  async function share(card: TitleCard, record: Progress, copies: readonly AccountItem[]) {
+  async function share(
+    card: TitleCard,
+    record: Progress,
+    copies: readonly (AccountItem | EpisodeCopy)[],
+  ) {
     if (stateOf(record) === 'none') return;
     const adult = isAdult(card, [record]);
     const newest = new Map<LibraryKey, Progress>();
@@ -312,16 +337,41 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
       if (before === undefined || one.updatedAt > before.updatedAt) newest.set(one.libraryKey, one);
     }
     const to = copies.filter(
-      (copy) => isShown(copy) && newest.get(copy.libraryKey)?.positionSec !== record.positionSec,
+      (copy) =>
+        isShown(copy) &&
+        !sameMinute(newest.get(copy.libraryKey), record) &&
+        // An episode that was played there since, while its list was read.
+        (library.progressOf(copy.itemKey)?.updatedAt ?? 0) <= record.updatedAt,
     );
     if (to.length === 0 && isMarkedAdult(record) === adult) return;
+    const last = begun(card)?.record ?? record;
     for (const copy of to) positions.recordProgress(minuteOn(copy, record, adult));
     await positions.flush();
     await new Promise<void>((resolve) => void clock.after(LATER_MS, resolve));
     // As it is now: it may be playing again, or have been removed meanwhile.
-    const now = library.progressOf(record.itemKey);
+    const now = library.progressOf(last.itemKey);
     if (now !== undefined) positions.recordProgress(adult ? markedAdult(now) : now);
     await positions.flush();
+  }
+
+  /** The episode on the page of `copy` that the title's newest record is of, whoever's it is. */
+  async function onPage(
+    record: Progress,
+    { copy, list }: { readonly copy: AccountItem; readonly list: SeriesList },
+  ): Promise<readonly EpisodeCopy[]> {
+    const { libraryKey, itemKey, seriesId, season, episode: number } = record;
+    const accountId = saved.progress.get().find((one) => one.itemKey === itemKey)?.accountId;
+    if (libraryKey === copy.libraryKey || accountId === undefined) return [];
+    if (seriesId === undefined || season === undefined || number === undefined) return [];
+    const isIt = (one: { readonly season: number; readonly number: number }): boolean =>
+      one.season === season && one.number === number;
+    const here = await episodes.list({ accountId, seriesId });
+    // An account that has ended may answer that it has nothing: the number alone says it then.
+    const found =
+      here?.episodes.some(isIt) === true
+        ? sameEpisode(here, list, { season, number })
+        : view.playsFrom(libraryKey) === null && list.episodes.find(isIt);
+    return found ? [episodeCopy(copy, found)] : [];
   }
 
   return {
@@ -331,7 +381,7 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     favourites: { movie: favouritesOf('movie'), series: favouritesOf('series') },
     begun,
 
-    async opened(card) {
+    async opened(card, page) {
       if (!byTitle.get()) return;
       const write = async (): Promise<void> => {
         const copies = copiesToWrite(card, null);
@@ -345,6 +395,18 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
         if (record !== undefined) await share(card, record, copies);
       };
       await quietly(inTurn(write));
+      // Of a year that the page's copy says too: else it may be another series (`copiesToWrite`).
+      const [copy] =
+        page === undefined ? [] : copiesToWrite({ ...card, sources: [page.copy] }, null);
+      const record = begun(card)?.record;
+      if (page === undefined || copy === undefined || record?.kind !== 'episode') return;
+      const found = await onPage(record, page);
+      const minute = async (): Promise<void> => {
+        // Unless something was played while the list was read.
+        const now = begun(card)?.record;
+        if (now?.updatedAt === record.updatedAt) await share(card, now, found);
+      };
+      await quietly(inTurn(minute));
     },
 
     star(card, copy, on) {
@@ -365,19 +427,41 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
       });
     },
 
-    async left(itemKey) {
-      const card = byTitle.get() ? memory.of(itemKey) : undefined;
-      const copy = card?.sources.find((one) => one.itemKey === itemKey);
+    async left(itemKey, cardKey = itemKey) {
+      const card = byTitle.get() ? memory.of(cardKey) : undefined;
+      const copy = card?.sources.find((one) => one.itemKey === cardKey);
       if (card === undefined || copy === undefined) return;
-      const write = async (): Promise<void> => {
+      /** Null when it isn't the newest: nothing was saved this time, and another copy's is the title's. */
+      const saveIt = async (): Promise<Progress | null> => {
         await positions.flush();
         await library.of(copy.libraryKey).ready();
         const record = library.progressOf(itemKey);
-        // Not the newest: nothing was saved this time, and another copy's minute is the title's.
-        if (record === undefined || record.updatedAt < (begun(card)?.record.updatedAt ?? 0)) return;
-        await share(card, record, copiesToWrite(card, copy));
+        const newest = begun(card)?.record.updatedAt ?? 0;
+        return record === undefined || record.updatedAt < newest ? null : record;
       };
-      await quietly(inTurn(write));
+      const others = copiesToWrite(card, copy);
+      const film = async (): Promise<void> => {
+        const record = await saveIt();
+        if (record !== null) await share(card, record, others);
+      };
+      const episode = async (): Promise<void> => {
+        await saved.ready();
+        const record = await saveIt();
+        if (record === null) return;
+        const from = { accountId: copy.accountId, itemKey, seriesId: copy.item.id };
+        const found: EpisodeCopy[] = [];
+        for (const series of others.filter(isShown)) {
+          const same = await episodes.same(from, series, 'background');
+          if (same !== null) found.push(same);
+        }
+        await inTurn(async () => {
+          // Another minute by now, or none: it was played again, or removed.
+          const now = library.progressOf(itemKey);
+          if (now?.positionSec === record.positionSec) await share(card, now, found);
+        });
+      };
+      // An episode's lists are read before its turn: a star doesn't wait for them.
+      await quietly(copy.item.kind === 'series' ? episode() : inTurn(film));
     },
 
     remove(records) {

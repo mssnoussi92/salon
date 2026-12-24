@@ -275,6 +275,7 @@ async function setup(
         cards: {
           of: (key) => memory.of(key),
           choice: () => ({ accounts: [A, B, C], languages: [] }),
+          same: () => Promise.resolve(null),
         },
         db: memoryDb(),
         clock,
@@ -291,6 +292,7 @@ async function setup(
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),
+        nextElsewhere: () => Promise.resolve(null),
       };
     },
   });
