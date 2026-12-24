@@ -98,6 +98,7 @@ import {
   keyMapFor,
   subtitleFilesFor,
   subtitleGapsFor,
+  tellsPictureSize,
 } from '@salon/core/capabilities';
 import {
   derived,
@@ -451,7 +452,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   };
   // The engines and the RouteSelector (US-43) over them; its learned failures are read while the
   // rest starts (`routes()` is synchronous; a play before then goes by the table alone).
-  const engines = [createHtml5EngineFactory({ clock }), createHlsjsEngineFactory({ clock })];
+  const engines = [
+    createHtml5EngineFactory({ clock, pictureSize: tellsPictureSize(profile.id) }),
+    createHlsjsEngineFactory({ clock }),
+  ];
   const routes = createRouteSelector({
     device,
     profile,
@@ -476,6 +480,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     resolver: sources.resolver,
     refuse: sources.refuse,
+    movesOn: sources.movesOn,
     routes,
     profile,
     device,
@@ -594,6 +599,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         takingPart: several.view.takingPart,
         languages: () => trackService.prefs.get().audio,
       },
+      profile,
+      engineMajor: device.engine.major,
       db: stored.db,
       clock,
       log,

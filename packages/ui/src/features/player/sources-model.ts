@@ -36,7 +36,10 @@ export interface PlayerSourcesModel {
   readonly run: ReadableStore<OtherSourcesState>;
   /** The source line's nickname: the account in use; null with one saved account. */
   readonly source: ReadableStore<string | null>;
-  /** "Now playing from ‹nickname›", for 4 s once a copy plays; null otherwise. */
+  /**
+   * "Now playing from ‹nickname›", for 4 s once a copy plays; '' for another version of the same
+   * account (CORE-20); null otherwise.
+   */
   readonly notice: ReadableStore<string | null>;
   /** The saved accounts, for the offers' and the sheet's nicknames (US-10). */
   readonly accounts: ReadableStore<readonly AccountView[]>;
@@ -101,15 +104,18 @@ export function nicknameOf(accounts: readonly AccountView[], id: AccountId): str
 /**
  * The run when it is this screen's: its failure is the item the screen is on (`screen`: a film's
  * or an episode's own context, a channel's last tuned one), and no zap was pressed since (`left`:
- * the failure a press left behind). A copy counts as the item the person chose (`sameChosen`).
+ * the failure a press left behind). A copy counts as the item the person chose (`sameChosen`), and so
+ * does the account's next copy, which followed by itself and failed too (`picked`; CORE-20).
  */
 export function ownRun(
   state: OtherSourcesState,
   left: FailedPlay | null,
   screen: PlayContext,
+  picked: ItemKey | null = null,
 ): SourcesRun | null {
   if (state.s === 'idle' || state.failure === left) return null;
-  return sameChosen(state.failure.ctx, screen) ? state : null;
+  const { ctx } = state.failure;
+  return sameChosen(ctx, screen) || chosenOf(ctx).itemKey === picked ? state : null;
 }
 
 /** The controller's context for this screen's item: its own, or a copy of it (ADR-0020 §3.9). */

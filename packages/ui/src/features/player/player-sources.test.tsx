@@ -12,6 +12,7 @@ import {
   createOtherSources,
   lineOf,
   listWith,
+  type AccountItem,
   type AccountSearch,
   type AccountView,
   type BusyRefusal,
@@ -922,6 +923,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     card: TitleCard | null = CARD,
     opened: PlayContext = filmContextOf(FILMS, 1),
     server: LibraryKey = libraryOf(B),
+    locale?: 'fr-FR',
   ): Promise<Setup> {
     const there = libraryAt({ [theirs.itemKey]: 750 });
     const lists = {
@@ -930,6 +932,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     } as unknown as TogetherLists; // only what the player's page reads
     const s = await setup({
       ...(card === null ? {} : { card }),
+      ...(locale === undefined ? {} : { locale }),
       player: {
         pages: [pages],
         busyRetry: refused,
@@ -1081,6 +1084,17 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     },
   );
 
+  it.each(['ask', 'off'] as const)(
+    'C14 it shows no picture because its account has expired (%s): the panel is about that account',
+    async (mode) => {
+      const s = await start();
+      await s.policy().setMode(mode);
+      await choose(s.p, 'Example Film 2');
+      await expires(s.p, last(s.p));
+      expect(s.p.writes[s.p.writes.length - 1]).toBe(`#/accounts/${B}/replace`);
+    },
+  );
+
   it('C14 a busy account: "Trying again…" while its one retry waits', async () => {
     const { p } = await start();
     await choose(p, 'Example Film 2');
@@ -1135,6 +1149,122 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     plays(p, 640);
     await settle();
     expect(line(p)).toBe('Example Film 2·, Spare');
+    await ends(p);
+    p.act(() => p.button(playerEn['player.again']).click());
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
+  });
+
+  describe('the account’s next copy, after one that doesn’t start (OD-26)', () => {
+    /** The stream that the controller was asked for starts: its state, before any frame. */
+    const starts = (p: Player): void =>
+      p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    const its4K = { accountId: A, itemKey: mineIn4K.itemKey };
+
+    it.each([
+      [undefined, playerEn, 'Trial Monday'],
+      ['fr-FR', playerFr, 'Trial Monday'],
+    ] as const)(
+      'C24 C29 the words (%s): the offer, then the notice',
+      async (locale, words, name) => {
+        const s = await start(CARD, filmContextOf(FILMS, 1), libraryOf(B), locale);
+        const { p, finder } = s;
+        finder.give(theirs);
+        finder.holding = true;
+        await fail(p, last(p));
+        // First of the offers, while the others are looked for; Try again keeps the focus.
+        expect(p.text()).toContain(words['player.sources.looking']);
+        expect(p.focused()).toBe('retry');
+        finder.release();
+        await settle();
+        expect(plainButtons(p).filter((text) => text.length > 0)).toEqual(
+          expect.arrayContaining([
+            words['player.sources.version'],
+            plain(words['player.sources.offer']('Backup')),
+          ]),
+        );
+        p.press('down');
+        expect(p.focused()).toBe('offer-0');
+        p.press('ok');
+        await settle();
+        expect(last(p)).toMatchObject({ ...its4K, startAtSec: 600 });
+        expect(last(p).origin).toBeUndefined();
+        expect(p.text()).toContain(words['player.sources.version.next']);
+        starts(p);
+        plays(p, 620);
+        await settle();
+        expect(p.text()).toContain(words['player.sources.version.now']);
+        expect(line(p)).toBe(`Film 2·, ${name}`);
+        p.act(() => p.clock.advance(4_000));
+        expect(p.text()).not.toContain(words['player.sources.version.now']);
+      },
+    );
+
+    it('C24 its language isn’t stated: said under Ask me', async () => {
+      const [first, second] = CARD.sources as [AccountItem, AccountItem];
+      const { p } = await start({ ...CARD, sources: [{ ...first, langHint: ['fr'] }, second] });
+      await fail(p, last(p));
+      expect(buttons(p)).toContain(
+        `${playerEn['player.sources.version']} · ${playerEn['player.sources.label.language']}`,
+      );
+    });
+
+    it('C29 Switch automatically: it plays by itself, and it is the film on screen', async () => {
+      const s = await start();
+      const { p } = s;
+      await s.policy().setMode('auto');
+      await fail(p, last(p));
+      expect(last(p)).toMatchObject(its4K);
+      expect(p.text()).toContain(playerEn['player.sources.version.next']);
+      starts(p);
+      plays(p, 620);
+      await settle();
+      expect(p.text()).toContain(playerEn['player.sources.version.now']);
+      await ends(p);
+      p.act(() => p.button(playerEn['player.again']).click());
+      expect(last(p)).toMatchObject({ ...its4K, startAtSec: 0 });
+    });
+
+    it('C20 it fails too: its own words, Try again plays it, and Next film goes on from its place', async () => {
+      const s = await start();
+      const { p, finder } = s;
+      await s.policy().setMode('auto');
+      finder.give(copyOf(FILM_2, C));
+      await fail(p, last(p));
+      starts(p);
+      const down = appError('PROVIDER_DOWN', 'play');
+      p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+      p.act(() => p.playback.state.set({ s: 'failed', ctx: last(p), error: down, external: [] }));
+      await settle();
+      // Another account's copy is tried in its place, under its own failure.
+      expect(last(p)).toMatchObject({ accountId: C, origin: { itemKey: mineIn4K.itemKey } });
+      expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Spare')));
+      expect(p.text()).toContain('The provider is having problems');
+      await fail(p, last(p));
+      expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Spare')));
+      p.act(() => p.button(labelFor('retry')).click());
+      expect(last(p)).toMatchObject({ ...its4K, startAtSec: 600 });
+      expect(last(p).origin).toBeUndefined();
+      starts(p);
+      plays(p, 601);
+      expect(line(p)).toBe('Film 2·, Trial Monday');
+      p.press('channelUp');
+      p.act(() => p.clock.advance(400));
+      expect(last(p)).toMatchObject(contextOf(FILM_3));
+    });
+  });
+
+  it('C16 Next film then Previous film while a copy chosen is still starting: it is the film on screen once it plays', async () => {
+    const { p } = await start();
+    await choose(p, 'Example Film 2');
+    p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    const asked = p.playback.play.mock.calls.length;
+    p.press('channelUp');
+    p.press('channelDown');
+    p.act(() => p.clock.advance(400));
+    // Never asked for again, nor lost.
+    expect(p.playback.play.mock.calls).toHaveLength(asked);
+    plays(p, 620);
+    expect(line(p)).toBe('Example Film 2·, Backup');
     await ends(p);
     p.act(() => p.button(playerEn['player.again']).click());
     expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
