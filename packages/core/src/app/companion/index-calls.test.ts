@@ -8,6 +8,8 @@ import type {
   HttpResponse,
   SearchRequest,
   SearchResults,
+  TitlesPage,
+  TitlesRequest,
 } from '../../ports/index.ts';
 import { createIndexCalls, type IndexCalls, type IndexCallsDeps } from './index-calls.ts';
 
@@ -40,6 +42,21 @@ const FOUND: SearchResults = {
     ],
   },
 };
+const FILTER: TitlesRequest = {
+  kind: 'movie',
+  where: { ratingMin: 8, languages: ['fr'] },
+  excludeCategoryIds: ['7'],
+  includeAdultItems: false,
+  offset: 100,
+  limit: 100,
+};
+const PAGE: TitlesPage = {
+  items: [
+    { kind: 'movie', id: '1', name: 'Quill', title: 'Quill', categoryIds: ['8'], langTags: ['fr'] },
+  ],
+  total: 101,
+  builtAt: 1_700_000_000_000,
+};
 const BUILDING = { indexId: INDEX, state: 'building', step: 'categories' } as const;
 
 function answer(
@@ -67,6 +84,7 @@ const CALLS: readonly [string, (calls: IndexCalls) => Promise<unknown>][] = [
   ['status', (calls) => calls.status(INDEX)],
   ['cancel', (calls) => calls.cancel(INDEX)],
   ['search', (calls) => calls.search(INDEX, REQUEST)],
+  ['titles', (calls) => calls.titles(INDEX, FILTER)],
 ];
 const guards = {
   timeoutMs: 10_000,
@@ -77,8 +95,8 @@ const guards = {
 };
 const json = { 'Content-Type': 'application/json' };
 
-it('are the port’s, but `items`, the data worker’s, and `titles`, which no route answers yet', () => {
-  expectTypeOf<IndexCalls>().toEqualTypeOf<Omit<CompanionClient['index'], 'items' | 'titles'>>();
+it('are the port’s, but `items`, the data worker’s', () => {
+  expectTypeOf<IndexCalls>().toEqualTypeOf<Omit<CompanionClient['index'], 'items'>>();
 });
 
 describe('what is sent, once', () => {
@@ -137,6 +155,25 @@ describe('what is sent, once', () => {
         headers: json,
         body: JSON.stringify(REQUEST),
         endpoint: 'index-search',
+        signal,
+        ...guards,
+        timeoutMs: 3_000,
+        maxBytes: 256 * 1_024,
+      },
+    ]);
+  });
+
+  it('titles posts the filter to one index, guarded as a search', async () => {
+    const { calls, requests } = setup(answer(200, PAGE));
+    const { signal } = new AbortController();
+    await expect(calls.titles(INDEX, FILTER, signal)).resolves.toEqual(PAGE);
+    expect(requests).toEqual([
+      {
+        url: `/api/v1/index/${INDEX}/titles`,
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify(FILTER),
+        endpoint: 'index-titles',
         signal,
         ...guards,
         timeoutMs: 3_000,
@@ -211,6 +248,24 @@ describe('what an answer means', () => {
     expect(failure).toMatchObject({ error: { code: 'COMPANION_UNAVAILABLE', httpStatus: 200 } });
     expect(JSON.stringify(failure)).toMatch(/scope/);
     expect(JSON.stringify(failure)).not.toMatch(/USER|quill/);
+  });
+
+  it('takes a page of more than 50 KB: a title too large for one is sent alone', async () => {
+    const large = {
+      ...PAGE,
+      items: PAGE.items.map((one) => ({ ...one, name: 'Q'.repeat(60_000) })),
+    };
+    const page = await setup(answer(200, large)).calls.titles(INDEX, FILTER);
+    expect(page.items[0]?.name).toHaveLength(60_000);
+  });
+
+  it('refuses an answer that isn’t a page of titles, naming the fields and never a value', async () => {
+    const failure: unknown = await setup(answer(200, { ...PAGE, total: 'USER' }))
+      .calls.titles(INDEX, FILTER)
+      .catch((caught: unknown) => caught);
+    expect(failure).toMatchObject({ error: { code: 'COMPANION_UNAVAILABLE', httpStatus: 200 } });
+    expect(JSON.stringify(failure)).toMatch(/total/);
+    expect(JSON.stringify(failure)).not.toMatch(/USER|Quill/);
   });
 
   it('refuses an answer that is cut', async () => {

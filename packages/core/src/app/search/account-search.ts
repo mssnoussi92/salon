@@ -15,12 +15,12 @@ import {
 } from '../../domain/index.ts';
 import type { SearchRequest, SearchResults } from '../../ports/index.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
-import { adultCategoryRule } from '../library/snapshot.ts';
 import { lookUp } from '../sources/lookup.ts';
-import type { AccountItem, LibraryChoices, Turns } from '../sources/types.ts';
+import type { AccountItem, LibraryChoices } from '../sources/types.ts';
 import { exclusionsOf, type CategoryLists } from './exclusions.ts';
 import { foundItemOf, type FoundItem } from './found.ts';
 import type { IndexSearch } from './index-search.ts';
+import { adultIn, inTurn, isShown } from './shown.ts';
 import type { SearchLimits, SearchServiceDeps } from './types.ts';
 
 /** An account searched, and the kinds it is asked for. */
@@ -53,9 +53,6 @@ export interface AccountSearch {
   forget(): void;
 }
 
-/** The app's own rule, until the household has a keyword list (US-49). */
-const isAdult = adultCategoryRule();
-
 /** An account's category lists. */
 interface Lists {
   readonly lists: CategoryLists;
@@ -72,35 +69,10 @@ interface Judged {
   readonly request: Omit<SearchRequest, 'q'>;
 }
 
-const adultIn = (list: readonly Category[] = []): ReadonlySet<string> =>
-  new Set(list.filter(isAdult).map(({ id }) => id));
-
 interface Reading {
   readonly lists: Promise<Lists>;
   /** When to read them again (`Clock.monotonic`): never, unless one of them failed. */
   again: number;
-}
-
-/** The rule of every list, on a title found (US-37 AC6). */
-const isShown = (
-  choices: LibraryChoices,
-  kind: CatalogueKind,
-  { item, langHint }: AccountItem,
-): boolean => choices.isItemVisible(kind, { ...item, langTags: langHint });
-
-/** What `work` gives in the account's turn. */
-async function inTurn<T>(
-  turns: Turns,
-  id: AccountId,
-  signal: AbortSignal,
-  work: () => Promise<T>,
-): Promise<T> {
-  const given: T[] = [];
-  await turns.run(id, signal, async () => {
-    given.push(await work());
-  });
-  if (given.length === 0) throw fail('UNKNOWN', 'search');
-  return given[0] as T;
 }
 
 export function createAccountSearch(

@@ -85,6 +85,8 @@ class FakeCompanion implements Calls {
   /** It hears and does what it is asked, and its answers don't arrive. */
   losesAnswers = false;
   readonly files = new Map<IndexId, number>();
+  /** Files of format 1 (US-64): they answer the search and no filter, and are never fresh. */
+  readonly withoutFilters = new Set<IndexId>();
   running: { readonly indexId: IndexId; readonly end: (error?: ErrorCode) => void } | undefined;
   mostAtOnce = 0;
   private atOnce = 0;
@@ -114,7 +116,8 @@ class FakeCompanion implements Calls {
       const indexId = indexOf(n);
       const builtAt = this.files.get(indexId);
       const now = this.time.clock.now();
-      const isFresh = builtAt !== undefined && now - builtAt < REUSE_MS;
+      const isFresh =
+        builtAt !== undefined && now - builtAt < REUSE_MS && !this.withoutFilters.has(indexId);
       if (this.running?.indexId !== indexId && !isFresh && !this.rests(indexId)) {
         if (this.running !== undefined) return { status: 503, retryAfterMs: RETRY_AFTER_MS };
         this.start(n);
@@ -148,6 +151,7 @@ class FakeCompanion implements Calls {
       }
       this.running = undefined;
       this.files.set(indexId, this.time.clock.now());
+      this.withoutFilters.delete(indexId);
     });
     this.running = {
       indexId,
@@ -238,10 +242,11 @@ export function setupIndexes(o: Options = {}) {
       saved.map((account, at) => viewOf(account, statuses.get(account.id) ?? ACTIVE, at === 0)),
     );
   };
-  for (const n of o.accounts ?? [1, 2, 3]) {
+  const save = (n: number): void => {
     records.set(id(n), recordOf(n));
     secrets.set(id(n), { username: `USER${String(n)}`, password: `PASS${String(n)}` });
-  }
+  };
+  for (const n of o.accounts ?? [1, 2, 3]) save(n);
   publish();
   const capabilities = writable<ServerCapabilities | null>(
     o.capabilities === undefined ? SEARCHES : o.capabilities,
@@ -304,6 +309,8 @@ export function setupIndexes(o: Options = {}) {
     ...(o.limits === undefined ? {} : { limits: o.limits }),
   });
   return {
+    accounts,
+    account: (one: AccountId) => records.get(one),
     indexes,
     companion,
     time,
@@ -324,6 +331,10 @@ export function setupIndexes(o: Options = {}) {
     },
     status(n: number, status: AccountStatus): void {
       statuses.set(id(n), status);
+      publish();
+    },
+    add(n: number): void {
+      save(n);
       publish();
     },
     remove(n: number): void {
