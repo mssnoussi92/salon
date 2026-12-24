@@ -256,8 +256,9 @@ export interface CardLibrary {
    * record as it stands goes to the other libraries that have the title, then again to its own, so
    * that its own stays the newest. Going to another copy of the card isn't leaving: only the one that
    * played last is told here, or the copy it was left for would no longer be the one begun last. An
-   * episode's says its season, its number and its series' year there too: the two are one entry. Never
-   * rejects, never delays Back: a library that couldn't be written is logged.
+   * episode's says its season, its number and its series' year there too: the two are one entry; it
+   * goes nowhere before DESIGN.md §12's PR 5. Never rejects, never delays Back: a library that
+   * couldn't be written is logged.
    */
   left(itemKey: ItemKey): Promise<void>;
   /**
