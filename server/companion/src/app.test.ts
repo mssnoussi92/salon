@@ -22,7 +22,7 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 /** Stands for a module: a body with a schema, a bigger limit, a failure. */
 const later: CompanionModule = {
   name: 'handoff',
-  feature: 'handoff',
+  features: ['handoff'],
   routes(app) {
     app.post('/small', () => ({ ok: true }));
     app.put('/large', { bodyLimit: 4096 }, () => ({ ok: true }));
@@ -75,7 +75,7 @@ describe('GET /api/v1/capabilities', () => {
       features: {
         handoff: true,
         searchIndex: true,
-        titles: false,
+        titles: true,
         relay: false,
         sync: false,
         catalogueCache: false,

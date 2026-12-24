@@ -84,9 +84,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     throw new ApiError(404, 'not-found');
   });
 
-  const features = new Set<FeatureName>(
-    modules.flatMap(({ feature }) => (feature === undefined ? [] : [feature])),
-  );
+  const features = new Set<FeatureName>(modules.flatMap((module) => module.features ?? []));
   const context: ModuleContext = { config, build, now, features, counts: new Map() };
   for (const { name, routes } of modules) {
     app.register(

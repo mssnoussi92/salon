@@ -153,11 +153,12 @@ export function packRows(rows: readonly SearchRow[]): PackedRows {
 
 /**
  * 1 for each place whose rows may be found, by the rule of the lists (`isItemVisible`): one category
- * that is not excluded is enough, and a row with no category is never excluded.
+ * that is not excluded is enough, and a row with no category is never excluded. The smart categories
+ * of the companion ask it too (US-64), so that a hidden category hides the same titles everywhere.
  */
-function shownPlaces(
-  places: readonly Place[],
-  { excludeCategoryIds, includeAdultItems }: SearchRequest,
+export function shownPlaces(
+  places: PackedRows['places'],
+  { excludeCategoryIds, includeAdultItems }: Omit<SearchRequest, 'q' | 'kinds' | 'limitPerKind'>,
 ): Uint8Array {
   const excluded: Record<CatalogueKind, ReadonlySet<string>> = {
     live: new Set(excludeCategoryIds.live),

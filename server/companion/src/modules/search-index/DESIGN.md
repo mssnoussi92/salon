@@ -14,7 +14,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-file.ts` | both | Writes a file; opens one: header, matcher, facts, a block of items | here, tested |
 | `facts.ts` | both | What a smart category asks of a title, as numbers: rating, year, languages, genres (`US-64`); and the counts for the log | here, tested |
 | `lang-tags.ts` | both | The languages of a title, for a result's chips and for the facts: pure | here, tested |
-| `pick-titles.ts` | main | The titles that meet a filter, newest first, in one pass over the facts: pure | here, tested; no route yet (`US-64` PR 2) |
+| `pick-titles.ts` | main | The titles that meet a filter, newest first, in one pass over the facts: pure | here, tested |
 | `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | here, tested |
 | `weigh.ts` | worker | What an answer, and the matcher's rows, will take of the memory: pure (`CHORE-CMP-16`) | here, tested |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | here, tested |
@@ -25,10 +25,11 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
+| `titles.ts` | main | One page of a smart category: `pick-titles.ts` over what the household sees, as the contract has it (§12) | here, tested |
 | `pages.ts` | main | One page of a category, in the provider's order (§12) | here, tested |
 | `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
-The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex` on. No device calls anything here before `CORE-16`.
+The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex` and `features.titles` on. No device calls anything here before `CORE-16`.
 
 ## 2. The API
 
@@ -38,6 +39,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `GET /api/v1/index/:indexId` | **200** the state; **404** `not-found` |
 | `POST /api/v1/index/builds/:indexId/cancel` with `{}` | **204**, always |
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
+| `POST /api/v1/index/:indexId/titles` with a `TitlesRequest` | **200** `TitlesPage`: at most 100 titles, how many there are, and `builtAt`. **404** `not-found`: there is no index, or one of format 1 (§5). **400** `invalid-body` (§12) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | **200** `CategoryItemsPage`: at most 500 titles, and how many the category has. **404** `not-found`: there is no index, or no such kind. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
@@ -86,7 +88,7 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
 - **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do; it holds the facts and the order of their bits too (N7b). A file of another format is removed at the start; the device finds a 404 and asks for a build.
-- **Format 1 is the exception:** it is this file without the facts, with the same words and the same layout, and F7 holds that too. So such a file answers the search and the pages until its account's next build, and only a smart category will find no index there (`US-64` PR 2). Removing it would have taken the search away until a build ended well, for something that no screen shows. The exception ends with the next change of the words or the layout: `FORMAT_WITHOUT_FACTS` goes then.
+- **Format 1 is the exception:** it is this file without the facts, with the same words and the same layout, and F7 holds that too. So such a file answers the search and the pages until its account's next build, and only a smart category finds no index there: `/titles` answers 404, and the file stays. Removing it would have taken the search away until a build ended well, for something that no screen shows. The exception ends with the next change of the words or the layout: `FORMAT_WITHOUT_FACTS` goes then.
 - **A list of facts that is missing, or not as long as the titles,** makes a file of format 2 broken (N3). One with a name that this build doesn't know is passed over and never read (N4): a later list needs no format 3, and after a return to an older release the files stay.
 - **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`), of the categories' language tags (`CONTENT_LANGUAGE_RULES`) and of the genres' words (`GENRE_RULES`, `US-64`). The genres' change the facts alone. The others change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, without the genres' alone, as any of format 1, or with something else in their place, is an old one too, never a broken one.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
@@ -282,6 +284,29 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **600 pages a minute from one device.** The longest list that a device takes is 189 pages.
 - **A page is a use,** as a search is: the file stays another 30 days.
 - UNVERIFIED: how real whole lists lie. docs/09 has their sizes, not their order.
+
+**A smart category, page by page** (`titles.ts`, `US-64`). A device sends a filter, and what the household hides, to each of its accounts' indexes, and gets the titles that meet it, the newest first, 100 at most ([`core/app/smart/DESIGN.md`](../../../../../packages/core/src/app/smart/DESIGN.md) §5 has the reasons).
+
+- **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
+- **The limits are the search's:** a body of 64 KB, 50 KB for an answer, 600 requests a minute from one device, counted apart. A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
+- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
+- **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
+- **Nothing is kept from one page to the next,** and the last page takes as long as the first.
+
+*Measured,* `pnpm companion:memory`, two runs of each catalogue on the build container (2026-12-24): five filters (three presets of films, one of series, every film) in five accounts, a third of the categories hidden, a hundred first pages and a hundred last ones, over HTTP.
+
+| | Limit | `QA-04` | The sizes of account-5 |
+|---|---|---|---|
+| The titles of each filter | | 8,740; 5; 494; 1,019; 47,098 | 6,637; 207; 4,992; 1,171; 35,871 |
+| The first page, P50 / P95 / longest | 100 ms (P95) | 5 / 8 / 12 ms | 4 / 6 / 7 ms |
+| The last page, P50 / P95 / longest | 100 ms (P95) | 5 / 7 / 11 ms | 3 / 6 / 11 ms |
+| The largest page | 50 KB | 27 | 27 |
+| Resident indexes, searched and asked for pages | 100 MB | 69, 70 (8) | 79, 89 (5) |
+| Build peak, five accounts asked both without a pause | 300 MB | 252, 255 | 251, 252 |
+
+- **The 89 MB don't grow.** Four runs before these stood at 84 to 90. Asked 2,400 times, five indexes of account-5's sizes stayed at 72 to 83 MB above idle, and at the same place for searches alone (75 to 79) and for pages alone (69 to 77).
+- **The benchmark hides a third of the categories of `QA-04` only since then.** The mock provider's lists of categories are not those of its generated titles, so what it hid there held no title; it takes them from the titles now. So `QA-04`'s films have the languages of their names alone, which is why so few are "in French" here.
+- UNVERIFIED: all of it on CT 110, and with a real catalogue.
 
 ## 13. The implementation of the builds
 
