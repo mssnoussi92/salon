@@ -2,7 +2,7 @@
 // core/app/smart/DESIGN.md §2, §8).
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type * as v from 'valibot';
-import type { SmartCategories, SmartFilter } from '../domain/index.ts';
+import { GENRE_IDS, type SmartCategories, type SmartFilter } from '../domain/index.ts';
 import { parseWith, SMART_LIMITS, SmartCategoriesSchema, SmartFilterSchema } from './index.ts';
 
 const reads = (filter: unknown): boolean => parseWith(SmartFilterSchema, filter).ok;
@@ -38,6 +38,11 @@ describe('SmartFilterSchema', () => {
     expect(reads({ v: 1, kind: 'movie', ratingMin: 8 })).toBe(true);
   });
 
+  it('reads all the languages and all the genres at once', () => {
+    const languages = ['fr', 'ar', 'en', 'sub', 'dub-ar'];
+    expect(reads({ v: 1, kind: 'movie', languages, genres: [...GENRE_IDS] })).toBe(true);
+  });
+
   it.each([
     ['a condition of a newer Salon: without it, it would be another filter', { quality: '4k' }],
     ['another version', { v: 2 }],
@@ -45,6 +50,8 @@ describe('SmartFilterSchema', () => {
     ['a rating between two whole ones', { ratingMin: 7.5 }],
     ['a rating that no title is believed to have', { ratingMin: 10 }],
     ['an empty list, which no title meets', { languages: [] }],
+    ['more languages than there are', { languages: Array(6).fill('fr') }],
+    ['more genres than there are', { genres: [...GENRE_IDS, 'war'] }],
     ['a language that is none', { languages: ['other'] }],
     ['a genre that nobody knows', { genres: ['talk'] }],
     ['years without an end', { years: {} }],
