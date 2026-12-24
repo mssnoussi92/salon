@@ -14,9 +14,11 @@ import type {
   LangTag,
   LibrarySnapshot,
   Progress,
+  SeriesDetail,
 } from '../../../domain/index.ts';
-import type { ReadableStore } from '../../../ports/index.ts';
+import type { PlayOrigin, ReadableStore } from '../../../ports/index.ts';
 import type { OnAccount } from '../../library/accounts-library.ts';
+import type { EpisodeCopy } from '../episode-item.ts';
 import type {
   AccountItem,
   AccountSearch,
@@ -223,6 +225,44 @@ export interface CardMemory {
   of(itemKey: ItemKey): TitleCard | undefined;
 }
 
+/** The episodes of a series, as its account lists them. */
+export type SeriesList = Pick<SeriesDetail, 'episodes'>;
+
+/** An episode in its account: which one, and of which series. */
+export interface EpisodeRef extends Pick<AccountItem, 'accountId' | 'itemKey'> {
+  readonly seriesId: string;
+}
+
+/**
+ * A series in several accounts (DESIGN.md §9): its lists read, and what passes from one to another.
+ * Nothing here rejects: null when a list wasn't read, too.
+ */
+export interface CardEpisodes {
+  /** The episodes of a series, somebody waiting: 5 s at most. */
+  list(series: Pick<EpisodeRef, 'accountId' | 'seriesId'>): Promise<SeriesList | null>;
+  /**
+   * The same episode in `series`, another copy on its card (`sameEpisode`): null when the two count
+   * differently. `background`, when nobody waits: the other list is asked for once a day at most, and
+   * only while this device plays nothing from that account; it may take until the stream has gone.
+   */
+  same(
+    episode: EpisodeRef,
+    series: AccountItem,
+    lane: 'user' | 'background',
+    signal?: AbortSignal,
+  ): Promise<EpisodeCopy | null>;
+  /**
+   * What comes after `episode`, the last one of the series that plays, in another copy of its card, in
+   * the order a card opens them: to be offered, never started by itself (OD-25 item 5). Null when its
+   * own series has a next one, and without a card, which reads nothing.
+   */
+  next(
+    episode: PlayOrigin,
+    choice: (card: TitleCard) => CopyChoice,
+    signal: AbortSignal,
+  ): Promise<EpisodeCopy | null>;
+}
+
 /** The records of one title, the one its card shows first: never empty. */
 export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ...OnAccount<T>[]];
 
@@ -275,10 +315,14 @@ export interface CardLibrary {
    * of its copies goes there (`copiesToWrite`): an ended account's star and minute, and the star that
    * another copy has. So an account added later finds them, whenever it came. At each call, and only
    * what is missing, an older minute included: nothing for a library that has it on another copy of
-   * the title. A series' minute is DESIGN.md §12's PR 5. Never rejects, never delays the page: a
-   * library that couldn't be written is logged.
+   * the title. A series' minute goes to the copy that its page shows, once the page has read its
+   * episodes and calls again with them (`page`). Never rejects, never delays the page: a library that
+   * couldn't be written is logged.
    */
-  opened(card: TitleCard): Promise<void>;
+  opened(
+    card: TitleCard,
+    page?: { readonly copy: AccountItem; readonly list: SeriesList },
+  ): Promise<void>;
   /** Favourite films and series, in the order their first star was added. */
   readonly favourites: Readonly<
     Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
@@ -295,11 +339,12 @@ export interface CardLibrary {
    * record as it stands goes to the other libraries that have the title, then again to its own, so
    * that its own stays the newest. Going to another copy of the card isn't leaving: only the one that
    * played last is told here, or the copy it was left for would no longer be the one begun last. An
-   * episode's says its season, its number and its series' year there too: the two are one entry; it
-   * goes nowhere before DESIGN.md §12's PR 5. Never rejects, never delays Back: a library that
-   * couldn't be written is logged.
+   * episode's says its season, its number and its series' year there too: the two are one entry. It
+   * goes where `CardEpisodes.same` finds it, so a little later. `cardKey` is what the card knows it by
+   * (`cardKeyOf`), an episode's series: a film's own when absent. Never rejects, never delays Back: a
+   * library that couldn't be written is logged.
    */
-  left(itemKey: ItemKey): Promise<void>;
+  left(itemKey: ItemKey, cardKey?: ItemKey): Promise<void>;
   /**
    * "Remove from Continue watching": every record of the title, in every saved account's library.
    * Rejects when one couldn't be removed; the one that the row shows is then still there.

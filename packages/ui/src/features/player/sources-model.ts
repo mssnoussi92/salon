@@ -24,6 +24,7 @@ import {
 import { itemFactsOf, type AccountId, type ItemKey } from '@salon/core/domain';
 import type { ChannelBanner, PlaybackState, PlayContext, ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
+import type { NextElsewhere } from './next-elsewhere.ts';
 
 /** A run of the policy: every state but `idle`. */
 export type SourcesRun = Exclude<OtherSourcesState, { readonly s: 'idle' }>;
@@ -63,6 +64,13 @@ export interface PlayerSourcesModel {
   choose(candidate: SourceCandidate): void;
   /** The sheet's first row when it failed: Try again (the first source, from its own account). */
   retry(): void;
+  /**
+   * The next episode that only another account has (CORE-20): the end screen's offer once the last
+   * one here has ended; null otherwise. Nothing starts it but `playNext`.
+   */
+  readonly next: ReadableStore<NextElsewhere | null>;
+  /** That offer's OK: the episode plays from its account, and the series goes on there. */
+  playNext(): void;
 }
 
 /** A source's word under a copy that isn't a sure match (05 §4.11.7 "The labels"). */

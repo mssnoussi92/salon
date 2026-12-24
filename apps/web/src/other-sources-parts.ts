@@ -13,8 +13,8 @@
 //   in use or another (US-69: AccountCatalogues, ADR-0020 §12.4);
 // - with the household's libraries (./grouped-live-parts.ts, CORE-20): the finder leaves out what
 //   each library hides, and the policy knows the card of what plays, which of its copies follows one
-//   that doesn't start, and which this device can't play, by its profile's rules. Without them, as
-//   before.
+//   that doesn't start, and which this device can't play, by its profile's rules; the player's end
+//   screen asks for the next episode that only another account has. Without them, as before.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
   createOtherSources,
@@ -26,12 +26,14 @@ import {
   type AccountCatalogues,
   type AccountServices,
   type AccountView,
+  type CopyChoice,
   type OtherSourcesDeps,
   type OtherSourcesHandle,
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
   type RefuseStart,
+  type TitleCard,
 } from '@salon/core/app';
 import { ruledOut } from '@salon/core/capabilities';
 import type { DataClient } from '@salon/core/data';
@@ -59,7 +61,10 @@ export interface SourcesPartsDeps {
   readonly household?: {
     /** The parts once they are there, null before; `load` never rejects. */
     readonly load: () => Promise<unknown>;
-    readonly loaded: () => Pick<GroupedParts, 'cards' | 'cardMemory' | 'languages'> | null;
+    readonly loaded: () => Pick<
+      GroupedParts,
+      'cards' | 'cardMemory' | 'episodes' | 'languages'
+    > | null;
     /** The accounts that take part, the one in use first (`AccountsView.takingPart`). */
     readonly takingPart: ReadableStore<readonly AccountId[]>;
     /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
@@ -106,6 +111,16 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     }
     hosts = now;
   });
+  const choice = (card: TitleCard): CopyChoice => {
+    const begun = household?.loaded()?.cards.begun(card)?.copy ?? null;
+    return {
+      accounts: household?.takingPart.get() ?? [],
+      languages: household?.languages() ?? [],
+      cannotPlay: ({ container = '' }) =>
+        ruledOut(deps.profile, { mode: 'vod', container }, deps.engineMajor),
+      ...(begun === null ? {} : { begun }),
+    };
+  };
   const policy = createOtherSources({
     playback,
     intents: playback.intents,
@@ -119,16 +134,10 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       : {
           cards: {
             of: (itemKey) => household.loaded()?.cardMemory.of(itemKey),
-            choice(card) {
-              const begun = household.loaded()?.cards.begun(card)?.copy ?? null;
-              return {
-                accounts: household.takingPart.get(),
-                languages: household.languages(),
-                cannotPlay: ({ container = '' }) =>
-                  ruledOut(deps.profile, { mode: 'vod', container }, deps.engineMajor),
-                ...(begun === null ? {} : { begun }),
-              };
-            },
+            choice,
+            same: (episode, series, signal) =>
+              household.loaded()?.episodes.same(episode, series, 'user', signal) ??
+              Promise.resolve(null),
           },
         }),
     db,
@@ -155,6 +164,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
+      nextElsewhere: (episode, signal) =>
+        household?.loaded()?.episodes.next(episode, choice, signal) ?? Promise.resolve(null),
     },
     dispose() {
       stopMode();

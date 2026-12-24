@@ -69,8 +69,10 @@
   color: var(--color-danger);
 }
 
+/* It may carry an account's name (the player's end screen, CORE-20): one long word breaks. */
 .panelTitle {
   margin-block-start: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .panelSentence {

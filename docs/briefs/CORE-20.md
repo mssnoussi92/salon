@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 to 3 Done (#120, #119, #123, #124), and what their reviews left (`CHORE-CARDS-17`, §12); PR 4 in two: C1 to C16 (one list of copies) Done (#127), C17 to C29 (the account's next copy follows one that fails) In review (PR #134); the others to do |
+| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 to 3 Done (#120, #119, #123, #124), and what their reviews left (`CHORE-CARDS-17`, §12); PR 4 in two: C1 to C16 (one list of copies) and C17 to C29 (the account's next copy follows one that fails), Done (#127, #134); PR 5 (series in two accounts) In review (PR #138); the screens (`US-71`) to do |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.

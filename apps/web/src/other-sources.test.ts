@@ -352,6 +352,40 @@ describe('the parts', () => {
     expect(movesOnTo(null)).toBe(false);
   });
 
+  it('the end screen asks the household for the next episode elsewhere, with the card’s choice (CORE-20)', async () => {
+    const episode = { accountId: A, seriesId: '70' } as PlayContext;
+    const card = { key: 'k', sources: [] } as unknown as TitleCard;
+    const copy = { accountId: B };
+    const next = vi.fn((_from: unknown, choiceOf: (of: TitleCard) => unknown) =>
+      Promise.resolve(choiceOf(card) === null ? null : copy),
+    );
+    let there: unknown = null;
+    const whole = createSourcesParts({
+      ...deps(2),
+      household: {
+        load: () => Promise.resolve(null),
+        loaded: () => there as never,
+        takingPart: writable([A, B]),
+        languages: () => ['fr'],
+      },
+    });
+    const { signal } = new AbortController();
+    // Its part isn't there: as without a household.
+    expect(await whole.player.nextElsewhere(episode, signal)).toBeNull();
+    there = { episodes: { next }, cards: { begun: () => ({ copy }) } };
+    expect(await whole.player.nextElsewhere(episode, signal)).toBe(copy);
+    expect(next).toHaveBeenCalledWith(episode, expect.any(Function), signal);
+    expect(next.mock.calls[0]?.[1](card)).toMatchObject({
+      accounts: [A, B],
+      languages: ['fr'],
+      begun: copy,
+    });
+    whole.dispose();
+    const alone = createSourcesParts(deps(2));
+    expect(await alone.player.nextElsewhere(episode, signal)).toBeNull();
+    alone.dispose();
+  });
+
   it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {
     const put = vi.fn(() => Promise.resolve());
     const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };
