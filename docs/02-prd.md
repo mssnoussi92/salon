@@ -602,7 +602,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SRV-16 | API caching proxy | C | Later (was R3) | |
 | SRV-17 | [MOONSHOT] Own-media source | W | Later | |
 | SRV-18 | [MOONSHOT] Home automation hooks | W | Later | |
-| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; 1 to 20 accounts kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2, **round 14** (OD-16) | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
+| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; 1 to 40 accounts kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2, **round 14** (OD-16) | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
 | **SRV-20** (new) | **Updates with no device action:** deploy and roll back with one command; devices get the new version at their next load | M | v0.1 | Deploy to staging, promote the same build to production, and roll back: one command each |
 | SEC-01 | No third-party telemetry | M | v0.1 | |
 | SEC-02 | Credentials hidden everywhere | M | v0.1 | |

@@ -2,7 +2,7 @@
 
 /**
  * The largest body, in bytes. The handoff's `POST` carries an empty object (1 KB, ADR-0012 §6). A
- * route that takes more says so with Fastify's `bodyLimit` (32 KB for the handoff's `PUT`, 64 KB
+ * route that takes more says so with Fastify's `bodyLimit` (64 KB for the handoff's `PUT`, 64 KB
  * for a search).
  */
 export const BODY_LIMIT = 1024;
