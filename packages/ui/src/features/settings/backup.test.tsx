@@ -77,12 +77,22 @@ const picker = (): HTMLInputElement => {
   return input;
 };
 
-/** The system's window closed with `file`, or with none. */
+/**
+ * The system's window closed with `file`, or with none. The input holds it as a browser's does,
+ * until its value empties it; happy-dom's own holds nothing.
+ */
 async function choose(file?: File): Promise<void> {
   const input = picker();
-  Object.defineProperty(input, 'files', {
-    configurable: true,
-    value: file === undefined ? [] : [file],
+  let files = file === undefined ? [] : [file];
+  Object.defineProperties(input, {
+    files: { configurable: true, get: () => files },
+    value: {
+      configurable: true,
+      get: () => files.map(({ name }) => `C:\\fakepath\\${name}`).join(),
+      set: () => {
+        files = [];
+      },
+    },
   });
   sync(() => void input.dispatchEvent(new Event('change', { bubbles: true })));
   await settle();
@@ -201,14 +211,71 @@ describe('Export library', () => {
     await settle();
     expect(backup.exportFile).toHaveBeenLastCalledWith({ accounts: true });
     expect(told()[1]).toContain('5 titles started or watched and 1 account.');
-    // Unticked, the warning goes; the outcome stays.
-    sync(() => box().click());
-    expect(told()).toHaveLength(1);
-    sync(() => box().click());
     await s.open('/home');
     await s.open('/settings');
     expect(box().getAttribute('aria-checked')).toBe('false');
     expect(told()).toEqual([]);
+  });
+
+  it('a file with the accounts says so in its name; one asked for them that has none does not', async () => {
+    const clock = manualClock();
+    clock.advance(new Date(2026, 11, 3).getTime());
+    const { s, backup } = await onPhone({ clock });
+    sync(() => box().click());
+    tap(s, 'Export library');
+    await settle();
+    expect(told()[1]).toContain('salon-backup-with-passwords-2026-12-03.json is ready');
+    const made = await backup.exportFile({ accounts: true });
+    backup.exportFile.mockResolvedValue({ ...made, accounts: 0 });
+    tap(s, 'Export library');
+    await settle();
+    expect(downloads.map(({ file }) => file)).toEqual([
+      'salon-backup-with-passwords-2026-12-03.json',
+      'salon-backup-2026-12-03.json',
+    ]);
+  });
+
+  it('ticking or unticking takes the last outcome away, and says nothing in its place', async () => {
+    const { s } = await onPhone();
+    const [warning, outcome] = document.querySelectorAll('main [role="status"]');
+    tap(s, 'Export library');
+    await settle();
+    expect(plain(outcome?.textContent)).toContain('is ready, with 12 favourites');
+    // Ticked: the warning is what a screen reader hears; the other region is there, with nothing.
+    sync(() => box().click());
+    expect(plain(warning?.textContent)).toContain('can read your passwords');
+    expect(outcome?.isConnected).toBe(true);
+    expect(outcome?.childNodes).toHaveLength(0);
+    // Unticked, the file with the accounts is no longer spoken of: both are empty.
+    tap(s, 'Export library');
+    await settle();
+    expect(plain(outcome?.textContent)).toContain('and 1 account.');
+    sync(() => box().click());
+    for (const region of [warning, outcome]) {
+      expect(region?.isConnected).toBe(true);
+      expect(region?.childNodes).toHaveLength(0);
+    }
+    expect(s.toasts()).toEqual([]);
+  });
+
+  it('the box turned while a file is being made: its outcome is a toast, not a line under the box', async () => {
+    const backup = fakeBackup();
+    const made = await backup.exportFile();
+    let finish: (file: typeof made) => void = () => undefined;
+    backup.exportFile.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { s } = await onPhone({}, backup);
+    tap(s, 'Export library');
+    sync(() => box().click());
+    finish(made);
+    await settle();
+    expect(told()).toEqual([expect.stringContaining('can read your passwords')]);
+    expect(s.toasts().map(plain)).toEqual([
+      expect.stringMatching(/^salon-backup-[\d-]+\.json is ready, with 12 favourites/),
+    ]);
   });
 
   it('a failed one says why in a dialog, and downloads nothing', async () => {
@@ -255,7 +322,7 @@ describe('Import library', () => {
     expect(plain(regions[2]?.textContent)).toBe('Added 12 favourites and 5 resume points.');
     expect(s.active()).toBe(s.button('Import library'));
     expect(dialog()).toBeNull();
-    // Emptied, so the browser says `change` again for the same file.
+    // Emptied once the file was taken: the browser says `change` again for the same one.
     expect(picker().value).toBe('');
     backup.importFile.mockResolvedValue({ kind: 'imported', report: importReport() });
     await choose(FILE);
@@ -444,9 +511,9 @@ describe('by keys on the desktop, and in French', () => {
 });
 
 describe('the file’s name', () => {
-  it('is the day on this device’s calendar, and nothing else', () => {
-    expect(backupFileName(new Date(2027, 0, 9, 23, 59).getTime())).toBe(
-      'salon-backup-2027-01-09.json',
-    );
+  it('is the day on this device’s calendar and whether it holds passwords, nothing else', () => {
+    const at = new Date(2027, 0, 9, 23, 59).getTime();
+    expect(backupFileName(at, false)).toBe('salon-backup-2027-01-09.json');
+    expect(backupFileName(at, true)).toBe('salon-backup-with-passwords-2027-01-09.json');
   });
 });

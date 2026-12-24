@@ -3,6 +3,7 @@
 // backup-merge.test.ts's, the format's core/schemas/backup.test.ts's, IndexedDB's own behaviour
 // apps/web/src/backup.browser.test.ts's.
 import { describe, expect, it } from 'vitest';
+import { flush as settle } from '../../data/catalogue.test-support.ts';
 import { BACKUP_MAX_BYTES } from '../../schemas/index.ts';
 import { fail, itemKeyOf, type Favourite, type Progress } from '../../domain/index.ts';
 import type { Db } from '../../ports/index.ts';
@@ -15,6 +16,7 @@ import {
   saveAccount,
 } from '../accounts/accounts.test-support.ts';
 import { UNCHECKED } from '../accounts/records.ts';
+import { createContentLanguageService } from '../languages/content-language-service.ts';
 import {
   AUTOPLAY,
   LANGUAGE,
@@ -27,6 +29,7 @@ import {
 } from './backup.test-support.ts';
 import { utf8Length } from './backup-export.ts';
 import { createLibraryRepository, type StoredRecords } from './library-repository.ts';
+import { createLibraryService } from './library-service.ts';
 import { LIBRARY, OTHER_LIBRARY, episodeAt, snapshotOf } from './library.test-support.ts';
 
 const MINUTE = 60_000;
@@ -449,14 +452,15 @@ describe('the import (US-41 AC2, AC3)', () => {
     const t = await openDevice();
     await t.seed({ favourites: [star('9')] });
     const before = t.rows();
-    // The disk fills at the last write of the transaction, on both tries.
-    let evictions = 0;
+    // The disk fills at the last write of the transaction. It runs once: this repository has no
+    // cache to free. The second try is library-repository.test.ts's.
+    let runs = 0;
     const broken = await openDevice(({ library: repo }) => ({
       library: {
         runImport: (fn) =>
           repo.runImport(async (tx) => {
             await fn(tx);
-            evictions += 1;
+            runs += 1;
             throw fail('STORAGE_FULL', 'save-library');
           }),
       },
@@ -467,7 +471,7 @@ describe('the import (US-41 AC2, AC3)', () => {
       kind: 'failed',
       error: { code: 'STORAGE_FULL', op: 'import' },
     });
-    expect(evictions).toBe(1);
+    expect(runs).toBe(1);
     expect(broken.rows()).toEqual(before);
     expect(broken.session.accounts.get()).toEqual([]);
     expect(broken.read).toEqual([]);
@@ -485,6 +489,20 @@ describe('the import (US-41 AC2, AC3)', () => {
     expect(t.session.accounts.get()).toEqual([]);
   });
 
+  it('once stored it is imported, whoever of the open screens throws: the logins stay', async () => {
+    const file = await exported(true);
+    const t = await openDevice();
+    t.repo.onStored(() => {
+      throw new Error('a screen that fails');
+    });
+    const report = reportOf(await t.backup.importFile(fileOf(file)));
+    expect(report.favourites).toBe(2);
+    const [id] = report.accounts.added;
+    expect(t.session.accounts.get().map((view) => view.id)).toEqual([id]);
+    expect(await t.secretStore.get(id as never)).toEqual({ username: 'USER', password: 'PASS' });
+    expect(t.rows()).toMatchObject({ accounts: [{ id }], secrets: [{ accountId: id }] });
+  });
+
   it('writes no record when a login can not be stored', async () => {
     const file = await exported(true);
     const t = await openDevice(({ secrets }) => ({
@@ -494,6 +512,57 @@ describe('the import (US-41 AC2, AC3)', () => {
     expect(outcome).toMatchObject({ kind: 'failed', error: { code: 'STORAGE_FULL' } });
     expect(Object.values(library(t)).flat()).toEqual([]);
     expect(t.rows().secrets).toEqual([]);
+  });
+});
+
+describe('a position still waiting for its paced write (03 §4.6)', () => {
+  /**
+   * A film just left, a second after its first position: that one (60 s) is stored, and the last
+   * one (600 s) waits in the app's own LibraryService, whose `flush` the backup has.
+   */
+  async function justWatched(): Promise<BackupDevice> {
+    let flush = (): Promise<void> => Promise.reject(new Error('not started'));
+    const t = await openDevice(() => ({ flush: () => flush() }));
+    await saveAccount(t);
+    const { active } = t.session;
+    const { repo: stored, clock, log } = t;
+    const languages = createContentLanguageService({
+      active,
+      library: stored,
+      catalogue: { categories: () => Promise.reject(new Error('no provider')) },
+      clock,
+      log,
+    });
+    const service = createLibraryService({ active, library: stored, languages, clock, log });
+    flush = () => service.flush();
+    await service.ready();
+    service.recordProgress(episodeAt('3', 60));
+    await settle();
+    clock.advance(1_000);
+    service.recordProgress(episodeAt('3', 600));
+    await settle();
+    expect(library(t).progress).toMatchObject([{ positionSec: 60, updatedAt: NOW }]);
+    return t;
+  }
+
+  it('is in the file that is exported', async () => {
+    const t = await justWatched();
+    const { text } = await t.backup.exportFile();
+    expect(parse(text).progress).toMatchObject([{ positionSec: 600, updatedAt: NOW + 1_000 }]);
+  });
+
+  it('is stored before the file’s are compared: an older one never wins over it', async () => {
+    const t = await justWatched();
+    // Newer than what was stored when the import began, older than what waited.
+    const file = {
+      format: 'salon-export',
+      schemaVersion: 1,
+      exportedAt: new Date(NOW + 500).toISOString(),
+      progress: [position('3', 300, NOW + 500)],
+    };
+    const report = reportOf(await t.backup.importFile(fileOf(file)));
+    expect(report.progress).toEqual({ added: 0, updated: 0, watched: 0 });
+    expect(library(t).progress).toMatchObject([{ positionSec: 600, updatedAt: NOW + 1_000 }]);
   });
 });
 

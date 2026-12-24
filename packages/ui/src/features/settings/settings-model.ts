@@ -24,7 +24,8 @@ import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../s
 import { createBackupModel, type BackupModel } from './backup-model.ts';
 import { createDataModel, type DataModel } from './data-model.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
-import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, visibleSections } from './sections.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS } from './paths.ts';
+import { visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
 import { parseVersionInfo } from './version.ts';
 
