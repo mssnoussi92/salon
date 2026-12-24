@@ -474,10 +474,32 @@
   -webkit-line-clamp: 3;
 }
 
-/* Under a film's facts, over its keys: 560 of the laptop's 1440, here at the TV's. */
-.thread {
+/* Over the wall's keys: 560, as on the laptop's Home. */
+.threadLine {
+  display: flex;
+  align-items: center;
   inline-size: 35rem;
   margin-block-start: 1.75rem;
+}
+
+/* With words the line is as wide as the plot over it, and the thread gives way, never the words. */
+.threadLine.hasWords {
+  inline-size: 45rem;
+  margin-block-start: 1.25rem;
+}
+
+.thread {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.threadWords {
+  flex: none;
+  margin-inline-start: 1.5rem;
+  color: var(--color-text-secondary);
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+  white-space: nowrap;
 }
 
 .keys {
@@ -550,6 +572,16 @@
   font: inherit;
   font-size: 1.75rem;
   font-weight: 600;
+}
+
+/* The laptop's: 44 of its 1440, so 59 here (05 §3.3), its words 16. */
+.key.isDesk {
+  block-size: 3.6875rem;
+  margin-inline-end: 1rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
+  border-radius: 1.875rem;
+  font-size: 1.3125rem;
 }
 
 .stage [class~='is-focused'] {

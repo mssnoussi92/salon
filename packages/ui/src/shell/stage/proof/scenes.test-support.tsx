@@ -4,12 +4,12 @@
 // are the French of docs/05, because French is the longer of the two languages. What would come from a
 // provider or the user goes through `isolate()`, as types.ts asks. Tests only.
 import type { ComponentChildren } from 'preact';
-import { useControl } from '../../../components/control.ts';
+import { cx, useControl } from '../../../components/control.ts';
 import { isolate } from '../../../i18n/bidi.ts';
 import { Icon, type IconName } from '../../../icons/index.ts';
 import { FocusZone } from '../../focus/index.ts';
 import type { TopSection } from '../../types.ts';
-import type { StageLamp, StageSpec, WindowPicture } from '../types.ts';
+import type { StageLamp, StageSpec, WallSays, WindowPicture } from '../types.ts';
 import { useNoticeLine, useStage, useWall } from '../use-stage.ts';
 import styles from './proof.module.css';
 
@@ -21,6 +21,8 @@ const WORDS = {
   sort: 'Tri : récents',
   more: 'Plus',
   resume: 'Reprendre',
+  resumeFrom: 'Reprendre à 56:00',
+  startOver: 'Depuis le début',
   favourite: 'Favori',
   typeInstead: 'Saisir les informations à la place',
   receive: 'Recevoir depuis mon téléphone',
@@ -47,11 +49,23 @@ const LIGHTHOUSE: WindowPicture = {
   seed: 'Le Phare de Brumeval',
 };
 
-/** A key of the kit's kind: an icon, a word. */
-function Key(props: { readonly id: string; readonly label: string; readonly icon?: IconName }) {
+/** A key of the kit's kind: an icon, a word. `desk`: at the laptop's size. */
+function Key(props: {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: IconName;
+  /** Its accessible name, when it says more than its word. */
+  readonly name?: string;
+  readonly desk?: boolean;
+}) {
   const ref = useControl(props.id, {});
   return (
-    <button ref={ref} type="button" class={styles.key}>
+    <button
+      ref={ref}
+      type="button"
+      class={cx(styles.key, props.desk === true && styles.isDesk)}
+      aria-label={props.name}
+    >
       {props.icon !== undefined && <Icon name={props.icon} />}
       <span>{props.label}</span>
     </button>
@@ -106,11 +120,11 @@ function HomeLaptop() {
     title: isolate('Le Phare de Brumeval'),
     size: 1,
     facts: '2019, 1 h 48, fin à 22:06',
-    progress: 0.52,
+    progress: { at: 0.52 },
     keys: (
       <>
-        <Key id="resume" label={WORDS.resume} icon="play" />
-        <Key id="more" label={WORDS.more} icon="more" />
+        <Key id="resume" label={WORDS.resume} name={WORDS.resumeFrom} icon="play" desk />
+        <Key id="more" label={WORDS.more} icon="more" desk />
       </>
     ),
     window: LIGHTHOUSE,
@@ -178,9 +192,9 @@ export const ARABIC: FilmWords = {
   plot: 'تعثر حارسة المنارة في دفتر سلفها على آثار سفينة غارقة لا يريد أحد في القرية أن يتحدث عنها. وفي ليلة العاصفة يجيب ضوء بعيد ضوءها من عرض البحر، حيث لم يعد هناك شيء منذ أربعين سنة، ثم يطرق أحد الباب، ولا أثر لقدم على الرمل حول المنارة، ولا قارب عند الرصيف القديم.',
 };
 
-export function Film(props: { readonly picture?: WindowPicture; readonly words?: FilmWords }) {
-  const words = props.words ?? BRUMEVAL;
-  useWall({
+/** What a film's wall says on the TV and on the laptop alike. */
+const filmWall = (words: FilmWords, window: WindowPicture) =>
+  ({
     title: isolate(words.title),
     size: 1,
     facts: [
@@ -201,8 +215,11 @@ export function Film(props: { readonly picture?: WindowPicture; readonly words?:
       lines: 3,
       onOpen: nothing,
     },
-    window: props.picture ?? LIGHTHOUSE,
-  });
+    window,
+  }) satisfies WallSays;
+
+export function Film(props: { readonly picture?: WindowPicture; readonly words?: FilmWords }) {
+  useWall(filmWall(props.words ?? BRUMEVAL, props.picture ?? LIGHTHOUSE));
   return (
     <Keys>
       <Key id="play" label={WORDS.resume} icon="play" />
@@ -210,6 +227,26 @@ export function Film(props: { readonly picture?: WindowPicture; readonly words?:
       <Key id="more" label={WORDS.more} icon="more" />
     </Keys>
   );
+}
+
+/**
+ * The laptop's film page, begun, at the TV's sizes: the TV's wall, with the thread, its words and the
+ * keys on it, under the plot (05 §4.8). The fullest wall a film has.
+ */
+function FilmLaptop() {
+  useWall({
+    ...filmWall(BRUMEVAL, LIGHTHOUSE),
+    progress: { at: 0.52, words: '52 min restantes, fin à 22:06' },
+    keys: (
+      <>
+        <Key id="resume" label={WORDS.resume} name={WORDS.resumeFrom} icon="play" desk />
+        <Key id="favourite" label={WORDS.favourite} icon="star" desk />
+        <Key id="start" label={WORDS.startOver} icon="refresh" desk />
+        <Key id="more" label={WORDS.more} icon="more" desk />
+      </>
+    ),
+  });
+  return <Cards />;
 }
 
 function Series(props: { readonly title?: string }) {
@@ -359,6 +396,7 @@ export const SCENES = {
   homeLaptop: scene('home-laptop', { tableTop: 678 }, 'home', 'home', () => <HomeLaptop />),
   live: scene('live', { tableTop: 376 }, 'live', 'live', () => <LiveTv />),
   film: scene('film', FILM_PAGE, null, null, () => <Film />),
+  filmLaptop: scene('film-laptop', FILM_PAGE, null, null, () => <FilmLaptop />),
   filmArabic: scene('film-arabic', FILM_PAGE, null, null, () => <Film words={ARABIC} />),
   series: scene('series', SERIES_PAGE, null, null, () => <Series />),
   // Everything a wall can hold at once, its title on two lines.

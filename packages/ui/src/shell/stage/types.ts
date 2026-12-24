@@ -83,6 +83,17 @@ export type WindowPicture = { readonly veiled?: boolean } & (
   | { readonly kind: 'qr'; readonly code: ComponentChildren; readonly label: string }
 );
 
+interface WallProgress {
+  /** From 0 to 1. */
+  readonly at: number;
+  /**
+   * The line beside the thread, which is only drawn and says nothing to a screen reader: "52 min left,
+   * ends at 22:06" on a film's page (05 §4.8). Left out on Home, whose facts say when it ends.
+   * "Resume from 42:10" goes in neither: it is the accessible name of the screen's own Resume key.
+   */
+  readonly words?: string;
+}
+
 interface WallWords {
   /** The one title of the screen: `isolate(name)`, or a sentence of ours with the name isolated in it. */
   readonly title: string;
@@ -104,10 +115,10 @@ interface WallWords {
   /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
   readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
   /**
-   * How far what the wall names has been watched, 0 to 1: the thread over the wall's keys, on the
-   * laptop's Home and on its film page (05 §4.5, §4.8). Not said on the TV, whose table has it.
+   * How far what the wall names has been watched: the thread over the wall's keys, on the laptop's
+   * Home and on its film page (05 §4.5, §4.8). Not said on the TV, whose table has it.
    */
-  readonly progress?: number;
+  readonly progress?: WallProgress;
   /**
    * The wall's own keys, kit controls with a local `id`: a series' Favourite and More; on the laptop
    * Resume and ⋯ on Home, a film's keys, and From, Sort and ⋯ at the end of the title's line over a

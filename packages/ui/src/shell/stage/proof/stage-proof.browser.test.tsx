@@ -155,6 +155,7 @@ const PLACES: Readonly<
   homeLaptop: [678, [960, 48, 864, 632]],
   live: [376, [1404, 48, 420, 330]],
   film: [768, [960, 48, 864, 722]],
+  filmLaptop: [768, [960, 48, 864, 722]],
   filmArabic: [768, [960, 48, 864, 722]],
   series: [660, [1012, 48, 812, 614]],
   seriesFull: [660, [1012, 48, 812, 614]],
@@ -185,7 +186,8 @@ describe('every wall, from the types alone', () => {
     expect(box(part('table')).y).toBeCloseTo(tableTop, 0);
     await settled();
 
-    const words = ['title', 'code', 'sentence', 'facts', 'chips', 'plot', 'thread'].flatMap(parts);
+    const said = ['title', 'code', 'sentence', 'facts', 'chips', 'plot', 'thread', 'thread-words'];
+    const words = said.flatMap(parts);
     const keys = Array.from(document.querySelectorAll<HTMLElement>(KEYS));
     const end = place === null ? WIDTH - 96 : place[0];
     for (const el of [...words, ...keys]) {
@@ -228,6 +230,27 @@ describe('every wall, from the types alone', () => {
     expect(thread.bottom).toBeLessThanOrEqual(key.y);
   });
 
+  it('the laptop’s film page, begun: a plot of three lines, the thread with its words, the keys', async () => {
+    open(SCENES.filmLaptop);
+    await settled();
+    expect(linesOf(part('plot'))).toHaveLength(3);
+    const [plot, thread, line] = [part('plot'), part('thread'), part('thread-words')].map(box);
+    if (plot === undefined || thread === undefined || line === undefined) throw new Error('no box');
+    const keys = Array.from(document.querySelectorAll<HTMLElement>(KEYS));
+    // Beside the thread, on its height, whole: the thread gives way to them.
+    expect(linesOf(part('thread-words'))).toHaveLength(1);
+    expect(line.x).toBeGreaterThan(thread.right);
+    expect((line.y + line.bottom) / 2).toBeCloseTo((thread.y + thread.bottom) / 2, 0);
+    expect(thread.right - thread.x).toBeGreaterThan(240);
+    expect(line.y).toBeGreaterThanOrEqual(plot.bottom);
+    expect(keys).toHaveLength(4);
+    for (const key of keys) expect(box(key).y).toBeGreaterThanOrEqual(line.bottom);
+    // What is said aloud: the words, and where Resume starts from. Not the thread.
+    expect(part('thread-words').closest('[aria-hidden]')).toBeNull();
+    expect(part('thread').querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(keys[0]?.getAttribute('aria-label')).toBe('Reprendre à 56:00');
+  });
+
   it.runIf(shots).each(NAMES)('%s, for the eye', async (name) => {
     open(SCENES[name]);
     await settled();
@@ -247,6 +270,7 @@ describe('the light a page stands in (DESIGN.md §3)', () => {
     ['films', 'films'],
     // One level down the shell has no section: the route names its light.
     ['film', 'films'],
+    ['filmLaptop', 'films'],
     ['series', 'series'],
     // The player's route is `off`: its failure names it.
     ['failureLow', 'films'],
@@ -497,7 +521,7 @@ const luminance = (r: number, g: number, b: number): number =>
 async function ground(): Promise<ImageData> {
   const hide = document.createElement('style');
   hide.textContent =
-    '[data-part="title"], [data-part="code"], [data-part="sentence"], [data-part="facts"], [data-part="plot"] { opacity: 0 !important; }';
+    '[data-part="title"], [data-part="code"], [data-part="sentence"], [data-part="facts"], [data-part="plot"], [data-part="thread-words"] { opacity: 0 !important; }';
   document.head.append(hide);
   await pause(50);
   const base64 = await page.screenshot({ save: false });
@@ -547,9 +571,8 @@ describe('every word readable on its own light (05 §7.1: 4.5)', () => {
     open(SCENES[name]);
     await settled();
     const pixels = await ground();
-    const lows = ['title', 'code', 'sentence', 'facts', 'plot'].flatMap((kind) =>
-      parts(kind).map((el) => ({ kind, ...worst(el, pixels) })),
-    );
+    const kinds = ['title', 'code', 'sentence', 'facts', 'plot', 'thread-words'];
+    const lows = kinds.flatMap((kind) => parts(kind).map((el) => ({ kind, ...worst(el, pixels) })));
     expect(lows).not.toHaveLength(0);
     expect(lows.filter((low) => low.ratio < least(name))).toEqual([]);
   });

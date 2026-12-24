@@ -15,7 +15,7 @@ The TV and the laptop get the frame every screen of the new look stands in (OD-2
 
 ## 2. Acceptance criteria (TV and laptop)
 - **b1** One top line (05 §3.2, §4.4): mark, five sections, accounts, clock, in French too. A section still opens 350 ms after the focus rests on it. **US-07 AC1** ≤ 4 presses: Up, Up, OK, OK. **The accounts control is an icon alone while All accounts are shown; the name of a chosen account stays beside it at rest;** its words always come while the remote is on it, not whenever the line has the focus (05 §4.4's table); a warning mark sits on it under 6 h. The laptop keeps the words.
-- **b2** The wall and its light, the table and the window (05 §2.12 to §2.14, §3.6) from §3's API. Home's light stands at 1060, 340; the words end where 05 §3.6's widths say; a poster stands whole in the window, which keeps its size. The words change in the frame of the focus; the picture 300 ms after it rests; the old one leaves for the ornament 1 s after the words stopped naming it, **during a long hold too**; two pictures at most; none asked for while a key repeats. **The light is one layer of its own,** with the levels of `data-lamp` (05 §2.2: below `full` its heart stop takes the hot stop's colour), and can be left out.
+- **b2** The wall and its light, the table and the window (05 §2.12 to §2.14, §3.6) from §3's API. Home's light stands at 1060, 340; the words end where 05 §3.6's widths say; a poster stands whole in the window, which keeps its size. The words change in the frame of the focus; the picture 300 ms after it rests; the old one leaves for the ornament 1 s after the words stopped naming its title, **during a long hold too** (so a film's poster stays until its backdrop is there, or for good if that fails); two pictures at most; none asked for while a key repeats. **The light is one layer of its own,** with the levels of `data-lamp` (05 §2.2: below `full` its heart stop takes the hot stop's colour), and can be left out.
 - **b3 The plain stage** (`tableTop: 134`) under every screen that no item has redrawn yet: at least 892 TV px of height, nothing cut on any of them.
 - **b4** `SideSheet` with groups, values and a **tick** on the option in use (the dot is for an open section only, 05 §2.3); it replaces the popover on TV. Back closes it; the focus comes back to its opener.
 - **b5** Back in a section: the top of the page with the top line focused, then Home (J4, 05 §5.2 row 7). A held OK (J13) is one event from `packages/focus` that a screen can listen to; after 500 ms (`onHold`, the design pull request).
@@ -55,7 +55,8 @@ export function useWall(says: {
   readonly facts?: string | readonly string[]; // single lines, cut with an ellipsis; two on a series; under a sentence: small print
   readonly chips?: ComponentChildren;          // language chips, then the badge
   readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void }; // one stop
-  readonly progress?: number;                  // 0 to 1: the thread over the keys, on the laptop's Home and film page
+  readonly progress?: { readonly at: number; readonly words?: string }; // the thread over the keys, 0 to 1, on the laptop's Home and film page;
+                                               // words beside it: "52 min left, ends at 22:06" on a film, left out on Home
   readonly keys?: ComponentChildren;           // the wall's own keys: a series' Favourite and More; on the laptop
                                                // Resume and ⋯ on Home, a film's, and From, Sort and ⋯ at the end of the line
   readonly window?: WindowPicture;
@@ -78,7 +79,7 @@ export interface SlotKey { readonly id: string; readonly label: string; readonly
   readonly progress?: number; readonly icon?: IconName; readonly onPress: () => void }
 ```
 
-**Proof that the API is large enough:** done in the design pull request (`shell/stage/proof/`, tests only): the walls of [Home](../design/tv-home.webp), [Live TV](../design/tv-live.webp), [a film](../design/tv-film.webp), a series with its plot, [Receive](../design/tv-receive.webp), [Welcome](../design/tv-welcome.webp) and [a failure](../design/tv-failure-film.webp) whose sentence names three accounts in French, at each level of the lamp; and the laptop's Home, which needed `progress`. **Settled there:** a held OK takes **500 ms** and is `onHold` on the focus node; Back reads the top line's focus from the engine at the press; how far a word goes before the lamp's light (§6 there).
+**Proof that the API is large enough:** done in the design pull request (`shell/stage/proof/`, tests only): the walls of [Home](../design/tv-home.webp), [Live TV](../design/tv-live.webp), [a film](../design/tv-film.webp), a series with its plot, [Receive](../design/tv-receive.webp), [Welcome](../design/tv-welcome.webp) and [a failure](../design/tv-failure-film.webp) whose sentence names three accounts in French, at each level of the lamp; and the laptop's Home and film page, begun, which needed `progress`. **Settled there:** a held OK takes **500 ms** and is `onHold` on the focus node; Back reads the top line's focus from the engine at the press; how far a word goes before the lamp's light (§6 there).
 
 ## 4. Doc sections that apply
 05 §2.12 to §2.16, §3.2, §3.3, §3.6, §3.7 (its order of what gets lighter, its five rules), §4.4 "The look", §4.5 item 4, §5.2 to §5.6, §8.2; rewrite `packages/ui/DESIGN.md` §1.

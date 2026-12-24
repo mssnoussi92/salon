@@ -24,7 +24,7 @@ A screen **says**, the shell **draws**. A screen calls hooks (`useWall`, `useSta
 | `window-model.ts` | Which picture stands in the window, which one is coming (§4) | **no:** nothing calls it yet. It comes in the window's own chunk (§10) |
 | `back-climbs.ts` | Is Back the top line's, here (§5) | **no,** until the TV's part |
 | `packages/focus/src/ok-hold.ts` | The rule of a held OK (§8), beside the engine that will own it | **no,** until something listens |
-| `proof/` | Tests only: the brief's seven walls (the failure at the lamp's three levels) and nine more, two of them with Arabic names and one the laptop's Home, drawn from the types alone and measured in Chromium. It goes piece by piece (§9) | never |
+| `proof/` | Tests only: the brief's seven walls (the failure at the lamp's three levels) and ten more, two of them with Arabic names and two the laptop's (Home, and a film's page that has been begun), drawn from the types alone and measured in Chromium. It goes piece by piece (§9) | never |
 
 Only the hooks know Preact.
 
@@ -43,7 +43,8 @@ Only the hooks know Preact.
 1. The words change at once. The picture is asked for when the focus has rested 300 ms and no key repeats; the first picture of a screen that has just opened, or after a wall without a window, is asked for at once, unless a key repeats.
 2. The view gives the `<img>` to the image queue (`ImagePipeline.load`), hears that element's own `load`, calls its `decode()`, then tells the model `arrived`. Until then the last picture stands.
 3. **1 s after the words have stopped naming what stands, it leaves** for the ornament (a plate: the initials) of what they name now, asked for or not, so **in a long hold too** (05 §2.14). The window never keeps a film the words don't name. A hold that goes on changes the stand-in once a second at most, without a request. The picture may still come and takes its place.
-4. The focus moves on: the coming `<img>` leaves the page, which cancels its request. An error, or a URL that failed earlier in the session: the stand-in, no request. An empty URL is no picture: the stand-in too.
+   - **The same title is the same film** (`seed`; 05 §2.14 counts from when the words stop naming the picture's *title*). A film's page says its poster from the list, then its backdrop once the details are there: the words still name the film, so no second is counted. **The poster stands until the backdrop is decoded, and for good when the backdrop fails** (05 §4.8). The ornament comes only where no picture of that title stands. Two films of one name count as one here.
+4. The focus moves on: the coming `<img>` leaves the page, which cancels its request. An error, or a URL that failed earlier in the session: no request, and the stand-in, unless a picture of the same title stands (3). An empty URL is no picture: the stand-in too.
 5. A picture that is still in the page is never asked for: when the next wall names the one that is leaving (Back within the fade), it stands again at once. It is decoded, and its element, which is kept, would never say `load` a second time.
 
 **Why not `new Image()` first, then a CSS or `src` swap:** the second use is a second request where the provider's answer may not be cached, and a second decode on a TV in any case.
@@ -62,14 +63,14 @@ The zone is the same on the laptop's keyboard. Back that climbs is the TV's alon
 ## 6. How far a word goes
 The light begins before the window, so the words stop before it: 05 §3.6 has the two widths of each table top on the TV, settled with this proof (4.5:1 on the worst light that can stand there, 05 §7.1; under the lamp's heart it falls to 1.9). They stand in the stylesheet beside the lamp's place, and the proof reads them from the pixels, in the app's own font and colours. The laptop's aren't written yet: its pull request measures them the same way, at 1024, 1440 and 1920, and writes them in 05 §3.6.
 
-The plot keeps 05 §4.8's 720: it stands lower than the lamp's heart. The small print under a sentence (Welcome) goes as far as the sentence.
+The plot keeps 05 §4.8's 720: it stands lower than the lamp's heart. The thread and the words beside it, under the plot, share the same 720: the thread gives way, never its words. The small print under a sentence (Welcome) goes as far as the sentence.
 
 ## 7. The words: whose direction, and a title that doesn't fit
 **Direction (US-61 AC4; 05 §7.6, §7.8).** `dir="auto"` looks inside an isolate. On our own sentences it is wrong: "‹an Arabic name› ne répond pas" and "2019, ‹an Arabic genre›, noté 7,4" would run from the right. So:
 
 | The line | The screen says | The shell draws |
 |---|---|---|
-| A sentence of ours, a line of facts, the notice | each part from the provider or the user through `isolate()` | the interface's direction, no `dir` |
+| A sentence of ours, a line of facts, the thread's words, the notice | each part from the provider or the user through `isolate()` | the interface's direction, no `dir` |
 | One name and nothing else (a film's title, a category's) | `isolate(name)`, the same rule | the name's own direction (`lineDir`, i18n/bidi.ts), its box at the row's start |
 | The plot | the text as it is | `dir="auto"` on the box that cuts it |
 
@@ -136,10 +137,11 @@ All CSS is the tighter limit now: the laptop's stylesheet counts there wherever 
 - **`sentence` is also Welcome's first line** (about 75 letters in French: a single line would cut it), and `facts` under a sentence is its small print.
 - `veiled` is the wall's: the veil lies over whatever stands, at once, not when the veiled picture arrives.
 - `lamp` never falls back (§3); the shell places the chips by the table top; `notice` and `onMore` are as in the brief.
-- **`progress`, added before the freeze:** the laptop's Home and its film page have a thread on the wall, over their keys (05 §4.5, §4.8), and no field could say it.
+- **`progress`, added before the freeze:** the laptop's Home and its film page have a thread on the wall, over their keys (05 §4.5, §4.8), and no field could say it. It is `{ at, words? }`, because the thread itself is hidden from a screen reader and the words beside it carry its value: "52 min left, ends at 22:06" on a film's page, whose one line of facts has no room for it. Home leaves `words` out: its facts already say when it ends. "Resume from 42:10" is the accessible name of the Resume key, which is the screen's, so it needs no field.
 - A route names its light in `touchLight`, not in `stage` (§3; `UI-13c`'s brief §3).
 - `UI-13c` was built first (#96). It took `claims.ts`, the stores, `useTitleLine`, `useTableSlot`, `useCategoryChoices`, `useNoticeLine` and their types, and `WindowPicture`, as they are; `touchLight` and `<Window>` are its own. On touch the ⋯ of the title's line opens the page's `onMore`, else the category's choices.
 
 ## 12. Open
-- **The laptop's measures in 05,** with its pull request: §2.12 gives the light's places "at 1280 wide", and they are for a page 1440 wide (the pictures are such pages saved at 1280); only the poster grid's table top (168) is written; the widths of §6.
+- **A film whose poster never got to stand.** The rule of §4 keeps a poster that is there. If the details answer before the poster has arrived, the poster's request is dropped (one at a time), and a backdrop that then fails leaves the ornament, though the film has a poster. The same on Home, where 05 §4.5 wants the poster rather than the ornament and the screen isn't told of the failure. One optional field on a backdrop, its poster, would answer both without breaking a type: for the designer and the TL, with the laptop's pull request.
+- **The laptop's measures in 05,** with its pull request: §2.12 gives the light's places "at 1280 wide", and they are for a page 1440 wide (the pictures are such pages saved at 1280); only the poster grid's table top (168) is written; the widths of §6. A film's page, begun, is the fullest wall there: at the desktop's sizes (05 §2.4) its words, thread and keys take about 330 px with a title on one line and 410 on two, and its window is 410 high (sums, not measured), so either its table starts lower than Home's or its title steps down sooner.
 - UNVERIFIED on every TV: the lamp's repaint when the table goes from 678 to 376; the fade; `decode()`; a held OK; isolates and `dir="auto"` on Chromium 79.

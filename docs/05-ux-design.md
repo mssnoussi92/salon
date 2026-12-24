@@ -1796,7 +1796,7 @@ flowchart TB
   - The keys, in order: **Resume** (or Play, or Open in ‹player›) · **Favourite** · **From the start** (only when begun) · **More** (first in it, with two or more accounts: **Sources**, a heading over one row per account, §4.11.7; then About this film). The table of situations below decides which.
 - **Fold open.** Page one: the window (402 × 600) with the title under it. Page two: the facts, the chips, the plot's three lines (a tap opens About this film), the small keys. The slot: the main key.
 - **Phone.** The window (372 × 450), ‹ Back and ⋯ in circles over its corners; the title, the facts, the chips, the plot's three lines (a tap opens About this film); the table without tabs: the main key with "ends at 22:06" at its end and the thread along its foot, then **From the start**, **Favourite** and **Sources** as icons over their words.
-- **Laptop.** The TV's wall; the keys under the plot; the page scrolls to the same category.
+- **Laptop.** The TV's wall; under the plot the thread with its words, when the film has been begun, then the keys; the page scrolls to the same category.
 
 **About this film** (on a series' page: **About this series**). **One sheet with the same content on every device,** so that the page keeps one main thing and nothing the provider sends is lost. It opens from the plot's line (OK, a tap, a click) and from More. In this order, each part left out when it is missing (US-27 AC3):
 1. the title, and the plot, whole;
@@ -1852,7 +1852,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **Rules**
 - Fields that are missing are left out. Never "undefined", "null" or a rating of 0 (US-27 AC3). The layout doesn't jump when details arrive: the plot's line keeps its three lines of skeleton until then.
-- The thread shows "52 min left, ends at 22:06" for an item in progress. Its accessible name says "Resume from 42:10".
+- The thread has "52 min left, ends at 22:06" beside it for an item in progress. The Resume key's accessible name says "Resume from 42:10"; the thread itself is only drawn.
 - The playability badge names the problem in words when the codec is known ("Likely no sound: AC-3").
 - **"Subtitles may not show on this device"** (US-44 AC9): a notice under the keys for an item with a **Sub** chip whose container's subtitles this device can't show (§4.18).
 
