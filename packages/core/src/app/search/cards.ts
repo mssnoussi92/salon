@@ -1,14 +1,15 @@
 // The answers of several accounts as one list (CORE-16; DESIGN.md §5, §6; US-37 AC1; US-38 AC4;
-// ADR-0020 §2.3, §4.6), pure: the order, the same title in several accounts shown once, and a list
+// ADR-0020 §4.6, §13), pure: the order, the same title shown once by the rule of the grids, and a list
 // that keeps still under the focus of a remote control.
 import type { CatalogueKind, MatchingRules } from '../../domain/index.ts';
+import { createCardJoin, keyCopies } from '../sources/cards/join.ts';
 import { mergeSources } from '../sources/grouping.ts';
 import type { AccountItem } from '../sources/types.ts';
 import type { FoundItem } from './found.ts';
 import type { SearchCard } from './types.ts';
 
 export interface CardsOptions {
-  /** More than one account is searched: the same title in several of them is one card. */
+  /** More than one account is searched: the copies of a title are one card. */
   readonly together: boolean;
   /** Cards at most, counted after grouping. */
   readonly limit: number;
@@ -34,28 +35,27 @@ const bySource = (a: Place, b: Place): number =>
 
 const idOf = ({ accountId, item }: AccountItem): string => `${accountId}|${item.id}`;
 
-/**
- * A row cut so that no account is twice in a card: its first copy goes with the others' first ones,
- * its second with the second ones. Two copies of a film in one account are two posters in its lists
- * (FR and VOSTFR, 4K and HD), and the person who typed "4k" looks for one of them.
- */
-function oneOfEachAccount(sources: readonly AccountItem[]): AccountItem[][] {
-  const cards: AccountItem[][] = [];
-  const copies = new Map<string, number>();
-  for (const source of sources) {
-    const copy = copies.get(source.accountId) ?? 0;
-    copies.set(source.accountId, copy + 1);
-    const card = cards[copy];
-    if (card === undefined) cards.push([source]);
-    else card.push(source);
+/** What one card holds, by the rule of the screen that browses this kind. */
+function groupsOf(
+  kind: CatalogueKind,
+  answers: readonly (readonly FoundItem[])[],
+  rules?: MatchingRules,
+): (readonly AccountItem[])[] {
+  const accounts = answers.map((found) => found.map(({ source }) => source));
+  if (kind === 'live') return mergeSources(accounts.flat(), rules).map(({ sources }) => sources);
+  const join = createCardJoin();
+  for (const copies of accounts) {
+    join.add(keyCopies(copies, rules));
+    join.endAccount();
   }
-  return cards;
+  return join.cards().map(({ sources }) => sources);
 }
 
 /**
  * The cards of one kind, best first, from the accounts' answers in the accounts' order. Channels are
- * grouped as Live TV groups them, copies of one account included; films and series only across
- * accounts. A card stands where the best of its sources does.
+ * grouped as in Live TV (ADR-0020 §4.6), films and series as in Movies and Series (§13.1): by the
+ * title and the year, whatever the language and the quality, one account's copies too. A card stands
+ * where the best of its sources does.
  */
 export function cardsOf(
   kind: CatalogueKind,
@@ -70,12 +70,10 @@ export function cardsOf(
   });
   const placeOf = (source: AccountItem): Place => places.get(source) as Place;
 
-  let lists: readonly (readonly AccountItem[])[] = [...places.keys()].map((source) => [source]);
-  if (together) {
-    lists = mergeSources([...places.keys()], rules).map((row) => row.sources);
-    if (kind !== 'live') lists = lists.flatMap(oneOfEachAccount);
-  }
-  return lists
+  const groups = together
+    ? groupsOf(kind, answers, rules)
+    : [...places.keys()].map((source) => [source]);
+  return groups
     .flatMap((sources) => {
       const [first, ...others] = [...sources].sort((a, b) => bySource(placeOf(a), placeOf(b)));
       const [best] = sources.map(placeOf).sort(byPlace);
@@ -90,8 +88,8 @@ export function cardsOf(
 
 /**
  * The list to show when more has come: the first `held` cards of the one shown stay where they are,
- * and the others follow, best first. A card that stays keeps its poster and opens the same thing; it
- * only gains the accounts found since. It stays too when the new list no longer has it.
+ * and the others follow, best first. A card that stays keeps its key and its poster, and opens the same
+ * thing; its other copies are those the new list puts with it. It stays too when that has it no more.
  */
 export function placed(
   shown: readonly SearchCard[],
