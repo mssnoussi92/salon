@@ -1137,21 +1137,22 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
   );
 
   describe('one chosen in another account whose account has expired: the panel gives that one’s date and its Replace details (CHORE-CARDS-18)', () => {
-    /** The source line, the date and Replace details: all three are Backup's. */
-    async function aboutBackup(p: Player, ctx = last(p)): Promise<void> {
+    /** The source line and the date are Backup's; then Replace details, and where it leads. */
+    async function replaceDetails(p: Player, ctx = last(p)): Promise<string | undefined> {
       expect(ctx.accountId).toBe(B);
       await expired(p, ctx);
       expect(line(p)).toContain(', Backup');
       expect(p.text()).toContain('This account expired on Mon 7 Dec, 21:40.');
       p.act(() => p.button(labelFor('replace')).click());
-      expect(p.writes[p.writes.length - 1]).toBe(`#/accounts/${B}/replace`);
+      return p.writes[p.writes.length - 1];
     }
+    const BACKUPS = `#/accounts/${B}/replace`;
 
     it.each(OTHER_SOURCES_MODES)('a film (%s)', async (mode) => {
       const s = await start();
       await s.policy().setMode(mode);
       await choose(s.p, 'Example Film 2');
-      await aboutBackup(s.p);
+      expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
 
     it.each(OTHER_SOURCES_MODES)('a channel (%s)', async (mode) => {
@@ -1161,7 +1162,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       s.finder.give(copyOf(one, B));
       await choose(s.p, 'Channel 11');
       expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
-      await aboutBackup(s.p);
+      expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
 
     it('a channel of that account in a grouped list, zapped to', async () => {
@@ -1176,7 +1177,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       await s.policy().setMode('off');
       const ctx = zapped(s.p);
       expect(ctx.item.id).toBe(two.id);
-      await aboutBackup(s.p, ctx);
+      expect(await replaceDetails(s.p, ctx)).toBe(BACKUPS);
     });
   });
 

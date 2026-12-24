@@ -137,7 +137,7 @@ describe('the last episode of the account that plays, and another has the next',
     expect(p.playback.last()).toMatchObject({ item: { id: '705' }, seriesId: '70' });
   });
 
-  it('it goes while a dialog is open: the dialog keeps the focus, and the new panel has it once that closes (CHORE-CARDS-18)', async () => {
+  it('the offer goes while a dialog is open: the dialog keeps the focus, and the new panel has it once that closes (CHORE-CARDS-18)', async () => {
     const { p, asked, watch, oneMoreHere } = await lastEpisode({ autoplay: writable(false) });
     await watch(4);
     await ends(p);
