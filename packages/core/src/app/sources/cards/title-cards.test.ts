@@ -885,7 +885,8 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
       }
     }
     current = undefined;
-  });
+    // 28 entries: half a second alone, over 2 s when the build container is busy.
+  }, 30_000);
 });
 
 it('T18 no log line holds a title, a category, an account or a host', async () => {
