@@ -8,7 +8,7 @@
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design merged (#102). Implementation: PR 1 to 3 merged (#106, #112, #117), PR 4 in review (PR #118), PR 5 with `US-37` (§6) |
+| Status | Design merged (#102). Implementation: PR 1 to 4 merged (#106, #112, #117, #118), PR 5 with `US-37` (§6) |
 
 ## 1. Goal
 Someone types a few letters and finds a channel, a film or a series in every account the household has, without knowing which account has it. The companion can build and hold an index per account (`CMP-03a`, `CMP-03b`). This item is the device's side: when to ask for an index, whom to ask for results, how to make one list of several answers, and what to do for an account that has no index yet.
@@ -62,7 +62,7 @@ The implementation's pull requests (DESIGN.md §12):
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
 | 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | **Done** (#112) |
 | 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | **Done** (#117) |
-| 4. The service | **What the item `CORE-16` builds** (L3) | In review (#118) |
+| 4. The service | **What the item `CORE-16` builds** (L3) | Merged (#118) |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 
 ## 7. Test plan
