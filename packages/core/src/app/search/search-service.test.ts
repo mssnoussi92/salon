@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { fail, type Account, type ErrorCode, type LibraryKey } from '../../domain/index.ts';
 import { EXPIRED, logged } from '../sources/accounts-view.test-support.ts';
+import { afterStopped } from './builds.ts';
+import { SEARCH_LIMITS } from './limits.ts';
 import {
   categoryOf,
   id,
@@ -716,6 +718,17 @@ describe('the line and the visit', () => {
     await t.search('part');
     expect(line.get()).toEqual({ say: 'limited' });
     await t.run(30 * SECOND);
+    expect(line.get()).toEqual({ say: 'soon', wait: 'a-minute' });
+  });
+
+  it('S19 a build that a film stopped rests first: `line` says it from the start', async () => {
+    const t = opened({ accounts: [{ n: 1 }], indexed: [] });
+    const { line } = t.visit;
+    expect(line.get()).toEqual({ say: 'soon', wait: 'a-minute' });
+    // The companion wasn't asked yet: only the plan knows of the rest.
+    t.plan.update((plan) => afterStopped(plan, id(1), t.time.clock.now(), SEARCH_LIMITS));
+    expect(line.get()).toEqual({ say: 'soon', wait: 'minutes' });
+    await t.run(SEARCH_LIMITS.stoppedRestMs);
     expect(line.get()).toEqual({ say: 'soon', wait: 'a-minute' });
   });
 
