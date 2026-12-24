@@ -53,6 +53,13 @@ export const errorsEn = {
     f.format === undefined
       ? `This ${device(f)} can’t play this video in Salon.`
       : `This video is ${f.format}, which this ${device(f)} can’t play.`,
+  /**
+   * The sound plays, the picture doesn't (CHORE-CARDS-18): never "This video is MP4", which isn't why.
+   * No codec is named: the player knows the container alone.
+   */
+  'errors.no.picture': plain('Sound, but no picture'),
+  'errors.no.picture.sentence': (f: WordsFacts): string =>
+    `This ${device(f)} plays the sound of this video, but can’t show its picture in Salon.`,
   'errors.title.removed': plain('No longer available'),
   /** A channel the provider took away says so (US-51b): "title" reads as a film's. */
   'errors.title.removed.sentence': (f: WordsFacts): string =>

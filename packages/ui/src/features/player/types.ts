@@ -87,7 +87,7 @@ export interface PlayerGrouped {
  */
 export interface PlayerSources extends Pick<
   OtherSources,
-  'state' | 'notice' | 'list' | 'choose' | 'retryOrigin'
+  'state' | 'notice' | 'list' | 'choose' | 'retryOrigin' | 'leave'
 > {
   /** SessionService.accounts: the saved order, each nickname; two or more show the source line. */
   readonly accounts: ReadableStore<readonly AccountView[]>;

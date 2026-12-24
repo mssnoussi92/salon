@@ -13,7 +13,7 @@ import {
 import { writable } from '../../ports/index.ts';
 import { FAILURE_RULES, createFailureClassifier, type AccountCheck } from './classify.ts';
 import { ACCOUNT, film, vodContext } from './testing/fixtures.ts';
-import type { StartFailure } from './types.ts';
+import type { SoundAlone, StartFailure } from './types.ts';
 
 const FILM = vodContext(film());
 const NETWORK: StartFailure = { phase: 'start', engine: { kind: 'network', mediaErrorCode: 4 } };
@@ -100,6 +100,16 @@ describe('the account check (03 §6.3; bypasses the 30 s pacing once, through th
         await classify({ phase: 'start', engine: { kind: 'http', httpStatus: status } }, check),
       ).toEqual(appError('ACCOUNT_BUSY', 'play', { httpStatus: status }));
     }
+  });
+
+  it('the sound without a picture says so; its code, and what follows it, are a format’s (CHORE-CARDS-18)', async () => {
+    const engine: SoundAlone = { kind: 'decode', soundAlone: true };
+    const error = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
+    expect(await classify({ phase: 'start', engine }, checker('active').check)).toEqual(error);
+    // The device or the account explains it first, as any failure.
+    expect(await classify({ phase: 'start', engine }, checker('expired').check)).toEqual(
+      appError('ACCOUNT_EXPIRED', 'play'),
+    );
   });
 
   it('Active, a start that failed with no status to see: this title isn’t playing, never “in use”, and it may be tried once more (BUG-PLY-13)', async () => {
