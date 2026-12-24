@@ -649,8 +649,8 @@ describe('a prepared row', () => {
   it('is made of a name of any length in a time that grows with it, no faster', () => {
     // Every word of the title was looked up in a list: 80,000 letters took a second or two, and this
     // name, which a provider can send, a minute.
-    const film = item('movie', { name: 'a '.repeat(200_000), title: 'a '.repeat(199_999) });
-    expect(searchRowOf('movie', film)).toMatchObject({ otherWords: 'a' });
+    const film = item('movie', { name: `FR ${'a '.repeat(200_000)}`, title: 'a '.repeat(199_999) });
+    expect(searchRowOf('movie', film)).toMatchObject({ otherWords: 'fr a' });
   });
 
   it('is what it was before that, for the titles of the synthetic catalogue', async () => {
