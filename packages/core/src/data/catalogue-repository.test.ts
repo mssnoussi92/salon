@@ -143,9 +143,10 @@ describe('categories', () => {
     first.source.categories.set('movie', [category('movie', '1', 'XY | Example')]);
     expect((await first.repo.categories('movie')).data[0]?.langTags).toEqual([]);
     await flush();
+    const dataVersion = CONTENT_LANGUAGE_RULES.dataVersion + 1;
     const rules: ContentLanguageRules = {
       ...CONTENT_LANGUAGE_RULES,
-      dataVersion: 2,
+      dataVersion,
       prefixes: { ...CONTENT_LANGUAGE_RULES.prefixes, en: ['XY'] },
     };
     const second = await setup({ storage, languageRules: rules });
@@ -155,7 +156,7 @@ describe('categories', () => {
     expect(second.source.count('listCategories')).toBe(0);
     await flush();
     expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
-      { rulesVersion: 2, data: tagged.data },
+      { rulesVersion: dataVersion, data: tagged.data },
     ]);
     expect(usageRows(storage)[0]?.bytes).toBe(JSON.stringify(tagged.data).length);
     expect(second.events).toEqual([]);
@@ -170,7 +171,8 @@ describe('categories', () => {
     old.source.categories.set('live', [category('live', '1', 'Example')]);
     await old.repo.categories('live');
     await flush();
-    const rules: ContentLanguageRules = { ...CONTENT_LANGUAGE_RULES, dataVersion: 3 };
+    const dataVersion = CONTENT_LANGUAGE_RULES.dataVersion + 1;
+    const rules: ContentLanguageRules = { ...CONTENT_LANGUAGE_RULES, dataVersion };
     const next = await setup({ storage, clock, languageRules: rules });
     next.source.categories.set('live', [
       category('live', '1', 'Example'),
@@ -183,7 +185,7 @@ describe('categories', () => {
     await flush();
     expect(read.data).toHaveLength(1);
     expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
-      { rulesVersion: 3, data: [{ id: '1' }, { id: '2' }] },
+      { rulesVersion: dataVersion, data: [{ id: '1' }, { id: '2' }] },
     ]);
   });
 });

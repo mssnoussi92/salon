@@ -1,9 +1,11 @@
 // The content-language classifier (CORE-18a; ADR-0019 §1; PRD US-63 AC3, AC4). Placeholder names
 // only (ADR-0001). QA-01b's full case list runs over it in packages/test-fixtures
-// (content-languages.classify.test.ts); these tests pin each rule on its own.
+// (content-languages.classify.test.ts); these tests pin each rule on its own. The other ways to write
+// a category's code, of version 2, are in category-code.test.ts.
 import { describe, expect, it } from 'vitest';
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
 import { classifyCategory, readItemSignals } from './classify.ts';
+import { NO_CATEGORY_RULES } from './rules.test-support.ts';
 import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 import { LANGUAGE_RULE_KINDS, type ContentLanguageRules } from './types.ts';
 
@@ -135,13 +137,11 @@ describe('rule 2: prefixes', () => {
   it('need exactly one word of 2–3 letters, from the table, before the separator', () => {
     expect(classify('MULTI | Example').notSure).toBe(true);
     expect(classify('VIP | Example').notSure).toBe(true);
-    expect(classify('FR HD | Example').notSure).toBe(true);
     expect(classify('4K | Example').notSure).toBe(true);
     expect(classify('F | Example').notSure).toBe(true);
   });
 
-  it('count only before a separator, and only at the start', () => {
-    expect(classify('FR Example').notSure).toBe(true);
+  it('count only at the start', () => {
     expect(classify('Example FR | Example').notSure).toBe(true);
     expect(classify('Example | FR | Example').notSure).toBe(true);
     // A hyphen inside a word ends the prefix too: "Sci-Fi" is not a language.
@@ -271,6 +271,7 @@ describe('the rules are data', () => {
     prefixes: { fr: ['FRA', 'FRANCE', 'F R'], en: ['FRA'] },
     words: { en: ['Inglés', 'English Subs'], other: ['Example Words Here'] },
     countries: {},
+    categories: NO_CATEGORY_RULES,
   };
 
   it('classifies with the rules it is given, not the built-in ones', () => {

@@ -1,4 +1,4 @@
-// The content-language keyword rules, v1 (CORE-18a; ADR-0019 §1; OD-01). DATA: the PO decides the
+// The content-language keyword rules, v2 (CORE-18a, CORE-18c; ADR-0019 §1; OD-01). DATA: the PO decides the
 // content and tunes it in a data PR with fixture tests (docs/lanes.md), bumping `dataVersion`; the
 // next category load then classifies every category again. Languages, countries and markers only,
 // never a real provider's category names (ADR-0001).
@@ -10,12 +10,24 @@
 // Africa; bare "Dub" or "Dubbed" (dubbed into which language?); bare "Multi"; demonyms such as
 // "American" that name no language.
 //
+// v2 adds `categories`, for what the owner's four accounts showed: most providers don't write
+// `FR | …`. In doubt a category stays "not sure", which shows it; a wrong guess would hide it. So
+// these are left out too:
+// - BE, CH, CA, AF: places that mix languages, as above. A code after one decides (`CA | FR | …`);
+// - SW (Sweden or Switzerland?), SU (Sudan?) and Georgia (also a state of the USA);
+// - MULTI before a code: such a list has more than that one language;
+// - a slash (`24/7`, `FR/EN`, two genres), and a code in the middle or at the end of a name.
+// The other lists are v1's, word for word: titles and items' names are read by them.
+//
 // How to write a phrase: see `LanguagePhrases` (types.ts). A phrase of several words matches those
 // words in a row, inside one part of the name; at each position the longest phrase wins.
 import type { ContentLanguageRules } from './types.ts';
 
+/** A long list, written several to a line. */
+const listed = (...lines: readonly string[]): readonly string[] => lines.join(', ').split(', ');
+
 export const CONTENT_LANGUAGE_RULES: ContentLanguageRules = {
-  dataVersion: 1,
+  dataVersion: 2,
   prefixSeparators: ['|', ':', '-'],
   partSeparators: ['|'],
   markers: {
@@ -272,5 +284,75 @@ export const CONTENT_LANGUAGE_RULES: ContentLanguageRules = {
       'Denmark',
       'Finland',
     ],
+  },
+  categories: {
+    // Pipes and colons in other shapes, bullets, guillemets, closing brackets; arrows, boxes, stars
+    // and other shapes (U+2190 to U+2BFF, without the minus sign); emoji.
+    separators:
+      '|:\u00A6\uFF5C\uFF1A\u2022\u2023\u2043\u25E6\u00AB\u00BB\u2039\u203A<>=*#~_)\\]}\u3011' +
+      '\u2190-\u2211\u2213-\u2BFF\uD83C-\uD83E\uDC00-\uDFFF',
+    // The dashes, the minus sign, the middle dots, the hyphen.
+    dashes: '\u2010-\u2015\u2212\u00B7\u2027-',
+    leads: {
+      kinds: {
+        live: ['LIVE', 'LIVE TV', 'TV'],
+        movie: ['VOD', 'MOVIE', 'MOVIES', 'FILM', 'FILMS'],
+        series: ['SRS', 'SERIES', 'SERIE', 'TV SERIES', 'TV SHOWS'],
+      },
+      regions: ['EU', 'EUROPE'],
+      others: listed(
+        'VIP, PPV, 24/7, SD, HD, FHD, UHD, 4K, 8K',
+        'AF, AFR, AFRICA, AS, ASIA, AP, BE, CH, CA, SW',
+      ),
+    },
+    codes: {
+      fr: ['RE'],
+      en: ['AU'],
+      other: listed(
+        'AT, ALB, EXYU, EX-YU, CRO, SLO, SRB, MK, BIH, SK, GE, UA, AZ, ARM, COL',
+        'IN, NO', // beside v1's IND and SE, DK, FI
+      ),
+    },
+    languageCodes: ['FR', 'FRA', 'FRE', 'AR', 'ARA', 'ARB', 'EN', 'ENG'],
+    // Not here: words of English, French, Spanish or German (IT, US, IN, NO, AT, DE, ES, SE, MA, RE,
+    // AU, ARM, COL; FI is "in" in Arabic), and what is short for something else (PL, the Premier
+    // League; CN, a children's channel; IQ, AZ, SK, SLO, MK, GE).
+    beforeSpace: listed(
+      'FR, FRA, FRE, AR, ARA, ARB, TN, DZ, EG, KSA, UAE, SY, LB, ENG, UK, USA',
+      'GER, ITA, ESP, PT, BR, LAT, NL, DK, RU, UA, TR, TUR, GR, RO, HU, CZ, BG',
+      'ALB, EXYU, CRO, SRB, BIH, IND, PK, IR, KR, JP, TH, PH',
+    ),
+    beforeLowerCase: ['EN', 'DE'],
+    articles: ['ES', 'EN'],
+    // In English, French and Arabic, then as the country writes it.
+    countries: {
+      ar: ['Saoudite', 'Émirats', 'Koweït', 'Bahreïn', 'Maghreb'],
+      en: listed(
+        'Royaume-Uni, المملكة المتحدة, بريطانيا, Angleterre, إنجلترا, Scotland, Écosse, Wales',
+        'Irlande, أيرلندا, États-Unis, الولايات المتحدة, Australie, أستراليا',
+        'New Zealand, Nouvelle-Zélande',
+      ),
+      other: listed(
+        'Austria, Autriche, النمسا, Österreich, Pays-Bas, Hollande, هولندا, Nederland',
+        'Suède, السويد, Sverige, Norvège, النرويج, Norge, Danemark, الدنمارك, Danmark',
+        'Finlande, فنلندا, Suomi, Iceland, Islande, Scandinavia, Scandinavie',
+        'Pologne, بولندا, Polska, Czech, Czechia, Czech Republic, Tchéquie, التشيك, Česko',
+        'Slovakia, Slovaquie, سلوفاكيا, Slovensko, Hungary, Hongrie, المجر, Magyarország',
+        'Roumanie, رومانيا, Bulgaria, Bulgarie, بلغاريا, България',
+        'Grèce, اليونان, Hellas, Cyprus, Chypre, قبرص, Albanie, ألبانيا, Shqipëri, Shqipëria',
+        'Ex-Yu, ExYu, Yugoslavia, Yougoslavie, Balkan, Balkans, Kosovo, Kosova',
+        'Croatia, Croatie, كرواتيا, Hrvatska, Slovenia, Slovénie, سلوفينيا, Slovenija',
+        'Serbia, Serbie, صربيا, Srbija, Bosnia, Bosnie, البوسنة, Bosna',
+        'Montenegro, Crna Gora, Macedonia, Macédoine, مقدونيا, Makedonija',
+        'Russie, Россия, Ukraine, أوكرانيا, Україна, Lithuania, Lituanie, Latvia, Lettonie',
+        'Estonia, Estonie, Armenia, Arménie, أرمينيا, Azerbaijan, Azerbaïdjan, أذربيجان, Azərbaycan',
+        'Kurdistan, كردستان, Afghanistan, أفغانستان, باكستان, Inde, Bangladesh, بنغلاديش',
+        'Sri Lanka, Nepal, Chine, Japon, Corée, Thailand, Thaïlande, تايلاند, Vietnam, فيتنام',
+        'Philippines, الفلبين, Indonesia, Indonésie, إندونيسيا, Malaysia, Malaisie, ماليزيا',
+        'Brésil, البرازيل, Mexico, Mexique, المكسيك, Argentina, Argentine, الأرجنتين',
+        'Colombia, Colombie, كولومبيا, Chile, Peru, Pérou, Venezuela, Ecuador, Équateur',
+        'Bolivia, Bolivie, Uruguay, Paraguay, Cuba',
+      ),
+    },
   },
 };

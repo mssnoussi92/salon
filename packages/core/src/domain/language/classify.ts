@@ -6,7 +6,8 @@
 // The rule kinds apply in ADR-0019 §1's order, on the normalised words of the name:
 // 1. markers: anywhere; a marker consumes its words, so "English Sub" gives `sub`, not `en`;
 // 2. prefix: the name's first word, when it is the only word before the first prefix separator,
-//    has 2–3 letters and is in the table (`FR | …`, `AR: …`, `DE - …`);
+//    has 2–3 letters and is in the table (`FR | …`, `AR: …`, `DE - …`); a category's code may be
+//    written in other ways too (category-code.ts; CORE-18c);
 // 3. language words, in either script;
 // 4. country names, for live categories only, and only when no prefix or language word matched.
 // Each part of a bilingual name (`French Movies | أفلام فرنسية`) is matched on its own: a phrase
@@ -16,6 +17,7 @@
 // two rule kinds alone on an item's name: both feed matching across accounts (ADR-0020 §2; CORE-19b).
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
 import { foldWords, withoutArticle } from '../text/normalise.ts';
+import { categoryCodeOf, compileCategoryCodes, type CategoryCodes } from './category-code.ts';
 import type {
   CategoryClassification,
   ContentLanguageRules,
@@ -36,6 +38,11 @@ interface Phrase {
   readonly tag: LangTag;
   /** As written in the rules. */
   readonly text: string;
+  /**
+   * Its words stay in `unclaimed`: of version 2, and the tag says less than they do (`Serbia` and
+   * `Croatia` are both `other`).
+   */
+  readonly stays?: boolean;
 }
 
 /** Phrases by their first word, longest first. */
@@ -48,6 +55,11 @@ interface CompiledRules {
   readonly prefixes: ReadonlyMap<string, Phrase>;
   readonly words: PhraseTable;
   readonly countries: PhraseTable;
+  readonly categoryCodes: CategoryCodes<Phrase>;
+  /** Folded: codes that say all that their tag does. */
+  readonly languageCodes: ReadonlySet<string>;
+  /** Folded: not before a dash inside a word, in a category's name. */
+  readonly articles: ReadonlySet<string>;
 }
 
 /** A word of the name, with the forms it may match. */
@@ -73,9 +85,9 @@ function phrasesOf<T extends LangTag>(phrases: LanguagePhrases<T>): Phrase[] {
   return out;
 }
 
-function phraseTable<T extends LangTag>(phrases: LanguagePhrases<T>): PhraseTable {
+function phraseTable(phrases: readonly Phrase[]): PhraseTable {
   const table = new Map<string, Phrase[]>();
-  for (const phrase of phrasesOf(phrases)) {
+  for (const phrase of phrases) {
     const first = phrase.words[0] as string;
     const list = table.get(first);
     if (list === undefined) table.set(first, [phrase]);
@@ -100,13 +112,23 @@ function prefixTable<T extends LangTag>(phrases: LanguagePhrases<T>): Map<string
 function compile(rules: ContentLanguageRules): CompiledRules {
   let compiled = compiledRules.get(rules);
   if (compiled === undefined) {
+    const { categories } = rules;
+    const prefixes = prefixTable(rules.prefixes);
+    const codes = new Map(prefixes);
+    for (const code of phrasesOf(categories.codes)) codes.set(code.words.join(' '), code);
     compiled = {
       prefixSeparators: rules.prefixSeparators,
       partSeparators: rules.partSeparators,
-      markers: phraseTable(rules.markers),
-      prefixes: prefixTable(rules.prefixes),
-      words: phraseTable(rules.words),
-      countries: phraseTable(rules.countries),
+      markers: phraseTable(phrasesOf(rules.markers)),
+      prefixes,
+      words: phraseTable(phrasesOf(rules.words)),
+      countries: phraseTable([
+        ...phrasesOf(rules.countries),
+        ...phrasesOf(categories.countries).map((phrase) => ({ ...phrase, stays: true })),
+      ]),
+      categoryCodes: compileCategoryCodes(categories, codes),
+      languageCodes: new Set(categories.languageCodes.flatMap(foldWords)),
+      articles: new Set(categories.articles.flatMap(foldWords)),
     };
     compiledRules.set(rules, compiled);
   }
@@ -146,20 +168,24 @@ function nameWords(name: string, rules: CompiledRules): NameWord[] {
 }
 
 /**
- * True when exactly one word comes before the first prefix separator, ignoring separators the name
- * starts with (`|FR| …`). That word is then the name's first word.
+ * Where the first prefix separator is, when exactly one word comes before it, ignoring separators the
+ * name starts with (`|FR| …`); else -1. That word is then the name's first word.
  */
-function hasPrefixWord(name: string, separators: readonly string[]): boolean {
+function prefixEnd(name: string, separators: readonly string[]): number {
   const isSeparator = (char: string): boolean => char.trim() === '' || separators.includes(char);
   let start = 0;
   while (start < name.length && isSeparator(name.charAt(start))) start += 1;
   for (let end = start; end < name.length; end += 1) {
     if (separators.includes(name.charAt(end))) {
-      return foldWords(name.slice(start, end)).length === 1;
+      return foldWords(name.slice(start, end)).length === 1 ? end : -1;
     }
   }
-  return false;
+  return -1;
 }
+
+/** A dash inside a word: `Es-Example`, not `ES - Example`. */
+const isInsideWord = (name: string, at: number): boolean =>
+  name.charAt(at) === '-' && /\S/.test(name.charAt(at - 1)) && /\S/.test(name.charAt(at + 1));
 
 /** Per word of the name, the match that consumed it (`undefined`: none yet). */
 type Consumed = (LanguageRuleMatch | undefined)[];
@@ -205,7 +231,9 @@ function scan(
     const phrase = longestAt(table, at, words, by);
     if (phrase === undefined) continue;
     const match: LanguageRuleMatch = { rule, tag: phrase.tag, phrase: phrase.text };
-    for (let k = 0; k < phrase.words.length; k += 1) by[at + k] = match;
+    if (phrase.stays !== true) {
+      for (let k = 0; k < phrase.words.length; k += 1) by[at + k] = match;
+    }
     matched.push(match);
     at += phrase.words.length - 1;
   }
@@ -213,6 +241,52 @@ function scan(
 
 /** The folded word itself: the first of its forms. */
 const wordOf = (word: NameWord): string => word.forms[0] as string;
+
+/** Rule 2 as version 1 has it, for a category and for an item. */
+function readPrefix(
+  name: string,
+  words: readonly NameWord[],
+  by: Consumed,
+  rules: CompiledRules,
+  isCategory: boolean,
+): LanguageRuleMatch | undefined {
+  // The table first: most names don't start with a code, and then the separator check (which folds
+  // the start of the name again) is skipped.
+  const first = words[0];
+  const prefix = first === undefined ? undefined : rules.prefixes.get(wordOf(first));
+  if (prefix === undefined || by[0] !== undefined) return undefined;
+  const end = prefixEnd(name, rules.prefixSeparators);
+  if (end < 0) return undefined;
+  if (isCategory && rules.articles.has(wordOf(first as NameWord)) && isInsideWord(name, end)) {
+    return undefined;
+  }
+  const match: LanguageRuleMatch = { rule: 'prefix', tag: prefix.tag, phrase: prefix.text };
+  by[0] = match;
+  return match;
+}
+
+/** Rule 2 as version 2 adds to it, for a category: see `unclaimed` for the words that stay. */
+function readCategoryCode(
+  name: string,
+  kind: CatalogueKind,
+  words: readonly NameWord[],
+  by: Consumed,
+  rules: CompiledRules,
+): LanguageRuleMatch | undefined {
+  const found = categoryCodeOf(name, kind, words.map(wordOf), rules.categoryCodes);
+  // A marker has the words first: `AR DUB | …`.
+  if (found === undefined || found.at.some((at) => by[at] !== undefined)) return undefined;
+  const { code, folded } = found;
+  const match: LanguageRuleMatch = { rule: 'prefix', tag: code.tag, phrase: code.text };
+  // On live, version 1 has `UK` as a country's name too, wherever it stands: it goes on claiming it.
+  const isCountry =
+    kind === 'live' &&
+    (rules.countries.get(folded) ?? []).some((p) => p.words.length === 1 && p.stays !== true);
+  if (isCountry || rules.languageCodes.has(folded)) {
+    for (const at of [...found.idle, ...found.at]) by[at] = match;
+  }
+  return match;
+}
 
 /** What the rules read in one name. */
 interface Reading {
@@ -239,19 +313,10 @@ function read(
 
   scan('marker', compiled.markers, words, by, matched);
 
-  // The table first: most names don't start with a code, and then the separator check (which folds
-  // the start of the name again) is skipped.
-  const first = words[0];
-  const prefix = first === undefined ? undefined : compiled.prefixes.get(wordOf(first));
-  if (
-    prefix !== undefined &&
-    by[0] === undefined &&
-    hasPrefixWord(name, compiled.prefixSeparators)
-  ) {
-    const match: LanguageRuleMatch = { rule: 'prefix', tag: prefix.tag, phrase: prefix.text };
-    by[0] = match;
-    matched.push(match);
-  }
+  const prefix =
+    readPrefix(name, words, by, compiled, all) ??
+    (all ? readCategoryCode(name, kind, words, by, compiled) : undefined);
+  if (prefix !== undefined) matched.push(prefix);
 
   if (all) {
     scan('word', compiled.words, words, by, matched);

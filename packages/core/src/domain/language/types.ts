@@ -1,7 +1,7 @@
 // Shapes of the content-language classifier (CORE-18a; ADR-0019 §1). L3's own types, not contracts:
 // the frozen shapes the classifier shares with storage and the UI are `LangTag` and
 // `Category.langTags` (domain/catalogue.ts) and the chips (domain/language-prefs.ts).
-import type { LangTag } from '../catalogue.ts';
+import type { CatalogueKind, LangTag } from '../catalogue.ts';
 
 /** ADR-0019 §1's rule kinds, in the order they apply. */
 export const LANGUAGE_RULE_KINDS = ['marker', 'prefix', 'word', 'country'] as const;
@@ -23,6 +23,45 @@ export type LanguageNameTag = Exclude<LangTag, MarkerTag>;
 export type LanguagePhrases<T extends LangTag> = { readonly [K in T]?: readonly string[] };
 
 /**
+ * How else a category's name starts than `FR | …` (version 2, CORE-18c). Only a category is read this
+ * way, and only for its tag. An item's name isn't (`readItemSignals`), and neither is a title
+ * (domain/text): there are 100,000 of them, and nobody reviews them.
+ */
+export interface CategoryNameRules {
+  /**
+   * These end a code wherever they stand (`FR • …`, `[FR] …`): characters and ranges, as between the
+   * brackets of a regular expression. The text normaliser makes a space of every one of them.
+   */
+  readonly separators: string;
+  /** These too, but ordinary names hold them (`Sci-Fi`): only beside a space or a separator. */
+  readonly dashes: string;
+  /**
+   * First words that say no language, skipped when a separator follows, two at most: the next word is
+   * then the code (`VOD | FR - …`).
+   */
+  readonly leads: {
+    /** Say the kind of the list they are in: with a code after them they add nothing. */
+    readonly kinds: { readonly [K in CatalogueKind]: readonly string[] };
+    /** A region: the code after it says more. */
+    readonly regions: readonly string[];
+    /** Say something of their own, so they stay topic words: a packaging, or a place of several languages. */
+    readonly others: readonly string[];
+  };
+  /** Codes that `prefixes` doesn't have. */
+  readonly codes: LanguagePhrases<LanguageNameTag>;
+  /** Codes of a language, not of one of its countries: they say all that their tag does. */
+  readonly languageCodes: readonly string[];
+  /** Codes that a space may follow (`FR EXAMPLE HD`): no word, and no other thing's initials. */
+  readonly beforeSpace: readonly string[];
+  /** The same, when the next word isn't in capitals: `EN Series`, not `EN DIRECT`. */
+  readonly beforeLowerCase: readonly string[];
+  /** Codes that also start an Arabic name in Latin letters (`Es-…`): not before a dash inside a word. */
+  readonly articles: readonly string[];
+  /** Country names that `countries` doesn't have, under the same rule. */
+  readonly countries: LanguagePhrases<LanguageNameTag>;
+}
+
+/**
  * The keyword rules (ADR-0019 §1): DATA, tuned by the PO in a data PR with fixture tests, never a
  * real provider's category names (ADR-0001). Every change bumps `dataVersion`, and the next category
  * load classifies again.
@@ -42,6 +81,8 @@ export interface ContentLanguageRules {
   readonly words: LanguagePhrases<LanguageNameTag>;
   /** Rule 4: country names, for live categories only, when no prefix or language word matched. */
   readonly countries: LanguagePhrases<LanguageNameTag>;
+  /** Version 2 of rules 2 and 4: what only a category's name is read for. */
+  readonly categories: CategoryNameRules;
 }
 
 /** One rule that fired. */
@@ -68,6 +109,10 @@ export interface CategoryClassification {
    * The folded words of the name that no rule consumed, in name order, repeats kept (`foldWords`,
    * ADR-0019 §7 steps 1–7): what the name says besides its languages. Matching across accounts
    * builds a category's topic words from them (ADR-0020 §2.1; CORE-19b).
+   *
+   * A code or a country that only version 2 reads (`CategoryNameRules`) gives its tag and stays here,
+   * unless it is the language's own code: `other` doesn't say which language, nor `ar` which country,
+   * and `TR • Sports` and `DE • Sports` must not become one category.
    */
   readonly unclaimed: readonly string[];
 }

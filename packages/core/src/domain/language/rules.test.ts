@@ -1,4 +1,4 @@
-// The keyword rules v1 are well-formed data (CORE-18a; ADR-0019 §1). Their content is the PO's; these
+// The keyword rules v2 are well-formed data (CORE-18a, CORE-18c; ADR-0019 §1). Their content is the PO's; these
 // checks catch a malformed or contradictory entry in a data PR before it reaches a device.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { LangTag } from '../catalogue.ts';
@@ -17,10 +17,10 @@ const entries = (phrases: LanguagePhrases<LangTag>): (readonly [LangTag, string]
 
 const key = (text: string): string => foldWords(text).join(' ');
 
-describe('CONTENT_LANGUAGE_RULES v1', () => {
-  it('is typed by ContentLanguageRules and is dataVersion 1', () => {
+describe('CONTENT_LANGUAGE_RULES v2', () => {
+  it('is typed by ContentLanguageRules and is dataVersion 2', () => {
     expectTypeOf(rules).toEqualTypeOf<ContentLanguageRules>();
-    expect(rules.dataVersion).toBe(1);
+    expect(rules.dataVersion).toBe(2);
   });
 
   it('uses the separators of ADR-0019 §1: | : - before a prefix, | between parts', () => {
@@ -96,5 +96,52 @@ describe('CONTENT_LANGUAGE_RULES v1', () => {
   it('names no host, address or credential (ADR-0001)', () => {
     const text = JSON.stringify(rules);
     expect(text).not.toMatch(/https?:|www\.|\.example|@|password|username/i);
+  });
+});
+
+describe('the rules for a category’s name alone (version 2)', () => {
+  const { categories } = rules;
+  const codes = [...entries(rules.prefixes), ...entries(categories.codes)].map(([, c]) => key(c));
+
+  it('every separator and every dash is a space to the normaliser, so it is in no word', () => {
+    const isOne = new RegExp(`[${categories.separators}${categories.dashes}]`);
+    const kept: string[] = [];
+    for (let code = 0; code <= 0xffff; code += 1) {
+      // Half an emoji: the normaliser takes the two together.
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      const char = String.fromCharCode(code);
+      if (isOne.test(char) && foldWords(`a${char}b`).length !== 2) kept.push(code.toString(16));
+    }
+    expect(kept).toEqual([]);
+    expect(foldWords('a🎬b')).toEqual(['a', 'b']);
+  });
+
+  it('leaves out what ordinary names hold between two words that belong together', () => {
+    const isOne = new RegExp(`[${categories.separators}]`);
+    for (const char of ['-', '–', '·', '/', '&', '+', ',', '.', "'", ' ', '(', '[']) {
+      expect(isOne.test(char), char).toBe(false);
+    }
+  });
+
+  it('lists each code and each country once, version 1’s included', () => {
+    expect(new Set(codes).size).toBe(codes.length);
+    const names = [...entries(rules.countries), ...entries(categories.countries)].map(([, name]) =>
+      key(name),
+    );
+    expect(names.filter((name, at) => name === '' || names.indexOf(name) !== at)).toEqual([]);
+  });
+
+  it('names codes of the tables only, and none that is also skipped', () => {
+    const { languageCodes, beforeSpace, beforeLowerCase, articles, leads } = categories;
+    for (const code of [...languageCodes, ...beforeSpace, ...beforeLowerCase, ...articles]) {
+      expect(codes, code).toContain(key(code));
+    }
+    const skipped = [...Object.values(leads.kinds).flat(), ...leads.regions, ...leads.others];
+    for (const lead of skipped) expect(codes, lead).not.toContain(key(lead));
+    expect(new Set(skipped.map(key)).size).toBe(skipped.length);
+  });
+
+  it('has no code of a place that mixes languages', () => {
+    for (const code of ['be', 'ch', 'ca', 'af', 'lu']) expect(codes).not.toContain(code);
   });
 });
