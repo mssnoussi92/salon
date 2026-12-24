@@ -3048,6 +3048,27 @@ describe('the copies of a card (CORE-20)', () => {
         ]);
       });
 
+      it('ask, the one chosen hangs too and only another account has one left: it is tried a second time (CHORE-CARDS-18)', async () => {
+        const t = await carded([cardOf(mineIn4K, mine, inB)], {
+          spec: { deps: { classify: maybeBusy } },
+        });
+        t.finder.give(mineIn4K.item, chosen(inB));
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        expect(nextIds(t, 'ask')).toEqual([mine.item.id, inB.item.id]);
+        void t.policy.choose(chosen(mine));
+        await settle();
+        await t.spec.h.time.run(33_000);
+        await settle();
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+          ['201', 33],
+        ]);
+        expect(nextIds(t, 'ask')).toEqual([inB.item.id]);
+      });
+
       it.each<[string, readonly TitleCard[], OtherSourcesMode]>([
         ['no card', [], 'auto'],
         ['no next copy', [cardOf(mineIn4K, inB)], 'auto'],

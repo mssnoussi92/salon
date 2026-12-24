@@ -4,6 +4,7 @@
 // Invented titles and accounts only.
 import { writable } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Dialog } from '../../components/overlays.tsx';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { OTHER } from '../movie-detail/test-support.tsx';
 import { playerEn } from './messages.en.ts';
@@ -134,6 +135,42 @@ describe('the last episode of the account that plays, and another has the next',
     p.press('ok');
     await settle();
     expect(p.playback.last()).toMatchObject({ item: { id: '705' }, seriesId: '70' });
+  });
+
+  it('it goes while a dialog is open: the dialog keeps the focus, and the new panel has it once that closes (CHORE-CARDS-18)', async () => {
+    const { p, asked, watch, oneMoreHere } = await lastEpisode({ autoplay: writable(false) });
+    await watch(4);
+    await ends(p);
+    await asked[0]?.answer(foundThere());
+    p.press('right');
+    expect(p.focused()).toBe('again');
+    p.act(() => {
+      p.shell.context.overlays.openDialog({
+        labelledBy: 'ask-title',
+        render: (close) => (
+          <Dialog
+            id="ask"
+            titleId="ask-title"
+            title="Ask"
+            actions={[{ id: 'ask.ok', label: 'OK', onPress: close }]}
+          />
+        ),
+      });
+    });
+    await settle();
+    expect(p.focused()).toBe('ask.ok');
+    await oneMoreHere();
+    expect(p.text()).not.toContain(OFFER);
+    expect(p.focused()).toBe('ask.ok');
+    expect(document.activeElement?.textContent).toBe('OK');
+    p.press('back');
+    await settle();
+    // The key it was opened from, on the panel that took the offer's place; the arrows go on from it.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(p.focused()).toBe('again');
+    expect(document.activeElement?.textContent).toBe('Play again');
+    p.press('left');
+    expect(p.focused()).toBe('next');
   });
 
   it('so it does with Autoplay on: its card has the focus then', async () => {
