@@ -8,15 +8,12 @@ import type {
   Account,
   AccountId,
   AppError,
-  IndexId,
   PresetHousehold,
   SmartCategories,
   SmartFilter,
   SmartKind,
-  TitlesPage,
-  TitlesRequest,
 } from '../../domain/index.ts';
-import type { Clock, Logger, ReadableStore } from '../../ports/index.ts';
+import type { Clock, CompanionClient, Logger, ReadableStore } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
 import type { AccountIndexes, ScopeLine } from '../search/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
@@ -148,12 +145,8 @@ export interface SmartTitlesDeps {
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** The search's own: one object asks for builds, whichever screen wants them (DESIGN.md §6). */
   readonly indexes: AccountIndexes;
-  /** `CompanionClient['index'].titles`, once the contract has it (DESIGN.md §11). */
-  readonly titles: (
-    indexId: IndexId,
-    request: TitlesRequest,
-    signal?: AbortSignal,
-  ) => Promise<TitlesPage>;
+  /** Asked only of a companion that says `features.titles`. */
+  readonly titles: CompanionClient['index']['titles'];
   /** By the home server's clock (`ServerCapabilities.serverTime`): a TV's can be years off. */
   readonly thisYear: () => number;
   readonly clock: Clock;

@@ -1,6 +1,6 @@
 import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ERROR_CODES, type SourceSecrets } from '../domain/index.ts';
+import { ERROR_CODES, presetsFor, whereOf, type SourceSecrets } from '../domain/index.ts';
 import type {
   CompanionClient,
   HandoffAccount,
@@ -10,6 +10,8 @@ import type {
   SearchRequest,
   SearchResults,
   ServerCapabilities,
+  TitlesPage,
+  TitlesRequest,
 } from '../ports/index.ts';
 import {
   HANDOFF_MAX_ACCOUNTS,
@@ -22,6 +24,8 @@ import {
   SearchResultsSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
+  TitlesPageSchema,
+  TitlesRequestSchema,
   parseWith,
 } from './index.ts';
 
@@ -34,6 +38,7 @@ const capabilities = {
   features: {
     handoff: true,
     searchIndex: true,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -76,10 +81,20 @@ describe('schemas match their port types', () => {
     type Results = Out<typeof SearchResultsSchema>;
     expectTypeOf<keyof SearchResults['groups']>().toEqualTypeOf<keyof Results['groups']>();
     type Hit = NonNullable<Results['groups']['movie']>[number];
-    expectTypeOf<keyof SearchHit>().toEqualTypeOf<keyof Hit>();
+    // The genre is the server's own: no answer brings it to a device.
+    expectTypeOf<Exclude<keyof SearchHit, 'genre'>>().toEqualTypeOf<keyof Hit>();
     // An episode is an item too, and never in a catalogue: its kind is refused.
     type Others = 'categoryIds' | 'langTags' | 'kind';
     expectTypeOf<Omit<SearchHit, Others>>().toExtend<Omit<Hit, Others>>();
+    // The smart categories' (US-64).
+    expectTypeOf<Out<typeof TitlesRequestSchema>>().toExtend<TitlesRequest>();
+    expectTypeOf<Out<typeof TitlesPageSchema>>().toExtend<TitlesPage>();
+    type Titles = Out<typeof TitlesRequestSchema>;
+    expectTypeOf<keyof TitlesRequest>().toEqualTypeOf<keyof Titles>();
+    expectTypeOf<keyof TitlesRequest['where']>().toEqualTypeOf<keyof Titles['where']>();
+    type Page = Out<typeof TitlesPageSchema>;
+    expectTypeOf<keyof TitlesPage>().toEqualTypeOf<keyof Page>();
+    expectTypeOf<Omit<Hit, 'rank'>>().toEqualTypeOf<Page['items'][number]>();
   });
 });
 
@@ -91,6 +106,25 @@ describe('ServerCapabilitiesSchema (CORE-12)', () => {
       features: { ...capabilities.features, laterFeature: true },
     });
     expect(result).toEqual({ ok: true, value: capabilities });
+  });
+
+  it('reads a body without `titles` as a companion that hasn’t the route (US-64)', () => {
+    const { titles, ...older } = capabilities.features;
+    expect(titles).toBe(false);
+    expect(parseWith(ServerCapabilitiesSchema, { ...capabilities, features: older })).toEqual({
+      ok: true,
+      value: capabilities,
+    });
+    const features = { ...capabilities.features, titles: true };
+    expect(parseWith(ServerCapabilitiesSchema, { ...capabilities, features })).toEqual({
+      ok: true,
+      value: { ...capabilities, features },
+    });
+    const wrong = { ...capabilities, features: { ...features, titles: 'yes' } };
+    expect(parseWith(ServerCapabilitiesSchema, wrong)).toEqual({
+      ok: false,
+      error: ['features.titles'],
+    });
   });
 
   it('accepts a body without app origins', () => {
@@ -462,5 +496,121 @@ describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
     const results = { scope: 'full', groups: { movie: [film, ...broken] } };
     const error = ['groups.movie.1.id', 'groups.movie.2.rank'];
     expect(parseWith(SearchResultsSchema, results)).toEqual({ ok: false, error });
+  });
+});
+
+describe('TitlesRequestSchema (US-64; ADR-0011 §2)', () => {
+  const request = {
+    kind: 'movie',
+    where: { ratingMin: 7, yearFrom: 2023, yearTo: 2026, languages: ['fr'], genres: ['comedy'] },
+    excludeCategoryIds: ['1', '2'],
+    includeAdultItems: false,
+    offset: 0,
+    limit: 100,
+  };
+  const errorOf = (given: unknown) => {
+    const result = parseWith(TitlesRequestSchema, given);
+    return result.ok ? [] : result.error;
+  };
+
+  it('takes a filter as an index is asked it, and one without a condition', () => {
+    for (const given of [
+      request,
+      { ...request, kind: 'series', where: {}, excludeCategoryIds: [], offset: 13_200, limit: 1 },
+    ]) {
+      expect(parseWith(TitlesRequestSchema, given)).toStrictEqual({ ok: true, value: given });
+    }
+  });
+
+  it('takes each preset', () => {
+    const presets = (['fr', 'ar', 'en'] as const).flatMap((language) =>
+      presetsFor({ audio: [language], shown: ['fr', 'ar', 'en'] }),
+    );
+    expect(new Set(presets.map(({ id }) => id)).size).toBe(7);
+    for (const { id, filter } of presets) {
+      const given = { ...request, kind: filter.kind, where: whereOf(filter, 2026) };
+      expect(errorOf(given), id).toEqual([]);
+    }
+  });
+
+  it('has no limit of its own for the number of categories', () => {
+    const excludeCategoryIds = Array.from({ length: 6_000 }, (_, at) => `${1_000_000 + at}`);
+    expect(errorOf({ ...request, excludeCategoryIds })).toEqual([]);
+  });
+
+  it('refuses a condition it doesn’t know: the answer would be another filter’s', () => {
+    expect(errorOf({ ...request, where: { ratingMin: 7, quality: '4k' } })).toEqual([
+      'where.quality',
+    ]);
+    expect(errorOf({ ...request, sort: 'rating' })).toEqual(['sort']);
+  });
+
+  it.each([
+    ['channels', { kind: 'live' }, 'kind'],
+    ['no filter', { where: undefined }, 'where'],
+    ['half a point', { where: { ratingMin: 7.5 } }, 'where.ratingMin'],
+    ['a rating that no title is believed to have', { where: { ratingMin: 10 } }, 'where.ratingMin'],
+    ['years that move', { where: { yearFrom: { last: 3 } } }, 'where.yearFrom'],
+    ['a year that no title has', { where: { yearTo: 20_260 } }, 'where.yearTo'],
+    ['an empty list', { where: { languages: [] } }, 'where.languages'],
+    ['a language that is none', { where: { languages: ['fr', 'other'] } }, 'where.languages'],
+    ['a genre that nobody knows', { where: { genres: ['talk'] } }, 'where.genres'],
+    ['a genre outside a list', { where: { genres: 'comedy' } }, 'where.genres'],
+    ['categories by kind', { excludeCategoryIds: { movie: ['1'] } }, 'excludeCategoryIds'],
+    [
+      'an ID longer than a source’s',
+      { excludeCategoryIds: ['x'.repeat(65)] },
+      'excludeCategoryIds',
+    ],
+    ['no word on adult items', { includeAdultItems: undefined }, 'includeAdultItems'],
+    ['a place before the first', { offset: -1 }, 'offset'],
+    ['half a title', { offset: 0.5 }, 'offset'],
+    ['a page of none', { limit: 0 }, 'limit'],
+    ['a page above 100', { limit: 101 }, 'limit'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    expect(errorOf({ ...request, ...wrong })).toEqual([field]);
+  });
+
+  it('names a list once, however many of its entries are wrong', () => {
+    const genres = Array.from({ length: 10_000 }, () => 'talk');
+    expect(errorOf({ ...request, where: { genres } })).toEqual(['where.genres']);
+  });
+});
+
+describe('TitlesPageSchema (US-64)', () => {
+  const film = {
+    kind: 'movie',
+    id: '7',
+    name: 'FR - Le Phare Gris (2024)',
+    title: 'Le Phare Gris',
+    year: 2024,
+    rating: 7.5,
+    addedAt: 1_798_000_000_000,
+    categoryIds: ['1', '12'],
+    langTags: ['fr'],
+  };
+  const page = { items: [film], total: 356, builtAt: 1_798_000_000_000 };
+
+  it('reads a page, and one that has nothing', () => {
+    for (const given of [page, { ...page, items: [], total: 0 }]) {
+      expect(parseWith(TitlesPageSchema, given)).toStrictEqual({ ok: true, value: given });
+    }
+  });
+
+  it('drops unknown keys and tags, and a genre: no device keeps one', () => {
+    const later = { ...film, langTags: ['xx', 'fr'], genre: 'Comedy', rank: 0 };
+    expect(parseWith(TitlesPageSchema, { ...page, items: [later], tookMs: 5 })).toStrictEqual({
+      ok: true,
+      value: page,
+    });
+  });
+
+  it.each([
+    ['a title without its ID', { items: [film, { ...film, id: undefined }] }, 'items.1.id'],
+    ['no total', { total: undefined }, 'total'],
+    ['no time of the build', { builtAt: undefined }, 'builtAt'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    const result = parseWith(TitlesPageSchema, { ...page, ...wrong });
+    expect(result).toEqual({ ok: false, error: [field] });
   });
 });

@@ -17,7 +17,5 @@ export {
   type SmartLanguage,
   type SmartWhere,
   type SmartYears,
-  type TitlesPage,
-  type TitlesRequest,
 } from './types.ts';
 export { whereOf } from './where.ts';

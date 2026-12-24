@@ -25,6 +25,8 @@ export {
   SearchResultsSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
+  TitlesPageSchema,
+  TitlesRequestSchema,
 } from './companion.ts';
 export { parseWith } from './parse.ts';
 export { SMART_LIMITS, SmartCategoriesSchema, SmartFilterSchema } from './smart.ts';

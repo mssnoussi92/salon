@@ -35,7 +35,7 @@ The rule 5 of AGENTS.md is the shape of it: the catalogue stays on the server, a
 - **A small versioned value.** `v: 1` goes up when an old condition changes its meaning. A new condition doesn't raise it: the schema is strict, so an older Salon refuses the whole filter instead of showing "7 and more" for "7 and more, in 4K".
 
 ## 3. What the index lacks
-Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its JSON line, inside compressed blocks of 500: to filter on them, all 172 blocks would have to be opened and 86,000 lines parsed, 0.14 to 0.2 s of the companion's one thread for each page (measured), where the pass below takes less than 1 ms. The language tags of a title are worked out for each hit, and nowhere kept. The genre is in no row, and not in `ItemSummary` either: the source reads it only with a title's details.
+Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its JSON line, inside compressed blocks of 500: to filter on them, all 172 blocks would have to be opened and 86,000 lines parsed, 0.14 to 0.2 s of the companion's one thread for each page (measured), where the pass below takes less than 1 ms. The language tags of a title are worked out for each hit, and nowhere kept. The genre is in no row: the source reads it only with a title's details.
 
 **Four lists of numbers beside the matcher's rows** (`facts.ts`), in the same order:
 
@@ -169,9 +169,9 @@ Words for `UI-14` and `UI-15`; no drawing. They leave the place, PR 5 and PR 6 f
 It asks another question: not when the provider says it added a title, but what the last builds didn't have before. Only its place is kept: a list more beside the rows, `firstSeen`, two bytes a title (a day), which a build would fill from the file before it. It needs no format 3 (§3), one more condition in `SmartWhere`, and an answer for the first build of an account, where everything is new. Nothing of it is designed here. "Recently added" by the provider's date is what the order of every smart category gives already.
 
 ## 11. What has to change in the contracts
-For one contract pull request (`feat(core)`, TL; PR 0). Until then `TitlesRequest` and `TitlesPage` stand in `core/domain/smart/types.ts`.
+Done by PR 0, in these four points.
 
-1. **`core/ports/companion.ts`:** `TitlesRequest` and `TitlesPage` as they are here, and
+1. **`core/ports/companion.ts`:** `TitlesRequest` and `TitlesPage`, which stood in `core/domain/smart` until then, and
    ```ts
    index: {
      /** `POST /api/v1/index/<indexId>/titles` (US-64): the titles that meet a filter, newest first. */
@@ -180,16 +180,16 @@ For one contract pull request (`feat(core)`, TL; PR 0). Until then `TitlesReques
    ```
 2. **`ServerCapabilities.features.titles: boolean`.** Without it a newer app on an older companion would read the missing route's 404 as "no index", forget the index and ask for a build, each time. The schema reads an absent one as false: an app and its companion aren't always of one build (a tab left open, a rollback).
 3. **`ItemSummary.genre?: string`** (`core/domain/catalogue.ts`): the list's own text. The Xtream source gives it only with `role: 'server'`: a device never keeps it, so its lists and caches don't grow. OD-09 item 6 asks to keep such facts where the contracts allow it.
-4. **The schemas** (`core/schemas/companion.ts`): `TitlesRequestSchema`, strict like the filter, and `TitlesPageSchema`.
+4. **The schemas** (`core/schemas/companion.ts`): `TitlesRequestSchema`, strict like the filter, and `TitlesPageSchema`. The answers' schemas, the search's too, don't name the genre: if a companion sent one, the device would drop it.
 
-**ADR-0011** gets an amendment with PR 1 (the lists, the format) and one with PR 2 (the route: decision 2's sibling). **03** §4.4 and §5.4 (the file) with the same.
+**ADR-0011** has an amendment for the contract (AM-41), and gets one with PR 1 (the lists, the format) and one with PR 2 (the route: decision 2's sibling). **03** §4.4 and §5.4 (the file) with the same.
 
 ## 12. The pull requests
 Each ends green and changes nothing that shows until PR 5.
 
 | PR | What | Lane | Size | After |
 |---|---|---|---|---|
-| 0 | The contract of §11, its schemas, stubs | TL | S | this one |
+| 0 | The contract of §11, its schemas, stubs. **In review** (PR #132) | TL | S | this one |
 | 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
 | 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |

@@ -1922,6 +1922,7 @@ describe('the CompanionClient (CORE-12)', () => {
     features: {
       handoff: true,
       searchIndex: false,
+      titles: false,
       relay: false,
       sync: false,
       catalogueCache: false,
@@ -2167,6 +2168,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
     features: {
       handoff: true,
       searchIndex: false,
+      titles: false,
       relay: false,
       sync: false,
       catalogueCache: false,

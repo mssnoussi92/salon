@@ -2,45 +2,25 @@
 // DESIGN.md). What the types promise is checked now; each `it.todo` becomes a test of the same name,
 // beside its code, in the pull request its section names (DESIGN.md §12). The rules have theirs:
 // core/domain/smart, core/schemas/smart.test.ts, merge.test.ts here, and the server's
-// smart-titles.test.ts.
+// smart-titles.test.ts; the contract has its own in core/ports and core/schemas/companion.test.ts.
 import { describe, expectTypeOf, it } from 'vitest';
-import type {
-  GenreId,
-  ItemSummary,
-  SmartCategories,
-  SmartKind,
-  SmartWhere,
-  TitlesPage,
-  TitlesRequest,
-} from '../../domain/index.ts';
-import type { CategoryItemsPage, SearchHit, SearchRequest } from '../../ports/index.ts';
+import type { SmartCategories, SmartKind, SmartWhere } from '../../domain/index.ts';
+import type { CompanionClient, TitlesRequest } from '../../ports/index.ts';
 import type { PortableSetting } from '../library/index.ts';
 import type { TitleCardsVisit } from '../sources/cards/types.ts';
 import type { TitleKind } from '../sources/types.ts';
 import type { SmartCards, SmartEntry, SmartTitles, SmartTitlesDeps, SmartVisit } from './types.ts';
 
 describe('the types', () => {
-  it('ask one index, and give it no place for an account or a second one', () => {
-    expectTypeOf<keyof TitlesRequest>().toEqualTypeOf<
-      'kind' | 'where' | 'excludeCategoryIds' | 'includeAdultItems' | 'offset' | 'limit'
-    >();
-    expectTypeOf<SearchRequest['includeAdultItems']>().toEqualTypeOf<
-      TitlesRequest['includeAdultItems']
-    >();
+  it('ask an index through the companion’s client: one at a time, as the contract says', () => {
+    expectTypeOf<SmartTitlesDeps['titles']>().toEqualTypeOf<CompanionClient['index']['titles']>();
   });
 
   it('send no name of a category, and no year that moves', () => {
+    expectTypeOf<TitlesRequest['where']>().toEqualTypeOf<SmartWhere>();
     expectTypeOf<keyof SmartWhere>().toEqualTypeOf<
       'ratingMin' | 'yearFrom' | 'yearTo' | 'languages' | 'genres'
     >();
-  });
-
-  it('answer with titles as a hit of the search is, without its rank', () => {
-    expectTypeOf<Omit<SearchHit, 'rank'>>().toExtend<TitlesPage['items'][number]>();
-    expectTypeOf<TitlesPage>().toExtend<CategoryItemsPage>();
-    // Until the contract has it, the genre is the server's alone (DESIGN.md §11).
-    expectTypeOf<ItemSummary>().not.toHaveProperty('genre');
-    expectTypeOf<GenreId>().toExtend<string>();
   });
 
   it('are of films or of series, as the cards are', () => {

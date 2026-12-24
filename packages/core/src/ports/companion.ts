@@ -9,6 +9,8 @@ import type {
   IndexId,
   ItemSummary,
   LangTag,
+  SmartKind,
+  SmartWhere,
   SourceSecrets,
   SourceType,
 } from '../domain/index.ts';
@@ -23,6 +25,11 @@ export interface ServerCapabilities {
   readonly features: {
     readonly handoff: boolean;
     readonly searchIndex: boolean;
+    /**
+     * `index.titles` (US-64). An older companion doesn't say it, and its 404 for the route would read
+     * as "no index": the schema makes an absent one false, and then nothing is asked.
+     */
+    readonly titles: boolean;
     readonly relay: boolean;
     readonly sync: boolean;
     readonly catalogueCache: boolean;
@@ -116,6 +123,35 @@ export interface SearchResults {
   readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
 }
 
+/**
+ * `POST /api/v1/index/<indexId>/titles` (US-64): a smart category's filter, asked of one index. One
+ * index a request, as a search: the companion never learns which accounts belong together.
+ */
+export interface TitlesRequest {
+  readonly kind: SmartKind;
+  readonly where: SmartWhere;
+  /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
+  readonly excludeCategoryIds: readonly string[];
+  readonly includeAdultItems: boolean;
+  readonly offset: number;
+  /** At most 100. */
+  readonly limit: number;
+}
+
+/**
+ * The answer, the newest added first, under 50 KB: a page may hold fewer titles than its `limit`,
+ * and the next one starts after those it got. `source.invalid` stands for the account's own host, as
+ * in a {@link SearchHit}.
+ */
+export interface TitlesPage {
+  /** The language tags as a hit of the search has them: the categories' and the name's own. */
+  readonly items: readonly (ItemSummary & { readonly langTags: readonly LangTag[] })[];
+  /** All that this index has for the request, whatever the page. */
+  readonly total: number;
+  /** Epoch ms. Another one than the page before had: the index was built again in between. */
+  readonly builtAt: number;
+}
+
 /** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
 export interface CategoryItemsPage {
   readonly items: readonly ItemSummary[];
@@ -145,6 +181,8 @@ export interface CompanionClient {
      */
     cancel(indexId: IndexId): Promise<void>;
     search(indexId: IndexId, request: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
+    /** The titles that meet a filter, newest first (US-64). Only while `features.titles` is true. */
+    titles(indexId: IndexId, request: TitlesRequest, signal?: AbortSignal): Promise<TitlesPage>;
     /** Huge categories (ADR-0011 §7): offset and limit ≤ 500. */
     items(
       indexId: IndexId,

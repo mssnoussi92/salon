@@ -48,6 +48,7 @@ const capabilitiesWith = (searchIndex: boolean): ServerCapabilities => ({
   features: {
     handoff: true,
     searchIndex,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,

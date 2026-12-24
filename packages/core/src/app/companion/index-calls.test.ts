@@ -77,8 +77,8 @@ const guards = {
 };
 const json = { 'Content-Type': 'application/json' };
 
-it('are the port’s, but the one that no route answers yet', () => {
-  expectTypeOf<IndexCalls>().toEqualTypeOf<Omit<CompanionClient['index'], 'items'>>();
+it('are the port’s, but `items`, the data worker’s, and `titles`, which no route answers yet', () => {
+  expectTypeOf<IndexCalls>().toEqualTypeOf<Omit<CompanionClient['index'], 'items' | 'titles'>>();
 });
 
 describe('what is sent, once', () => {

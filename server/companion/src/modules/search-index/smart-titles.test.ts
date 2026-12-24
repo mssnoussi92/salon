@@ -8,16 +8,17 @@ import {
   itemTitleOf,
   LANG_TAGS,
   type CatalogueKind,
+  type ItemSummary,
   type LangTag,
   type SmartWhere,
 } from '@salon/core/domain';
 import { packRows, searchRowOf } from '@salon/core/search';
 import { describe, expect, it } from 'vitest';
-import { bitsOf, factOf, packFacts, yearByte, type ListedTitle } from './facts.ts';
+import { bitsOf, factOf, packFacts, yearByte } from './facts.ts';
 import { pickTitles } from './pick-titles.ts';
 
 let lastId = 0;
-type Listed = ListedTitle & { readonly kind: CatalogueKind };
+type Listed = ItemSummary & { readonly kind: CatalogueKind };
 /** A title of a list, with its clean title, as the source gives it. */
 function title(name: string, o: Partial<Listed> = {}): Listed {
   const { kind = 'movie', year, categoryIds = ['1'], ...rest } = o;

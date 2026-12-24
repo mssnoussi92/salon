@@ -1,7 +1,8 @@
 // The titles of one index that meet a filter (US-64's DESIGN pull request; core/app/smart/DESIGN.md
 // §5), pure: one pass over a kind's rows, numbers only. Nothing is sorted: the matcher's rows stand
 // newest first already, and that is the one order a smart category has.
-import { GENRE_IDS, LANG_TAGS, type SmartWhere, type TitlesRequest } from '@salon/core/domain';
+import { GENRE_IDS, LANG_TAGS, type SmartWhere } from '@salon/core/domain';
+import type { TitlesRequest } from '@salon/core/ports';
 import type { PackedRows } from '@salon/core/search';
 import { bitsOf, yearByte, type TitleFacts } from './facts.ts';
 
