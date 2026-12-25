@@ -30,9 +30,9 @@ const NAMES = [
   category('live', '3', 'EXAMPLE+', 2),
 ];
 const SAID = [
-  { groups: ['fr'], themes: ['sport'], years: [], countries: [] },
-  { groups: ['ar'], themes: ['general'], years: [], countries: ['tn'] },
-  { groups: ['unsaid'], themes: ['other'], years: [], countries: [] },
+  { groups: ['fr'], themes: ['sport'], years: [], countries: [], platforms: [] },
+  { groups: ['ar'], themes: ['general'], years: [], countries: ['tn'], platforms: [] },
+  { groups: ['unsaid'], themes: ['other'], years: [], countries: [], platforms: [] },
 ];
 
 /** The app as one release starts it, over what is stored. */
@@ -56,6 +56,17 @@ async function start(storage: MemoryStorage, tagger: CategoryTagger = READER) {
 
 /** The reader, as another version of the rules: it reads the same here. */
 const version = (number: number): CategoryTagger => ({ ...READER, version: number });
+/** As #166 read them, before the platforms (AM-53): without that row, and with fewer words known. */
+const BEFORE_PLATFORMS: CategoryTagger = {
+  version: 2001,
+  load: () =>
+    Promise.resolve((list) =>
+      list.map((one) => ({
+        ...one,
+        about: { groups: ['unsaid'], themes: ['other'], years: [], countries: [] },
+      })),
+    ),
+};
 /** Rules that never answer. */
 const NEVER: CategoryTagger = { version: READER.version, load: () => new Promise(() => undefined) };
 
@@ -77,6 +88,7 @@ describe('what a category’s name says', () => {
 
   it.each([
     ['stored before it was read at all', createCategoryTagger()],
+    ['stored before the platforms', BEFORE_PLATFORMS],
     ['stored by other themes', version(READER.version + 1)],
     ['stored by other languages', version(READER.version - 1000)],
   ])('of a list %s, is read again without the provider', async (_, before) => {

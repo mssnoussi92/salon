@@ -1,6 +1,7 @@
 // Salon's categories in the domain (US-72; ADR-0024 §2 to §4, §8; PRD US-72 AC4, AC13): what the data
-// must keep, the reader over names.test-support.ts (N), and the count (M). Every name is invented. What
-// the tool prints and writes, M2 with it, is in tools/measure-categories.test.ts.
+// must keep, the reader over names.test-support.ts (N) and what version 2 of its words adds (W; AM-53),
+// and the count (M). Every name is invented. What the tool prints and writes, M2 with it, is in
+// tools/measure-categories.test.ts.
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_KINDS, type CatalogueKind } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
@@ -14,6 +15,7 @@ import {
   FOLDS_FIRST,
   MAX_ENTRIES_PER_LANGUAGE,
   measureReading,
+  PLATFORM_IDS,
   PRESETS_NOW,
   readCategory,
   SALON_GROUPS,
@@ -24,6 +26,7 @@ import {
   type MeasuredList,
   type ThemeId,
   type ThemeRule,
+  type ThemeRules,
 } from './index.ts';
 import { NAMES, NAMES_AFTER_CORE_18C, type NameCase } from './names.test-support.ts';
 
@@ -59,7 +62,9 @@ describe.each(CATALOGUE_KINDS)('the themes of %s', (kind) => {
     const said = [
       // Two forms of a genre may fold into one word: once a genre is enough.
       ...rulesOf(kind).flatMap(([, rule]) => [...ownWords(rule), ...new Set(genreWords(rule))]),
-      ...THEME_RULES.neutral[kind].map(folded),
+      ...(kind === 'live' ? [] : Object.values(THEME_RULES.platforms).flat().map(folded)),
+      ...[...THEME_RULES.neutral[kind], ...THEME_RULES.links].map(folded),
+      ...[...THEME_RULES.neutralBeside, ...THEME_RULES.not].map(folded),
     ];
     expect(said.filter((word, at) => said.indexOf(word) !== at)).toEqual([]);
     expect(said).not.toContain('');
@@ -81,7 +86,19 @@ describe('the words', () => {
           .map((language) => `${kind}/${id}/${language}`),
       ),
     );
-    expect(missing).toEqual(['movie/uhd/fr', 'movie/uhd/ar']);
+    expect(missing).toEqual(['movie/uhd/fr']);
+  });
+
+  it('that count with a condition are words of a theme: a typing error would do nothing', () => {
+    const { ordinary, yielding, platforms, themes } = THEME_RULES;
+    const { platform } = themes.movie;
+    const own = platform === undefined ? [] : [...platform.en, ...platform.fr, ...platform.ar];
+    const services = [...own, ...Object.values(platforms).flat()];
+    expect(ordinary.filter((word) => !services.includes(word))).toEqual([]);
+    const { sport } = themes.live;
+    const sports = sport === undefined ? [] : [...sport.en, ...sport.ar];
+    expect(yielding.words.filter((word) => !sports.includes(word))).toEqual([]);
+    expect(Object.keys(platforms).sort()).toEqual([...PLATFORM_IDS].sort());
   });
 
   it('know every Arab country that the language rules know', () => {
@@ -120,7 +137,9 @@ describe('the order', () => {
       expect(folds.length).toBe(Math.max(0, THEMES_OF[kind].length - MAX_ENTRIES_PER_LANGUAGE));
       const kept = THEMES_OF[kind].filter((id) => !folds.includes(id));
       expect(kept).toHaveLength(THEMES_OF[kind].length - folds.length);
-      for (const never of ['new', 'general', 'dubbed', 'other']) expect(folds).not.toContain(never);
+      for (const never of ['new', 'general', 'platform', 'dubbed', 'other']) {
+        expect(folds).not.toContain(never);
+      }
     },
   );
 
@@ -152,11 +171,12 @@ describe('the invented names', () => {
 });
 
 /** What the table says of a name, and what the reader does. */
-const expected = ({ groups, themes, years = [], countries = [] }: NameCase) => ({
+const expected = ({ groups, themes, years = [], countries = [], platforms = [] }: NameCase) => ({
   groups,
   themes,
   years,
   countries,
+  platforms,
 });
 const readAs = ({ name, kind }: NameCase) => expected({ name, kind, ...readCategory(name, kind) });
 
@@ -219,6 +239,7 @@ describe('the reader (ADR-0024 §3)', () => {
   });
 
   it('N4 it says the languages by the category’s own tags, never by another rule of its own', () => {
+    // But for one word, `غير` before the marker of subtitles (W7).
     for (const { name, kind } of NAMES) {
       const { tags } = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
       const { groups } = readCategory(name, kind);
@@ -244,6 +265,7 @@ describe('the reader (ADR-0024 §3)', () => {
       themes: ['adult'],
       years: [],
       countries: [],
+      platforms: [],
       matched: [],
       unread: [],
     });
@@ -266,6 +288,254 @@ describe('the reader (ADR-0024 §3)', () => {
       countries: [],
       unread: [],
     });
+  });
+});
+
+describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () => {
+  const themes = (name: string, kind: CatalogueKind, rules?: ThemeRules) =>
+    readCategory(name, kind, rules).themes;
+
+  it('W1 a language with nothing but packaging is `general`', () => {
+    for (const kind of CATALOGUE_KINDS) {
+      for (const words of [
+        ...['VIP', 'RAW', 'LQ', 'FPS', '60 FPS', '⁶⁰ᶠᵖˢ', 'HEVC', 'Network', 'Package', 'Sat'],
+        ...['Cable', 'Delay', 'SRS', 'Web', 'Multi', 'Multilanguage', 'Audio', 'باقة'],
+        ...['Dolby Vision', 'ᴰᵒˡᵇʸ ⱽᶦˢᶦᵒⁿ', 'Dolby vɪsɪon', 'VIP ᴿᴬᵂ', 'BOX OFFICE', 'Play HD'],
+      ]) {
+        const { themes: said, unread } = readCategory(`FR | ${words}`, kind);
+        expect({ said, unread }, `${kind} ${words}`).toEqual({ said: ['general'], unread: [] });
+      }
+      // Alone, beside an unknown word or beside "the", they are somebody's name.
+      for (const words of ['PLAY', 'EXAMPLE PLUS', 'EXAMPLE BOX HD', 'The Office', 'EXAMPLE VIP']) {
+        expect(themes(`FR | ${words}`, kind), `${kind} ${words}`).toEqual(['other']);
+      }
+    }
+    expect(themes('FR | Serie HD', 'movie')).toEqual(['general']);
+    expect(themes('FR | Serie HD', 'series')).toEqual(['general']);
+  });
+
+  it('W2 leagues and sports broadcasters are sport; a film may be called after a league', () => {
+    const both = [
+      ...['UEFA', 'NBA', 'WNBA', 'NFL', 'NHL', 'MLB', 'MLS', 'NCAA', 'UFC', 'WWE', 'سبورت'],
+      ...['Champions League', 'LaLiga', 'La Liga', 'Bundesliga', 'Ligue 1', 'Formula 1'],
+      ...['Basket', 'Basketball', 'Tennis', 'Boxing', 'Boxe', 'ESPN', 'DAZN', 'Eurosport'],
+    ];
+    const liveOnly = [
+      ...['League', 'Ligue', 'Liga', 'Champions', 'Formula', 'Fight', 'Fights', 'Serie A'],
+      ...['beIN', 'بي ان', 'SSC', 'Al Kass', 'AL-KASS', 'الكأس', 'Viaplay'],
+    ];
+    for (const word of [...both, ...liveOnly, 'Arts martiaux']) {
+      expect(themes(word, 'live'), word).toEqual(['sport']);
+    }
+    for (const word of both) expect(themes(word, 'movie'), word).toEqual(['sport']);
+    expect(themes('Arts martiaux', 'movie')).toEqual(['action']);
+    // Series have no sport.
+    for (const kind of ['movie', 'series'] as const) {
+      for (const name of ['League of gentle people', 'The last fight', 'beIN']) {
+        expect(themes(name, kind), `${kind} ${name}`).toEqual(['other']);
+      }
+    }
+    expect(themes('NBA', 'series')).toEqual(['other']);
+  });
+
+  it('W2 a broadcaster of more than sport gives way to the word beside it', () => {
+    for (const [name, said] of [
+      ['beIN Movies', ['cinema']],
+      ['beIN | أفلام', ['cinema']],
+      ['beIN Entertainment', ['general']],
+      ['beIN Kids', ['kids']],
+      ['Viaplay Series', ['cinema']],
+      ['beIN Sports', ['sport']],
+      ['beIN Sports & Movies', ['sport', 'cinema']],
+      ['beIN News', ['news', 'sport']],
+      ['beIN 4K', ['sport']],
+      ['beIN Example', ['sport']],
+      // Its very name says sport.
+      ['Eurosport News', ['news', 'sport']],
+    ] as const) {
+      expect(themes(name, 'live'), name).toEqual(said);
+    }
+  });
+
+  it.each(['movie', 'series'] as const)('W3 a platform is a theme of a %s list', (kind) => {
+    for (const platform of PLATFORM_IDS) {
+      for (const word of THEME_RULES.platforms[platform]) {
+        const read = readCategory(`FR | ${word}+ HD`, kind);
+        expect(read, word).toMatchObject({ themes: ['platform'], platforms: [platform] });
+      }
+    }
+    // Of a platform that the name doesn't say; of two.
+    expect(readCategory('FR | Originals', kind)).toMatchObject({
+      themes: ['platform'],
+      platforms: [],
+    });
+    expect(readCategory('Hulu | Netflix', kind).platforms).toEqual(['netflix', 'hulu']);
+    // One phrase, not a service and a word that no rule knows.
+    expect(readCategory('FR | Amazon Prime Video', kind).unread).toEqual([]);
+    // Surely one, whatever stands beside it.
+    expect(themes('Netflix Example', kind)).toEqual(['platform']);
+  });
+
+  it('W3 a genre goes before the platform; a year, 4K and what is new stand beside it', () => {
+    for (const [name, said] of [
+      ['FR | Netflix Action', ['action']],
+      ['FR | Netflix | Comédies', ['comedy']],
+      ['FR | Disney+ Kids', ['kids']],
+      ['FR | Prime Video Documentaires', ['documentary']],
+      ['FR | Netflix 4K', ['platform', 'uhd']],
+      ['FR | Netflix Nouveautés', ['new', 'platform']],
+      ['FR | Disney Classics', ['platform', 'saga']],
+      ['Netflix [مدبلج]', ['platform', 'dubbed']],
+    ] as const) {
+      expect(themes(name, 'movie'), name).toEqual(said);
+    }
+    expect(readCategory('FR | Netflix Action', 'movie')).toMatchObject({
+      platforms: [],
+      unread: [],
+    });
+    expect(readCategory('FR | Netflix 2026', 'movie')).toMatchObject({
+      themes: ['platform'],
+      years: [2026],
+      platforms: ['netflix'],
+    });
+    expect(themes('AR | Shahid Ramadan', 'series')).toEqual(['ramadan']);
+    // "Shows" may only mean its series.
+    expect(themes('EN | Netflix Shows', 'series')).toEqual(['platform', 'shows']);
+    expect(themes('EN | Netflix TV Shows', 'series')).toEqual(['platform']);
+  });
+
+  it('W3 a name that only looks like a platform is none', () => {
+    for (const name of [
+      ...['Maxim', 'Mad Max', 'Prime Minister', 'Peacocks of the hill', 'Peacock of the hill'],
+      ...['Apple Pie', 'Discovery of Example', 'The Original Example', 'Version originale'],
+      ...['Shahid Example', 'شاهد مثال', 'Showtimes'],
+    ]) {
+      const { themes: said, platforms } = readCategory(name, 'movie');
+      expect({ said, platforms }, name).toEqual({ said: ['other'], platforms: [] });
+    }
+    expect(readCategory('Prime Minister', 'movie').unread).toEqual(['minister', 'prime']);
+    // Each part of a name on its own, as everywhere.
+    expect(themes('Prime | Example', 'movie')).toEqual(['platform']);
+  });
+
+  it('W3 in Live TV a platform says nothing', () => {
+    for (const word of [...Object.values(THEME_RULES.platforms).flat(), 'Originals', 'Streaming']) {
+      expect(readCategory(`FR | ${word}`, 'live'), word).toMatchObject({
+        themes: ['general'],
+        platforms: [],
+        unread: [],
+      });
+    }
+    expect(themes('AR | OSN Movies', 'live')).toEqual(['cinema']);
+  });
+
+  it('W3 one value takes the theme away, and its lists go where they were', () => {
+    const without: ThemeRules = { ...THEME_RULES, readsPlatforms: false };
+    for (const { name, kind } of NAMES) {
+      const { groups, themes: said } = readCategory(name, kind);
+      const now = readCategory(name, kind, without);
+      const rest = said.filter((theme) => theme !== 'platform');
+      expect({ groups: now.groups, themes: now.themes, platforms: now.platforms }, name).toEqual({
+        groups,
+        themes: rest.length > 0 ? rest : ['other'],
+        platforms: [],
+      });
+    }
+    expect(readCategory('FR | Netflix', 'movie', without).unread).toEqual(['netflix']);
+  });
+
+  it('W4 new arrivals, also with what Arabic joins to the word', () => {
+    for (const name of [
+      ...['يعرض الآن', 'اضيف', 'أضيف حديثا', 'وأضيف', 'المضافة', 'Now showing', 'Recently added'],
+      ...['Latest', 'Dernières sorties', 'Nouveautés'],
+    ]) {
+      expect(themes(name, 'movie'), name).toEqual(['new']);
+      expect(themes(name, 'series'), name).toEqual(['new']);
+    }
+  });
+
+  it('W5 collections, of films alone', () => {
+    for (const name of [
+      ...['Christmas', 'Noël', 'Classic', 'Classics', 'Classique', 'Classiques', 'كلاسيك'],
+      ...['قديم', 'الأفلام القديمة', 'Marvel', 'DC', 'James Bond'],
+    ]) {
+      expect(themes(name, 'movie'), name).toEqual(['saga']);
+      expect(themes(name, 'series'), name).toEqual(['other']);
+    }
+    expect(themes('Classic Comedy', 'movie')).toEqual(['comedy', 'saga']);
+    expect(themes('Musique classique', 'movie')).toEqual(['music']);
+  });
+
+  it('W6 4K in Arabic and in raised signs: a theme of films, and nothing elsewhere', () => {
+    for (const name of ['أفلام فائقة الوضوح', 'فائق الوضوح', 'Films ³⁸⁴⁰ᴾ', 'Films⁴ᴷ', '3840p']) {
+      expect(themes(`FR | ${name}`, 'movie'), name).toEqual(['uhd']);
+    }
+    for (const name of ['فائقة الوضوح', '³⁸⁴⁰ᴾ', '⁴ᴷ', 'Ultra HD']) {
+      expect(themes(`FR | ${name}`, 'series'), name).toEqual(['general']);
+      expect(themes(`FR | ${name}`, 'live'), name).toEqual(['general']);
+    }
+    expect(readCategory('FR | Films ²⁰²⁶', 'movie').years).toEqual([2026]);
+  });
+
+  it('W7 `غير مترجم` says that a list isn’t subtitled', () => {
+    const groups = (name: string) => readCategory(name, 'movie').groups;
+    expect(groups('أفلام أجنبية مترجمة')).toEqual(['sub']);
+    for (const name of [
+      ...['أفلام أجنبية غير مترجمة', 'أفلام أجنبية [غير مترجم]', 'الأفلام الغير مترجمة'],
+    ]) {
+      const { themes: said, unread, groups: whose } = readCategory(name, 'movie');
+      expect({ whose, said, unread }, name).toEqual({
+        whose: ['unsaid'],
+        said: ['general'],
+        unread: [],
+      });
+    }
+    expect(groups('FR | غير مترجم')).toEqual(['fr']);
+    // Both kinds in one list, and a word that isn't about subtitles.
+    expect(groups('أفلام أجنبية مترجمة وغير مترجمة')).toEqual(['sub']);
+    expect(readCategory('FR | غير مثال', 'movie').unread).toEqual(['مثال']);
+  });
+
+  it('W7 only that word does: a marker in styled letters says subtitled, as its tag does', () => {
+    for (const name of [
+      ...['Films ᵛᵒˢᵗ', 'Films ˢᵘᵇ', 'Films ᴠᴏꜱᴛ', 'Films ＶＯＳＴ', 'Films 🅂🅄🄱', 'Films 𝐕𝐎𝐒𝐓𝐅𝐑'],
+      ...['Films Multi-Sub', 'Films [مترجم]'],
+    ]) {
+      expect(classifyCategory(name, 'movie', CONTENT_LANGUAGE_RULES).tags, name).toEqual(['sub']);
+      expect(readCategory(name, 'movie'), name).toMatchObject({
+        groups: ['sub'],
+        themes: ['general'],
+        unread: [],
+      });
+    }
+    expect(readCategory('EN | ˢᵘᵇ', 'movie').groups).toEqual(['en', 'sub']);
+    // Of a marker of several words, the word before the first one counts.
+    expect(readCategory('Films غير English Sub', 'movie').groups).toEqual(['unsaid']);
+  });
+
+  it('reads a theme, a country and a year in styled letters, in their own part of the name', () => {
+    expect(readCategory('AR | ᴀᴄᴛɪᴏɴ | ᴛᴜɴɪꜱɪᴀ ２０２６', 'movie')).toMatchObject({
+      groups: ['ar'],
+      themes: ['action'],
+      years: [2026],
+      countries: ['tn'],
+      unread: [],
+    });
+    // `Prime` counts alone in its part, whatever the other one says (W3).
+    expect(readCategory('ᴘʀɪᴍᴇ | Example', 'movie').platforms).toEqual(['prime']);
+  });
+
+  it('W8 an actor’s films and a broadcaster’s channels stay in `other`, by their own names', () => {
+    for (const [name, kind] of [
+      ['AR | أفلام زوربلاكس', 'movie'],
+      ['AR | Zorblax Quexill Collection HD', 'series'],
+      ['AR | قنوات زوربلاكس', 'live'],
+      ['AR | مجموعة مرنو', 'live'],
+    ] as const) {
+      const read = readCategory(name, kind);
+      expect(read, name).toMatchObject({ groups: ['ar'], themes: ['other'] });
+      expect(read.unread.length, name).toBeGreaterThan(0);
+    }
   });
 });
 
