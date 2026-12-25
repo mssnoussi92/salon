@@ -1,5 +1,6 @@
 // Salon's own categories in the domain (US-72; ADR-0024): the shapes, the themes with their words as
-// data, and their order. The reader of a name and the count are US-72's first pull request.
+// data, their order, the reader of a name, and the count over real names.
+export { measureReading, unreadIn } from './measure.ts';
 export {
   DEFAULT_SALON_CHOICES,
   FILM_YEARS,
@@ -8,6 +9,7 @@ export {
   PRESETS_NOW,
   THEMES_OF,
 } from './order.ts';
+export { readCategory } from './read.ts';
 export { THEME_RULES } from './themes.ts';
 export {
   COUNTRY_IDS,
@@ -17,13 +19,17 @@ export {
   type CategoryReading,
   type CountryId,
   type FilmYear,
+  type KindCount,
   type LanguageSignal,
+  type MeasuredList,
   type ReadingReport,
   type SalonCategory,
   type SalonCategoryId,
   type SalonChoices,
   type SalonGroup,
+  type SignalCount,
   type ThemeId,
   type ThemeRule,
   type ThemeRules,
+  type UnreadLists,
 } from './types.ts';
