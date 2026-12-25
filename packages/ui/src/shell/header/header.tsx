@@ -35,11 +35,10 @@ const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_C
 const { truncate, tabularNums, visuallyHidden } = UTILITY_CLASSES;
 
 /** Each layout's class on the header (05 §3.1): its lines. */
-const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
+const LAYOUT_CLASS: Readonly<Partial<Record<HeaderLayout, string | undefined>>> = {
   tv: undefined,
   desktop: styles.oneLine,
   narrow: styles.twoLines,
-  stage: undefined,
 };
 
 /** The clock, hours and minutes in the interface language's form ("21:40", 05 §7.6). */

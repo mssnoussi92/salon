@@ -79,11 +79,10 @@ const NO_BANNER: ReadableStore<null> = { get: () => null, subscribe: () => () =>
 const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
 
 /** The room a header's layout takes when it isn't its mode's own (UI-06a). */
-const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
+const LAYOUT_CLASS: Readonly<Partial<Record<HeaderLayout, string | undefined>>> = {
   tv: undefined,
   desktop: undefined,
   narrow: styles.narrow,
-  stage: undefined,
 };
 
 /** Nothing of touch in the other modes. */

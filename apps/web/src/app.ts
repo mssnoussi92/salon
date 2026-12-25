@@ -274,8 +274,8 @@ function asksForPseudoLocale(search: string): boolean {
  * as they were, and none of its code is loaded. Goes when the household's TV has decided.
  */
 function asksForTvStage(search: string, family: DeviceInfo['family']): boolean {
-  const stage = new URLSearchParams(search).get('stage');
-  return stage === 'on' || (stage !== 'off' && family === 'android-launcher');
+  const asked = new URLSearchParams(search).get('stage');
+  return asked === null ? family === 'android-launcher' : asked === 'on';
 }
 
 /**
