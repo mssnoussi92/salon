@@ -6,12 +6,26 @@ export { engineFocusKeeper } from './focus-keeper.ts';
 export { useHeaderSlide } from './header/header.tsx';
 export { browserAddressBar, buildPath } from './router.ts';
 export { defineScreen } from './screen.ts';
-export type { CategoryChoices, NoticeLine, SlotKey, TableSlot, TitleLine } from './stage/types.ts';
+export type {
+  CategoryChoices,
+  ChoiceRow,
+  NoticeLine,
+  SlotKey,
+  StageLamp,
+  StageLight,
+  StageSpec,
+  TableSlot,
+  TitleLine,
+  WallSays,
+  WindowPicture,
+} from './stage/types.ts';
 export {
   useCategoryChoices,
   useNoticeLine,
+  useStage,
   useTableSlot,
   useTitleLine,
+  useWall,
 } from './stage/use-stage.ts';
 export { Window, type WindowProps } from './touch/window.tsx';
 export type {

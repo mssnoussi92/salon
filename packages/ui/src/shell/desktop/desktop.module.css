@@ -1,0 +1,408 @@
+/* The laptop's frame (UI-13b; 05 §2.12 to §2.14, §3.1, §3.2, §3.6): the wall's block with its lamp, its
+   line and its window, then the table, which is the screen itself. Loaded on the laptop only, before the
+   first screen shows. Logical longhands only, no flexbox gap, no inset-* (04 §1.6); what depends on a
+   side has a [dir='rtl'] rule beside it. */
+
+/* A focus moved by the keys never stops under the line. */
+:root[data-ui='desktop'] {
+  scroll-padding-block-start: 6rem;
+}
+
+/* Where the table's edge stands under the top line, when nothing says otherwise: the plain stage. */
+.wall,
+.wall ~ main {
+  --table-top: 5rem;
+}
+
+/* ---- The table (05 §2.13): the screen itself, `<main>`. Its two round corners and its lit edge; its
+   matter as high as the window, then its lowest colour, so that a long page doesn't stretch it. On it the
+   wall's soft words and its pieces turn to the table's. A screen that fills the window takes what the
+   wall leaves. ---- */
+.wall ~ main {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
+  --screen-block-size: calc(var(--viewport-block-size) - var(--table-top) - var(--space-6));
+
+  position: relative;
+  min-block-size: calc(var(--viewport-block-size) - var(--table-top));
+  padding-block-start: var(--space-6);
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+  background-color: var(--color-table-low);
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% var(--viewport-block-size);
+}
+
+/* ---- The wall's block: as high as the wall is over the table. One block per kind of screen, by the name
+   its route gives (05 §3.2): where the table's edge stands here, the window's box, and where the words
+   start. ---- */
+.wall {
+  --words-top: 5rem;
+  --window-inline: min(35rem, 43.75vw);
+  --window-block: 25.625rem;
+
+  /* The lamp: its centre from the inline end and from the top, and its two radii (05 §2.12). Without a
+     window it stands between the accounts and the clock; in a window too narrow for both, above the line,
+     so that every word on it stays readable. */
+  --lamp-in: 19.75rem;
+  --lamp-y: -4.5rem;
+  --lamp-size: min(30rem, 33.4vw) 20.625rem;
+  --lamp-x: calc(100% - var(--lamp-in));
+
+  /* How far words go: as far as the light allows on their left side, 31 % of the radius from its centre
+     in the first colour, 38.5 % in the second (05 §2.12, §3.6). In shares of the words' own box, which
+     ends 48 px before the page does. */
+  --lamp-radius: min(32.5rem, 36.1vw);
+  --title-w: calc(100% - var(--window-inline) - 0.31 * var(--lamp-radius) + 2.25rem);
+  --line-w: calc(100% - var(--window-inline) - 0.385 * var(--lamp-radius) + 2.25rem);
+
+  position: relative;
+  block-size: var(--table-top);
+}
+
+[dir='rtl'] .wall {
+  --lamp-x: var(--lamp-in);
+}
+
+.wall:not([data-window]) {
+  --title-w: calc(100% - 27.5rem);
+  --line-w: calc(100% - 27.5rem);
+}
+
+.wall[data-top='270'],
+.wall[data-top='270'] ~ main {
+  --table-top: 14rem;
+}
+
+.wall[data-top='270'] {
+  --words-top: 5.75rem;
+}
+
+.wall[data-top='376'],
+.wall[data-top='376'] ~ main {
+  --table-top: 17rem;
+}
+
+.wall[data-top='376'] {
+  --words-top: 7rem;
+  --window-inline: 17.5rem;
+  --window-block: 12.625rem;
+}
+
+.wall[data-top='658'],
+.wall[data-top='658'] ~ main,
+.wall[data-top='678'],
+.wall[data-top='678'] ~ main {
+  --table-top: 27.625rem;
+}
+
+.wall[data-top='658'],
+.wall[data-top='678'] {
+  --words-top: 7rem;
+  --window-block: 23.125rem;
+}
+
+.wall[data-top='658'] {
+  --window-inline: min(25rem, 36vw);
+}
+
+.wall[data-top='660'],
+.wall[data-top='660'] ~ main {
+  --table-top: 30rem;
+}
+
+.wall[data-top='660'] {
+  --words-top: 6.5rem;
+  --window-inline: min(33rem, 41.25vw);
+}
+
+.wall[data-top='768'],
+.wall[data-top='768'] ~ main {
+  --table-top: 33rem;
+}
+
+.wall[data-top='768'] {
+  --words-top: 6.5rem;
+}
+
+/* Behind the window's inner edge, wherever that is. */
+.wall[data-window] {
+  --lamp-in: calc(var(--window-inline) + 0.75rem);
+  --lamp-y: calc(var(--table-top) - 13.625rem);
+  --lamp-size: var(--lamp-radius) 25rem;
+}
+
+.wall[data-top='376'][data-window] {
+  --lamp-y: 11rem;
+  --lamp-size: var(--lamp-radius) 13.5rem;
+}
+
+/* 1,280 px: the title and the keys of a poster grid hold on one line. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 1280px) {
+  .wall[data-top='270'],
+  .wall[data-top='270'] ~ main {
+    --table-top: 10.5rem;
+  }
+}
+
+/* 1,366 px and more: the lamp beside the accounts, and Home's window as high as the line's own height
+   lets it, between the accounts and the clock. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 1366px) {
+  .wall:not([data-window]) {
+    --lamp-y: 2.5rem;
+  }
+
+  .wall[data-top='658'],
+  .wall[data-top='678'] {
+    --words-top: 8rem;
+    --window-block: 25.625rem;
+  }
+}
+
+/* ---- The lamp: one layer over the wall and behind the page; nothing scrolls it ---- */
+.lamp {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box: the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box: the same in both directions */
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.lamp,
+.line::after {
+  background-image: radial-gradient(
+    ellipse var(--lamp-size) at var(--lamp-x) var(--lamp-y),
+    var(--wall-light)
+  );
+  opacity: var(--wall-light-level);
+}
+
+/* ---- The top line (05 §4.4): 44 px of keys, 22 from the top ---- */
+.line {
+  --control-height: 2.75rem;
+
+  position: fixed;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width: the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width: the same in both directions */
+  right: 0;
+  z-index: var(--z-header);
+  display: flex;
+  align-items: center;
+  block-size: 5rem;
+  padding-block-start: 0.5rem;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+/* Once the page has scrolled, the wall and the light themselves lie behind the line, at the same place of
+   the viewport, so that what passes under it disappears behind the wall and no box shows. Not before: at
+   the top of Home the window's arch rises into the line. */
+.grounded::before,
+.grounded::after {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width: the same in both directions */
+  left: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  background-repeat: no-repeat;
+  background-size: 100% var(--viewport-block-size);
+  content: '';
+}
+
+.grounded::before {
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.bar {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+  margin-inline-end: var(--space-6);
+}
+
+.sections {
+  display: flex;
+  white-space: nowrap;
+}
+
+/* A key only under the mouse: at rest it is words on the wall. A long nickname is cut, never a section. */
+.accounts {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-inline-start: var(--space-3);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.accountsIcon {
+  position: relative;
+  display: flex;
+  flex: none;
+  font-size: 1rem;
+}
+
+.accountsWords {
+  max-inline-size: 16rem;
+  margin-inline-start: var(--space-2);
+}
+
+/* On the icon's corner, on the dark of its own (05 §2.3, §4.4). */
+.mark {
+  position: absolute;
+  top: -0.625rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: -0.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-warning);
+  font-size: 0.875rem;
+}
+
+[dir='rtl'] .mark {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: -0.625rem;
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.clock {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* The lamp beside the accounts: their words stop before its light (05 §2.12). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 1366px) {
+  .wall:not([data-window]) .bar {
+    max-inline-size: calc(100% - 32rem);
+  }
+}
+
+/* A narrower window keeps one line: the accounts' icon alone, then the sections' icons (top-line.tsx). */
+/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 960px)` to `not (min-width: 960px)`, which Chromium before 104 doesn't parse */
+@media (max-width: 959.98px) {
+  .accountsWords {
+    display: none;
+  }
+
+  .accounts {
+    padding-inline-end: var(--space-3);
+  }
+}
+
+/* A phone switched to Desktop: every key whole, the clock the phone's own. */
+/* stylelint-disable-next-line media-feature-range-notation -- see above */
+@media (max-width: 599.98px) {
+  .line {
+    padding-inline-start: var(--space-4);
+    padding-inline-end: var(--space-4);
+  }
+
+  .bar {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+
+  .sections > * {
+    padding-inline-start: var(--space-3);
+    padding-inline-end: var(--space-3);
+  }
+
+  .accounts {
+    margin-inline-start: 0;
+  }
+
+  .bar ~ .clock,
+  .brand {
+    display: none;
+  }
+}
+
+/* ---- The window (05 §2.14): a rim of the lamp's light behind the picture, standing on the table ---- */
+.window {
+  position: absolute;
+  bottom: -2px;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: var(--page-margin-inline);
+  inline-size: var(--window-inline);
+  block-size: var(--window-block);
+  padding-block-start: 1.5px;
+  padding-inline-start: 1.5px;
+  padding-inline-end: 1.5px;
+  border-radius: calc(var(--window-inline) / 2) calc(var(--window-inline) / 2) 0 0;
+  background-image: var(--window-rim);
+}
+
+[dir='rtl'] .window {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: var(--page-margin-inline);
+}
+
+/* A code is square: its window is narrower, and the words keep their width (05 §3.2). */
+.wall[data-window='qr'] .window {
+  --window-inline: 26.75rem;
+}
+
+.pane {
+  position: relative;
+  overflow: hidden;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-bg-surface-1);
+}
+
+/* A failure's (05 §4.14): over whatever stands there, before the picture is. */
+.veil {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--color-veil-sheet);
+}

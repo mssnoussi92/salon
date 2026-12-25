@@ -373,6 +373,15 @@
   background-size: 100vw var(--viewport-block-size);
 }
 
+/* The laptop's screen is the table (UI-13b), whose edge stands under the 80 px line. */
+:root[data-ui='desktop'] .sideBySide .saveSlot,
+:root[data-ui='desktop'] .saveBar,
+:root[data-ui='desktop'] .column .tabs {
+  background-color: var(--color-table-low);
+  background-image: var(--matter-table);
+  background-position: 0 5rem;
+}
+
 .loading {
   flex: none;
   margin-block-end: var(--space-2);

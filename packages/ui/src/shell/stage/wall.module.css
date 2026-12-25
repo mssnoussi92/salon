@@ -1,0 +1,220 @@
+/* The words on the wall (UI-13b; 05 §2.4, §3.6), at the laptop's sizes; the TV's come with its frame.
+   The frame gives where they start (`--words-top`) and how far a line goes: `--title-w` in the first
+   colour of words, `--line-w` in the second, which needs a darker wall (05 §2.12). Logical longhands
+   only, no flexbox gap, no inset-* (04 §1.6). */
+.words {
+  --control-height: 2.75rem;
+
+  position: absolute;
+  top: var(--words-top);
+  inline-size: 100%;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.title {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line-clamp needs the old box model everywhere */
+  display: -webkit-box;
+  overflow: hidden;
+  max-inline-size: var(--title-w);
+  overflow-wrap: break-word;
+  font-weight: var(--type-wall-1-weight);
+  letter-spacing: var(--type-wall-tracking);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.wall1 {
+  font-size: var(--type-wall-1-size);
+  line-height: var(--type-wall-1-line);
+}
+
+.wall2 {
+  font-size: var(--type-wall-2-size);
+  line-height: var(--type-wall-2-line);
+}
+
+.display {
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+}
+
+.oneLine {
+  -webkit-line-clamp: 1;
+}
+
+/* A name in Arabic (05 §7.8): its letters are joined and go higher and lower than Latin ones. */
+.arabic {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+/* Over a code (S04): the code is what is read across the room. */
+.small {
+  max-inline-size: 26rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-1-size);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: 0;
+  line-height: var(--type-title-1-line);
+}
+
+.code {
+  margin-block-start: var(--space-5);
+  font-size: 6rem;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 6.75rem;
+  white-space: nowrap;
+}
+
+.sentence {
+  max-inline-size: var(--title-w);
+  margin-block-start: var(--space-3);
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+.facts {
+  overflow: hidden;
+  max-inline-size: var(--line-w);
+  margin-block-start: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smallPrint {
+  margin-block-start: var(--space-4);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  margin-block-start: var(--space-3);
+}
+
+/* A stop for the keys and the mouse: its shape reaches 8 px past its words, which stay in line. */
+.plot {
+  display: block;
+  max-inline-size: min(calc(var(--title-w) + var(--space-2)), 38.5rem);
+  margin-block-start: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+.plotText {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- as the title's */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.three {
+  -webkit-line-clamp: 3;
+}
+
+/* Over the wall's keys. With words the line is as wide as the plot over it, and the thread gives way. */
+.progress {
+  display: flex;
+  align-items: center;
+  inline-size: min(var(--line-w), 26.25rem);
+  margin-block-start: var(--space-5);
+}
+
+.hasWords {
+  inline-size: min(var(--line-w), 37.5rem);
+}
+
+.thread {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.threadWords {
+  flex: none;
+  margin-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Keys may lie on the light: they have a ground of their own. */
+.keys {
+  display: flex;
+  margin-block-start: var(--space-5);
+}
+
+.keys > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+/* ---- Over a poster grid (05 §4.7): the category and its number of films, the keys at the end of that
+   line, or on a second one in a window under 1,280 px. Only the category's name gives way. ---- */
+.inline .column {
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.inline .title {
+  display: block;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: calc(100% - 12rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline .facts {
+  flex: none;
+  margin-block-start: 0;
+  margin-inline-start: var(--space-4);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.inline .chips {
+  margin-block-start: 0;
+  margin-inline-start: var(--space-3);
+}
+
+.inline .keys {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  margin-block-start: var(--space-2);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 1280px) {
+  .inline .column {
+    flex-wrap: nowrap;
+  }
+
+  .inline .keys {
+    flex: none;
+    margin-block-start: 0;
+    margin-inline-start: auto;
+    padding-inline-start: var(--space-6);
+  }
+}

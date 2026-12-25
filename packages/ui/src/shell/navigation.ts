@@ -7,6 +7,7 @@ import type { ReadableStore } from '@salon/core/ports';
 import type { ComponentType } from 'preact';
 import { sectionDef } from './header/sections.ts';
 import { createRouteTable, type RouteMatch } from './router.ts';
+import type { StageSpec } from './stage/types.ts';
 import type {
   AddressBar,
   AppContext,
@@ -57,6 +58,8 @@ export interface NavigationController extends Navigation {
   readonly section: ReadableStore<TopSection | null>;
   /** The top entry's place of the lamp on touch (UI-13c); null when its route names none. */
   readonly touchLight: ReadableStore<TouchLight | null>;
+  /** The top entry's stage (UI-13b), known before its chunk is there; null when its route names none. */
+  readonly stage: ReadableStore<StageSpec | null>;
   /** Opens the first screen: the address bar's route over the bottom entry, else the bottom entry. */
   start(): void;
   /** The view calls it once the screen's container is in the document: the screen gets the focus. */
@@ -76,8 +79,8 @@ export interface NavigationOptions {
   /** The first bottom entry: `/home` (`/welcome` with no account, US-01). */
   readonly root: string;
   /**
-   * What stands around a screen and comes in a chunk of its own (the touch stage, UI-13c): asked for
-   * with the screen's, which waits for it, so nothing moves when it comes.
+   * What stands around a screen and comes in a chunk of its own (touch's, UI-13c; the laptop's,
+   * UI-13b): asked for with the screen's, which waits for it, so nothing moves when it comes.
    */
   readonly around?: () => Promise<unknown> | undefined;
   readonly address: AddressBar;
@@ -140,6 +143,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   const path = writable('');
   const section = writable<TopSection | null>(null);
   const touchLight = writable<TouchLight | null>(null);
+  const stage = writable<StageSpec | null>(null);
   const top = (): Entry | undefined => stack[stack.length - 1];
 
   function load(route: RouteDef): Promise<ScreenModule> {
@@ -252,6 +256,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     depth.set(stack.length);
     section.set(target.match.route.section ?? null);
     touchLight.set(target.match.route.touchLight ?? null);
+    stage.set(target.match.route.stage ?? null);
     mirror();
     enter(target);
   }
@@ -268,6 +273,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     path,
     section,
     touchLight,
+    stage,
 
     start() {
       let first = table.match(options.address.read());

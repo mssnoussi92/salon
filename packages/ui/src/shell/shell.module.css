@@ -1,4 +1,5 @@
-/* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). Logical longhands only
+/* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). The laptop's wall and table are
+   desktop/desktop.module.css's (UI-13b). Logical longhands only
    (04 §1.6). The dialog's and the toast's own look is the component kit's (UI-02b). */
 .shell {
   /* The screen's box (UI-07, UI-13c): what the header or the title's line keeps at the top of the
@@ -28,16 +29,7 @@
   outline: none;
 }
 
-/* With the header (packages/ui/DESIGN.md §1, §2): the desktop's one line, or two (the strip and
-   the tabs) in a window under 1,024 px; the TV's two lines down to y = 198 TV px (05 §3.2). */
-.withHeader {
-  --header-block-size: calc(4rem + var(--space-5));
-}
-
-:root[data-ui='desktop'] .narrow {
-  --header-block-size: calc(7rem + var(--space-2));
-}
-
+/* With the TV's header (packages/ui/DESIGN.md §1, §2): its two lines down to y = 198 TV px (05 §3.2). */
 :root[data-ui='tv'] .withHeader {
   --header-block-size: 12.375rem;
 }
@@ -170,16 +162,26 @@
   background-color: var(--color-veil-sheet);
 }
 
-/* A popover under the header's account chip (05 §4.4): at the top end, below the strip. */
+/* A popover under the control that names the accounts' view (05 §4.4). TV: at the top end, below the
+   strip. The laptop: under that control, whose place top-line.tsx writes (`--popover-start`), and
+   inside the page's margins. */
 .topEnd {
   align-items: flex-start;
   justify-content: flex-end;
-  padding-block-start: calc(4rem + var(--space-1));
+  padding-block-start: 6.875rem;
   padding-inline-end: var(--page-margin-inline);
 }
 
-:root[data-ui='tv'] .topEnd {
-  padding-block-start: 6.875rem;
+:root[data-ui='desktop'] .topEnd {
+  justify-content: flex-start;
+  padding-block-start: 4.5rem;
+  padding-inline-start: max(
+    var(--page-margin-inline),
+    min(
+      calc(var(--popover-start, 100vw) - var(--space-5)),
+      calc(100vw - 26rem - var(--page-margin-inline))
+    )
+  );
 }
 
 /* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end; on touch at

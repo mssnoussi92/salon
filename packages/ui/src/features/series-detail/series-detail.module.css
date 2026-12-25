@@ -322,10 +322,10 @@
   margin-inline-start: calc(-1 * var(--ring-room));
 }
 
-/* Desktop: the season list stays in view while the page scrolls past the episodes. */
+/* Desktop: the season list stays in view, under the top line, while the page scrolls past the episodes. */
 :root[data-ui='desktop'] .seasonsCol {
   position: sticky;
-  top: var(--space-4);
+  top: 6rem;
 }
 
 .episodesCol {
