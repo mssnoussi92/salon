@@ -188,10 +188,10 @@ describe('the data runtime', () => {
       return Promise.reject(fail('PROVIDER_UNREACHABLE', request.op));
     };
     const refused = { code: 'PROVIDER_UNREACHABLE', op: 'load-categories' };
-    const { categories } = runtime.catalogue(A);
-    expect(await failureOf(categories('movie', { retry: 'never' }))).toEqual(refused);
+    const catalogue = runtime.catalogue(A);
+    expect(await failureOf(catalogue.categories('movie', { retry: 'never' }))).toEqual(refused);
     expect(transport.requests).toHaveLength(1);
-    const waiting = failureOf(categories('movie'));
+    const waiting = failureOf(catalogue.categories('movie'));
     for (const ms of [1_000, 2_000, 4_000]) {
       await flush();
       clock.advance(ms);

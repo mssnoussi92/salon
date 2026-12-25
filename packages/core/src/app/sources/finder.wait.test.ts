@@ -115,14 +115,17 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
 
   it('who goes first: the copies an index knows, then the saved order; last, one whose last check failed, one that was silent, the server that failed', async () => {
     const t = await setup({ accounts: [1, 2, 3, 4, 5, 6], having: [6], indexed: [6] });
-    const { id, finder, transport, views, holds } = t.t;
+    const { finder, transport, views, holds } = t.t;
+    const id = (n: number) => t.t.id(n);
     transport.pace = (n) => (n === 3 ? 'never' : 300);
     t.look();
     await t.pass(12_000);
     for (const n of [2, 4, 5, 6]) finder.forget(id(n));
     views.update((list) =>
       list.map((view) =>
-        view.id === id(2) ? { ...view, checkError: appError('PROVIDER_DOWN', 'check-account') } : view,
+        view.id === id(2)
+          ? { ...view, checkError: appError('PROVIDER_DOWN', 'check-account') }
+          : view,
       ),
     );
     transport.pace = () => 300;

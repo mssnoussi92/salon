@@ -58,7 +58,6 @@ import {
   type Db,
   type DbTx,
   type Logger,
-  type RequestPriority,
   type SourceCallOpts,
   type SourceProvider,
 } from '../ports/index.ts';

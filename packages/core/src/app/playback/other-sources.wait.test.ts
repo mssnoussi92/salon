@@ -5,13 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, RecordingLogger } from '../../data/catalogue.test-support.ts';
 import { appError, itemKeyOf } from '../../domain/index.ts';
-import {
-  writable,
-  type Db,
-  type PlaybackController,
-  type PlaybackState,
-  type PlayContext,
-} from '../../ports/index.ts';
+import { writable, type Db, type PlaybackState, type PlayContext } from '../../ports/index.ts';
 import { setupWaits, STEP_MS } from '../sources/waits.test-support.ts';
 import { createOtherSources } from './other-sources.ts';
 
@@ -23,8 +17,6 @@ const ends: (() => void)[] = [];
 afterEach(() => {
   for (const end of ends.splice(0)) end();
 });
-
-type Position = PlaybackController['position'];
 
 /** What the first film's failure brings, and when, in seconds. */
 async function failure(o: {
@@ -46,7 +38,7 @@ async function failure(o: {
   const policy = createOtherSources({
     playback: {
       state,
-      position: writable({ current: 0 }) as unknown as Position,
+      position: writable({ current: 0 }),
       // It is on its way when the test ends.
       play(ctx) {
         intents.update((count) => count + 1);
