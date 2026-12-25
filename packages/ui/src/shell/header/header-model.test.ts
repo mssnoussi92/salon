@@ -77,7 +77,7 @@ function setup(section: TopSection | null = 'home') {
     account: { active },
     clock,
     engine: { focused },
-    navigation: navigation as never,
+    navigation: navigation,
   });
   const focusTab = (on: TopSection): void => focused.set({ id: `header/${tabId(on)}` });
   return { clock, focused, focusTab, navigation, model, active, screen };

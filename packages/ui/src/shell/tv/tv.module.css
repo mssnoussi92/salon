@@ -223,7 +223,8 @@
 
 /* ---- The window they come with (UX §2.14): a rim of the lamp's light behind the picture ---- */
 .arch {
-  --window-block: calc(var(--table-top) - 3rem);
+  /* On the table: 2 TV px over its lit edge. */
+  --window-block: calc(var(--table-top) - 2.875rem);
 
   position: absolute;
   top: 3rem;

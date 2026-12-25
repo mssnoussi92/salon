@@ -2,14 +2,11 @@
 // is let go.
 import type { LanguageChip } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
-import { render } from 'preact';
-import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { manualClock } from '../../features/player/test-support.tsx';
 import { WallBoard, type WallWords } from './stage.tsx';
 
 const page = document.documentElement;
-const sync = (fn: () => void): void => void act(fn);
 afterEach(() => page.removeAttribute(KEY_REPEAT_ATTRIBUTE));
 
 describe('the wall’s words', () => {
