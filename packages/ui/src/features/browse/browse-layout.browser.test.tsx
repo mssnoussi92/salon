@@ -426,12 +426,14 @@ describe('under All accounts: whose films these are (US-69c)', () => {
     });
   }
 
-  /** The toolbar beside the rail: the title's name and count, then the controls. */
-  function toolbar({ main, menu }: Awaited<ReturnType<typeof open>>) {
-    const title = main.querySelector('h1');
-    const [name, count] = title?.children ?? [];
+  /** The title's name and count, then the controls: a toolbar beside the rail; on the TV, the wall. */
+  function toolbar({ b, main, menu }: Awaited<ReturnType<typeof open>>) {
+    const wall = b.wall();
+    const title = wall ?? main.querySelector('h1');
+    const [first, count] = title?.children ?? [];
+    const name = wall === null ? first : first?.firstElementChild;
     const options = main.querySelector(`[aria-label="${languagesFr['languages.options']}"]`);
-    if (title === null || name === undefined || count === undefined || options === null) {
+    if (title === null || !name || count === undefined || options === null) {
       throw new Error('no title');
     }
     const from = menu(browseFr['browse.source']);
@@ -441,7 +443,7 @@ describe('under All accounts: whose films these are (US-69c)', () => {
   /** Its own font size: how many letters fit in a width. */
   const em = (element: Element): number => Number.parseFloat(getComputedStyle(element).fontSize);
 
-  // TV is one page scaled by its width (UX-2). A desktop window has the rail from 900 wide, and the
+  // TV is one page scaled by its width (UX-2); its wall is over the rail too (05 §3.2). A desktop window has the rail from 900 wide, and the
   // source on the title's line from 1,280.
   for (const [ui, width, height] of [
     ['tv', 1920, 1080],
@@ -480,6 +482,7 @@ describe('under All accounts: whose films these are (US-69c)', () => {
         const [rail] = screen.main.querySelectorAll('nav');
         for (const each of all) {
           inside(each, width);
+          if (ui === 'tv') continue;
           expect(rail === undefined ? 1 : box(rail).right - box(each).left).toBeLessThanOrEqual(0);
         }
         for (const [i, a] of all.entries()) {
