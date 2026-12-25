@@ -1377,7 +1377,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | First JavaScript download (shell, Home, focus system, Xtream adapter), compressed | **≤ 150 KB** |
 | Each screen's JavaScript, loaded when needed, compressed | ≤ 60 KB |
 | Playback engine libraries (hls.js and others) | Loaded only on devices that need them; not part of the first download |
-| CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB, ≤ 56 while old and new screens live side by side, until the TV's old styles are deleted (`UI-20` at the latest) (amended 2026-12-20, `DOC-0020`, and 2026-12-25, `UI-21` and `UI-14`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
+| CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB, ≤ 70 while old and new screens live side by side, until the TV's old styles are deleted (`UI-20` at the latest) (amended 2026-12-20, `DOC-0020`, and 2026-12-25, `UI-21`, `UI-14` and `CHORE-BUDGET-3`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
 | Fonts | One bundled family, Rubik, for Latin and Arabic: **≤ 28 KB in the first download** (Latin, 27.6 KB measured) and **≤ 20 KB when Arabic text is on screen** (19.0 KB measured). (amended 2026-12-22, OD-22 item 6: the owner's written exception for US-57 AC1) On the screens of the prayer times and adhkar option only: one naskh typeface for the texts, ≤ 35 KB (30 KB measured). This replaces the Arabic font of `I18N-06`. |
 | The app's own icons and images | ≤ 50 KB in total, SVG preferred |
 | First load in total (excluding provider data and posters) | ≤ 400 KB |
