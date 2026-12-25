@@ -1,8 +1,6 @@
-// OK held (J13; 05 §6.3; UI-13b's design pull request): one event a node of the focus tree can listen
-// to, a shortcut only. This is its rule, without the engine: what each phase of OK does while a node on
-// the focus' path listens. The engine will own one of these (the implementation pull request), because
-// it alone knows the focused node and its ancestors; `NodeBase` then takes `onHold`, beside `onBack`,
-// with the same path: the focused node, then each ancestor up to the nearest trap.
+// OK held (J13; 05 §6.3; UI-13b): one event a node of the focus tree can listen to (`onHold`, types.ts),
+// a shortcut only. This is its rule: what each phase of OK does while a node on the focus' path
+// listens. The engine owns one of these, because it alone knows the focused node and its ancestors.
 //
 // - Nobody listens: OK acts on its `down`, as always. No key waits because another one can be held.
 // - Somebody listens: the `down` is kept. Released before OK_HOLD_MS, it is a press: the engine gives
@@ -19,13 +17,6 @@ import type { FocusTarget } from './types.ts';
  * ones every 50, so the shortcut falls on a repeat; a deliberate press lasts 80 to 250 ms.
  */
 export const OK_HOLD_MS = 500;
-
-/**
- * A node's answer to a held OK (`NodeBase.onHold`): true when it took it. Nobody did: the release is
- * a press, so a held OK on a thing without a shortcut still does what OK does.
- * @public `NodeBase` takes it in UI-13b's first pull request (types.ts).
- */
-export type OnHold = (at: FocusTarget) => boolean;
 
 /**
  * What the engine does with one phase of OK. `through`: gives it to the nodes as today. `keep`:
