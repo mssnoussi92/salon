@@ -92,7 +92,7 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 - **Format 1 is the exception:** it is this file without the facts, with the same words and the same layout, and F7 holds that too. So such a file answers the search and the pages until its account's next build, and only a smart category finds no index there: `/titles` answers 404, and the file stays. Removing it would have taken the search away until a build ended well, for something that no screen shows. The exception ends with the next change of the words or the layout: `FORMAT_WITHOUT_FACTS` goes then.
 - **A list of facts that is missing, or not as long as the titles,** makes a file of format 2 broken (N3). One with a name that this build doesn't know is passed over and never read (N4): a later list needs no format 3, and after a return to an older release the files stay.
 - **What the names of its lists say of a title** (`US-72` PR 5; `list-facts.ts`, N9). A film in `FR | Comédies` that says no genre gets that one, and one in `FILMS 2026` that says no year gets 2026. The devices' own reader reads the names (`readCategory`), once a build, so a list that a device puts under "comedy" gives comedies here.
-  - *What it costs:* a name is read when the first title of its list comes, and its first 200 letters only. 0.05 to 0.1 ms each on the laptop, so under 0.1 s for the largest account measured. Without the two limits, 20,000 names without a title took 1 s, and one name of 300,000 letters 5.7 s, 64 times what one of 30,000 took: a broken panel could have used up the build's five minutes.
+  - *What it costs:* a name is read when the first title of its list comes, and its first 200 letters only. The 148 lists of films of account-5's sizes take 0.3 s on a busy laptop, the tables of words included. Without the two limits, 20,000 names without a title took 1 s, and one name of 300,000 letters 5.7 s, 64 times what one of 30,000 took: a broken panel could have used up the build's five minutes.
   - *The genre* is the one whose word is in the name, else the one that the theme is by itself (`Polars`: crime; `Cartoons`: family). A theme that is no genre gives none, and an adult list is read no further. In several lists, a title gets the genres of all of them.
   - *The year* is a film's only, when the name has one year and the title's lists don't say two. A series' list of 2026 has the new seasons of old ones.
   - **It is there to find a title by, and nothing else:** the item in the file stays as the provider wrote it, so no device is told that year, and the log counts apart what came from a name (§11).
@@ -330,7 +330,32 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **A device of before** gets the answer that it got (C6). After its account's next build, a filter by genre or by year finds the titles that only their lists place, too.
 - **`features.salonTitles` promises every part of the contract:** a part added to `TitlesRequest` doesn't compile in test C7 until it is answered.
 
-MEASURED
+*Measured,* `pnpm companion:memory`, two runs of each catalogue on the build container (2026-12-25; it was busy with other builds, so the times move more than the code does). Four entries (its lists alone; French action; action with no language said; a year with its genres), each with 1,000 lists named, a third of the categories hidden, in five accounts, 80 first pages and 80 last ones. "Before" is the release without this, which has the smart categories alone.
+
+| | Limit | `QA-04`, before | After | Account-5, before | After |
+|---|---|---|---|---|---|
+| A smart category's page, P95: first / last | 100 ms | 11 / 11; 80 / 69 | 17 / 15; 11 / 10 | 8 / 8; 11 / 10 | 9 / 11; 56 / 61 |
+| An entry's page, P95: first / last | 100 ms | | 28 / 29; 8 / 7 | | 17 / 16; 54 / 58 |
+| The largest page | 50 KB | 27 | 27 | 27 | 27 |
+| Resident indexes, above idle | 100 MB | 74, 70 | 73, 73 | 90, 85 | 87, 84 |
+| Build peak, five accounts asked both without a pause | 300 MB | 277, 276 | 282, 275 | 290, 267 | 255, 262 |
+| The file, in MB | | 3.9 | 3.9 | 4.6 | 4.6 |
+
+**With 12 and 22 accounts a page is not within the 100 ms.** One request goes to each account at once, and the companion keeps 8 indexes of `QA-04`'s size, or 5 of account-5's. Asked in turn, the one that is needed next is always the one that has just gone, so nearly every request opens its file again, one after another:
+
+| An entry's first page in all accounts at once | `QA-04`, before | After | Account-5, before | After |
+|---|---|---|---|---|
+| 12 accounts: the first answer, P50 | 60, 63 ms | 86, 40 ms | 250, 133 ms | 103, 306 ms |
+| 12 accounts: the last answer, P50 (longest) | 0.7, 0.9 s (1.2) | 0.8, 0.5 s (1.1) | 2.8, 1.2 s (3.2) | 1.1, 4.1 s (4.6) |
+| 22 accounts: the first answer, P50 | 57, 67 ms | 79, 89 ms | 235, 119 ms | 184, 161 ms |
+| 22 accounts: the last answer, P50 (longest) | 0.9, 1.6 s (1.9) | 1.3, 1.7 s (1.9) | 5.2, 2.1 s (6.3) | 2.9, 2.8 s (7.2) |
+| Above idle, 12 and 22 accounts | 67 to 74 MB | 69 to 73 MB | 76 to 86 MB | 75 to 86 MB |
+
+- **It isn't new, and it isn't the questions:** the smart categories had it before, and what a page works out is a few milliseconds of it. The memory holds, which is why the time doesn't.
+- **It is the worst case:** 22 accounts that all have 81,000 titles. The five measured have 33,600 each on average (docs/09 §2.7), so more of them stay.
+- **Proposed, not built, before `US-72`'s PR 6:** *open an index for its titles alone* when only a page asks: its places, its positions and its facts, without the search's words, the titles' blocks read from the disk when a page needs them. *Measured* on the laptop: 1.1 MB in place of 5.5 (`QA-04`) and 9.3 (account-5), opened in 23 and 52 ms in place of 111 and 153. So 22 accounts would take 24 MB of the 48, and none would be opened twice. No other format, no change of the contract or of ADR-0011's budget.
+- **For PR 6 meanwhile:** one index for accounts that have the same lists (ADR-0024 §6) asks fewer; and the first answer is there long before the last.
+- UNVERIFIED: all of it on CT 110, and with a real catalogue.
 
 ## 13. The implementation of the builds
 
