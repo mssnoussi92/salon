@@ -487,6 +487,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
   });
   sync(() => shell.mount(host));
   await settle();
+  let downAt = 0;
   const browse: Browse = {
     shell,
     engine,
@@ -498,7 +499,9 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     writes,
     press(action, phase = 'down') {
       sync(() => {
-        shell.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' });
+        const at = clock.monotonic();
+        if (phase === 'down') downAt = at;
+        shell.handle({ action, phase, heldMs: at - downAt, at, source: 'keys' });
       });
     },
     async open(path) {
