@@ -74,6 +74,7 @@ function SourceRow(props: {
 const WORD_KEYS = {
   looking: 'player.sources.word.looking',
   'not-found': 'player.sources.word.notfound',
+  partly: 'player.sources.word.partly',
   'too-large': 'player.sources.word.toolarge',
   'no-answer': 'player.sources.word.noanswer',
   expired: 'player.sources.word.expired',
