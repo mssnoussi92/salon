@@ -52,9 +52,10 @@ export interface PayloadRecord<T> {
   readonly id: string;
   readonly data: T;
   /**
-   * The `dataVersion` of the rules the data was made with: the content-language rules' for
-   * `categories`, the clean-title rules' for films and series (`items`, `details`). Absent for live
-   * items, and for films and series stored before clean titles.
+   * The version of the rules the data was made with: `CATEGORY_RULES_VERSION` for `categories` (the
+   * languages' and the themes' in one number), the clean-title rules' `dataVersion` for films and
+   * series (`items`, `details`). Absent for live items, for films and series stored before clean
+   * titles, and for categories that the rules couldn't be loaded for.
    */
   readonly rulesVersion?: number;
 }

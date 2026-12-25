@@ -260,9 +260,8 @@ export interface FinderSetup {
   readonly slowSecrets?: boolean;
 }
 
-/** The rules of the app, which can't be loaded until `works` is true (CORE-18c). */
-export function lateTagger(): CategoryTagger & { works: boolean } {
-  const rules = createCategoryTagger();
+/** `rules`, by default the languages' alone, which can't be loaded until `works` is true (CORE-18c). */
+export function lateTagger(rules = createCategoryTagger()): CategoryTagger & { works: boolean } {
   const late = {
     version: rules.version,
     works: false,
