@@ -57,7 +57,7 @@ describe('the test set (US-29 AC4)', () => {
       'Title is a code': '12 of 13',
       'Country kept': '5 of 5',
       'Bare year': '19 of 19',
-      Marks: '11 of 13',
+      Marks: '12 of 14',
       'Added date': '15 of 17',
       'Date is title': '38 of 38',
       'Nothing left': '8 of 8',

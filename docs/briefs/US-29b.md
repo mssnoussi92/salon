@@ -52,7 +52,7 @@ A tag goes when it is (1) in brackets with nothing but tags, or a year; (2) alon
 CORE-18a, CORE-19b (their word lists), CORE-07b (the cache), CORE-11b (the records), US-27, US-29a, US-33, US-69b, US-69c: merged.
 
 ## 7. Test plan and result
-**The test set** (`clean-title.names.ts`), as parts 1 and 2 left it (`CHORE-NAMES-20` added three groups, 63 names: 319 of 328 clean, 97.3 %): 265 names, **every title invented for it**. "Clean" is the title and the year a reader wants, written before the rule; an untidy name counts as **not** clean and the test pins what it gives.
+**The test set** (`clean-title.names.ts`), as parts 1 and 2 left it (`CHORE-NAMES-20` added three groups, 69 names: 324 of 334 clean, 97.0 %): 265 names, **every title invented for it**. "Clean" is the title and the year a reader wants, written before the rule; an untidy name counts as **not** clean and the test pins what it gives.
 
 | Group | Names | Clean in #63 | Clean | |
 |---|---|---|---|---|

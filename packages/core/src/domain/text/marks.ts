@@ -7,7 +7,8 @@
 // is part of a title (`Lucky ☆ Umbrella`). In doubt a sign stays, so these are no marks:
 // - what stands for a word or a number: hearts of every colour (`I ♥ …`, `🖤`), with what is joined
 //   to them (`❤️‍🔥`), ♯ and ♭, circled and squared letters and digits (`🆕`, `①`), crosses that may be
-//   a plus (`✚`), and everything in ASCII and Latin-1. `∞` is a mark all the same;
+//   a plus (`✚`), infinity (`∞`, `♾`) and the signs of mathematics that are read as a word (`√`,
+//   `∑`, `≠`), and everything in ASCII and Latin-1;
 // - what says something that no field says: flags (a country), 🔞;
 // - a star beside a number, in the name of a film or a series: `Quill 5★` may be five stars, and
 //   `Quill 5` would be another film.
@@ -21,11 +22,11 @@ export const DASHES = '\\u2010-\\u2015\\u2212-';
 export const MAX_LENGTH = 300;
 
 /**
- * One mark: bullets, arrows, technical signs, what draws boxes (not its pipes) and blocks, shapes,
+ * One mark: bullets, arrows, signs of mathematics and technology, what draws boxes (not its pipes) and blocks, shapes,
  * miscellaneous signs, dingbats, more arrows, and the emoji but the ones above.
  */
 export const MARK =
-  '(?:[\\u2022\\u2023\\u2043\\u2190-\\u23FF\\u2500\\u2501\\u2504-\\u2660\\u2662-\\u2664\\u2666-\\u266C\\u2670-\\u2718\\u271D-\\u2757\\u2759-\\u2762\\u2765-\\u2775\\u2794\\u2796-\\u27BF\\u2B00-\\u2BFF]' +
+  '(?:[\\u2022\\u2023\\u2043\\u2190-\\u21FF\\u220E\\u2212-\\u2219\\u221F-\\u2247\\u2249-\\u225F\\u2261-\\u2263\\u2266-\\u23FF\\u2500\\u2501\\u2504-\\u2660\\u2662-\\u2664\\u2666-\\u266C\\u2670-\\u267D\\u267F-\\u2718\\u271D-\\u2757\\u2759-\\u2762\\u2765-\\u2775\\u2794\\u2796-\\u27BF\\u2B00-\\u2BFF]' +
   '|\\uD83C[\\uDC00-\\uDCFF\\uDF00-\\uDFF3\\uDFF5-\\uDFFF]' +
   '|\\uD83D[\\uDC00-\\uDC92\\uDCA0-\\uDD1D\\uDD25-\\uDDA3\\uDDA5-\\uDFFF]' +
   '|\\uD83E[\\uDC00-\\uDD0C\\uDD0F-\\uDDE0\\uDDE2-\\uDE74\\uDE78-\\uDEFF])';

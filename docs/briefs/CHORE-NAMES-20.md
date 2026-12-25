@@ -23,13 +23,15 @@ The names on screen are the names a person would say. Providers put marks around
 ## 3. Contracts and types
 None changes. `ItemSummary.name` stays the raw name of every kind; a channel's `title` was its name and is now that name without marks. From `@salon/core/domain`:
 - `channelTitleOf(name): string`, a channel's clean name; `isHeading(name): boolean`. **Both read the raw name** (`item.name`), never a title.
-- `TITLE_RULES.dataVersion`: 5. New data: `beforeDate` (words that call for a date), `addedFrom` (2015).
+- `TITLE_RULES.dataVersion`: 5. New data: `beforeDate` (words that call for a date), `addedFrom` (2015) and `addedUntil` (2035).
 
 ## 4. Doc sections that apply
 ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2, §4.3. Those that say how it was are updated here.
 
 ## 5. The rules as built
-**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts of every colour with what is joined to them (`❤️‍🔥`), `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
+**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts of every colour with what is joined to them (`❤️‍🔥`), `♭ ♮ #`, letters and digits in circles, `+`, infinity (`∞`, `♾`) and the signs of mathematics that are read as a word (`√ ∑ ∆ ≠`). A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
+
+**A star beside a number stays, with the number** (films and series; one to three digits, `8.2` and `8/10` too, with no more than a space between): `Quill 5★ (2019)` gives `Quill 5★`. Without its star the 5 would be the title's, and `Quill 5` is another film. Taking both off was the other choice: it is wrong when the film is the fifth and the star an ornament, and nothing in the name says which. The price is a star too many: `★ 12 Umbrellas` keeps it. The other marks go still (`Quill 5 ✅`). A channel isn't rated and its number is its own: `★ Larkhollow Sport 1 ★` loses both stars.
 
 **Added dates** (films and series, rule 5 of `US-29b` §5). What goes:
 
@@ -39,7 +41,7 @@ ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2
 | In `( )` | `(18/12/2025)`, `(12/2025)` | `(18-12)`: may be the title's |
 | With no brackets | `… 12/2025` at the end or before the tags | `… 18/12`, `… 14/07/2016`, `12-2025`, `12/2025` alone or before the title, `Since 12/2025` |
 
-Years from 2015 to 2099 only. I read "a number of days" as day and month: a count (`[30 days]`) isn't in the examples, and stays.
+**Years from 2015 to 2035 only,** in every shape, of two digits too (tech lead, 2026-12-25): a list can't have added a film in a year to come, and a title may name one, so `Quill 10/2077` and `Quill [11.22.63]` stay whole. Ten years or so ahead, because another last year is another version of the rules. I read "a number of days" as day and month: a count (`[30 days]`) isn't in the examples, and stays.
 
 **Headings** (`channel-name.ts`). The same ornament, two signs or more, at both ends of the whole name: in the same order (`★☆★ X ★☆★`), or from the outside in, turned signs with their pair (`◄◄ X ►►`). Or a name of ornaments alone, four signs or more (`##########`), which keeps its raw name. Ornaments: marks, `# = * ~ _ : < > « » ‹ › ·` and dashes. **Not sure, so a channel:** one sign (`- NEWS -`), one side only, two different ones, the same one again in between (`**FR** X **HD**`), pipes, brackets, `+ . !`, and a code before the ornament (`FR | #### X ####`).
 
@@ -49,8 +51,9 @@ Years from 2015 to 2099 only. I read "a number of days" as day and month: a coun
 `US-29b`, `CORE-18c`, `CORE-19b`, `PLY-28`: merged. **`UI-21`** has the Live TV screens: §10.
 
 ## 7. Test plan and result
-- **Names:** 63 more in `clean-title.names.ts`, 328 in all, every title invented: marks 9 of 10 clean, added dates 15 of 17, titles that are or hold a date **36 of 36 whole**. All: 319, 97.3 %. The three untidy ones keep too much.
-- **`channel-name.test.ts`:** 120: marks, headings, and the names that look like one.
+- **Names:** 69 more in `clean-title.names.ts`, 334 in all, every title invented: marks 12 of 14 clean, added dates 15 of 17, titles that are or hold a date **38 of 38 whole**. All: 324, 97.0 %. The four untidy ones keep too much.
+- **Both sides of the years:** eight shapes of a date, in 2015 and 2035 (gone), in 2014 and 2036 (whole).
+- **`channel-name.test.ts`:** 130: marks, headings, and the names that look like one.
 - **Callers:** the adapter; a cached list cleaned with no request and no event; search and the companion's index give a channel no language from its marks; grouping; zapping both ways; a favourite saved before.
 - **Device checks:** the owner's own lists, on staging. How often each shape comes is UNVERIFIED.
 

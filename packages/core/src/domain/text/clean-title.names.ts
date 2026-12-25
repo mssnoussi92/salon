@@ -585,6 +585,7 @@ const MARKS: readonly NameCase[] = [
   name('✅ AR | خباز شارع النعناع', 'خباز شارع النعناع', undefined, 'ar'),
   name('Lucky ☆ Umbrella (2014)', 'Lucky ☆ Umbrella', 2014),
   name('Oxwick, I ♥ You', 'Oxwick, I ♥ You'),
+  name('FR | Quillsnout ∞ (2019) ✅', 'Quillsnout ∞', 2019, 'fr'),
   name('Quillsnout 2 ✅ (2021)', 'Quillsnout 2', 2021),
   name('Quillsnout ★★★★☆ (2019)', 'Quillsnout', 2019),
   untidy(name('EN - ★ (2016)', '★', 2016, 'en'), 'a title with no letter', 'EN - ★ (2016)'),

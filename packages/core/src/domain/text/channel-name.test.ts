@@ -22,7 +22,7 @@ describe('the marks around a name', () => {
     ['👨\u200D🚀 Larkhollow News', NAME],
     ['★ Larkhollow News ★', NAME],
     ['• Larkhollow News', NAME],
-    ['Larkhollow News ∞', NAME],
+    ['≡ Larkhollow News ⋆', NAME],
     ['\u200E↺\u200E Larkhollow News', NAME],
     ['↺ أخبار لاركهولو', 'أخبار لاركهولو'],
     // Beside a separator: what is before it is a code, or nothing.
@@ -49,7 +49,6 @@ describe('the marks around a name', () => {
     'Lucky ☆ Umbrella',
     'Lucky☆Umbrella',
     'Umbrella → Court',
-    'Lucky ∞ Umbrella',
     // It stands for a word, a letter or a number.
     'I ♥ Umbrella',
     'Umbrella, I ♥',
@@ -71,6 +70,14 @@ describe('the marks around a name', () => {
     'Umbrella ✚',
     'Umbrella ➕',
     'Umbrella ①',
+    // Infinity, the sign and the emoji, and what else mathematics reads as a word.
+    'Umbrella ∞',
+    '∞ Umbrella',
+    'Umbrella ♾\uFE0F',
+    'Umbrella √',
+    'Umbrella ∑',
+    'Umbrella ≠',
+    'Umbrella ∆',
     '🆕 Umbrella',
     'Umbrella™',
     'Umbrella ½',
@@ -191,6 +198,7 @@ describe('the headings that providers sell as channels', () => {
     '((Larkhollow))',
     '[[ Larkhollow ]]',
     '♥♥ Larkhollow ♥♥',
+    '∞∞ Larkhollow ∞∞',
     '🖤🖤 Larkhollow 🖤🖤',
     // Too few to be a line.
     '---',
