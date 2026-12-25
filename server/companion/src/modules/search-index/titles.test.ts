@@ -290,10 +290,15 @@ describe('P5 what it refuses', () => {
     ['lists beside a filter', { where: { genres: ['action'] }, alsoIn: ['1'] }, ['alsoIn']],
     ['a language not said', { unsaid: true }, ['unsaid']],
     ['the genres of a year', { where: { yearFrom: 2026 }, countGenres: true }, ['countGenres']],
+    [
+      'the adult entry',
+      { where: null, alsoIn: ['1'], alsoMarkedAdult: true, includeAdultItems: true },
+      ['where', 'alsoIn', 'alsoMarkedAdult'],
+    ],
   ])(
     '400 for what only Salon’s own categories ask (%s), which no answer here can hold yet: the capabilities say so',
     async (_what, asked, fields) => {
-      await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'] })]);
+      await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'], adult: true })]);
       await start();
       const answer = await ask100({ ...filmsWhere(), ...asked });
       expect([answer.statusCode, answer.json()]).toEqual([400, { error: 'invalid-body', fields }]);
