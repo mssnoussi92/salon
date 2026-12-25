@@ -1,0 +1,254 @@
+// `pnpm companion:films` (CMP-06; ADR-0011 §6; docs/briefs/CMP-06.md §5, §8): a pass of the film
+// database beside a household that searches, in the real companion process: its memory, and the limits
+// of a search, of a page of titles and of an index opened again. Exit 1 above any limit.
+//
+//   pnpm build && pnpm companion:films
+//
+// Five accounts have 133,647 invented films and series, as many as the five measured (docs/09 §2.7).
+// Most were asked about before, so the whole cache is there, and every file is written again when the
+// stretch starts and once more at its end. What is left takes it about a minute and a half.
+//
+// The build is the release's own code in bundles of this file's: the server with the notice, and the
+// stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
+// machine. Linux only (/proc).
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
+import { build } from 'rolldown';
+import { createCatalogue, FULL_SPEC } from '@salon/test-fixtures/generate-catalogue';
+import { serverConfig, stretchConfig } from '../rolldown.config.ts';
+import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
+import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
+import { questionOf } from '../src/modules/tmdb/question.ts';
+import { BUDGET } from './budget.ts';
+import { askTitles, FILTERS, PAGE, queriesFrom, searchIndex, titlesOf } from './index-driver.ts';
+import { peakDuring, startCompanion, startUntil, stop } from './processes.ts';
+
+const TITLES = 133_647;
+/** Of all titles: one large account, as measured, and four smaller ones. */
+const SHARES = [0.5, 0.2, 0.15, 0.1, 0.05] as const;
+/** So many were never asked about: at 4 a second, 75 s. */
+const LEFT = 300;
+const GIVE_UP_MS = 400_000;
+/** What the baseline takes, without the film database. */
+const ALONE_MS = 15_000;
+
+/** A word of its own for each title, or several would be one question. */
+const ownWord = (at: number): string =>
+  [...String(at)].map((digit) => 'abcdefghij'[Number(digit)] ?? '').join('');
+
+function inventedTitles(): ItemSummary[] {
+  // One catalogue has 79,807: the second one gives the rest.
+  const named = [1, 2].flatMap((seed) => {
+    const catalogue = createCatalogue({ ...FULL_SPEC, seed });
+    return (['get_series', 'get_vod_streams'] as const).flatMap((action) =>
+      (catalogue.respond(action, {}) as { readonly name: string }[]).map(({ name }) => ({
+        name,
+        kind: action === 'get_series' ? ('series' as const) : ('movie' as const),
+      })),
+    );
+  });
+  return named.slice(0, TITLES).map(({ name, kind }, at) => {
+    const own = `${name} ${ownWord(at)}`;
+    const { year = 2020, ...title } = itemTitleOf(own);
+    return {
+      kind,
+      ...{ id: String(at + 1), name: own, ...title, year, addedAt: 1_700_000_000_000 + at },
+      categoryIds: [String(at % 200)],
+      ...(at % 2 === 0 ? { tmdbId: 2_000_000_000 + at } : {}),
+    };
+  });
+}
+
+/** The accounts' index files; gives their IDs. */
+async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<IndexId[]> {
+  // Films and series in each: every account takes its share of both.
+  const shareOf = (at: number): number => {
+    const place = (at % 100) / 100;
+    let end = 0;
+    return SHARES.findIndex((share) => place < (end += share));
+  };
+  const makers = SHARES.map(() => createIndexFileMaker([]));
+  for (const [at, title] of titles.entries()) {
+    makers[shareOf(at)]?.add(title.kind === 'series' ? 'series' : 'movie', title);
+  }
+  const ids: IndexId[] = [];
+  for (const [at, maker] of makers.entries()) {
+    const id = at.toString(16).padStart(32, '0') as IndexId;
+    await maker.write(indexFileOf(dir, id), Date.now());
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** The answers about all of them but `LEFT`: comedies of their year, every third one nothing. */
+async function putAnswers(file: string, titles: readonly ItemSummary[]): Promise<void> {
+  const cache = await openTmdbCache(file, Date.now);
+  const every = Math.floor(titles.length / LEFT);
+  for (const [at, title] of titles.entries()) {
+    const question = at % every === 0 ? null : questionOf(title, []);
+    if (question === null) continue;
+    cache.set(question, at % 3 === 0 ? null : { genres: 0b100, year: 121, rating: 72, votes: 6 });
+  }
+  await cache.save();
+}
+
+/** The release's code, but for the address its worker connects to. */
+async function buildBundles(out: string, port: string, ca: string): Promise<string> {
+  const worker = fileURLToPath(new URL('../src/modules/tmdb/work-stretch.ts', import.meta.url));
+  const entry = join(out, 'entry.ts');
+  mkdirSync(out);
+  writeFileSync(
+    entry,
+    `import { Agent } from 'node:https';
+import { workStretch } from ${JSON.stringify(worker)};
+const to = ${JSON.stringify({ host: '127.0.0.1', port: Number(port), ca })};
+await workStretch(new Agent({ keepAlive: true, maxSockets: 1, ...to }));
+`,
+  );
+  const into = (config: typeof stretchConfig, file: string) =>
+    build({ ...config, output: { format: 'esm', file: join(out, file) } });
+  await into(serverConfig(true), 'server.mjs');
+  await into({ ...stretchConfig, input: entry }, 'tmdb-worker.mjs');
+  const dist = fileURLToPath(new URL('../../../dist/companion', import.meta.url));
+  symlinkSync(join(dist, 'node_modules'), join(out, 'node_modules'));
+  writeFileSync(join(out, 'version.json'), '{"version":"0.0.0","buildId":"bench"}');
+  return join(out, 'server.mjs');
+}
+
+const percentile = (values: readonly number[], share: number): number =>
+  values.toSorted((a, b) => a - b)[Math.ceil(values.length * share) - 1] ?? Number.NaN;
+
+interface Used {
+  readonly peakMb: number;
+  readonly searches: number[];
+  readonly pages: number[];
+  /** Of the companion's own line for each index that it opened. */
+  readonly openings: number[];
+  /** The line of the stretch, when there was one. */
+  readonly stretch: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** A person searches in each account and opens a category, until the stretch or the time is over. */
+async function useIt(
+  bundle: string,
+  state: string,
+  ids: readonly IndexId[],
+  more: Readonly<Record<string, string>>,
+  ms: number,
+): Promise<Used> {
+  const companion = await startCompanion(state, bundle, more);
+  try {
+    const searches: number[] = [];
+    const pages: number[] = [];
+    const openings: number[] = [];
+    let stretch: Used['stretch'];
+    let rest = '';
+    companion.process.stdout?.on('data', (chunk: Buffer) => {
+      const lines = `${rest}${chunk.toString('utf8')}`.split('\n');
+      rest = lines.pop() ?? '';
+      for (const line of lines) {
+        const { msg, ...fields } = JSON.parse(line) as Record<string, unknown>;
+        if (msg === 'index opened') openings.push(Number(fields['ms']));
+        if (msg === 'film database stretch ended') stretch = fields;
+      }
+    });
+    const until = performance.now() + ms;
+    const work = async (): Promise<void> => {
+      const first = ids[0] as IndexId;
+      const found: string[] = [];
+      for (const word of ['a', 'l', 'm', 'the', 'ا', 'ال']) {
+        found.push(...titlesOf((await searchIndex(companion, first, word, {})).results));
+      }
+      const queries = queriesFrom(found, 100);
+      const turn = async (at: number): Promise<void> => {
+        const id = ids[at % ids.length] as IndexId;
+        const query = queries[at % queries.length] as string;
+        searches.push((await searchIndex(companion, id, query, {})).ms);
+        const asked = FILTERS[FILTERS.length - 1] as (typeof FILTERS)[number];
+        const { total, ms } = await askTitles(companion, id, asked, 0, {});
+        const last = await askTitles(companion, id, asked, Math.max(0, total - PAGE), {});
+        pages.push(ms, last.ms);
+        await pause(50);
+      };
+      for (let at = 0; stretch === undefined && performance.now() < until; at += 1) await turn(at);
+      // Each file was written again a moment ago: they are opened again now.
+      for (let at = 0; at < 2 * ids.length; at += 1) await turn(at);
+    };
+    const peakMb = await peakDuring(companion, work());
+    return { peakMb, searches, pages, openings, stretch };
+  } finally {
+    await stop(companion.process);
+  }
+}
+
+const inMs = (values: readonly number[]): string =>
+  `P95 ${percentile(values, 0.95).toFixed(0)}, longest ${Math.max(...values).toFixed(0)} ms ` +
+  `(${String(values.length)})`;
+const lineOf = (name: string, { peakMb, searches, pages, openings }: Used): string =>
+  `${name}: ${peakMb.toFixed(0)} MB at the peak; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
+  `indexes opened ${inMs(openings)}\n`;
+
+async function main(): Promise<number> {
+  const base = mkdtempSync(join(tmpdir(), 'salon-film-pass-'));
+  const { child: films, match } = await startUntil(
+    /^film server: (\d+) (\S+);/m,
+    [fileURLToPath(new URL('./film-server.ts', import.meta.url))],
+    {},
+  );
+  const cleanUp = async (): Promise<void> => {
+    await stop(films);
+    rmSync(base, { recursive: true, force: true });
+  };
+  const giveUp = setTimeout(() => {
+    process.stderr.write(`companion films: not done after ${String(GIVE_UP_MS / 1000)} s\n`);
+    process.exitCode = 1;
+    void cleanUp().then(() => process.exit());
+  }, GIVE_UP_MS);
+  try {
+    const [, port = '', ca = ''] = match;
+    const certificate = Buffer.from(ca, 'base64').toString('utf8');
+    const bundle = await buildBundles(join(base, 'bundle'), port, certificate);
+    for (const folder of ['index', 'tmdb']) mkdirSync(join(base, folder));
+    const titles = inventedTitles();
+    const ids = await putIndexes(join(base, 'index'), titles);
+    const alone = await useIt(bundle, base, ids, {}, ALONE_MS);
+
+    const cacheFile = join(base, 'tmdb', 'answers.bin');
+    mkdirSync(join(base, 'tmdb'), { recursive: true });
+    await putAnswers(cacheFile, titles);
+    const keyFile = join(base, 'tmdb.token');
+    writeFileSync(keyFile, 'KEY-PART-1.KEY-PART-2.KEY-PART-3\n');
+    const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: keyFile };
+    const during = await useIt(bundle, base, ids, settings, GIVE_UP_MS);
+
+    const { asked, matched, written, why } = during.stretch ?? {};
+    // A stretch that did less than it should would measure nothing.
+    const isWhole = why === 'done' && Number(asked) >= LEFT && matched !== 0 && Number(written) > 0;
+    const isOk =
+      isWhole &&
+      during.peakMb <= BUDGET.buildPeakMb &&
+      percentile(during.searches, 0.95) <= BUDGET.searchP95Ms &&
+      percentile(during.pages, 0.95) <= BUDGET.titlesP95Ms &&
+      Math.max(...during.openings) <= BUDGET.reloadMs;
+    process.stdout.write(
+      `companion films (ADR-0011 §6), ${String(titles.length)} titles in ${String(ids.length)} ` +
+        `accounts: ${isOk ? 'ok' : 'ABOVE'}\n` +
+        `limits: ${String(BUDGET.buildPeakMb)} MB; ${String(BUDGET.searchP95Ms)}, ` +
+        `${String(BUDGET.titlesP95Ms)} and ${String(BUDGET.reloadMs)} ms\n` +
+        lineOf('alone', alone) +
+        lineOf('beside a stretch', during) +
+        `the cache ${(statSync(cacheFile).size / 1024 / 1024).toFixed(1)} MB; ` +
+        `the stretch ${JSON.stringify(during.stretch)}\n`,
+    );
+    return isOk ? 0 : 1;
+  } finally {
+    clearTimeout(giveUp);
+    await cleanUp();
+  }
+}
+
+process.exitCode = await main();

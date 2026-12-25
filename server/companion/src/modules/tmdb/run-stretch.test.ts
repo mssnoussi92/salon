@@ -56,7 +56,7 @@ const FILMS: readonly Invented[] = [1, 2].map((at) => ({
 const titles: readonly ItemSummary[] = [
   item('movie', '1', 'Larkhollow Part 1', {
     ...{ tmdbId: 2_000_000_001, year: YEAR, addedAt: 2 },
-    posterUrl: 'http://images.example/PICTURE.jpg',
+    image: 'http://images.example/PICTURE.jpg',
   }),
   item('movie', '2', 'Larkhollow Part 2', { year: YEAR, addedAt: 1 }),
 ];

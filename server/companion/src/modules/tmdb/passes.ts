@@ -34,13 +34,13 @@ export interface PassesDeps {
 
 export interface Passes {
   /** Once the index files are known. */
-  open(): void;
+  readonly open: () => void;
   /** A build wants the machine. Resolves when the worker is gone, its answers saved. */
-  pause(): Promise<void>;
+  readonly pause: () => Promise<void>;
   /** The build is over. `built`: its index, which gets what the cache knows first of all. */
-  resume(built?: IndexId): void;
+  readonly resume: (built?: IndexId) => void;
   /** Resolves as `pause` does; nothing starts any more. */
-  close(): Promise<void>;
+  readonly close: () => Promise<void>;
 }
 
 export function createPasses(deps: PassesDeps): Passes {
