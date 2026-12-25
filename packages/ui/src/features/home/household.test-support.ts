@@ -11,7 +11,9 @@ import {
   splitItemKey,
   type AccountId,
   type Favourite,
+  type ItemSummary,
   type LibraryKey,
+  type Programme,
   type Progress,
   type SeriesDetail,
 } from '@salon/core/domain';
@@ -166,6 +168,20 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     ),
     continueWatching: rowOf((each) => each.continueWatching, newest, 20),
     lastEpisodes: rowOf((each) => each.lastEpisodes, newest),
+    lastChannel: derived(
+      [
+        takingPart,
+        ...members.map((each) => each.library.lastChannel),
+      ] as readonly ReadableStore<unknown>[],
+      () =>
+        taking()
+          .flatMap(({ id, library: own }) => {
+            const last = own.lastChannel.get();
+            return last === null ? [] : [{ ...last, accountId: id }];
+          })
+          .sort((a, b) => b.watchedAt - a.watchedAt)[0] ?? null,
+      (a, b) => a?.itemKey === b?.itemKey && a?.accountId === b?.accountId,
+    ),
     favourites: {
       movie: rowOf((each) => each.movie, byAdded),
       series: rowOf((each) => each.series, byAdded),
@@ -191,6 +207,13 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     of: (libraryKey: LibraryKey) => libraryOf(libraryKey).service,
   };
 
+  /** One answer an account, each in its own time: what CORE-19d's `nowNext` asks for. */
+  const nowNext = vi.fn((accountId: AccountId, items: readonly ItemSummary[]) => {
+    const member = members.find(({ id }) => id === accountId);
+    return member === undefined
+      ? Promise.resolve(new Map<string, readonly Programme[]>())
+      : member.catalogue.nowNext(items);
+  });
   const listeners = new Set<(change: GroupedChange) => void>();
   const favourites = vi.fn(() => {
     const rows = new Map<string, GroupedChannel>();
@@ -221,6 +244,7 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     library,
     live: {
       favourites,
+      nowNext,
       onChanged(listener: (change: GroupedChange) => void) {
         listeners.add(listener);
         return () => void listeners.delete(listener);

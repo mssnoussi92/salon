@@ -10,15 +10,17 @@
 //   AC4); the one catalogue call Home makes is the live categories, in the background, so Live TV
 //   opens on cached data (AC1: "At start-up it loads only the live categories", PERF-01).
 // - OK on a Continue watching card plays it from where it stopped (05 §4.5, US-40 AC3); on the
-//   phone its ⋯ menu also starts it over or takes it out of the row (US-40 AC4). OK on an Up next
-//   card plays the episode its series page's main button names (US-34 AC2; up-next.ts), whose
-//   details Home reads in the background; Home draws its rows once they are known, or after
+//   phone and the laptop its ⋯ menu also starts it over or takes it out of the row (US-40 AC4). OK on
+//   an Up next card plays the episode its series page's main button names (US-34 AC2; up-next.ts),
+//   whose details Home reads in the background; Home draws its rows once they are known, or after
 //   UP_NEXT_WAIT_MS, so Up next doesn't push the rows down under the focus. OK on a favourite
 //   channel plays it, with the favourites as its zap list. OK on a favourite film or series opens
-//   its detail page (US-27, US-33): until that page's route exists, a film plays and a series opens
-//   the Series section, never a dead end (05 P6).
+//   its detail page (US-27, US-33) with the record's own item, its chips and raw name included.
+// - The phone, the Fold and the laptop show Continue watching and Up next as one row by date
+//   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
+//   (`evening`), which nobody asks for before a view shows them.
 import type { BadgeIndex, GroupedChannel } from '@salon/core/app';
-import type { AccountId, Favourite, LibrarySnapshot, Progress } from '@salon/core/domain';
+import type { AccountId, ItemKey, LibrarySnapshot, Progress } from '@salon/core/domain';
 import {
   writable,
   type PlayContext,
@@ -32,18 +34,29 @@ import type { AppContext, ScreenModel, TopSection } from '../../shell/types.ts';
 import { FAVOURITES_ID, FAVOURITES_LIST, zapEntriesOf } from '../live/lists.ts';
 import { groupListIdOf, zapEntriesWith } from '../live/zap-rows.ts';
 import { removeFromContinue } from '../movie-detail/resume.ts';
-import { isGrouped, sameRows, summaryOf } from './rows.ts';
+import { createEveningProgrammes, type EveningProgrammes } from './evening-programmes.ts';
+import {
+  cardKey,
+  continueList,
+  isGrouped,
+  itemsIn,
+  sameRows,
+  summaryOf,
+  type Drawn,
+} from './rows.ts';
 import { listsShown, sourceFor, type HomeSource } from './sources.ts';
 import type {
+  ContinueItem,
   HomeChannel,
   HomeDeps,
+  HomeLastChannel,
+  HomeMemory,
   HomeRecord,
   HomeRow,
   UpNextCard,
-  UpNextMemory,
 } from './types.ts';
 
-/** The browse tiles, in 05 §4.5's order. Accounts joins before Settings with US-06 (S07). */
+/** The TV's browse tiles, in 05 §4.5's order. */
 export const HOME_TILES: readonly TopSection[] = ['live', 'movies', 'series', 'settings'];
 
 /** After this long still reading the library, the rows' skeleton shows (05 §4.15.1). */
@@ -58,6 +71,12 @@ export const UP_NEXT_WAIT_MS = 300;
 export interface HomeModel extends ScreenModel {
   /** The rows with something in them, in order (US-16 AC2); a new value only when one changed. */
   readonly rows: ReadableStore<readonly HomeRow[]>;
+  /** Continue watching and Up next as one row by date (J1), its cards the same objects. */
+  readonly continued: ReadableStore<readonly ContinueItem[]>;
+  /** The channel watched last (J1); null without one, or when it isn't among those shown. */
+  readonly lastChannel: ReadableStore<HomeLastChannel | null>;
+  /** What the channels in sight show now and next (05 §2.17): the view says which are. */
+  readonly evening: Omit<EveningProgrammes, 'from'>;
   /** The library's badges (CORE-11b): the favourite films' watched tick and bar (US-31); null without one. */
   readonly badges: ReadableStore<BadgeIndex | null>;
   /** The library, every one shown, has been read: the rows (or the first-run Home) can show. */
@@ -69,6 +88,10 @@ export interface HomeModel extends ScreenModel {
   resume(record: HomeRecord<Progress>): void;
   /** OK on an Up next card (US-34 AC2): the series page's main button, with one OK. */
   playNext(card: UpNextCard): void;
+  /** The page of an Up next card's series. */
+  openSeries(card: UpNextCard): void;
+  /** Plays the channel watched last: as its favourite does when it is one. */
+  watch(channel: HomeLastChannel): void;
   /** The card's ⋯ menu, ↺ Start over (US-40 AC2): plays it from its start. */
   startOver(record: HomeRecord<Progress>): void;
   /**
@@ -89,17 +112,18 @@ function seriesOf(record: Progress): { readonly seriesId?: string } {
   return seriesId === undefined ? {} : { seriesId };
 }
 
-/** The detail page of a favourite film or series (03 §3.6: `#/movie/:id`, `#/show/:id`). */
-function detailPath(kind: 'movie' | 'series', id: string): string {
-  return `/${kind === 'movie' ? 'movie' : 'show'}/${encodeURIComponent(id)}`;
-}
+const sameCards = (a: readonly ContinueItem[], b: readonly ContinueItem[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
 
 export function createHomeModel(
   ctx: AppContext,
   deps: HomeDeps,
-  memory: UpNextMemory = { details: new Map() },
+  memory: HomeMemory = { details: new Map() },
 ): HomeModel {
   const rows = writable<readonly HomeRow[]>([], sameRows);
+  const continued = writable<readonly ContinueItem[]>([], sameCards);
+  const lastChannel = writable<HomeLastChannel | null>(null);
+  const evening = (memory.evening ??= createEveningProgrammes(ctx.clock));
   const badges = writable<BadgeIndex | null>(null);
   const loaded = writable(false);
 
@@ -107,6 +131,18 @@ export function createHomeModel(
   // enough; then they stay (a series joining Up next later never takes Home back to loading).
   let waited = false;
   let stopWait: Unsubscribe | undefined;
+  /** What this visit drew first; null until then, and when the rows are another view's. */
+  let drawn: Drawn | null = null;
+  const putInOrder = (): void => {
+    const next = itemsIn(rows.get(), 'upnext');
+    continued.set(continueList(itemsIn(rows.get(), 'continue'), next, drawn));
+    if (drawn !== null || !loaded.get()) return;
+    const [first] = continued.get();
+    drawn = {
+      first: first === undefined ? undefined : cardKey(first),
+      next: new Set(next.map((card): ItemKey => card.key)),
+    };
+  };
   const check = (): void => {
     const read = source.read.get();
     seen ||= read;
@@ -115,12 +151,15 @@ export function createHomeModel(
     if (read || (seen && !source.keepsRows)) {
       rows.set(source.rows.get());
       badges.set(source.badges.get());
+      lastChannel.set(source.lastChannel.get());
+      putInOrder();
     }
     if (loaded.get() || !read) return;
     if (source.settled.get() || waited) {
       stopWait?.();
       stopWait = undefined;
       loaded.set(true);
+      putInOrder();
       return;
     }
     stopWait ??= ctx.clock.after(UP_NEXT_WAIT_MS, () => {
@@ -137,9 +176,11 @@ export function createHomeModel(
   let seen = false;
   const follow = (): void => {
     seen = false;
+    drawn = null;
     const stores: readonly ReadableStore<unknown>[] = [
       source.rows,
       source.badges,
+      source.lastChannel,
       source.read,
       source.settled,
     ];
@@ -151,6 +192,7 @@ export function createHomeModel(
     source.dispose();
   };
   follow();
+  const stopAsking = evening.from((channel, signal) => source.nowNext(channel, signal));
   // Another view, or accounts that leave or come back so that two take part or don't any more: the
   // rows change in place, and the cards that stay keep the focus.
   const stopTogether = ctx.accounts?.together.subscribe(() => {
@@ -188,10 +230,7 @@ export function createHomeModel(
     }
     return zapEntries;
   };
-  const channelsShown = (): readonly HomeChannel[] => {
-    const row = rows.get().find(({ id }) => id === 'channels');
-    return row?.id === 'channels' ? row.items : [];
-  };
+  const channelsShown = (): readonly HomeChannel[] => itemsIn(rows.get(), 'channels');
 
   /** The account a record's card opens or plays from: its own, or the one in use. */
   const accountOf = (record: { readonly accountId?: AccountId }): AccountId | undefined =>
@@ -199,7 +238,7 @@ export function createHomeModel(
 
   /** Hands `ctx` to the player for the record's account; false with no account or item. */
   const play = (
-    record: HomeRecord<Progress | Favourite>,
+    record: LibrarySnapshot & { readonly accountId?: AccountId },
     extra: Partial<PlayContext> = {},
   ): boolean => {
     const accountId = accountOf(record);
@@ -231,10 +270,24 @@ export function createHomeModel(
     });
   };
 
+  /** A favourite channel plays with the favourites as its zap list. */
+  const playFavourite = (channel: HomeChannel): void => {
+    if (isGrouped(channel)) {
+      playGrouped(channel);
+      return;
+    }
+    const entries = zapList(channelsShown());
+    const index = entries.findIndex((entry) => entry.itemKey === channel.itemKey);
+    play(channel, index === -1 ? {} : { zapList: { listId: FAVOURITES_LIST, entries, index } });
+  };
+
   const libraryOf = (record: LibrarySnapshot) => source.libraryOf(record.libraryKey);
 
   return {
     rows,
+    continued,
+    lastChannel,
+    evening,
     badges,
     loaded,
     slow,
@@ -260,6 +313,20 @@ export function createHomeModel(
         ...(action.kind === 'resume' && action.atSec > 0 ? { startAtSec: action.atSec } : {}),
       });
     },
+    openSeries({ seriesId, last }) {
+      const path = `/show/${encodeURIComponent(seriesId)}`;
+      ctx.navigation.navigate(accountPath(path, last.accountId, deps.account.get()?.id));
+    },
+    watch(channel) {
+      const { itemKey } = channel;
+      const favourite = channelsShown().find((each) =>
+        isGrouped(each)
+          ? each.sources.some((of) => of.itemKey === itemKey)
+          : each.itemKey === itemKey,
+      );
+      if (favourite === undefined) play(channel);
+      else playFavourite(favourite);
+    },
     startOver(record) {
       play(record, seriesOf(record));
     },
@@ -270,28 +337,13 @@ export function createHomeModel(
       return removeFromContinue({ ...ctx, services }, [record.itemKey]);
     },
     open(favourite) {
-      if (isGrouped(favourite)) {
-        playGrouped(favourite);
+      if (isGrouped(favourite) || favourite.kind === 'live') {
+        playFavourite(favourite);
         return;
       }
       const item = summaryOf(favourite);
-      if (item === null) return;
-      if (favourite.kind === 'live') {
-        const entries = zapList(channelsShown());
-        const index = entries.findIndex((entry) => entry.itemKey === favourite.itemKey);
-        play(
-          favourite,
-          index === -1 ? {} : { zapList: { listId: FAVOURITES_LIST, entries, index } },
-        );
-        return;
-      }
-      if (favourite.kind !== 'movie' && favourite.kind !== 'series') return;
-      const path = detailPath(favourite.kind, item.id);
-      const inUse = deps.account.get()?.id;
-      if (ctx.navigation.navigate(accountPath(path, favourite.accountId, inUse))) return;
-      // No detail page yet (US-27, US-33): a film plays, a series opens its section.
-      if (favourite.kind === 'movie') play(favourite);
-      else ctx.navigation.navigate(sectionDef('series').path);
+      if (item === null || (favourite.kind !== 'movie' && favourite.kind !== 'series')) return;
+      deps.details[favourite.kind].open(ctx.navigation, item, favourite.accountId);
     },
     openSection(section) {
       ctx.navigation.navigate(sectionDef(section).path);
@@ -301,6 +353,7 @@ export function createHomeModel(
       stopLoaded();
       stopWait?.();
       stopTogether?.();
+      stopAsking();
       leave();
     },
   };

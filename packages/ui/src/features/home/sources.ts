@@ -7,12 +7,13 @@
 //   and grouped Live TV's favourite channels, a tile per channel whatever the accounts that have it.
 //   Library reads only (US-16 AC4): an account that is slow or down is missing nothing here.
 import type { BadgeIndex, GroupedChannel, OneLibrary } from '@salon/core/app';
-import type { AccountId, LibraryKey } from '@salon/core/domain';
+import type { AccountId, LibraryKey, Programme } from '@salon/core/domain';
 import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AccountPages, AppContext, TogetherLists } from '../../shell/types.ts';
 import { createHomeCatalogues, warmLiveTv } from './accounts.ts';
+import type { EveningChannel } from './evening-programmes.ts';
 import { homeRows, sameRows } from './rows.ts';
-import type { HomeAccounts, HomeDeps, HomeRow, UpNextMemory } from './types.ts';
+import type { HomeAccounts, HomeDeps, HomeLastChannel, HomeRow, UpNextMemory } from './types.ts';
 import { createUpNext, type UpNext } from './up-next.ts';
 
 export interface HomeSource {
@@ -30,6 +31,10 @@ export interface HomeSource {
    * account, whose cards play from the account in use: a switch empties its Home at once.
    */
   readonly keepsRows: boolean;
+  /** The channel watched last, when its server is shown here and its category isn't hidden (J1). */
+  readonly lastChannel: ReadableStore<HomeLastChannel | null>;
+  /** What a channel shows now and next (US-23); undefined: no answer. */
+  nowNext(channel: EveningChannel, signal: AbortSignal): Promise<readonly Programme[] | undefined>;
   /** The library a record is in: its resume point and its removal (ADR-0020 §10.5). */
   libraryOf(libraryKey: LibraryKey): OneLibrary | undefined;
   dispose(): void;
@@ -77,6 +82,8 @@ function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
     // and its failure is Live TV's to show.
     catalogue?.categories('live', { priority: 'background' }).catch(() => undefined);
   }
+  const nowNext: HomeSource['nowNext'] = async ({ item }, signal) =>
+    (await catalogue?.nowNext([item], { signal }))?.get(item.id);
   if (library === undefined) {
     return {
       rows: always([]),
@@ -84,6 +91,8 @@ function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
       read: always(true),
       settled: always(true),
       keepsRows: false,
+      lastChannel: always(null),
+      nowNext,
       libraryOf: () => undefined,
       dispose: () => undefined,
     };
@@ -101,6 +110,8 @@ function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
     read: derived([library.state], ([state]) => state.loaded),
     settled: upNext.settled,
     keepsRows: false,
+    lastChannel: library.lastChannel,
+    nowNext,
     libraryOf: () => library,
     dispose: () => upNext.dispose(),
   };
@@ -194,6 +205,12 @@ function togetherSource(
     read: derived([library.state, channels], ([state, rows]) => state.loaded && rows !== null),
     settled: upNext.settled,
     keepsRows: true,
+    lastChannel: library.lastChannel,
+    // The channel's own account, in grouped Live TV's turns: a slow one keeps nobody waiting.
+    nowNext: async ({ accountId, item }, signal) =>
+      accountId === undefined
+        ? undefined
+        : (await live.nowNext(accountId, [item], { signal })).get(item.id),
     libraryOf: (libraryKey) => library.of(libraryKey),
     dispose() {
       stopWarming();

@@ -70,8 +70,14 @@ export function indexAt(target: EventTarget | null): number | undefined {
   return Number.isInteger(index) && index >= 0 ? index : undefined;
 }
 
-/** The long press on a rail's cards: `open(index)` after 500 ms held still. */
-export function useLongPress(open: (index: number) => void): LongPressHandlers {
+/**
+ * The long press on a rail's cards: `open(index)` after 500 ms held still. `at`: which card is under the
+ * pointer, for a row that isn't a virtual list.
+ */
+export function useLongPress(
+  open: (index: number) => void,
+  at: typeof indexAt = indexAt,
+): LongPressHandlers {
   const { clock } = useApp();
   const press = useRef<Press | null>(null);
   const latest = useRef(open);
@@ -90,7 +96,7 @@ export function useLongPress(open: (index: number) => void): LongPressHandlers {
     onPointerDown(event) {
       end();
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
-      const index = indexAt(event.target);
+      const index = at(event.target);
       if (index === undefined) return;
       const pointer = event.pointerId;
       press.current = {

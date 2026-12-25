@@ -11,9 +11,11 @@ import {
   ACCOUNT,
   fakeCatalogue,
   fakeLibrary,
+  fakeDetails,
   fakePlayer,
   favourite,
   inProgress,
+  lastChannel,
   type LibraryContent,
 } from './test-support.tsx';
 import type { HomeAccount } from './types.ts';
@@ -21,7 +23,6 @@ import type { HomeAccount } from './types.ts';
 function setUp(
   content: LibraryContent & {
     readonly noLibrary?: boolean;
-    readonly routes?: readonly string[];
     readonly account?: HomeAccount | null;
   } = {},
 ) {
@@ -29,14 +30,7 @@ function setUp(
   const library = fakeLibrary(content);
   const catalogue = fakeCatalogue();
   const player = fakePlayer();
-  const routes = content.routes ?? [
-    '/movie/',
-    '/show/',
-    '/series',
-    '/live',
-    '/movies',
-    '/settings',
-  ];
+  const routes = ['/movie/', '/show/', '/series', '/live', '/movies', '/settings'];
   const navigate = vi.fn((path: string) => routes.some((route) => path.startsWith(route)));
   const navigation = { navigate };
   const ctx = {
@@ -50,8 +44,9 @@ function setUp(
   const account = writable<HomeAccount | null>(
     content.account === undefined ? ACCOUNT : content.account,
   );
-  const model = createHomeModel(ctx, { account, player });
-  return { model, clock, library, catalogue, player, navigate, navigation, account };
+  const details = fakeDetails();
+  const model = createHomeModel(ctx, { account, player, details });
+  return { model, clock, library, catalogue, player, details, navigate, navigation, account };
 }
 
 describe('the rows', () => {
@@ -136,7 +131,11 @@ describe('the catalogue', () => {
       navigation: { navigate: vi.fn() },
       services: { catalogue: { categories } },
     } as unknown as AppContext;
-    const model = createHomeModel(ctx, { account: writable(ACCOUNT), player: fakePlayer() });
+    const model = createHomeModel(ctx, {
+      account: writable(ACCOUNT),
+      player: fakePlayer(),
+      details: fakeDetails(),
+    });
     await expect(failed).rejects.toThrow('offline');
     expect(model.rows.get()).toEqual([]);
     model.dispose();
@@ -231,12 +230,22 @@ describe('favourites', () => {
     expect(player.play).not.toHaveBeenCalled();
   });
 
-  it('no detail page yet: a film plays, a series opens the Series section', () => {
-    const { model, navigate, player } = setUp({ routes: ['/series'] });
-    model.open(favourite('movie', '2'));
-    expect(player.play.mock.calls[0]?.[1].item).toMatchObject({ kind: 'movie', id: '2' });
-    model.open(favourite('series', '3'));
-    expect(navigate).toHaveBeenLastCalledWith('/series');
+  it('hands its item to the page, so the page has a title and a picture before its details', () => {
+    const { model, details, navigation } = setUp();
+    model.open(
+      favourite('movie', '2', { image: 'http://provider.example:8080/2.jpg', year: 2019 }),
+    );
+    expect(details.movie.open).toHaveBeenCalledExactlyOnceWith(
+      navigation,
+      expect.objectContaining({
+        kind: 'movie',
+        id: '2',
+        title: 'Film 2',
+        year: 2019,
+        image: 'http://provider.example:8080/2.jpg',
+      }),
+      undefined,
+    );
   });
 
   it('a damaged record opens nothing', () => {
@@ -244,6 +253,27 @@ describe('favourites', () => {
     model.open({ ...favourite('movie', '2'), itemKey: 'broken' as never });
     expect(navigate).not.toHaveBeenCalled();
     expect(player.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('the channel watched last (J1)', () => {
+  it('plays alone, or among the favourites when it is one', () => {
+    const { model, player } = setUp({
+      lastChannel: lastChannel('9'),
+      live: [favourite('live', '7'), favourite('live', '8')],
+    });
+    const last = model.lastChannel.get();
+    if (last === null) throw new Error('no last channel');
+    model.watch(last);
+    expect(player.play.mock.lastCall?.[1].item).toMatchObject({ kind: 'live', id: '9' });
+    expect(player.play.mock.lastCall?.[1]).not.toHaveProperty('zapList');
+    model.watch(lastChannel('8'));
+    expect(player.play.mock.lastCall?.[1].zapList).toMatchObject({ index: 1 });
+    expect(player.play.mock.lastCall?.[1].zapList?.entries).toHaveLength(2);
+  });
+
+  it('none without one', () => {
+    expect(setUp().model.lastChannel.get()).toBeNull();
   });
 });
 

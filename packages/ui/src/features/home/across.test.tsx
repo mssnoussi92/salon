@@ -7,7 +7,7 @@ import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import overlayStyles from '../../components/overlays.module.css';
 import cardStyles from '../../components/cards.module.css';
-import { movieEn } from '../movie-detail/messages.en.ts';
+import { homeEn } from './messages.en.ts';
 import {
   BACKUP,
   CABIN,
@@ -16,8 +16,8 @@ import {
   type Household,
   type MemberContent,
 } from './household.test-support.ts';
-import { railLayout } from './layouts.ts';
 import { LONG_PRESS_MS } from './long-press.ts';
+import pageStyles from './page.module.css';
 import {
   episode,
   favourite,
@@ -29,10 +29,11 @@ import {
   sync,
   type HomeHarness,
 } from './test-support.tsx';
+import { railLayout } from './tv-layouts.ts';
 
 afterEach(stopHome);
 
-const PHONE = { mode: 'touch', viewport: { inline: 412, block: 300 } } as const;
+const PHONE = { mode: 'touch' } as const;
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 async function settle(): Promise<void> {
   sync(() => undefined);
@@ -97,6 +98,13 @@ function rowOf(s: HomeHarness, id: string) {
   });
 }
 
+/** The cards of the phone's "Continue": their name, and the account under it. */
+const pageCards = (s: HomeHarness) =>
+  [...s.host.querySelectorAll('[data-focus-id$="/row.continue"] [data-card]')].map((card) => [
+    card.querySelector(`.${pageStyles['cardName'] ?? 'none'}`)?.textContent ?? null,
+    card.querySelector(`.${pageStyles['cardAccount'] ?? 'none'}`)?.textContent ?? null,
+  ]);
+
 const menuItem = (text: string): HTMLElement => {
   const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === text,
@@ -152,17 +160,14 @@ describe('three accounts together', () => {
   });
 
   it('a row that names accounts has a line more; the others keep their size', () => {
-    for (const screen of ['tv', 'desktop', 'phone', 'tablet'] as const) {
-      const line = screen === 'tv' ? 28 : 20;
-      for (const kind of ['continue', 'upnext', 'posters', 'channels'] as const) {
-        const plain = railLayout(kind, screen).tileCross ?? 0;
-        expect(railLayout(kind, screen, true).tileCross).toBe(plain + line);
-      }
+    for (const kind of ['continue', 'upnext', 'posters', 'channels'] as const) {
+      const plain = railLayout(kind).tileCross ?? 0;
+      expect(railLayout(kind, true).tileCross).toBe(plain + 28);
     }
   });
 
   it('OK on a card plays, or opens, in its account', async () => {
-    const s = await startHome({ household: three(), details: true });
+    const s = await startHome({ household: three() });
     sync(() => rowOf(s, 'continue')[1]?.button.click());
     expect(s.player.play.mock.lastCall?.[1]).toMatchObject({
       accountId: BACKUP.id,
@@ -199,23 +204,27 @@ describe('the phone’s card menu on another account’s card (US-40 AC4; 05 §5
     ]);
     sync(() => mores[1]?.click());
     await settle();
-    sync(() => menuItem(movieEn['movie.continue.remove']).click());
+    sync(() => menuItem(homeEn['home.card.remove']).click());
     await settle();
     expect(home.members[1]?.library.removeProgress).toHaveBeenCalledExactlyOnceWith(
       itemKeyOf(BACKUP.libraryKey, 'movie', '1'),
     );
     expect(home.first.library.removeProgress).not.toHaveBeenCalled();
     // The title is no longer there twice: no name under it.
-    expect(rowOf(s, 'continue').map(({ title, account }) => [title, account])).toEqual([
-      ['Film 1', null],
+    expect(pageCards(s)).toEqual([
       ['Film 3', null],
+      ['Series 40', null],
     ]);
   });
 
   it('a long press opens the same menu, and Resume plays from that account', async () => {
     const s = await startHome({ household: three(), ...PHONE });
-    const card = rowOf(s, 'continue')[2]?.button;
-    if (card === undefined) throw new Error('no card');
+    expect(pageCards(s)).toEqual([
+      ['Film 1', 'Backup'],
+      ['Film 3', null],
+      ['Series 40', null],
+    ]);
+    const card = s.card('Film 3');
     const press = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, button: 0 };
     sync(() => card.dispatchEvent(new PointerEvent('pointerdown', press)));
     s.clock.advance(LONG_PRESS_MS);
@@ -335,7 +344,7 @@ describe('the view changed in the chooser (US-69 AC10)', () => {
   });
 
   it('Back to Home comes back to the card that was left, another account’s included', async () => {
-    const s = await startHome({ household: three(), details: true });
+    const s = await startHome({ household: three() });
     for (let i = 0; i < 3; i += 1) s.press('down');
     s.press('right');
     s.press('right');
