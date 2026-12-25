@@ -173,11 +173,13 @@ Styles through the CSSOM only (Preact's `style` objects and direct `element.styl
 
 **The rhythm** (`RACE` in `race.ts`, every number of it, to be tuned on the real TV). Time decides it, not the remote: remotes repeat 5 to 30 times a second or never, and a slow TV gets their repeats late, in a heap.
 
-| Since the press | A step, one every 125 ms | Why |
+| Since the press | A step, one every 125 ms (`RACE.stepMs`) | Why |
 |---|---|---|
 | 0.4 s | a line | The press itself moved one; this says that it is a hold |
 | 2 s | a screen of whole lines (2 of posters, 10 of channels) | AC2 |
 | 4 s | what crosses the whole list in 7 s, a screen at least (6 lines of 334, 36 of 2,000) | Screens alone take 22 s for 2,000 films and 27 for 2,000 channels |
+
+**The TV's rebuilt lists have a rhythm of their own** (`brisk`, `BRISK` in `race.ts`; tried from 2026-12-25, the owner judges). Eight steps a second look like jerks however fast they are drawn, and §18's tiles can be drawn more often than §4's. So `RACE`'s step for the first half second (`easeMs`), slow enough to stop on a line, then one every 50 ms (`stepMs`) to the end. The table's distances a second stay: a step takes the share of a screen, or of the list, that goes with the time since the one before (`sinceMs`, 125 ms at most), so a TV that draws only ten a second goes as far, in longer steps, and none is longer than the table's. A list of short lines is as it was: a wall of posters (two lines a screen) goes a line at a time until 4 s.
 
 From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for any list. A number of lines ("five rows a step") would be slower than a screen in a list of channels.
 

@@ -198,11 +198,6 @@
   margin-inline-end: var(--space-6);
 }
 
-/* Settings, beside the other sections. */
-:root[data-ui='tv'][data-tv-stage] header nav > div > div:last-child {
-  margin-inline-start: var(--space-2);
-}
-
 :root[data-ui='tv'][data-tv-stage] header p + div {
   flex: 1 1 auto;
   order: 2;
@@ -212,6 +207,11 @@
   order: 1;
   margin-inline-start: auto;
   margin-inline-end: 0;
+}
+
+/* Settings, beside the other sections. */
+:root[data-ui='tv'][data-tv-stage] header nav > div > div:last-child {
+  margin-inline-start: var(--space-2);
 }
 
 /* ---- The columns on the table (05 §3.2): the categories 96 → 396, what one chooses from 430 → 1824,
