@@ -25,6 +25,7 @@ export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
     routes: [
       {
         pattern: `${MOVIE_PATH}:id`,
+        stage: { tableTop: 134, light: 'films' },
         ...acrossAccounts(() =>
           import('./movie-detail-screen.tsx').then((m) => m.movieDetailScreen(deps, handoff)),
         ),

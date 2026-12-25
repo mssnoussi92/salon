@@ -13,12 +13,10 @@ export const headerFr = {
 
   'header.expiry.in': 'Expire dans',
   'header.expiry.last': 'moins d’une minute',
-  'header.expiry.last.short': '<\u00a01\u00a0min',
   'header.expired': 'Expiré',
 
   'header.account': (name: string) => `Compte : ${name}`,
   'header.view.all': 'Tous les comptes',
-  'header.view.all.short': 'Tous',
   'header.view.showing': (view: string) => `Affichage : ${view}`,
   'header.expiry.of': (name: string) => `« ${name} » expire dans`,
   'header.ends': (whose: string | null, left: string) =>

@@ -206,7 +206,7 @@ type BackdropLoad = 'waiting' | 'loaded' | 'failed';
 /**
  * A backdrop that shows only once its image has loaded (05 §4.8). Until then, and for good when it
  * fails (an error, the pipeline's timeout, a URL that failed earlier), what lies under it stays: the
- * phone's poster, the plain page on TV and desktop. The art box's initials tile never shows, not
+ * phone's poster, the plain page on TV. The art box's initials tile never shows, not
  * even under the image's fade-in: the sheet shows the `<img>` alone, and only once loaded. A failed
  * backdrop leaves the page. `load` and `error` don't bubble, so the layer hears them in the capture
  * phase (added here: Preact names an `onLoadCapture` after the element's `onload`, which some test
@@ -250,8 +250,12 @@ function BackdropLayer(props: {
   );
 }
 
-/** Wide layouts: the backdrop behind the whole page at 30 %, under a scrim (05 §4.8, §4.9). */
+/**
+ * TV and the unfolded Fold: the backdrop behind the whole page at 30 %, under a scrim (05 §4.8, §4.9).
+ * Never on the laptop: the page is the table there (UI-13b), and a picture belongs in the wall's window.
+ */
 export function Backdrop({ name, src }: { readonly name: string; readonly src: string }) {
+  if (useUiMode() === 'desktop') return null;
   return (
     <BackdropLayer
       key={src}

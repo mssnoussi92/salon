@@ -52,7 +52,7 @@ describe('the expiry chip (US-09 AC1, AC2)', () => {
     expect(expiryChip(cd('expired', 0), french)?.text).toBe('Expiré');
   });
 
-  it('the last minute: "less than a minute", never "0 s"; "< 1 min" on a phone’s strip', () => {
+  it('the last minute: "less than a minute", never "0 s"', () => {
     const last = cd('danger', 0);
     expect(expiryChip(last, english)).toEqual({
       kind: 'danger',
@@ -60,10 +60,8 @@ describe('the expiry chip (US-09 AC1, AC2)', () => {
       text: 'less than a minute',
     });
     expect(timeLeft(last, french)).toBe('moins d’une minute');
-    expect(plain(accountExpiryChip(status(), last, english, true)?.text)).toBe('< 1 min');
-    expect(plain(accountExpiryChip(status(), last, french, true)?.text)).toBe('< 1 min');
     expect(plain(timeLeft(cd('danger', 1), english))).toBe('1 min');
-    expect(plain(timeLeft(cd('danger', 1), french, true))).toBe('1 min');
+    expect(plain(timeLeft(cd('danger', 1), french))).toBe('1 min');
   });
 
   it('no chip with more than 7 days left, no expiry, or an unknown one', () => {
