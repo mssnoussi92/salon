@@ -107,11 +107,13 @@ interface PlayerButtonProps {
   readonly focus?: FocusItemProps;
   /** A menu's trigger (⋯ More): whether its menu is open. */
   readonly expanded?: boolean;
+  /** What it opens: a menu, or the options sheet of a channel. */
+  readonly popup?: 'menu' | 'dialog';
 }
 
 /** A round icon button over the video, at the player's icon size (05 §2.10: 40 TV px). */
 function PlayerButton(props: PlayerButtonProps) {
-  const { id, icon, label, onPress, big = false, focus, expanded } = props;
+  const { id, icon, label, onPress, big = false, focus, expanded, popup = 'menu' } = props;
   const ref = useFocusItem(id, focus);
   return (
     <button
@@ -125,7 +127,7 @@ function PlayerButton(props: PlayerButtonProps) {
         INTERACTION_CLASSES.control,
       )}
       aria-label={label}
-      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-haspopup={expanded === undefined ? undefined : popup}
       aria-expanded={expanded === undefined ? undefined : expanded ? 'true' : 'false'}
       onClick={onPress}
     >
@@ -143,6 +145,7 @@ export interface FullscreenControl {
 
 /** ⋯ More's side of its menu or sheet: whether it is open, and what opens it. */
 export interface MoreMenuControl {
+  readonly popup: 'menu' | 'dialog';
   readonly expanded: boolean;
   open(): void;
 }
@@ -848,6 +851,7 @@ export function useMore(
   };
   return {
     expanded,
+    popup: options ? 'dialog' : 'menu',
     open: () =>
       sheets.open((part) => (options ? part.openOptions : part.openMore)(app, model, menu)),
   };
@@ -867,6 +871,7 @@ function MoreKey({ more, order }: { readonly more: MoreMenuControl; readonly ord
       label={t('player.more')}
       onPress={() => more.open()}
       expanded={more.expanded}
+      popup={more.popup}
       focus={{ order }}
     />
   );
