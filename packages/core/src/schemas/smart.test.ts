@@ -87,6 +87,30 @@ describe('SmartCategoriesSchema', () => {
     expect(new Set(read?.own.map(({ id }) => id)).size).toBe(SMART_LIMITS.own);
   });
 
+  it('reads what the household chose about Salon’s own list (US-72)', () => {
+    const value: SmartCategories = {
+      own: [],
+      hidden: ['series-top', 'live/ar/sport', 'movie/all/2026', 'movie/fr/2025', 'live/all/adult'],
+      view: 'provider',
+      languages: ['fr', 'ar', 'en'],
+    };
+    expect(settingOf(value)).toEqual(value);
+  });
+
+  it('leaves out of it what this build can’t read, and nothing else', () => {
+    const nobody = { own: [], hidden: [] };
+    expect(settingOf({ ...nobody, view: 'mosaic', languages: 'ar' })).toEqual(nobody);
+    expect(settingOf({ ...nobody, languages: ['de'] })).toEqual(nobody);
+    // Each language once, and none lost: its lists would have no place.
+    expect(settingOf({ ...nobody, languages: ['en', 'de', 'en'] })?.languages).toEqual([
+      'en',
+      'fr',
+      'ar',
+    ]);
+    const hidden = ['live/ar/sport', 'live/de/sport', 'movie/ar/plants', 'series/all/2026', 'a/b'];
+    expect(settingOf({ own: [], hidden })?.hidden).toEqual(['live/ar/sport']);
+  });
+
   it('refuses what isn’t the setting at all: the device keeps its own', () => {
     expect(settingOf('movies-top')).toBeUndefined();
     expect(settingOf({ own: 'a' })).toBeUndefined();

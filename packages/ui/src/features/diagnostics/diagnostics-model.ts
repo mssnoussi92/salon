@@ -8,9 +8,10 @@ import { ADULT_KEYWORD_RULES, LANGUAGE_RULES_VERSION } from '@salon/core/domain'
 import { writable, type LogEntry, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { VersionState } from '../settings/types.ts';
+import { filmDatabaseOf, type FilmDatabaseKey } from '../settings/film-database.ts';
 import { fetchVersionJson, parseVersionInfo } from '../settings/version.ts';
 import type { FactsInput } from './facts.ts';
-import { factsOf, filmDatabaseOf } from './facts.ts';
+import { factsOf } from './facts.ts';
 import { buildReport } from './report.ts';
 import { createScrubber } from './scrub.ts';
 import type {
@@ -18,7 +19,6 @@ import type {
   DiagnosticsPageDeps,
   DiagnosticsView,
   ErrorRow,
-  FilmDatabaseKey,
   KeyRow,
   LogTab,
   TimingRow,

@@ -7,8 +7,9 @@ import type { DeviceInfo, EngineName, UiMode } from '@salon/core/ports';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
 import type { UiModeSource, UiModeState } from '../../shell/types.ts';
+import type { FilmDatabaseKey } from '../settings/film-database.ts';
 import type { VersionState } from '../settings/types.ts';
-import { FILM_DATABASE_KEYS, type Fact, type FilmDatabaseKey } from './types.ts';
+import type { Fact } from './types.ts';
 import { ENGINE_NAME, joined } from './words.ts';
 
 export interface FactsInput {
@@ -37,13 +38,6 @@ const FILM_DATABASE = {
   missing: 'diagnostics.films.missing',
   refused: 'diagnostics.films.refused',
 } as const satisfies Readonly<Record<FilmDatabaseKey, MessageKey>>;
-
-/** `tmdbKey` of the home server's health (CMP-06); a word this build doesn't know says nothing. */
-export function filmDatabaseOf(health: unknown): FilmDatabaseKey | undefined {
-  if (typeof health !== 'object' || health === null) return undefined;
-  const { tmdbKey } = health as { readonly tmdbKey?: unknown };
-  return FILM_DATABASE_KEYS.find((known) => known === tmdbKey);
-}
 
 /** Settings' own words for the modes and the languages (05 §4.12, §7.6). */
 const MODE_NAME = {

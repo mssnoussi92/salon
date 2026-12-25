@@ -9,6 +9,8 @@ export const SALON_READING: ReadingLimits = {
   aheadCards: 40,
   maxCards: 2_000,
   railSettlesAfterMs: 5_000,
+  firstAnswerMs: 1_500,
+  drawEveryMs: 100,
 };
 
 /**

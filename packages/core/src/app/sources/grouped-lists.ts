@@ -14,38 +14,35 @@
 // - An account that fails is left out with a note; what is in so far goes to `onPartial` as each
 //   account answers.
 // - Who is shown, and in which order: AccountsView's taking-part accounts, the account in use first.
-//   Each account's categories are judged by its own library's choices (./library-languages.ts,
+//   Each account's categories are judged by its own library's choices (./account-categories.ts,
 //   ADR-0019 §2), and an adult item of a category that isn't goes with that library's adult switch
 //   (US-49 AC1), as in every list.
 // - Favourites are library records: one library read per server, no request
 //   (./library-favourites.ts; §4.7). They open and play from the first taking-part account on that
 //   library, the account in use first (§10.4).
-// - Category keys are memoised per account and `fetchedAt` (ADR-0020 §2.5), for the accounts that
-//   take part.
+// - Category keys are kept per account and list (./account-categories.ts; ADR-0020 §2.5), for the
+//   accounts that take part.
 // - Logs carry codes, ops, kinds and counts: never an AccountId, a nickname, a host or a name.
 import {
   AppFailure,
-  categoryKeyOf,
   fail,
-  MATCHING_RULES,
   type AccountId,
   type AppError,
   type CatalogueKind,
   type Category,
-  type CategoryMatchKey,
   type ItemSummary,
   type LibraryKey,
   type OperationId,
 } from '../../domain/index.ts';
-import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
+import type { LoadOpts, Revalidated } from '../../data/index.ts';
 import type { Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
 import { itemOfRecord } from '../library/snapshot.ts';
+import { createAccountCategoryLists } from './account-categories.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
 import { lookUp } from './lookup.ts';
-import { isSameList } from './same-list.ts';
-import { categoriesShown, isAdult, itemsShown } from './shown.ts';
+import { itemsShown } from './shown.ts';
 import type {
   AccountItem,
   CategoryGroup,
@@ -83,12 +80,6 @@ export interface Part<T> {
 interface FavouriteItem {
   readonly at: AccountItem;
   readonly addedAt: number;
-}
-
-/** An account's categories as last read. */
-interface Memo {
-  readonly list: Cached<Category[]>;
-  readonly keys: ReadonlyMap<string, CategoryMatchKey | null>;
 }
 
 export interface GroupedLists {
@@ -131,10 +122,9 @@ export interface GroupedLists {
 
 export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps): GroupedLists {
   const { data, view, languages, library, records, turns, clock, log } = deps;
-  const rules = deps.rules ?? MATCHING_RULES;
 
   // --- Reading ----------------------------------------------------------------------------------
-  const memos = new Map<AccountId, Memo>();
+  const names = createAccountCategoryLists(kind, deps);
   /** The last code logged for an account that was left out: once until it answers. */
   const logged = new Map<AccountId, AppError['code']>();
 
@@ -190,47 +180,12 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
     return soFar();
   }
 
-  /**
-   * The account's category list as just read, with its keys, computed once per list. The list itself
-   * is always the new one: what its names say (`Category.about`) may have come since with no tag that
-   * changed, and the keys don't hold it.
-   */
-  function memoOf(id: AccountId, list: Cached<Category[]>): Memo {
-    const memo = memos.get(id);
-    const keys =
-      memo !== undefined && isSameList(memo.list, list)
-        ? memo.keys
-        : new Map(
-            list.data.map((category) => [
-              category.id,
-              // An adult category matches only an adult one (§2.1), by its panel's flag or its name.
-              categoryKeyOf({ ...category, adult: isAdult(category) }, rules),
-            ]),
-          );
-    const next: Memo = { list, keys };
-    memos.set(id, next);
-    return next;
-  }
-
   /** One account's categories, judged by its own library's choices. */
   async function categoriesOf(id: AccountId, load: LoadOpts): Promise<AccountCategories> {
-    const libraryKey = deps.account(id)?.libraryKey;
-    if (libraryKey === undefined) throw fail('UNKNOWN', 'load-categories');
-    const [answer] = await Promise.all([
-      lookUp(deps, id, 'load-categories', load.signal, (c) => c.categories(kind, load)),
-      languages.of(libraryKey).ready(),
-    ]);
-    const { list, keys } = memoOf(id, answer);
-    const isShown = categoriesShown(languages.of(libraryKey).state.get(), kind, list.data);
-    return {
-      accountId: id,
-      libraryKey,
-      categories: list.data.map((category) => ({
-        category,
-        key: keys.get(category.id) ?? null,
-        visible: isShown(category),
-      })),
-    };
+    await names.read(id, load);
+    const judged = names.judged(id);
+    if (judged === undefined) throw fail('UNKNOWN', 'load-categories');
+    return judged;
   }
 
   // --- Favourites -------------------------------------------------------------------------------
@@ -326,7 +281,7 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
     rail(o = {}) {
       const load = loadOf(o);
       const ids = view.takingPart.get();
-      for (const id of memos.keys()) if (!ids.includes(id)) memos.delete(id);
+      names.keep(ids);
       const parts = ids.map((accountId): Part<AccountCategories> => ({
         accountId,
         load: () => categoriesOf(accountId, load),
@@ -337,7 +292,7 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
       }));
     },
 
-    categories: (id) => memos.get(id)?.list.data ?? NO_CATEGORIES,
+    categories: (id) => names.last(id)?.data ?? NO_CATEGORIES,
 
     async hide(group) {
       const written = new Set<string>();
@@ -349,8 +304,8 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
           written.add(at);
           const choices = languages.of(libraryKey);
           // An override is matched by name in the last list the service was given (ADR-0019 §3).
-          const memo = memos.get(accountId);
-          if (memo !== undefined) choices.visibleCategories(kind, memo.list.data);
+          const list = names.last(accountId);
+          if (list !== undefined) choices.visibleCategories(kind, list.data);
           await choices.setOverride(kind, category, 'hide');
         }
       } finally {
