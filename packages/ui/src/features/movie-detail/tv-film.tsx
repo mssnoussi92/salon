@@ -45,7 +45,7 @@ import { badgeProps, type Playable } from './playability.ts';
 import type { ResumePoint } from './resume.ts';
 import styles from './tv-film.module.css';
 import { MoreKey } from './tv-more.tsx';
-import { knownFacts, lineOf, pictureOf, WallChips } from './wall-words.tsx';
+import { genresOf, knownFacts, lineOf, pictureOf, shortLength, WallChips } from './wall-words.tsx';
 
 const detailOf = (state: DetailState) => (state.s === 'ready' ? state.detail : null);
 
@@ -58,7 +58,7 @@ function useFilmWall(props: {
 }): WallSays {
   const { model, item, state } = props;
   const translator = useTranslator();
-  const { t, format } = translator;
+  const { t } = translator;
   const account = useAccountName();
   const chips = useStore(model.chips);
   const badge = badgeProps(t, useStore(model.playable));
@@ -68,8 +68,9 @@ function useFilmWall(props: {
   const { year, rating } = knownFacts(item, translator);
   const facts = lineOf(
     year,
-    durationMs === undefined ? undefined : format.duration(durationMs),
-    genre === undefined ? undefined : isolate(genre),
+    durationMs === undefined ? undefined : shortLength(durationMs, translator),
+    // One line has room for two, or for one and the account's name.
+    genre === undefined ? undefined : isolate(genresOf(genre, account === null ? 2 : 1)),
     rating,
     account === null ? undefined : isolate(account),
   );
@@ -109,6 +110,7 @@ function useAbout(model: MovieDetailModel): () => void {
         return {
           title: item?.title ?? '',
           ...creditsOf(detail),
+          genre: metaOf(null, detail).genre,
           languages,
           tags: tagsOf(item === null ? [] : takenOff(item).tags, detail),
           rawName: rawNameOf(item),

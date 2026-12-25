@@ -15,6 +15,7 @@ export const movieFr = {
   'movie.rated': (value: string) => `note ${value}`,
   'movie.category': 'Dans la même catégorie',
   'movie.about': 'À propos du film',
+  'movie.about.genre': 'Genre',
   'movie.about.languages': 'Langues',
   'movie.about.version': 'Version',
   'movie.about.account': 'Compte',

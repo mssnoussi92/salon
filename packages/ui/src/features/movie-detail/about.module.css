@@ -36,5 +36,9 @@
 
 .tag {
   display: inline-block;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
   margin-inline-end: var(--space-2);
 }

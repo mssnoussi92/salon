@@ -1,0 +1,158 @@
+// The film's page on the TV laid out in a real Chromium with the real stylesheets (UI-16; 05 §3.2, §4.8,
+// §7.8): the boxes of 05, nothing cut, nothing over another, with long, Arabic and French words; the rail
+// that waits under the keys, and the table that rises for it. What the page does is tv-film.test.tsx's.
+// Placeholders only.
+import type { ItemSummary, MovieDetail } from '@salon/core/domain';
+import type { LibraryService } from '@salon/core/app';
+import { itemKeyOf } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { fakeShowLibrary } from '../series-detail/test-support.tsx';
+import {
+  ACCOUNT,
+  chosenFilm,
+  detail,
+  detailCatalogue,
+  listOf,
+  settle,
+  startDetail,
+  stopDetails,
+  type Detail,
+} from './test-support.tsx';
+import { box, control, drawn, frames, picture, styled, TV_SIZES } from './tv-page.test-support.ts';
+
+beforeAll(styled);
+afterEach(stopDetails);
+
+const LONG = 'An example film whose long title goes on and on until the end of the night';
+const ARABIC = 'فيلم المثال وعنوانه الطويل الذي لا ينتهي أبدا في الليل';
+const PLOT =
+  'A keeper of an invented lighthouse finds, on the night of a storm, that somebody answers her signals from an island that every map calls empty, and that the light has been moving closer for days.';
+
+interface Page {
+  readonly size?: readonly [number, number];
+  readonly film?: Partial<ItemSummary>;
+  readonly detail?: Partial<MovieDetail>;
+  /** Seconds into it. */
+  readonly at?: number;
+  readonly alone?: boolean;
+}
+
+async function open(options: Page = {}): Promise<Detail> {
+  const [width, height] = options.size ?? [1920, 1080];
+  await page.viewport(width, height);
+  const films = Array.from({ length: 14 }, (_, i) =>
+    chosenFilm(String(i + 1), {
+      title: `Example film ${String(i + 1)}`,
+      image: drawn(185, 278, i * 47),
+    }),
+  );
+  const film = { ...(films[2] as ItemSummary), ...options.film };
+  films[2] = film;
+  const catalogue = detailCatalogue();
+  catalogue.movieDetail.mockImplementation((id) =>
+    Promise.resolve({
+      data: detail(id, { plot: PLOT, backdrop: drawn(1280, 720, 210), ...options.detail }),
+      fetchedAt: 0,
+      stale: false,
+    }),
+  );
+  const key = itemKeyOf(ACCOUNT.libraryKey, 'movie', film.id);
+  const library = fakeShowLibrary(
+    options.at === undefined
+      ? new Map()
+      : new Map([[key, { positionSec: options.at, durationSec: 6120, updatedAt: 1 }]]),
+  );
+  const d = await startDetail({
+    uiMode: 'tv',
+    locale: 'fr-FR',
+    catalogue,
+    library: { ...library.service, continueWatching: writable([]) } as LibraryService,
+  });
+  await d.choose(film, options.alone === true ? undefined : listOf(films, 2));
+  await settle();
+  await document.fonts.ready;
+  await frames();
+  return d;
+}
+
+const table = (): number => box(document.querySelector('main')).top - 2;
+
+describe('the film’s page on the TV (05 §4.8)', () => {
+  for (const size of TV_SIZES) {
+    it(`${String(size[0])} px: the words over the table, the keys on it, the row out of sight`, async () => {
+      const d = await open({ size, at: 3000 });
+      await picture(`film-${String(size[0])}`);
+      expect(table()).toBeCloseTo(768, 0);
+      const keys = ['play', 'favourite', 'startover', 'options'].map((id) => box(control(id)));
+      for (const key of keys) {
+        expect(key.top).toBeCloseTo(880, -1);
+        expect(key.bottom - key.top).toBeCloseTo(104, 0);
+      }
+      expect(keys[0]?.left).toBeCloseTo(96, 0);
+      for (const [i, key] of keys.entries()) {
+        const next = keys[i + 1];
+        if (next !== undefined) expect(next.left - key.right).toBeCloseTo(24, 0);
+      }
+      const plot = box(control('wall/plot'));
+      expect(plot.bottom).toBeLessThan(768);
+      expect(d.focused()).toBe('play');
+    });
+  }
+
+  it('Down: the table rises, the wall names the poster', async () => {
+    const d = await open({ at: 3000 });
+    d.press('down');
+    await frames();
+    await picture('film-category');
+    expect(table()).toBeCloseTo(376, 0);
+    const rail = box(control('category'));
+    expect(rail.bottom).toBeLessThanOrEqual(1080);
+    expect(d.wall()).toContain('Example film 4');
+  });
+
+  it('the longest: a title on two lines, chips, a notice, keys in French', async () => {
+    await open({ film: { title: LONG, name: `FR - ${LONG} VOSTFR 4K` } });
+    await picture('film-long');
+    expect(box(control('wall/plot')).bottom).toBeLessThan(768);
+  });
+
+  it('More and the sheet about the film', async () => {
+    const d = await open({ at: 3000, film: { title: LONG, name: `FR - ${LONG} VOSTFR 4K` } });
+    d.press('up');
+    await frames();
+    await picture('film-plot');
+    d.press('ok');
+    d.press('ok', 'up');
+    await frames();
+    await picture('film-about');
+    expect(d.focused()).toBe('about.text');
+    d.press('back');
+    await frames();
+    expect(d.focused()).toBe('wall/plot');
+    d.press('down');
+    for (let i = 0; i < 3; i++) d.press('right');
+    expect(d.focused()).toBe('options');
+    d.press('ok');
+    d.press('ok', 'up');
+    await frames();
+    await picture('film-more');
+  });
+
+  it('an Arabic title is whole', async () => {
+    await open({ film: { title: ARABIC, name: ARABIC } });
+    await picture('film-arabic');
+    const title = document.querySelector('h1');
+    expect(title?.scrollHeight).toBeLessThanOrEqual((title?.clientHeight ?? 0) + 1);
+  });
+
+  it('a film with nothing but a title: its page is as calm', async () => {
+    await open({
+      alone: true,
+      film: { name: 'Example film', title: 'Example film' },
+      detail: { plot: '', genre: '', durationSec: 0, backdrop: '', director: '', cast: '' },
+    });
+    await picture('film-bare');
+  });
+});

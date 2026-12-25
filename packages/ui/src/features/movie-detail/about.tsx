@@ -11,6 +11,7 @@ import { chipNames, TagChip } from '../../components/badges.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { SideSheet } from '../../components/side-sheet.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { useUiMode } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -20,6 +21,8 @@ import styles from './about.module.css';
 export interface AboutFacts {
   readonly title: string;
   readonly plot?: string | undefined;
+  /** All of them: the wall has room for two. */
+  readonly genre?: string | undefined;
   readonly director?: string | undefined;
   readonly cast?: string | undefined;
   readonly languages?: readonly LanguageChip[];
@@ -62,15 +65,34 @@ const Provided = ({ text }: { readonly text: string }) => <bdi dir="auto">{text}
 function Text({ facts }: { readonly facts: ReadableStore<AboutFacts> }) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
-  const { plot, director, cast, languages = [], tags = [], rawName, account } = useStore(facts);
+  const {
+    plot,
+    genre,
+    director,
+    cast,
+    languages = [],
+    tags = [],
+    rawName,
+    account,
+  } = useStore(facts);
+  const tv = useUiMode() === 'tv';
   const id = `${SHEET}.text`;
   const text = useRef<HTMLDivElement | null>(null);
   const ref = useControl(id, {
     order: 0,
     onAction: (event) => (text.current === null ? undefined : scroll(text.current, event)),
   });
-  // The sheet has no row to enter on: its text is what one came for.
-  useLayoutEffect(() => engine.focus(scoped(id)), [engine, scoped, id]);
+  // The sheet has no row to enter on, and its text is what one came for: once the shell has given the
+  // sheet the focus, in this same commit.
+  useLayoutEffect(() => {
+    let here = true;
+    queueMicrotask(() => {
+      if (here) engine.focus(scoped(id));
+    });
+    return () => {
+      here = false;
+    };
+  }, [engine, scoped, id]);
   return (
     <div
       ref={(element) => {
@@ -78,7 +100,8 @@ function Text({ facts }: { readonly facts: ReadableStore<AboutFacts> }) {
         ref(element);
       }}
       tabIndex={-1}
-      class={cx(styles.text, FOCUS_RING_CLASSES.ring)}
+      // The TV's sheet has no other stop: a ring around all of it would say nothing.
+      class={cx(styles.text, !tv && FOCUS_RING_CLASSES.ring)}
     >
       {plot !== undefined && (
         <p class={styles.plot} dir="auto">
@@ -86,6 +109,11 @@ function Text({ facts }: { readonly facts: ReadableStore<AboutFacts> }) {
         </p>
       )}
       <dl class={styles.parts}>
+        {genre !== undefined && (
+          <Part label={t('movie.about.genre')}>
+            <Provided text={genre} />
+          </Part>
+        )}
         {director !== undefined && (
           <Part label={t('movie.director')}>
             <Provided text={director} />

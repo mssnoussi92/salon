@@ -23,6 +23,24 @@ export function knownFacts(item: ItemSummary | null, { t, format }: Translator) 
 export const lineOf = (...parts: readonly (string | undefined)[]): string =>
   parts.filter((part) => part !== undefined).join(', ');
 
+const MINUTE = 60_000;
+
+/** "1 h 48", "52 min": a film's length in a line where every letter counts (05 §3.6). */
+export function shortLength(ms: number, { format }: Pick<Translator, 'format'>): string {
+  const minutes = Math.round(ms / MINUTE);
+  const over = minutes % 60;
+  if (minutes < 60 || over === 0) return format.duration(ms);
+  return `${String(Math.floor(minutes / 60))} h ${over < 10 ? '0' : ''}${String(over)}`;
+}
+
+/** The first `most` of the provider's genres, which it writes as one text; the sheet has them all. */
+export const genresOf = (genre: string, most: number): string =>
+  genre
+    .split(/\s*[,/|]\s*/)
+    .filter((each) => each !== '')
+    .slice(0, most)
+    .join(', ');
+
 /** The window's picture (05 §2.14): the backdrop when there is one, the poster until then, else the ornament. */
 export function pictureOf(item: ItemSummary, backdrop: string | undefined): WindowPicture {
   const seed = item.title;

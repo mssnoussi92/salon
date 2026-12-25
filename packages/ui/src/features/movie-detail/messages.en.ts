@@ -23,6 +23,7 @@ export const movieEn = {
   'movie.category': 'In the same category',
   /** The sheet with everything the provider says (05 §4.8): its name in More, and its headings. */
   'movie.about': 'About this film',
+  'movie.about.genre': 'Genre',
   'movie.about.languages': 'Languages',
   'movie.about.version': 'Version',
   'movie.about.account': 'Account',

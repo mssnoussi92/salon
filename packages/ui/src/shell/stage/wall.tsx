@@ -98,7 +98,12 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
     <button
       ref={ref}
       type="button"
-      class={cx(styles.plot, FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control)}
+      class={cx(
+        styles.plot,
+        FOCUS_RING_CLASSES.ring,
+        FOCUS_RING_CLASSES.fill,
+        INTERACTION_CLASSES.control,
+      )}
       onClick={plot.onOpen}
     >
       {/* `dir` on the box that cuts it: its ellipsis falls at the text's own end. */}

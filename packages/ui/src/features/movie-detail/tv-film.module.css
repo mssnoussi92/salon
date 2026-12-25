@@ -2,6 +2,9 @@
    how much is left, centred 55 down; the keys, 104 high, from 110; the same category under them, out of
    sight until the table rises for it. */
 .page {
+  /* Also while the table stands at 376, where the frame leaves the words the wall's colour. */
+  --color-text-secondary: var(--color-text-on-table);
+
   padding-inline-start: 6rem;
   padding-inline-end: 6rem;
 }
@@ -35,6 +38,8 @@
 
 .keys {
   --control-height: 6.5rem;
+  --type-body-size: 1.75rem;
+  --type-body-line: 2.375rem;
 
   display: flex;
 }
@@ -70,6 +75,7 @@
 
 /* The posters and the room of their rings, from before the margin to the screen's end. */
 .rail {
+  margin-block-start: 0.5rem;
   block-size: 22.3125rem;
   margin-inline-start: -1.5rem;
   margin-inline-end: -6rem;

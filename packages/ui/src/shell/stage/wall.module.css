@@ -279,8 +279,10 @@
   line-height: 2.375rem;
 }
 
+/* Its ring stays clear of the line over it. */
 :root[data-ui='tv'] .plot {
   max-inline-size: 46rem;
+  margin-block-start: 1.125rem;
 }
 
 :root[data-ui='tv'] .three {
