@@ -37,7 +37,7 @@ const NEVER = writable(false);
 const NO_NAME = writable<string | null>(null);
 
 /** What is on now and after, in order. */
-export const eveningOf = (
+const eveningOf = (
   programmes: readonly Programme[] | undefined,
   now: number,
 ): readonly Programme[] =>

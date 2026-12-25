@@ -603,7 +603,7 @@ function GuideKeys({
 }
 
 /** The start edge (the laptop), the end (sideways), over the table (upright), or the Fold's page. */
-export type GuidePlace = 'start' | 'end' | 'foot' | 'page';
+type GuidePlace = 'start' | 'end' | 'foot' | 'page';
 
 export interface GuideProps {
   readonly guide: ChannelGuide;

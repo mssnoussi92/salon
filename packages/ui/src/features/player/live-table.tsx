@@ -169,7 +169,7 @@ function LastKey(props: { readonly model: PlayerModel; readonly last: ChannelBan
     >
       {laptop && <Icon name="chevron-start" />}
       <span class={styles.lastArt}>
-        <Plate name={last.title} logo={last.image} class={styles.smallPlate} />
+        <Plate name={last.title} logo={last.image} />
       </span>
       <span class={styles.lastWords}>
         {!laptop && <span class={styles.backTo}>{t('player.table.back')} </span>}

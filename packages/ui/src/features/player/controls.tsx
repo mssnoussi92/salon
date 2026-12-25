@@ -148,7 +148,7 @@ export interface MoreMenuControl {
 }
 
 /** The live table, on the phone, the Fold and the laptop (UI-18). */
-export interface TablePlace {
+interface TablePlace {
   readonly layout: LiveLayout;
   /** Its options sheet; null when it would be empty. */
   readonly more: MoreMenuControl | null;
