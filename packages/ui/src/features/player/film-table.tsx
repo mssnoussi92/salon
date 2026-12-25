@@ -136,7 +136,7 @@ function FilmWordsView(props: FilmTableProps) {
   }
   return (
     <div class={cx(styles.lines, layout === 'side' && styles.low)}>
-      <div class={styles.head}>
+      <div class={cx(styles.head, layout === 'laptop' && styles.wide)}>
         <Words model={model} />
         {ends}
         {layout === 'laptop' && <Clock />}

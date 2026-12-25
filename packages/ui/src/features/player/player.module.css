@@ -471,6 +471,15 @@
   transform: translateY(-50%);
 }
 
+.centre > .big {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+.centre > .big + .big {
+  margin-inline-start: var(--space-8);
+}
+
 /* The double-tap's arrow (CHORE-PLAYER-13): the back arrow, turned for a jump ahead. Physical, as
    time runs left to right in both directions (UX §5.8, §7.7): the icon mirrors itself in a
    right-to-left layout, so its box turns it back there. */
@@ -913,6 +922,11 @@
   --table-room: calc(7.75rem + var(--safe-area-bottom));
 }
 
+/* What stands on the middle of the picture: of what the table leaves of it. */
+.player[data-layout='side'] .overlay[data-layout] .centre {
+  top: calc((100% - var(--table-room)) / 2);
+}
+
 .player[data-layout='side'] .top {
   position: relative;
   align-items: flex-start;
@@ -1016,10 +1030,10 @@
   max-inline-size: none;
 }
 
-.player[data-layout='upright'] .cardButton:first-child {
-  flex: 1 1 auto;
-}
-
 .player[data-layout='upright'] .cardButton {
   white-space: nowrap;
+}
+
+.player[data-layout='upright'] .cardButton:first-child {
+  flex: 1 1 auto;
 }

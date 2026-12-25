@@ -22,7 +22,7 @@ export function FilmSeek({ host, buffering }: { readonly host: KeyHost; bufferin
         format.duration(position * 1000),
         format.duration(duration * 1000),
       )}
-      timeLabel={clockOf(position)}
+      {...(model.uiMode === 'tv' ? { timeLabel: clockOf(position) } : {})}
       buffering={buffering}
       onScrub={(sec, phase) => model.scrub(sec, phase)}
       focus={{ onAction: (event) => handleKey(host, event, 'seek') }}

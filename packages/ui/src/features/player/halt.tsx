@@ -344,11 +344,15 @@ export function HaltWords({ halt, layout }: { readonly halt: Halt; readonly layo
 }
 
 /** The accounts tried, as stops on a thread (05 §4.14): never focusable. */
-function Stops(props: { readonly model: PlayerModel; readonly stops: readonly Stop[] }) {
+function Stops(props: {
+  readonly model: PlayerModel;
+  readonly stops: readonly Stop[];
+  readonly lying: boolean;
+}) {
   const { t } = useTranslator();
   const accounts = useStore(props.model.sources?.accounts ?? NO_VIEWS);
   return (
-    <ol class={styles.stops}>
+    <ol class={cx(styles.stops, props.lying && styles.lying)}>
       {props.stops.map(({ accountId, state }) => {
         const starting = state === 'starting';
         return (
@@ -368,17 +372,29 @@ function Stops(props: { readonly model: PlayerModel; readonly stops: readonly St
 }
 
 /** What Salon does about the source, with two or more accounts (05 §4.11.7), or the note of an end. */
-export function HaltBlock({ halt, model }: { readonly halt: Halt; readonly model: PlayerModel }) {
+export function HaltBlock(props: {
+  readonly halt: Halt;
+  readonly model: PlayerModel;
+  /** The table is wider than tall. */
+  readonly lying: boolean;
+}) {
+  const { halt, model, lying } = props;
   const { run, note } = halt;
   if (run === null || model.sources === null) {
     return (
       <div class={styles.block}>{note !== undefined && <p class={styles.line}>{note}</p>}</div>
     );
   }
-  return <Sources run={run} model={model} />;
+  return <Sources run={run} model={model} lying={lying} />;
 }
 
-function Sources({ run, model }: { readonly run: SourcesRun; readonly model: PlayerModel }) {
+interface SourcesProps {
+  readonly run: SourcesRun;
+  readonly model: PlayerModel;
+  readonly lying: boolean;
+}
+
+function Sources({ run, model, lying }: SourcesProps) {
   const { t } = useTranslator();
   const { sources } = model;
   const stops = useStore(sources?.stops ?? NO_STOPS);
@@ -408,7 +424,7 @@ function Sources({ run, model }: { readonly run: SourcesRun; readonly model: Pla
   const busy = line.line === 'looking';
   return (
     <div class={styles.block}>
-      {thread && <Stops model={model} stops={stops} />}
+      {thread && <Stops model={model} stops={stops} lying={lying} />}
       <p class={styles.line} role="status">
         {busy && <Spinner size="inline" delayed={false} />}
         {said && <span class={UTILITY_CLASSES.visuallyHidden}>{words}</span>}

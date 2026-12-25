@@ -147,6 +147,43 @@
   color: var(--color-text-secondary);
 }
 
+/* On a table wider than tall the thread lies (UX §2.17): the names under their stops. */
+.lying {
+  display: flex;
+}
+
+.lying > .stop {
+  flex: 0 1 17.5rem;
+  display: block;
+  min-inline-size: 0;
+}
+
+.lying > .stop::before {
+  top: 0.6875rem;
+  inline-size: calc(100% - 1.5rem);
+  block-size: 2px;
+  margin-inline-start: calc(1.5rem - 100%);
+}
+
+.lying .dot {
+  inline-size: 1.5rem;
+}
+
+.lying .stopName,
+.lying .why {
+  display: block;
+  padding-inline-end: var(--space-3);
+}
+
+.lying .stopName {
+  margin-block-start: var(--space-1);
+}
+
+.lying .why {
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
 .block {
   min-inline-size: 0;
 }

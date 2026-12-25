@@ -19,8 +19,8 @@ export interface SeekBarProps extends FocusableProps {
   readonly duration: number;
   /** "42 minutes 10 seconds of 1 hour 52 minutes" (05 §7.3). */
   readonly valueText: string;
-  /** "42:10", shown above the thumb while focused. */
-  readonly timeLabel: string;
+  /** "42:10", shown above the thumb while focused; none where the time reached stands beside the bar. */
+  readonly timeLabel?: string;
   /** The stream is buffering: the marker by the time (05 §8.1 Loading). */
   readonly buffering?: boolean;
   /** A live stream: there is nothing to seek, the bar is hidden (05 §8.1 Disabled). */
@@ -110,9 +110,11 @@ function Track(props: SeekBarProps) {
         )}
         <span class={styles.fill} style={{ transform: `scaleX(${part})` }} />
         <span class={styles.thumbLane} style={{ transform: `translateX(${part * 100}%)` }}>
-          <span class={styles.time} aria-hidden="true">
-            {props.timeLabel}
-          </span>
+          {props.timeLabel !== undefined && (
+            <span class={styles.time} aria-hidden="true">
+              {props.timeLabel}
+            </span>
+          )}
           <span class={styles.thumb} />
         </span>
       </span>

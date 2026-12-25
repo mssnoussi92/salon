@@ -46,7 +46,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { TagChip } from '../../components/badges.tsx';
 import { cx } from '../../components/control.ts';
-import { SeekBar } from '../../components/seek-bar.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
@@ -62,14 +61,12 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import {
   hasMenu,
   TrackSelect,
-  useTrackMenu,
   type FileRows,
   type TrackKind,
 } from '../tracks/track-menu.tsx';
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { FilmSeek } from './film-seek.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
-import type { TableLayout } from './table-layout.ts';
 import type { MoreMenu } from './more.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
@@ -631,7 +628,6 @@ interface FilmControlsProps {
 
 function FilmControls(props: FilmControlsProps) {
   const { model, paused, buffering, host, files } = props;
-  const { t, format } = useTranslator();
   const time = useStore(model.time);
   const remaining = time.duration > 0 ? `−${clockOf(time.duration - time.position)}` : '';
   const end = useRef<HTMLDivElement>(null);
