@@ -21,13 +21,17 @@ export interface StretchInput extends StretchOrder {
 }
 export type ToStretch = 'stop' | 'kept';
 export type FromStretch =
+  | { readonly type: 'unbounded' }
   | { readonly type: 'filled'; readonly file: FilledFile }
   | { readonly type: 'problem'; readonly indexId: IndexId; readonly problem: FileProblem }
   | { readonly type: 'end'; readonly end: StretchEnd };
 
+/** It ended without a word, or its heap had no limit and it did nothing. */
+export type BrokenOff = 'broken-off' | 'heap-limit';
+
 export interface RunningStretch {
   /** Settles once the worker is gone, and the files are in their places. Never rejects. */
-  readonly ended: Promise<StretchEnd | 'broken-off'>;
+  readonly ended: Promise<StretchEnd | BrokenOff>;
   readonly stop: () => void;
 }
 /** This file's in the companion; a fake in the tests of the passes. */
@@ -61,12 +65,13 @@ export function createStartStretch({
     const tell = (message: ToStretch): void => {
       worker.postMessage(message);
     };
-    let end: StretchEnd | undefined;
+    let end: StretchEnd | BrokenOff = 'broken-off';
     let cancel = nothing;
     /** One after another: the last one is over when the worker's end is told. */
     let atWork: Promise<void> = Promise.resolve();
     worker.on('message', (message: FromStretch) => {
       if (message.type === 'end') end = message.end;
+      else if (message.type === 'unbounded') end = 'heap-limit';
       else if (message.type === 'problem') {
         const { indexId, problem } = message;
         // What the disk refuses may be good. The searches say it, if it stays so.
@@ -84,11 +89,11 @@ export function createStartStretch({
     });
     // It may be anything: `ended` says that it broke off, and repeats nothing of it.
     worker.on('error', nothing);
-    const ended = new Promise<StretchEnd | 'broken-off'>((resolve) => {
+    const ended = new Promise<StretchEnd | BrokenOff>((resolve) => {
       worker.once('exit', () => {
         cancel();
         void atWork.then(() => {
-          resolve(end ?? 'broken-off');
+          resolve(end);
         });
       });
     });

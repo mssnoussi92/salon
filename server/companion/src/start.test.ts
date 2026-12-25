@@ -66,11 +66,19 @@ describe('start', () => {
 describe('the key of the film database (CMP-06)', () => {
   const WARNING = 'the key of the film database is missing';
 
-  /** Starts with these settings: what `health` says, now and after `then`, and the log. */
-  async function run(more: Record<string, string>, then: () => void = () => undefined) {
+  /**
+   * Starts with these settings: what `health` says, now and after `then`, and the log. No index is
+   * there, so nothing is asked, whatever the key.
+   */
+  async function run(
+    more: Record<string, string>,
+    then: () => void = () => undefined,
+    hasTmdbNotice = true,
+  ) {
     const lines: string[] = [];
     const env = { ...ENV, SALON_INSTANCE: 'dev', ...more };
-    const companion = await start({ env, log: { write: (l) => lines.push(l) }, versionFile });
+    const log = { write: (line: string) => lines.push(line) };
+    const companion = await start({ env, log, versionFile, hasTmdbNotice });
     const first = await get(companion.port, '/api/v1/health');
     then();
     const second = await get(companion.port, '/api/v1/health');
@@ -100,6 +108,15 @@ describe('the key of the film database (CMP-06)', () => {
     expect(later.first).toMatchObject({ tmdbKey: 'present' });
     expect(later.log).not.toContain('film database');
     expect(JSON.stringify(later.first)).not.toContain('PASS');
+  });
+
+  it('a build whose About has no notice says that it asks nothing (US-73 AC6)', async () => {
+    const file = join(dir, 'tmdb.token');
+    writeFileSync(file, 'PASS\n');
+    const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: file };
+    const { first, log } = await run(settings, undefined, false);
+    expect(first).toMatchObject({ tmdbKey: 'present' });
+    expect(log).toContain('About has no notice of the film database: this build asks it nothing');
   });
 
   it('an empty file and a folder are no key', async () => {

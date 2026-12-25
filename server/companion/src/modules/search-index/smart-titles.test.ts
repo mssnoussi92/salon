@@ -111,7 +111,7 @@ describe('N8 countFact: what a kind’s titles say of themselves, in numbers', (
       { rating: 8, genre: 'Comedy, Drama' },
       { rating: 7.9, genre: 'Talk' },
       { rating: 7, genre: 'Talk, Western' },
-      { rating: 6.9 },
+      { rating: 6.9, tmdbId: 2_000_000_001 },
     ]) {
       const one = title('One', more);
       const own = factFor(one);
@@ -120,7 +120,7 @@ describe('N8 countFact: what a kind’s titles say of themselves, in numbers', (
     expect(counts).toEqual({
       titles: 8,
       ...{ rating: 7, ratingNotBelieved: 2, rating7: 4, rating8: 2 },
-      ...{ year: 2, genre: 2, genreUnknown: 1, yearOfList: 0, genreOfList: 0 },
+      ...{ year: 2, genre: 2, genreUnknown: 1, yearOfList: 0, genreOfList: 0, tmdbId: 1 },
     });
   });
 

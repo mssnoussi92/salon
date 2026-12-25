@@ -3,8 +3,8 @@
 // each in a worker of its own: between two of them, and before a build, all of its memory is back.
 //
 // - A pass starts when the companion does, after a build, and every night at 01:00.
-// - After five failures in a row, a refused key or a stretch that broke off, only the next 01:00 or a
-//   restart asks again. A build still gets what the cache knows, at once.
+// - After five failures in a row, a refused key, a full disk or a stretch that broke off by itself, only
+//   the next 01:00 or a restart asks again. A build still gets what the cache knows, at once.
 // - Without a key nothing is asked, and nothing deleted but what is too old: the nights go on for that.
 //
 // It logs a line a stretch, with numbers alone.
@@ -13,7 +13,7 @@ import type { Clock, Logger } from '@salon/core/ports';
 import type { IndexFiles } from '../search-index/types.ts';
 import type { TmdbKey } from '../../tmdb-key.ts';
 import { nextNight } from './night.ts';
-import type { RunningStretch, StartStretch } from './run-stretch.ts';
+import type { BrokenOff, RunningStretch, StartStretch } from './run-stretch.ts';
 import type { StretchEnd } from './stretch.ts';
 
 /** No fact stays longer in a file. The 29 days are when it is written again (fill-file.ts). */
@@ -54,7 +54,9 @@ export function createPasses(deps: PassesDeps): Passes {
   let failuresInRow = 0;
   /** It ended badly: only the night, or a restart, asks again. */
   let isResting = false;
-  /** 01:00 came during a stretch: whatever that one says, another follows. */
+  /** Another stretch follows the one that runs. */
+  let isMore = false;
+  /** 01:00 came during it: whatever that one says, a new pass follows. */
   let isNightDue = false;
   let genresCheckedAt = -Infinity;
   /** TMDB's own word, on the clock that never goes back. */
@@ -64,7 +66,12 @@ export function createPasses(deps: PassesDeps): Passes {
   let cancelWait = (): void => undefined;
 
   function start(): void {
-    if (isClosed || paused > 0 || running !== undefined) return;
+    if (isClosed || paused > 0) return;
+    if (running !== undefined) {
+      isMore = true;
+      return;
+    }
+    isMore = false;
     const all = files.all();
     const mayAsk = !isResting && clock.monotonic() >= notBefore && all.length > 0;
     const token = mayAsk ? key.read() : undefined;
@@ -83,14 +90,15 @@ export function createPasses(deps: PassesDeps): Passes {
   }
 
   async function onEnd(
-    end: StretchEnd | 'broken-off',
+    end: StretchEnd | BrokenOff,
     hasAsked: boolean,
     from: number,
   ): Promise<void> {
     const ms = Math.round(clock.monotonic() - from);
-    if (end === 'broken-off') {
+    if (typeof end === 'string') {
       log.warn('film database stretch ended', { ms, why: end });
-      isResting = true;
+      // Unless it was told to stop, and took too long: then it is the machine that was slow.
+      if (paused === 0 && !isClosed) isResting = true;
     } else {
       const isGood = end.why !== 'failures' && end.why !== 'refused' && end.why !== 'disk';
       log[isGood ? 'info' : 'warn']('film database stretch ended', {
@@ -104,11 +112,18 @@ export function createPasses(deps: PassesDeps): Passes {
     }
     await dropOld();
     running = undefined;
-    const isMore = end !== 'broken-off' && end.why === 'hour';
-    if (isMore || isNightDue) {
-      isNightDue = false;
-      start();
-    }
+    if (isNightDue) startNight();
+    else if (isMore || (typeof end !== 'string' && end.why === 'hour')) start();
+  }
+
+  /** A new pass, whatever the last one ended with. */
+  function startNight(): void {
+    isNightDue = running !== undefined;
+    if (isNightDue) return;
+    isResting = false;
+    failed = [];
+    failuresInRow = 0;
+    start();
   }
 
   function onAsked({ why, waitMs, counts, ...pass }: StretchEnd): void {
@@ -121,7 +136,11 @@ export function createPasses(deps: PassesDeps): Passes {
     if (waitMs === undefined) return;
     notBefore = clock.monotonic() + waitMs;
     cancelWait();
-    cancelWait = clock.after(waitMs, start);
+    cancelWait = clock.after(waitMs, () => {
+      // Its timer may be a moment early, and nothing else would start the pass again by day.
+      notBefore = -Infinity;
+      start();
+    });
   }
 
   /** Their writing failed for days, or their worker did: the index is built again when asked for. */
@@ -133,14 +152,12 @@ export function createPasses(deps: PassesDeps): Passes {
   }
 
   function waitForNight(): void {
-    cancelNight = clock.after(nextNight(clock.now()) - clock.now(), () => {
+    const night = nextNight(clock.now());
+    cancelNight = clock.after(night - clock.now(), () => {
+      // A timer may be a moment early, and a clock put back.
+      const isThere = clock.now() >= night;
       waitForNight();
-      isResting = false;
-      failed = [];
-      failuresInRow = 0;
-      // What a build holds up starts after it.
-      isNightDue = running !== undefined;
-      start();
+      if (isThere) startNight();
     });
   }
 

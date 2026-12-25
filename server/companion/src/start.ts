@@ -7,12 +7,15 @@ import { DEV_BUILD, readBuildInfo } from './build-info.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import type { LogSink } from './log.ts';
 import { createTmdbKey } from './tmdb-key.ts';
+import { IS_NOTICE_BUILT } from './tmdb-notice.ts';
 
 export interface StartOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly log: LogSink;
   /** The version.json beside the running file. */
   readonly versionFile: URL;
+  /** A test's; else what build.ts found in the web build. */
+  readonly hasTmdbNotice?: boolean;
 }
 
 export interface RunningCompanion {
@@ -24,17 +27,30 @@ export interface RunningCompanion {
   crashed(error: unknown): void;
 }
 
-export async function start({ env, log, versionFile }: StartOptions): Promise<RunningCompanion> {
+export async function start({
+  env,
+  log,
+  versionFile,
+  hasTmdbNotice = IS_NOTICE_BUILT,
+}: StartOptions): Promise<RunningCompanion> {
   const config = loadConfig(env);
-  const build = readBuildInfo(versionFile) ?? (config.instance === 'dev' ? DEV_BUILD : undefined);
-  if (build === undefined) {
+  const info = readBuildInfo(versionFile) ?? (config.instance === 'dev' ? DEV_BUILD : undefined);
+  if (info === undefined) {
     throw new ConfigError(['version.json is missing beside server.mjs (pnpm build writes it)']);
   }
+  const build = { ...info, hasTmdbNotice };
   const app = await createApp({ config, build, log });
   await app.listen({ host: config.listenHost, port: config.listenPort });
   app.log.info({ buildId: build.buildId }, 'companion started');
-  if (config.tmdb !== undefined && createTmdbKey(config.tmdb.tokenFile).state() === 'missing') {
-    app.log.warn({ module: 'tmdb' }, 'the key of the film database is missing: runbook step E3');
+  if (config.tmdb !== undefined) {
+    const warn = (message: string): void => {
+      app.log.warn({ module: 'tmdb' }, message);
+    };
+    if (createTmdbKey(config.tmdb.tokenFile).state() === 'missing') {
+      warn('the key of the film database is missing: runbook step E3');
+    }
+    if (!hasTmdbNotice)
+      warn('About has no notice of the film database: this build asks it nothing');
   }
   return {
     port: (app.server.address() as AddressInfo).port,

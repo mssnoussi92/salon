@@ -44,7 +44,7 @@ import {
 import { FACT_LISTS, factOf, packFacts } from './facts.ts';
 import { asFormat1, withoutRules } from './index.test-support.ts';
 import { langTagsAmong } from './lang-tags.ts';
-import { itemOf, RULES, type FileHeader, type ItemRow } from './rows.ts';
+import { itemOf, NUMBERS, RULES, type FileHeader, type ItemRow } from './rows.ts';
 
 const INDEX_ID = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
 const BUILT_AT = 1_798_000_000_000;
@@ -191,7 +191,7 @@ describe('an index file', () => {
     const langTagsOf = langTagsAmong(CATEGORIES);
     const made = told.map(([kind, item]) => factOf(item, langTagsOf(kind, item)));
     expect(facts).toEqual(packFacts(made, positions));
-    expect(Object.keys(header.facts ?? {})).toEqual(FACT_LISTS);
+    expect(Object.keys(header.facts ?? {})).toEqual([...FACT_LISTS, NUMBERS]);
     for (const list of FACT_LISTS) {
       expect(facts?.[list], list).toHaveLength(1_201);
       expect(new Set(facts?.[list]).size, list).toBeGreaterThan(2);
@@ -211,7 +211,7 @@ describe('an index file', () => {
     asFormat1(path);
     const old = await opened(path);
     const { facts, rules, ...others } = header;
-    expect(Object.keys(facts ?? {})).toHaveLength(4);
+    expect(Object.keys(facts ?? {})).toHaveLength(5);
     expect(old.facts).toBeUndefined();
     const { titles: ofTitles, languages } = rules ?? RULES;
     expect(old.header).toEqual({
@@ -237,7 +237,7 @@ describe('an index file', () => {
     const { ratings = Buffer.alloc(0), ...others } = parts.facts;
     rewrite(path, { ...parts, facts: { ratings, ...later, ...others } });
     const index = await opened(path);
-    expect(Object.keys(index.header.facts ?? {})).toHaveLength(6);
+    expect(Object.keys(index.header.facts ?? {})).toHaveLength(7);
     expect(index.facts).toEqual(facts);
     expect(await index.itemsAt([0, 599])).toMatchObject({ ok: true });
     // Nor does it stay in memory: only the header is longer.

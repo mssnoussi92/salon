@@ -323,12 +323,12 @@ describe('what a smart category asks of the titles (US-64)', () => {
       {
         ...{ level: 'info', index: INDEX, kind: 'movie', titles: 4 },
         ...{ rating: 3, ratingNotBelieved: 1, rating7: 2, rating8: 1 },
-        ...{ year: 2, genre: 1, genreUnknown: 1, yearOfList: 0, genreOfList: 0 },
+        ...{ year: 2, genre: 1, genreUnknown: 1, yearOfList: 0, genreOfList: 0, tmdbId: 0 },
       },
       {
         ...{ level: 'info', index: INDEX, kind: 'series', titles: 1 },
         ...{ rating: 0, ratingNotBelieved: 0, rating7: 0, rating8: 0 },
-        ...{ year: 0, genre: 1, genreUnknown: 0, yearOfList: 0, genreOfList: 0 },
+        ...{ year: 0, genre: 1, genreUnknown: 0, yearOfList: 0, genreOfList: 0, tmdbId: 0 },
       },
     ]);
     const words = [HOST, 'Phare', 'Moth', 'Quill', 'Comedy', 'Western', 'FR |', LOGIN.username];

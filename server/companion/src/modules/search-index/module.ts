@@ -66,7 +66,7 @@ interface OfCategory {
 export const index: CompanionModule = {
   name: 'index',
   features: ['searchIndex', 'titles', 'salonTitles'],
-  routes(app, { config, now, counts, tmdbKey }) {
+  routes(app, { config, build, now, counts, tmdbKey }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const logOf = (module: string) => {
       const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -87,6 +87,7 @@ export const index: CompanionModule = {
     const films = createFilmDatabase({
       config,
       key: tmdbKey,
+      hasNotice: build.hasTmdbNotice === true,
       files,
       clock: { ...systemClock, now },
       log: logOf('tmdb'),

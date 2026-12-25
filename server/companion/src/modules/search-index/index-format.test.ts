@@ -29,11 +29,14 @@ import { FILE_FORMAT, ITEMS_PER_BLOCK } from './rows.ts';
 const WHAT_TO_DO = `
 What an index file holds of the same names is no longer what FORMAT in this test says.
 
-The files on the server were made by the code before yours. If you meant this change, it is one of two:
+The files on the server were made by the code before yours. If you meant this change, it is one of three:
   - a word is on the other side of the |, or a tag or a genre differs, because you changed TITLE_RULES,
     CONTENT_LANGUAGE_RULES or GENRE_RULES and raised their dataVersion. Leave FILE_FORMAT: a file says
     which rules made it, still answers, and is built again when a device asks. In
     index-format.test.ts, put in FORMAT what was received below;
+  - there is one list of numbers more beside the facts, under a name of its own in the header, and
+    FACT_LISTS doesn't have it: the builds before yours pass over it (DESIGN.md §5, N4). Leave
+    FILE_FORMAT, and put the new layout in FORMAT;
   - anything else: names are cut into other words, the layout is another, or a number of a title's
     facts says something else (another order of LANG_TAGS or GENRE_IDS, another limit of the ratings).
     With the same number the old files would still be opened, and searches would miss titles in them
@@ -84,7 +87,7 @@ const FORMAT = {
   /** These few names fill no block, so the layout below doesn't show it. */
   titlesToABlock: 500,
   /** The SHA-256 of all that follows the header, unzipped, in a file of these names. */
-  layout: 'f63fce0736e8b473b00939c790b0209e8d6bf75da00540bf83617fa54a269dc1',
+  layout: '542b5ee58d5c8794a20f21c96e3cf0991253e5db79d66ed3b30a9f4d405320bf',
   /** The same of format 1, as the release that wrote it had it here: today's without the facts. */
   layoutWithoutFacts: 'c1c5cf24cd044859a2eabdf3addc61fe6b9605eb75cec55c6a729e22c16d56c4',
 };

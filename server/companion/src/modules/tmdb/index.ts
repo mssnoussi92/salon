@@ -12,6 +12,8 @@ export interface FilmDatabaseDeps {
   readonly config: Pick<CompanionConfig, 'index'>;
   /** Undefined: SALON_TMDB is off. */
   readonly key: TmdbKey | undefined;
+  /** This release's About names TMDB, as its terms ask: else nothing is asked (tmdb-notice.ts). */
+  readonly hasNotice: boolean;
   readonly files: IndexFiles;
   readonly clock: Clock;
   readonly log: Pick<Logger, 'info' | 'warn'>;
@@ -21,22 +23,28 @@ export interface FilmDatabaseDeps {
 export type FilmDatabase = Omit<Passes, 'open'> & { readonly open: () => Promise<void> };
 
 export function createFilmDatabase(deps: FilmDatabaseDeps): FilmDatabase {
-  const { config, key, files, clock, log } = deps;
+  const { config, hasNotice, files, clock, log } = deps;
   const { startStretch = createStartStretch({ clock, files }) } = deps;
   const folder = tmdbFolder(config);
-  if (key === undefined) {
+  if (deps.key === undefined) {
     const done = Promise.resolve();
     return {
       /** Taken away, or never there: what came from it goes. */
       async open() {
-        await folder.remove();
-        await files.forgetFilled();
+        try {
+          await folder.remove();
+          await files.forgetFilled();
+        } catch {
+          // It starts all the same: the phone's transfer needs no disk. The next start tries again.
+          log.warn('the film database is off, and something of it is still on the disk');
+        }
       },
       pause: () => done,
       resume: () => undefined,
       close: () => done,
     };
   }
+  const key = hasNotice ? deps.key : { ...deps.key, read: () => undefined };
   const { cacheFile, hasCache } = folder;
   const { dir } = config.index;
   const passes = createPasses({ clock, key, dir, cacheFile, hasCache, files, startStretch, log });

@@ -2,15 +2,17 @@
 // salon-activate moves to companion/releases/<buildId>/.
 //   server.mjs        the bundle (rolldown.config.ts)
 //   index-worker.mjs  the worker of an index build (CMP-03a), a bundle of its own
+//   tmdb-worker.mjs   the worker that asks the film database (CMP-06), another one
 //   node_modules/     fastify, @fastify/rate-limit and what they need, at the lockfile's versions
 //   version.json      the web build's own: one release, one buildId, which /api/v1/health reports
-// `pnpm build` runs it after the web build.
+// `pnpm build` runs it after the web build, in which it looks for TMDB's notice (src/tmdb-notice.ts).
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'rolldown';
-import config, { workerConfig } from './rolldown.config.ts';
+import { serverConfig, stretchConfig, workerConfig } from './rolldown.config.ts';
+import { hasTmdbNotice } from './src/tmdb-notice.ts';
 
 const DIST = fileURLToPath(new URL('../../dist', import.meta.url));
 const OUT = join(DIST, 'companion');
@@ -42,7 +44,12 @@ try {
   rmSync(deployed, { recursive: true, force: true });
 }
 
-await build(config);
+const hasNotice = hasTmdbNotice(join(DIST, 'web'));
+await build(serverConfig(hasNotice));
 await build(workerConfig);
+await build(stretchConfig);
 copyFileSync(VERSION, join(OUT, 'version.json'));
-process.stdout.write('companion: dist/companion is built\n');
+process.stdout.write(
+  'companion: dist/companion is built' +
+    (hasNotice ? '\n' : ', and asks TMDB nothing: About has no notice of it (CMP-06)\n'),
+);

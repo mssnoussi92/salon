@@ -13,7 +13,7 @@ import { Worker, type WorkerOptions } from 'node:worker_threads';
 import type { Clock, LogFields } from '@salon/core/ports';
 import { build as bundle } from 'rolldown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import config, { workerConfig } from '../../../rolldown.config.ts';
+import { serverConfig, workerConfig } from '../../../rolldown.config.ts';
 import {
   ACTIONS,
   actionsOf,
@@ -462,6 +462,7 @@ describe('B16 runs from the built bundle, where it is one file of its own', () =
     undo.push(() => {
       rmSync(out, { recursive: true, force: true });
     });
+    const config = serverConfig(false);
     const inOut = ({ output }: typeof config) => {
       const { file = '' } = Array.isArray(output) ? {} : (output ?? {});
       return { ...output, file: join(out, basename(file)) };

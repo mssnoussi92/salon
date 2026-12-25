@@ -121,7 +121,7 @@ const isAskable = ({ item, isAdult }: LackingTitle): boolean =>
   !isAdult && !item.name.includes(SOURCE_HOST) && !item.title.includes(SOURCE_HOST);
 
 export async function runStretch(order: StretchOrder, deps: StretchDeps): Promise<StretchEnd> {
-  const { clock, client, signal } = deps;
+  const { clock, client, signal, unbroken } = deps;
   const from = clock.monotonic();
   const failed = new Set(order.failed);
   let failuresInRow = order.failuresInRow;
@@ -142,12 +142,13 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     left: 0,
   } as Omit<StretchCounts, 'files' | 'written'>;
 
-  const cache = await openTmdbCache(order.cacheFile, clock.now);
+  const now = (): number => clock.now();
+  const cache = await openTmdbCache(order.cacheFile, now);
 
   /** Each file, with what the cache knows; what it doesn't know goes into the plan. */
   async function look(plan?: Plan): Promise<void> {
-    const year = new Date(clock.now()).getFullYear();
-    const isAgainTime = isNight(clock.now());
+    const year = new Date(now()).getFullYear();
+    const isAgainTime = isNight(now());
     const known = (title: LackingTitle): Filling | undefined => {
       if (!isAskable(title)) return undefined;
       const question = questionOf(title.item, title.categoryTags);
@@ -165,8 +166,6 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     counts.withoutNumbers = 0;
     for (const indexId of order.indexes) {
       const { dir } = order;
-      const { now } = clock;
-      const { unbroken } = deps;
       const end = await fillIndexFile({ dir, indexId, now, unbroken, signal, known });
       if (end === 'stopped') return;
       if (end.ok) await onLooked(indexId, end.value, ofAll);
@@ -240,7 +239,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
       if (signal.aborted) return 'stopped';
       if (clock.monotonic() - from >= STRETCH_MS) return 'hour';
       // The morning is there: what was asked long ago waits for the next night.
-      if (one.rank === 'again' && !isNight(clock.now())) return 'done';
+      if (one.rank === 'again' && !isNight(now())) return 'done';
       const why = await askOne(client, one);
       counts.left -= 1;
       if (why !== undefined) return why;

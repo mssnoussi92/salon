@@ -6,8 +6,8 @@
 //     workspace or of this laptop (pnpm's notes hold its paths).
 //   - it starts with the packages beside it and settings like the server's, answers
 //     /api/v1/health with that buildId, and stops on SIGTERM.
-//   - index-worker.mjs, which it starts by that name for an index build (CMP-03a), runs alone, and
-//     refuses to build with a heap that nobody bounded.
+//   - index-worker.mjs and tmdb-worker.mjs, which it starts by these names for an index build (CMP-03a)
+//     and for the film database (CMP-06), run alone, and do nothing with a heap that nobody bounded.
 //
 //   node tools/check-companion-build.ts [dir] [web dir]    default dist/companion and dist/web
 import { spawn } from 'node:child_process';
@@ -22,7 +22,9 @@ import { DEFAULT_DIR as WEB_DIR } from './precompress.ts';
 
 export const COMPANION_DIR = fileURLToPath(new URL('../dist/companion', import.meta.url));
 
-const PARTS = ['index-worker.mjs', 'node_modules', 'server.mjs', 'version.json'];
+/** Each with the word it says when its heap has no limit. */
+const WORKERS = { 'index-worker.mjs': '"heap-limit"', 'tmdb-worker.mjs': '"unbounded"' } as const;
+const PARTS = [...Object.keys(WORKERS), 'node_modules', 'server.mjs', 'version.json'].sort();
 const START_WITHIN_MS = 15_000;
 const HOST = '192.0.2.11:8080';
 
@@ -131,20 +133,20 @@ export async function checkStart(dir: string): Promise<string[]> {
 }
 
 /**
- * Runs the worker without the limits that the companion gives it, so that it must end at once, and
- * say so. It is given no account: there is nothing it could ask.
+ * Runs a worker without the limits that the companion gives it, so that it must end at once, and say
+ * so. It is given no account and no key: there is nothing it could ask.
  */
-export async function checkWorker(dir: string): Promise<string[]> {
-  const worker = new Worker(join(dir, 'index-worker.mjs'), { env: {}, stdout: true, stderr: true });
+export async function checkWorker(dir: string, name: keyof typeof WORKERS): Promise<string[]> {
+  const worker = new Worker(join(dir, name), { env: {}, stdout: true, stderr: true });
   let said = '';
   worker.on('message', (message) => (said += JSON.stringify(message)));
   worker.on('error', ({ name }) => (said += name));
   const timer = setTimeout(() => void worker.terminate(), START_WITHIN_MS);
   await new Promise((resolve) => worker.once('exit', resolve));
   clearTimeout(timer);
-  return said.includes('"heap-limit"')
+  return said.includes(WORKERS[name])
     ? []
-    : [`index-worker.mjs does not refuse a heap without a limit: ${said || 'it says nothing'}`];
+    : [`${name} does not refuse a heap without a limit: ${said || 'it says nothing'}`];
 }
 
 export async function main(args: readonly string[]): Promise<number> {
@@ -155,7 +157,13 @@ export async function main(args: readonly string[]): Promise<number> {
   }
   const files = checkFiles(dir, webDir);
   const problems =
-    files.length > 0 ? files : [...(await checkWorker(dir)), ...(await checkStart(dir))];
+    files.length > 0
+      ? files
+      : [
+          ...(await checkWorker(dir, 'index-worker.mjs')),
+          ...(await checkWorker(dir, 'tmdb-worker.mjs')),
+          ...(await checkStart(dir)),
+        ];
   if (problems.length === 0) {
     const buildId = buildIdOf(join(dir, 'version.json')) ?? '';
     process.stdout.write(`companion build: ${buildId} starts and reports its buildId\n`);

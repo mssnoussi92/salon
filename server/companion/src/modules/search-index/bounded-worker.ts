@@ -58,7 +58,7 @@ export function heapRoom(heapMb: HeapMb, tooFull: () => never) {
      * does, and with a stream half made, the whole companion with it (worker-end.ts): so it ends just
      * before, with `tooFull`.
      */
-    checkRoom(): void {
+    checkRoom: (): void => {
       if (left() < STREAM_ROOM_BYTES && room() < STREAM_ROOM_BYTES) tooFull();
     },
   };
