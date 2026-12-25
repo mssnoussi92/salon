@@ -100,7 +100,7 @@ function Piece({ piece, now }: { readonly piece: EveningPiece; readonly now: num
   return (
     <span
       class={cx(styles.piece, piece.runsOff && styles.runsOff)}
-      style={{ left: at(piece.start), '--piece': at(piece.size), '--past': at(past * 100) }}
+      style={{ left: at(piece.start), '--piece': at(piece.size), '--past': past.toFixed(4) }}
     >
       {piece.words && (
         <ProviderText

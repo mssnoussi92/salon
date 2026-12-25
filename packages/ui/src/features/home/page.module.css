@@ -36,6 +36,14 @@
   }
 }
 
+/* A phone held sideways: the first row stands right under the greeting, without a window between. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (height < 500px) {
+  :root[data-ui='touch'] .page {
+    padding-block-start: var(--space-2);
+  }
+}
+
 /* ---- A row: its heading, then what it holds ---- */
 .section {
   margin-block-start: var(--section-gap);
@@ -852,7 +860,7 @@
   top: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
   left: 0;
-  inline-size: var(--past);
+  inline-size: calc(100% * var(--past));
   block-size: 100%;
   background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
   content: '';
@@ -863,6 +871,10 @@
 .runsOff {
   inline-size: calc(var(--piece) + var(--section-margin));
   border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.runsOff::before {
+  inline-size: calc((100% - var(--section-margin)) * var(--past));
 }
 
 .pieceTitle {

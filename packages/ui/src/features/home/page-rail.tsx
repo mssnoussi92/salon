@@ -16,7 +16,7 @@ import styles from './page.module.css';
 import { cardKey, titleOf, twinsOf } from './rows.ts';
 import type { HomeChannel } from './types.ts';
 
-export type RailKind = 'poster' | 'plate';
+type RailKind = 'poster' | 'plate';
 type Screen = 'phone' | 'tablet' | 'desktop';
 
 /** A card's width (05 §3.3), and the gap after it. */

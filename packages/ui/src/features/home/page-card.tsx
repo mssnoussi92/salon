@@ -134,7 +134,7 @@ function WideArt({ facts, next }: { readonly facts: CardFacts; readonly next: bo
 }
 
 /** Under a name: the thread and the hour it ends, or the next episode's place (05 §2.16). */
-export function CardLine({ facts }: { readonly facts: CardFacts }): JSX.Element | null {
+function CardLine({ facts }: { readonly facts: CardFacts }): JSX.Element | null {
   const { t } = useTranslator();
   const { place, share, leftMs } = facts;
   if (share === undefined) {

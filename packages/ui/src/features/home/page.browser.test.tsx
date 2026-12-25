@@ -231,6 +231,11 @@ describe('the evening’s grid (05 §2.17)', () => {
         expect(piece.left).toBeLessThanOrEqual(now.left);
         expect(piece.right).toBeGreaterThanOrEqual(now.left);
       }
+      // What has gone by is tinted up to the line of now, also in the one that runs off the screen.
+      for (const piece of all(s, 'piece')) {
+        const tint = parseFloat(getComputedStyle(piece, '::before').width);
+        expect(box(piece).left + tint).toBeCloseTo((now.left + now.right) / 2, -0.5);
+      }
       // The programme that ends at 21:30 ends under 21:30, and the next one starts there.
       const hour = all(s, 'hour').find((each) => each.textContent === '21:30');
       const under = box(hour);
