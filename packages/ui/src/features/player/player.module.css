@@ -922,11 +922,6 @@
   --table-room: calc(7.75rem + var(--safe-area-bottom));
 }
 
-/* What stands on the middle of the picture: of what the table leaves of it. */
-.player[data-layout='side'] .overlay[data-layout] .centre {
-  top: calc((100% - var(--table-room)) / 2);
-}
-
 .player[data-layout='side'] .top {
   position: relative;
   align-items: flex-start;
@@ -965,6 +960,11 @@
   opacity: 1;
   visibility: visible;
   transition: opacity var(--motion-base) var(--ease-out);
+}
+
+/* What stands on the middle of the picture: of what the table leaves of it. */
+.player[data-layout='side'] .overlay[data-layout] .centre {
+  top: calc((100% - var(--table-room)) / 2);
 }
 
 /* Dimmed (J17): the table and the list together, one fade; the picture is the brightest thing. */
@@ -1023,6 +1023,13 @@
 
 .player[data-layout='upright']:not([data-live]) {
   --table-room: calc(19.25rem + var(--safe-area-bottom));
+}
+
+/* Of the table's own matter, opaque over the picture (UX §2.16). */
+.player[data-layout] .card {
+  border-color: transparent;
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
 }
 
 .player[data-layout='upright'] .card {

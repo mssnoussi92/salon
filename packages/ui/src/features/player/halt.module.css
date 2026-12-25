@@ -220,13 +220,48 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-3));
 }
 
 .row > * {
   flex: 1 1 auto;
-  min-inline-size: 0;
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-3);
 }
 
-.row > * + * {
+/* Three and more under a page's words: the first has a line of its own, and no word is cut. */
+.stacked > :first-child:nth-last-child(n + 3) {
+  flex-basis: calc(100% - var(--space-3));
+}
+
+/* On a table wider than tall they share one line. */
+.places.inLine {
+  min-block-size: 3.25rem;
+}
+
+.inLine > .offers {
+  display: flex;
+}
+
+.inLine > .offers > * {
+  flex: 0 1 auto;
+  inline-size: auto;
+}
+
+.inLine > .offers > * + * {
   margin-inline-start: var(--space-3);
+}
+
+/* The closed Fold: two words on one line need the icons' room. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 379px) {
+  .stacked > :not(:only-child) > svg {
+    display: none;
+  }
+
+  .stacked > :not(:only-child) > * {
+    margin-inline-start: 0;
+  }
 }

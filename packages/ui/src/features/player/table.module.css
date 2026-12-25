@@ -830,8 +830,7 @@
 .low[data-halt] .foot,
 .laptop[data-halt] .foot {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   align-items: center;
   justify-content: space-between;
   margin-block-end: calc(-1 * var(--space-2));
@@ -878,4 +877,8 @@
 .laptop[data-halt] .page {
   padding-block-start: var(--space-6);
   padding-block-end: var(--space-5);
+}
+
+.laptop[data-bare] .foot {
+  margin-block-end: auto;
 }

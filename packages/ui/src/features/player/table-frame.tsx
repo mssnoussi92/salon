@@ -63,6 +63,8 @@ export function TableFrame(props: TableFrameProps) {
       )}
       data-on={props.on ? '' : undefined}
       data-halt={halt === null ? undefined : ''}
+      // No accounts to tell of: what to do is all there is.
+      data-bare={halt !== null && halt.run === null ? '' : undefined}
       // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).
       data-covers={laptop || layout === 'side' ? '' : undefined}
     >
@@ -82,28 +84,30 @@ export function TableFrame(props: TableFrameProps) {
           order={3}
           onAction={zaps}
         >
-          {halt !== null && <HaltKeys halt={halt} model={model} box={props.box} />}
-          <FocusZone
-            id={id}
-            layout="row"
-            class={cx(styles.keys, props.keysClass)}
-            order={2}
-            {...(entry === undefined ? {} : { defaultChild: entry })}
-            onAction={(event) =>
-              // Under it is the picture, where Up and Down would zap instead of coming back (US-51c).
-              event.action === 'down' && !laptop && panelUp(model.view.get()) ? true : undefined
-            }
-            onBack={() => {
-              if (!sheets.cancel()) {
-                if (panelUp(model.view.get())) engine.focus(scoped('panel'));
-                else if (model.live) engine.focus(scoped('picture'));
-                else return false;
+          {halt !== null && <HaltKeys halt={halt} model={model} lying={!tall} box={props.box} />}
+          {halt?.alone !== true && (
+            <FocusZone
+              id={id}
+              layout="row"
+              class={cx(styles.keys, props.keysClass)}
+              order={2}
+              {...(entry === undefined ? {} : { defaultChild: entry })}
+              onAction={(event) =>
+                // Under it is the picture, where Up and Down would zap instead of coming back (US-51c).
+                event.action === 'down' && !laptop && panelUp(model.view.get()) ? true : undefined
               }
-              return true;
-            }}
-          >
-            {props.keys}
-          </FocusZone>
+              onBack={() => {
+                if (!sheets.cancel()) {
+                  if (panelUp(model.view.get())) engine.focus(scoped('panel'));
+                  else if (model.live) engine.focus(scoped('picture'));
+                  else return false;
+                }
+                return true;
+              }}
+            >
+              {props.keys}
+            </FocusZone>
+          )}
         </FocusZone>
       </div>
       {props.children}

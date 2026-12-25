@@ -58,12 +58,7 @@ import {
 } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
-import {
-  hasMenu,
-  TrackSelect,
-  type FileRows,
-  type TrackKind,
-} from '../tracks/track-menu.tsx';
+import { hasMenu, TrackSelect, type FileRows, type TrackKind } from '../tracks/track-menu.tsx';
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { FilmSeek } from './film-seek.tsx';
 import { handleKey, type KeyHost } from './keys.ts';

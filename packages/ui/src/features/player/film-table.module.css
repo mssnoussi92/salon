@@ -127,7 +127,7 @@
     display: none;
   }
 
-  .share button > * {
+  .share > button[type] > * {
     margin-inline-start: 0;
     margin-inline-end: 0;
   }
@@ -200,7 +200,7 @@
   margin-inline-start: var(--space-3);
 }
 
-.film > .full {
+.film > .full:last-child {
   margin-inline-start: auto;
   padding-inline-start: var(--space-3);
 }

@@ -63,6 +63,8 @@ export interface Halt {
   readonly main: string | undefined;
   /** The policy's run, with two or more accounts: what the table says of the sources. */
   readonly run: SourcesRun | null;
+  /** A film's end: its own keys say what the player's would (05 §4.11.2). */
+  readonly alone?: boolean;
   /** A line on the table: "The stream was let go for other devices." */
   readonly note?: string;
   /** Behind More: "HTTP 521 · play · 21:40:13". */
@@ -226,6 +228,7 @@ function useStoppedHalt(model: PlayerModel, view: PlayerView): Halt {
     return {
       ...base,
       lamp: 'full',
+      alone: true,
       over: t('player.ended.film'),
       title: t('player.film.next.to', title),
       facts: facts.length === 0 ? [] : [facts.join(' · ')],
@@ -431,7 +434,10 @@ function Sources({ run, model, lying }: SourcesProps) {
         {shown !== null && <span>{shown}</span>}
       </p>
       {(offers.length > 0 || roomy) && (
-        <div class={styles.places} data-places={Math.min(PLACES, accounts.length)}>
+        <div
+          class={cx(styles.places, lying && styles.inLine)}
+          data-places={Math.min(PLACES, accounts.length)}
+        >
           <FocusZone id="sources" layout="row" class={styles.offers} rememberLast={false}>
             {offers.map((offer, i) => (
               <Key
@@ -459,6 +465,7 @@ function Sources({ run, model, lying }: SourcesProps) {
 export function HaltKeys(props: {
   readonly halt: Halt;
   readonly model: PlayerModel;
+  readonly lying: boolean;
   readonly box: RefObject<HTMLDivElement>;
 }) {
   const { halt, model } = props;
@@ -494,7 +501,13 @@ export function HaltKeys(props: {
   }, [wanted, failed, engine, scoped, overlays]);
   return (
     <div ref={props.box} class={styles.actions}>
-      <FocusZone id="panel" layout="row" class={styles.row} order={1} rememberLast={false}>
+      <FocusZone
+        id="panel"
+        layout="row"
+        class={cx(styles.row, !props.lying && styles.stacked)}
+        order={1}
+        rememberLast={false}
+      >
         {choose && (
           <Key
             id={SOURCES_LAST}
