@@ -18,7 +18,10 @@
 //   node tools/sec08-scan.ts fixtures   the fixtures only (pnpm verify:fast, the pre-push hook)
 //   node tools/sec08-scan.ts dist       the build only
 //   node tools/sec08-scan.ts repo       every tracked file, privacy rules only (pnpm sec08:repo)
-// Exit code: 0 clean, 1 findings, 2 usage error, missing folder or no git work tree.
+//   node tools/sec08-scan.ts push <address>   every commit that a push to this remote would
+//                                       publish, in the repository of the current folder; the
+//                                       pre-push hook gives it git's lines on stdin (CHORE-SEC-22)
+// Exit code: 0 clean, 1 findings, 2 usage error, missing folder, no git work tree or git failed.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -37,14 +40,18 @@ export type RuleId =
   | 'playlist'
   | 'catalogue'
   | 'home-path'
-  | 'email';
+  | 'email'
+  | 'unreadable';
 
 /** The rules of the repository scan (`repo`, OD-12). */
 type RepoRule = Extract<RuleId, 'private-address' | 'tailnet-name' | 'home-path' | 'email'>;
 const REPO_RULES: readonly RepoRule[] = ['private-address', 'tailnet-name', 'home-path', 'email'];
 
 export interface Finding {
-  /** Relative to the folder given to `scanTree`'s `relativeTo` (the repository root in the CLI). */
+  /**
+   * Relative to the folder given to `scanTree`'s `relativeTo` (the repository root in the CLI), or
+   * HIDDEN_PATH.
+   */
   readonly file: string;
   readonly line: number;
   readonly column: number;
@@ -157,6 +164,19 @@ interface Hit {
   readonly index: number;
   readonly rule: RuleId;
   readonly detail: string;
+  /** What was found, so that nothing printed holds it by accident: see `findingsIn`. */
+  readonly found: readonly string[];
+}
+
+/** A host, and those of its parts that would tell it: tv.a-provider.example, a-provider. */
+function hostParts(host: string): string[] {
+  const labels = host.split('.').slice(0, -1);
+  return [host, ...labels.filter((label) => label.length > 3)];
+}
+/** An e-mail address, its mailbox and its host. */
+function emailParts(address: string): string[] {
+  const at = address.lastIndexOf('@');
+  return [address, address.slice(0, at), ...hostParts(address.slice(at + 1))];
 }
 
 const URL_PATTERN = /\b([a-z][a-z0-9+.-]{1,15}):\/\/([^\s/?#'"`<>\\(){},;|^]*)([^\s'"`<>\\]*)/gi;
@@ -223,6 +243,7 @@ function urlHits(text: string): Hit[] {
           index: m.index,
           rule: 'credential',
           detail: 'a user name or password in a URL',
+          found: [user, pass],
         });
       }
     }
@@ -234,6 +255,7 @@ function urlHits(text: string): Hit[] {
         index: m.index,
         rule: 'host',
         detail: `a host that is not on the allowlist (${maskHost(host)})`,
+        found: hostParts(host),
       });
     }
   }
@@ -248,6 +270,7 @@ function credentialHits(text: string): Hit[] {
         index: m.index,
         rule: 'credential',
         detail: 'an Xtream stream path with a user name or password',
+        found: [m[1] ?? '', m[2] ?? ''],
       });
     }
   }
@@ -257,22 +280,39 @@ function credentialHits(text: string): Hit[] {
         index: m.index,
         rule: 'credential',
         detail: 'a user name or password in a query string',
+        found: [m[1] ?? ''],
       });
     }
   }
   for (const m of matches(CREDENTIAL_FIELD, text)) {
     if (isCredentialLike(m[2] ?? '')) {
-      hits.push({ index: m.index, rule: 'credential', detail: 'a credential field with a value' });
+      hits.push({
+        index: m.index,
+        rule: 'credential',
+        detail: 'a credential field with a value',
+        found: [m[2] ?? ''],
+      });
     }
   }
   for (const m of matches(ENV_SECRET, text)) {
-    if (isCredentialLike((m[1] ?? '').replace(/^["']|["']$/g, ''))) {
-      hits.push({ index: m.index, rule: 'credential', detail: 'a secret in an environment line' });
+    const value = (m[1] ?? '').replace(/^["']|["']$/g, '');
+    if (isCredentialLike(value)) {
+      hits.push({
+        index: m.index,
+        rule: 'credential',
+        detail: 'a secret in an environment line',
+        found: [value],
+      });
     }
   }
   for (const pattern of TOKEN_PATTERNS) {
     for (const m of matches(pattern, text)) {
-      hits.push({ index: m.index, rule: 'secret-token', detail: 'a token or private key format' });
+      hits.push({
+        index: m.index,
+        rule: 'secret-token',
+        detail: 'a token or private key format',
+        found: [m[0]],
+      });
     }
   }
   return hits;
@@ -288,6 +328,7 @@ function addressHits(text: string): Hit[] {
         index: m.index,
         rule: 'host',
         detail: `an e-mail address at ${maskHost(domain)}`,
+        found: emailParts(m[0]),
       });
     }
   }
@@ -298,14 +339,25 @@ function addressHits(text: string): Hit[] {
         index: m.index,
         rule: 'host',
         detail: `a host field outside the allowlist (${maskHost(host)})`,
+        found: hostParts(host),
       });
     }
   }
   for (const m of matches(PRIVATE_IPV4, text)) {
-    hits.push({ index: m.index, rule: 'private-address', detail: 'a LAN or tailnet IPv4 address' });
+    hits.push({
+      index: m.index,
+      rule: 'private-address',
+      detail: 'a LAN or tailnet IPv4 address',
+      found: [m[0]],
+    });
   }
   for (const m of matches(TAILNET_NAME, text)) {
-    hits.push({ index: m.index, rule: 'tailnet-name', detail: 'a tailnet name (*.ts.net)' });
+    hits.push({
+      index: m.index,
+      rule: 'tailnet-name',
+      detail: 'a tailnet name (*.ts.net)',
+      found: hostParts(m[0]),
+    });
   }
   return hits;
 }
@@ -313,14 +365,24 @@ function addressHits(text: string): Hit[] {
 function contentHits(text: string, target: Target): Hit[] {
   const hits: Hit[] = [];
   for (const m of matches(DATA_IMAGE, text)) {
-    hits.push({ index: m.index, rule: 'image', detail: 'an image inlined as a data: URL' });
+    hits.push({
+      index: m.index,
+      rule: 'image',
+      detail: 'an image inlined as a data: URL',
+      found: [],
+    });
   }
   for (const m of matches(IPTV_ENTRY, text)) {
-    hits.push({ index: m.index, rule: 'playlist', detail: 'an IPTV playlist entry' });
+    hits.push({ index: m.index, rule: 'playlist', detail: 'an IPTV playlist entry', found: [] });
   }
   if (target === 'dist') {
     if (/^﻿?\s*#EXTM3U/.test(text)) {
-      hits.push({ index: text.indexOf('#'), rule: 'playlist', detail: 'a playlist file' });
+      hits.push({
+        index: text.indexOf('#'),
+        rule: 'playlist',
+        detail: 'a playlist file',
+        found: [],
+      });
     }
     const records = [...matches(CATALOGUE_RECORD, text)];
     if (records.length > CATALOGUE_RECORD_LIMIT) {
@@ -328,6 +390,7 @@ function contentHits(text: string, target: Target): Hit[] {
         index: records[0]?.index ?? 0,
         rule: 'catalogue',
         detail: `catalogue records (${records.length})`,
+        found: [],
       });
     }
     for (const m of matches(CATALOGUE_SENTINEL, text)) {
@@ -335,6 +398,7 @@ function contentHits(text: string, target: Target): Hit[] {
         index: m.index,
         rule: 'catalogue',
         detail: 'synthetic catalogue data from the fixtures',
+        found: [],
       });
     }
   }
@@ -399,6 +463,57 @@ function position(text: string, index: number): { line: number; column: number }
   return { line, column: index - start + 1 };
 }
 
+/** The text of a file, or undefined for a binary one (media and the like). */
+function textOf(bytes: Buffer): string | undefined {
+  // UTF-16, known by its mark: ff fe, or fe ff with the bytes of each pair the other way round.
+  const mark = bytes.toString('latin1', 0, 2);
+  if (mark !== '\xff\xfe' && mark !== '\xfe\xff') {
+    return bytes.subarray(0, 8000).includes(0) ? undefined : bytes.toString('utf8');
+  }
+  const pairs = Buffer.from(bytes.subarray(0, bytes.length - (bytes.length % 2)));
+  const text = (mark === '\xff\xfe' ? pairs : pairs.swap16()).toString('utf16le');
+  return text.slice(0, 8000).includes('\0') ? undefined : text;
+}
+
+const HIDDEN_PATH = '(a path that holds what was found)';
+
+/** The findings in one file. Its path is shown unless it holds what was found, as a folder may. */
+function findingsIn(file: string, text: string, hits: readonly Hit[]): Finding[] {
+  const path = file.toLowerCase();
+  const holds = (value: string) => value !== '' && path.includes(value.toLowerCase());
+  const shown = hits.some(({ found }) => found.some(holds)) ? HIDDEN_PATH : file;
+  return hits.map(({ index, rule, detail }) => ({
+    file: shown,
+    ...position(text, index),
+    rule,
+    detail,
+  }));
+}
+
+/** The build's or the fixtures' rules over one file (a .gz file is read unpacked). */
+function scanTreeFile(
+  file: string,
+  raw: Buffer,
+  target: Target,
+  icons: ReadonlySet<string>,
+): Finding[] {
+  const findings: Finding[] = [];
+  const bytes = file.endsWith('.gz') ? gunzipSync(raw) : raw;
+  const name = file.replace(/\.gz$/, '');
+  if (isImage(name, bytes)) {
+    const image = { file, line: 1, column: 1, rule: 'image' } as const;
+    if (target === 'fixtures') {
+      findings.push({ ...image, detail: 'an image in the fixtures' });
+    } else if (!icons.has(sha256(bytes))) {
+      findings.push({ ...image, detail: "an image that is not one of the app's own icons" });
+    }
+    if (!name.toLowerCase().endsWith('.svg')) return findings;
+  }
+  const text = textOf(bytes);
+  if (text !== undefined) findings.push(...findingsIn(file, text, scanText(text, target)));
+  return findings;
+}
+
 /** Scans every file under `dir` (node_modules and .git skipped; .gz files are read unpacked). */
 export function scanTree(
   dir: string,
@@ -408,34 +523,7 @@ export function scanTree(
   const findings: Finding[] = [];
   for (const path of walk(dir)) {
     const file = relative(options.relativeTo, path);
-    const raw = readFileSync(path);
-    const bytes = path.endsWith('.gz') ? gunzipSync(raw) : raw;
-    const name = path.replace(/\.gz$/, '');
-    if (isImage(name, bytes)) {
-      if (target === 'fixtures') {
-        findings.push({
-          file,
-          line: 1,
-          column: 1,
-          rule: 'image',
-          detail: 'an image in the fixtures',
-        });
-      } else if (!options.icons.has(sha256(bytes))) {
-        findings.push({
-          file,
-          line: 1,
-          column: 1,
-          rule: 'image',
-          detail: "an image that is not one of the app's own icons",
-        });
-      }
-      if (!name.toLowerCase().endsWith('.svg')) continue;
-    }
-    if (bytes.subarray(0, 8000).includes(0)) continue; // binary: media and the like
-    const text = bytes.toString('utf8');
-    for (const hit of scanText(text, target)) {
-      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
-    }
+    findings.push(...scanTreeFile(file, readFileSync(path), target, options.icons));
   }
   return findings;
 }
@@ -526,18 +614,29 @@ function repoHits(text: string): RepoHit[] {
         index: m.index,
         rule: 'private-address',
         detail: 'a LAN or tailnet IPv4 address',
+        found: [m[0]],
       });
     }
   }
   for (const m of matches(PRIVATE_CIDR, text)) {
     if (!WHOLE_PRIVATE_RANGES.has(m[0])) {
-      hits.push({ index: m.index, rule: 'private-address', detail: 'a LAN or tailnet network' });
+      hits.push({
+        index: m.index,
+        rule: 'private-address',
+        detail: 'a LAN or tailnet network',
+        found: [m[1] ?? ''],
+      });
     }
   }
   for (const m of matches(TAILNET_NAME, text)) {
     const labels = m[0].split('.');
     if (!TAILNET_PLACEHOLDER.test(labels[labels.length - 3] ?? '')) {
-      hits.push({ index: m.index, rule: 'tailnet-name', detail: 'a tailnet name (*.ts.net)' });
+      hits.push({
+        index: m.index,
+        rule: 'tailnet-name',
+        detail: 'a tailnet name (*.ts.net)',
+        found: hostParts(m[0]),
+      });
     }
   }
   for (const m of matches(HOME_PATH, text)) {
@@ -546,6 +645,7 @@ function repoHits(text: string): RepoHit[] {
         index: m.index,
         rule: 'home-path',
         detail: "a home folder with a person's name",
+        found: [m[1] ?? ''],
       });
     }
   }
@@ -567,6 +667,7 @@ function repoHits(text: string): RepoHit[] {
       index: m.index,
       rule: 'email',
       detail: `an e-mail address at ${maskHost(domain)}`,
+      found: emailParts(m[0]),
     });
   }
   return hits.sort((a, b) => a.index - b.index);
@@ -591,6 +692,27 @@ function trackedFiles(repoRoot: string): string[] | undefined {
   return run.stdout.split('\0').filter((path) => path !== '');
 }
 
+/** Names that say "text": by the extension, or without one (Caddyfile, .gitignore, a hook). */
+const TEXT_NAME =
+  /(?:^|\/)\.?[^/.]*$|\.(?:[cm]?[jt]sx?|json|map|css|html?|svg|xml|md|txt|ya?ml|toml|conf|env|example|fw|sh|py|kts?|java|properties|service|timer|socket|target|m3u8?|vtt|srt)$/i;
+
+/** The household-detail rules over one file; `file` is its path from the repository root. */
+function scanRepoFile(file: string, bytes: Buffer): Finding[] {
+  const allowed = REPO_ALLOWED_FILES.find((entry) => entry.path === file)?.rules ?? [];
+  if (REPO_RULES.every((rule) => allowed.includes(rule))) return [];
+  const text = textOf(bytes);
+  if (text === undefined) {
+    if (!TEXT_NAME.test(file)) return [];
+    const detail = "a text file that can't be read as text";
+    return [{ file, line: 1, column: 1, rule: 'unreadable', detail }];
+  }
+  return findingsIn(
+    file,
+    text,
+    repoHits(text).filter((hit) => !allowed.includes(hit.rule)),
+  );
+}
+
 /**
  * Scans the given files (relative to `repoRoot`) with the household-detail rules. Files missing
  * from the work tree, symbolic links and binary files are skipped.
@@ -598,17 +720,9 @@ function trackedFiles(repoRoot: string): string[] | undefined {
 export function scanRepo(repoRoot: string, files: readonly string[]): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
-    const allowed = REPO_ALLOWED_FILES.find((entry) => entry.path === file)?.rules ?? [];
-    if (REPO_RULES.every((rule) => allowed.includes(rule))) continue;
     const path = join(repoRoot, file);
     if (!existsSync(path) || !lstatSync(path).isFile()) continue;
-    const bytes = readFileSync(path);
-    if (bytes.subarray(0, 8000).includes(0)) continue;
-    const text = bytes.toString('utf8');
-    for (const hit of repoHits(text)) {
-      if (allowed.includes(hit.rule)) continue;
-      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
-    }
+    findings.push(...scanRepoFile(file, readFileSync(path)));
   }
   return findings;
 }
@@ -634,6 +748,239 @@ function mainRepo(repoRoot: string): number {
   return 1;
 }
 
+// ---- a push: every commit it would publish (CHORE-SEC-22) ----------------------------------------
+// The scans above read the files that are checked out. A push publishes more: the text that a later
+// commit removes, and branches that aren't checked out. CI sees neither before it is public.
+
+/** One of git's lines to the hook: <local ref> <id> <remote ref> <id>. The first may hold spaces. */
+const PUSHED_REF = /^.* ([0-9a-f]{40,64}) (\S+) [0-9a-f]{40,64}$/;
+/**
+ * Who wrote a commit or a tag, also in the copy of a tag that a merge commit holds: the address, or
+ * the whole line when it is badly formed.
+ */
+const IDENTITY = /^ ?(?:author|committer|tagger) (?:.*<(.*)>|(.*))/gm;
+/** A folder named after a host, with or without its port. */
+const HOST_FOLDER = /^((?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+)(?:[:_]\d+)?$/i;
+
+/** Git in `cwd`: its output, or an exception, so that what can't be read is never called clean. */
+function git(
+  cwd: string,
+  args: readonly string[],
+  input = '',
+  // The objects as they are pushed, not what `git replace` shows instead of them.
+  env: NodeJS.ProcessEnv = { ...withoutGitVariables(), GIT_NO_REPLACE_OBJECTS: '1' },
+): Buffer {
+  const run = spawnSync('git', args, {
+    cwd,
+    input,
+    env,
+    maxBuffer: Infinity,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  if (run.status !== 0) throw new Error(`git ${args[0] ?? ''} failed`);
+  return run.stdout;
+}
+
+/** The objects with these ids, in this order; some at a time, so that they fit in memory. */
+function* readObjects(
+  cwd: string,
+  ids: readonly string[],
+): Generator<{ id: string; type: string; bytes: Buffer }> {
+  for (let from = 0; from < ids.length; from += 500) {
+    const some = ids.slice(from, from + 500);
+    const out = git(cwd, ['cat-file', '--batch'], `${some.join('\n')}\n`);
+    let at = 0;
+    for (const id of some) {
+      const start = out.indexOf('\n', at) + 1;
+      // "<id> <type> <size>", or "<id> missing"
+      const [, type, size] = out.toString('latin1', at, start - 1).split(' ');
+      if (type === undefined || size === undefined) throw new Error('an object is missing');
+      at = start + Number(size) + 1;
+      yield { id, type, bytes: out.subarray(start, at - 1) };
+    }
+  }
+}
+
+/**
+ * The commits that the remote at `address` says it has. Not the tracking refs: refs/remotes/origin/
+ * may hold what was never pushed there, for example in the clone of a folder whose `origin` was
+ * then changed. A commit that isn't here can't be left out of the scan: more is read, never less.
+ */
+function publishedCommits(cwd: string, address: string): string[] {
+  // With the environment of the push, which may say how to reach the remote (GIT_SSH_COMMAND).
+  const refs = git(cwd, ['ls-remote', '--', address], '', process.env).toString('latin1');
+  const ids = new Set(refs.split('\n').flatMap((line) => line.split('\t')[0] || []));
+  if (ids.size === 0) return [];
+  // "<id> <type> <size>", or "<id> missing". A tag's commit has a line of its own in ls-remote.
+  const here = git(cwd, ['cat-file', '--batch-check'], `${[...ids].join('\n')}\n`);
+  return [...here.toString('latin1').matchAll(/^(\S+) commit /gm)].map(([, id = '']) => id);
+}
+
+function isFixture(path: string): boolean {
+  return FIXTURE_DIRS.some((dir) => path.startsWith(`${dir}/`));
+}
+
+/** The rules over a path itself: a fixture's may not name a host either. */
+function pathHits(path: string): Hit[] {
+  if (!isFixture(path)) return repoHits(path);
+  const hits = [...repoHits(path), ...scanText(path, 'fixtures')];
+  for (const folder of path.split('/').slice(0, -1)) {
+    const host = HOST_FOLDER.exec(folder)?.[1]?.toLowerCase();
+    if (host !== undefined && !hostAllowed(host)) {
+      hits.push({ index: 0, rule: 'host', detail: 'a folder named after a host', found: [host] });
+    }
+  }
+  return hits;
+}
+
+/** Is this address nobody's mailbox and no computer's name (user@laptop)? */
+function isPublicIdentity(address: string): boolean {
+  const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+  return (
+    address === '' ||
+    ALLOWED_EMAILS.has(address.toLowerCase()) ||
+    ALLOWED_EMAIL_DOMAIN.test(domain) ||
+    hostAllowed(domain)
+  );
+}
+
+/** Everything that pushing these refs to `address` would publish, as printable lines. */
+function scanPush(
+  cwd: string,
+  address: string,
+  refLines: string,
+): { commits: number; files: number; findings: string[] } {
+  // A Set: an author who is also the committer is one finding.
+  const findings = new Set<string>();
+  const add = (id: string, where: string, rule: RuleId) =>
+    findings.add(`${id.slice(0, 12)}  ${where}  ${rule}`);
+
+  const tips: string[] = [];
+  for (const line of refLines.split('\n').filter((text) => text !== '')) {
+    const [, id, ref] = PUSHED_REF.exec(line) ?? [];
+    if (id === undefined || ref === undefined) throw new Error("a line on stdin isn't git's");
+    if (/^0+$/.test(id)) continue; // a deleted ref
+    tips.push(id);
+    for (const hit of repoHits(ref)) add(id, "the ref's name", hit.rule);
+  }
+  if (tips.length === 0) return { commits: 0, files: 0, findings: [] };
+
+  /** The text of a commit or a tag: its header (who, when), an empty line, its message. */
+  const scanHeaderAndMessage = (id: string, type: string, text: string) => {
+    const end = text.includes('\n\n') ? text.indexOf('\n\n') : text.length;
+    const header = text.slice(0, end);
+    const message = text.slice(end + 2);
+    for (const hit of repoHits(header)) add(id, `the ${type}'s header`, hit.rule);
+    for (const [, address, line = ''] of matches(IDENTITY, header)) {
+      if (!isPublicIdentity(address ?? line)) add(id, `the ${type}'s header`, 'email');
+    }
+    for (const hit of repoHits(message)) {
+      const { line, column } = position(message, hit.index);
+      add(id, `the ${type}'s message:${line}:${column}`, hit.rule);
+    }
+  };
+
+  // An annotated tag is an object of its own, and may name another tag.
+  for (let ids = tips; ids.length > 0;) {
+    const tagged: string[] = [];
+    for (const { id, type, bytes } of readObjects(cwd, ids)) {
+      if (type === 'commit') continue;
+      const text = bytes.toString('utf8');
+      const target = type === 'tag' ? /^object ([0-9a-f]+)\n/.exec(text)?.[1] : undefined;
+      if (target === undefined) throw new Error("a pushed ref isn't a commit");
+      scanHeaderAndMessage(id, type, text);
+      tagged.push(target);
+    }
+    ids = tagged;
+  }
+
+  const revisions = [...tips, ...publishedCommits(cwd, address).map((id) => `^${id}`)];
+  const commits = git(cwd, ['rev-list', '--reverse', '--stdin'], `${revisions.join('\n')}\n`)
+    .toString('latin1')
+    .split('\n')
+    .slice(0, -1);
+  for (const { id, type, bytes } of readObjects(cwd, commits)) {
+    scanHeaderAndMessage(id, type, bytes.toString('utf8'));
+  }
+
+  // -c: of a merge, the files that are like none of its parents'. The others are a parent's, which
+  // is on the remote already or among these commits.
+  const diff = ['diff-tree', '--stdin', '-r', '-c', '--root', '--no-renames', '--raw', '-z'];
+  const words = git(cwd, diff, `${commits.join('\n')}\n`)
+    .toString('utf8')
+    .split('\0');
+  const files = new Map<string, { commit: string; path: string; id: string }>();
+  for (let i = 0, commit = ''; i < words.length; i++) {
+    const word = words[i] ?? '';
+    if (!word.startsWith(':')) {
+      commit = word;
+      continue;
+    }
+    // One colon, mode and id per parent, then the mode and the id of the result, the status; the
+    // path is the next word.
+    const parents = word.search(/[^:]/);
+    const fields = word.slice(parents).split(' ');
+    const mode = fields[parents];
+    const id = fields[2 * parents + 1] ?? '';
+    const path = words[++i] ?? '';
+    if (mode === '000000') continue; // deleted
+    const key = `${id} ${path}`;
+    if (files.has(key)) continue;
+    for (const hit of pathHits(path)) add(commit, "a file's name", hit.rule);
+    // Of a submodule only the name is here: its content is a commit of another repository.
+    if (mode !== '160000') files.set(key, { commit, path, id });
+  }
+
+  const entries = [...files.values()];
+  let next = 0;
+  for (const { bytes } of readObjects(
+    cwd,
+    entries.map(({ id }) => id),
+  )) {
+    const { commit, path, id } = entries[next++] as (typeof entries)[number];
+    const found = scanRepoFile(path, bytes);
+    if (isFixture(path)) found.push(...scanTreeFile(path, bytes, 'fixtures', new Set()));
+    if (found.length === 0) continue;
+    // Neither what was found nor a control character goes to the terminal with the path. The file's
+    // own id tells which one it is: git show <id>.
+    const hidden = pathHits(path).length > 0 || found.some(({ file }) => file === HIDDEN_PATH);
+    const shown = hidden ? `(file ${id.slice(0, 12)})` : path.replace(/\p{C}/gu, '?');
+    for (const { line, column, rule } of found) add(commit, `${shown}:${line}:${column}`, rule);
+  }
+  return { commits: commits.length, files: entries.length, findings: [...findings] };
+}
+
+export function mainPush(args: readonly string[], cwd: string, refLines: string): number {
+  const [address = ''] = args;
+  if (args.length !== 1 || address === '') {
+    process.stderr.write("usage: node tools/sec08-scan.ts push <address>, git's lines on stdin\n");
+    return 2;
+  }
+  let result: ReturnType<typeof scanPush>;
+  try {
+    result = scanPush(cwd, address, refLines);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'unknown error';
+    process.stderr.write(`SEC-08 push: can't read what is pushed: ${reason}\n`);
+    return 2;
+  }
+  const { commits, files, findings } = result;
+  if (findings.length === 0) {
+    process.stdout.write(
+      `SEC-08 push: clean (${commits} new commits, ${files} versions of files)\n`,
+    );
+    return 0;
+  }
+  process.stderr.write(
+    `SEC-08 push: ${findings.length} finding(s) in what this push would publish\n` +
+      `${findings.map((finding) => `  ${finding}\n`).join('')}` +
+      'The repository is public (OD-12), and every commit of a push can be read by anyone: one ' +
+      'more commit that removes the text is not enough. Rewrite the commits that hold it (git ' +
+      'commit --amend, or git reset --soft and commit again). The matched text is not printed.\n',
+  );
+  return 1;
+}
+
 // ---- command line -------------------------------------------------------------------------------
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -641,7 +988,9 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 export function main(args: readonly string[], repoRoot: string = REPO_ROOT): number {
   const scope = args[0] ?? 'all';
   if (args.length > 1 || !['all', 'dist', 'fixtures', 'repo'].includes(scope)) {
-    process.stderr.write('usage: node tools/sec08-scan.ts [all|dist|fixtures|repo]\n');
+    process.stderr.write(
+      'usage: node tools/sec08-scan.ts [all|dist|fixtures|repo|push <address>]\n',
+    );
     return 2;
   }
   if (scope === 'repo') return mainRepo(repoRoot);
@@ -680,4 +1029,10 @@ export function main(args: readonly string[], repoRoot: string = REPO_ROOT): num
   return 1;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  const [scope, ...rest] = process.argv.slice(2);
+  process.exitCode =
+    scope === 'push'
+      ? mainPush(rest, process.cwd(), readFileSync(0, 'utf8'))
+      : main(process.argv.slice(2));
+}

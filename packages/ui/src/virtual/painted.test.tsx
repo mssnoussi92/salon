@@ -80,9 +80,14 @@ const paint = (under = false): PaintedTiles<Film> =>
 const list = paint();
 const wall = paint(true);
 
-function show(h: Harness, items: readonly Film[], what: 'list' | 'wall' = 'list'): HTMLElement {
+function show(
+  h: Harness,
+  items: readonly Film[],
+  what: 'list' | 'wall' = 'list',
+  id = 'list',
+): HTMLElement {
   const props = {
-    id: 'list',
+    id,
     items,
     itemKey: (film: Film) => film.id,
     Tile: NameTile,
@@ -92,9 +97,15 @@ function show(h: Harness, items: readonly Film[], what: 'list' | 'wall' = 'list'
   return mount(
     <Screen h={h} app={{ images }}>
       {what === 'list' ? (
-        <VirtualList {...props} layout={CHANNEL_LIST.tv} painted={list} second={{ id: 'stars' }} />
+        <VirtualList
+          key={id}
+          {...props}
+          layout={CHANNEL_LIST.tv}
+          painted={list}
+          second={{ id: id === 'list' ? 'stars' : `stars-${id}` }}
+        />
       ) : (
-        <VirtualGrid {...props} layout={POSTER_GRID.tv} painted={wall} />
+        <VirtualGrid key={id} {...props} layout={POSTER_GRID.tv} painted={wall} />
       )}
     </Screen>,
   );
@@ -273,6 +284,85 @@ describe('painted tiles', () => {
     expect(track(host).children).toHaveLength(0);
     show(h, films(3));
     expect(tiles(host)).toHaveLength(3);
+  });
+
+  it.each(['list', 'wall'] as const)(
+    'the next category’s %s is made of the nodes of the one before, with nothing of it left',
+    (what) => {
+      const h = harness();
+      const host = show(h, films(200), what);
+      sync(() => h.engine.focus('s/list', { index: 120 }));
+      dom.afterMove();
+      h.press('right');
+      over(host).setAttribute('data-focus-nudge', 'right');
+      const nodes = tiles(host);
+      const layer = over(host);
+      sync(() => h.engine.focus('s/rail'));
+      asked = [];
+
+      const few = films(5).map((film) => ({ ...film, id: `b-${film.id}`, name: `B ${film.id}` }));
+      show(h, few, what, 'other');
+      // What they were loading has stopped, and each is written once.
+      expect(asked.filter((words) => words === 'clear')).toHaveLength(nodes.length);
+      expect(asked.filter((words) => words.startsWith('tile'))).toHaveLength(5);
+      const now = tiles(host);
+      expect(now).toHaveLength(5);
+      expect(now.every((li) => nodes.includes(li))).toBe(true);
+      expect(track(host).querySelectorAll('li:not([hidden])')).toHaveLength(5);
+      now.forEach((li) => {
+        const index = Number(li.getAttribute('aria-posinset')) - 1;
+        expect(li.getAttribute('aria-setsize')).toBe('5');
+        const [control, star] = li.querySelectorAll('button');
+        expect(control?.textContent).toBe(few[index]?.name);
+        expect(control?.className).toBe('');
+        expect(control?.getAttribute('data-focus-index')).toBe(String(index));
+        expect(star?.getAttribute('data-focus-index') ?? String(index)).toBe(String(index));
+        expect(star?.getAttribute('data-focus-id') ?? 's/stars-other').toBe('s/stars-other');
+      });
+      expect(over(host)).toBe(layer);
+      expect(layer.style.visibility).toBe('hidden');
+      expect(layer.hasAttribute('data-focus-nudge')).toBe(false);
+      sync(() => h.engine.focus('s/other', { index: 1 }));
+      expect(layer.style.visibility).toBe('');
+      expect(layer.style.transform).toBe(place(host, 1));
+      expect(asked[asked.length - 1]).toBe(`focus 1 ${few[1]?.name ?? ''}`);
+      expect(track(host).lastElementChild).toBe(layer);
+
+      // A longer one again: the rest of them come back, and none is made (its first lines are fewer).
+      show(h, films(200), what, 'third');
+      expect(tiles(host).length).toBeGreaterThan(5);
+      expect(tiles(host).every((li) => nodes.includes(li))).toBe(true);
+    },
+  );
+
+  it('two lists of one painter at once have nodes of their own; so has a list with no star', () => {
+    const h = harness();
+    const props = {
+      items: films(200),
+      itemKey: (film: Film) => film.id,
+      Tile: NameTile,
+      label: 'Films',
+      layout: CHANNEL_LIST.tv,
+      painted: list,
+    };
+    const both = (first: boolean, starred: boolean): HTMLElement =>
+      mount(
+        <Screen h={h} app={{ images }}>
+          {first && <VirtualList key="a" id="a" {...props} second={{ id: 'stars-a' }} />}
+          <VirtualList key="b" id="b" {...props} second={{ id: 'stars-b' }} />
+          {starred || <VirtualList key="c" id="c" {...props} />}
+        </Screen>,
+      );
+    const host = both(true, true);
+    const all = [...host.querySelectorAll('li')];
+    expect(new Set(all).size).toBe(all.length);
+    expect(host.querySelectorAll('[data-focus-id="s/stars-a"]').length).toBe(all.length / 2);
+    both(false, false);
+    const last = [...host.querySelectorAll('ul')].pop();
+    expect(last?.querySelectorAll('li').length).toBeGreaterThan(5);
+    expect(last?.querySelectorAll('li button')).toHaveLength(
+      last?.querySelectorAll('li').length ?? 0,
+    );
   });
 
   it('a list that shrinks hides the tiles it has no item for, and takes them back', () => {

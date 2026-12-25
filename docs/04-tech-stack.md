@@ -674,7 +674,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
   - Short-lived branches (≤ 2 days) are named `<type>/<story>-<slug>`, for example `feat/us-20-zapping`.
   - Pull requests are **squash-merged**, so the PR title becomes the commit message.
   - No long-lived release branches. A hotfix branches from the release tag only if `main` holds unreleasable work.
-- **One local hook:** `tools/git-hooks/pre-push` runs `pnpm verify:fast` (format check, lint, types, dependency-cruiser, affected unit tests, `SEC-08` on fixtures and, since OD-12, on every tracked file). It's enabled once with `git config core.hooksPath tools/git-hooks` (`pnpm setup:hooks`). No lefthook.
+- **One local hook:** `tools/git-hooks/pre-push` first runs `SEC-08` on what the push would publish: every commit that the remote doesn't have yet, of every ref, with its files, message and author (`CHORE-SEC-22`). Then it runs `pnpm verify:fast` (format check, lint, types, dependency-cruiser, affected unit tests, `SEC-08` on fixtures and, since OD-12, on every tracked file). With `SALON_BUILD_BOX=1`, `verify:fast` runs on the build container; when every slot there is taken, only `SEC-08` (its two scans) and Prettier on the changed files run, on the laptop, and the pull request's CI checks the rest ([06 §1.8](06-infrastructure.md)). It's enabled once with `git config core.hooksPath tools/git-hooks` (`pnpm setup:hooks`). No lefthook.
 - **Agent workflow for each work item** (CTO M-9):
   1. The item has a **brief** (`docs/briefs/<ID>.md`, at most two pages: goal, acceptance criteria copied in, exact contracts and types, the doc sections that apply, files and lane, test plan, budgets, privacy notes). Agents also read `AGENTS.md`.
   2. L items with design judgment (`US-11a` focus engine, `UI-04` virtualiser, `PLY-01a`, `CMP-03a`) start with a **design PR**: interface plus tests, no implementation, reviewed by the tech lead.
@@ -709,7 +709,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 ```mermaid
 flowchart LR
   subgraph Local["Laptop"]
-    pp["pre-push: pnpm verify:fast<br/>format, lint, types, depcruise,<br/>affected unit tests, SEC-08 (fixtures)"]
+    pp["pre-push: SEC-08 on what is pushed,<br/>then pnpm verify:fast<br/>format, lint, types, depcruise,<br/>affected unit tests, SEC-08<br/>(build container busy: SEC-08, Prettier)"]
   end
   subgraph PR["GitHub Actions on each pull request"]
     v["pnpm verify:<br/>format, lint, types, depcruise,<br/>unit + component + browser-mode tests"] --> b["build web (+ companion from v0.2)"]
@@ -738,7 +738,7 @@ flowchart LR
 | G8 | Build | Vite 8 (+ Rolldown from v0.2) | Succeeds with no warnings (top-level await = error) | | ✓ | | ✓ |
 | G9 | Size budgets | `tools/check-budgets` | PRD §5.1 limits, gzip (B6) | | ✓ | | ✓ |
 | G10 | Platform floor | es-check `--checkBrowser --checkFeatures`; `tools/check-css-floor` (§1.6 CSS 4) | 0 findings on `dist/**` | | ✓ | | ✓ |
-| G11 | Content-free (SEC-08) | `tools/sec08-scan` on the production-mode build output and the fixtures; since OD-12 also `pnpm sec08:repo`, the privacy check of every tracked file (no LAN or tailnet addresses, tailnet names, home-folder paths or e-mail addresses) | 0 findings | fixtures, repo | ✓ | | ✓ |
+| G11 | Content-free (SEC-08) | `tools/sec08-scan` on the production-mode build output and the fixtures; since OD-12 also `pnpm sec08:repo`, the privacy check of every tracked file (no LAN or tailnet addresses, tailnet names, home-folder paths or e-mail addresses), and in the pre-push hook the same rules on every commit that is pushed (§7.4) | 0 findings | fixtures, repo | ✓ | | ✓ |
 | G12 | Licences | `tools/check-licences` (`pnpm licenses list --prod --json` against an allowlist) | Only MIT, ISC, BSD-2/3, Apache-2.0, 0BSD, BlueOak-1.0.0, CC0 in shipped code; MPL-2.0 and CC-BY-4.0 allowed in dev tools; **GPL/LGPL/AGPL never in the web build** (PRD S8) | | | ✓ | ✓ |
 | G13 | Vulnerabilities | `pnpm audit --prod --audit-level high` | 0 high or critical, or a waiver with an expiry date in `audit-waivers.json` | | | ✓ | ✓ |
 | G14 | End to end | Playwright | PR: `tv-chromium` `@p1` and `@tv` specs. Nightly and release: every project. One retry allowed; a flaky test gets a ticket. | | ✓ (scoped) | ✓ | ✓ |

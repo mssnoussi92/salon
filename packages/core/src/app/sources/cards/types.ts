@@ -282,7 +282,8 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
  *
  * An adult title stays hidden wherever its record goes (ADR-0020 §10.3; DESIGN.md §8): what is written
  * has the mark when any copy on the card has it, or the record passed on; and in the last two cases a
- * row shows a record as if it had the mark that any record of its title has.
+ * row shows a record as if it had the mark that any record of its title has. From the first row read,
+ * such a record gets the mark in its own library, with no new date: the account that said it may go.
  */
 export interface CardLibrary {
   /**

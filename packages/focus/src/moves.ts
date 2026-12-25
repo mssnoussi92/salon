@@ -103,7 +103,9 @@ function sibling(
   arrow: ArrowAction,
 ): Position | null {
   if (!isContainer(parent)) return null;
-  const ordered = ctx.tree.ordered(parent);
+  const ordered = ctx.tree
+    .ordered(parent)
+    .filter((n) => n === child || (n.spec.beside !== child.id && child.spec.beside !== n.id));
   if (parent.spec.layout === 'free') {
     return first(
       ctx,

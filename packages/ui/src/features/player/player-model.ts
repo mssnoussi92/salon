@@ -243,7 +243,10 @@ export interface PlayerModel extends ScreenModel {
    * 03 §6.1): "This account may be in use on another device. Trying again…" until it plays or fails.
    */
   readonly busyRetry: ReadableStore<boolean>;
-  /** The container of the film or episode on screen (`mkv`), for a failure's words; none for live. */
+  /**
+   * The container (`mkv`) of the film or episode that failed, for its words: a copy chosen in another
+   * account may be another file than the film on screen. None for live.
+   */
   readonly container: ReadableStore<string | undefined>;
   /** The account a failure is about, when the copy that failed is another one's; else null. */
   elsewhere(): AccountId | null;
@@ -805,7 +808,10 @@ export function createPlayerModel(
     if (!openFilmPage()) back();
   };
   const heading = derived([onScreen], ([film]) => film.item.title);
-  const container = derived([onScreen], ([film]) => (live ? undefined : film.item.container));
+  // `failedOn` moves with `view`: each failure has an error of its own.
+  const container = derived([view, onScreen], ([, film]) =>
+    live ? undefined : (failedOn ?? film).item.container,
+  );
   // The busy start's retry (US-51b): a refusal told while the controller releases for it names the
   // item that waits; it stays named through the try's `starting`, and goes with anything else
   // (playing, failed, a zap's release). A refusal told before this screen opened is not this one's.
@@ -1148,6 +1154,7 @@ export function createPlayerModel(
   let leaving: {
     readonly film: PlayContext;
     readonly picked: ItemKey | null;
+    readonly leftRun: FailedPlay | null;
     readonly view: PlayerView;
     readonly position: typeof lastPosition;
   } | null = null;
@@ -1155,10 +1162,16 @@ export function createPlayerModel(
     if (left || films?.listed() !== true) return false;
     const target = films.step(step);
     if (target === null) return true; // the list's end, which the screen says: nothing stops
-    leaveRun();
     settleFilm?.();
     settleFilm = undefined;
-    leaving ??= { film: onScreen.get(), picked, view: view.get(), position: lastPosition };
+    leaving ??= {
+      film: onScreen.get(),
+      picked,
+      leftRun,
+      view: view.get(),
+      position: lastPosition,
+    };
+    leaveRun();
     if (leaving.film.itemKey === target.itemKey) {
       // Back on the film that plays (or failed, or ended): as it was, never asked for again.
       const was = leaving;
@@ -1166,8 +1179,12 @@ export function createPlayerModel(
       if (was.view.s !== 'starting') settled.set(true);
       shown = was.view;
       lastPosition = was.position;
-      // A copy chosen there may still be starting: it is this screen's again.
-      picked = was.picked;
+      // A copy chosen there may still be starting, or the account's next one play by now: it is this
+      // screen's again, and so is the run of a failure, with its offers.
+      const on = contextOf(playback.state.get());
+      const now = on === null ? null : chosenOf(on).itemKey;
+      picked = now === null || now === was.film.itemKey ? was.picked : now;
+      leftRun = was.leftRun;
       onScreen.set(was.film);
       return true;
     }

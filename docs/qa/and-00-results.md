@@ -1,6 +1,6 @@
 # AND-00: what the TV answered (2026-12-24)
 
-The measure of [`AND-00`](../briefs/AND-00.md) on the household's Android TV, in three parts. What was decided from it: [ADR-0021](../adr/0021-android-app.md) §1.5 and [ADR-0023](../adr/0023-tv-screens-in-compose.md). No maker, no model, no exact version: the full tables stay outside the repository.
+The measure of [`AND-00`](../briefs/AND-00.md) on the household's Android TV, in three parts, then two more for the lists drawn again (§6). What was decided from it: [ADR-0021](../adr/0021-android-app.md) §1.5 and [ADR-0023](../adr/0023-tv-screens-in-compose.md). No maker, no model, no exact version: the full tables stay outside the repository.
 
 **In short**
 - **Today's page is too slow on this TV,** and too heavy. With every effect taken off, it still fails.
@@ -99,6 +99,41 @@ All processes of the app, in MB. Google's limit is 280 for a TV of **1 GB**; thi
 | The remote's keys | **UNVERIFIED,** see below |
 
 **The remote.** The keys that the test noted don't count: they were probably read one question late, and the owner confirmed in chat that the questions for P+ and P− were answered with the arrows by mistake. The key test of `US-52b`, in Diagnostics, will settle what each key sends. The remote has, from the owner's photo: the digits, INFO, EPG, menu, back, P+ and P−, teletext, USB, audio I/II, SUBT, play, pause, stop, rewind, previous, next, forward and the four colours.
+
+## 6. Parts 4 and 5: the rebuilt lists ([`UI-21`](../briefs/UI-21.md), 2026-12-25)
+"Rebuilt" is Salon with the lists of `UI-21`; "flat", the same with one style sheet that takes off light, halo and ornament; the others as above, measured again that day. P50 / P90 in ms, limits as in §1; bold: fails.
+
+| | Rebuilt | Flat | Salon's page | Bare page |
+|---|---|---|---|---|
+| Channels | 66 / 83 | – | – | – |
+| Channels, over the video | 90 / 118 | 91 / 107 | – | – |
+| Films | 66 / 83 | – | **258 / 319** | 40 / 52 |
+| Films, over the video | **129 / 171** | **128 / 167** | **414 / 506** | 55 / 141 |
+| 1,800 categories, over the video | **164 / 236** | – | **167 / 242** | – |
+
+| An arrow held for 5 s | Rows, or lines of films | It stops after the last repeat |
+|---|---|---|
+| Channels; over the video | 419 to 434; 403 to 415 | 63 to 100 ms; 64 to 112 |
+| Films; over the video | 187 to 192; 189 to 194 | 27 to 57 ms; 40 to 73 |
+| Categories | 391 to 402 | 52 to 86 ms |
+
+- **The lists pass, the effects cost nothing** (flat is as slow). The wall is just over the limit over a video, where no wall stands today. The rail's figure is the category that opened under the next press: `UI-21`'s brief, §5d.
+- **The video,** five minutes, by the decoder's count: **41 frames dropped, 2.7 per 1,000; alone, none.** Fails (limit: 1 more). Two freezes of the page, 2.2 s and 0.3. Every web page of these measures has some (the bare one 1.3 and 2.3 s, the first page 4.4), Compose and the film alone none. Probably the tool's own readings over a web page: part 5.
+- **Memory:** 305 MB at most, under the 350 of ADR-0021 §1.5.
+- **The tool's pace:** a press every 400 ms, and a category opened 300 ms after each: just before the next one. Most of its categories were empty; a full one costs more to open.
+
+**Part 5, two hours of the rebuilt page over the video** (the same day; a press every 400 ms, list and wall in turn). It passes every row:
+
+| | | Limit |
+|---|---|---|
+| Frames dropped by the decoder | 42 of 360,000: 0.1 per 1,000; the film alone, 0 | 1 more |
+| In the first five minutes, in the last | 0, 0 | 1 per 1,000 more at the end |
+| The film played | 99.9 % | 98 % |
+| Memory, 46 readings | 311 MB at most; 298 in the second hour | 350 MB |
+| Failures of the player, app stopped by Android, heat | none | none |
+
+- **Nothing grows, and part 4's lost frames don't come back:** at its rate, two hours would have cost about 1,000. This time the tool didn't read the film's layer and the composer, every 2 s and every 30, and the focus never walked among the stars. The likely cause is those readings on top of a web page (Compose and the film alone took them without a loss), UNVERIFIED.
+- **Not known:** when the 42 fell, in one freeze or in many (the report has the total, and the first and last five minutes); freezes of the page, which only the readings left out would show.
 
 ## What the owner said
 - **Which answers better?** Compose, against today's page. The bare page wasn't shown. With the real remote: page 268 / 433 ms, Compose 39 / 57.
