@@ -17,9 +17,9 @@ import {
 } from '@salon/core/domain';
 import { cleanSaved, takenOff } from '../browse/raw-name.ts';
 import { codeOf } from '../series-detail/episodes.ts';
+import type { EveningChannel } from './evening-programmes.ts';
 import type {
   ContinueItem,
-  EveningChannel,
   HomeChannel,
   HomeLastChannel,
   HomeRecord,

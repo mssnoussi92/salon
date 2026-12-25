@@ -11,15 +11,9 @@ import type { AccountId, LibraryKey, Programme } from '@salon/core/domain';
 import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AccountPages, AppContext, TogetherLists } from '../../shell/types.ts';
 import { createHomeCatalogues, warmLiveTv } from './accounts.ts';
+import type { EveningChannel } from './evening-programmes.ts';
 import { homeRows, sameRows } from './rows.ts';
-import type {
-  EveningChannel,
-  HomeAccounts,
-  HomeDeps,
-  HomeLastChannel,
-  HomeRow,
-  UpNextMemory,
-} from './types.ts';
+import type { HomeAccounts, HomeDeps, HomeLastChannel, HomeRow, UpNextMemory } from './types.ts';
 import { createUpNext, type UpNext } from './up-next.ts';
 
 export interface HomeSource {

@@ -4,10 +4,16 @@
 // Behind it the repository sends 2 requests at a time to a provider and pauses for an hour after 3
 // failures in a row; under All accounts a channel is asked of its first source alone, in grouped Live
 // TV's turns. So a household of 22 accounts asks as many as it sees channels, never 22 at once.
-import type { ItemKey, Programme } from '@salon/core/domain';
+import type { AccountId, ItemKey, ItemSummary, Programme } from '@salon/core/domain';
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { createProgrammes, type RowProgrammes } from '../live/now-next.ts';
-import type { EveningChannel } from './types.ts';
+
+/** A channel as its programmes are asked for (05 §2.17): of which account, and under which key. */
+export interface EveningChannel {
+  readonly key: ItemKey;
+  readonly item: ItemSummary;
+  readonly accountId?: AccountId;
+}
 
 type Ask = (
   channel: EveningChannel,

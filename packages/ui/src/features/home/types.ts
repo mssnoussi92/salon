@@ -57,13 +57,6 @@ export type HomeRecord<T extends Favourite | Progress> = T & { readonly accountI
 /** The channel watched last on the device (J1; CORE-11e), with its account under All accounts. */
 export type HomeLastChannel = LastChannel & { readonly accountId?: AccountId };
 
-/** A channel as its programmes are asked for (05 §2.17): of which account, and under which key. */
-export interface EveningChannel {
-  readonly key: ItemKey;
-  readonly item: ItemSummary;
-  readonly accountId?: AccountId;
-}
-
 /** A favourite channel: the account in use's record, or a channel and its sources (CORE-19d2). */
 export type HomeChannel = HomeRecord<Favourite> | GroupedChannel;
 

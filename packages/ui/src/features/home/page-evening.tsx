@@ -27,12 +27,13 @@ import {
   type EveningPiece,
   type EveningRow,
 } from './evening.ts';
+import type { EveningChannel } from './evening-programmes.ts';
 import { useInSight } from './in-sight.ts';
 import styles from './page.module.css';
 import { PageRail } from './page-rail.tsx';
 import { rowReveal } from './reveal.ts';
 import { eveningChannel } from './rows.ts';
-import type { EveningChannel, HomeChannel } from './types.ts';
+import type { HomeChannel } from './types.ts';
 
 /** The evening has at most 20 rows, 5 of them there at once (05 §2.17). */
 const ROWS_MOST = 20;

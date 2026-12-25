@@ -5,10 +5,9 @@ import { itemKeyOf, type Programme } from '@salon/core/domain';
 import { describe, expect, it, vi } from 'vitest';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
 import { manualClock } from '../player/test-support.tsx';
-import { createEveningProgrammes } from './evening-programmes.ts';
+import { createEveningProgrammes, type EveningChannel } from './evening-programmes.ts';
 import { eveningChannel } from './rows.ts';
 import { favourite, LIBRARY_KEY } from './test-support.tsx';
-import type { EveningChannel } from './types.ts';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const channel = (id: string): EveningChannel => {
