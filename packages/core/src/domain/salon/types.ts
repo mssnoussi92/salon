@@ -4,29 +4,11 @@
 import type { CatalogueKind } from '../catalogue.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { GenreId } from '../smart/types.ts';
-import type {
-  CategoryAbout,
-  CountryId,
-  FilmYear,
-  PlatformId,
-  SalonGroup,
-  ThemeId,
-} from './about.ts';
+import type { CategoryAbout, CountryId, PlatformId, ThemeId } from './about.ts';
+import type { SalonCategoryId, SalonView } from './category.ts';
 
 export * from './about.ts';
-
-/**
- * `live/ar/sport`, `movie/all/2026`, `movie/fr/2025`, `live/all/adult`: kept in settings and in the
- * focus memory, so never renamed. An Arab country has none: it is a row under the open entry (OD-30).
- */
-export type SalonCategoryId = `${CatalogueKind}/${SalonGroup}/${ThemeId | FilmYear}`;
-
-export interface SalonCategory {
-  readonly id: SalonCategoryId;
-  readonly kind: CatalogueKind;
-  readonly group: SalonGroup;
-  readonly about: ThemeId | FilmYear;
-}
+export type { SalonCategory, SalonCategoryId, SalonView } from './category.ts';
 
 /** The same with the words, for the count: nothing of these is kept. */
 export interface CategoryReading extends CategoryAbout {
@@ -102,10 +84,13 @@ export interface ThemeRules {
 export const LANGUAGE_SIGNALS = ['name', 'items', 'account'] as const;
 export type LanguageSignal = (typeof LANGUAGE_SIGNALS)[number];
 
-/** What the setting `smart.categories` (US-64) gains: one setting, one list, not two. */
+/**
+ * What the household chose about Salon's own list, whole: the setting `smart.categories` keeps what of
+ * it was chosen (`SmartCategories`, US-64), one setting for one list.
+ */
 export interface SalonChoices {
   /** `provider`: the rail as it was before US-72. */
-  readonly view: 'salon' | 'provider';
+  readonly view: SalonView;
   /** The order of the languages on the rail. Not the sound's order (`playback.trackPrefs`). */
   readonly languages: readonly TrackLang[];
   /** Off the rail. The lists behind stay in the search and in the provider's categories. */
