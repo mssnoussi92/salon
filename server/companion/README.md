@@ -40,6 +40,8 @@ pnpm build && pnpm companion:memory
 
 It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with as many indexes in memory as it keeps, and during a build beside searches. It also judges the time to reload an index, a hundred searches in five accounts (French, English, Arabic), the first and the last pages of five smart categories there, and the size of the answers. All of it goes over the API. About 40 seconds, Linux only; it ends with 1 above any limit. The times are wall-clock times: on a busy laptop they can be ten times longer. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
+`pnpm build && pnpm companion:films` does the same for a pass of the film database (`CMP-06`): 133,647 invented titles in five accounts, a stand-in for TMDB on this machine, and a person who searches meanwhile. Two minutes; by hand, not in CI.
+
 ## The handoff
 
 [ADR-0012](../../docs/adr/0012-phone-to-tv-account-handoff.md); `src/modules/handoff.ts`. The envelope is `{ v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }] }`, 1 to 40 accounts, 64 KB at most. It stays in memory until the TV reads it, 10 minutes after the code was given at most, and a restart loses it. It is never logged and never on disk.
