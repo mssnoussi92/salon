@@ -5,7 +5,8 @@
 // end was stale, and Down into the list left the focus under the screen's bottom. happy-dom lays
 // nothing out, so diagnostics.test.tsx checks the page's contents and this file its boxes.
 // The owner's first visit: a fresh login, nothing played yet. Then the device report (US-52b): what
-// one picture must hold is on one screen. Placeholders only.
+// one picture must hold is on one screen. Placeholders only. The page moved without the arrows is
+// diagnostics-by-hand.browser.test.tsx's.
 import { appError } from '@salon/core/domain';
 import type { InputAction, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +17,7 @@ import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { REFRESH_MS } from './diagnostics-model.ts';
+import styles from './diagnostics.module.css';
 import { startDiagnostics, stopDiagnostics, type DiagnosticsHarness } from './test-support.tsx';
 
 beforeAll(() => {
@@ -57,6 +59,11 @@ function expectOnScreen(box: DOMRect): void {
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight + 0.5);
 }
 
+/** TV: the page is at its top, not moved by its transform. */
+function expectPageAtTop(): void {
+  expect(document.querySelector(`.${styles.page ?? 'none'}`)?.getBoundingClientRect().top).toBe(0);
+}
+
 async function start(mode: UiMode, width: number, height: number): Promise<DiagnosticsHarness> {
   await browser.viewport(width, height);
   const page = await startDiagnostics({ uiMode: mode });
@@ -65,16 +72,16 @@ async function start(mode: UiMode, width: number, height: number): Promise<Diagn
 }
 
 describe('the Errors tab by keys, on a first visit (nothing played): the focus stays on screen', () => {
-  for (const [mode, width, height] of [
-    ['tv', 1920, 1080],
-    ['desktop', 1366, 768],
+  for (const [mode, width, height, formats] of [
+    ['tv', 1920, 1080, 'formats.list'],
+    ['desktop', 1366, 768, 'keytest'],
   ] as const) {
     it(`${mode} ${String(width)}×${String(height)}: Down to the tabs, Errors, Down ×3`, async () => {
       const page = await start(mode, width, height);
       expect(page.focused()).toBe('report');
       press(page, 'down');
       await atRest();
-      expect(page.focused()).toBe('keytest');
+      expect(page.focused()).toBe(formats);
       expectOnScreen(focusedBox());
       press(page, 'down');
       await atRest();
@@ -102,6 +109,35 @@ describe('the Errors tab by keys, on a first visit (nothing played): the focus s
       await atRest();
       expect(page.focused()).toBe('report');
       expectOnScreen(focusedBox());
+    });
+  }
+});
+
+describe("tv: the title's line by keys (CHORE-SCREEN-20 review)", () => {
+  for (const [width, height] of [
+    [1920, 1080],
+    [960, 540],
+  ] as const) {
+    it(`${String(width)}×${String(height)}: Left, Right and the key test leave the page at its top`, async () => {
+      const page = await start('tv', width, height);
+      const stays = async (id: string): Promise<void> => {
+        await atRest();
+        expect(page.focused()).toBe(id);
+        expectOnScreen(focusedBox());
+        expectPageAtTop();
+      };
+      await stays('report');
+      page.press('left');
+      await stays('keytest');
+      page.press('right');
+      await stays('report');
+      page.press('left');
+      page.press('ok');
+      await atRest();
+      expect(page.dialog()).not.toBeNull();
+      page.press('back');
+      await stays('keytest');
+      expect(page.dialog()).toBeNull();
     });
   }
 });
@@ -136,18 +172,26 @@ describe('the device report: one picture has it all (US-52b)', () => {
     return element.getBoundingClientRect();
   };
 
-  for (const [mode, width, height, keys] of [
-    ['tv', 1920, 1080, 28],
-    ['desktop', 1366, 768, 20],
+  for (const [mode, width, height, formats, keys] of [
+    ['tv', 1920, 1080, 'formats.list', 28],
+    ['desktop', 1366, 768, 'keytest', 20],
   ] as const) {
     it(`${mode} ${String(width)}×${String(height)}: the formats by one Down, then the last ${String(keys)} keys`, async () => {
       const page = await start(mode, width, height);
       page.press('down');
       await atRest();
-      expect(page.focused()).toBe('keytest');
+      expect(page.focused()).toBe(formats);
       expectOnScreen(focusedBox());
       expectOnScreen(boxOf('section h2'));
       expectOnScreen(boxOf('section dl'));
+      if (mode === 'tv') {
+        // It is on the title's line there: the page goes back to its top for it.
+        for (const action of ['up', 'left'] as const) page.press(action);
+        await atRest();
+        expectOnScreen(focusedBox());
+        expectPageAtTop();
+      }
+      expect(page.focused()).toBe('keytest');
       page.press('ok');
       await atRest();
       for (let i = 0; i < 40; i += 1) {

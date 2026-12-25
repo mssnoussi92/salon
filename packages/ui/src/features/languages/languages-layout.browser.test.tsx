@@ -10,6 +10,8 @@
 import type { CatalogueKind, Category } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page as browser, userEvent } from 'vitest/browser';
+import { onScreen, swipe } from '../../components/press.test-support.ts';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -27,14 +29,6 @@ import {
   stopLanguages,
   type Languages,
 } from './test-support.tsx';
-
-// The playwright provider gives `cdp()` a `send` at run time (Chromium only); its own typing would
-// bring Playwright's Node types into this browser package (as platform-web's db tests have it).
-declare module 'vitest/browser' {
-  interface CDPSession {
-    send(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
-  }
-}
 
 /** A touch row's slot (REVIEW_LIST.touch): 56 px. */
 const ROW = 56;
@@ -440,5 +434,24 @@ describe('Settings on the folded phone on its side, 882 × 344 (US-68)', () => {
     expect(s.host.querySelector('main [aria-haspopup="menu"]')).toBeNull();
     expect(s.text()).toContain(languagesFr['languages.settings.intro']);
     expect(inPane(pane, s.button(languagesFr['languages.reset']))).toBe(true);
+  });
+});
+
+describe('the review list on the TV layout, without an arrow (CHORE-SCREEN-20)', () => {
+  it('turns under a finger, and the lift ticks no row', async () => {
+    await browser.viewport(1920, 1080);
+    document.documentElement.setAttribute('data-ui', 'tv');
+    const s = await startLanguages({ uiMode: 'tv', catalogue: listsCatalogue(LISTS) });
+    await atRest();
+    const list = s.host.querySelector<HTMLElement>('main [role="list"]');
+    if (list === null) throw new Error('no review list');
+    const ticked = (): number => list.querySelectorAll('[aria-checked="true"]').length;
+    const [top, before] = [box(list).top, ticked()];
+    const from = onScreen(0.75, 0.8);
+    await swipe(from, onScreen(0.75, 0.4));
+    expect(top - box(list).top).toBeGreaterThan(1080 * 0.25);
+    await swipe(onScreen(0.75, 0.4), from);
+    expect(box(list).top).toBeCloseTo(top, 0);
+    expect(ticked()).toBe(before);
   });
 });

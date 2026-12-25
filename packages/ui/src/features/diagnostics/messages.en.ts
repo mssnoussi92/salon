@@ -19,6 +19,11 @@ export const diagnosticsEn = {
   'diagnostics.fact.player': 'Last player',
   'diagnostics.fact.plays': 'Plays',
   'diagnostics.fact.storage': 'Logs kept',
+  /** TMDB, which the home server asks (CMP-06). The line is there only when it is set up. */
+  'diagnostics.fact.films': 'Film database',
+  'diagnostics.films.present': 'The home server has its key',
+  'diagnostics.films.missing': 'Its key is missing on the home server',
+  'diagnostics.films.refused': 'It refuses the home server’s key',
   /** "Salon 0.1.0 · built Sat 12 Dec 2026, 21:40". */
   'diagnostics.app': (version: string, date: string, time: string) =>
     `Salon ${version} · built ${date}, ${time}`,
