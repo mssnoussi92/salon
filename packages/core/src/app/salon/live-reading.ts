@@ -20,8 +20,9 @@
 //   other lists, however old (`cacheAnswerMs`). Those it doesn't have are given up, and the notes name
 //   their accounts. No other retry: the person has "Try again".
 // - A row of ornaments is no channel (`isHeading`). What a library hides isn't there (`itemsShown`).
-// - One entry is kept, the last: opened again within 12 h it goes on where it was. What the household
-//   hid or showed meanwhile, a list or adult titles, counts from then on.
+// - One entry is kept, the last: opened again within 12 h it goes on where it was, and asks again for the
+//   lists that didn't come. What the household hid or showed meanwhile, a list or adult titles, counts
+//   from then on; when it hid adult titles, no row shows before they are out.
 // - Logs carry counts, times and codes: never a name, an account or a host.
 import {
   isHeading,
@@ -177,6 +178,8 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     let isOver = false;
     /** A list in the rows was changed or is gone, or a library shows other channels. */
     let isOutdated = false;
+    /** The rows have adult titles that were hidden while the entry was closed: they don't show. */
+    let isUnfit = false;
     let isJoining = false;
     /** The visit that is open; null: the entry is closed. */
     let current: object | null = null;
@@ -224,6 +227,10 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       stopDrawing?.();
       stopDrawing = null;
       if (current === null) return;
+      if (isUnfit) {
+        state.set({ s: 'loading' });
+        return;
+      }
       const notes = new Map<AccountId, GroupNote>();
       for (const { error, member } of parts) {
         const { accountId } = member;
@@ -352,16 +359,21 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     /** Every list again, in the order they came; those shown stay until all are. */
     async function joinAgain(): Promise<void> {
       isOutdated = false;
+      const adultBefore = [...adultIn];
       adultIn.clear();
       const again = createRowJoin();
       const all = joined.filter((part) => parts.includes(part));
       for (const part of all) {
         if (!(await addTo(again, part, () => undefined))) {
           isOutdated = true;
+          // The rows are still those of before.
+          adultIn.clear();
+          for (const [libraryKey, was] of adultBefore) adultIn.set(libraryKey, was);
           return;
         }
       }
       rows = again;
+      isUnfit = false;
       begun.clear();
       joined = all;
       channels = all.reduce((sum, { items }) => sum + (items?.length ?? 0), 0);
@@ -576,20 +588,43 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       if ([...joined, ...begun].some((part) => !parts.includes(part))) isOutdated = true;
       if (isOver && isOutdated) {
         isOver = false;
-        for (const part of parts) if (part.s === 'over') part.s = 'todo';
+        for (const part of parts) {
+          if (part.s !== 'over') continue;
+          part.s = 'todo';
+          // Whether its neighbour's list is the same is asked anew: the proof may have ended.
+          part.twinOf = null;
+        }
       }
     }
 
-    /** The rows are made again when a library shows adult titles, or hides them, since they went in. */
-    function seeAdult(): void {
-      if (current === null || isOutdated) return;
-      const isOther = ([libraryKey, was]: readonly [LibraryKey, boolean]): boolean => {
+    /**
+     * The rows are made again when a library shows adult titles, or hides them, since they went in.
+     * `isOpening`: it did so while the entry was closed.
+     */
+    function seeAdult(isOpening: boolean): void {
+      if (current === null) return;
+      const others = [...adultIn].filter(([libraryKey, was]) => {
         const { loaded, showAdult } = languages.of(libraryKey).state.get();
         return loaded && showAdult !== was;
-      };
-      if (![...adultIn].some(isOther)) return;
+      });
+      if (others.length === 0) return;
+      if (isOpening && others.some(([, was]) => was)) {
+        isUnfit = true;
+        draw();
+      }
+      if (isOutdated) return;
       isOutdated = true;
       goOn();
+    }
+
+    /** Those that didn't come are asked for again, and each server has its usual time. */
+    function askFailedAgain(): void {
+      for (const how of servers.values()) how.isLast = how.isSilent = how.isGone = false;
+      for (const part of parts) {
+        if (part.s !== 'failed') continue;
+        part.s = 'todo';
+        part.error = null;
+      }
     }
 
     function follow(): void {
@@ -598,13 +633,16 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
           for (const [part, stop] of asking) if (!mayAsk(part)) stop.abort();
           goOn();
         }),
-        languages.onChanged(seeAdult),
+        languages.onChanged(() => seeAdult(false)),
       ];
       // It may have changed while the entry was closed. Choices that are still being read tell
       // nobody when they have come.
-      seeAdult();
+      seeAdult(true);
       for (const libraryKey of adultIn.keys()) {
-        void languages.of(libraryKey).ready().then(seeAdult);
+        void languages
+          .of(libraryKey)
+          .ready()
+          .then(() => seeAdult(true));
       }
     }
 
@@ -626,7 +664,10 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         const isAgain = current !== null;
         current = visit;
         take(lists);
-        if (!isAgain) follow();
+        if (!isAgain) {
+          askFailedAgain();
+          follow();
+        }
         goOn();
         const whileOpen =
           <A extends readonly unknown[]>(act: (...args: A) => void) =>
@@ -640,14 +681,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
             goOn();
           }),
           retry: whileOpen(() => {
-            for (const how of servers.values()) {
-              how.isLast = how.isSilent = how.isGone = false;
-            }
-            for (const part of parts) {
-              if (part.s !== 'failed') continue;
-              part.s = 'todo';
-              part.error = null;
-            }
+            askFailedAgain();
             goOn();
           }),
           close: whileOpen(close),

@@ -147,6 +147,11 @@ function readyIn(visit: SalonChannelsVisit) {
   if (state.s !== 'ready') throw new Error(`the entry is ${state.s}`);
   return state;
 }
+/** The channels that show, or the state's name. */
+const namesNow = (visit: SalonChannelsVisit): string => {
+  const state = visit.state.get();
+  return state.s === 'ready' ? namesOf(state.rows).join() : state.s;
+};
 const rowsNow = (t: TestGrouped, visit: SalonChannelsVisit): string[] => rowsIn(t, readyIn(visit));
 const namesOf = (rows: readonly GroupedChannel[]): string[] =>
   rows.map(({ sources: [{ item }] }) => item.name);
@@ -395,6 +400,26 @@ describe('the order and the pace', () => {
     expect(visit.state.get()).toEqual({ s: 'loading' });
     await passing(t, 1_000);
     expect(readyIn(visit).rows).toHaveLength(3);
+  });
+
+  it('a list that didn’t come is asked for again when the entry is opened again', async () => {
+    const { t, channels, lists } = await setup({ 1: panelOf(1), 2: panelOf(2) });
+    const group = await lists();
+    t.transport.pace = (n) => (n === 2 ? 'never' : 0);
+    const visit = channels.open(group);
+    await passing(t, overtakeAfterMs + lastAnswerMs + 1_000);
+    expect(notesIn(t, readyIn(visit))).toEqual(['2:PROVIDER_UNREACHABLE']);
+    visit.close();
+    t.transport.pace = () => 0;
+    t.clear();
+    const again = channels.open(group);
+    await passing(t, 1_000);
+    expect(readyIn(again)).toMatchObject({
+      reading: { read: 6, lists: 6, rest: 'none' },
+      notes: [],
+    });
+    // Those that had come aren't.
+    expect(asked(t)).toEqual(['2:1', '2:2', '2:3']);
   });
 
   it('R6 it stops when the entry is left or a channel starts, and goes on where it was', async () => {
@@ -692,9 +717,44 @@ describe('what changes meanwhile', () => {
     await t.choices.of(t.key(1)).setShowAdult(!before);
     await passing(t, 1_000);
     const again = channels.open(group);
+    const seen = [namesNow(again)];
+    again.state.subscribe(() => seen.push(namesNow(again)));
     await passing(t, 1_000);
     expect(namesOf(readyIn(again).rows)).toEqual(then);
+    // Turned off, not one state has the titles that were there: it is loading until the rows are made.
+    expect(seen[0]).toBe(before ? 'loading' : first.join());
+    if (before) expect(seen.join()).not.toContain('Example Night');
     expect(asked(t)).toEqual([]);
+  });
+
+  it('adult titles turned off after a close cut the rows that were made again', async () => {
+    const large = Array.from({ length: 400 }, (_, at) => ({
+      id: String(1_000 + at),
+      name: `Example ${String(at)}`,
+      adult: at % 2 === 1,
+    }));
+    const { t, channels, lists } = await setup({
+      1: { 'FR | SPORT': large, 'FR | SPORT HD': ['Wickerdale'] },
+    });
+    await t.choices.of(t.key(1)).setShowAdult(true);
+    const group = await lists();
+    const less = { ...group, members: group.members.slice(0, 1) };
+    const visit = channels.open(group);
+    await passing(t, 3_000);
+    expect(readyIn(visit).rows).toHaveLength(401);
+    visit.update(less);
+    for (let i = 0; i < 3; i += 1) {
+      t.clock.advance(1);
+      await flush();
+    }
+    visit.close();
+    expect(readyIn(visit).rows).toHaveLength(401);
+    await t.choices.of(t.key(1)).setShowAdult(false);
+    await passing(t, 1_000);
+    const again = channels.open(less);
+    expect(again.state.get()).toEqual({ s: 'loading' });
+    await passing(t, 3_000);
+    expect(readyIn(again).rows).toHaveLength(200);
   });
 
   /** An entry that was closed in the middle of joining its first list, of 400 channels. */
@@ -757,6 +817,25 @@ describe('what changes meanwhile', () => {
     await passing(t, 3_000);
     expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Thistlecombe']);
     expect(readyIn(visit).reading).toEqual({ read: 1, lists: 2, rest: 'over' });
+  });
+
+  it('past the bound a list lets its neighbour go: with other channels since, it has its own', async () => {
+    const panel = { ...LISTS, 'FR | SPORT HD': ['Wickerdale', 'Marrowfen'] };
+    const { t, channels, lists, panels, replace } = await setup(
+      { 1: panel, 2: panel },
+      { servers: { 2: 1 }, maxChannels: 3 },
+    );
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'over' });
+    // Another login, with other channels; and the household hides the first list of both.
+    replace(2);
+    panels[2] = { ...panel, 'FR | SPORT HD': ['Thistlecombe'] };
+    const members = group.members.filter(({ category }) => category.name === 'FR | SPORT HD');
+    visit.update({ ...group, members });
+    await passing(t, 1_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Marrowfen', 'Thistlecombe']);
   });
 
   it('a list that is too large is left out, for its twins too, and the others are read', async () => {
