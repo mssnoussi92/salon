@@ -7,14 +7,15 @@
 // The row's menu (05 §4.4) adds US-08's "Replace details…" (`/accounts/:id/replace`) and US-50's
 // "Status": an account's Status (S08) at `/accounts/:id`, a lazy chunk too, which an error about
 // the account in use opens as well (Check account, through `AppContext.statusActive`); US-51b's
-// panels offer Switch account through `AppContext.switcher`. The expiry banner at the top of Home
-// (US-09) reads the same saved accounts, about the one in use, and comes with Home's chunk
-// (CHORE-SIZE-17): this entry holds its place in the shell.
+// panels offer Switch account through `AppContext.switcher`. The expiry line at the top of Home
+// (US-09) reads the same saved accounts and comes with Home's chunk (CHORE-SIZE-17): this entry keeps
+// the one that was made.
 // OD-11 item 2's dashboard over every account would read them too: nothing here assumes one.
 // With two or more saved accounts the switcher is the account chooser (US-69; ADR-0020 §9; OD-15):
 // All accounts or one, kept on the device, which the header's chip names (`headerAccountsView`).
-import { derived, writable, type ReadableStore } from '@salon/core/ports';
-import type { AccountSwitcher, FeatureModule, HomeBanner } from '../../shell/types.ts';
+import { derived } from '@salon/core/ports';
+import type { ComponentType } from 'preact';
+import type { AccountSwitcher, FeatureModule } from '../../shell/types.ts';
 import { STATUS_PATTERN } from './status-path.ts';
 import type { AccountsDeps } from './types.ts';
 import { usable } from './usable.ts';
@@ -52,28 +53,22 @@ export function accountsFeature(deps: AccountsDeps): FeatureModule {
   };
 }
 
-/** The expiry banner's place at the top of Home: the shell's side, and Home's. */
-export interface ExpiryBannerSlot {
-  /** For the shell (`ShellOptions.banner`): null until Home has opened once. */
-  readonly banner: ReadableStore<HomeBanner | null>;
-  /**
-   * For Home (`HomeDeps.banner`), whose chunk has the banner: it is made as Home first opens, once,
-   * so what ✕ hid stays hidden for the page's life.
-   */
-  show(bannerOf: (deps: AccountsDeps, manager: string) => HomeBanner): void;
+/** The expiry line for Home (`HomeDeps.expiry`), whose chunk has the line. */
+export interface ExpiryLineSlot {
+  /** Made as Home first opens, once, so what Not now hid stays hidden for the page's life. */
+  view(lineOf: (deps: AccountsDeps, manager: string) => ComponentType): ComponentType;
 }
 
 /**
- * The expiry banner (US-09 AC4, US-07 AC3) about the account in use, for the top of Home; the
- * root hands its place to the shell and to Home. Switch account opens the switcher, or this
- * manager where the shell has none.
+ * The expiry line (US-09 AC4, US-07 AC3) at the top of Home. Its Switch account opens the switcher, or
+ * this manager where the shell has none.
  */
-export function expiryBanner(deps: AccountsDeps): ExpiryBannerSlot {
-  const banner = writable<HomeBanner | null>(null);
+export function expiryLine(deps: AccountsDeps): ExpiryLineSlot {
+  let made: ComponentType | undefined;
   return {
-    banner,
-    show(bannerOf) {
-      if (banner.get() === null) banner.set(bannerOf(deps, ACCOUNTS_PATH));
+    view(lineOf) {
+      made ??= lineOf(deps, ACCOUNTS_PATH);
+      return made;
     },
   };
 }

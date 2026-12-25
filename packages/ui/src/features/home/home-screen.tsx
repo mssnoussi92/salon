@@ -6,7 +6,7 @@ import { useUiMode } from '../../shell/context.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { expiryBannerOf } from '../accounts/expiry-banner.tsx';
+import { expiryLineOf } from '../accounts/expiry-banner.tsx';
 import { ModelContext } from './cards.tsx';
 import { createHomeModel, type HomeModel } from './home-model.ts';
 import type { HomeDeps, HomeMemory } from './types.ts';
@@ -29,12 +29,14 @@ function HomeView({ model }: ScreenProps<HomeModel>) {
 
 /** Home's screen, for the active account (`deps`), with what the feature keeps for it (`memory`). */
 export function homeScreen(deps: HomeDeps, memory: HomeMemory): ScreenModule {
+  const ExpiryLine = deps.expiry?.view(expiryLineOf);
   return defineScreen({
-    createModel(ctx) {
-      // In the tick that shows Home, so its first render has the banner and nothing moves for it.
-      deps.banner?.show(expiryBannerOf);
-      return createHomeModel(ctx, deps, memory);
-    },
-    View: HomeView,
+    createModel: (ctx) => createHomeModel(ctx, deps, memory),
+    View: (props: ScreenProps<HomeModel>) => (
+      <>
+        {ExpiryLine !== undefined && <ExpiryLine />}
+        <HomeView {...props} />
+      </>
+    ),
   });
 }

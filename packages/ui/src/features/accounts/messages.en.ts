@@ -129,16 +129,23 @@ export const accountsEn = {
    * account that takes no part under All accounts.
    */
   'accounts.chooser.all': 'All accounts',
+  /** Over them, on the TV and the laptop. */
+  'accounts.chooser.show': 'Show',
   'accounts.chooser.all.line': 'Every saved account together',
   'accounts.chooser.shown': 'shown',
   'accounts.chooser.out': 'Left out of All accounts',
 
+  /** The expiry line at the top of Home (US-09 AC4; 05 §4.5 item 4), named with two or more saved accounts. */
+  'accounts.line.ends': (left: string) => `This account ends in ${left}`,
+  'accounts.line.ends.named': (name: string, left: string) => `“${name}” ends in ${left}`,
+  'accounts.line.ended': 'This account has expired',
+  'accounts.line.ended.named': (name: string) => `“${name}” has expired`,
+
   /**
-   * The expiry banner at the top of Home (US-09 AC4, US-07 AC3; 05 §4.5 wireframes, §4.14.2
-   * "Expired"): the countdown in the header chip's words, "5 h 12 min"; the phone's is shorter.
+   * The sheet it opens (US-07 AC3; 05 §4.5, §4.14.2 "Expired"): its title, with the countdown in the
+   * line's words, "5 h 12 min", then its rows.
    */
   'accounts.banner.expiring': (left: string) => `This account expires in ${left}.`,
-  'accounts.banner.expiring.short': (left: string) => `Expires in ${left}.`,
   /** "Mon 7 Dec, 21:40" (05 §7.6). */
   'accounts.banner.expired': (when: string) => `This account expired on ${when}.`,
   /** The provider said Expired and gave no date. */
@@ -149,8 +156,8 @@ export const accountsEn = {
     `“${name}” has expired. Its channels and films are left out until you replace its details.`,
   'accounts.banner.replace': 'Replace',
   'accounts.banner.switch': 'Switch account',
-  /** The phone's (05 §4.5 phone wireframe: "[ Replace ] [ Switch ]"). */
-  'accounts.banner.switch.short': 'Switch',
+  /** Hides the line until the next start, or the 1 h mark. */
+  'accounts.banner.later': 'Not now',
 
   /** An action that failed: the error table's words in a dialog, closed with this. */
   'accounts.error.ok': 'OK',

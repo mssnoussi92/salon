@@ -1,5 +1,5 @@
 // What a screen shows instead of content, or next to it (UI-02b; 05 §4.14, §4.15.2, §8.2):
-// EmptyState, Notice, ErrorPanel (the shell of US-51a's error words) and Banner. Every status is
+// EmptyState, Notice and ErrorPanel (the shell of US-51a's error words). Every status is
 // a shape and words, never colour alone (05 §2.3, A11Y-05).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslator } from '../i18n/use-translator.ts';
@@ -9,7 +9,7 @@ import { Button, type ButtonVariant } from './button.tsx';
 import { cx } from './control.ts';
 import styles from './feedback.module.css';
 
-/** One button of a panel, a banner or an empty state. */
+/** One button of a panel or an empty state. */
 export interface PanelAction {
   /** Its local focus ID. */
   readonly id: string;
@@ -19,14 +19,7 @@ export interface PanelAction {
   readonly icon?: IconName;
 }
 
-function ActionButton(props: {
-  action: PanelAction;
-  variant: ButtonVariant;
-  class?: string | undefined;
-  /** A place in its row, where one of the row's buttons can come later than the next. */
-  order?: number;
-}) {
-  const { action, variant } = props;
+function ActionButton({ action, variant }: { action: PanelAction; variant: ButtonVariant }) {
   return (
     <Button
       id={action.id}
@@ -34,8 +27,7 @@ function ActionButton(props: {
       onPress={action.onPress}
       variant={action.variant ?? variant}
       {...(action.icon === undefined ? {} : { icon: action.icon })}
-      class={cx(styles.action, props.class)}
-      {...(props.order === undefined ? {} : { focus: { order: props.order } })}
+      class={styles.action}
     />
   );
 }
@@ -163,73 +155,5 @@ export function ErrorPanel(props: ErrorPanelProps) {
         </p>
       )}
     </div>
-  );
-}
-
-export type BannerKind = 'info' | 'warning' | 'danger';
-
-const BANNER_ICONS: Readonly<Record<BannerKind, IconName>> = {
-  info: 'info',
-  warning: 'warning',
-  danger: 'alert',
-};
-
-export interface BannerProps {
-  /** The banner's focus zone (a row): its actions, then ✕. Reachable with Up, never taken (05 §4.14.1). */
-  readonly id: string;
-  /**
-   * Its place among the banners, smaller first, as they are drawn (omitted: 0). One drawn above
-   * another already there registers after it, and the keys would reach it last. Its buttons keep
-   * their own places the same way.
-   */
-  readonly order?: number;
-  readonly kind: BannerKind;
-  /** "Your account expires in 5 h 12 min." */
-  readonly text: string;
-  readonly actions?: readonly PanelAction[];
-  /** The ✕; omitted, the banner can't be dismissed. */
-  readonly onDismiss?: () => void;
-}
-
-/** A full-width row at the top of Home: expiry, expired, update; at most two (05 §4.14.1, §8.2). */
-export function Banner(props: BannerProps) {
-  const { t } = useTranslator();
-  const { id, order = 0, kind, actions = [] } = props;
-  return (
-    <FocusZone
-      id={id}
-      layout="row"
-      order={order}
-      as="section"
-      class={cx(styles.banner, styles[kind])}
-    >
-      <span class={styles.bannerIcon}>
-        <Icon name={BANNER_ICONS[kind]} />
-      </span>
-      <p class={styles.bannerText}>{props.text}</p>
-      <div class={styles.bannerActions}>
-        {actions.map((action, i) => (
-          <ActionButton
-            key={action.id}
-            action={action}
-            variant={i === 0 ? 'primary' : 'secondary'}
-            class={styles.bannerButton}
-            order={i}
-          />
-        ))}
-        {props.onDismiss !== undefined && (
-          <Button
-            id={`${id}.close`}
-            label={t('components.close')}
-            icon="close"
-            iconOnly
-            variant="ghost"
-            onPress={props.onDismiss}
-            class={cx(styles.action, styles.bannerClose)}
-            focus={{ order: actions.length }}
-          />
-        )}
-      </div>
-    </FocusZone>
   );
 }
