@@ -1,30 +1,13 @@
-// The TV's stage behind a list (UI-21; 05 §3.2, §3.6): the wall's light for the page, and the wall's words,
-// written with the key, or when a held one is let go.
+// The words on the wall over a list of the TV (UI-21; 05 §3.6): written with the key, or when a held one
+// is let go.
 import type { LanguageChip } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
-import { render } from 'preact';
-import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { manualClock } from '../../features/player/test-support.tsx';
-import { TvStage, WallBoard, type WallWords } from './stage.tsx';
+import { WallBoard, type WallWords } from './stage.tsx';
 
 const page = document.documentElement;
-const sync = (fn: () => void): void => void act(fn);
 afterEach(() => page.removeAttribute(KEY_REPEAT_ATTRIBUTE));
-
-describe('the stage', () => {
-  it('lights the page while it is there', () => {
-    const host = document.createElement('div');
-    sync(() => render(<TvStage light="films" tableTop={270} />, host));
-    expect(page.dataset['light']).toBe('films');
-    expect(
-      [...host.querySelectorAll('[data-stage]')].map((n) => n.getAttribute('data-stage')),
-    ).toEqual(['behind', 'wall', 'light', 'table']);
-    expect(host.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
-    sync(() => render(null, host));
-    expect(page.dataset['light']).toBeUndefined();
-  });
-});
 
 describe('the wall’s words', () => {
   const said = (board: WallBoard): string[] =>

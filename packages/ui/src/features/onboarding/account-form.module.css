@@ -205,6 +205,21 @@
   max-inline-size: 72rem;
 }
 
+/* The TV's page starts under the frame's edge (UI-13b): a little less room between its lines keeps
+   its last words inside the safe area. */
+:root[data-ui='tv'] .lead {
+  margin-block-end: var(--space-5);
+}
+
+:root[data-ui='tv'] .receive {
+  margin-block-start: 0;
+  margin-block-end: var(--space-6);
+}
+
+:root[data-ui='tv'] .fields > * {
+  margin-block-end: var(--space-4);
+}
+
 /* Where the account is kept (WSK-02): quiet, under the form. */
 .keeping {
   max-inline-size: var(--measure-plot);

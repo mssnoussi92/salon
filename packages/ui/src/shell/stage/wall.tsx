@@ -1,6 +1,6 @@
 // The words on the wall (UI-13b; 05 §2.4, §3.6; DESIGN.md §2, §5, §7): the title, what stands under it
-// and the wall's own keys, from what the screen says with `useWall`. The laptop's frame draws it
-// (shell/desktop); the TV's will. How far each line goes is the frame's (`--title-w`, `--line-w`): the
+// and the wall's own keys, from what the screen says with `useWall`. The TV's frame and the laptop's draw it
+// (shell/tv, shell/desktop). How far each line goes is the frame's (`--title-w`, `--line-w`): the
 // words stop where the lamp's light begins.
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -59,7 +59,7 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
   useLayoutEffect(() => {
     const el = ref.current;
     const column = el?.parentElement;
-    // The frame's block, as high as the wall is over the table: it holds the words, and they the column.
+    // The frame's block, which ends where the table begins: it holds the words, and they the column.
     const wall = column?.parentElement?.parentElement;
     if (!el || !column || !wall || size === 'code') return undefined;
     const steps = size === 2 ? SECTION_TITLE : top === 660 ? SERIES_TITLE : ONE_TITLE;
@@ -143,7 +143,7 @@ export function Wall({ says, top, scope, covered }: WallProps) {
   return (
     <FocusScope scope={`${scope}/wall`} order={WALL_ORDER}>
       <div
-        class={cx(styles.words, inline && styles.inline)}
+        class={cx(styles.words, inline && styles.inline, plot !== undefined && styles.full)}
         aria-hidden={covered ? true : undefined}
       >
         <FocusZone

@@ -48,7 +48,6 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
 import { useApp, useImagePipeline, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { defineScreen } from '../../shell/screen.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
@@ -358,8 +357,6 @@ function Panel<E extends LiveEntry, R>(
   );
 }
 
-const NO_SLIDE = (): void => undefined;
-
 /** The TV's painter of these rows (UI-21), once its half of the screen is there. */
 function usePaintedRows<E extends LiveEntry, R>(model: LiveTv<E, R>, tv: TvLive | null) {
   const images = useImagePipeline();
@@ -397,25 +394,7 @@ function ChannelArea<E extends LiveEntry, R>(
   const Tile = useMemo(() => channelTile(model), [model]);
   const rowKey = useMemo(() => (row: R) => model.keyOf(row), [model]);
   const painted = usePaintedRows(model, tv);
-  const headerSlides = useHeaderSlide();
-  // Over the TV's stage the top line stays (UI-21; 05 §3.2).
-  const slide = tv === null ? headerSlides : NO_SLIDE;
-  // The TV header follows the list on screen: a new category's list starts at its top (05 §3.2).
-  const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
-  const onScrolled = useMemo(
-    () => (scrolled: boolean) => {
-      reported.current = { id: model.listId.get(), scrolled };
-      slide(scrolled);
-    },
-    [model, slide],
-  );
   const shown = list.s === 'ready' && channels.length > 0;
-  useLayoutEffect(() => {
-    if (reported.current?.id !== listId && reported.current?.scrolled === true) {
-      reported.current = null;
-      slide(false);
-    }
-  }, [listId, shown, slide]);
   // The focus starts in the list (05 §4.6), once the first category's channels are there: unless
   // the focus has left the screen (a header tab), is in the list already, or has moved on the rail
   // meanwhile (another category looked at, or chosen).
@@ -485,7 +464,6 @@ function ChannelArea<E extends LiveEntry, R>(
           layout={layout}
           {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
-          onScrolled={onScrolled}
           onVisible={onVisible}
           {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
           brisk={tv !== null}
@@ -969,7 +947,6 @@ function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProp
   const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
-      {tv !== null && <tv.LiveStage />}
       <FocusZone
         id="page"
         layout="row"

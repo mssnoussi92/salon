@@ -344,7 +344,8 @@
   }
 }
 
-/* A phone switched to Desktop: every key whole, the clock the phone's own. */
+/* A phone switched to Desktop: every key whole, the clock the phone's own. (`.bar .sections`: a tab's own
+   padding is another file's, which can load after this one.) */
 /* stylelint-disable-next-line media-feature-range-notation -- see above */
 @media (max-width: 599.98px) {
   .line {
@@ -357,7 +358,7 @@
     margin-inline-end: 0;
   }
 
-  .sections > * {
+  .bar .sections > * {
     padding-inline-start: var(--space-3);
     padding-inline-end: var(--space-3);
   }

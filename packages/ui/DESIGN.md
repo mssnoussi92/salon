@@ -4,11 +4,11 @@ The notes a feature needs about the shell that aren't in a type's comment. Compo
 kit's own files. Virtualiser: [`src/virtual/DESIGN.md`](src/virtual/DESIGN.md). Focus engine:
 [`packages/focus/DESIGN.md`](../focus/DESIGN.md).
 
-## 1. The frame: the TV's header, the laptop's stage (UI-07, UI-13b)
+## 1. The frame: one stage, drawn for each device (UI-07, UI-13b)
 Every top-level screen shares one line at the top (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6). It is the
-shell's, not a feature's. **The TV** has today's header (`src/shell/header/`) until its half of
-`UI-13b`; **the laptop** has the stage (`src/shell/desktop/`, `src/shell/stage/`); **touch** has the
-title's line and the table (§5).
+shell's, not a feature's. **The TV** and **the laptop** have the stage (`src/shell/stage/`, drawn by
+`src/shell/tv/` and `src/shell/desktop/`); **touch** has the title's line and the table (§5). Each is a
+chunk of its own, loaded with the first screen's (`src/shell/around.ts`).
 
 **The laptop's stage** (05 §2.12 to §2.14, §3.6; why it is so: [`shell/stage/DESIGN.md`](src/shell/stage/DESIGN.md)):
 - **What a screen does:** its route names the kind of screen (`RouteDef.stage`), and the screen says its
@@ -29,23 +29,33 @@ title's line and the table (§5).
 - **One more choice:** the kit's `SideSheet` (groups, values, a tick), from the inline-end edge, or beside
   its key when it has six lines at most. On touch it is the kit's `Sheet`.
 
-**The TV's header:**
+**The TV's stage** (05 §2.12 to §2.14, §3.2, §3.6):
+- **What a screen does** is the laptop's: `RouteDef.stage` and `useWall(…)`. A screen that does neither
+  stands on the plain stage, 892 TV px of height at least under the table's edge at 134.
+- **The screen is on the table:** `<main>` is a box under the table's edge, whose end is the TV's.
+  `--table-top` is the edge, `--screen-block-size` (`--page-block-size`) the room under it for a page
+  that still pads its own top by `--page-margin-block`. Never `100vh`: it is cut at the foot.
+- **What stands still is one layer** (the wall, the lamp's light, the table); the words over the wall and
+  the window are small layers of their own. A move of the focus repaints neither: put nothing that
+  changes with the focus in the still layer.
+- **The line stays** while a page or a list moves. The accounts are an icon, with their words while the
+  remote is on it; one account chosen of several keeps its name.
+- **Back climbs** (05 §5.2 row 7): in Live TV, Movies and Series, from under the line to the line, then
+  Home. The shell does it (`stage/back-climbs.ts`): a screen there must not consume Back for its top.
+- **A held OK:** `onHold` on a focus node (`packages/focus/DESIGN.md` §6), a shortcut only.
 
-- **The account strip:** the clock, the expiry chip from the session's status
-  and countdown (by the provider's clock, US-09 AC3), and the account chip, which opens the switcher in
-  a popover under it. On every device the popover closes as Back does on a click or tap outside it (its
-  scrim), the focus back on its key; a sheet closes the same way, or with ✕ or a drag down. A press on
-  any scrim leaves the focus in the dialog.
-- **The tabs:** Home, Live TV, Movies, Series, and Settings apart at the far end
-  (`TOP_SECTIONS` in `sections.ts`). A tab is selected **on focus**, 350 ms after the focus lands
+**The line's parts, on both:**
+
+- **The accounts control** opens the switcher in a popover under it. On every device the popover closes
+  as Back does on a click or tap outside it (its scrim), the focus back on its key; a sheet closes the
+  same way, or with ✕ or a drag down. A press on any scrim leaves the focus in the dialog.
+- **The tabs:** Home, Live TV, Movies, Series and Settings (`TOP_SECTIONS` in `sections.ts`). A tab is selected **on focus**, 350 ms after the focus lands
   on it, so a fast walk across them loads nothing; the focus stays on the tab, and the next arrow
   still moves across the tabs. OK, Down, a click or a tap selects at once and moves into the
   content.
 - **The layouts** (UI-06a; `src/shell/touch-layout.ts`): the mode picks the family, the window's
   size the layout inside it.
-  - TV: two lines down to y = 198 TV px; both slide up out of view while the screen's list is
-    past its first line and the focus isn't in the header.
-  - The laptop: the stage, above.
+  - The TV and the laptop: the stage, above.
   - Touch: the title's line and the table instead, §5.
   - A screen picks its own touch layout with `useTouchLayout(mode)` (`'phone' | 'landscape' |
     'tablet'`, `null` off touch; the header's queries), UI-06b: browse's grid has 3 columns on
@@ -54,15 +64,14 @@ title's line and the table (§5).
     word. Page tops wrap a long title under ‹ Back under 600 px; ‹ Back (a ghost with the back
     arrow) puts its arrow on the content edge on touch.
 - **Where it shows:** above any screen whose route names a `section`. Welcome, detail pages, the
-  player and the forms name none: no header.
-- **The Staging tag** (FND-07, on the `:8080` origins): beside the wordmark while the TV's header
-  shows; everywhere else a small tab at the top in the middle, inside the band above every screen's
+  player and the forms name none: the clock alone on the TV and the laptop.
+- **The Staging tag** (FND-07, on the `:8080` origins): a small tab at the top in the middle, inside the band above every screen's
   first control, clicks going through it (CHORE-UI-8: in the top end corner it sat on the
   player's Full screen and crowded ‹ Back). It hangs from the edge on the phone and the desktop,
   16 px high; on TV it sits 16 TV px down, out of the strip a TV that crops its edges would hide,
-  24 TV px high (16 to 40 of the safe area's 54). Both tags use the label tokens, a badge's least
+  24 TV px high (16 to 40 of the safe area's 54). It uses the label tokens, a badge's least
   type (05 §2.4: 13 px semibold, 20 TV px on TV), in sentence case.
-- **The account chip's nickname** never shows the whole host (05 P8): the root's default nickname
+- **The nickname** never shows the whole host (05 P8): the root's default nickname
   is the partly hidden host and the date, "pro••• 2026-12-12", and the header's view hides the
   host in an older one (`apps/web/src/session.ts`, CHORE-UI-8).
 - **Menus on touch:** every menu and picker is the kit's `Sheet` (✕ at the end of its title, a
@@ -73,9 +82,8 @@ title's line and the table (§5).
 - **A screen's own layout:** `useMediaQuery(query, fallback)` follows a query (a resize, a
   rotation, the Fold opening); `TABLET_QUERY` is the touch tablet's.
 - **Two or more saved accounts** (US-69; ADR-0020 §9; `HeaderAccount.several`, null with one): the
-  chip names the view, "All accounts" (`◫`) or the nickname. Under All accounts the expiry chip is the
-  account's that expires soonest, named for a screen reader and in the banner. The strip's rules
-  sit under `.several` in `header.module.css`, so a single account's header is untouched.
+  control names the view, "All accounts" or the nickname. Under All accounts its mark is the
+  account's that expires soonest, named for a screen reader and in the banner.
 - **Focus:** the header is its own `FocusScope` (`header`, order -1), above the screen's. Up from
   the screen's first line reaches the tabs; Back from a screen never lands on a tab, because the
   navigation saves the leaving screen's own scope.
@@ -103,19 +111,15 @@ title's line and the table (§5).
 2. **Name the section on the screens inside it that keep the header** (a category's list,
    `/live/c/:catId`, 05 §4.6–§4.7): the header stays, with the tab selected. A detail page or the
    player names none.
-3. **Lay out under the header.** Pad the top by `--page-margin-block` as on any screen: the
-   shell already moves the screen below the header. A box that fills the viewport (a list's
+3. **Lay out under the line.** Pad the top by `--page-margin-block` as on any screen: the
+   shell already puts the screen below the line. A box that fills the viewport (a list's
    scroller) takes `block-size: var(--screen-block-size, 100vh)`, never `100vh`: that is the
-   viewport less the header, and in TV mode it grows when the header slides away. So a scroller of
-   your own must not say it is back on its first line because it grew (CHORE-SHELL-15).
-4. **Tell the header when the list leaves its first line** (TV only slides): pass
-   `useHeaderSlide()` to the list's `onScrolled` (UI-04 `src/virtual/DESIGN.md` §11). Only the
-   top screen's report counts.
-5. **Don't take the focus from a tab.** A screen opened by a tab's focus shows with
+   viewport less what stands over the screen.
+4. **Don't take the focus from a tab.** A screen opened by a tab's focus shows with
    `navigate(path, { keepFocus: true })`: it gets only its focus memory, and the focus enters it
    on OK, Down or a click. Nothing to do in the feature; its entry rule (`defaultChild`) is used
    when the focus comes down.
-6. **Remove what it replaces.** When a feature takes a tab the skeleton holds (`/home`, `/live`,
+5. **Remove what it replaces.** When a feature takes a tab the skeleton holds (`/home`, `/live`,
    `/movies` and their `/c/:catId`), it removes the skeleton's route and screen in the same PR,
    so no path is registered twice (the route table refuses a route defined twice, at start).
    `/series` and `/settings` are the shell's "coming soon" until a feature registers them
@@ -218,10 +222,9 @@ nothing yet.
   from a file the first download holds, and nothing of `entry.ts` from the chunk it loads.
 
 ## 6. Open points
-- The TV account chip is 48 TV px tall (the strip's height, 05 §3.2), under the 64 TV px minimum
-  for a focusable control (05 §7.6). UNVERIFIED on the TVs; 05 may need to say which wins.
 - The selected tab's bold label widens it by a few pixels, so its neighbours move slightly.
-- The slide and the chip are UNVERIFIED on the LG and CHiQ TVs (owner's test, OD-08).
+- The TV's frame is UNVERIFIED on the LG (owner's test, OD-08); its still layer, its light and its window
+  were measured on the CHiQ under the lists (`docs/qa/and-00-results.md` §6).
 - The touch layouts are checked in Chromium from 344 × 882 to 1104 × 884 and on their side
   (`touch-layout.browser.test.tsx`): UNVERIFIED on the Fold 4 (its insets on both screens, while
   folding), the iPhone (its insets, US-17) and the S20.

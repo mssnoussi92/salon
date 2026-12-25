@@ -78,7 +78,7 @@ function setup(section: TopSection | null = 'home') {
     account: { active },
     clock,
     engine: { focused },
-    navigation: navigation as never,
+    navigation: navigation,
   });
   const focusTab = (on: TopSection): void => focused.set({ id: `header/${tabId(on)}` });
   return { clock, focused, focusTab, navigation, model, active, screen };
@@ -183,33 +183,5 @@ describe('OK and Down', () => {
     expect(model.enter('home')).toBe(false);
     expect(model.enter('movies')).toBe(true);
     expect(navigation.navigate).toHaveBeenCalledWith('/movies');
-  });
-});
-
-describe('the slide (05 §3.2)', () => {
-  it('collapses while the top screen’s list is past its first line and the focus is not in the header', () => {
-    const { focused, focusTab, model } = setup();
-    focused.set({ id: 's1/list', index: 12 });
-    model.scrolled('s1', true);
-    expect(model.collapsed.get()).toBe(true);
-    focusTab('home');
-    expect(model.collapsed.get()).toBe(false);
-    focused.set({ id: 's1/list', index: 12 });
-    expect(model.collapsed.get()).toBe(true);
-    model.scrolled('s1', false);
-    expect(model.collapsed.get()).toBe(false);
-  });
-
-  it('only the top screen counts, and a new screen starts with the header shown', () => {
-    const { model, screen } = setup();
-    model.scrolled('s0', true);
-    expect(model.collapsed.get()).toBe(false);
-    model.scrolled('s1', true);
-    expect(model.collapsed.get()).toBe(true);
-    screen.set({ status: 'ready', key: 2 });
-    expect(model.collapsed.get()).toBe(false);
-    screen.set({ status: 'ready', key: 2 });
-    model.scrolled('s2', true);
-    expect(model.collapsed.get()).toBe(true);
   });
 });

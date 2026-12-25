@@ -1,14 +1,8 @@
 # The stage: design notes (UI-13b)
 
-**Frozen for the laptop and touch, provisional for the TV** (the TL's decision, 2026-12-24, at the merge of the design pull request, #84; [OD-28](../../../../../docs/decisions-log.md)). What a screen may say: [`types.ts`](types.ts). The rules of the look: 05 §2.12 to §2.16, §3.2, §3.6. The brief: [`UI-13b.md`](../../../../../docs/briefs/UI-13b.md).
+**Frozen** (the TL's decision, 2026-12-24, at the merge of the design pull request, #84; for the TV since 2026-12-25, when `UI-21`'s lists passed on the household's TV with the whole look and the TV's frame was built on them; [OD-28](../../../../../docs/decisions-log.md)). What a screen may say: [`types.ts`](types.ts). The rules of the look: 05 §2.12 to §2.16, §3.2, §3.6. The brief: [`UI-13b.md`](../../../../../docs/briefs/UI-13b.md).
 
-| Frozen | Provisional, until `UI-21` is measured on the household's TV |
-|---|---|
-| Every type and store **for the laptop and for touch**, the hooks included | `tableTop`'s values (on the laptop they only name the kind of screen) |
-| The logic that draws nothing: who is heard (§2), the stage before its chunk (§3), the window's model (§4), Back in a section (§5), the held OK (§8) | `useWall` **on the TV:** `UI-21`'s prototype writes the wall's words by hand, outside Preact, so that a move renders nothing |
-| | The window's rhythm there: 300 ms, 1 s, 150 ms (three constants of `window-model.ts`) |
-
-**If `UI-21` changes one of the right column, a pull request changes the type, and the laptop follows.** Until then nothing is built on it for the TV, and the TV keeps its screens as they are.
+**Two ways to say the wall on the TV.** `useWall`, as everywhere. And, over a list where every move counts (Live TV, Movies, Series), `WallBoard` of `shell/tv/stage.tsx`: the same words written by hand, outside Preact, so that a move renders nothing. Such a screen doesn't call `useWall` on the TV; it says its table's edge with `useStage` like any other (§3).
 
 ## 1. The idea
 A screen **says**, the shell **draws**. A screen calls hooks (`useWall`, `useStage`, …), each writes one store, and the frame reads the stores. The screen doesn't render for its own words, and the frame doesn't render the screen: a move of the remote costs the screen's own render as today, and two small leaves of the shell (the words, the window).
@@ -21,11 +15,12 @@ A screen **says**, the shell **draws**. A screen calls hooks (`useWall`, `useSta
 | `claims.ts` | One part of the stage and who speaks: the innermost call is heard, the one around it when it stops | yes, since `UI-13c` (#96): touch uses them |
 | `stage-store.ts` | `createStage`: the six parts, and `now` (table top, light, lamp) with every default filled in | yes, the same |
 | `use-stage.ts` | The six hooks | the four that touch draws; `useWall` and `useStage` with their first caller |
-| `wall.tsx`, `use-light.ts` | The words with their zone; the root's `data-light` and `data-lamp` | the laptop's chunk |
+| `top-line.tsx`, `wall.tsx`, `use-light.ts` | The line's parts; the words with their zone; the root's `data-light` and `data-lamp` | shared by the TV's chunk and the laptop's |
+| `arch-window.tsx` | Where the window stands in a frame, and when its view is asked for | the same |
 | `window.tsx`, `window-model.ts` | The window's view; which picture stands in it, which one is coming (§4) | the window's own chunk (§10) |
-| `back-climbs.ts` | Is Back the top line's, here (§5) | **no,** until the TV's part |
-| `packages/focus/src/ok-hold.ts` | The rule of a held OK (§8), beside the engine that will own it | **no,** until something listens |
-| `proof/` | Tests only: the brief's seven walls (the failure at the lamp's three levels) and ten more, two of them with Arabic names and two the laptop's (Home, and a film's page that has been begun), drawn from the types alone and measured in Chromium. It goes piece by piece (§9) | never |
+| `back-climbs.ts` | Is Back the top line's, here (§5) | the first download, with the shell's Back |
+| `packages/focus/src/ok-hold.ts` | The rule of a held OK (§8), beside the engine that owns it | the first download |
+| `walls.test-support.tsx` | Tests only: the brief's walls and more, some with Arabic names, that the layout tests of both frames draw and measure in Chromium | never |
 
 Only the hooks know Preact.
 
@@ -35,10 +30,10 @@ Only the hooks know Preact.
 `RouteDef.stage` holds what the route asks for. The navigation sets it in `commit()`, on the line that sets `section`: the table is at its place in the frame of the press, with the light of the section, and the screen arrives in it. From the strongest: **what the screen says while it is open** (`useStage`: an evening, a failure), **its route's `stage`**, **the plain stage** (134).
 - **Why not a method on the screen's module:** it is in the chunk, so the table would move once the chunk is there, on the first visit only.
 - **A page one level down names its light, once for every device.** A film's page, a series' and the player have no section in the shell (`navigation.section` is null there: the top line shows the clock alone), so nothing says which one they belong to and they would be lit as Home. Their route's `touchLight` says it (`films`, `series`, `player`), and its `stage` leaves `light` out: `{ tableTop: 768 }`, `{ tableTop: 660 }`. The section's own screen and those that keep its tab (`/live/c/:catId`) need nothing.
-- **The light** falls back from the screen to the route's `stage`, to the colour its `touchLight` names (`player`: `off`), to the section, to Home's. The shell gives the stage one value as its `route`: the route's `stage`, on the laptop only, over `stageOfTouch(touchLight)` (`create-shell.ts`, `touch/entry.ts`).
+- **The light** falls back from the screen to the route's `stage`, to the colour its `touchLight` names (`player`: `off`), to the section, to Home's. The shell gives the stage one value as its `route`: the route's `stage`, on the TV and the laptop, over `stageOfTouch(touchLight)` (`create-shell.ts`, `touch/entry.ts`).
 - **716 and 744 are the player's on the TV:** they have no edge on the laptop, where they stand as the plain stage does (80 px). A failure in the player therefore says 658 with `useStage`, as 05 §3.6 has it.
 - **The lamp doesn't fall back.** It is `full` unless the one who speaks says less, so a lamp turned low by a failure can't stay low by accident. The player's route is `off`; its failure therefore names its light.
-- **Which device reads a route's `stage`:** the laptop, from step 1. **On the TV it is not given to the stage before the TV's part:** `/home` will have its `stage` for the laptop while the TV's Home is still today's, and must not move there. A TV screen that is ready says so itself, with `useStage`, as `UI-21`'s branch does for Live TV.
+- **Which device reads a route's `stage`:** the laptop, all of it; **the TV, its light and its lamp only.** The table's edge a TV screen says itself (`useStage`, as Live TV, Movies and Series do): `/home` names 678 for the laptop while the TV's Home is still today's, and at 678 it would have 402 TV px of height. When every TV screen is redrawn (`UI-20`), the edge can come from the route there too, and is then at its place before the chunk is.
 
 ## 4. The window keeps its picture, and asks once
 **One `<img>` loads and is the one shown.** `window-model.ts` holds at most three places: `on`, `coming` (in the page, invisible) and `under` (leaving, for the 150 ms of the fade), and never all three: two pictures at most (05 §2.14). The view draws them keyed by the picture, so the element that loaded as `coming` **becomes** `on`; it isn't drawn a second time, so nothing is asked for a second time, whatever the cache headers say.
@@ -63,7 +58,7 @@ The zone is the same on the laptop's keyboard. Back that climbs is the TV's alon
 - Nothing focused yet (a screen loading) isn't below the top line: Back goes Home at once.
 
 ## 6. How far a word goes
-The light begins before the window, so the words stop before it: 05 §3.6 has the two widths of each table top on the TV, settled with this proof (4.5:1 on the worst light that can stand there, 05 §7.1; under the lamp's heart it falls to 1.9). They stand in the stylesheet beside the lamp's place, and the proof reads them from the pixels, in the app's own font and colours. **The laptop's** are shares of the lamp's own radius, because its window and its lamp follow the page's width (`desktop.module.css`, `--title-w` and `--line-w`); 05 §3.6 has them in px, and `desktop-layout.browser.test.tsx` reads them from the pixels at 1024, 1280, 1366, 1440 and 1920 on every wall.
+The light begins before the window, so the words stop before it: 05 §3.6 has the two widths of each table top on the TV, settled with the design pull request's drawings (4.5:1 on the worst light that can stand there, 05 §7.1; under the lamp's heart it falls to 1.9). They stand in the stylesheet beside the lamp's place, and `tv-layout.browser.test.tsx` reads them from the pixels, on every wall. **The laptop's** are shares of the lamp's own radius, because its window and its lamp follow the page's width (`desktop.module.css`, `--title-w` and `--line-w`); 05 §3.6 has them in px, and `desktop-layout.browser.test.tsx` reads them from the pixels at 1024, 1280, 1366, 1440 and 1920 on every wall.
 
 The plot keeps 05 §4.8's 720: it stands lower than the lamp's heart. The thread and the words beside it, under the plot, share the same 720: the thread gives way, never its words. The small print under a sentence (Welcome) goes as far as the sentence.
 
@@ -76,7 +71,7 @@ The plot keeps 05 §4.8's 720: it stands lower than the lamp's heart. The thread
 | One name and nothing else (a film's title, a category's) | `isolate(name)`, the same rule | the name's own direction (`lineDir`, i18n/bidi.ts), its box at the row's start |
 | The plot | the text as it is | `dir="auto"` on the box that cuts it |
 
-The second row isn't a second rule for the screens: the shell sees that the isolate is the whole line. Without it an Arabic title of two lines is set on the wrong side, and a cut one has its ellipsis before its first word (seen in Chromium). The proof has a film and a failure with Arabic names, and checks the directions and where the names stand.
+The second row isn't a second rule for the screens: the shell sees that the isolate is the whole line. Without it an Arabic title of two lines is set on the wrong side, and a cut one has its ellipsis before its first word (seen in Chromium). The tests' walls have a film and a failure with Arabic names, and checks the directions and where the names stand.
 
 **A title that doesn't fit** steps down, `type-wall-1` → `type-wall-2` → `type-display` (05 §2.4), the first that holds in two lines, then the ellipsis. In a section and on a series' page the title is one line (display: two on a series, 05 §4.9). The shell measures it by **whole lines**: a glyph's box in Rubik is 1.185 em, taller than these line heights, so `scrollHeight > clientHeight` is true for every title.
 
@@ -105,18 +100,17 @@ One step, one commit, green each time.
 | 6 | **The laptop's frame:** lamp, table, the page scrolling, the plain stage; the old header's desktop half is gone | `shell/desktop/desktop-stage.tsx` |
 | 7 | **`SideSheet`** (b4): groups, values, tick; 420 px, or a popover up to six lines. It places itself, as the kit's `Sheet` does, so the shell has no new placement | `components/side-sheet.tsx` |
 
-**What waits for `UI-21`'s result:**
+**Done, the TV's half of the first pull request** (after `UI-21`'s result; a phone, the Fold and a laptop as they were):
 
-| Step | Why |
+| Step | Where |
 |---|---|
-| **The TV's top line and frame** (b1, b2, b3): `HeaderFrame` ends, a route's `stage` is read there too, the words' and the lamp's places | It is what `UI-21` measures. At 270 and at 376 without a window (Settings, the accounts received) the lamp still needs a place of its own |
-| **Today's header out of the first download** (§10) | It draws nothing new, but `UI-21` changes `header.tsx`: after its branch is merged or dropped |
-| **Back climbs** (b5): `BackOutcome` gains `top-line`; the lists scroll their view and let Back through in the three sections | The rule is frozen and doesn't depend on the measure. Only the TV has it, and it lives in `virtual/virtual-view.tsx` and the top line, which `UI-21` writes |
-| **`onHold` in the engine,** `LIVE_FIELDS`, `packages/focus/DESIGN.md` §6 | Frozen too. It ships with the first screen that listens, a TV's |
-| **The measure** (b6) | `UI-21` has one of its own |
-| The end of `proof/` | The laptop's own tests have its walls now. The TV's stay until its frame draws them, and the picture's with them |
+| **The TV's frame and its line** (b1, b2, b3), for every TV, the rebuilt lists or not. The still layer is `UI-21`'s; the wall's words and the window are the laptop's, with the TV's places | `shell/tv/tv-frame.tsx`, `frame.module.css`; shared: `stage/top-line.tsx`, `arch-window.tsx`, `wall.tsx` |
+| **Today's header is gone,** with its slide, and nothing of it is in the first download (§10) | `shell/header/controls.ts` keeps what touch uses |
+| **Back climbs** (b5): `BackOutcome` has `top-line`; the lists scroll their view and let Back through in the three sections | `create-shell.ts`, `virtual/virtual-view.tsx` |
+| **`onHold` in the engine** (b5) | `packages/focus` |
+| The end of `proof/`: its walls are `walls.test-support.tsx`, which both frames' layout tests draw | `tv-layout.browser.test.tsx` |
 
-If the TV's screens go to Android's own way (OD-28, plan B), that table goes, but for Back and the held OK, which the LG's browser keeps.
+**At 270 and at 376 without a window** (Settings, the accounts received) the lamp has a place of its own over the end of the wall, and the words go as far as 1,078.
 **The second pull request** (b7, b8) takes the accounts' sheet (`useCategoryChoices` under it) and the notice's line, which on the TV is drawn on Home's first row (678) only (05 §4.5).
 
 ## 10. Which chunk each part is in
@@ -128,9 +122,9 @@ The estimates are of 2026-12-24, with each group built into the entry in turn (g
 | Back climbs, held OK | 0.3 | The first download, each with the step that first calls it, not before |
 | The window: its model, its view | 3.3, of which the kit's pictures 1.5 | **The window's own chunk.** The laptop's frame asks for it when it loads itself; the wall, the words, the light and the table never wait for it: the picture is the last thing to come anyway |
 | The laptop's frame: top line, words, lamp, table | 6.0, of which 2.2 are CSS | **A chunk of its own, loaded as touch's is** (`desktop/entry.ts`, `lazy-part.ts`): the entry has its store and its import. A TV and a phone never load it. The page is empty until a screen is there, so waiting for both together moves nothing |
-| Today's header | 4.2, and 1.7 of entry CSS | Once the laptop has its own line only a TV draws it: a chunk that only a TV loads, the same way. What touch takes from its file (`useTabKeys`, `useSwitcher`) and `useHeaderSlide` stay behind |
+| The TV's frame: line, still layer, words, places | see the pull request | **A chunk of its own, loaded as the laptop's is** (`tv/entry.ts`), with its own style sheet: in the lists' (`tv.module.css`) it was counted again in Movies, which went over 60 KB. Today's header (4.2, and 1.7 of entry CSS) is gone. What touch takes of it (`useTabKeys`, `useSwitcher`) stays |
 
-So the laptop's half costs the first download nothing: what only the laptop used of the header went with it, and gave back 0.4 KB. The rest of the header gives back its 4.2 with the TV's half, for the search's screen (`US-37`) among others. **A store that nothing calls doesn't enter the build:** each step brings its own. Also never in the first download: what a `SideSheet` holds (a chunk opened with it, as `switcher.tsx` today), the QR code.
+So the laptop's half costs the first download nothing: what only the laptop used of the header went with it, and gave back 0.4 KB. The rest of the header went with the TV's half. **A store that nothing calls doesn't enter the build:** each step brings its own. Also never in the first download: what a `SideSheet` holds (a chunk opened with it, as `switcher.tsx` today), the QR code.
 **All CSS is the tighter limit now:** a stylesheet counts there wherever it is loaded. With the TV's new styles beside its old ones (`UI-21`, #158) it is 46.5 of 50 KB, and the limit goes back to 45 when the old ones are deleted; `SideSheet` takes 0.5 with the first screen that calls it, so each redrawn screen deletes its old layout's rules in its own pull request. What was done here: the header's desktop rules are gone, the phone's window and the laptop's share one stylesheet, and `apps/web/vite.config.ts` (`codeSplitting`) keeps two parts of the kit in one chunk each: its pictures (artwork, ornament, plate, thread), and its buttons with their icons, as they were. The frame uses the thread and the window the plate and an icon, so the build cut them in five, 1 KB dearer: each file restarts gzip's dictionary, and one under 1 KB isn't compressed at all.
 
 ## 11. What differs from the brief's first text

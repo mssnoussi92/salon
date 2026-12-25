@@ -20,7 +20,7 @@
 
 :root[data-ui='tv'] .page {
   overflow: hidden;
-  block-size: 100vh;
+  block-size: var(--screen-block-size, 100vh);
   padding-block-start: var(--page-margin-block);
   padding-block-end: var(--page-margin-block);
 }

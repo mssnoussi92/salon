@@ -1,6 +1,6 @@
-// What the accounts control says on touch and on the laptop (UI-13c, UI-13b; 05 §4.4): its icon, its
-// accessible name, and the mark on the icon's corner when an account ends. Its visible words are each
-// frame's: the title's line has them for one account of several only, the laptop's top line always.
+// What the accounts control says (UI-13c, UI-13b; 05 §4.4): its icon, its accessible name, and the mark on
+// the icon's corner when an account ends. Its visible words are each frame's: the title's line on touch has
+// them for one account of several only, the laptop's top line always, the TV's while the remote is on it.
 import { isolate } from '../../i18n/bidi.ts';
 import type { Translator } from '../../i18n/types.ts';
 import type { IconName } from '../../icons/index.ts';
@@ -12,7 +12,14 @@ interface AccountsWords {
   /** The view in full, then who ends and in how long, which the mark doesn't say. */
   readonly name: string;
   /** An account ends within 7 days, or has ended (05 §2.3's shapes); null: neither. */
-  readonly mark: { readonly icon: IconName; readonly danger: boolean } | null;
+  readonly mark: {
+    readonly icon: IconName;
+    readonly danger: boolean;
+    /** In under 6 h, or it has ended: the TV's mark waits for that. */
+    readonly soon: boolean;
+  } | null;
+  /** The mark in words, "23 h 41 min" or "Expired": the TV's control has them while the remote is on it. */
+  readonly left: string | null;
 }
 
 /**
@@ -44,6 +51,10 @@ export function accountsWords(
       chip === null
         ? view
         : `${view}, ${ended ? t('header.ended', whose) : t('header.ends', whose, chip.text)}`,
-    mark: chip?.icon === undefined ? null : { icon: chip.icon, danger: chip.kind === 'danger' },
+    mark:
+      chip?.icon === undefined
+        ? null
+        : { icon: chip.icon, danger: chip.kind === 'danger', soon: chip.kind !== 'neutral' },
+    left: chip?.text ?? null,
   };
 }

@@ -86,6 +86,13 @@ interface NodeBase {
    */
   readonly onBack?: (at: FocusTarget) => boolean;
   /**
+   * OK held for 500 ms on this node or inside it (J13; 05 §6.3): a shortcut, never the only way. The
+   * same path as `onBack`. Return true when it is taken: the release then does nothing. Nobody takes
+   * it: the release is a press. While a node on the path listens, a plain press acts when OK is let go,
+   * not when it goes down (ok-hold.ts).
+   */
+  readonly onHold?: (at: FocusTarget) => boolean;
+  /**
    * Every other action while the focus is on or inside this node, physical and in every phase
    * (down, repeat, up), before the engine's default (05 §7.7: the player reads Left and Right as
    * seek keys). The focused node first, then its ancestors up to the nearest trap.

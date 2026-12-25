@@ -13,7 +13,7 @@ export interface SectionDef {
   /** The tab's words; buttons and tabs never truncate (05 §7.6). */
   readonly label: MessageKey;
   readonly icon: IconName;
-  /** At the far inline end of the TV tab band, apart from the four content tabs (05 §4.5 wireframes). */
+  /** Not one of the four sections of content: the table's of a phone has no room for it (UI-13c). */
   readonly apart?: boolean;
 }
 
