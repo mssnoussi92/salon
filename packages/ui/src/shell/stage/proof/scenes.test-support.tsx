@@ -186,7 +186,7 @@ const filmWall = (words: FilmWords, window: WindowPicture) =>
     window,
   }) satisfies WallSays;
 
-export function Film(props: { readonly picture?: WindowPicture; readonly words?: FilmWords }) {
+function Film(props: { readonly picture?: WindowPicture; readonly words?: FilmWords }) {
   useWall(filmWall(props.words ?? BRUMEVAL, props.picture ?? LIGHTHOUSE));
   return (
     <Keys>

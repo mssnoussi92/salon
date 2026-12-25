@@ -82,8 +82,10 @@ export default defineConfig(({ command }) => {
       assetsInlineLimit: 0,
       // tools/check-budgets.ts measures gzip sizes; skipping Vite's own report saves laptop time.
       reportCompressedSize: false,
-      // The kit's pictures (artwork, plate, ornament, thread) are one lazy chunk: the laptop's frame
-      // uses some of them and the lists all, and four small stylesheets weigh more than one (UI-13b).
+      // Two parts of the kit stay one chunk each, though a chunk may use half of one: the pictures
+      // (artwork, ornament, plate, thread; lazy), and the buttons with their icons (first download).
+      // The laptop's frame and window (UI-13b) would cut them in five, 1 KB of stylesheets dearer:
+      // each file restarts gzip, and one under 1 KB isn't compressed.
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -94,6 +96,7 @@ export default defineConfig(({ command }) => {
                 name: 'pictures',
                 test: /\/ui\/src\/components\/(?:artwork|ornament|picture|plate|thread)\./,
               },
+              { name: 'button', test: /\/ui\/src\/(?:icons\/|components\/(?:button|spinner)\.)/ },
             ],
           },
         },
