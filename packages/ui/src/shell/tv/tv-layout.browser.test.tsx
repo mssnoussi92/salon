@@ -200,10 +200,12 @@ describe('the top line (05 §3.2, §4.4)', () => {
   });
 });
 
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
+
 /** What a TV's screen says of the same walls: a film's keys and Home's are on the table there. */
 function onTv({ says, route: spec }: FrameWall): WallSays {
   if (spec.tableTop !== 678 && !(spec.tableTop === 768 && says.plot !== undefined)) return says;
-  const words: { -readonly [K in keyof WallSays]: WallSays[K] } = { ...says };
+  const words: Writable<WallSays> = { ...says };
   delete words.keys;
   delete words.progress;
   return words;

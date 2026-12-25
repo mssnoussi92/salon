@@ -47,7 +47,7 @@ async function start(options: Partial<TouchOptions> = {}) {
       section('series'),
       section('settings'),
       route('/movies/c/7', writable<Said>({}), { section: 'movies' }),
-      route('/film', writable<Said>({}), { stage: { tableTop: 134, light: 'films' } }),
+      route('/film', writable<Said>({}), { stage: { tableTop: 768, light: 'films' } }),
       route('/play', writable<Said>({}), { stage: { tableTop: 744, light: 'off' } }),
     ],
     ...options,
@@ -130,6 +130,8 @@ describe('what stands behind the screen (05 §2.12, §3.2)', () => {
       await settle();
       expect(root.dataset['light']).toBe(light);
     }
+    // The film's route names 768 for the laptop: on the TV the edge is what the screen itself says.
+    expect(frame()?.dataset).toMatchObject({ top: '134' });
     s.go('/play');
     await settle();
     expect(frame()).toBeNull();

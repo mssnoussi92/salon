@@ -21,7 +21,11 @@ import {
 import type { RouteDef } from '../types.ts';
 import * as chunk from './entry.ts';
 
-warmUp(() => import('../stage/window.tsx'));
+warmUp(
+  () => import('../stage/window.tsx'),
+  () => import('../touch/touch-stage.tsx'),
+  () => import('../tv/tv-frame.tsx'),
+);
 
 let en: I18n;
 beforeAll(async () => {

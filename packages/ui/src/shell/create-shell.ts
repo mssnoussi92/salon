@@ -22,7 +22,7 @@ import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
 import { backClimbs } from './stage/back-climbs.ts';
-import { createStage } from './stage/stage-store.ts';
+import { createStage, PLAIN_STAGE } from './stage/stage-store.ts';
 import { stageOfTouch } from './touch/entry.ts';
 import type {
   AccountPages,
@@ -180,11 +180,15 @@ export function createShell(options: ShellOptions): Shell {
         });
   const ui = options.ui ?? createUiMode({ detected: 'desktop' });
   const stage = createStage({
-    // The TV and the laptop read the route's `stage`, over the light its `touchLight` names
-    // (stage/DESIGN.md §3).
+    // The laptop reads the route's `stage`, over the light its `touchLight` names. The TV has its light
+    // and its lamp, and the table's edge from the screen alone (`useStage`): a route names the edge for the
+    // laptop before the TV's own part of that screen is drawn (stage/DESIGN.md §3).
     route: derived(
       [stageOfTouch(navigation.touchLight), navigation.stage, ui.mode],
-      ([light, spec, mode]) => (mode === 'touch' || spec === null ? light : { ...light, ...spec }),
+      ([light, spec, mode]) => {
+        if (mode === 'touch' || spec === null) return light;
+        return { ...light, ...spec, ...(mode === 'tv' ? PLAIN_STAGE : {}) };
+      },
     ),
     section: navigation.section,
   });

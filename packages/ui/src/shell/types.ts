@@ -76,8 +76,8 @@ export interface RouteDef {
    * lamp are right from the navigation on, before the chunk is there. Absent: the plain stage
    * (134), for a screen nobody has redrawn. A screen changes it while it is open with `useStage`.
    * A film, a series and the player name their light in `touchLight`, once for every device; until they
-   * are redrawn on touch, here. The laptop's frame reads it; the TV's will, once UI-21 is measured
-   * (shell/stage/DESIGN.md §3).
+   * are redrawn on touch, here. The laptop's frame reads it all; the TV's its light and its lamp, and the
+   * table's edge from the screen alone (shell/stage/DESIGN.md §3).
    */
   readonly stage?: StageSpec;
   /**
