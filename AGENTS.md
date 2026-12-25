@@ -34,7 +34,12 @@ Never implement the lower version. If two sources at the same level disagree, st
 15. **No new dependency without the tech lead**, and every version at least 14 days old ([toolchain-lock](docs/toolchain-lock.md)). Ports change only through an ADR, contracts only through a contract PR.
 16. **Say UNVERIFIED** for anything nobody has tested. Never guess silently.
 
-**The Android app** keeps all these rules and adds its own to rules 4 (a second lock on the stream, in the app), 8 (WebView 83), 11 (the app sends the CSP), 12 (Logcat) and 15 (Gradle's versions): [ADR-0021](docs/adr/0021-android-app.md). They are written out here with `AND-01`, once `AND-00` has measured the TV.
+**The Android app** keeps all these rules ([ADR-0021](docs/adr/0021-android-app.md)) and adds:
+- **to 4:** a second lock, in the app. One player; a new `load` closes the old stream before it opens; the app stops by itself 2 s after it is hidden (not in picture-in-picture or sound only), when the page reloads and when its renderer is lost.
+- **to 8:** the app's own page needs WebView 83. Shared code keeps Chromium 79.
+- **to 11:** the app sends the CSP itself, with `connect-src 'self'`: the page and its worker call the provider only through `/native/` and the bridge. Posters still load directly.
+- **to 12:** nothing from the page reaches Logcat. A bridge message is logged by its type and number only; `NATIVE_SECRET_TYPES` lists those that carry a secret. A stream's address is only in the two messages that play it (`player.load`, `app.openExternal`).
+- **to 15:** Gradle's versions follow the same 14 days (ADR-0021 §10). The bridge's messages are a contract: `core/ports/native.ts`, contract PR only.
 
 ## Repository layout
 ```
@@ -45,7 +50,8 @@ infra/              the server as code: render.sh, bin/infra-push.sh, runbook/ (
                     ct/salon/ (Caddyfile, nftables, units, salon-activate), proxmox/, tailscale/
 tools/gate0-probe/  hand-written G0a probe page (no build step, ES5, imports nothing from the workspace); unused since OD-08
 --- created from v0.1 M0 on (FND-03; full tree in docs/04 §7.1) ---
-packages/           @salon/core (framework-free, no DOM), focus, ui, platform-web, test-fixtures
+packages/           @salon/core (framework-free, no DOM), focus, ui, platform-web, test-fixtures;
+                    platform-android (the app's side of the page) arrives with AND-03
 apps/               web (composition root, data worker), android (the Android app, ADR-0021; arrives with AND-02)
 server/             companion (v0.2)
 e2e/                Playwright projects and helpers
