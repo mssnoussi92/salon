@@ -6,6 +6,7 @@ import type { RequestListener } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import type { IndexId, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { systemClock } from '../search-index/clock.ts';
@@ -178,5 +179,14 @@ describe('a stretch in its worker', () => {
     rmSync(indexFileOf(dir, A));
     expect(await start(without).ended).toMatchObject({ why: 'done' });
     expect(files.get(A)).toBeDefined();
+  });
+
+  it('does nothing with a heap that nobody bounded', async () => {
+    // No order: with one, it would say something else than this.
+    const worker = new Worker(new URL('./tmdb-worker.ts', import.meta.url), { env: {} });
+    const said: unknown[] = [];
+    worker.on('message', (message) => said.push(message));
+    await new Promise((resolve) => worker.once('exit', resolve));
+    expect(said).toEqual([{ type: 'unbounded' }]);
   });
 });
