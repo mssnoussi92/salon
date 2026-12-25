@@ -14,7 +14,7 @@ import { useApp } from '../context.ts';
 import { FocusScope, FocusZone, useFocusEngine } from '../focus/index.ts';
 import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, TABLE_SCOPE, type HeaderModel } from '../header/header-model.ts';
-import { useSwitcher } from '../header/header.tsx';
+import { useSwitcher } from '../header/controls.ts';
 import { sectionDef } from '../header/sections.ts';
 import type { AppContext, HeaderAccountsView, HeaderAccountView } from '../types.ts';
 import { useStore } from '../use-store.ts';

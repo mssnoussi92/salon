@@ -48,7 +48,7 @@ export function nodeOptionsOf(limitsConf: string): string {
 }
 
 /** Starts a program and waits for the line that says where it listens. */
-async function startUntil(
+export async function startUntil(
   line: RegExp,
   args: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -84,12 +84,18 @@ export async function startPanel(
 
 /**
  * With the production unit's Node flags, but as `dev`: the guard lets no other instance ask this
- * machine, where the panel is (03 §7.2). Its index files are in `state`.
+ * machine, where the panel is (03 §7.2). Its index files are in `state`. `bundle` and `more`: another
+ * build of it, and settings beside these (film-pass.ts).
  */
-export async function startCompanion(state: string): Promise<Companion> {
-  if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
-  const { child, match } = await startUntil(/listening at http:\/\/127\.0\.0\.1:(\d+)/, [BUNDLE], {
+export async function startCompanion(
+  state: string,
+  bundle: string = BUNDLE,
+  more: Readonly<Record<string, string>> = {},
+): Promise<Companion> {
+  if (!existsSync(bundle)) throw new Error('dist/companion is missing: run `pnpm build` first');
+  const { child, match } = await startUntil(/listening at http:\/\/127\.0\.0\.1:(\d+)/, [bundle], {
     ...stagingEnv(state),
+    ...more,
     NODE_ENV: 'production',
     NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
     SALON_INSTANCE: 'dev',

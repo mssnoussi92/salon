@@ -1,5 +1,5 @@
-// The Staging badge in a real Chromium with the real stylesheets (CHORE-UI-8): in the TV's header
-// while it shows, a tag at the top edge everywhere else. Placeholders only: a nickname on `.example`,
+// The Staging badge in a real Chromium with the real stylesheets (CHORE-UI-8): a tag at the top edge, on
+// touch down the side. Placeholders only: a nickname on `.example`,
 // no provider.
 import type { Countdown } from '@salon/core/app';
 import { writable, type Clock, type UiMode } from '@salon/core/ports';
@@ -21,7 +21,6 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
-import styles from './header.module.css';
 
 /** The default nickname is the server's host and the date (US-04 AC1): long on a real server. */
 const NICKNAME = 'a-household-provider-with-a-long-name.example 2026-12-11';
@@ -165,11 +164,11 @@ describe('the Staging badge one level down (CHORE-UI-8)', () => {
   }
 
   // A small tab at the top, in the middle: inside the band above every screen's first control
-  // (16 px on the laptop, whose line's keys start at 22, the TV's 54 px safe area), never over ‹ Back. On the desktop it hangs
+  // (16 px on the laptop, whose line's keys start at 22, 48 on the TV), never over ‹ Back. On the desktop it hangs
   // from the edge; on TV it sits 16 TV px down, out of the strip a TV that crops its edges would
   // hide.
   for (const [mode, width, height] of MODES) {
-    const [top, band] = mode === 'tv' ? [16, 54] : [0, 16];
+    const [top, band] = mode === 'tv' ? [16, 48] : [0, 16];
     it(`${mode} ${String(width)} px: a badge's type, centred, above ‹ Back, and clicks go through it`, async () => {
       const { box, back } = await badgeOn(mode, width, height);
       expect(box.top).toBe(top);
@@ -203,25 +202,18 @@ describe('the Staging badge one level down (CHORE-UI-8)', () => {
 });
 
 describe('the Staging badge in a section', () => {
-  it('TV: a badge’s type beside the wordmark', async () => {
-    await page.viewport(1920, 1080);
-    const element = await start('tv');
-    const badge = element.querySelector(`header .${styles['staging'] ?? 'none'}`);
-    if (badge === null) throw new Error('no badge');
-    expect(badge.textContent).toBe('Staging');
-    expectBadgeType(badge, 'tv');
-  });
-
-  it('the laptop: the same tag as elsewhere, over the line’s keys', async () => {
-    await page.viewport(1366, 768);
-    const element = await start('desktop');
-    await settle();
-    expect(element.querySelector('header')?.textContent).not.toContain('Staging');
-    const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
-    const keys = [...element.querySelectorAll('header button')].map(
-      (key) => key.getBoundingClientRect().top,
-    );
-    expect(keys).toHaveLength(6);
-    expect(badge?.getBoundingClientRect().bottom).toBeLessThanOrEqual(Math.min(...keys));
-  });
+  for (const [mode, width, height] of MODES) {
+    it(`${mode}: the same tag as elsewhere, over the line’s keys`, async () => {
+      await page.viewport(width, height);
+      const element = await start(mode);
+      await settle();
+      expect(element.querySelector('header')?.textContent).not.toContain('Staging');
+      const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
+      const keys = [...element.querySelectorAll('header button')].map(
+        (key) => key.getBoundingClientRect().top,
+      );
+      expect(keys).toHaveLength(6);
+      expect(badge?.getBoundingClientRect().bottom).toBeLessThanOrEqual(Math.min(...keys));
+    });
+  }
 });

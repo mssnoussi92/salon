@@ -8,9 +8,8 @@
 //   on its remembered card; Up from the first row reaches the tabs. Back is the shell's: "Leave
 //   Salon?" (a rail scrolled sideways goes back to its first card first, UI-04).
 // - Anchored scrolling (05 §5.3 rule 4): the focused row sits at the top of the content area, the
-//   first row where it starts: one transform of the page's track, and the header slides away below the
-//   first row (05 §3.2). The rows' positions are measured once per layout, never on a key press
-//   (04 §7.3).
+//   first row where it starts: one transform of the page's track. The rows' positions are measured
+//   once per layout, never on a key press (04 §7.3).
 // - Continue watching (US-40): OK resumes at once (05 §4.5); a card is removed from its detail page's
 //   ⋯ More.
 // - Up next (US-34 AC2): one card per series, its poster and title over "S02E05"; OK plays that episode
@@ -27,9 +26,8 @@ import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
 import { Icon } from '../../icons/index.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { sectionDef } from '../../shell/header/sections.ts';
-import { HEADER_SLIDE_REM, layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
+import { layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -269,20 +267,12 @@ interface Measured {
   readonly rootPx: number;
 }
 
-/**
- * TV: the header's slide (11rem) leaves the screen's top 2rem above the safe area (12.375rem down
- * the header, less the slide and the 3.375rem margin, 05 §3.2), so a row below the first stops
- * 2rem short of its place to sit at the top of the content area, inside the safe area.
- */
-const COLLAPSED_LEAD_REM = 2;
-
 /** TV: the page's end stops at the safe area, 54 px above the screen's bottom (05 §3.2). */
 const SAFE_AREA_REM = 3.375;
 
 /** The rows and the tiles, in the page's track, and the anchored scrolling between them. */
 function Content({ model }: { readonly model: HomeModel }) {
   const rows = useStore(model.rows);
-  const slide = useHeaderSlide();
   const { engine, scope, scoped } = useFocusEngine();
   const track = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
@@ -302,7 +292,7 @@ function Content({ model }: { readonly model: HomeModel }) {
   const order = keys.join(' ');
 
   // What the anchored scrolling knows: the measure, the focused section, whether it was placed, how far
-  // the page is moved up in all (the header's slide, then the track) and whether by hand.
+  // the page is moved up and whether by hand.
   const state = useRef<{
     measured: Measured | null;
     focused: string | undefined;
@@ -311,8 +301,6 @@ function Content({ model }: { readonly model: HomeModel }) {
     y: number;
     byHand: boolean;
   }>({ measured: null, focused: undefined, placed: false, flushed: '', y: 0, byHand: false });
-  const latest = useRef(slide);
-  latest.current = slide;
 
   /** Puts section `key` at the top of the content area; `instant` keeps a place (no slide). */
   const place = useRef((key: string, instant: boolean): void => {
@@ -323,10 +311,9 @@ function Content({ model }: { readonly model: HomeModel }) {
     const index = m.keys.indexOf(key);
     if (index === -1) return;
     const delta = (m.tops[index] ?? 0) - (m.tops[0] ?? 0);
-    latest.current(index > 0);
-    const offset = index === 0 ? 0 : Math.max(0, Math.round(delta - COLLAPSED_LEAD_REM * m.rootPx));
+    const offset = Math.max(0, Math.round(delta));
     const first = instant || !s.placed;
-    s.y = index === 0 ? 0 : HEADER_SLIDE_REM * m.rootPx + offset;
+    s.y = offset;
     s.byHand = false;
     element.style.transition = first ? 'none' : '';
     element.style.transform = offset === 0 ? '' : `translateY(${String(-offset)}px)`;
@@ -386,8 +373,7 @@ function Content({ model }: { readonly model: HomeModel }) {
     // `keys` is read through `order`, its string; `place` and `scoped` are stable.
   }, [order]);
 
-  // By hand (CHORE-SCREEN-20): px, not sections, until the next key. The header's slide is the
-  // first of them, as on every page under it (page-scroll.ts).
+  // By hand (CHORE-SCREEN-20): px, not sections, until the next key.
   const move = (px: number, transition: string): boolean => {
     const s = state.current;
     const element = track.current;
@@ -397,16 +383,14 @@ function Content({ model }: { readonly model: HomeModel }) {
     const max = Math.max(s.y, end - window.innerHeight);
     const y = Math.max(0, Math.min(s.y + px, max));
     if (y === s.y) return false;
-    // A focus in the header would keep it there, over the page (05 §3.2).
+    // A focus in the top line would keep the next arrow there, over a page that has moved.
     if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
       engine.focus(scope, { source: 'pointer' });
     }
     s.y = y;
     s.byHand = true;
-    slide(y > 0);
-    const own = Math.max(0, y - HEADER_SLIDE_REM * rootPx);
     element.style.transition = transition;
-    element.style.transform = own === 0 ? '' : `translateY(${String(-own)}px)`;
+    element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
     return true;
   };
   const follow = (): void => {

@@ -54,6 +54,15 @@ const mode = process.env.FAKE_PVESH;
 if (verb === 'get') {
   for (const job of jobs) job['next-run'] = Date.now();
   process.stdout.write(JSON.stringify(jobs));
+} else if (verb === 'create') {
+  // Every option has a value; --exclude-path is the one that comes more than once.
+  const job = { id: 'backup-new', type: 'vzdump' };
+  for (let i = 0; i < args.length; i += 2) {
+    const name = args[i].slice(2);
+    if (name === 'exclude-path') (job[name] ??= []).push(args[i + 1]);
+    else job[name] = args[i + 1];
+  }
+  writeFileSync(process.env.JOBS, JSON.stringify([...jobs, job]));
 } else {
   const job = jobs.find((one) => path === '/cluster/backup/' + one.id);
   const paths = [];
@@ -347,6 +356,42 @@ describe('E3a: the backups leave the key out', () => {
     const list = spawnSync('tar', ['-tf', join(dump, archives()[0] ?? '')], { encoding: 'utf8' });
     expect(list.stdout).toContain('./etc/salon/secrets/prod/index-hmac.key\n');
     expect(list.stdout).not.toMatch(/tmdb|\/index\//);
+  });
+
+  it('step 11 makes a lost job again with the same paths, and E3a has to look again', () => {
+    step('E3a-tmdb-backup');
+    write(inRoot('etc/salon/secrets/prod/tmdb.token'), KEY);
+    const other = readJobs().slice(1);
+    writeFileSync(jobs, JSON.stringify(other)); // "Salon daily" was deleted
+    const run = step('11-backups');
+    expect(run.said).toContain("job 'Salon daily' created");
+    expect(run.said.trimEnd().split('\n').slice(-2).join('\n')).toMatch(/^NEXT.*run E3a again/m);
+    expect(run.status).toBe(0);
+    const made = readJobs().find((job) => job.comment === 'Salon daily');
+    expect(made).toMatchObject({ schedule: '03:15', vmid: '110', 'exclude-path': LEFT_OUT });
+    writeFileSync(jobs, JSON.stringify([made, ...other]));
+    night();
+    const list = spawnSync('tar', ['-tf', join(dump, archives().at(-1) ?? '')], {
+      encoding: 'utf8',
+    });
+    expect(list.stdout).toContain('./etc/salon/prod.env\n');
+    expect(list.stdout).not.toMatch(/tmdb|\/index\//);
+    // The word of an archive of the lost job is gone, until E3a has looked into one of this job's.
+    expect(step('E3b-tmdb').said).toContain('run E3a first');
+    expect(step('E3a-tmdb-backup').said).toContain('GO ON  with E3b');
+    expect(existsSync(inRoot(PASSED))).toBe(true);
+    // Run again with the job there, step 11 leaves that word and the job alone.
+    const before = readFileSync(jobs, 'utf8');
+    expect(step('11-backups').said).toContain("job 'Salon daily' exists");
+    expect(existsSync(inRoot(PASSED))).toBe(true);
+    expect(readFileSync(jobs, 'utf8')).toBe(before);
+    expectNothingPrivate(run);
+  });
+
+  it('step 11 makes the job also while the container is off', () => {
+    writeFileSync(jobs, '[]');
+    expect(step('11-backups', { FAKE_CT: 'stopped' }).status).toBe(0);
+    expect(readJobs()[0]['exclude-path']).toEqual(LEFT_OUT);
   });
 
   it('keeps the paths that the job had, and says when a key was there without them', () => {

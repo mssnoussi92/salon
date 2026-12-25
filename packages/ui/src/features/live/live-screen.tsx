@@ -17,7 +17,7 @@
 import type { ChannelSource } from '@salon/core/app';
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
 import { cx } from '../../components/control.ts';
 import { CategoryRow, ChannelRow, RowSkeleton } from '../../components/rows.tsx';
@@ -27,7 +27,6 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useImagePipeline } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStage } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -155,8 +154,6 @@ function Title<E extends LiveEntry, R>(
   );
 }
 
-const NO_SLIDE = (): void => undefined;
-
 /** The TV's painter of these rows (UI-21), once its half of the screen is there. */
 function usePaintedRows<E extends LiveEntry, R>(model: LiveTv<E, R>, tv: TvLive | null) {
   const images = useImagePipeline();
@@ -192,25 +189,7 @@ function ChannelArea<E extends LiveEntry, R>(
   const Tile = useMemo(() => channelTile(model), [model]);
   const rowKey = useMemo(() => (row: R) => model.keyOf(row), [model]);
   const painted = usePaintedRows(model, tv);
-  const headerSlides = useHeaderSlide();
-  // Over the TV's stage the top line stays (UI-21; 05 §3.2).
-  const slide = tv === null ? headerSlides : NO_SLIDE;
-  // The TV header follows the list on screen: a new category's list starts at its top (05 §3.2).
-  const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
-  const onScrolled = useMemo(
-    () => (scrolled: boolean) => {
-      reported.current = { id: model.listId.get(), scrolled };
-      slide(scrolled);
-    },
-    [model, slide],
-  );
   const shown = list.s === 'ready' && channels.length > 0;
-  useLayoutEffect(() => {
-    if (reported.current?.id !== listId && reported.current?.scrolled === true) {
-      reported.current = null;
-      slide(false);
-    }
-  }, [listId, shown, slide]);
   useListEntry(model, shown);
   const onVisible = useMemo(
     () => (range: { start: number; end: number }) => model.visible(range),
@@ -243,7 +222,6 @@ function ChannelArea<E extends LiveEntry, R>(
           layout={layout}
           {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
-          onScrolled={onScrolled}
           onVisible={onVisible}
           {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
           brisk={tv !== null}
@@ -474,7 +452,6 @@ function PanedLive<E extends LiveEntry, R>({ model, tv, from }: LayoutProps<E, R
   const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
-      {tv !== null && <tv.LiveStage />}
       <FocusZone
         id="page"
         layout="row"

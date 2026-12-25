@@ -146,7 +146,7 @@ Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md))
 | Token | What it paints | Its relation to the others | Value |
 |---|---|---|---|
 | `color-bg-canvas` | The wall where a flat colour is needed: behind the first paint, the gap of the focus, the launch screen, `theme-color` | The darkest value of the wall | `#07030D` |
-| `color-wall-top` · `-mid` · `-low` (new) | The wall, from its top to its foot. A piece that covers what scrolls under it takes the wall's colour at its own height: `color-wall-header` (`#1F092B`) under the TV's sliding header, until `UI-13b` | Darker toward the foot, so the table stands out | `#230A30` `#140720` `#090411` |
+| `color-wall-top` · `-mid` · `-low` (new) | The wall, from its top to its foot. | Darker toward the foot, so the table stands out | `#230A30` `#140720` `#090411` |
 | `wall-light` (new; four variants, plus the player's) | The lamp's light on the wall (§2.12): one ready-made list of gradients | Starts at the lamp's warm heart, ends in the wall's own colour | below |
 | `color-bg-surface-1` | A piece hanging on the wall: a row, a field, a card without its picture | One step lighter than the wall | `#2A0F3A` |
 | `color-bg-surface-2` · `color-table-low` (new) | The table, the sheets, the menus and the dialogs: top and foot of their gradient | A hue the wall doesn't have, so the eye reads a second object | `#21164F` `#0E0928` |
@@ -570,7 +570,7 @@ The family is still decided by the UI mode and the size, not by the device: the 
 
 - **The top line's order:** the mark, the sections, the accounts control, the clock at the far end. **The accounts control is an icon alone while All accounts are shown; when one account of several is chosen, its name stays beside the icon, at rest too,** because one forgets that the view is narrowed. While the remote is on it, it always says its words ("All accounts", or the account's name), but not when another part of the line has the focus (§4.4).
 - **A screen one level down has no sections** in its top line, only the clock: Back leads out (P4).
-- **`--table-top: 134` is the plain stage.** It leaves the 892 TV px of height under the top line that today's screens need (they have 828), so a screen works in the new shell before it is redrawn.
+- **`--table-top: 134` is the plain stage.** It leaves the 892 TV px of height under the top line that today's screens need (they have 828), so a screen works in the new shell before it is redrawn. *(2026-12-25, `UI-13b`)* Home stands on it too until the TV's part of `UI-14`, and so do a film's and a series' page until `UI-16`: a TV screen says its own edge when it is redrawn.
 - **The top line stays.** v2 slid the two header lines away when a grid scrolled; one line of 64 TV px costs no row, so that motion is dropped. Up from the first row still reaches it.
 
 **TV Movies and Series columns (TV px):**

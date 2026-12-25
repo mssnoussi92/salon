@@ -1,17 +1,17 @@
-/* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). The laptop's wall and table are
-   desktop/desktop.module.css's (UI-13b). Logical longhands only (04 §1.6). The dialog's and the toast's
+/* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). The TV's wall and table are
+   tv/frame.module.css's, the laptop's desktop/desktop.module.css's (UI-13b). Logical longhands only (04 §1.6). The dialog's and the toast's
    own look is the component kit's (UI-02b). */
 .shell {
-  /* The screen's box (UI-07, UI-13c): what the header or the title's line keeps at the top of the
-     viewport (0 without one), what the table keeps at the foot, and the block size a screen that fills
-     the viewport takes instead of 100vh. A screen pads its top by --page-margin-block as always: the
-     header's space already counts it. The room of a table on its side (--nav-inline-start-size) is
-     the screen's padding, so the screen's own margins start after it. */
+  /* The screen's box (UI-07, UI-13c): what the title's line keeps at the top of the viewport (0 without
+     one), what the table keeps at the foot, and the block size a screen that fills the viewport takes
+     instead of 100vh. A screen pads its top by --page-margin-block as always. The room of a table on its
+     side (--nav-inline-start-size) is the screen's padding, so the screen's own margins start after it.
+     On the TV and the laptop the table's edge gives them (tv/, desktop/). */
   --header-block-size: 0rem;
   --nav-block-end-size: 0rem;
   --nav-inline-start-size: 0rem;
 
-  /* The room "Update available" takes above Home in TV mode (CORE-13; below), 0 without it. */
+  /* The room the banners take above Home on the TV (CORE-13, US-09; below), 0 without them. */
   --banner-block-size: 0rem;
   --screen-block-size: calc(
     var(--viewport-block-size) - var(--header-block-size, 0rem) - var(--nav-block-end-size, 0rem) +
@@ -27,29 +27,6 @@
 .screen:focus,
 .dialog:focus {
   outline: none;
-}
-
-/* With the TV's header (packages/ui/DESIGN.md §1, §2): its two lines down to y = 198 TV px (05 §3.2). */
-:root[data-ui='tv'] .withHeader {
-  --header-block-size: 12.375rem;
-}
-
-.withHeader > .screen {
-  padding-block-start: calc(var(--header-block-size, 0rem) - var(--page-margin-block));
-  transition: transform var(--motion-base) var(--ease-out);
-}
-
-/* "Update available" (CORE-13, below) takes over the header's room above the screen. */
-.withBanner > .screen {
-  padding-block-start: 0;
-}
-
-/* TV, the header slid away (05 §3.2): the screen moves up with it, by 176 TV px, and grows by as
-   much; its list measures its taller box again and keeps the focused item where it is (UI-04). */
-:root[data-ui='tv'] .collapsed {
-  --screen-block-size: calc(
-    var(--viewport-block-size) - var(--header-block-size, 0rem) + var(--page-margin-block) + 11rem
-  );
 }
 
 /* ---- Touch (UI-13c; 05 §2.13, §3.1, §3.5): every screen inside the device's safe area; under the
@@ -88,15 +65,10 @@
   padding-inline-end: var(--safe-area-end);
 }
 
-:root[data-ui='tv'] .collapsed > .screen {
-  transform: translateY(-11rem);
-}
-
 /* ---- The banners at the top of Home (05 §4.5 item 1, §4.14.1 "Banner"): the account's (US-09)
    and "Update available" (CORE-13), the kit's Banner, full width inside the page margins, between
-   the header and the screen. They are in the page's flow and take over the header's room above
-   the screen, so on touch and the desktop they scroll away with Home, and the screen follows them
-   with its own top margin. Two banners stand a step apart. ---- */
+   the top line and the screen. On touch and the desktop they are in the page's flow and scroll away
+   with Home, and the screen follows them with its own top margin. Two banners stand a step apart. ---- */
 .bannerHost {
   padding-block-start: var(--header-block-size, 0);
   padding-block-end: var(--space-5);
@@ -112,13 +84,11 @@
   padding-block-start: 0;
 }
 
-/* TV: one line (a button's height and the banner's padding and edge), then the page's own top
-   margin before Home's first row. Home's box is shorter by as much, so its rows still end at the
-   bottom of the screen; when Home leaves its first row the banner slides away with the header,
-   and the screen moves up by its room too: Home's rows land where they land without it. */
+/* TV: one line each (a button's height and the banner's padding and edge), at the top of the table;
+   Home's box starts under them and is shorter by as much, so its rows still end where the TV does. */
 :root[data-ui='tv'] .withBanner {
   --banner-line-size: calc(var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width));
-  --banner-block-size: calc(var(--banner-line-size, 0rem) + var(--page-margin-block));
+  --banner-block-size: calc(1.375rem + var(--banner-line-size, 0rem));
 }
 
 :root[data-ui='tv'] .twoBanners {
@@ -128,14 +98,12 @@
 }
 
 :root[data-ui='tv'] .bannerHost {
-  block-size: calc(var(--header-block-size, 0rem) + var(--banner-line-size, 0rem));
+  position: absolute;
+  top: 9.75rem;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+  inline-size: 100%;
   padding-block-end: 0;
-  transition: transform var(--motion-base) var(--ease-out);
-}
-
-:root[data-ui='tv'] .collapsed > .bannerHost,
-:root[data-ui='tv'] .collapsed.withBanner > .screen {
-  transform: translateY(calc(-11rem - var(--banner-block-size, 0rem)));
 }
 
 /* A screen that didn't load: the kit's ErrorPanel in place (05 §4.14.1), inside the safe area. */
@@ -162,26 +130,28 @@
   background-color: var(--color-veil-sheet);
 }
 
-/* A popover under the control that names the accounts' view (05 §4.4). TV: at the top end, below the
-   strip. The laptop: under that control, whose place top-line.tsx writes (`--popover-start`), and
-   inside the page's margins. */
+/* A popover under the control that names the accounts' view (05 §4.4), whose place the top line writes
+   (`--popover-start`), and inside the page's margins: `--popover-inline` is its width
+   (features/accounts). */
 .topEnd {
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding-block-start: 6.875rem;
-  padding-inline-end: var(--page-margin-inline);
-}
+  --popover-inline: 26rem;
 
-:root[data-ui='desktop'] .topEnd {
+  align-items: flex-start;
   justify-content: flex-start;
   padding-block-start: 4.5rem;
   padding-inline-start: max(
     var(--page-margin-inline),
     min(
       calc(var(--popover-start, 100vw) - var(--space-5)),
-      calc(100vw - 26rem - var(--page-margin-inline))
+      calc(100vw - var(--popover-inline) - var(--page-margin-inline))
     )
   );
+}
+
+:root[data-ui='tv'] .topEnd {
+  --popover-inline: 38rem;
+
+  padding-block-start: 7.5rem;
 }
 
 /* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end; on touch at
@@ -233,9 +203,7 @@
   color: var(--color-text-primary);
 }
 
-/* FND-07's badge on a screen without the header (a film's or a series' page, the player, the
-   login; the header carries it beside the wordmark): a small tab hanging from the top edge, in the
-   middle, above everything and never in the way of a click. It stays inside the band above every
+/* FND-07's badge: a small tab hanging from the top edge, in the middle, above everything and never in the way of a click. It stays inside the band above every
    screen's first control (16 px on the desktop, the TV's 54 px safe area, CHORE-UI-8): in the top
    end corner it sat on the player's Full screen and crowded ‹ Back, the more so in French. The
    phone and the tablet have it on their side (below). */
@@ -254,7 +222,7 @@
 }
 
 /* On TV, 16 TV px down from the edge, out of the strip a TV that crops its edges would hide, and
-   still above the safe area's first control: 16 + 24 = 40 of its 54 TV px. */
+   still above the top line: 16 + 24 = 40 of its 48 TV px. */
 :root[data-ui='tv'] .badgeBar {
   padding-block-start: var(--space-4);
 }

@@ -56,6 +56,24 @@ describe('what is asked', () => {
     expect(text(title, year)).toBe(expected);
   });
 
+  it('keeps the title whole beside its words, when a word of it may be a code or a mark', () => {
+    // Italian, in some lists; and a film's own first word.
+    expect(asked('It: Larkhollow', { year: 2021 })).toMatchObject({
+      words: 'larkhollow',
+      alsoWords: 'it larkhollow',
+    });
+    expect(asked('Larkhollow', { year: 2021 })).not.toHaveProperty('alsoWords');
+    expect(asked('Larkhollow 2021', { year: 2021 })).not.toHaveProperty('alsoWords');
+    expect(asked('2021', { year: 2021 })).toMatchObject({ words: '2021' });
+  });
+
+  it('“backup” is a word of the title, never a mark to pass over', () => {
+    const plan = asked('The Backup Larkhollow Plan', { year: 2021 });
+    expect(plan).toMatchObject({ words: 'the backup larkhollow plan' });
+    expect(plan).not.toHaveProperty('alsoWords');
+    expect(text('The Backup Larkhollow Plan', 2021)).toBe('The Backup Larkhollow Plan');
+  });
+
   it('is nothing without a year, without a word, or for what is no title', () => {
     expect(asked('Le Phare Gris')).toBeNull();
     expect(asked('FHD', { year: 2021 })).toBeNull();

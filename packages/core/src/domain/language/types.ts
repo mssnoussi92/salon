@@ -48,6 +48,8 @@ export interface NameRules extends LanguageWords {
 export interface CategoryNameRules {
   /** Rule 1, beside the shared ones: `DUB AR` in a title may be anything. */
   readonly markers: LanguagePhrases<MarkerTag>;
+  /** The contrary of a marker (`غير مترجم`, not subtitled): no tag, and the words stay topic words. */
+  readonly notMarkers: LanguagePhrases<MarkerTag>;
   /**
    * These end a code wherever they stand (`FR • …`, `[FR] …`): characters and ranges, as between the
    * brackets of a regular expression. The text normaliser makes a space of every one of them.
@@ -118,11 +120,16 @@ export interface CategoryNameRules {
 
 /**
  * The keyword rules (ADR-0019 §1): DATA, tuned by the PO in a data PR with fixture tests, never a
- * real provider's category names (ADR-0001). Every change bumps `dataVersion`, and the next category
- * load classifies again.
+ * real provider's category names (ADR-0001). Every change bumps `dataVersion` and with it the number
+ * that is stored with the tags; the names that are stored are then read again when their list is next
+ * asked for, and no provider is asked.
  */
 export interface ContentLanguageRules extends NameRules {
-  /** Shown in Diagnostics and stored with the cached tags (`rulesVersion`, 03 §5). */
+  /**
+   * `LANGUAGE_RULES_VERSION`: shown in Diagnostics. What is stored with the cached tags (`rulesVersion`,
+   * 03 §5) isn't this number but one for these rules and the themes' together, `CATEGORY_RULES_VERSION`
+   * (../salon/version.ts): this one in the thousands.
+   */
   readonly dataVersion: number;
   /** What only a category's name is read by. */
   readonly categories: CategoryNameRules;

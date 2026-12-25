@@ -1,11 +1,11 @@
-// The laptop's walls as screens will say them (UI-13b; 05 §4.1, §4.5 to §4.9, §4.14), with the kit's own
-// keys: what the frame's layout tests measure and draw. Everything named here is invented (the names of
+// The walls as screens will say them (UI-13b; 05 §4.1, §4.5 to §4.9, §4.14), with the kit's own keys: what
+// the layout tests of the laptop's frame and of the TV's measure and draw. Everything named here is invented (the names of
 // docs/design/README.md) and the pictures are drawn in this file; the words are the French of docs/05,
 // the longer of the two languages. Tests only.
 import { LanguageChips, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { isolate } from '../../i18n/bidi.ts';
-import type { StageSpec, WallSays, WindowPicture } from '../stage/types.ts';
+import type { StageSpec, WallSays, WindowPicture } from './types.ts';
 import type { TopSection } from '../types.ts';
 
 const nothing = (): void => undefined;
@@ -127,7 +127,7 @@ function FixedCode() {
   );
 }
 
-export interface LaptopWall {
+export interface FrameWall {
   readonly route: StageSpec;
   readonly section: TopSection | null;
   readonly says: WallSays;
@@ -270,4 +270,4 @@ export const WALLS = {
       window: { kind: 'mark', lit: true },
     },
   },
-} as const satisfies Readonly<Record<string, LaptopWall>>;
+} as const satisfies Readonly<Record<string, FrameWall>>;

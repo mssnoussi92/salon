@@ -1142,7 +1142,7 @@ describe('the TV’s rebuilt lists (UI-21): on in the household’s test app onl
       );
       started.shell.context.navigation.navigate('/live');
       await vi.waitFor(() => expect(liveHeading()).toMatch(/^Example News/), FIRST_CHUNK);
-      expect(html.hasAttribute('data-tv-stage')).toBe(rebuilt);
+      expect(document.querySelector("[data-stage='words']") !== null).toBe(rebuilt);
     },
     15_000,
   );

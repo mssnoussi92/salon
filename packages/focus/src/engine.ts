@@ -15,6 +15,7 @@ import {
   type MoveContext,
   type Position,
 } from './moves.ts';
+import { createOkHold } from './ok-hold.ts';
 import { isFree, isIndexed, Tree, whole, type FocusNode, type IndexedNode } from './tree.ts';
 import {
   FOCUS_CLASS,
@@ -77,6 +78,9 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
   let current: Current | null = null;
   let pending: Pending | null = null;
   let flushQueued = false;
+  const hold = createOkHold();
+  /** OK's `down`, which waits for its release while a node on the focus' path listens to a held one. */
+  let kept: InputEvent | null = null;
 
   const topTrap = (): FocusNode | undefined => traps[traps.length - 1]?.node;
   const allowed = (node: FocusNode): boolean => {
@@ -291,6 +295,57 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
     else if (!held) ring.nudge(action);
   }
 
+  /** Every action but Back: `onAction` up the chain, then the engine's own. */
+  function give(event: InputEvent): boolean {
+    const { action, phase } = event;
+    const from = inTop();
+    if (from !== null) {
+      const at = targetOf(from);
+      for (const node of chain(from.node)) {
+        const answer = node.spec.onAction?.(event, at);
+        if (answer === true) return true;
+        if (answer === 'native') return false;
+      }
+    }
+    if (isArrow(action)) {
+      if (phase === 'up') return false;
+      pending = null;
+      arrow(action, phase === 'repeat');
+      return true;
+    }
+    if (action !== 'ok') return false;
+    if (phase === 'down') {
+      const now = inTop(); // a handler above may have moved the focus without consuming
+      if (now === null) enterTop();
+      else lookup(now)?.click();
+    }
+    return true;
+  }
+
+  /** OK, which acts on its `down` unless a node on the focus' path has `onHold` (ok-hold.ts). */
+  function ok(event: InputEvent): boolean {
+    const from = inTop();
+    const at = from === null ? null : targetOf(from);
+    const nodes = from === null ? [] : chain(from.node);
+    let step = hold.next(
+      event,
+      at,
+      nodes.some((node) => node.spec.onHold !== undefined),
+    );
+    if (step === 'hold') {
+      if (at !== null && nodes.some((node) => node.spec.onHold?.(at) === true)) return true;
+      step = hold.untaken();
+    }
+    if (step === 'through') return give(event);
+    if (step === 'keep' && event.phase === 'down') kept = event;
+    if (step !== 'press') return true;
+    const down = kept;
+    kept = null;
+    if (down !== null) give(down);
+    give(event);
+    return true;
+  }
+
   const engine: FocusEngine = {
     focused,
 
@@ -331,28 +386,7 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
       const { action, phase } = event;
       // Back acts on `down` only: one press never does two things (a popstate Back has no `up`).
       if (action === 'back') return phase !== 'down' || back();
-      const from = inTop();
-      if (from !== null) {
-        const at = targetOf(from);
-        for (const node of chain(from.node)) {
-          const answer = node.spec.onAction?.(event, at);
-          if (answer === true) return true;
-          if (answer === 'native') return false;
-        }
-      }
-      if (isArrow(action)) {
-        if (phase === 'up') return false;
-        pending = null;
-        arrow(action, phase === 'repeat');
-        return true;
-      }
-      if (action !== 'ok') return false;
-      if (phase === 'down') {
-        const now = inTop(); // a handler above may have moved the focus without consuming
-        if (now === null) enterTop();
-        else lookup(now)?.click();
-      }
-      return true;
+      return action === 'ok' ? ok(event) : give(event);
     },
 
     relayout(zoneId) {
