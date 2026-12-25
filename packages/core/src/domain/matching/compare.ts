@@ -1,6 +1,7 @@
 // How sure a candidate is (ADR-0020 §2.3; CORE-19b): `exact`, `likely`, `differs`, or no candidate
 // at all. Automatic switching takes `exact` only (ADR-0020 §3.3); the manual list shows all three,
 // labelled. Never guessed: a level only reads the two items' facts, and every candidate says it.
+import type { LangTag } from '../catalogue.ts';
 import {
   MATCH_LEVELS,
   type EpisodeMatchFacts,
@@ -13,6 +14,13 @@ import {
 function inConflict(a: readonly string[], b: readonly string[]): boolean {
   return a.length > 0 && b.length > 0 && !a.some((tag) => b.includes(tag));
 }
+
+/** The tags that name one language: not `sub` (in which one?), nor `other` (any but three). */
+const NAMED: readonly LangTag[] = ['fr', 'ar', 'en', 'dub-ar'];
+
+/** Both say one language, the same: two copies with Arabic and French subtitles share only `sub`. */
+export const shareLanguage = (a: ItemMatchFacts, b: ItemMatchFacts): boolean =>
+  NAMED.some((tag) => a.langFacts.includes(tag) && b.langFacts.includes(tag));
 
 /**
  * The level of a candidate against an origin (ADR-0020 §2.3). Symmetric.

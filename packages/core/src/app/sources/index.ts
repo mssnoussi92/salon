@@ -75,5 +75,6 @@ export type {
   SourceFinderDeps,
   SourceSessionPool,
   SourceSessionPoolDeps,
+  TitleIndex,
   TitleKind,
 } from './types.ts';
