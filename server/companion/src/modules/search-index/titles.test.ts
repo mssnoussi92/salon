@@ -1,8 +1,8 @@
 // A smart category's titles in one index (US-64 PR 2, P1 to P5 and P7; core/app/smart/DESIGN.md §5) and
-// those of Salon's own categories (US-72 PR 5, S1 to S6; ADR-0024 §6), over HTTP, from index files put
-// in the folder: no build runs. The pass over the numbers has its own
-// tests in smart-titles.test.ts. P6, the account's host, is in module.test.ts, on an index that a build
-// made. P8 is the benchmark's (bench/, `pnpm companion:memory`). Invented names only.
+// those of Salon's own categories (US-72 PR 5, C1 to C7; ADR-0024 §6), over HTTP, from index files put
+// in the folder: no build runs. The pass over the numbers has its own tests in smart-titles.test.ts.
+// P6, the account's host, is in module.test.ts, on an index that a build made. P8 is the benchmark's
+// (bench/, `pnpm companion:memory`). Invented names only.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -369,23 +369,23 @@ describe('what Salon’s own categories ask (US-72)', () => {
   ];
 
   it.each<[string, Partial<TitlesRequest>, string[]]>([
-    ['S1 its lists alone', { where: null, alsoIn: ['11', '10'] }, ['1', '2']],
+    ['C1 its lists alone', { where: null, alsoIn: ['11', '10'] }, ['1', '2']],
     [
-      'S1 French, action: by its list, by its genre in a French list, and marked',
+      'C1 French, action: by its list, by its genre in a French list, and marked',
       { where: { languages: ['fr'], genres: ['action'] }, alsoIn: ['10'] },
       ['1', '2', '3'],
     ],
     [
-      'S1 action, language not said: a marked title stays with its list',
+      'C1 action, language not said: a marked title stays with its list',
       { where: { genres: ['action'] }, unsaid: true, alsoIn: ['11'] },
       ['2', '4'],
     ],
     [
-      'S1 films of 2026: by the title, and by the list of one that says none',
+      'C1 films of 2026: by the title, and by the list of one that says none',
       { where: { yearFrom: 2026, yearTo: 2026 } },
       ['3', '5'],
     ],
-    ['S1 nothing at all', { where: null }, []],
+    ['C1 nothing at all', { where: null }, []],
   ])('%s', async (_what, asked, found) => {
     await put(FILMS, LISTS);
     await start();
@@ -398,7 +398,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
     expect(page.items.find(({ id }) => id === '3')?.year).toBeUndefined();
   });
 
-  it('S2 the genres are those of all its titles, on each page the same', async () => {
+  it('C2 the genres are those of all its titles, on each page the same', async () => {
     await put(FILMS, LISTS);
     await start();
     const year = filmsWhere({ yearFrom: 2026, yearTo: 2026 }, { countGenres: true });
@@ -412,7 +412,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
     expect((await pageOf({ ...year, where: null })).genres).toEqual({});
   });
 
-  it('S3 the genres take their room of the 50 KB', async () => {
+  it('C3 the genres take their room of the 50 KB', async () => {
     const image = `http://images.example/${'x'.repeat(450)}.png`;
     await put(
       Array.from({ length: 150 }, (_, at) =>
@@ -427,7 +427,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
     expect(Buffer.byteLength(answer.body)).toBeLessThanOrEqual(ANSWER_BYTES);
   });
 
-  it('S4 a title marked adult in an ordinary list comes in no answer that doesn’t ask for it', async () => {
+  it('C4 a title marked adult in an ordinary list comes in no answer that doesn’t ask for it', async () => {
     const B = 'b'.repeat(32) as IndexId;
     const film = item('movie', '1', 'Phare Un (2026)', { categoryIds: ['10'], genre: 'Action' });
     const other = item('movie', '2', 'Phare Deux (2026)', { categoryIds: ['10'], genre: 'Action' });
@@ -458,7 +458,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
     expect((await pageOf({ ...adultEntry, includeAdultItems: false })).total).toBe(0);
   });
 
-  it('S5 an index of before answers all of it, by what the titles say themselves', async () => {
+  it('C5 an index of before answers all of it, by what the titles say themselves', async () => {
     await put(FILMS, [named('10', 'Phares 10'), named('11', 'Phares 11'), named('13', 'EXAMPLE+')]);
     withoutThemes(indexFileOf(folder, A));
     await start();
@@ -472,7 +472,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
     expect(status.json()).toMatchObject({ state: 'ready', builtAt: BUILT_AT });
   });
 
-  it('S6 a device of before gets the answer that it got: the same keys, and no more titles', async () => {
+  it('C6 a device of before gets the answer that it got: nothing in it is of the new parts', async () => {
     await put(FILMS, LISTS);
     await start();
     const asked = { kind: 'movie', where: { languages: ['fr'] }, excludeCategoryIds: [] };
@@ -489,7 +489,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
   });
 });
 
-it('S7 `features.salonTitles` is true: each part that the contract has for it is answered', async () => {
+it('C7 `features.salonTitles` is true: each part that the contract has for it is answered', async () => {
   // A part added to the contract doesn't compile here until it is in this list: answer it first.
   const parts: Required<
     Omit<

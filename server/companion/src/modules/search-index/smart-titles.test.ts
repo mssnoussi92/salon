@@ -1,8 +1,8 @@
 // The server's half of the smart categories (US-64; core/app/smart/DESIGN.md §3 to §5) and of Salon's
 // own (US-72; ADR-0024 §6): the numbers beside the matcher's rows, and the pass over them, have their
-// tests here. How a file holds them, and
-// what a build says of them (N1 to N8), is in index-file, index-format, module, rules and build. The
-// route (P1 to P8) is in titles, module and the benchmark.
+// tests here. How a file holds them, and what a build says of them (N1 to N9), is in index-file,
+// index-format, module, rules, build and list-facts. The route (P1 to P8, C1 to C7) is in titles,
+// module and the benchmark.
 import {
   cleanTitle,
   GENRE_IDS,
@@ -298,7 +298,7 @@ describe('pickTitles for Salon’s own categories (US-72)', () => {
     }
   });
 
-  it('X6c `alsoMarkedAdult`: the titles marked adult one by one, in whatever list', () => {
+  it('`alsoMarkedAdult`: the titles marked adult one by one, in whatever list', () => {
     const adult = { alsoMarkedAdult: true, includeAdultItems: true } as const;
     expect(pick(null, adult).names).toEqual(['Adult, in the list']);
     // Beside the adult lists, whose titles may be marked or not.
@@ -312,11 +312,11 @@ describe('pickTitles for Salon’s own categories (US-72)', () => {
     expect(pick(null, { ...adult, kind: 'series' }).names).toEqual([]);
   });
 
-  it('X7 `unsaid`: of the filter, the titles that neither a list nor a mark gives a language', () => {
+  it('`unsaid`: of the filter, the titles that neither a list nor a mark gives a language', () => {
     expect(pick(action, { unsaid: true }).names).toEqual(['Nothing said']);
   });
 
-  it('X7a `unsaid` takes nothing from the lists: a marked title stays with its own', () => {
+  it('`unsaid` takes nothing from the lists: a marked title stays with its own', () => {
     expect(pick(action, { unsaid: true, alsoIn: ['3'] }).names).toEqual([
       ...['In the list', 'FR - Marked, in the list', 'In both', 'Nothing said'],
     ]);

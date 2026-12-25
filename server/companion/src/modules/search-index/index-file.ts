@@ -150,8 +150,8 @@ export interface IndexFileMaker {
 }
 
 /**
- * `categories`: of the titles to come, with their names and their language tags. `room`: how much memory there is, in
- * bytes, when it is asked.
+ * `categories`: of the titles to come, with their names and their language tags. `room`: how much
+ * memory there is, in bytes, when it is asked.
  */
 export function createIndexFileMaker(
   categories: readonly Category[],
