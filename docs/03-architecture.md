@@ -2077,7 +2077,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Step A and v0.1:** Caddy's access log and journald only. The G0a probe beacon writes its own JSON log, `/var/log/caddy/probe-report.log` (ADR-0010 §1). The rest of this section applies from v0.2.
 - **Format:** JSON lines on stdout go to journald, kept for 7 days (`MaxRetentionSec=7day`). Fields: time, level, module, **route template** (`/api/v1/handoff/sessions/:code`, never the raw path), status, duration. **No bodies and no query strings.**
 - **Caddy access log:** kept for static files only; `/api/*` is logged without query strings.
-- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots; with the film database on, whether its key is there (`tmdbKey`, `CMP-06`), which Diagnostics shows. No secrets. It can be opened in a browser (PRD §5.10).
+- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots; with the film database on, whether its key is there (`tmdbKey`, `CMP-06`), which Diagnostics shows and About's notice follows. No secrets. It can be opened in a browser (PRD §5.10).
 - Later adds an optional, redacted "send diagnostics report to the server" (`DIAG-07`).
 
 ---
