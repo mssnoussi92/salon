@@ -1872,7 +1872,7 @@ The steps, for a rebuild:
 6. `CMP-04`: measure a real index build on staging against the ADR-0011 table (GI-7).
 
 #### Step E3: the place of the film database's key (`CMP-06`, [ADR-0024](adr/0024-salon-categories.md) §9)
-**Not run yet.** It needs a window of its own (root on pve1 and in the CT). Two halves, in this order, because the key can't be typed before a backup was seen to leave it out. Until then nothing changes: `SALON_TMDB=0`, or no line at all, is the companion as it was.
+**Run on 2026-12-25, in a window of its own** (root on pve1 and in the CT): the staging says the key is there. `E3a` runs once more after the first night. Two halves, in this order, because the key can't be typed before a backup was seen to leave it out. Without it nothing changes: `SALON_TMDB=0`, or no line at all, is the companion as it was.
 
 1. **Laptop:** `SALON_TMDB=1` in `infra/local.env`.
 2. **`E3a-tmdb-backup.sh`** (host): the job "Salon daily" gets three `--exclude-path`, and keeps the rest as it is. Then the proof, since `--exclude-path` in a scheduled job is known from Proxmox's documentation and source only: the job is read back, a marked file is put in each of the three places, one backup is made with the paths that the job gave back, and the archive is read.

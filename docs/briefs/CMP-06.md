@@ -72,13 +72,25 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 **Out of the backups.** The nightly job keeps monthly copies for three months, so a fact of 180 days would live on in one after its six months, and after `--remove`. `E3`'s first half, on the host, sets `--exclude-path` on the job for the key, `/var/lib/salon/*/tmdb` and `/var/lib/salon/*/index`: all of it can be made or typed again. It puts a marked file in each place, makes one backup with the paths that the job gives back, and reads the archive. **The key can't be typed before that look has passed:** `E3b` and the command ask for the file that it leaves in the container, itself in no backup. Run again after a night, it looks into the job's own archive. No older copy has a key. A snapshot taken before a change lives a week at most (06 §6.1).
 
-**A restore or a rebuild can't lose the key in silence.** With `SALON_TMDB=1`, the companion warns at each start as long as the file is missing, `/api/v1/health` says `tmdbKey: missing`, Diagnostics "Film database: Its key is missing on the home server", and `E3` ends with **STOP and the line above**, the first time too, and is run again after it. Nothing is deleted then. A lost key costs five minutes: TMDB shows it again in the account's settings (UNVERIFIED). A refused one ends the pass until the next night or the next start, and Diagnostics says "It refuses the home server's key": the words are there, `tmdbKey: refused` comes with PR 4, the first to ask.
+**A restore or a rebuild can't lose the key in silence.** With `SALON_TMDB=1`, the companion warns at each start as long as the file is missing, `/api/v1/health` says `tmdbKey: missing`, Diagnostics "Film database: Its key is missing on the home server", and `E3` ends with **STOP and the line above**, the first time too, and is run again after it. Nothing is deleted then. A lost key costs five minutes: TMDB shows it again in the account's settings (UNVERIFIED). A refused one ends the pass ("When", below), and Diagnostics says "It refuses the home server's key": the words are there, `tmdbKey: refused` comes with PR 4, the first to ask.
 
-**When (OD-31).** Whatever starts it, there is one pass at a time.
-- **By day and by night:** titles never asked about. A pass starts when the companion starts and when an index was built, with a key, and goes on until there are none left. No index: nothing to ask.
-- **From 01:00 to 07:00 only:** the facts older than 150 days, and the look at the ages that deletes at 180.
-- **A stretch** lasts an hour at most. At its end the cache is saved and the facts are written into the index files they belong to; then the next one starts. Each writing is a new file under an index in use: the search and the pages take it over without a break, a device that is reading a list neither loses its place nor starts over, and the index's own age doesn't change, or it would be built again too early or too late. How is PR 4's to say (`builtAt` is all there is today), with a test for each.
-- **By day somebody may be there.** The writing and the reading of an index file run outside the thread that answers, as a build does; a page asked while a stretch runs is as fast as without it (measured in PR 4).
+**When (OD-31).** One pass at a time, whatever starts it.
+- **It starts** when the companion starts, after a build, and every night at 01:00, with a key and an index. It asks about each title once at most.
+- **It ends** when no title is left; or at five failures in a row, whatever they are (a 429, no answer, a 5xx, a wrong shape), or a refused key. After one of these two only 01:00 or a restart of the companion starts the next one, not a build.
+- **Asked again:** facts older than 150 days, from 01:00 to 07:00 only.
+- **A stretch** is an hour of a pass at most. At its end the cache is saved and the facts go into the index files. The cache is saved too when a build pauses the pass, and when the companion stops, which has 4 s: each deploy restarts it.
+- **After a build, first of all,** what the cache knows goes into the new file, also when nothing is left to ask. Otherwise "Films 2026, comedy" would lose films with each build. In the build itself or right after it: PR 4's choice.
+- **The 180 days:** the cache drops what is older each time it is read or written, every night at least. An index file has no dates, so a fact older than 150 days doesn't go into one, and a file whose facts were put there 30 days ago is written again at night.
+
+**An index file written again, while it is in use** (`server/companion/src/modules/search-index/`, `index-files.ts` and `residents.ts`):
+- An index in memory is replaced only when `builtAt` changes, and `builtAt` is also the index's age: with the hour of the writing in it, the next build would come too late. The file needs a second value.
+- The file's modification time is its last use, which the 30 days of US-37 AC4 count from: the writing keeps it.
+- `<indexId>.part` belongs to the build: the clean-up deletes it, and one found at the start counts as a crash. The writing has a name of its own, which the clean-up knows.
+- A build may end meanwhile: the older file never takes the place of a newer one.
+- A device that reads a list goes on by its place in it. New facts add titles above, so one or two may come twice, which the join takes as one; none that was there is lost.
+- An entry that was empty isn't on the device's list (`core/app/smart/rails.ts`), and comes back when `builtAt` changes, so with the next build. That is enough: no new sign for it.
+
+**By day somebody may be there.** Reading and writing an index file run outside the thread that answers, as a build does. That thread opens the new file itself, 29 to 84 ms measured, up to 295 on a busy machine, so what holds is the limits there are: an index opened again under 1 s, a search under 200 ms and a page under 100 ms at P95, measured during a pass. **Memory:** a pass gives back all of its own before a build's worker starts, since a build with searches has reached 296 MB of 300; PR 4 measures a pass beside the indexes in memory (ADR-0011 §6).
 
 **The order in a pass:** films of this year and the two before without a genre; the same for series; then every title that lacks something, newest added first, adult ones never; last, and at night, the facts older than 150 days. No list of what somebody opened is made or kept.
 
@@ -93,8 +105,8 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 ## 7. Test plan
 - **Unit:** the match, on invented films: same title and another year, two films of one title and year, the second of them on page 2, a title in French whose original is English, an Arabic one, no year, a wrong number of the same year, a series' number on a film. The mapping of TMDB's genres to our 16: each of theirs goes to one of ours or to none, in a table.
-- **The queue,** on a fake clock: a first pass starts at noon as at night, and after a build; facts to ask again wait for 01:00 and end at 07:00; two reasons to start give one pass; a build pauses it; a 429 waits as told; five in a row end the pass until the next night; a restart goes on where it was; nothing older than 180 days is left, also after two months without the server.
-- **A stretch's end:** the facts are in the index file after an hour; a list being read through goes on at its place; the index's age is the same.
+- **The queue,** on a fake clock: a first pass starts at noon as at night, and after a build; facts to ask again wait for 01:00 and end at 07:00; two reasons to start give one pass; a build pauses it, with the cache saved; a 429 waits as told; five failures in a row end the pass, a build doesn't start it again, and 01:00 does; a title that failed isn't asked again in the same pass; a stop in the middle of a stretch loses nothing; nothing older than 180 days is left, also after two months without the server.
+- **The index file:** the facts are in it after an hour, and at once after a build; its age and its last use are the same; the build's `.part` is left alone; a build that ends during the writing wins; a list being read through loses no title; no fact of more than 180 days in it, also when no build works any more.
 - **No setting:** no request, no file. **Taken away:** the cache and the index files with the flag are deleted, and built again when a device asks. **Missing:** no request, nothing deleted, the state says so.
 - **The command** (PR 3), in a shell test with a stand-in for `curl`: the token is in no output, no argument and no file but the two; refused, the old one stays; the modes and owners; a second run; `--remove`.
 - **Privacy:** the mock server records every request: only the title, the year or the number and the key are in it. No log line has a title or the key.
@@ -102,7 +114,7 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 ## 8. Budgets
 - 4 requests a second at most (TMDB speaks of about 40), one at a time. An answer of 60 KB at most with the translations (UNVERIFIED) gives under 2 Mbit/s. By day it takes that from the household's line: PR 4 measures the size of an answer.
-- Memory: the cache is read once a stretch. *Measured* with as many titles as the five accounts have, 133,647: a file of 2.1 MB, 4.2 MB of memory, 0.3 s to open. With 400,000: 6.4 MB, 16.8 MB, 0.7 s. Nothing resident between two passes.
+- Memory: the cache is in memory during a pass. *Measured* with as many titles as the five accounts have, 133,647: a file of 2.1 MB, 4.2 MB of memory, 0.3 s to open. With 400,000: 6.4 MB, 16.8 MB, 0.7 s. Nothing resident between two passes, or while an index is built.
 - The client gives an answer up after 10 s, and one with more than 1 MB of text.
 - A device: nothing but the notice and the logo, in About's own chunk.
 

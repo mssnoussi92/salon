@@ -5,15 +5,15 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 ---
 
 ## OD-31 · The home server may ask the film database at any hour (2026-12-25)
-Owner decision, given in chat on 2026-12-25, after the key was typed. The design had TMDB asked from 01:00 to 07:00 only, so as not to disturb anybody. The owner: "je peux ne pas utilisé le salon donc c'est pas u, souci pour moi si tu fait le travail hors nuit". Recorded by the orchestrator.
+Owner decision, given in chat on 2026-12-25, after the key was typed. The design had TMDB asked from 01:00 to 07:00 only, so as not to disturb anybody, and the orchestrator had said so. The owner answered that they can do without Salon meanwhile, and that the work may be done outside the night ("je peux ne pas utilisé le salon donc c'est pas u, souci pour moi si tu fait le travail hors nuit"). Recorded by the orchestrator.
 
 **Decision:** the home server's work for the film database isn't kept for the night. It may run by day as well.
 
 **How** (the orchestrator's part, which it can change):
 - **The first pass starts as soon as it can,** at any hour: the key is there, About has the logo and the notice (TMDB's terms), and an index is there. It goes on until every title that lacks something was asked about once. A new account, or an index built again with new titles, is a first pass too, for those titles alone.
-- **What comes back every few months stays at night:** facts asked again after 150 days, and the look at the ages that deletes at 180 days, from 01:00 to 07:00 in the server's time zone.
-- **It gives way by day as at night:** one request at a time, 4 a second at most, nothing while an index is built. It is the last thing the server does: a page or a search that a device asks for is never slower because of it.
-- **The facts go into the index files at the end of each stretch,** and a stretch ends after an hour at most, so what was found in the first hour can be seen after it.
+- **What comes back every few months stays at night:** facts asked again after 150 days, from 01:00 to 07:00 in the server's time zone. The look at the ages that deletes at 180 days is done every night at least.
+- **It gives way by day as at night:** one request at a time, 4 a second at most, nothing while an index is built. A search and a page keep the limits they have (US-37, ADR-0011) while it runs.
+- **The facts go into the index files at the end of each stretch,** and a stretch ends after an hour at most, so what was found in the first hour is used after it. An entry that was empty, so not shown, comes back with the catalogue's next preparation.
 - It changes `US-73` AC5, `CMP-06` and ADR-0024 §9. The five accounts measured then need nine hours at one request a title, or eighteen at two, instead of two to four nights.
 - The other nights' work of the server doesn't change: the backup and the updates keep their hours (06 §6).
 
