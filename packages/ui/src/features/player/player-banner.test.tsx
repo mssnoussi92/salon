@@ -177,7 +177,7 @@ describe('now and next (US-23b; 05 §4.11.3)', () => {
 
   const lines = (p: Player): Element | null => part(p, styles.programmes);
 
-  // The phone, the Fold and the laptop have the live table: player-live-table.test.tsx (UI-18).
+  // The phone, the Fold and the laptop have the live table: live-table.browser.test.tsx (UI-18).
   it.each<UiMode>(['tv'])(
     '%s: Now with its times, the bar and the time left; Next with its start',
     async (uiMode) => {

@@ -31,13 +31,27 @@ import {
 
 const HOUR = 3_600_000;
 
-/** Two sounds and one subtitle: the keys at the top. */
+/** Two sounds and one subtitle: keys on touch, rows of the options sheet on the laptop. */
 export const TRACKS: PlaybackTracks = {
   audio: [
-    { id: 'audio-0', kind: 'audio', lang: 'fr', label: 'Français', isDefault: true },
-    { id: 'audio-1', kind: 'audio', lang: 'ar', label: 'العربية', isDefault: false },
+    {
+      id: 'audio-0',
+      kind: 'audio',
+      lang: 'fr',
+      trackLang: 'fr',
+      label: 'Français',
+      isDefault: true,
+    },
+    {
+      id: 'audio-1',
+      kind: 'audio',
+      lang: 'ar',
+      trackLang: 'ar',
+      label: 'العربية',
+      isDefault: false,
+    },
   ],
-  text: [{ id: 'text-0', kind: 'text', lang: 'ar' }],
+  text: [{ id: 'text-0', kind: 'text', lang: 'ar', trackLang: 'ar' }],
   audioId: 'audio-0',
   textId: null,
   audioBy: 'auto',

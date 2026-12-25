@@ -10,8 +10,9 @@ import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
+import { tracksEn } from '../tracks/messages.en.ts';
 import { DIM_AFTER_MS } from './live-layout.ts';
-import { answer, openLive, playingLive } from './live-table.test-support.tsx';
+import { answer, openLive, playingLive, TRACKS } from './live-table.test-support.tsx';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
@@ -179,6 +180,66 @@ describe('the options sheet (J6)', () => {
     await atRest();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(p.playback.stop).not.toHaveBeenCalled();
+  });
+
+  /** Track `name` of the menu that is open. */
+  const choice = (name: string): HTMLElement => {
+    const found = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+      (each) => each.textContent?.startsWith(name) === true,
+    );
+    if (found === undefined) throw new Error(`no ${name}`);
+    return found;
+  };
+
+  it('laptop: Audio and Subtitles say what is on; each opens its menu, and a choice plays', async () => {
+    const p = await playingLive(LAPTOP);
+    p.act(() => p.playback.tracks.set(TRACKS));
+    p.press('right');
+    await atRest();
+    const audio = byId('player-options.audio')?.textContent;
+    expect(audio).toContain(tracksEn['tracks.audio']);
+    expect(audio).toContain('Français');
+    const subtitles = byId('player-options.subtitles')?.textContent;
+    expect(subtitles).toContain(tracksEn['tracks.subtitles']);
+    expect(subtitles).toContain(tracksEn['tracks.off']);
+
+    press(p, 'player-options.audio');
+    await atRest();
+    expect(byId('player-options.audio')).toBeNull();
+    p.act(() => choice('العربية').click());
+    await atRest();
+    expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
+    expect(p.playback.selectText).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+
+    p.press('right');
+    await atRest();
+    press(p, 'player-options.subtitles');
+    await atRest();
+    p.act(() => choice('العربية').click());
+    expect(p.playback.selectText).toHaveBeenCalledExactlyOnceWith('text-0');
+    expect(p.playback.selectAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it('laptop: one sound and no subtitles, neither row', async () => {
+    const p = await playingLive(LAPTOP);
+    p.act(() => p.playback.tracks.set({ ...TRACKS, audio: TRACKS.audio.slice(0, 1), text: [] }));
+    p.press('right');
+    await atRest();
+    expect(byId('player-options.favourite')).not.toBeNull();
+    expect(byId('player-options.audio')).toBeNull();
+    expect(byId('player-options.subtitles')).toBeNull();
+  });
+
+  it('touch: neither row, they are keys of their own', async () => {
+    const p = await playingLive({ mode: 'touch', size: [412, 915] });
+    p.act(() => p.playback.tracks.set(TRACKS));
+    if (!p.shown()) p.act(() => p.picture().click());
+    p.act(() => p.button(playerEn['player.more']).click());
+    await atRest();
+    expect(byId('player-options.favourite')).not.toBeNull();
+    expect(byId('player-options.audio')).toBeNull();
+    expect(byId('player-options.subtitles')).toBeNull();
   });
 });
 

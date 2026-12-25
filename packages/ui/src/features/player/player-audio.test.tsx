@@ -114,7 +114,7 @@ describe('one audio track or none: no Audio menu (US-44 AC1, AC3)', () => {
       const film = await playing(mode, FILM, ONE);
       expect(triggers(film)).toEqual(['Subtitles:Off']);
       film.stop();
-      // The laptop's live table has them in its options sheet: player-live-table.test.tsx (UI-18).
+      // The laptop's live table has them in its options sheet: live-table.browser.test.tsx (UI-18).
       const live = await playing('tv', CHANNEL, ONE);
       expect(triggers(live)).toEqual(['Subtitles:Off']);
       live.stop();
