@@ -281,7 +281,7 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
           expect(long.chips.map((chip) => chip.textContent)).toEqual(['FR', 'VOST']);
           // In two lines: whole beside one choice, with an ellipsis at their end beside two.
           expect(box(long.name).height).toBe(IN_TWO);
-          if (nickname === null) expect(whole(long.name)).toBe(true);
+          expect(nickname !== null || whole(long.name)).toBe(true);
 
           // A short one is whole, whatever the choices leave.
           b.press('right');

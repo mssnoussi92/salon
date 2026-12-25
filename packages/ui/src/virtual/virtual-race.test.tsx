@@ -128,6 +128,8 @@ const pill = (host: HTMLElement): string | undefined =>
   viewport(host).querySelector(`:scope > .${String(styles.pill)}`)?.textContent ?? undefined;
 const passing = (host: HTMLElement): number[] =>
   indexes(host).filter((index) => tileAt(host, index)?.querySelector('[data-passing]') !== null);
+/** Those of them that are told a key races past: painted tiles, never Preact's (DESIGN.md §18). */
+const told = (these: readonly number[]): readonly number[] => (painting.on ? these : []);
 /** The indexes on screen. */
 function onScreen(host: HTMLElement, count: number): number[] {
   const { start, end } = visibleLines(-shift(track(host)).y, count, G);
@@ -207,7 +209,7 @@ describe('§17 a held key races through a long list', () => {
       expect(shown.filter((index) => !indexes(host).includes(index))).toEqual([]);
       const fresh = shown.filter((index) => !before.has(index));
       expect(seen.get(PassingTile) ?? 0).toBe(fresh.length);
-      if (painting.on) expect(passing(host)).toEqual(expect.arrayContaining(fresh));
+      expect(passing(host)).toEqual(expect.arrayContaining(told(fresh)));
       for (const index of shown) {
         expect(tileAt(host, index)?.textContent).toBe(`Film ${String(index)}`);
       }
@@ -224,7 +226,7 @@ describe('§17 a held key races through a long list', () => {
     pass(h, dom, 3_000, 'down');
     expect(holds).toBe(1 + OWN);
     const shown = onScreen(host, 2_000);
-    if (painting.on) expect(passing(host)).toEqual(expect.arrayContaining(shown));
+    expect(passing(host)).toEqual(expect.arrayContaining(told(shown)));
     h.press('down', 'up');
     pass(h, dom, RACE.restMs - 25);
     expect(holds).toBeGreaterThan(0);
@@ -232,7 +234,6 @@ describe('§17 a held key races through a long list', () => {
     expect(holds).toBe(0);
     const line = lineOf(at(h)?.index ?? 0, G);
     const whole = shown.filter((index) => !passing(host).includes(index));
-    // Preact's tiles have nothing to leave out: only the painted ones are told that a key races past.
     expect(whole).toEqual(painting.on ? shown.filter((index) => lineOf(index, G) === line) : shown);
     dom.afterMove();
     expect(passing(host)).toEqual([]);
