@@ -17,12 +17,14 @@ const TV: readonly DeviceFamily[] = [
   'lg-webos-app',
   'android-launcher',
   'android-tv-browser',
-  'android-apk',
 ];
 const IPHONE: readonly DeviceFamily[] = ['ios-safari', 'ios-standalone'];
 const DESKTOP: readonly DeviceFamily[] = ['desktop-chromium', 'desktop-firefox', 'desktop-safari'];
 /** An Android phone or tablet (OD-13). */
 const PHONE: readonly DeviceFamily[] = ['android-browser'];
+
+/** The Android app's, with a table of their own (android-app.test.ts). */
+const APP: readonly DeviceFamily[] = ['android-app-tv', 'android-app-touch'];
 
 const profileOf = (family: DeviceFamily): CapabilityProfile =>
   capabilityProfileFor({ family, engine: { name: 'chromium', major: 120 } });
@@ -48,9 +50,9 @@ describe('the capability table v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () 
     expect(CAPABILITY_TABLE.dataVersion).toBe(2);
   });
 
-  it('has exactly one profile per device family, named after it', () => {
+  it('has exactly one profile per device family of the web version, named after it', () => {
     const families = CAPABILITY_TABLE.profiles.map((p) => p.match.family);
-    expect([...families].sort()).toEqual([...DEVICE_FAMILIES].sort());
+    expect([...families, ...APP].sort()).toEqual([...DEVICE_FAMILIES].sort());
     for (const p of CAPABILITY_TABLE.profiles) expect(p.id).toBe(p.match.family);
   });
 
@@ -73,7 +75,8 @@ describe('the capability table v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () 
   );
 
   it('lists every family above by its limit, so a new family needs a limit here', () => {
-    expect([...TV, ...IPHONE, ...PHONE, ...DESKTOP].sort()).toEqual([...DEVICE_FAMILIES].sort());
+    const all = [...TV, ...IPHONE, ...PHONE, ...DESKTOP, ...APP];
+    expect(all.sort()).toEqual([...DEVICE_FAMILIES].sort());
   });
 
   it('never goes below the guard’s fallback (OD-08’s starting TV limit) on any profile', () => {
@@ -139,7 +142,6 @@ describe('the capability table v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () 
     ['lg-webos-app', []],
     ['android-launcher', ['launcher-bridge']],
     ['android-tv-browser', ['android-intent']],
-    ['android-apk', ['android-intent']],
     ['android-browser', ['android-intent']],
     ['ios-safari', ['vlc-ios']],
     ['ios-standalone', ['vlc-ios']],

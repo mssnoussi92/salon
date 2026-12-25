@@ -149,8 +149,7 @@ Every version is exact (`savePrefix: ''`), shared through the pnpm **catalog** i
 
 | Item | When | Notes |
 |---|---|---|
-| CHiQ WebView launcher (`apps/android-launcher`) | v0.1 | Plain Kotlin, Gradle wrapper, Android command-line tools in GitHub Actions; minSdk 24. Versions resolved by `DIST-07`'s brief with the 14-day rule. |
-| Capacitor, `androidx.media3`, the Jellyfin FFmpeg decoder | Later | Resolved when the work starts. Known today: Capacitor 9 needs minSdk 26; the prebuilt decoder is **GPL-3.0** and lags Media3 (UNVERIFIED version skew). |
+| The Android app (`apps/android`; ADR-0021) | `AND-02` | Plain Kotlin, `androidx.webkit`, `androidx.media3`, Gradle wrapper, in GitHub Actions; no Capacitor, no FFmpeg (the ready-made build is **GPL-3.0**). Android 8 (26) and WebView 83 at least. Versions: ADR-0021 §10, with the 14-day rule. |
 | `@webos-tools/cli` | Later (or earlier if the LG browser fails the G0a go criteria) | Apache-2.0, Node ≥ 20, dev only |
 
 ### 1.2 Node.js and pnpm
@@ -383,27 +382,16 @@ With React DOM the same app would come to about 135 KB (estimate), leaving almos
 | `html5` | Native `<video src>` | LG browser (live HLS and files; formats UNVERIFIED until G0-1), iPhone (HLS, MP4), the CHiQ launcher's WebView, desktop files | Always (it's tiny) | Follows the provider's 302 with no CORS needed. One reused `<video>` element (D8). Tracks: `textTracks` everywhere; `audioTracks` on Safari, and on Chromium only where the engine exposes it (UNVERIFIED on webOS 6 and the CHiQ WebView, GA-10). |
 | `hlsjs` | **hls.js 1.7**, the **full ESM** build (`hls.mjs`) with the transmuxer worker **served from our origin** (`workerPath`) | Desktop Chromium and Firefox live HLS; the CHiQ launcher if its WebView lacks native HLS. **Only if G0-4 confirms CORS on the stream chain.** | Lazy chunk, about 185 KB gz plus the worker | The full build rather than `light`, because `light` drops alternate audio and subtitles (US-44, OD-01). Tracks through `audioTracks` / `subtitleTracks`. Pinned to the version tested at Gate 0 (AR16). The G0a probe vendors the same version with `enableWorker: false`. |
 | `mpegts` | mpegts.js | Not planned | — | Its worker is created from a `blob:` URL (UNVERIFIED), which would need `worker-src blob:`. Decide in its own ADR if ever needed. |
-| External | — | iPhone → VLC; CHiQ → `SalonHost.openExternal()`; desktop → copy link | — | §4.4 |
+| External | — | iPhone → VLC; Android → an intent (from the browser, or by the app's bridge); desktop → copy link | — | §4.4 |
 
 **Track preferences** (ADR-0019 §6) are applied by the `PlaybackController` through each engine's track API after load. The **engine contract tests** (architecture §8.3) run every engine against the mock provider server (§6.4), which counts connections and serves a stream with two audio tracks and a subtitle track.
 
-### 4.2 Android TV (CHiQ)
-- **v0.1: the `DIST-07` WebView launcher is the default route** (OD-02 D-2; ADR-0009). A plain Android project (no Capacitor), about 300 lines of Kotlin, no app code:
-  - asks for the Salon address once and stores it (production for the household; staging for G0b and QA, D-8); opens it full screen
-  - network security config: `<base-config cleartextTrafficPermitted="true">`, so the WebView can reach the provider's plain-HTTP API, 302 stream hosts and posters (hosts the user types, which change). A per-host rule would block them: Android applies it to every request the WebView makes (`net::ERR_CLEARTEXT_NOT_PERMITTED`; UNVERIFIED on the CHiQ's WebView version)
-  - the origin rule lives in code: `shouldOverrideUrlLoading` allows top-level navigation only to the stored origin, and the `SalonHost` bridge answers only while the main frame is on that origin
-  - bridges Back and media keys, and exposes `SalonHost.openExternal()` (VLC and other apps through intents)
-  - adds `SalonLauncher/1` to the user agent, so `DeviceInfo.family` becomes `android-launcher`
-  - shows a "server unreachable" screen
-  - minSdk 24, built with the Gradle wrapper
-- **Built in GitHub Actions** as an unsigned APK (OD-02 D-3; CT 112 isn't needed), **signed on the laptop** with `apksigner` and `zipalign`. The laptop has no JDK yet (OD-05): a user-space JDK (Temurin tarball, no sudo) is installed when the launcher is first built. The keystore is created then, with two offline copies kept by the owner. Sideloaded with `adb`, which already works from the laptop.
-- **Later: a Capacitor APK** (`server.androidScheme: 'http'`, cleartext allowed by a network security config, a `LEANBACK_LAUNCHER` intent filter) plus **our own Kotlin plugin `salon-native`**:
-  1. A **Media3 player Activity**: `presentation: 'native-fullscreen'` (ADR-0005), `DefaultHttpDataSource` with `setAllowCrossProtocolRedirects(true)`, a configurable User-Agent per source, and `progress`/`ended`/`error` events.
-  2. A **Keystore secret store**: an AES-256-GCM key in `AndroidKeyStore`, with the ciphertext in app-private storage.
-  3. A **key bridge** (`dispatchKeyEvent` → CH±, digits, colour and media keys).
-  4. **Android intents** for external players.
-
-  No maintained Capacitor plugin wraps Media3 for TV (research §3.2). Capacitor 9 needs Android 8.0 or later; the G0a probe reports the CHiQ's Android and WebView versions (D-7). Audio decoders for AC-3, E-AC-3 and DTS need the FFmpeg extension, which is **GPL-3.0**: acceptable for a private household APK only with PO approval (PRD S8), never distributed.
+### 4.2 The Android app (TV, phone, tablet)
+(rewritten 2026-12-25, `AND-01`) **[ADR-0021](adr/0021-android-app.md) holds the technique.** The `DIST-07` launcher and the Capacitor APK that this section described were never built.
+- **One Gradle project, `apps/android`,** plain Kotlin: the web build served from the APK at an `http` address of its own, a transparent WebView, Media3 under it.
+- **The bridge** is `SalonNative`, by `addWebMessageListener`. Its contract is TypeScript (`core/ports/native.ts`), its samples a JSON file that both sides test (`packages/test-fixtures/salon-native/`).
+- **Built in GitHub Actions** as an unsigned APK (OD-02 D-3), **signed on the laptop** with `apksigner` (`INF-4a`; a user-space JDK, no sudo). The keystore has two offline copies kept by the owner (`INF-4b`).
+- **Sound:** AC-3, E-AC-3 and DTS only where the device decodes them. No FFmpeg.
 
 ### 4.3 LG webOS
 - **v0.1:** the web build in the LG browser. Nothing to install. **The G0a go criteria decide it** (ADR-0009): live HLS and MP4 through the 302, Back without leaving the page, a 2,000-item category scrolls and a 5,000-item category parses without a reload, IndexedDB survives a power-off, ≤ 3 presses from the TV's Home.
@@ -637,13 +625,12 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 │  │  └─ src/ shell/ (router, nav stack, overlays)  components/  virtual/  features/<id>/{module.ts,model.ts,view.tsx,*.module.css}
 │  │         i18n/{en.ts,fr.ts,plural.ts,pseudo.ts}  styles/{tokens.css,base.css}  icons/ (self-drawn sprite)
 │  ├─ platform-web/             @salon/platform-web: html5 + hls.js engines, idb Db, SecretStore, lifecycle, device detection, external players
-│  ├─ test-fixtures/            @salon/test-fixtures: xtream/<scenario>/, language/, media/, mock-provider/, generate-catalogue/   (never bundled)
-│  ├─ platform-capacitor/       [Later]
+│  ├─ test-fixtures/            @salon/test-fixtures: xtream/<scenario>/, language/, media/, mock-provider/, generate-catalogue/, salon-native/ (the fake Android app)   (never bundled)
+│  ├─ platform-android/         [AND-03] the page's half of the Android app
 │  └─ platform-webos/           [Later]
 ├─ apps/
 │  ├─ web/                      @salon/web: index.html, src/main.ts (composition root), src/data-worker.ts, vite.config.ts, public/
-│  ├─ android-launcher/         [v0.1] Kotlin WebView launcher (DIST-07), Gradle wrapper
-│  ├─ android-tv/               [Later] Capacitor project + plugins/salon-native (Kotlin)
+│  ├─ android/                  [AND-02] the Android app (ADR-0021): Kotlin, Gradle wrapper
 │  └─ webos/                    [Later, or earlier per D-9] appinfo.json, packaging script
 ├─ server/
 │  ├─ companion/                [v0.2] @salon/companion: src/{main.ts,app.ts,guards/,modules/{health,capabilities,handoff,search-index,qa}}, bench/, rolldown.config.ts

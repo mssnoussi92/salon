@@ -9,7 +9,8 @@
 // revisit after the owner's device test". MKV carries its subtitles as tracks of its own (SRT, ASS)
 // that no browser engine of v0.1's devices is expected to expose as text tracks (Chromium on the
 // desktop, the CHiQ and the LG plays the picture and sound only; iPhone and Safari don't play MKV
-// at all and offer VLC). UNVERIFIED until each device has played the OD-01 test items.
+// at all and offer VLC). UNVERIFIED until each device has played the OD-01 test items. The Android
+// app draws them itself: no row (android-app.ts).
 
 /** OD-08 default; revisit after the owner's device test (G0-18). */
 const MKV_ONLY: readonly string[] = ['mkv'];
@@ -20,7 +21,6 @@ export const SUBTITLE_GAP_TABLE: Readonly<Record<string, readonly string[]>> = {
   'lg-webos-app': MKV_ONLY,
   'android-launcher': MKV_ONLY,
   'android-tv-browser': MKV_ONLY,
-  'android-apk': MKV_ONLY,
   'android-browser': MKV_ONLY,
   'ios-safari': MKV_ONLY,
   'ios-standalone': MKV_ONLY,
