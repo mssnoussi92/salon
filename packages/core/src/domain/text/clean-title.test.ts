@@ -3,6 +3,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
+import { processorTime } from '../processor-time.test-support.ts';
 import { cleanTitle, type CleanTitle } from './clean-title.ts';
 import { NAME_CASES, NAME_GROUPS, type NameCase } from './clean-title.names.ts';
 import { foldWords } from './normalise.ts';
@@ -472,18 +473,18 @@ describe('the rules are data', () => {
 
 describe('speed (loose bounds: a shared laptop and CI)', () => {
   it('cleans a category of 5,000 films', () => {
-    const start = Date.now();
+    const spent = processorTime();
     for (let at = 0; at < 5000; at += 1) {
       const { raw, given } = NAME_CASES[at % NAME_CASES.length] as NameCase;
       cleanTitle(raw, given);
     }
-    expect(Date.now() - start).toBeLessThan(3000);
+    expect(spent()).toBeLessThan(3000);
   });
 
   it('gives back a name longer than a title, and is not kept busy by a hostile one', () => {
     const long = `FR - ${'Umbrella '.repeat(40)}`;
     expect(titleOf(long)).toBe(long);
-    const start = Date.now();
+    const spent = processorTime();
     for (const piece of [
       '- ',
       ' -',
@@ -500,7 +501,7 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
     ]) {
       cleanTitle(piece.repeat(150).slice(0, 300), 2021);
     }
-    expect(Date.now() - start).toBeLessThan(1000);
+    expect(spent()).toBeLessThan(1000);
   });
 });
 
