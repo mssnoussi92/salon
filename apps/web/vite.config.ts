@@ -90,6 +90,7 @@ export default defineConfig(({ command }) => {
       // `small`: the little modules that the first download shares with lazy chunks. Each was a file
       // of its own, most under 1 KB and so sent uncompressed. List here only what the first download
       // already takes whole: a module that only lazy chunks use would join it.
+      // The last four of the shell are 0.3 KB there: each frame and each first screen has them (UI-13b).
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -106,7 +107,7 @@ export default defineConfig(({ command }) => {
               },
               {
                 name: 'small',
-                test: /\/core\/src\/(?:domain\/(?:catalogue|errors|language-prefs|library|ids\/ids|language\/visibility|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|storage-abort)|playback\/types)|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part)|styles\/classes)\.tsx?$/,
+                test: /\/core\/src\/(?:domain\/(?:catalogue|errors|language-prefs|library|ids\/ids|language\/visibility|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|storage-abort)|playback\/types)|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
               },
             ],
           },
