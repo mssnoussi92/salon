@@ -1,6 +1,6 @@
 // The account switcher (US-07; S06, 05 §4.4, §5.4, §5.8, §8.2) in the real shell with the header:
-// the chip opens it (a popover on TV and the desktop, a sheet on the phone); every saved account
-// with nickname, host partly hidden, status and "In use"; the focus on the most recently used other
+// the accounts open it (the side sheet on TV and the desktop, a sheet on the phone); every saved account
+// with its nickname, status and "In use"; the focus on the most recently used other
 // account, so the switch is Up, Up, OK, OK (AC1); "Switching…" while it runs; that account's Home;
 // a switch that failed; Back to the chip; Add account, Manage accounts… and the phone's Settings;
 // each opening starting afresh; twenty accounts; the mouse and touch; a screen's Switch account;
@@ -8,7 +8,7 @@
 import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spokenText } from '../../components/test-support.tsx';
-import shellStyles from '../../shell/shell.module.css';
+import sideStyles from '../../components/side-sheet.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { AccountChange } from './types.ts';
 import {
@@ -89,7 +89,7 @@ async function shown(s: SwitcherHarness): Promise<HTMLElement> {
 }
 
 describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
-  it('Up, Up, OK, OK from Home’s first row: the popover on the account in use before, then the switch, a toast and its Home', async () => {
+  it('Up, Up, OK, OK from Home’s first row: the sheet on the account in use before, then the switch, a toast and its Home', async () => {
     const s = await startSwitcher(four(), { uiMode: 'tv' });
     expect(s.heading()).toBe('Home');
     expect(s.focused()).toBe('first');
@@ -99,11 +99,10 @@ describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
     s.press('ok');
     const popover = await shown(s);
     expect(plain(popover.querySelector('h2')?.textContent)).toBe('Accounts');
-    expect(shellStyles.topEnd).toMatch(/\w/);
-    expect(popover.parentElement?.className).toContain(shellStyles.topEnd);
+    expect(popover.querySelector(`.${sideStyles.side ?? 'none'}`)).not.toBeNull();
     expect(s.chip().getAttribute('aria-expanded')).toBe('true');
     // The likely target (05 §5.4): Spare, in use before Backup.
-    expect(s.focused()).toBe('account-switcher.list');
+    expect(s.focused()).toBe(`account-switcher.${idOf(3)}`);
     expect(said(document.activeElement)).toMatch(/^Spare /);
     s.press('ok');
     await settle();
@@ -117,23 +116,26 @@ describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
     expect(s.chip().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('every saved account in order: nickname, host partly hidden, status and expiry, "In use" on the active one; then Add account and Manage accounts…', async () => {
+  it('every saved account in order: nickname, "In use" and the tick on the active one, a mark only for what ends or has; then Add account and Manage accounts…', async () => {
     const s = await startSwitcher(four(), { uiMode: 'tv' });
     sync(() => s.chip().click());
     await shown(s);
     const rows = s.rows();
     expect(rows.map((row) => said(row))).toEqual([
-      'Main http://pro•••:8080 Active No expiry',
-      'Backup http://bac•••:8080 Active 5 h In use',
-      'Spare http://spa•••:2095 Active No expiry',
-      expect.stringMatching(/^Old http:\/\/pro•••:8080 Expired on /),
+      'Main Active, No expiry',
+      'Backup In use 5 h Active',
+      'Spare Active, No expiry',
+      expect.stringMatching(/^Old Expired on /),
     ]);
-    expect(rows.map((row) => row.getAttribute('aria-current'))).toEqual([null, 'true', null, null]);
+    expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
     // OK switches: no menu behind a row.
     expect(rows.some((row) => row.hasAttribute('aria-haspopup'))).toBe(false);
-    expect(s.dialog()?.querySelector('ul[role="list"]')?.getAttribute('aria-label')).toBe(
-      'Saved accounts',
-    );
+    expect(plain(s.dialog()?.querySelector('h3')?.textContent)).toBe('Accounts');
     expect(s.actions()).toEqual(['Add account', 'Manage accounts…']);
     // Never a user name or a whole host.
     expect(s.dialog()?.textContent).not.toMatch(/USER|PASS|provider\.example/);
@@ -225,7 +227,7 @@ describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
     s.press('ok');
     await settle();
     const dialog = s.dialog();
-    expect(dialog?.querySelector('ul[role="list"]')).toBeNull();
+    expect(dialog?.querySelector('[role="radio"]')).toBeNull();
     expect(plain(dialog?.textContent)).toContain('PROVIDER_UNREACHABLE');
     expect(s.focused()).toBe('accounts-error.ok');
     s.press('ok');
@@ -285,12 +287,19 @@ describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
 });
 
 describe('the desktop, the phone, a screen and French (05 §3.1, §5.8, §8.2)', () => {
-  it('the desktop: a popover under the chip; a click on a row switches', async () => {
+  it('the desktop: from the side with ✕, or a popover beside the accounts when it is short; a click on a row switches', async () => {
     const s = await startSwitcher(four(), { uiMode: 'desktop', width: 1366 });
     sync(() => s.chip().click());
-    const popover = await shown(s);
-    expect(popover.parentElement?.className).toContain(shellStyles.topEnd);
-    expect(() => s.button('Close', popover)).toThrow();
+    const side = await shown(s);
+    // Four accounts and two actions: six lines, a popover.
+    expect(side.querySelector(`.${sideStyles.popover ?? 'none'}`)).not.toBeNull();
+    expect(() => s.button('Close', side)).toThrow();
+    s.press('back');
+    sync(() => s.accounts.list.set([...s.accounts.list.get(), account(5)]));
+    sync(() => s.chip().click());
+    const longer = await shown(s);
+    expect(longer.querySelector(`.${sideStyles.side ?? 'none'}`)).not.toBeNull();
+    expect(s.button('Close', longer)).toBeDefined();
     sync(() => s.rows()[0]?.click());
     await settle();
     expect(s.accounts.activate).toHaveBeenCalledWith(idOf(1));
@@ -323,7 +332,7 @@ describe('the desktop, the phone, a screen and French (05 §3.1, §5.8, §8.2)',
     expect(s.path()).toBe('/settings');
   });
 
-  it('a screen’s Switch account: centred, on the likely target; there, the one in use opens its Home', async () => {
+  it('a screen’s Switch account: on the likely target; there, the one in use opens its Home', async () => {
     const s = await startSwitcher(
       fakeAccounts([account(1, { nickname: 'Main', isActive: true })]),
       {
@@ -334,8 +343,7 @@ describe('the desktop, the phone, a screen and French (05 §3.1, §5.8, §8.2)',
     await settle();
     const { switcher } = s.shell.context;
     sync(() => switcher?.open(s.shell.context, { from: 'screen' }));
-    const panel = await shown(s);
-    expect(panel.parentElement?.className).not.toContain(shellStyles.topEnd);
+    await shown(s);
     expect(said(document.activeElement)).toMatch(/^Main /);
     s.press('ok');
     await settle();

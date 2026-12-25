@@ -10,7 +10,8 @@ import type { HeaderModel } from '../header/header-model.ts';
 import { screenScope, type NavigationController } from '../navigation.ts';
 import { ArchWindow } from '../stage/arch-window.tsx';
 import { TopLine, type LineLook } from '../stage/top-line.tsx';
-import type { StageControl } from '../stage/types.ts';
+import { WallNotice } from '../stage/notice.tsx';
+import type { NoticeLine, StageControl } from '../stage/types.ts';
 import { useLight } from '../stage/use-light.ts';
 import { Wall } from '../stage/wall.tsx';
 import { useStore } from '../use-store.ts';
@@ -37,9 +38,11 @@ export interface TvFrameProps {
   readonly model: HeaderModel;
   readonly stage: StageControl;
   readonly navigation: NavigationController;
+  /** An account that ends, or an update (05 §4.5). */
+  readonly notice: NoticeLine | null;
 }
 
-export function TvFrame({ model, stage, navigation }: TvFrameProps) {
+export function TvFrame({ model, stage, navigation, notice }: TvFrameProps) {
   const now = useStore(stage.now);
   const says = useStore(stage.parts.wall);
   const { key } = useStore(navigation.screen);
@@ -52,6 +55,7 @@ export function TvFrame({ model, stage, navigation }: TvFrameProps) {
     <div
       class={cx(styles.tvFrame, deep && styles.deep)}
       data-top={now.tableTop}
+      data-notice={notice === null ? undefined : ''}
       data-window={says === null ? undefined : (says.window?.kind ?? 'none')}
     >
       <div class={styles.stage} aria-hidden="true" data-stage="behind">
@@ -66,6 +70,7 @@ export function TvFrame({ model, stage, navigation }: TvFrameProps) {
         </div>
       )}
       <TopLine model={model} look={LINE} />
+      {notice !== null && <WallNotice line={notice} />}
     </div>
   );
 }

@@ -261,6 +261,10 @@
   color: var(--color-danger);
 }
 
+.noticeMark.info {
+  color: var(--color-info);
+}
+
 .noticeText {
   flex: 1 1 auto;
   min-inline-size: 0;

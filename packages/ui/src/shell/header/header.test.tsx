@@ -10,6 +10,7 @@ import { createFocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Button } from '../../components/button.tsx';
+import { SideSheet } from '../../components/side-sheet.tsx';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from '../create-shell.ts';
@@ -150,7 +151,7 @@ const ACCOUNT: HeaderAccountView = {
 };
 
 /**
- * A stand-in account switcher (US-07's is the accounts feature's): a popover under the chip, one row
+ * A stand-in account switcher (US-07's is the accounts feature's): one row
  * that closes it. It keeps how it was opened.
  */
 function standInSwitcher(): AccountSwitcher & { readonly openings: SwitcherOpening[] } {
@@ -163,12 +164,16 @@ function standInSwitcher(): AccountSwitcher & { readonly openings: SwitcherOpeni
       ctx.overlays.openDialog({
         labelledBy: 'switcher-title',
         ...(opening.onClose === undefined ? {} : { onClose: opening.onClose }),
-        placement: 'top-end',
         render: (close) => (
-          <FocusZone id="switcher" type="trap" layout="column" defaultChild="switcher.other">
-            <h2 id="switcher-title">Accounts</h2>
-            <Button id="switcher.other" label="Other account" onPress={close} />
-          </FocusZone>
+          <SideSheet
+            id="switcher"
+            titleId="switcher-title"
+            title="Accounts"
+            groups={[
+              { id: 'rows', rows: [{ id: 'other', label: 'Other account', onPress: close }] },
+            ]}
+            onClose={close}
+          />
         ),
       });
     },

@@ -12,19 +12,18 @@ import { ErrorPanel } from '../components/feedback.tsx';
 import { holdsSheet } from '../components/overlays.tsx';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { loadAround } from './around.ts';
-import { AppContextProvider, useUiMode } from './context.ts';
+import { AppContextProvider, useApp, useUiMode } from './context.ts';
 import { desktopStage } from './desktop/entry.ts';
 import { FocusProvider, FocusScope } from './focus/index.ts';
 import { SCOPE_ATTRIBUTE } from './focus-keeper.ts';
-import type { HeaderModel } from './header/header-model.ts';
+import { BANNER_ORDER, BANNER_SCOPE, type HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
-import type { StageControl } from './stage/types.ts';
+import type { NoticeLine, StageControl } from './stage/types.ts';
 import { touchStage, useHasTitleLine } from './touch/entry.ts';
 import { tvFrame } from './tv/entry.ts';
-import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
-import { BannerHost, UpdateBanner } from './update-banner.tsx';
+import type { AppContext, ShellUpdates } from './types.ts';
 import { useStore } from './use-store.ts';
 
 export interface ShellViewProps {
@@ -35,14 +34,12 @@ export interface ShellViewProps {
   readonly stage: StageControl;
   /** The header (UI-07), when the root gave one. */
   readonly header?: HeaderModel;
-  /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
+  /** The UpdateService (CORE-13): the line at the top of Home, Reload now on a failed screen. */
   readonly updates?: ShellUpdates;
-  /** The accounts' banners at the top of Home (US-09, US-69), above "Update available". */
-  readonly banner?: ReadableStore<HomeBanner | null>;
 }
 
 export function ShellView(props: ShellViewProps) {
-  const { context, engine, navigation, overlays, stage, header, updates, banner } = props;
+  const { context, engine, navigation, overlays, stage, header, updates } = props;
   const screen = <ScreenHost navigation={navigation} overlays={overlays} updates={updates} />;
   return (
     <AppContextProvider value={context}>
@@ -60,7 +57,6 @@ export function ShellView(props: ShellViewProps) {
             navigation={navigation}
             staging={context.env.staging}
             updates={updates}
-            banner={banner}
             covered={overlays.dialogOpen}
           >
             {screen}
@@ -75,9 +71,15 @@ export function ShellView(props: ShellViewProps) {
 /** No UpdateService (a test's shell): never an offer. */
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
-/** No account banner (Home hasn't opened yet, or a test's shell): nothing to say. */
-const NO_BANNER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
-const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
+async function openUpdate(context: AppContext, updates: ShellUpdates): Promise<void> {
+  try {
+    const { openUpdateSheet } = await import('./update-sheet.tsx');
+    openUpdateSheet(context, updates);
+  } catch {
+    // The chunk is the old build's: what the sheet offers first.
+    updates.reload();
+  }
+}
 
 /** Nothing of another mode's. */
 const NOWHERE: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
@@ -90,10 +92,9 @@ const NOWHERE: ReadableStore<null> = { get: () => null, subscribe: () => () => u
  * (`--nav-inline-start-size`), the lamp's light behind the page. One element for every mode, its
  * children at fixed places, so a change of mode or of size keeps the screen (US-15 AC4).
  * The Staging badge hangs from the top edge, above every screen's first control, on touch down the side.
- * The banners at the top of Home sit between the top line and the screen: the accounts' (US-09;
- * US-69: up to two under All accounts) while they have something to say and Home is the top screen,
- * then "Update available" (CORE-13) when the UpdateService offers it (on Home only); most urgent
- * first, two at most (05 §4.5).
+ * One line at the top of Home (05 §4.5 items 4 and 5): an account that ends, which the accounts feature
+ * says with `useNoticeLine`, else "Update available" (CORE-13) when the UpdateService offers it (on Home
+ * only). Its place is each frame's; on touch it is in the page's flow, under the title.
  */
 function Frame(props: {
   readonly header: HeaderModel;
@@ -101,7 +102,6 @@ function Frame(props: {
   readonly navigation: NavigationController;
   readonly staging: boolean;
   readonly updates: ShellUpdates | undefined;
-  readonly banner: ReadableStore<HomeBanner | null> | undefined;
   readonly covered: ReadableStore<boolean>;
   readonly children: ComponentChildren;
 }) {
@@ -109,8 +109,6 @@ function Frame(props: {
   const word = navigation.touchLight;
   const section = useStore(header.section);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
-  const own = useStore(props.banner ?? NO_BANNER);
-  const said = useStore(own?.count ?? NOTHING);
   const covered = useStore(props.covered);
   const mode = useUiMode();
   const touch = mode === 'touch';
@@ -122,37 +120,44 @@ function Frame(props: {
   const around = useStore(touch ? touchStage : NOWHERE);
   const laptop = useStore(mode === 'desktop' ? desktopStage : NOWHERE);
   const television = useStore(tv ? tvFrame : NOWHERE);
-  const notice = useStore(touch ? stage.parts.notice : NOWHERE);
+  const { t } = useTranslator();
+  const app = useApp();
+  const said = useStore(stage.parts.notice);
   const hasLine = useHasTitleLine(header, stage);
   const shown = touch ? hasLine : section !== null;
-  const accounts = shown && section === 'home' ? said : 0;
-  const account = accounts > 0 ? own : null;
-  // At most two in all (05 §4.5): with two accounts' under All accounts, the update waits.
-  const update = shown && offer !== null && accounts < 2 ? props.updates : undefined;
-  const banners = accounts + (update === undefined ? 0 : 1) + (notice === null ? 0 : 1);
+  const { updates } = props;
+  const update: NoticeLine | null =
+    shown && offer !== null && updates !== undefined
+      ? {
+          icon: 'refresh',
+          text: t('shell.update.line'),
+          onOpen: () => void openUpdate(app, updates),
+        }
+      : null;
+  const notice = said ?? update;
   return (
     <div
       class={cx(
         styles.shell,
         shown && touch && styles.withHeader,
-        banners > 0 && styles.withBanner,
-        banners > 1 && styles.twoBanners,
+        touch && notice !== null && styles.withNotice,
       )}
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
       {television !== null && (
-        <television.TvFrame model={header} stage={stage} navigation={navigation} />
+        <television.TvFrame model={header} stage={stage} navigation={navigation} notice={notice} />
       )}
       {laptop !== null && (
-        <laptop.DesktopStage model={header} stage={stage} navigation={navigation} />
+        <laptop.DesktopStage model={header} stage={stage} navigation={navigation} notice={notice} />
       )}
       {shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />}
-      {banners > 0 && (
-        <BannerHost hidden={covered}>
-          {notice !== null && around !== null && <around.TouchNotice line={notice} />}
-          {account !== null && <account.View />}
-          {update !== undefined && <UpdateBanner updates={update} />}
-        </BannerHost>
+      {notice !== null && around !== null && (
+        <FocusScope scope={BANNER_SCOPE} order={BANNER_ORDER}>
+          {/* Hidden from screen readers while a dialog covers it, as the screen is. */}
+          <div class={styles.noticeHost} aria-hidden={covered ? true : undefined}>
+            <around.TouchNotice line={notice} />
+          </div>
+        </FocusScope>
       )}
       {props.children}
       {around !== null && <around.TouchTable model={header} stage={stage} />}
@@ -261,9 +266,9 @@ function OverlayHost({ overlays }: { readonly overlays: OverlayController }) {
 
 /**
  * A dialog on its scrim. A press on the scrim itself never takes the DOM focus out of the trap
- * (05 §5.3 rule 1: one focus, always). A popover (`top-end`) and a phone's Sheet (UI-06a) are
- * light layers: a click or tap on the scrim outside them closes them as Back does (05 §5.2 row 2),
- * the focus back on the opener. A centred dialog asks for an answer and stays (05 §4.16).
+ * (05 §5.3 rule 1: one focus, always). A sheet, from the side, at the foot or beside its key, is a light
+ * layer: a click or tap on the scrim outside it closes it as Back does (05 §5.2 row 2), the focus back on
+ * the opener. A centred dialog asks for an answer and stays (05 §4.16).
  */
 function DialogFrame({
   dialog,
@@ -280,7 +285,6 @@ function DialogFrame({
   useLayoutEffect(() => {
     if (frame.current !== null) overlays.dialogShown(dialog.key, frame.current);
   }, [overlays, dialog.key]);
-  const popover = dialog.spec.placement === 'top-end';
   const onMouseDown = (event: MouseEvent): void => {
     pressedScrim.current = event.target === event.currentTarget;
     if (pressedScrim.current) event.preventDefault();
@@ -288,13 +292,13 @@ function DialogFrame({
   const onClick = (event: MouseEvent): void => {
     const onScrim = pressedScrim.current && event.target === event.currentTarget;
     pressedScrim.current = false;
-    const light = popover || (frame.current !== null && holdsSheet(frame.current));
+    const light = frame.current !== null && holdsSheet(frame.current);
     if (onScrim && light && top) overlays.closeTopDialog();
   };
   return (
     // The scrim isn't a control: keys reach the dialog through the focus engine, and Back closes it.
     <div
-      class={cx(styles.scrim, popover && styles.topEnd)}
+      class={styles.scrim}
       aria-hidden={top ? undefined : true}
       onMouseDown={onMouseDown}
       onClick={onClick}
