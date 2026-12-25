@@ -146,6 +146,8 @@ class Finder {
   readonly answers = new Map<AccountId, AccountSearch>();
   readonly signals: AbortSignal[] = [];
   holding = false;
+  /** One more account is looked in, and never answers. */
+  isOpen = false;
   private held: (() => void)[] = [];
   private results: WritableStore<readonly AccountSearch[]> | null = null;
   private readonly order: () => readonly AccountId[];
@@ -187,7 +189,10 @@ class Finder {
       (id): AccountSearch => this.answers.get(id) ?? { state: 'not-found', accountId: id },
     );
     const results = writable<readonly AccountSearch[]>(
-      ids.map((id) => ({ state: 'looking', accountId: id })),
+      [...ids, ...(this.isOpen ? [idOf(99)] : [])].map((id) => ({
+        state: 'looking',
+        accountId: id,
+      })),
     );
     this.results = results;
     const answer = (): readonly AccountSearch[] => {
@@ -386,6 +391,8 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     const { p, finder } = s;
     finder.give(copyOf(yearless(FILM), B, 'likely'), copyOf({ ...FILM, year: 2019 }, C));
     finder.holding = true;
+    // Until it ends: another account never answers.
+    finder.isOpen = true;
     await fail(p, await film(s));
     const offers = (): string[] => plainButtons(p).filter((words) => words.startsWith('Play from'));
     const unsure = `${plain(offer('Backup'))} · ${playerEn['player.sources.label.year']}`;

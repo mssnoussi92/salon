@@ -921,9 +921,9 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     await settle();
     await copyFails(ask);
     expect(stateOf(ask)).toMatchObject({ s: 'offers', offers: [fromC] });
-    // looking, offers while it still looks, offers, trying B, offers.
-    expect(ask.seen).toEqual(['idle', 'looking', 'offers', 'offers', 'trying', 'offers']);
-    expect(asked).toHaveLength(5);
+    // looking, offers, trying B, offers.
+    expect(ask.seen).toEqual(['idle', 'looking', 'offers', 'trying', 'offers']);
+    expect(asked).toHaveLength(4);
     expect(new Set(asked).size).toBe(1);
   });
 
@@ -1302,8 +1302,7 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
     const last = copyOf(channel(1), E, { level: 'differs' });
     t.finder.give(channel(1), likely, exact, second, differs, last);
     await failsToStart(t, ch(0));
-    // As soon as they are found, then once every account has answered (CORE-21b).
-    expect(t.seen).toEqual(['idle', 'looking', 'offers', 'offers']);
+    expect(t.seen).toEqual(['idle', 'looking', 'offers']);
     expect(t.finder.calls[0]?.opts.mode).toBe('all');
     // One "Play from" per account, its best copy.
     expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [exact, likely, differs] });
@@ -1781,16 +1780,24 @@ describe('another server first (CORE-21)', () => {
   });
 
   describe('offers, as they are found (CORE-21b)', () => {
-    /** The finder's rows, told by the test. */
+    /** The finder's rows, told by the test; one account is looked in until `end`. */
     async function telling() {
-      const results = writable<readonly AccountSearch[]>([]);
+      const last: AccountSearch = { state: 'looking', accountId: idOf(7) };
+      const results = writable<readonly AccountSearch[]>([last]);
       let end = (): void => undefined;
-      const find = (): FindRun => ({
-        results,
-        done: new Promise((resolve) => {
-          end = () => resolve(results.get());
-        }),
-      });
+      const signals: (AbortSignal | undefined)[] = [];
+      const find = (_: FindOrigin, { signal }: FindOpts): FindRun => {
+        signals.push(signal);
+        return {
+          results,
+          done: new Promise((resolve) => {
+            end = () => {
+              results.set(results.get().filter((row) => row !== last));
+              resolve(results.get());
+            };
+          }),
+        };
+      };
       const t = await setup({
         accounts: [...ABCD(), view(E, 5), view(idOf(6), 6)],
         deps: { finder: { find } },
@@ -1800,14 +1807,14 @@ describe('another server first (CORE-21)', () => {
         const rows = copies.map((copy): AccountSearch => {
           return { state: 'found', accountId: copy.accountId, candidates: [copy] };
         });
-        results.set([...results.get(), ...rows]);
+        results.set([...rows, ...results.get()]);
         await settle();
       };
       const shown = () => {
         const st = stateOf(t);
         return st.s === 'offers' ? [st.offers, st.looking === true] : st.s;
       };
-      return { t, tell, shown, end: () => (end(), settle()) };
+      return { t, tell, shown, signals, end: () => (end(), settle()) };
     }
     const at = (id: AccountId, level: MatchLevel = 'exact') => copyOf(item, id, { level });
 
@@ -1831,18 +1838,17 @@ describe('another server first (CORE-21)', () => {
     });
 
     it('three sure ones: the look ends; it goes on when the one chosen doesn’t play', async () => {
-      const t = await setup({ accounts: [...ABCD(), view(E, 5)] });
-      t.finder.give(item, ...[B, C, D, E].map((id) => at(id)));
-      await failsToStart(t, mine);
-      const offers = [at(B), at(C), at(D)];
-      expect(stateOf(t)).toMatchObject({ s: 'offers', offers });
-      expect(stateOf(t)).not.toHaveProperty('looking');
-      expect(t.finder.calls.map(({ opts }) => opts.signal?.aborted)).toEqual([true]);
+      const { t, tell, shown, signals } = await telling();
+      await tell(at(B), at(C), at(D));
+      expect(shown()).toEqual([[at(B), at(C), at(D)], false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
       void t.policy.choose(at(C));
       await settle();
       await copyFails(t, t.vod);
-      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [at(B), at(D), at(E)] });
-      expect(t.finder.calls).toHaveLength(2);
+      expect(shown()).toEqual([[at(B), at(D)], true]);
+      await tell(at(E));
+      expect(shown()).toEqual([[at(B), at(D), at(E)], false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
     });
 
     it('once every account has answered, the places left go to the best', async () => {
@@ -1851,6 +1857,7 @@ describe('another server first (CORE-21)', () => {
       await tell(at(C, 'differs'));
       await tell(at(D, 'differs'));
       await tell(at(E, 'likely'));
+      expect(shown()).toEqual([[at(B, 'differs'), at(C, 'differs')], true]);
       await end();
       const offers = [at(B, 'differs'), at(C, 'differs'), at(E, 'likely')];
       expect(shown()).toEqual([offers, false]);

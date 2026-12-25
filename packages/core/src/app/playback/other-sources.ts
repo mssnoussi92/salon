@@ -1064,14 +1064,14 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   /** `ask`: what every other account has, told to `found` account by account. */
   async function lookEverywhere(
     r: Run,
-    found: (copies: readonly SourceCandidate[]) => void,
+    found: (copies: readonly SourceCandidate[], isLast: boolean) => void,
   ): Promise<void> {
     const sources = rowSources(r.failure.ctx, r.origin);
     if (sources !== null) {
       leftOut(r, (view) => !takesPart(view));
       // After the controller's own turn: the failure is told first.
       await Promise.resolve();
-      found(sources);
+      found(sources, true);
       return;
     }
     const { signal } = r.ac;
@@ -1083,18 +1083,24 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       skipSilent: true,
     });
     const seen = new Set<AccountId>();
-    const take = (rows: readonly AccountSearch[]): void => {
+    const take = (rows: readonly AccountSearch[], isLast: boolean): void => {
       if (signal.aborted) return;
       const answers = rows.filter((row) => row.state === 'found' && !seen.has(row.accountId));
       for (const { accountId } of answers) seen.add(accountId);
       found(
         answers.flatMap((row) => (row.state === 'found' ? inCardOrder(r, row.candidates) : [])),
+        isLast,
       );
     };
-    const stop = find.results.subscribe(take);
+    const isOpen = ({ state: answer }: AccountSearch): boolean =>
+      answer === 'waiting' || answer === 'looking';
+    const stop = find.results.subscribe((rows) => {
+      // The last answer comes with the end: one change on the screen, not two.
+      if (rows.some(isOpen)) take(rows, false);
+    });
     const rows = await find.done;
     stop();
-    take(rows);
+    take(rows, true);
     if (!signal.aborted) noteDoubt(r, rows);
   }
 
@@ -1105,12 +1111,13 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    */
   async function offer(r: Run): Promise<void> {
     const { signal } = r.ac;
-    const add = (copies: readonly SourceCandidate[]): void => {
+    const add = (copies: readonly SourceCandidate[], isLast = false): void => {
       const isNew = (copy: SourceCandidate): boolean =>
         ![...r.candidates, ...r.dropped].some((one) => sameCopy(one, copy));
       const more = copies.filter(isNew);
       if (more.length === 0) return;
       r.candidates = [...r.candidates, ...more];
+      if (isLast) return;
       showOffers(r);
       if (r.offers.length < limits.maxOffers || !r.offers.every((c) => c.level === 'exact')) return;
       // Nothing that comes now would be shown.
@@ -1121,9 +1128,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const next = nextIn(r, true);
     if (!isEpisode(r)) add(next);
     // Those known at one moment, the best first.
-    const looking = lookEverywhere(r, (copies) => {
+    const looking = lookEverywhere(r, (copies, isLast) => {
       const mayPlay = copies.filter((c) => takingPart(c.accountId));
-      add(byLevel(otherServersFirst(r, mayPlay)));
+      add(byLevel(otherServersFirst(r, mayPlay)), isLast);
     });
     if (isEpisode(r) && next.length > 0) {
       const own = await inSeries(r, next, true);
