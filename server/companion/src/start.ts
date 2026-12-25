@@ -6,7 +6,7 @@ import { createApp } from './app.ts';
 import { DEV_BUILD, readBuildInfo } from './build-info.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import type { LogSink } from './log.ts';
-import { tmdbKeyState } from './tmdb-key.ts';
+import { createTmdbKey } from './tmdb-key.ts';
 
 export interface StartOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -33,7 +33,7 @@ export async function start({ env, log, versionFile }: StartOptions): Promise<Ru
   const app = await createApp({ config, build, log });
   await app.listen({ host: config.listenHost, port: config.listenPort });
   app.log.info({ buildId: build.buildId }, 'companion started');
-  if (config.tmdb !== undefined && tmdbKeyState(config.tmdb.tokenFile) === 'missing') {
+  if (config.tmdb !== undefined && createTmdbKey(config.tmdb.tokenFile).state() === 'missing') {
     app.log.warn({ module: 'tmdb' }, 'the key of the film database is missing: runbook step E3');
   }
   return {

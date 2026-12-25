@@ -2,8 +2,6 @@
 // the memory, its time, and its end. To stop one it ends the worker (worker-end.ts), which closes the
 // connection and frees the login at once: a message would wait until the list in hand is parsed.
 import { rm } from 'node:fs/promises';
-import { setFlagsFromString } from 'node:v8';
-import { Worker } from 'node:worker_threads';
 import { appError } from '@salon/core/domain';
 import type { Clock, Logger } from '@salon/core/ports';
 import {
@@ -14,6 +12,7 @@ import {
   type WorkerInput,
   type WorkerMessage,
 } from './types.ts';
+import { startBounded } from './bounded-worker.ts';
 import { createEndSwitch, endWorker } from './worker-end.ts';
 
 /** 03 §7.2: the whole build, whatever the provider does. */
@@ -36,23 +35,8 @@ const nothing = (): void => undefined;
 export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
   return (input, onStep) => {
     const { partFile } = input;
-    // The unit's flag is for the main thread, whose heap has had its limit since the start. Left on,
-    // it would replace the worker's own (docs/briefs/QA-15.md §8).
-    setFlagsFromString('--max-old-space-size=0');
     const endSwitch = createEndSwitch();
-    const worker = new Worker(WORKER, {
-      workerData: { ...input, endSwitch } satisfies WorkerInput,
-      resourceLimits: {
-        maxOldGenerationSizeMb: HEAP_MB.old,
-        maxYoungGenerationSizeMb: HEAP_MB.young,
-      },
-      env: {},
-      execArgv: [],
-      stdout: true,
-      stderr: true,
-    });
-    worker.stdout.resume();
-    worker.stderr.resume();
+    const worker = startBounded(WORKER, { ...input, endSwitch } satisfies WorkerInput, HEAP_MB);
 
     let isStopped = false;
     /** The last one heard: a worker that ends without a word was still in it. */

@@ -1,6 +1,6 @@
 // What TMDB answered, kept on the disk (CMP-06; US-73 AC3, AC4; docs/briefs/CMP-06.md §3): one file
-// an instance, numbers only, 16 bytes a title. Read once a night and let go; nothing is resident by
-// day. The file:
+// an instance, numbers only, 16 bytes a title. A stretch of a pass reads it, writes it and lets it go
+// (stretch.ts); nothing of it is resident between two. The file:
 //
 //   8 bytes   `SALTMDB1`: the last one is the format
 //   4         how many records
@@ -10,7 +10,7 @@
 //
 // Numbers of more than a byte have the smallest first. A record of 180 days is gone, when the file is
 // read, when it is asked for and when it is written. A file that is cut, damaged or of another format
-// is deleted and says nothing: a night or two make it again.
+// is deleted and says nothing: a pass makes it again.
 //
 // The hash is of all that the answer depends on: a wrong number of the provider's must not give its
 // "nothing", or its film, to another title. No title, account or provider is in the file.
@@ -53,11 +53,14 @@ export interface TmdbCache {
   save(): Promise<void>;
 }
 
-function hashOf({ kind, words, year, by }: TmdbQuestion): Buffer {
+function hashOf({ kind, words, alsoWords, year, by }: TmdbQuestion): Buffer {
   const asked = 'number' in by ? by.number : by.languages;
-  const whole = JSON.stringify([kind, words, year ?? null, asked]);
+  const also = alsoWords === undefined ? [] : [alsoWords];
+  const whole = JSON.stringify([kind, words, year ?? null, asked, ...also]);
   return createHash('sha256').update(whole).digest().subarray(0, HASH_BYTES);
 }
+/** The same for two questions that have one answer. No title can be read in it. */
+export const keyOf = (question: TmdbQuestion): string => hashOf(question).toString('base64url');
 
 /** The records of a file; undefined for one that isn't whole or isn't ours. */
 async function recordsIn(path: string): Promise<Buffer | undefined> {

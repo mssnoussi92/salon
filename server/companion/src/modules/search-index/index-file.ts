@@ -4,7 +4,8 @@
 //   matcher  the matcher's words, places and ranges, as JSON; then its lists of numbers, in the order
 //            of `membersOf`: `bareAt` a byte each, the others four, the smallest first;
 //   facts    a list of numbers for each name, in the order of the matcher's rows: a byte a title, the
-//            genres two (facts.ts). A file of format 1 has none, and is read all the same;
+//            genres two (facts.ts). A file of format 1 has none, and is read all the same. Two more
+//            are for the film database alone, and no open index has them (fill-file.ts);
 //   items    the titles in the order they were added, ITEMS_PER_BLOCK to a member, a line of JSON each.
 //
 // The file on the disk may be cut, damaged or another version's. Opening one never throws: it gives
@@ -39,6 +40,7 @@ import {
   FORMAT_WITHOUT_FACTS,
   itemOf,
   ITEMS_PER_BLOCK,
+  NUMBERS,
   rowOf,
   RULES,
   type FileHeader,
@@ -66,6 +68,10 @@ const NEWLINE = 0x0a;
 /** The finished file of an index, in the folder of them all. */
 export const indexFileOf = (folder: string, indexId: IndexId): string =>
   join(folder, `${indexId}.rows`);
+
+/** Where fill-file.ts writes it again, with the film database's facts. Never a build's own part. */
+export const fillFileOf = (folder: string, indexId: IndexId): string =>
+  join(folder, `${indexId}.fill`);
 
 /** Where a build writes it first. */
 export const partFileOf = (folder: string, indexId: IndexId): string =>
@@ -97,11 +103,11 @@ export function numbersOf(bytes: Uint8Array): Uint32Array {
   return numbers;
 }
 
-function check(isTrue: boolean, what: string): asserts isTrue {
+export function check(isTrue: boolean, what: string): asserts isTrue {
   if (!isTrue) throw new RangeError(`index file: ${what}`);
 }
 
-function zipped(bytes: Uint8Array): Buffer {
+export function zipped(bytes: Uint8Array): Buffer {
   check(bytes.byteLength <= MAX_BYTES.member, 'a part is too large');
   return gzipSync(bytes);
 }
@@ -117,8 +123,10 @@ function membersOf(packed: PackedRows, zip: typeof zipped): Buffer[] {
   ];
 }
 const MATCHER_MEMBERS = 7;
+/** Which of them is `positions`: each row's title, by its place in the file. */
+export const POSITIONS_AT = 5;
 
-const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
+export const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
 const lengthOf = ({ byteLength }: ArrayBufferView): number => byteLength;
 
 /**
@@ -168,6 +176,8 @@ export function createIndexFileMaker(
   const listFactsOf = listFactsAmong(categories);
   const rows: SearchRow[] = [];
   const facts: TitleFact[] = [];
+  /** Theirs in TMDB, as the provider gives them; 0: none. */
+  const numbers: number[] = [];
   const blocks: Buffer[] = [];
   let lines: string[] = [];
   let letters = 0;
@@ -188,6 +198,7 @@ export function createIndexFileMaker(
       const own = factOf(item, langTagsOf(kind, item));
       const kept = filledFrom(own, listFactsOf(kind, item));
       facts.push(kept);
+      numbers.push(item.tmdbId ?? 0);
       const line = `${JSON.stringify(rowOf(kind, item))}\n`;
       lines.push(line);
       letters += line.length;
@@ -205,7 +216,11 @@ export function createIndexFileMaker(
       const packed = packRows(rows);
       const matcher = membersOf(packed, zip);
       const lists = packFacts(facts, packed.positions);
-      const factMembers = FACT_LISTS.map((list) => [list, zip(bytesOf(lists[list]))] as const);
+      const inRows = packed.positions.map((at) => numbers[at] as number);
+      const factMembers = [
+        ...FACT_LISTS.map((list) => [list, zip(bytesOf(lists[list]))] as const),
+        [NUMBERS, zip(bytesOf(inRows))] as const,
+      ];
       const header: FileHeader = {
         format: FILE_FORMAT,
         builtAt,
@@ -246,7 +261,7 @@ async function tried<T>(read: () => Promise<T>): Promise<Result<T, FileProblem>>
   }
 }
 
-function fromFile<T>(
+export function fromFile<T>(
   path: string,
   read: (file: FileHandle) => Promise<T>,
 ): Promise<Result<T, FileProblem>> {
@@ -261,7 +276,7 @@ function fromFile<T>(
 }
 
 /** Exactly these bytes of the file. */
-async function bytesAt(file: FileHandle, from: number, length: number): Promise<Buffer> {
+export async function bytesAt(file: FileHandle, from: number, length: number): Promise<Buffer> {
   const bytes = Buffer.allocUnsafeSlow(length);
   let read = 0;
   while (read < length) {
@@ -287,17 +302,19 @@ async function firstLineOf(file: FileHandle, size: number): Promise<Buffer> {
 const isSize = (value: unknown): boolean => Number.isSafeInteger(value) && (value as number) >= 0;
 
 /** Of the lists of facts, the ones we don't know included, in the file's order; none in format 1. */
-const factSizesOf = ({ facts = {} }: Pick<FileHeader, 'facts'>): number[] => Object.values(facts);
+export const factSizesOf = ({ facts = {} }: Pick<FileHeader, 'facts'>): number[] =>
+  Object.values(facts);
 
 function parseHeader(line: Buffer): FileHeader {
   // Its fields are checked below: nothing else about a line of the disk is sure.
   const header = JSON.parse(line.toString('utf8')) as FileHeader;
-  const { format, builtAt, counts, categories, matcher, facts = {}, items } = header;
+  const { format, builtAt, filledAt = 0, counts, categories, matcher, facts = {}, items } = header;
   const hasFacts = format !== FORMAT_WITHOUT_FACTS;
   if (hasFacts && format !== FILE_FORMAT) throw new OtherFormat();
   const { live, movie, series } = counts;
   check(
-    [builtAt, live, movie, series, ...matcher, ...factSizesOf(header), ...items].every(isSize) &&
+    [builtAt, filledAt, live, movie, series].every(isSize) &&
+      [...matcher, ...factSizesOf(header), ...items].every(isSize) &&
       (!hasFacts || FACT_LISTS.every((list) => Object.hasOwn(facts, list))) &&
       Array.isArray(categories) &&
       matcher.length === MATCHER_MEMBERS &&
@@ -308,7 +325,7 @@ function parseHeader(line: Buffer): FileHeader {
 }
 
 /** The header, and where it ends, of a file that is as long as it says. */
-async function headerIn(file: FileHandle): Promise<{ header: FileHeader; end: number }> {
+export async function headerIn(file: FileHandle): Promise<{ header: FileHeader; end: number }> {
   const { size } = await file.stat();
   const line = await firstLineOf(file, size);
   const header = parseHeader(line);
@@ -325,7 +342,7 @@ async function headerIn(file: FileHandle): Promise<{ header: FileHeader; end: nu
 const PARSED_SIZE = 3;
 
 /** Reads what stands from `from` on: members of these sizes, still compressed. */
-async function membersAt(
+export async function membersAt(
   file: FileHandle,
   from: number,
   sizes: readonly number[],
@@ -401,7 +418,7 @@ async function packedOf(
   const titleEnds = await listIn(2, titles);
   const rowEnds = await listIn(3, titles);
   const placeOf = await listIn(4, titles);
-  const positions = await listIn(5, titles);
+  const positions = await listIn(POSITIONS_AT, titles);
   check(
     positions.every((at) => at < titles),
     'a row has no title',
