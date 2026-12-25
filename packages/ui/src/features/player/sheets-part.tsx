@@ -7,10 +7,11 @@ import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import type { FileRows, TrackKind } from '../tracks/track-menu.tsx';
 import { openTrackMenu } from '../tracks/track-panel.tsx';
 import { openExternal } from './external.ts';
+import { openOptions } from './options-sheet.tsx';
 import type { PlayerModel } from './player-model.ts';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
-export { openExternal, openSourcesSheet };
+export { openExternal, openOptions, openSourcesSheet };
 
 /** The menu of the sound or the subtitles, on the item on screen (05 §4.11.1, §4.11.4). */
 export function openTracks(

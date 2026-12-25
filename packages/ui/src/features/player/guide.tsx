@@ -18,7 +18,8 @@ import type { GroupNote } from '@salon/core/app';
 import type { AccountId, Category } from '@salon/core/domain';
 import { writable, type InputEvent, type UiMode, type ZapEntry } from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
@@ -46,6 +47,7 @@ import type { KeyHint, KeyHintItem } from './key-hint.tsx';
 /** The focus IDs, local to the player's scope. */
 const GUIDE_IDS = {
   trap: 'guide',
+  page: 'guide-page',
   channels: 'guide-channels',
   head: 'guide-head',
   title: 'guide-title',
@@ -169,6 +171,9 @@ function pageKey(
   return true;
 }
 
+/** Docked on the upright Fold (J17): the list is a page of the player, its title a chevron down. */
+const Docked = createContext(false);
+
 /** "‹ Sports · 124 channels": the list's name, a button that shows the categories (US-21 AC3). */
 function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: string }) {
   const { guide, labelId } = props;
@@ -176,6 +181,7 @@ function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: st
   const ref = useControl(GUIDE_IDS.title, undefined);
   const category = useStore(guide.category);
   const channels = useStore(guide.channels);
+  const docked = useContext(Docked);
   const count = channels.s === 'ready' ? t('live.count', channels.list.entries.length) : null;
   return (
     <button
@@ -184,7 +190,7 @@ function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: st
       class={cx(styles.titleButton, ...CONTROL)}
       onClick={() => guide.openCategories()}
     >
-      <Icon name="chevron-start" />
+      {!docked && <Icon name="chevron-start" />}
       <span id={labelId} class={styles.titleText}>
         {category === null || isFavourites(category) ? (
           <span class={styles.titleName}>
@@ -195,6 +201,7 @@ function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: st
         )}
         {count !== null && <span class={styles.titleCount}>{` · ${count}`}</span>}
       </span>
+      {docked && <Icon name="chevron-down" />}
       <span class={UTILITY_CLASSES.visuallyHidden}>{t('player.guide.categories.show')}</span>
     </button>
   );
@@ -340,6 +347,7 @@ function useEntry(guide: ChannelGuide) {
 
 /** The channel panel (05 §4.11.3): its title and ✕, the status line, then the rows. */
 function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
+  const docked = useContext(Docked);
   const { t, format } = useTranslator();
   const { scoped } = useFocusEngine();
   const channels = useStore(guide.channels);
@@ -400,15 +408,17 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
         <h2 class={styles.heading}>
           <TitleButton guide={guide} labelId={labelId} />
         </h2>
-        <Button
-          id={GUIDE_IDS.close}
-          label={t('player.guide.close')}
-          icon="close"
-          iconOnly
-          variant="ghost"
-          onPress={() => guide.close()}
-          class={styles.close}
-        />
+        {!docked && (
+          <Button
+            id={GUIDE_IDS.close}
+            label={t('player.guide.close')}
+            icon="close"
+            iconOnly
+            variant="ghost"
+            onPress={() => guide.close()}
+            class={styles.close}
+          />
+        )}
       </FocusZone>
       <StatusLine guide={guide} />
       {rows ? (
@@ -433,6 +443,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
               entryIndex={entryIndex}
               onAction={onAction}
               onBack={() => {
+                if (docked) return false;
                 guide.back();
                 return true;
               }}
@@ -591,9 +602,16 @@ function GuideKeys({
   return <Hint keys={keys} class={styles.hint} />;
 }
 
+/** The start edge (the laptop), the end (sideways), over the table (upright), or the Fold's page. */
+export type GuidePlace = 'start' | 'end' | 'foot' | 'page';
+
 export interface GuideProps {
   readonly guide: ChannelGuide;
   readonly mode: UiMode;
+  /** On the upright Fold's second page (J17): the list with no panel, the categories in its place. */
+  readonly docked?: boolean;
+  /** The edge its sheet comes from (UI-18); none on TV, where they are panels in the safe area. */
+  readonly place?: GuidePlace;
   /**
    * The line of keys, handed over by the player's screen, whose banner has it too: a chunk for the
    * two of them would cost more than it holds (CHORE-SIZE-18).
@@ -608,7 +626,7 @@ export interface GuideProps {
  * the channel list (on the row it enters on) when it comes back or a new category's channels are
  * there, a panel's first button when it failed.
  */
-export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
+export function Guide({ guide, mode, docked = false, place, KeyHint, leave }: GuideProps) {
   const { dir } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const panel = useStore(guide.panel);
@@ -631,10 +649,23 @@ export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
   // Any focus move inside is input: the 10-s count starts again (US-21 AC4).
   useLayoutEffect(() => engine.focused.subscribe(() => guide.input()), [engine, guide]);
 
+  // Docked, no panel takes the focus: the list only comes to the channel on screen, at each new one.
+  const page = docked && panel === 'closed';
+  const playing = useStore(guide.playing);
+  useLayoutEffect(() => {
+    if (!page) return;
+    const index = entriesOf(guide.channels.get()).findIndex((e) => e.itemKey === playing);
+    const held = engine.focused.get();
+    if (index < 0 || held === null || held.id === scoped(GUIDE_IDS.list)) return;
+    engine.focus(scoped(GUIDE_IDS.list), { index });
+    engine.focus(held.id, held.index === undefined ? {} : { index: held.index });
+  }, [engine, scoped, guide, page, playing, listKey]);
+
   const before = useRef<{ panel: string; list: string; rail: string; slow: boolean } | null>(null);
   useLayoutEffect(() => {
     const was = before.current;
     before.current = { panel, list: listKey, rail: railKey, slow };
+    if (page) return;
     if (categories) {
       if (was?.panel === panel && was.rail === railKey) return;
       if (shownOf(rail).length > 0) engine.focus(scoped(GUIDE_IDS.rail));
@@ -650,13 +681,14 @@ export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
     else if (now.s === 'ready' && (guide.across?.notes.get().length ?? 0) > 0) {
       engine.focus(scoped(GUIDE_IDS.retry));
     } else engine.focus(scoped(GUIDE_IDS.title));
-  }, [engine, scoped, guide, categories, panel, listKey, railKey, rail, slow, compact]);
+  }, [engine, scoped, guide, page, categories, panel, listKey, railKey, rail, slow, compact]);
 
   const props: PanelProps = { guide, mode, compact, dir, focusRow };
   return (
     <div
       class={styles.guide}
       data-compact={compact ? '' : undefined}
+      data-place={place}
       onPointerDown={() => guide.input()}
       onPointerMove={() => guide.input()}
       onWheel={() => guide.input()}
@@ -664,16 +696,20 @@ export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
       onScrollCapture={() => guide.input()}
     >
       <FocusZone
-        id={GUIDE_IDS.trap}
-        type="trap"
+        // A node keeps its type: the page and the categories over it are two.
+        key={page ? 'page' : 'panel'}
+        id={page ? GUIDE_IDS.page : GUIDE_IDS.trap}
+        {...(page ? {} : { type: 'trap' as const })}
         layout="row"
         class={styles.panels}
         defaultChild={categories ? GUIDE_IDS.categories : GUIDE_IDS.channels}
         onBack={() => {
+          if (page) return false;
           guide.back();
           return true;
         }}
         onAction={(event) => {
+          if (page) return undefined;
           guide.input();
           switch (event.action) {
             case 'stop':
@@ -693,8 +729,10 @@ export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
           }
         }}
       >
-        {categories && <CategoriesPanel {...props} />}
-        {showChannels && <ChannelsPanel {...props} />}
+        <Docked.Provider value={docked}>
+          {categories && <CategoriesPanel {...props} />}
+          {showChannels && <ChannelsPanel {...props} />}
+        </Docked.Provider>
       </FocusZone>
       {mode === 'tv' && <GuideKeys categories={categories} dir={dir} KeyHint={KeyHint} />}
     </div>

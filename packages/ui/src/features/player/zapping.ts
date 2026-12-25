@@ -18,7 +18,7 @@
 // changed since). A copy from another account (PLY-28, ADR-0020 §3.9) counts as the channel the
 // person chose, as the controller's history counts it (`sameChosen`): it takes its failed origin's
 // place, and Last channel goes to the channel before.
-import { bannerOf, chosenOf, sameChosen } from '@salon/core/app';
+import { bannerOf, chosenOf, contextAt, sameChosen, zapTarget } from '@salon/core/app';
 import type { ItemKey } from '@salon/core/domain';
 import {
   derived,
@@ -44,6 +44,12 @@ const MINUTE_MS = 60_000;
 /** The view's state, as the banner's timing reads it. */
 type ViewState = 'starting' | 'playing' | 'recovering' | 'failed' | 'stopped';
 
+/** The channels before and after the one on screen, in its list. */
+export interface Beside {
+  readonly up: ChannelBanner | null;
+  readonly down: ChannelBanner | null;
+}
+
 export interface Zapping {
   /** A live channel opened from a list of two or more: the keys and ▲ ▼ step through it. */
   readonly canZap: boolean;
@@ -60,6 +66,11 @@ export interface Zapping {
    * while a press's channel waits, the one playing. Null for a film, and before a second channel.
    */
   readonly last: ReadableStore<ChannelBanner | null>;
+  /**
+   * The channels Up and Down lead to from the one on screen, in the list it plays from (UI-18; 05
+   * §4.11.3): the laptop's table names them. Null without a list.
+   */
+  readonly beside: ReadableStore<Beside>;
   /** The item this screen is on now: the handed-over one, then the last press's target. */
   mine(banner: ChannelBanner | null): ItemKey;
   /** The controller's banner is up: a zap is pending or tuning (stop() clears it, DESIGN.md §8.4). */
@@ -210,6 +221,18 @@ export function createZapping(deps: {
     handoff.channel = chosenChannel(ctx);
   });
 
+  const beside = derived([channel, history], ([on]): Beside => {
+    const ctx = tuned(playback.state.get()) ?? current;
+    const list = ctx.zapList;
+    const index = list?.entries.findIndex((entry) => entry.itemKey === on?.itemKey) ?? -1;
+    const from = index < 0 ? ctx : (contextAt(ctx, index) ?? ctx);
+    const to = (step: 1 | -1): ChannelBanner | null => {
+      const target = canZap ? zapTarget(from, step) : null;
+      return target === null ? null : bannerOf(target);
+    };
+    return { up: to(1), down: to(-1) };
+  });
+
   // The passive banner: on at a press or a start, off 4 s later, never while the channel starts.
   const shown = writable(false);
   let view: ViewState = 'starting';
@@ -267,6 +290,7 @@ export function createZapping(deps: {
     timeOfDay,
     keyHint,
     last,
+    beside,
     mine,
     aiming: (banner) => live && banner !== null,
     current: () => current,
