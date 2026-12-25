@@ -3,7 +3,8 @@
 // exist; the parts are made only when the player opens with two or more saved accounts, once, and
 // a chunk that didn't load leaves the player as with one account (and is tried again). The parts
 // over stand-ins: the account in use resolves without a hold, another account's copy holds its
-// session first, the player reads the policy, and the policy follows Settings' choice (US-66).
+// session first, the player reads the policy, and the policy follows Settings' choice (US-66); the
+// finder asks the home server, once it says that it searches (CORE-21).
 // Placeholders only (AGENTS.md rule 2).
 import {
   LIBRARY_STORES,
@@ -28,9 +29,11 @@ import {
   writable,
   type Clock,
   type Db,
+  type HttpRequest,
   type Logger,
   type PlaybackState,
   type PlayContext,
+  type ServerCapabilities,
   type WritableStore,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
@@ -103,6 +106,7 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
       pool: { hold } as never,
       activeId: writable<AccountId | null>(A),
       account: () => undefined,
+      keepIndexRef: () => Promise.resolve(),
     },
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
     catalogues: { of: vi.fn() as never },
@@ -308,6 +312,78 @@ describe('the parts', () => {
     expect(begun).toHaveBeenCalledWith(card);
     // No card of it: the other account alone, looked in as before.
     expect(rows(() => undefined)).toEqual([[B, []]]);
+  });
+
+  it('a film is looked for in the index the home server has of the other account; one that is gone is forgotten (CORE-21)', async () => {
+    const given = deps(2);
+    const item: ItemSummary = {
+      ...{ kind: 'movie', id: '1', name: 'Larkhollow (2021)', title: 'Larkhollow', year: 2021 },
+      categoryIds: ['7'],
+    };
+    const itemKey = itemKeyOf('01'.repeat(16) as LibraryKey, 'movie', '1');
+    (given.playback.state as WritableStore<PlaybackState>).set({
+      s: 'playing',
+      ctx: { accountId: A, item, itemKey },
+    } as unknown as PlaybackState);
+    const list = { data: [{ kind: 'movie', id: '7', name: 'VOD', order: 0, langTags: [] }] };
+    const catalogue = {
+      categories: () => Promise.resolve({ ...list, fetchedAt: 0 }),
+      items: () => Promise.resolve({ data: [], fetchedAt: 0 }),
+      onRevalidated: () => () => undefined,
+    };
+    const indexId = 'ab'.repeat(16);
+    const sent: HttpRequest[] = [];
+    const answer = { status: 404, body: { scope: 'full', groups: { movie: [] } } };
+    const keepIndexRef = vi.fn(() => Promise.resolve());
+    const state = { selection: null, showAdult: false, overrides: { movie: [] } };
+    const parts = createSourcesParts({
+      ...given,
+      data: { ...given.data, catalogue: () => catalogue as never },
+      services: {
+        ...given.services,
+        account: (id) =>
+          ({
+            ...{
+              id,
+              libraryKey: '02'.repeat(16),
+              sourceKey: 'xtream:http://provider.example:8080',
+            },
+            indexRef: { indexId, builtAt: 0 },
+          }) as never,
+        keepIndexRef,
+      },
+      household: {
+        load: () => Promise.resolve(null),
+        loaded: () =>
+          ({
+            cardMemory: { of: () => undefined },
+            languages: { of: () => ({ ready: () => Promise.resolve(), state: writable(state) }) },
+          }) as never,
+        takingPart: writable([A, B]),
+        languages: () => ['fr'],
+      },
+      companion: {
+        capabilities: writable({ features: { searchIndex: true } } as ServerCapabilities),
+        baseUrl: '/api/v1',
+        http: {
+          send(request) {
+            sent.push(request);
+            const text = (): Promise<string> => Promise.resolve(JSON.stringify(answer.body));
+            return Promise.resolve({ status: answer.status, finalUrl: request.url, text });
+          },
+        },
+      },
+    });
+    const word = async (): Promise<unknown> =>
+      (await parts.player.list(new AbortController().signal)?.done)?.map((row) => row.word);
+    expect(await word()).toEqual(['partly']);
+    expect(keepIndexRef).toHaveBeenCalledWith(B, null, 0);
+    answer.status = 200;
+    expect(await word()).toEqual(['not-found']);
+    const search = `/api/v1/index/${indexId}/search`;
+    expect(sent.map(({ url }) => url)).toEqual([search, search]);
+    expect(JSON.parse(String(sent[0]?.body))).toMatchObject({ q: 'larkhollow', kinds: ['movie'] });
+    parts.dispose();
   });
 
   describe('a hanging film', () => {
