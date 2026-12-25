@@ -272,6 +272,18 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
   });
 
   describe('a key read late, by a page that was busy', () => {
+    it('a stamp of 0 is no time, in the page’s first seconds too: its press isn’t a long one', () => {
+      const { seen, advance } = setUp();
+      advance(4_900);
+      key('ArrowDown', { timeStamp: 0 });
+      advance(200);
+      up('ArrowDown', { timeStamp: 5_050 });
+      expect(seen.map((e) => [e.at, e.heldMs])).toEqual([
+        [4_900, 0],
+        [5_050, 150],
+      ]);
+    });
+
     it('came when the browser says, and was held for as long as the hand held it', () => {
       const { seen, log, advance } = setUp();
       advance(1_000);

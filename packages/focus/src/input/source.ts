@@ -137,7 +137,7 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
    */
   const cameAt = ({ timeStamp }: KeyboardEvent): number => {
     const now = clock.monotonic();
-    return timeStamp < now && now - timeStamp <= LATE_MS ? timeStamp : now;
+    return timeStamp > 0 && timeStamp < now && now - timeStamp <= LATE_MS ? timeStamp : now;
   };
 
   /**
