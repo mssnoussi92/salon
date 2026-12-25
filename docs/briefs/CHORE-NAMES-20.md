@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PO for §11 |
 | Design PR first? | no: pure functions, no contract |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-25 |
-| Status | In review (PR #n) |
+| Status | In review (PR #173) |
 
 ## 1. Goal
 The names on screen are the names a person would say. Providers put marks around them (`🔴 Larkhollow Sport`), the date they added a film (`Larkhollow 12/2025`), and headings among the channels (`##### SPORT #####`). `US-29b` left all three.
@@ -55,7 +55,15 @@ Years from 2015 to 2099 only. I read "a number of days" as day and month: a coun
 - **Device checks:** the owner's own lists, on staging. How often each shape comes is UNVERIFIED.
 
 ## 8. Budgets
-US-38's benchmark (the build container, 85,807 titles): the numbers come with this PR's last push. Budgets of the build: in the PR.
+US-38's benchmark, 85,807 titles, two runs each in turn on the build container, which other checks were using:
+
+| ms | Before | After |
+|---|---|---|
+| Search, P50 / P95, as generated | 2.7 / 12.7, 2.5 / 12.3 | 2.4 / 3.6, 2.4 / 3.3 |
+| Search, P50 / P95, more words and tags | 9.5 / 36.1, 9.8 / 65.7 | 8.2 / 28.8, 8.8 / 22.7 |
+| `itemTitleOf` of 79,807 films and series, least of 11 | 475, 484 | 514, 499 |
+
+**The search is as it was, not faster:** its code isn't touched and its 85,807 rows are the same, byte for byte; the difference is the container's load. Cleaning costs 3 to 8 % more for a name with nothing new to take off. The catalogue has no marks and no added dates: the same names with marks take 1.4 times as long, with a date 1.8 times, with both 2.6 times. 6,000 channels: 1 ms; all with marks, 85 ms on the laptop. Budgets of the build: in the PR.
 
 ## 9. Privacy and safety notes
 Pure functions; no host, log or request. Names in the tests are invented (`Larkhollow`, `Quillsnout`): the owner's lists were not read, asked for or quoted.
@@ -63,7 +71,7 @@ Pure functions; no host, log or request. Names in the tests are invented (`Larkh
 **Stored data:** version 5. A device cleans each cached list once, from the raw names, when it opens it. The companion's index made by version 4 or before keeps answering; it is built again when a device next asks, as `CORE-18c`'s change needs already.
 
 ## 10. Out of scope: what the screens need (`UI-21`, `features/live`; the player's list)
-Core has no place that offers a first channel, nor one that shows a number of channels. With `isHeading(item.name)` (a row of grouped Live TV: its first source's item):
+Core has no place that offers a first channel, nor one that shows a number of channels (the count of an account's channels in the companion's index, `counts.live`, has the headings in it, and no screen shows it). With `isHeading(item.name)` (a row of grouped Live TV: its first source's item):
 1. **A row that is one is drawn as one:** its words, no number, no plate or initials, no "now / next", no star. Until then it looks like a channel called `SPORT`, where it showed `##### SPORT #####` before.
 2. **The first focus of a category, and the first channel a section offers to start, is the first row that isn't one** (`useMainEntry` and the list's `initial`); the remote may still stop on a heading, and OK plays it.
 3. **Counts leave them out:** `live.count` in `live-screen.tsx`, `tv-live.tsx`, `player/guide.tsx`. A category of headings alone counts 0 and still shows them.
