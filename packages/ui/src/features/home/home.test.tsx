@@ -6,7 +6,6 @@
 // UI-04's viewport stubs; placeholders only.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeaderModel } from '../../shell/header/header-model.ts';
 import virtualStyles from '../../virtual/virtual.module.css';
 import { HOME_SLOW_MS } from './home-model.ts';
 import homeCss from './home.module.css?raw';

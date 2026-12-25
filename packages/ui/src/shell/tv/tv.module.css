@@ -131,13 +131,17 @@
   --lamp-at: 79rem 21.25rem;
 }
 
-/* The screen itself is on the table: a box under its edge, whose end is the TV's. On it the wall's soft
-   words and its pieces turn to the table's. */
-.tvFrame ~ main {
+/* On the table the wall's soft words and its pieces turn to the table's. Not in all of a screen with a
+   list (270, 376): it writes the wall's words itself, in the wall's colour (.words). */
+.tvFrame:not([data-top='270']):not([data-top='376']) ~ main,
+.rail {
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
   --color-bg-surface-1: var(--color-key-low);
+}
 
+/* The screen itself is on the table: a box under its edge, whose end is the TV's. */
+.tvFrame ~ main {
   /* From the edge to the screen's first line. The screen still pads its own top by the page's margin, so
      it starts that much higher. */
   --table-lead: 1.375rem;
@@ -444,7 +448,7 @@
 
 .facts {
   overflow: hidden;
-  color: var(--color-text-on-wall);
+  color: var(--color-text-secondary);
   font-size: var(--type-title-2-size);
   line-height: 2.875rem;
   text-overflow: ellipsis;

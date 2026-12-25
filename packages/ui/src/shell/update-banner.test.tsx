@@ -16,7 +16,6 @@ import type { I18n } from '../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from './create-shell.ts';
 import { FocusZone } from './focus/index.ts';
 import { engineFocusKeeper } from './focus-keeper.ts';
-import type { HeaderModel } from './header/header-model.ts';
 import { defineScreen } from './screen.ts';
 import styles from './shell.module.css';
 import { settle } from './test-support.tsx';

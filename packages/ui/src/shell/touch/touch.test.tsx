@@ -545,13 +545,13 @@ describe('the light (05 §2.2, §2.12)', () => {
     return [light, lamp];
   };
 
-  it('none on a route that doesn’t name its place, and none on TV whatever the route says', async () => {
+  it('none on a route that doesn’t name its place; the TV’s is its frame’s', async () => {
     viewport(412, 915);
     await start();
     expect([layer(), root()]).toEqual([null, [undefined, undefined]]);
     s.stop();
     await start({ mode: 'tv', light: 'home' });
-    expect([layer(), root()]).toEqual([null, [undefined, undefined]]);
+    expect([layer(), root()]).toEqual([null, ['home', 'full']]);
   });
 
   it('in the player none while something plays, then low and faint when the screen says so', async () => {
