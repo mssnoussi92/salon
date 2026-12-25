@@ -1,7 +1,8 @@
 // Live TV (S10; US-19) in the real shell, header, focus engine and virtualiser: the rail and the
 // channel rows, the focus map (05 §4.6, §5.4), the TV information column, the loading, empty and
-// error states (05 §4.14, §4.15), the element budget with 2,000 channels, the phone's category
-// sheet, keys, clicks and taps, and French. Placeholders only: made-up IDs and names.
+// error states (05 §4.14, §4.15), the element budget with 2,000 channels, the whole list of
+// categories in a sheet, keys, clicks and taps, and French. What is new on the phone, the Fold and
+// the laptop since UI-17: ./page.test.tsx. Placeholders only: made-up IDs and names.
 import type { Cached } from '@salon/core/app';
 import {
   appError,
@@ -20,8 +21,8 @@ import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { SLOW_MS } from './live-view.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
 import { liveEn } from './messages.en.ts';
-import styles from './live.module.css';
 import { liveFr } from './messages.fr.ts';
+import styles from './page.module.css';
 import {
   ACCOUNT,
   cached,
@@ -65,8 +66,8 @@ const channelRows = (l: Live): HTMLElement[] =>
   );
 const selectedCategory = (l: Live): string | undefined =>
   l.host.querySelector('main nav [aria-current="true"]')?.textContent ?? undefined;
-const categoryButton = (l: Live): HTMLButtonElement | null =>
-  l.host.querySelector<HTMLButtonElement>('main button[aria-haspopup="menu"]');
+/** The key at the chips' end: the whole list of categories. */
+const openAll = (l: Live): void => sync(() => l.button(liveEn['live.category.all']).click());
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
 
 /** Types into the sheet's filter field. */
@@ -530,7 +531,7 @@ describe('mouse and touch', () => {
     expect(l.writes[l.writes.length - 1]).toBe('#/play/live/4');
   });
 
-  it('touch: Category ▾ and the count; the sheet filters, a tap chooses and closes it', async () => {
+  it('touch: the whole list in a sheet; it filters, and a tap chooses and closes it', async () => {
     const list = categories(12).map((category) =>
       category.id === '104' ? { ...category, name: 'Catégorie spéciale' } : category,
     );
@@ -541,16 +542,13 @@ describe('mouse and touch', () => {
         catalogue.items.mockResolvedValue(cached(channels(5)));
       },
     });
-    expect(l.host.querySelector('main nav')).toBeNull();
-    expect(categoryButton(l)?.textContent).toContain('Category 1');
-    expect(main(l)).toContain('5 channels');
     expect(l.heading()).toBe('Category 1 · 5 channels');
+    expect(main(l)).toContain('5 channels');
     expect(channelRows(l)).toHaveLength(5);
 
-    sync(() => categoryButton(l)?.click());
+    openAll(l);
     await settle();
     expect(dialog()).not.toBeNull();
-    expect(categoryButton(l)?.getAttribute('aria-expanded')).toBe('true');
     expect(dialog()?.querySelectorAll('[data-focus-index]')).toHaveLength(12);
     type('1');
     expect(
@@ -565,8 +563,7 @@ describe('mouse and touch', () => {
     sync(() => row?.click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(categoryButton(l)?.textContent).toContain('Category 3');
-    expect(categoryButton(l)?.getAttribute('aria-expanded')).toBe('false');
+    expect(l.heading()).toBe('Category 3 · 5 channels');
     expect(l.catalogue.items).toHaveBeenLastCalledWith('live', '102', expect.anything());
   });
 
@@ -586,7 +583,7 @@ describe('mouse and touch', () => {
         catalogue.items.mockResolvedValue(cached(channels(5)));
       },
     });
-    sync(() => categoryButton(l)?.click());
+    openAll(l);
     await settle();
     const box = (): HTMLElement | null => byClass(dialog() ?? document, styles, 'sheetList');
     // 90% of the window, less the handle, the header and the filter field.
@@ -623,7 +620,7 @@ describe('mouse and touch', () => {
         .map((row) => Number(row.getAttribute('data-focus-index')))
         .sort((a, b) => a - b);
     const open = async (): Promise<void> => {
-      sync(() => categoryButton(l)?.click());
+      openAll(l);
       await settle();
     };
     // The sheet opens on the selected category (Category 1); Category 90 is chosen by keys.
@@ -634,7 +631,7 @@ describe('mouse and touch', () => {
     l.press('ok');
     await settle();
     expect(dialog()).toBeNull();
-    expect(categoryButton(l)?.textContent).toContain('Category 90');
+    expect(l.heading()).toContain('Category 90');
 
     // The sheet opens again on it, below the first screen.
     await open();
@@ -669,7 +666,7 @@ describe('mouse and touch', () => {
     sync(() => match?.click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(categoryButton(l)?.textContent).toContain('Category 145');
+    expect(l.heading()).toContain('Category 145');
     await open();
     expect(l.focused()).toBe('live-categories.list');
     expect(l.index()).toBe(144);
@@ -683,16 +680,19 @@ describe('mouse and touch', () => {
     expect(l.writes[l.writes.length - 1]).toBe('#/play/live/2');
   });
 
-  it('a desktop window too narrow for the rail gets Category ▾', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      media: query,
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const l = await startLive({ setup: standard });
+  it('a desktop window too narrow for the rail gets Category ▾, which opens the same list', async () => {
+    const l = await startLive({ setup: standard, viewport: { width: 700, height: 768 } });
     expect(l.host.querySelector('main nav')).toBeNull();
-    expect(categoryButton(l)?.textContent).toContain('Category 1');
+    const key = l.host.querySelector<HTMLButtonElement>('main button[aria-haspopup="menu"]');
+    expect(key?.textContent).toContain('Category 1');
+    sync(() => key?.click());
+    await settle();
+    expect(key?.getAttribute('aria-expanded')).toBe('true');
+    sync(() => l.row('Category 3').click());
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(key?.textContent).toContain('Category 3');
+    expect(key?.getAttribute('aria-expanded')).toBe('false');
   });
 });
 

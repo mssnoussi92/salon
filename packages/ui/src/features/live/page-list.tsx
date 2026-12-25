@@ -62,15 +62,16 @@ interface RowSays {
   readonly on: Programme | undefined;
   readonly now: number;
   readonly favourite: boolean;
-  /** ", also on Backup", for screen readers. */
-  readonly also: string | undefined;
+  /** The accounts it can play from, when there are several (05 §4.6). */
+  readonly sources: { readonly count: number; readonly spoken: string } | undefined;
 }
 
 function useRow<E extends LiveEntry, R>(model: LiveTv<E, R>, row: R): RowSays {
   const programmes = useStore(model.programmes);
   const now = useStore(model.now);
   const favourite = useStore(model.starred)(row);
-  const also = useRowSources(model.across?.sourcesOf(row) ?? NO_SOURCES)?.also;
+  const from = model.across?.sourcesOf(row) ?? NO_SOURCES;
+  const said = useRowSources(from);
   const { title, image, num } = model.itemOf(row);
   const { now: on } = nowNextAt(programmes.get(model.epgKeyOf(row)), now);
   return {
@@ -80,8 +81,25 @@ function useRow<E extends LiveEntry, R>(model: LiveTv<E, R>, row: R): RowSays {
     on,
     now,
     favourite,
-    also,
+    sources:
+      said === undefined
+        ? undefined
+        : { count: from.length, spoken: said.also === '' ? `, ${said.count}` : said.also },
   };
+}
+
+/** The `sources` icon and how many; screen readers hear which others: ", also on Backup". */
+function Sources({ sources }: Pick<RowSays, 'sources'>): ComponentChildren {
+  if (sources === undefined) return null;
+  return (
+    <>
+      <span class={cx(styles.sources, tabularNums)} aria-hidden="true">
+        <Icon name="sources" />
+        {String(sources.count)}
+      </span>
+      <span class={visuallyHidden}>{sources.spoken}</span>
+    </>
+  );
 }
 
 /** The number and the channel's name: the row's name begins with them, wherever they stand. */
@@ -97,7 +115,7 @@ function Channel({ number, title }: Pick<RowSays, 'number' | 'title'>): Componen
 function touchTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   return function TouchRow({ item: row, control, second }: TileProps<R>) {
     const { t, format } = useTranslator();
-    const { on, now, also, favourite, ...channel } = useRow(model, row);
+    const { on, now, sources, favourite, ...channel } = useRow(model, row);
     return (
       <div class={styles.row}>
         <button
@@ -111,6 +129,7 @@ function touchTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
           <span class={cx(styles.words, on === undefined && styles.alone)}>
             <span class={styles.line}>
               <Channel {...channel} />
+              <Sources sources={sources} />
               {on !== undefined && (
                 <span class={cx(styles.ends, tabularNums)}>
                   {t('live.ends', format.time(on.end))}
@@ -123,7 +142,6 @@ function touchTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
                 <ProviderText as="span" text={on.title} class={cx(styles.programme, truncate)} />
               </>
             )}
-            {also !== undefined && <span class={visuallyHidden}>{also}</span>}
           </span>
         </button>
         {second !== undefined && (
@@ -146,7 +164,7 @@ function touchTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
 function laptopTile<E extends LiveEntry, R>(model: LiveTv<E, R>, open: (row: R) => void) {
   return function LaptopRow({ item: row, control }: TileProps<R>) {
     const { t, format } = useTranslator();
-    const { on, also, favourite, ...channel } = useRow(model, row);
+    const { on, sources, favourite, ...channel } = useRow(model, row);
     return (
       <div class={styles.row}>
         <button
@@ -156,7 +174,7 @@ function laptopTile<E extends LiveEntry, R>(model: LiveTv<E, R>, open: (row: R) 
           onClick={() => model.play(row)}
         >
           <Plate name={channel.title} logo={channel.image} class={styles.plate} />
-          <span class={styles.channel}>
+          <span class={cx(styles.channel, on === undefined && styles.noGuide)}>
             <Channel {...channel} />
           </span>
           <span class={cx(styles.programme, truncate)}>
@@ -165,7 +183,11 @@ function laptopTile<E extends LiveEntry, R>(model: LiveTv<E, R>, open: (row: R) 
           <span class={cx(styles.ends, tabularNums)}>
             {on !== undefined && t('live.ends', format.time(on.end))}
           </span>
-          {also !== undefined && <span class={visuallyHidden}>{also}</span>}
+          {model.across !== undefined && (
+            <span class={styles.sourcesPlace}>
+              <Sources sources={sources} />
+            </span>
+          )}
         </button>
         {/* The mouse's own: by keys, Right opens the sheet, the favourite first (05 §4.6). */}
         {model.stars && (

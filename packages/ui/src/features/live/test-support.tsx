@@ -65,8 +65,13 @@ import type { GroupedZapLists } from './zap-rows.ts';
 
 export { settle };
 
-// Live TV's chunk, with the player's (registered by its support), before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./live-screen.tsx'), loadRace);
+// Live TV's chunks, with the player's (registered by its support), before the tests (CHORE-FLAKE-9).
+warmUp(
+  () => import('./live-root.tsx'),
+  () => import('./page-live.tsx'),
+  () => import('./live-screen.tsx'),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -343,7 +348,7 @@ export interface Live {
   press(action: InputAction, phase?: InputEvent['phase']): boolean;
   /** Opens `path` and waits for its screen. */
   open(path: string): Promise<void>;
-  /** A button of the screen or its dialogs (not the header's), by its words. */
+  /** A button of the screen, of the table's slot or of a dialog (not the header's), by its words. */
   button(text: string): HTMLButtonElement;
   /** The channel or category row that shows `text`. */
   row(text: string): HTMLButtonElement;
@@ -365,10 +370,29 @@ export function stopLive(): void {
   for (const live of running.splice(0)) live.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
+  setViewport(WINDOW);
+}
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** happy-dom's own window, which every test starts from; and a phone's. */
+const WINDOW: Size = { width: 1024, height: 768 };
+const PHONE: Size = { width: 412, height: 915 };
+
+/** Resizes the window: its media queries follow. */
+function setViewport(size: Size): void {
+  (
+    window as unknown as { readonly happyDOM?: { setViewport(viewport: Size): void } }
+  ).happyDOM?.setViewport(size);
 }
 
 export interface LiveOptions {
   readonly uiMode?: UiMode;
+  /** The window; default a phone's in touch, else happy-dom's 1024 × 768. */
+  readonly viewport?: Size;
   readonly account?: LiveAccount | null;
   readonly locale?: 'en-GB' | 'fr-FR';
   readonly languages?: ContentLanguageService;
@@ -426,6 +450,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
   document.documentElement.setAttribute('data-ui', uiMode);
+  setViewport(options.viewport ?? (uiMode === 'touch' ? PHONE : WINDOW));
   // The list over the video reads the lists Live TV loaded, as the root gives them (US-67b).
   const zap = options.accounts?.zap;
   const lists = (await options.accounts?.live.lists()) ?? null;
@@ -470,9 +495,11 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   sync(() => shell.mount(host));
   await settle();
   const buttons = (): HTMLButtonElement[] =>
-    [...document.querySelectorAll('main button, [role="dialog"] button')].filter(
-      (b): b is HTMLButtonElement => b instanceof HTMLButtonElement,
-    );
+    [
+      ...document.querySelectorAll(
+        'main button, [data-focus-id$="/slot"] button, [role="dialog"] button',
+      ),
+    ].filter((b): b is HTMLButtonElement => b instanceof HTMLButtonElement);
   const live: Live = {
     shell,
     engine,
@@ -511,7 +538,11 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
       return found;
     },
     rows: () => host.querySelectorAll('main [data-focus-index]:not([data-focus-id])').length,
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
+    // The laptop's first heading is the wall's; the page's own names the category (UI-17).
+    heading: () =>
+      (
+        host.querySelector('main [id$="/title"]') ?? host.querySelector('main h1')
+      )?.textContent?.replace(/[\u2068\u2069]/g, ''),
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);
