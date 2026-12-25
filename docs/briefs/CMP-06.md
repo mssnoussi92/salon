@@ -8,7 +8,7 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). **PR 3 in review**; its step E3 then waits for a window. PR 1 can be built, then PR 2 |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). **PR 3 in review**; its step E3 then waits for a window. PR 1 in review (#154), then PR 2 |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
@@ -65,7 +65,7 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 **The time:** the five accounts measured have 133,647 films and series (docs/09 §2.7). At 4 requests a second that is 9 h 17, so two nights at one request each and four at two; less for the titles that several accounts share and those that lack nothing. How many lack something: UNVERIFIED, the build's log says it since US-64 PR 1.
 
-**The files of PR 3:** `infra/runbook/v0.2/E3a-tmdb-backup.sh` (host) and `E3b-tmdb.sh` (container), `infra/ct/salon/usr/local/sbin/salon-tmdb-key`, the two env templates, `infra/lib/env.sh`, `render.sh`, `local.env.example`, 06 §3.3, §3.5, §3.7, §3.8, §6.1, §8.1, §8.5 and §9 (GI-13), `config.ts`, `tmdb-key.ts` and the health's state in the companion (lent by L4), Diagnostics' line (lent by L6). Tests: `tools/salon-tmdb-key.test.ts`, `tools/runbook-e3.test.ts`.
+**The files of PR 3:** `infra/runbook/v0.2/E3a-tmdb-backup.sh` (host) and `E3b-tmdb.sh` (container), step 11 (its by-hand archive leaves out the same), `infra/ct/salon/usr/local/sbin/salon-tmdb-key`, the two env templates, `infra/lib/env.sh`, `render.sh`, `local.env.example`, 06 §3.3, §3.5, §3.7, §3.8, §6.1, §8.1, §8.5 and §9 (GI-13), `config.ts`, `tmdb-key.ts` and the health's state in the companion (lent by L4), Diagnostics' line (lent by L6). Tests: `tools/salon-tmdb-key.test.ts`, `tools/runbook-e3.test.ts`.
 
 **Must not touch:** the matcher, `core/domain/smart` but for reading `GENRE_IDS`, the player.
 
