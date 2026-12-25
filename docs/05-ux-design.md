@@ -2852,6 +2852,8 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 - **Test the keys** is under the formats, and on TV on the title's line, before **Show report as text** (`CHORE-SCREEN-20`): in sight as the page opens, because the browser one wants to test may give the page no arrow. It opens the report's panel (the kit's sheet on touch): one sentence, the profile and the engine, then the last keys, newest first (28 on TV, 20 on a laptop, 8 on touch): the key's name, "→" and what Salon does with it, or "no action", and its codes (the code's name only when it isn't the key's). The box has the focus, and no key does anything there but show: the arrows and OK can't leave it by accident, **Back always leaves it**, and it closes by itself after 30 seconds without a key, for a remote whose Back Salon doesn't know. **Close** is for the mouse, the sheet's ✕ for a finger. The focus then comes back to **Test the keys**.
 - **Only the test records keys** (US-52 AC5): the Keys tab says so while it is empty.
 
+**One line more when the home server uses the film database** (`CMP-06`), last of the facts and in the text report: "Film database" (FR "Base de films"), then "The home server has its key", "Its key is missing on the home server" or "It refuses the home server's key". No line without a companion, with the film database off, or while the answer is on its way: nothing waits for it.
+
 ```text
 ┌─ TV · Diagnostics (v0.1) ────────────────────────────────────────────────────────────────────────┐
 │                                                                     ╔══════════════════════════╗ │

@@ -68,7 +68,7 @@ if [ -n "$SALON_TS_FQDN" ]; then
 		STAGING_ORIGINS+=",http://$h:8080"
 	done
 fi
-TOKENS=(PVE_HOST CTID CT_IP LAN_CIDR LAN_PREFIX GW CT_MEM CT_CORES NODE_MAJOR
+TOKENS=(PVE_HOST CTID CT_IP LAN_CIDR LAN_PREFIX GW CT_MEM CT_CORES NODE_MAJOR SALON_TMDB
 	PROD_SITES STAGING_SITES PROD_HOSTS STAGING_HOSTS PROD_ORIGINS STAGING_ORIGINS)
 
 switch_expr() { # <marker> <0|1>
@@ -130,6 +130,6 @@ if [ "$QUIET" = 0 ]; then
 	echo "rendered $count files into ${OUT#"$PWD"/}"
 	echo "tailnet origin: $([ -n "$SALON_TS_FQDN" ] && echo included || echo 'not yet (LAN origins only until step 12)')"
 	echo "deploy key:     $deploy_key ($DEPLOY_PUBKEY)"
-	echo "switches:       SALON_PROBE=$SALON_PROBE SALON_COMPANION=$SALON_COMPANION"
+	echo "switches:       SALON_PROBE=$SALON_PROBE SALON_COMPANION=$SALON_COMPANION SALON_TMDB=$SALON_TMDB"
 	echo "bundle:         $(cut -d' ' -f1 "$OUT/bundle.sha256")"
 fi

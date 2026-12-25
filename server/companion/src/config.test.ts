@@ -158,6 +158,33 @@ describe('the settings of the search indexes (CMP-03a, M16)', () => {
   });
 });
 
+describe('the film database (CMP-06)', () => {
+  const FILE = '/etc/salon/secrets/staging/tmdb.token';
+  const withTmdb = (more: Record<string, string>) => ({ ...STAGING_ENV, ...more });
+
+  it.each([
+    ['absent', {}],
+    ['empty', { SALON_TMDB: '', SALON_TMDB_TOKEN_FILE: FILE }],
+    ['0', { SALON_TMDB: '0', SALON_TMDB_TOKEN_FILE: 'not a path' }],
+  ])('is off when SALON_TMDB is %s, as before it was there', (_name, more) => {
+    expect(loadConfig(withTmdb(more))).not.toHaveProperty('tmdb');
+  });
+
+  it('is on with 1, whether or not the key is there', () => {
+    const { tmdb } = loadConfig(withTmdb({ SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: FILE }));
+    expect(tmdb).toEqual({ tokenFile: FILE });
+  });
+
+  it('refuses another switch, and 1 without the name of the file', () => {
+    expect(refusal(withTmdb({ SALON_TMDB: 'yes' }))).toBe('SALON_TMDB is not 0 or 1');
+    expect(refusal(withTmdb({ SALON_TMDB: '1' }))).toBe('SALON_TMDB_TOKEN_FILE is missing');
+    // A key put there by mistake isn't printed.
+    expect(refusal(withTmdb({ SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: 'a.key.here' }))).toBe(
+      'SALON_TMDB_TOKEN_FILE is not the whole path of a file',
+    );
+  });
+});
+
 describe('inNetworks', () => {
   it('takes an IPv4 address written as IPv6, and refuses what is not an address', () => {
     const { lan } = loadConfig(STAGING_ENV);

@@ -941,6 +941,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
               const { window, navigator } = browser;
               return readDeviceReport({ device, profile, clock, window, navigator });
             },
+            // What the home server says of its film database's key (CMP-06).
+            health: async () => {
+              const { readHealth } = await import('./device-report.ts');
+              const base = WEB_COMPANION_BASE_URL;
+              return readHealth(companion, companionHttp, base);
+            },
           }),
         },
         data: dataPrivacy,
