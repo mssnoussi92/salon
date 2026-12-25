@@ -3,6 +3,7 @@
 // it with no category request, and the visibility rule filters it (`categoryIds`, `langTags`,
 // `adult`). Pure; the repository copies only these fields again when it stores them.
 import {
+  channelTitleOf,
   itemKeyOf,
   isAdultCategory,
   splitItemKey,
@@ -90,15 +91,20 @@ export const savedNameOf = (snapshot: ItemSnapshot): string => snapshot.name ?? 
  * The ItemSummary of a library record, from its saved details: what a row shows and what plays, with
  * no category request (US-25 AC3). Null for a damaged key. It has no EPG channel ID: the snapshot
  * keeps none.
+ *
+ * A channel saved before its title went without marks (CHORE-NAMES-20) gets it here, not in the
+ * library. Its record keeps no raw name, so a heading that the household starred is a channel for CH+
+ * and CH−: it was chosen.
  */
 export function itemOfRecord({ itemKey, kind, snapshot }: LibrarySnapshot): ItemSummary | null {
   const parts = splitItemKey(itemKey);
   if (parts === null) return null;
-  const { title, year, image, container, num, adult, categoryIds = [] } = snapshot;
+  const { year, image, container, num, adult, categoryIds = [] } = snapshot;
+  const title = kind === 'live' ? channelTitleOf(snapshot.title) : snapshot.title;
   const item: Mutable<ItemSummary> = {
     kind,
     id: parts.providerId,
-    name: savedNameOf(snapshot),
+    name: kind === 'live' ? title : savedNameOf(snapshot),
     title,
     categoryIds,
   };

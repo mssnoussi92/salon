@@ -9,6 +9,7 @@
 // language facts on an item, as `VF` is a version word, not a language.
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
 import { readItemSignals } from '../language/name-reader.ts';
+import { isHeading } from '../text/channel-name.ts';
 import { ITEM_MATCHING_RULES } from './rules.ts';
 import type { ItemFactsInput, ItemMatchFacts, ItemMatchingRules, MatchRules } from './types.ts';
 
@@ -68,6 +69,9 @@ function takeYear(
  *   itemFactsOf({ kind: 'movie', name: 'The Long Film [MULTI] 2019' }, [])
  *   // { kind: 'movie', key: 'the long film', year: 2019, langFacts: [] }
  *
+ * A heading among the channels (`#### CHANNEL A ####`) is no copy of the channel it names: its key
+ * says so, and two accounts' same heading still have the same one.
+ *
  * `categoryTags` are the tags of the category the item was read from: its language facts when its
  * name has no prefix code. Pure; `rules` defaults to the shipped ones.
  */
@@ -98,7 +102,9 @@ export function itemFactsOf(
     (tag) =>
       markers.has(tag) || (prefix === undefined ? categoryTags.includes(tag) : tag === prefix),
   );
-  const key = title.join(' ');
+  // No folded word holds a `#`.
+  const mark = item.kind === 'live' && isHeading(item.name) ? '# ' : '';
+  const key = mark + title.join(' ');
   return year === undefined
     ? { kind: item.kind, key, langFacts }
     : { kind: item.kind, key, year, langFacts };
