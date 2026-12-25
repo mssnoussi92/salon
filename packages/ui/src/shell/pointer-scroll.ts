@@ -31,7 +31,7 @@ const EDGE = `transform ${String(EDGE_STEP_MS)}ms linear`;
  * Moves the page by `px`, down when positive, drawn with this `transition`; false when it has no
  * more to show that way.
  */
-export type MovePage = (px: number, transition: string) => boolean;
+type MovePage = (px: number, transition: string) => boolean;
 
 interface Moved {
   /** None: nothing but the page's list moves (Accounts). */
