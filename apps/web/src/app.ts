@@ -269,11 +269,11 @@ function asksForPseudoLocale(search: string): boolean {
 }
 
 /**
- * The TV's Live TV, Movies and Series on their stage (UI-21), or as they were with `?stage=off`: what the
- * measure on the household's TV compares. Goes when it has decided.
+ * `?stage=on`: the TV's Live TV, Movies and Series on their stage (UI-21), a trial. Without it they are as
+ * they were, and none of its code is loaded. Goes when the household's TV has decided.
  */
 function asksForTvStage(search: string): boolean {
-  return new URLSearchParams(search).get('stage') !== 'off';
+  return new URLSearchParams(search).get('stage') === 'on';
 }
 
 /**
