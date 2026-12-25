@@ -89,7 +89,7 @@ describe('tab IDs', () => {
     expect(tabId('live')).toBe('tab.live');
     expect(tabOf('header/tab.movies')).toBe('movies');
     expect(tabOf('table/tab.search')).toBe('search');
-    expect(tabOf('header/tab.settings')).toBeUndefined();
+    expect(tabOf('header/tab.none')).toBeUndefined();
     expect(tabOf('s3/tab.live')).toBeUndefined();
     expect(tabOf(undefined)).toBeUndefined();
   });
