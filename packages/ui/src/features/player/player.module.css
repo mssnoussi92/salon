@@ -1109,11 +1109,6 @@
   padding-block-start: calc(var(--space-2) + var(--safe-area-top));
 }
 
-/* Its panel, a failure's or a stop's, stands in the picture's room. */
-.player[data-live='fold'] .failure {
-  margin-block-end: auto;
-}
-
 /* A tablet wider than tall: the picture across the top. */
 .player[data-live='turned'] {
   --table-room: calc(var(--viewport-block-size) - 56.25vw);

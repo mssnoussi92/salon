@@ -109,6 +109,10 @@ describe.each([
       ['touch', 412, 915],
       ['touch', 344, 882],
       ['touch', 915, 412],
+      ['touch', 882, 344],
+      // The Fold open, upright and turned (UI-18).
+      ['touch', 884, 1104],
+      ['touch', 1104, 884],
     ] as const) {
       it(`${mode} ${String(width)}×${String(height)}`, async () => {
         const { p, card, top } = await ends(mode, width, height);
