@@ -97,8 +97,8 @@ export interface SeriesDetailModel extends ScreenModel {
   play(episode: Episode): boolean;
   /** The main button. */
   playMain(): boolean;
-  /** ↺ Start over (US-40 AC2): the main button's episode from its start; false with nothing to play. */
-  startOver(): boolean;
+  /** From the start (US-40 AC2): `episode`, else the main button's; false with nothing to play. */
+  startOver(episode?: Episode): boolean;
   /** ⋯ More → "Remove from Continue watching" (AC4): resolves with whether the records went. */
   removeFromContinue(): Promise<boolean>;
   /** The episode's key in the active host's library; null with no active account. */
@@ -257,6 +257,12 @@ export function createSeriesDetailModel(
     active: deps.session.active,
     item,
     categories: read.categories,
+    extras: () => {
+      const state = detail.get();
+      const backdrop = state.s === 'ready' ? state.detail.backdrop : undefined;
+      // Home's window and wide cards (UI-14, CORE-11e).
+      return backdrop === undefined ? {} : { backdrop };
+    },
   });
   const reader = playabilityReader(ctx.services, deps.session.active);
 
@@ -318,9 +324,8 @@ export function createSeriesDetailModel(
       return play(action.episode, action.kind === 'resume' ? action.atSec : undefined);
     },
 
-    startOver() {
-      const action = main.get();
-      return action === null ? false : play(action.episode, undefined);
+    startOver(episode = main.get()?.episode) {
+      return episode === undefined ? false : play(episode, undefined);
     },
 
     removeFromContinue() {

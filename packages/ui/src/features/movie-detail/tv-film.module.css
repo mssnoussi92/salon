@@ -1,0 +1,86 @@
+/* The film's page on the TV (UI-16; UX §3.2, §4.8), on the table, in TV px (16 to a rem). Under the edge:
+   how much is left, centred 55 down; the keys, 104 high, from 110; the same category under them, out of
+   sight until the table rises for it. */
+.page {
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  block-size: 6.75rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+.thread {
+  flex: none;
+  inline-size: 35rem;
+  margin-inline-end: 1.875rem;
+}
+
+/* At the line's end: something lies under the keys. */
+.under {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  font-size: var(--type-body-size);
+}
+
+.under > svg {
+  margin-inline-start: var(--space-3);
+}
+
+.keys {
+  --control-height: 6.5rem;
+
+  display: flex;
+}
+
+.keys > * {
+  flex: none;
+}
+
+.keys > * + * {
+  margin-inline-start: 1.5rem;
+}
+
+.notice {
+  margin-block-start: var(--space-3);
+}
+
+/* Drawn all the time and not seen: the focus can enter it, and the table rises then. */
+.category {
+  margin-block-start: 1.75rem;
+  opacity: 0;
+}
+
+.shown {
+  opacity: 1;
+}
+
+.heading {
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-title-2-line);
+}
+
+/* The posters and the room of their rings, from before the margin to the screen's end. */
+.rail {
+  block-size: 22.3125rem;
+  margin-inline-start: -1.5rem;
+  margin-inline-end: -6rem;
+}
+
+.panel {
+  margin-block-start: 2.5rem;
+}
+
+.gone {
+  padding-block-start: var(--page-margin-block);
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+}

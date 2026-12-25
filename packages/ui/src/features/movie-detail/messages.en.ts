@@ -9,6 +9,23 @@ export const movieEn = {
   'movie.play': 'Play',
   /** The first action with a resume point (05 §4.8: "Resume from 42:10", US-40 AC2). */
   'movie.resume': (at: string) => `Resume from ${at}`,
+  /** The same on the TV's key (05 §4.8), whose accessible name is the line above. */
+  'movie.resume.short': 'Resume',
+  /** The TV's key after ☆ Favourite, for a film that has been begun (05 §4.8). */
+  'movie.fromstart': 'From the start',
+  /** The TV's last key (05 §4.8, §4.9), and its sheet. */
+  'movie.more.key': 'More',
+  /** Beside the thread (05 §2.15, §4.8). */
+  'movie.left.ends': (left: string, end: string) => `${left} left, ends at ${end}`,
+  /** The rating in the wall's line of facts (05 §3.6: "2019, 1 h 48, drama, rated 7.4"). */
+  'movie.rated': (value: string) => `rated ${value}`,
+  /** The row of the list one came from (05 §4.8). */
+  'movie.category': 'In the same category',
+  /** The sheet with everything the provider says (05 §4.8): its name in More, and its headings. */
+  'movie.about': 'About this film',
+  'movie.about.languages': 'Languages',
+  'movie.about.version': 'Version',
+  'movie.about.account': 'Account',
   /**
    * The first action when the route says it won't play here (05 §4.8, US-28 AC1): it still plays
    * in the app (AC4), from the resume point when there is one.
@@ -52,7 +69,7 @@ export const movieEn = {
   'movie.director': 'Director',
   'movie.cast': 'Cast',
   /** US-27 AC4: the provider's raw name, in small text, when it differs from the clean title. */
-  'movie.raw.name': 'Provider name',
+  'movie.raw.name': 'Name at the provider',
   /** The plot cut after its lines (05 §4.8: 4 on TV): More opens it in full. */
   'movie.more': 'More',
   'movie.close': 'Close',

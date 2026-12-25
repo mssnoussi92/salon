@@ -133,6 +133,18 @@
   -webkit-line-clamp: 2;
 }
 
+/* Each line's bar in its line's place: 0.6 of it, the rest around it. */
+.waiting {
+  inline-size: 100%;
+  cursor: default;
+}
+
+.waitingLine {
+  block-size: calc(var(--type-body-lg-line) * 0.6);
+  margin-block-start: calc(var(--type-body-lg-line) * 0.2);
+  margin-block-end: calc(var(--type-body-lg-line) * 0.2);
+}
+
 /* Two in a window under 1,280 px, where the keys take a second line. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
 @media (width >= 1280px) {

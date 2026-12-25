@@ -71,7 +71,11 @@ export { settle, sync };
 
 // The film page's chunk, with the grid's and the player's (registered by their supports), before
 // the tests (CHORE-FLAKE-9).
-warmUp(() => import('./movie-detail-screen.tsx'));
+warmUp(
+  () => import('./movie-detail-screen.tsx'),
+  () => import('./tv-film.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
+);
 
 export interface DetailCatalogue extends FakeCatalogue {
   readonly movieDetail: Mock<CatalogueService['movieDetail']>;
@@ -261,8 +265,12 @@ export interface Detail {
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   index(): number | undefined;
-  /** The screen's text, without the dialogs'. */
+  /** The screen's text and its frame's, without the dialogs'. */
   text(): string;
+  /** What stands on the TV's wall, without the isolates. */
+  wall(): string;
+  /** How high the TV's table stands (05 §3.2). */
+  table(): string | null | undefined;
   stop(): void;
 }
 
@@ -313,6 +321,8 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [moviesFeature({ session: { active }, player, details: feature }), feature, player],
+    // The TV's page has its words and its plot's stop on the frame's wall: the frame comes with the header.
+    ...(uiMode === 'tv' ? { header: { account: { active: writable(null) } } } : {}),
     root: options.root ?? '/movies',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,
@@ -367,6 +377,12 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     },
     index: () => engine.focused.get()?.index,
     text: () => host.textContent ?? '',
+    wall: () =>
+      [...host.querySelectorAll('[data-focus-id$="/wall/says"] > *')]
+        .map((part) => part.textContent ?? '')
+        .join(' | ')
+        .replace(/[\u2068\u2069]/g, ''),
+    table: () => host.querySelector('[data-top]')?.getAttribute('data-top'),
     stop() {
       sync(() => shell.unmount());
       host.remove();

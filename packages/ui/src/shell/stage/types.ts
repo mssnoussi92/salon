@@ -112,8 +112,16 @@ interface WallWords {
    * poster grid (270), else on a line of their own, over a series' two lines of facts, under one.
    */
   readonly chips?: ComponentChildren;
-  /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
-  readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
+  /**
+   * The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`.
+   * `waiting`: its lines' skeleton, no stop, while the details load, so that nothing moves when they come.
+   */
+  readonly plot?: {
+    readonly text: string;
+    readonly lines: 2 | 3;
+    readonly onOpen: () => void;
+    readonly waiting?: boolean;
+  };
   /**
    * How far what the wall names has been watched: the thread over the wall's keys, on the laptop's
    * Home and on its film page (05 §4.5, §4.8). Not said on the TV, whose table has it.

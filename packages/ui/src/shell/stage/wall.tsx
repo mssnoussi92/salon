@@ -5,6 +5,7 @@
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
+import { Skeleton } from '../../components/spinner.tsx';
 import { Thread } from '../../components/thread.tsx';
 import { lineDir } from '../../i18n/bidi.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
@@ -108,6 +109,17 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
   );
 }
 
+/** The plot's lines while the details load (05 §4.8): the room they will take. */
+function PlotWaiting({ lines }: { readonly lines: 2 | 3 }) {
+  return (
+    <div class={cx(styles.plot, styles.waiting)} aria-hidden="true">
+      {lines === 3 && <Skeleton shape="text" class={styles.waitingLine} />}
+      <Skeleton shape="text" class={styles.waitingLine} />
+      <Skeleton shape="text" short class={styles.waitingLine} />
+    </div>
+  );
+}
+
 /** The thread, and its words beside it: they carry the value, the thread says nothing to a reader. */
 function Progress({ progress }: { readonly progress: NonNullable<WallSays['progress']> }) {
   const { at, words } = progress;
@@ -172,7 +184,8 @@ export function Wall({ says, top, scope, covered }: WallProps) {
             </p>
           ))}
           {!first && chipLine}
-          {plot !== undefined && <Plot plot={plot} />}
+          {plot?.waiting === true && <PlotWaiting lines={plot.lines} />}
+          {plot !== undefined && plot.waiting !== true && <Plot plot={plot} />}
           {progress !== undefined && <Progress progress={progress} />}
           {keys !== undefined && (
             <FocusZone id="keys" layout="row" order={1} class={styles.keys}>
