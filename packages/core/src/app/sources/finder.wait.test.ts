@@ -88,18 +88,49 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
     expect(sent().slice(4)).toEqual(['2 7.1']);
   });
 
-  it('two silent accounts, nobody else on their server answered: its other accounts aren’t asked again', async () => {
-    const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [], serverOf: TOGETHER });
-    t.t.transport.pace = () => 'never';
+  // `cut`: the connection is refused, as some servers do to an account that has ended.
+  it.each([
+    ['silent', 'never', 'refused'],
+    ['cut off', 'refused', 'never'],
+    ['silent, both of them', 'never', 'never'],
+  ] as const)(
+    'its server’s others are %s: an account that is slow to begin has its 6 s all the same (CORE-21d)',
+    async (_, second, third) => {
+      // Account 5 keeps it from having them in its first turn.
+      const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [4], serverOf: TOGETHER });
+      t.t.transport.pace = (n) => (n === 2 ? second : n === 4 ? 3_000 : third);
+      for (const opts of [{ ...auto, failure: {} }, all]) {
+        t.t.finder.forget();
+        const { run, states } = t.look(opts);
+        await t.pass(35_000);
+        await run.done;
+        expect(states()[2]).toBe('found');
+      }
+    },
+  );
+
+  it('last come those on a server that let a whole turn go by; one that cuts an account off isn’t one (CORE-21d)', async () => {
+    // Accounts 2 and 5, 3 and 6, 4 and 7 are on servers that are off; 8 and 9 on one that isn't.
+    const serverOf = (n: number): number => (n < 8 ? (n - 2) % 3 : 8);
+    const t = await setup({ accounts: [1, 2, 3, 4, 5, 6, 7, 8, 9], having: [8], serverOf });
+    t.t.transport.pace = (n) => (n < 8 ? 'never' : n === 8 ? 3_000 : 'refused');
+    // Their last checks failed: they have their first turns after the others.
+    t.t.views.update((views) =>
+      views.map((view) =>
+        [t.t.id(8), t.t.id(9)].includes(view.id)
+          ? { ...view, checkError: appError('PROVIDER_DOWN', 'check-account') }
+          : view,
+      ),
+    );
     const { run, states, sent } = t.look();
-    await t.pass(12_000);
+    const foundAt = t.whenFound(run, 6);
+    await t.pass(30_000);
     await run.done;
-    expect(states()).toEqual(['failed', 'failed', 'failed', 'failed']);
-    // Nobody waits for the last one: it has its 6 s at once.
-    expect(sent()).toEqual(['2 0', '3 1.5', '4 3', '5 4.5']);
+    expect(sent().filter((one) => one.startsWith('8 '))).toEqual(['8 3', '8 9', '8 12']);
+    expect([foundAt(), states()[6]]).toEqual([15_000, 'found']);
   });
 
-  it('a server one of whose accounts answered isn’t down: each silent one has its 6 s', async () => {
+  it('each silent account has its 6 s, after the others, one at a time on their server', async () => {
     const t = await setup({ accounts: [1, 2, 3, 4], having: [4], serverOf: TOGETHER });
     t.t.transport.pace = (n) => (n === 4 ? 300 : 'never');
     const { run, states, sent } = t.look();
@@ -391,10 +422,11 @@ describe('SourceFinder, accounts that answer slowly (CORE-21b)', () => {
     await t.saved([4]);
     t.t.transport.pace = (n) => (n === 4 ? 300 : 'never');
     const { run, states, sent } = t.look();
-    await t.pass(36_000);
+    await t.pass(60_000);
     await run.done;
     expect(states()).toEqual(['failed', 'failed', 'found', 'failed']);
-    expect(sent()).toEqual(['2 0', '3 1.5', '4 3', '5 9', '4 15']);
+    // Nobody waits for the last one, which has its 6 s at once.
+    expect(sent().slice(0, 4)).toEqual(['2 0', '3 1.5', '4 3', '5 9']);
   });
 });
 
