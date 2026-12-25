@@ -125,7 +125,7 @@ describe('createWebExternalPlayer: the options (US-45a, US-45d)', () => {
     }
   });
 
-  it('the iPhone, the CHiQ launcher and the LG: nothing yet (US-45b, US-45c)', () => {
+  it('the iPhone, the TV launcher and the LG: nothing yet (US-45b, US-45c)', () => {
     const families: readonly DeviceFamily[] = [
       'ios-safari',
       'ios-standalone',
