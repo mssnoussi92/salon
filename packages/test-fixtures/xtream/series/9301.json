@@ -18,7 +18,7 @@
     "rating_5based": 4.1,
     "backdrop_path": ["http://images.example/backdrop/93001.jpg"],
     "youtube_trailer": "",
-    "tmdb": "",
+    "tmdb": 2000093001,
     "episode_run_time": "45",
     "category_id": "9301",
     "category_ids": [9301]
@@ -72,6 +72,7 @@
     "series_id": 93006,
     "cover": "http://images.example/cover/93006.jpg",
     "rating": 7,
+    "tmdb": "2000093006",
     "category_id": 9301,
     "example_unknown_field": "ignored"
   }

@@ -82,8 +82,8 @@ describe('schemas match their port types', () => {
     type Results = Out<typeof SearchResultsSchema>;
     expectTypeOf<keyof SearchResults['groups']>().toEqualTypeOf<keyof Results['groups']>();
     type Hit = NonNullable<Results['groups']['movie']>[number];
-    // The genre is the server's own: no answer brings it to a device.
-    expectTypeOf<Exclude<keyof SearchHit, 'genre'>>().toEqualTypeOf<keyof Hit>();
+    // The genre and the TMDB number are the server's own: no answer brings them to a device.
+    expectTypeOf<Exclude<keyof SearchHit, 'genre' | 'tmdbId'>>().toEqualTypeOf<keyof Hit>();
     // An episode is an item too, and never in a catalogue: its kind is refused.
     type Others = 'categoryIds' | 'langTags' | 'kind';
     expectTypeOf<Omit<SearchHit, Others>>().toExtend<Omit<Hit, Others>>();
@@ -670,8 +670,9 @@ describe('TitlesPageSchema (US-64)', () => {
     }
   });
 
-  it('drops unknown keys and tags, and a genre: no device keeps one', () => {
-    const later = { ...film, langTags: ['xx', 'fr'], genre: 'Comedy', rank: 0 };
+  it('drops unknown keys and tags, a genre and a TMDB number: no device keeps one', () => {
+    const servers = { genre: 'Comedy', tmdbId: 2_000_000_001 };
+    const later = { ...film, langTags: ['xx', 'fr'], ...servers, rank: 0 };
     expect(parseWith(TitlesPageSchema, { ...page, items: [later], tookMs: 5 })).toStrictEqual({
       ok: true,
       value: page,

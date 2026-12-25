@@ -473,6 +473,11 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
     expectTypeOf<ItemSummary['genre']>().toEqualTypeOf<string | undefined>();
     expectTypeOf<Omit<ItemSummary, 'genre'>>().toExtend<ItemSummary>();
   });
+
+  it('has a TMDB number in the same way (CMP-06)', () => {
+    expectTypeOf<ItemSummary['tmdbId']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<Omit<ItemSummary, 'tmdbId'>>().toExtend<ItemSummary>();
+  });
 });
 
 describe('the SalonHost bridge (DIST-07)', () => {

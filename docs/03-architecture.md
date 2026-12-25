@@ -540,6 +540,7 @@ interface ItemSummary {
   categoryIds: string[]; container?: string; adult?: boolean;
   num?: number; epgChannelId?: string; archiveDays?: number;          // live only
   genre?: string;          // the list's own text, from a server's source only (US-64): no device gets or keeps one
+  tmdbId?: number;         // the list's TMDB number, nobody has checked it; a server's source only, as genre (CMP-06)
 }
 interface Codecs { video?: string; audio?: string; audioChannels?: number }
 interface MovieDetail { id: string;

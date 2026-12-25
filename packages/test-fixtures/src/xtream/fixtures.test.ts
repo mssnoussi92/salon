@@ -233,6 +233,16 @@ describe('Xtream fixture placeholders (ADR-0001, SEC-08)', () => {
     expect(credentials.filter((c) => !/^(username=USER|password=PASS)$/.test(c))).toEqual([]);
   });
 
+  it('has no TMDB number that could be a real title’s: they count from 1 (CMP-06)', () => {
+    const texts = xtreamFixturePaths()
+      .filter((path) => path.endsWith('.json'))
+      .map(readXtreamFixture);
+    const said = texts.flatMap((json) => [...json.matchAll(/"tmdb(?:_id)?": *[^\d,\n]*(\d+)/g)]);
+    const numbers = said.map((match) => Number(match[1])).filter((number) => number > 0);
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers.filter((number) => number < 2_000_000_000)).toEqual([]);
+  });
+
   it('keeps hand-written IDs out of the generated catalogue', () => {
     const catalogue = createCatalogue({ ...FULL_SPEC, huge: HUGE_CATEGORY });
     expect(catalogue.special).toEqual({
