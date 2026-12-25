@@ -371,8 +371,13 @@ export function fakePlayer(): {
   return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
 }
 
+type FakeOpener = {
+  readonly open: Mock<HomeDeps['details']['movie']['open']>;
+};
+type FakeDetails = Readonly<Record<'movie' | 'series', FakeOpener>>;
+
 /** The pages of a film and of a series: each opens its route, as US-27's and UI-15's do. */
-export function fakeDetails(): HomeDeps['details'] {
+export function fakeDetails(): FakeDetails {
   const opener = (path: string) => ({
     open: vi.fn<HomeDeps['details']['movie']['open']>((navigation, { id }, account) => {
       const own = account === undefined || account === ACCOUNT.id;
@@ -460,7 +465,7 @@ export interface HomeHarness {
   readonly catalogue: FakeCatalogue;
   readonly player: ReturnType<typeof fakePlayer>;
   /** What a favourite film or series was opened with. */
-  readonly details: HomeDeps['details'];
+  readonly details: FakeDetails;
   readonly host: HTMLElement;
   press(action: InputAction): void;
   /** The focused node's ID, the screen's scope written `s/`. */

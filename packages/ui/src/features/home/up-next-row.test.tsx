@@ -15,7 +15,6 @@ import {
   seriesDetail,
   startHome,
   stopHome,
-  sync,
   type HomeOptions,
 } from './test-support.tsx';
 

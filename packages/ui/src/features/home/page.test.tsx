@@ -364,12 +364,12 @@ describe('the laptop (05 §4.5)', () => {
 function watched() {
   const callbacks = new Map<Element, IntersectionObserverCallback>();
   class Observer {
-    readonly #callback: IntersectionObserverCallback;
+    private readonly callback: IntersectionObserverCallback;
     constructor(callback: IntersectionObserverCallback) {
-      this.#callback = callback;
+      this.callback = callback;
     }
     observe(element: Element): void {
-      callbacks.set(element, this.#callback);
+      callbacks.set(element, this.callback);
     }
     unobserve(element: Element): void {
       callbacks.delete(element);
