@@ -5,14 +5,20 @@
 //   4K, 7 and more" must not become "7 and more". So the objects are strict here, and a new condition
 //   needs no new `v`.
 // - One wrong smart category goes alone: the others stay.
+// - What the household chose about Salon's own list (US-72) is in the same setting. A view or an order
+//   that can't be read is left out alone, as if nobody had chosen.
 import * as v from 'valibot';
 import {
   GENRE_IDS,
   LANG_TAGS,
   PRESET_IDS,
+  SALON_VIEWS,
+  salonCategoryOf,
+  TRACK_LANGS,
   type SmartCategories,
   type SmartCategory,
   type SmartLanguage,
+  type TrackLang,
 } from '../domain/index.ts';
 
 /** What a setting may hold: 20 long filters are 200 KB, where a usual one is 100 bytes. */
@@ -86,8 +92,19 @@ const SmartCategorySchema = v.object({
   filter: SmartFilterSchema,
 });
 
-const isPresetId = (id: string): id is SmartCategories['hidden'][number] =>
-  PRESET_IDS.some((preset) => preset === id);
+const isPresetId = (id: string): boolean => PRESET_IDS.some((preset) => preset === id);
+/** Of a preset, or of an entry of Salon's own list. */
+const isEntryId = (id: string): id is SmartCategories['hidden'][number] =>
+  isPresetId(id) || salonCategoryOf(id) !== undefined;
+
+/** The three languages of a list, each once; one that it doesn't have comes after them. */
+function inOrder(list: unknown): readonly TrackLang[] | undefined {
+  if (!Array.isArray(list)) return undefined;
+  const known = TRACK_LANGS.filter((language) => list.includes(language));
+  if (known.length === 0) return undefined;
+  known.sort((a, b) => list.indexOf(a) - list.indexOf(b));
+  return [...known, ...TRACK_LANGS.filter((language) => !known.includes(language))];
+}
 
 /** What can be read of the list, each ID once, the first 20. */
 function readable(list: readonly unknown[]): SmartCategory[] {
@@ -99,20 +116,27 @@ function readable(list: readonly unknown[]): SmartCategory[] {
   return [...byId.values()].slice(0, SMART_LIMITS.own);
 }
 
-/** The whole setting. A preset that this build doesn't have, and a row of nothing, are left out. */
+/** The whole setting. An entry that this build doesn't have, and a row of nothing, are left out. */
 export const SmartCategoriesSchema = v.pipe(
   v.object({
     own: v.array(v.unknown()),
     hidden: v.array(v.string()),
     home: v.exactOptional(v.array(v.string())),
+    view: v.optional(v.unknown()),
+    languages: v.optional(v.unknown()),
   }),
-  v.transform(({ own, hidden, home }): SmartCategories => {
-    const kept = readable(own);
+  v.transform((given): SmartCategories => {
+    const { home } = given;
+    const kept = readable(given.own);
     const isThere = (id: string): boolean => isPresetId(id) || kept.some((one) => one.id === id);
+    const view = SALON_VIEWS.find((one) => one === given.view);
+    const languages = inOrder(given.languages);
     return {
       own: kept,
-      hidden: hidden.filter(isPresetId),
+      hidden: [...new Set(given.hidden.filter(isEntryId))],
       ...(home === undefined ? {} : { home: home.filter(isThere).slice(0, SMART_LIMITS.home) }),
+      ...(view === undefined ? {} : { view }),
+      ...(languages === undefined ? {} : { languages }),
     };
   }),
 );

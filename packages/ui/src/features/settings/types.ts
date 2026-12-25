@@ -147,6 +147,11 @@ export interface SettingsDeps {
    * reads it from the build's own assets (no new host). Absent: the row and its page are hidden.
    */
   readonly licences?: () => Promise<unknown>;
+  /**
+   * What the home server says of itself, `GET /api/v1/health`'s body (CMP-06), asked as About shows;
+   * null without a companion. Absent, or without a key: About has no Film database.
+   */
+  readonly health?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
   /**
    * Data and privacy's actions (US-53), a lazy part of the root's: Settings asks for them with its
@@ -239,6 +244,8 @@ export interface SettingsShared extends Omit<SettingsParts, 'data'> {
   known: VersionInfo | null;
   /** The licence list once read: the build's, so it never changes while the page lives. */
   knownLicences: readonly LicenceEntry[] | null;
+  /** The home server's last answer: it has a film database's key, so About shows it at once. */
+  knownFilms: boolean;
   /** Kept between two openings of Settings: a long import left behind still runs (US-41). */
   working?: Working;
 }

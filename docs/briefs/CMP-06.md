@@ -8,7 +8,7 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). PR 3, the key's place, is merged (#163), and **its step E3 was run on 2026-12-25: the owner typed the key, and the staging says it is there** (§5). Next: PR 5, then PR 4 |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). PR 3, the key's place, is merged (#163), and **its step E3 was run on 2026-12-25: the owner typed the key, and the staging says it is there** (§5). **PR 5, About's notice: In review (PR #188).** Next: 5b, the logo, which waits for the owner's yes to the download; then PR 4's first request |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it, with the owner's key, at any hour (OD-31), and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
@@ -56,10 +56,11 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 | 1 | The contract field, and the lists' number read on the server. **Merged (#154)** | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year. **Merged (#165).** In `server/companion/src/modules/tmdb/`; nothing imports it yet, so the companion's bundle is the same | L4, BE-1 | 1 |
 | 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **Merged (#163); E3 run on 2026-12-25** |
-| 4 | The passes (OD-31): the queue, **at any hour for titles never asked about**, from 01:00 to 07:00 in the server's time zone for the facts to ask again; the facts written into the index files at the end of each stretch, an hour at most; the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days | L4, BE-1 | 2, 5; on staging 3 |
-| 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first request, as the terms ask |
+| 4 | The passes (OD-31): the queue, **at any hour for titles never asked about**, from 01:00 to 07:00 in the server's time zone for the facts to ask again; the facts written into the index files at the end of each stretch, an hour at most; the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days | L4, BE-1 | 2, 5 **and 5b, before its first request**; on staging 3 |
+| 5 | About: the notice, what Salon asks and takes, TMDB's address as text, when the server says it has a key (`present`, or `refused`: what it gave before is in use). Nothing without one. **In review (PR #188)** | L6 FE-2 | 3 |
+| 5b | The logo's file, its hash in SEC-08 and ADR-0001's words, after the owner's yes: getting the file is a download. Its place is the end of the title's line in `film-database-card.tsx`. **The first pass (PR 4) waits for it,** as the terms ask for the logo and the notice; step E3 has been run, so the key is there already | L6, with `SEC-08`'s one file | 5; the owner's yes |
 
-**At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5 and 4. A pass before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.
+**At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5, 5b and 4. A pass before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.
 
 **The owner types the key once,** in their own terminal, after the orchestrator has run `E3` in a window:
 ```
@@ -122,7 +123,7 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 - Rule 2: the owner made the account and types the key. **Nobody asks for it, and nobody reads the file:** it never is in the repository, a log, a transcript or a chat. A key that was ever shown is replaced at TMDB.
 - Rule 14: the line above is the owner's own, the one exception written in 06 §8.1; no agent runs it. The orchestrator runs `E3`, whose transcript says only that a file is there.
 - Rule 12: no title in a log: counts, times and codes only.
-- **The logo is one image more in the build:** SEC-08 has to allow that one file by its hash, and ADR-0001 item 1 says "images other than the app's own icons". OD-29 item 3 allows it; its words come with PR 5. It is smaller than Salon's own mark.
+- **The logo is one image more in the build:** SEC-08 has to allow that one file by its hash, and ADR-0001 item 1 says "images other than the app's own icons". OD-29 item 3 allows it; its words come with PR 5b. It is smaller than Salon's own mark.
 - The notice, word for word: "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
 
 ## 10. Out of scope

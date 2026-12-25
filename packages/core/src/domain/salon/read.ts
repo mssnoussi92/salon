@@ -18,16 +18,15 @@ import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import { GENRE_RULES } from '../smart/genre-rules.ts';
 import { foldWords, withoutArticle } from '../text/normalise.ts';
+import { groupsOf } from './groups.ts';
 import { THEMES_OF } from './order.ts';
 import { THEME_RULES } from './themes.ts';
 import {
   COUNTRY_IDS,
   PLATFORM_IDS,
-  SALON_GROUPS,
   type CategoryReading,
   type CountryId,
   type PlatformId,
-  type SalonGroup,
   type ThemeId,
   type ThemeRules,
 } from './types.ts';
@@ -218,23 +217,6 @@ function leftOf(parts: readonly (readonly string[])[], unclaimed: readonly strin
     left[index]?.unshift(word);
   }
   return left;
-}
-
-const GROUP_OF_TAG: { readonly [T in LangTag]: SalonGroup } = {
-  ar: 'ar',
-  'dub-ar': 'ar',
-  fr: 'fr',
-  en: 'en',
-  sub: 'sub',
-  other: 'other',
-};
-
-/** Whose list it is, by language tags: `other` only when they say nothing else. Never empty. */
-export function groupsOf(tags: readonly LangTag[]): readonly SalonGroup[] {
-  const said = new Set(tags.map((tag) => GROUP_OF_TAG[tag]));
-  if (said.size === 0) return ['unsaid'];
-  if (said.size > 1) said.delete('other');
-  return SALON_GROUPS.filter((group) => said.has(group));
 }
 
 const NUMBER = /^[0-9]+$/;

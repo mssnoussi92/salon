@@ -362,6 +362,8 @@ export interface SettingsOptions {
   readonly version?: () => Promise<unknown>;
   /** The build's licence list (US-54); absent: no Open-source licences row. */
   readonly licences?: () => Promise<unknown>;
+  /** `/api/v1/health`'s body (CMP-06); absent: no companion's client, as in a test's shell. */
+  readonly health?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
   /** Data and privacy's actions (US-53); absent: no such section. */
   readonly data?: SettingsData;
@@ -450,6 +452,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
         ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
+        ...(options.health === undefined ? {} : { health: options.health }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
         ...(loadData === undefined ? {} : { data: loadData }),
       }),

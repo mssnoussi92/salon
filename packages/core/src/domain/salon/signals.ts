@@ -1,12 +1,16 @@
 // The two signals that may say the language of a list whose name doesn't (US-72; ADR-0024 §4), and
-// their thresholds. Pure. For now only the count tries them; US-72 PR 2b turns on those that are right
-// 95 times in 100.
+// their thresholds. Pure. The count tries them on real names; the rail places a list by those that are on.
 import { readItemSignals } from '../language/name-reader.ts';
 import { NAME_RULES } from '../language/words.ts';
-import { groupsOf } from './read.ts';
+import { groupsOf } from './groups.ts';
 import type { LanguageSignal, SalonGroup } from './types.ts';
 
 export interface SignalRule {
+  /**
+   * Whether it places lists on the rail. True once the count has found it right 95 times in 100 on the
+   * names that do say their language (ADR-0024 §4, §8): the orchestrator's count decides, one by one.
+   */
+  readonly isOn: boolean;
   /** So many of them say a language, at least. */
   readonly sayingAtLeast: number;
   /** And this share of all, in per cent. */
@@ -15,10 +19,12 @@ export interface SignalRule {
   readonly agreeing: number;
 }
 
-/** DATA, and a proposal: the count on real names decides (ADR-0024 §8). */
-export const SIGNAL_RULES: Readonly<Record<Exclude<LanguageSignal, 'name'>, SignalRule>> = {
-  items: { sayingAtLeast: 10, sayingShare: 50, agreeing: 80 },
-  account: { sayingAtLeast: 10, sayingShare: 0, agreeing: 90 },
+export type SignalRules = Readonly<Record<Exclude<LanguageSignal, 'name'>, SignalRule>>;
+
+/** DATA, and a proposal: the count on real names decides (ADR-0024 §8). It has tried neither yet. */
+export const SIGNAL_RULES: SignalRules = {
+  items: { isOn: false, sayingAtLeast: 10, sayingShare: 50, agreeing: 80 },
+  account: { isOn: false, sayingAtLeast: 10, sayingShare: 0, agreeing: 90 },
 };
 
 /** How many of a list's titles, or of an account's lists, say each language. */
@@ -48,7 +54,7 @@ const PLACES: readonly SalonGroup[] = ['ar', 'fr', 'en', 'sub'];
 /** The language that a signal gives, if it gives one. */
 export function placeOf(
   { all, saying, of }: Voices,
-  { sayingAtLeast, sayingShare, agreeing }: SignalRule,
+  { sayingAtLeast, sayingShare, agreeing }: Omit<SignalRule, 'isOn'>,
 ): SalonGroup | undefined {
   if (saying < sayingAtLeast || saying * 100 < all * sayingShare) return undefined;
   return PLACES.find((place) => (of[place] ?? 0) * 100 >= saying * agreeing);
