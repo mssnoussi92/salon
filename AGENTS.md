@@ -75,7 +75,7 @@ tools/              gates, lint rules, fixture tools, git-hooks/pre-push, smoke 
 ## Commands
 Available now:
 - `pnpm install` (Node 26.13.1 comes through `devEngines`; use `pnpm dlx`/`pnpm view`, not `npx`/`npm`, inside the repo: npm refuses the exact Node pin with `EBADDEVENGINES`).
-- `pnpm setup:hooks` once per clone, then the pre-push hook runs `pnpm verify:fast` (format, lint, types, dependency rules, `SEC-08` on fixtures, affected unit tests) and refuses pushes to `main`. `FND-06`.
+- `pnpm setup:hooks` once per clone, then the pre-push hook runs `pnpm verify:fast` (format, lint, types, dependency rules, `SEC-08` on fixtures and on every tracked file, affected unit tests) and refuses pushes to `main`. `FND-06`.
 - `pnpm verify` before every PR (all of the above plus every unit test with coverage). `FND-06`.
 - `pnpm build` then `pnpm build:check` (es-check, `SEC-08` on `dist/`, gzip budgets, `.gz` only). `pnpm build:test` for test-mode builds. `FND-07`, `FND-08`.
 - `pnpm knip` (unused code; runs nightly in CI). `FND-09`.
@@ -83,7 +83,7 @@ Available now:
 - CI (GitHub Actions, `FND-09`): `ci.yml` runs `pnpm verify`, `pnpm build` and `pnpm build:check` on every PR and push to `main`; `pr-title.yml` checks the PR title; `nightly.yml` adds knip, `pnpm audit` and the Chromium 79 / key 461 checks; `release.yml` (by hand) uploads `dist/web` and `dist/companion` as artifacts. CI holds no secret and deploys nothing.
 - `scripts/deploy.sh --channel staging|prod [--dry-run]` (`INF-2`): **orchestrator only**. Staging deploys by the `deploy` user are pre-approved; production only after the G0a probe is removed (`GZ-09`), with a `buildId` staging has shown.
 - `pnpm smoke:old-chromium` (GT-1: Chromium 79 headless takes CDP keys) and `pnpm smoke:key-461` (GT-4); also nightly in CI. `GZ-04`.
-- `infra/bin/build-box.sh -- <command>` runs a heavy command (`pnpm verify`, coverage, a build) on the build container instead of the laptop, and `SALON_BUILD_BOX=1 git push` runs the pre-push checks there ([OD-18](docs/decisions-log.md), [06 §1.8](docs/06-infrastructure.md)). Exit 75: it isn't available, use the laptop.
+- `infra/bin/build-box.sh -- <command>` runs a heavy command (`pnpm verify`, coverage, a build) on the build container instead of the laptop, and `SALON_BUILD_BOX=1 git push` runs the pre-push checks there, or, when it is busy, only `SEC-08` and Prettier on the changed files, on the laptop: CI runs the rest ([OD-18](docs/decisions-log.md), [06 §1.8](docs/06-infrastructure.md)). Exit 75: it isn't available, use the laptop.
 - `./infra/bin/infra-push.sh [--dry-run] <step> <script>`: **orchestrator only**, in an approved window.
 - `node tools/gate0-probe/dev-serve.mjs` and `node tools/gate0-probe/decode-reports.mjs <logs>` (unused since OD-08).
 
