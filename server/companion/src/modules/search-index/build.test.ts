@@ -326,16 +326,44 @@ describe('what a smart category asks of the titles (US-64)', () => {
       {
         ...{ level: 'info', index: INDEX, kind: 'movie', titles: 4 },
         ...{ rating: 3, ratingNotBelieved: 1, rating7: 2, rating8: 1 },
-        ...{ year: 2, genre: 1, genreUnknown: 1 },
+        ...{ year: 2, genre: 1, genreUnknown: 1, yearOfList: 0, genreOfList: 0 },
       },
       {
         ...{ level: 'info', index: INDEX, kind: 'series', titles: 1 },
         ...{ rating: 0, ratingNotBelieved: 0, rating7: 0, rating8: 0 },
-        ...{ year: 0, genre: 1, genreUnknown: 0 },
+        ...{ year: 0, genre: 1, genreUnknown: 0, yearOfList: 0, genreOfList: 0 },
       },
     ]);
     const words = [HOST, 'Phare', 'Moth', 'Quill', 'Comedy', 'Western', 'FR |', LOGIN.username];
     expect(foundIn(JSON.stringify(told), words)).toEqual([]);
+  });
+
+  it('N9 the name of a list gives its genre and its year to the titles that say none (US-72)', async () => {
+    const { url } = await panelOf({
+      get_vod_categories: [
+        { category_id: '1', category_name: 'FR | Comédies' },
+        { category_id: '2', category_name: 'EN | FILMS 2026' },
+      ],
+      get_vod_streams: [
+        film(1, 'Le Phare Gris'),
+        film(2, 'Une Lanterne (2019)', { genre: 'Drama' }),
+        film(3, 'Paper Bridge', { category_id: '2', genre: 'Quillish' }),
+        film(4, 'Harbour (1998)', { category_id: '2' }),
+      ],
+      get_series_categories: [{ category_id: '1', category_name: 'EN | War 2026' }],
+      get_series: [{ series_id: 5, name: 'Moth Season', category_id: '1' }],
+    });
+    const { told } = await build(url);
+    const { facts, itemsAt } = await opened();
+    expect(facts?.genres).toEqual(Uint16Array.of(0b100, 0b100000, 0, 0, 2 ** 14));
+    expect(facts?.years).toEqual(Uint8Array.of(0, 120, 127, 99, 0));
+    expect(told.map(({ fields }) => fields)).toMatchObject([
+      { kind: 'movie', year: 2, genre: 1, genreUnknown: 1, yearOfList: 1, genreOfList: 1 },
+      { kind: 'series', year: 0, genre: 0, genreUnknown: 0, yearOfList: 0, genreOfList: 1 },
+    ]);
+    // Only to find it by: a device is sent what the provider says.
+    const items = await itemsAt([2]);
+    expect(items.ok && items.value.filter((one) => 'year' in one)).toEqual([]);
   });
 
   it('N8 says nothing of a kind without a title, nor of a list that failed', async () => {
