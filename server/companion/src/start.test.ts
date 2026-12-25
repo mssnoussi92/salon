@@ -63,6 +63,54 @@ describe('start', () => {
   });
 });
 
+describe('the key of the film database (CMP-06)', () => {
+  const WARNING = 'the key of the film database is missing';
+
+  /** Starts with these settings: what `health` says, now and after `then`, and the log. */
+  async function run(more: Record<string, string>, then: () => void = () => undefined) {
+    const lines: string[] = [];
+    const env = { ...ENV, SALON_INSTANCE: 'dev', ...more };
+    const companion = await start({ env, log: { write: (l) => lines.push(l) }, versionFile });
+    const first = await get(companion.port, '/api/v1/health');
+    then();
+    const second = await get(companion.port, '/api/v1/health');
+    await companion.close();
+    return { first, second, log: lines.join('') };
+  }
+
+  it('is nowhere while SALON_TMDB is off', async () => {
+    const { first, log } = await run({ SALON_TMDB: '0', SALON_TMDB_TOKEN_FILE: join(dir, 'no') });
+    expect(first).not.toHaveProperty('tmdbKey');
+    expect(log).not.toContain('film database');
+  });
+
+  it('missing: the start says so, and health until it is there', async () => {
+    const file = join(dir, 'tmdb.token');
+    const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: file };
+    const { first, second, log } = await run(settings, () => {
+      writeFileSync(file, 'PASS\n');
+    });
+    expect(first).toMatchObject({ status: 'ok', tmdbKey: 'missing' });
+    expect(second).toMatchObject({ tmdbKey: 'present' });
+    expect(log).toContain(WARNING);
+    expect(log).toContain('"level":"warn"');
+    expect(log).not.toContain(dir);
+
+    const later = await run(settings);
+    expect(later.first).toMatchObject({ tmdbKey: 'present' });
+    expect(later.log).not.toContain('film database');
+    expect(JSON.stringify(later.first)).not.toContain('PASS');
+  });
+
+  it('an empty file and a folder are no key', async () => {
+    writeFileSync(join(dir, 'empty'), '');
+    for (const file of [join(dir, 'empty'), dir]) {
+      const { first } = await run({ SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: file });
+      expect(first).toMatchObject({ tmdbKey: 'missing' });
+    }
+  });
+});
+
 describe('readBuildInfo', () => {
   it.each(['', 'null', '[]', '{"buildId":1,"version":"0.2.0"}'])('refuses %j', (text) => {
     writeFileSync(versionFile, text);
