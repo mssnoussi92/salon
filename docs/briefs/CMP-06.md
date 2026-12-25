@@ -8,7 +8,7 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). PR 3, the key's place, is merged (#163), and **its step E3 was run on 2026-12-25: the owner typed the key, and the staging says it is there** (§5). PR 4, the passes, is in review (PR #0). PR 5, the notice, comes before any request: without it PR 4's build asks nothing |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). PR 3, the key's place, is merged (#163), and **its step E3 was run on 2026-12-25: the owner typed the key, and the staging says it is there** (§5). PR 4, the passes, is in review (PR #187). PR 5, the notice, comes before any request: without it PR 4's build asks nothing |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it, with the owner's key, at any hour (OD-31), and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
@@ -56,7 +56,7 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 | 1 | The contract field, and the lists' number read on the server. **Merged (#154)** | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year. **Merged (#165).** In `server/companion/src/modules/tmdb/`; nothing imports it yet, so the companion's bundle is the same | L4, BE-1 | 1 |
 | 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **Merged (#163); E3 run on 2026-12-25** |
-| 4 | The passes (OD-31): the queue, **at any hour for titles never asked about**, from 01:00 to 07:00 in the server's time zone for the facts to ask again; the facts written into the index files at the end of each stretch, an hour at most; the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days. **In review (PR #0)** | L4, BE-1 | 2; to ask anything 5, on staging 3 |
+| 4 | The passes (OD-31): the queue, **at any hour for titles never asked about**, from 01:00 to 07:00 in the server's time zone for the facts to ask again; the facts written into the index files at the end of each stretch, an hour at most; the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days. **In review (PR #187)** | L4, BE-1 | 2; to ask anything 5, on staging 3 |
 | 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first request, as the terms ask |
 
 **At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5 and 4. A pass before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.

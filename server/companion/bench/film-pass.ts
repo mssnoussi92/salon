@@ -11,6 +11,7 @@
 // The build is the release's own code in bundles of this file's: the server with the notice, and the
 // stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
 // machine. Linux only (/proc).
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,29 +42,17 @@ const GIVE_UP_MS = 400_000;
 const ALONE_MS = 15_000;
 const SETTLE_MS = 3_000;
 
-/** A word of its own for each title, or several would be one question; in the title's own letters. */
-const ownWord = (name: string, at: number): string => {
-  const letters = containsArabic(name) ? 'بتثجحخدذرز' : 'abcdefghij';
-  return [...String(at)].map((digit) => letters[Number(digit)] ?? '').join('');
-};
-
+/** From a program of the fixtures', as the benchmark's panels are: no code of theirs is imported here. */
 function inventedTitles(): ItemSummary[] {
-  // One catalogue has 79,807: the second one gives the rest.
-  const named = [1, 2].flatMap((seed) => {
-    const catalogue = createCatalogue({ ...FULL_SPEC, seed });
-    return (['get_series', 'get_vod_streams'] as const).flatMap((action) =>
-      (catalogue.respond(action, {}) as { readonly name: string }[]).map(({ name }) => ({
-        name,
-        kind: action === 'get_series' ? ('series' as const) : ('movie' as const),
-      })),
-    );
-  });
-  return named.slice(0, TITLES).map(({ name, kind }, at) => {
-    const own = `${name} ${ownWord(name, at)}`;
-    const { year = 2020, ...title } = itemTitleOf(own);
+  const program = new URL('../../../packages/test-fixtures/bench/film-titles.ts', import.meta.url);
+  const args = [fileURLToPath(program), String(TITLES)];
+  const said = execFileSync(process.execPath, args, { maxBuffer: 64 * 1024 * 1024 });
+  const named = JSON.parse(said.toString('utf8')) as [kind: 'movie' | 'series', name: string][];
+  return named.map(([kind, name], at) => {
+    const { year = 2020, ...title } = itemTitleOf(name);
     return {
       kind,
-      ...{ id: String(at + 1), name: own, ...title, year, addedAt: 1_700_000_000_000 + at },
+      ...{ id: String(at + 1), name, ...title, year, addedAt: 1_700_000_000_000 + at },
       categoryIds: [String(at % 200)],
       ...(at % 2 === 0 ? { tmdbId: 2_000_000_000 + at } : {}),
     };
