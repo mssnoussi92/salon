@@ -106,6 +106,7 @@ export const NAMES_AFTER_CORE_18C: readonly NameCase[] = [
   one('series', 'SRS | FR - DRAMA', 'fr', 'drama'),
   one('live', 'EU | FR | SPORT', 'fr', 'sport'),
   one('live', '[EN] Kids', 'en', 'kids'),
+  one('live', 'EGY • أخبار', 'ar', 'news', { countries: ['eg'] }),
   // Arabic letters say Arabic; before, these two said no language.
   one('live', 'القرآن الكريم', 'ar', 'religion'),
   one('movie', 'أفلام ٢٠٢٤', 'ar', 'general', { years: [2024] }),
