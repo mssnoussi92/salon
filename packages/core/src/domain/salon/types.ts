@@ -1,7 +1,6 @@
 // Salon's own categories (US-72's DESIGN pull request; OD-29; ADR-0024): the shapes. A Salon category
 // is a language and a theme for one kind, "Arabic, sport", made of every account's lists that say so.
-//
-// Nothing here reads a name yet: the reader and the count are US-72's first pull request.
+// A name is read by read.ts, and a run over real names counted by measure.ts (US-72 PR 1).
 import type { CatalogueKind } from '../catalogue.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { GenreId } from '../smart/types.ts';
@@ -52,8 +51,7 @@ export type FilmYear = number;
 
 /**
  * `live/ar/sport`, `movie/all/2026`, `movie/fr/2025`, `live/all/adult`: kept in settings and in the
- * focus memory, so never renamed. Should the owner want an entry for each Arab country, a third form
- * joins these: `live/ar/tn`.
+ * focus memory, so never renamed. An Arab country has none: it is a row under the open entry (OD-30).
  */
 export type SalonCategoryId = `${CatalogueKind}/${SalonGroup}/${ThemeId | FilmYear}`;
 
@@ -99,8 +97,9 @@ export interface CategoryReading {
    * `‹kind›/all/adult`, whatever else its name says.
    */
   readonly themes: readonly ThemeId[];
-  /** Films: "2026", "2025-2026". */
+  /** As the name writes them, "2026", "2025-2026": in order, and of a span its two ends. */
   readonly years: readonly FilmYear[];
+  /** Of an Arabic list, or of one that says no language: a signal may still place that one. */
   readonly countries: readonly CountryId[];
   /** The rules' own phrases that matched: what a count may say. */
   readonly matched: readonly string[];
@@ -155,39 +154,71 @@ export interface SalonChoices {
   readonly hidden: readonly SalonCategoryId[];
 }
 
+/**
+ * One category of a list to count (`measureReading`). The kind and the name are enough. The rest says
+ * which lists are the same, and lets the signals be tried.
+ */
+export interface MeasuredList {
+  readonly kind: CatalogueKind;
+  readonly name: string;
+  /** The provider's ID: two lists of one server and one name are then two. */
+  readonly id?: string;
+  /** Any text that tells the accounts, and the servers, apart. An account without a server is one. */
+  readonly account?: string;
+  readonly server?: string;
+  /** The names of its titles or channels, as the provider writes them. */
+  readonly items?: readonly string[];
+}
+
+/** How a signal did over the lists of one kind (ADR-0024 §4). */
+export interface SignalCount {
+  /** Lists for which the file has what this signal reads. 0: it wasn't tried at all. */
+  readonly given: number;
+  /** Lists whose name says a language, and the signal one too; of these, those where it is right. */
+  readonly tried: number;
+  readonly right: number;
+  /** Lists whose name says no language, and which the signal would place. */
+  readonly wouldPlace: number;
+}
+
+export interface KindCount {
+  /** A list that two accounts of one server have counts once, here and everywhere below. */
+  readonly lists: number;
+  /** Adult lists: read no further, and in no other number. */
+  readonly adult: number;
+  /** A language and a theme; a language alone; a theme alone; neither. With `adult`: `lists`. */
+  readonly both: number;
+  readonly language: number;
+  readonly theme: number;
+  readonly neither: number;
+  readonly year: number;
+  readonly country: number;
+  /** Not a language, a theme, a year or a country: part of `neither`. */
+  readonly nothing: number;
+  readonly signals: Readonly<Record<Exclude<LanguageSignal, 'name'>, SignalCount>>;
+}
+
 /** What a run over real names may say (US-72 PR 1): numbers, and phrases of our own rules. */
 export interface ReadingReport {
   readonly rules: { readonly languages: number; readonly themes: number };
-  readonly kinds: Readonly<
-    Record<
-      CatalogueKind,
-      {
-        readonly lists: number;
-        /** Adult lists: read no further, and in no other number. */
-        readonly adult: number;
-        /** A language and a theme; a language alone; a theme alone; neither. With `adult`: `lists`. */
-        readonly both: number;
-        readonly language: number;
-        readonly theme: number;
-        readonly neither: number;
-      }
-    >
-  >;
-  /** The bound of ADR-0024 §5: how many lists, and how many servers, one entry gathers. */
+  readonly kinds: Readonly<Record<CatalogueKind, KindCount>>;
+  /**
+   * The bound of ADR-0024 §5: how many lists, and how many servers (0: the file doesn't say), one
+   * entry gathers. The largest first, before any theme joins `other`, and without the adult entry.
+   */
   readonly entries: readonly {
     readonly id: SalonCategoryId;
     readonly lists: number;
     readonly servers: number;
   }[];
+  /** In how many lists each phrase of our rules was read. */
   readonly phrases: Readonly<Record<string, number>>;
-  /**
-   * How often each signal is right about the lists whose name does say a language: §4 turns one on
-   * from 95 in 100.
-   */
-  readonly signals: Readonly<
-    Record<
-      Exclude<LanguageSignal, 'name'>,
-      { readonly tried: number; readonly right: number; readonly wouldPlace: number }
-    >
-  >;
+}
+
+/** What no rule knew: the provider's own words, so never printed, logged or kept in the repository. */
+export interface UnreadLists {
+  /** The lists from which nothing was read (`KindCount.nothing`). */
+  readonly lists: readonly Pick<MeasuredList, 'kind' | 'name'>[];
+  /** The words that no rule knows, and in how many lists each is: the most frequent first. */
+  readonly words: readonly { readonly word: string; readonly lists: number }[];
 }
