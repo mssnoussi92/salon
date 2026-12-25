@@ -29,6 +29,7 @@
      2. close the overlay
      3. pop the screen (restoring its model and focus snapshot)
      4. on Home: "Leave Salon?" with Stay focused, then `platform.exit()` or going back past the trap
+   - **In the Android app there is no trap** (ADR-0021 §6): Android tells the app, the app sends the page one `back`, and it enters the same handler chain. "Leave Salon?" ends with the `app.exit` message. `backDelivery` is `native-event` alone there.
    - This keeps the intent of PRD US-12 AC4 (the browser's back button works like the Back key, a reload reopens the screen, no URL holds credentials) without one history entry per screen.
 5. **The focus engine is in-house** (`packages/focus`), framework-agnostic, about 600 lines, and fully unit-tested (PRD E7). The tech lead may swap in an existing library if it supports index-based, virtualised grids and the tree model above, without changing the `FocusEngine` contract. `US-11a` (the focus engine) starts with a design PR: interface and tests, no implementation (CTO M-9).
 
@@ -57,3 +58,4 @@
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. A2 accepted by the owner: app stack plus one trap entry replaces "one history entry per screen" (C-7). Focus rule made precise: index-based for rows, lists and grids; geometry only in small free-form zones (`layout: 'free'`), from rectangles measured once per layout (C-8). CHiQ goes through the launcher. "Leave Salon?". RTL is Later. | OD-02 D-2, D-11; CTO C-7, C-8, m-5, M-9; OD-04 |
 | 2026-12-24 | Received keys are recorded only while Diagnostics' key test is open (§1): a session's keys can hold a password typed on the remote. The input source is unchanged, the root hands its key log to the test alone. | US-52 AC5, `US-52b` |
+| 2026-12-25 | §4: no history trap in the Android app; Back comes as a message. The browsers keep the trap. | `AND-01`; OD-22; ADR-0021; AM-47 |

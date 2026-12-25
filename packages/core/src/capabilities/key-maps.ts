@@ -96,7 +96,7 @@ const LG_KEYS: Keys = {
  * a key here: the launcher bridges it (`native-event`), a browser turns it into a history step.
  * OD-08 default; revisit after the owner's device test (G0-2: the names are UNVERIFIED).
  */
-const ANDROID_TV_KEYS: Keys = {
+export const ANDROID_TV_KEYS: Keys = {
   ...ARROWS_AND_OK,
   ...MEDIA,
   ...MEDIA_SEEK,
@@ -154,7 +154,8 @@ const keyMap = (
 });
 
 /**
- * v2: one profile per device family, so every family finds one (keyMapFor). `START_BACK_DELIVERY` is
+ * v2: one profile per device family of the web version, so each finds one (keyMapFor); the Android
+ * app's two are in android-app.ts (AND-01). `START_BACK_DELIVERY` is
  * `['popstate', 'keydown']`: the history trap plus the keys mapped to `back` (OD-08). Every value is
  * an OD-08 default; revisit after the owner's device test.
  */
@@ -169,8 +170,6 @@ export const KEY_MAP_TABLE: KeyMapTable = {
     // The CHiQ through the DIST-07 launcher; its tuning is PLT-01.
     keyMap('android-launcher', LAUNCHER_KEYS, LAUNCHER_BACK),
     keyMap('android-tv-browser', ANDROID_TV_KEYS, START_BACK_DELIVERY),
-    // The Capacitor APK is Later (DIST-01): a placeholder until it has its own key bridge.
-    keyMap('android-apk', ANDROID_TV_KEYS, START_BACK_DELIVERY),
     // An Android phone or tablet (OD-13): what it had as `android-tv-browser`.
     keyMap('android-browser', ANDROID_TV_KEYS, START_BACK_DELIVERY),
     keyMap('ios-safari', NO_KEYS, START_BACK_DELIVERY),

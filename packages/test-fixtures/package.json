@@ -2,14 +2,15 @@
   "name": "@salon/test-fixtures",
   "version": "0.0.0",
   "private": true,
-  "description": "Hand-written provider fixtures, FixtureTransport, the synthetic catalogue, the several-accounts catalogues and the mock provider (never bundled)",
+  "description": "Hand-written provider fixtures, FixtureTransport, the synthetic catalogue, the several-accounts catalogues, the fake Android app and the mock provider (never bundled)",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./transport": "./src/xtream/transport.ts",
     "./generate-catalogue": "./generate-catalogue/index.ts",
     "./mock-provider": "./mock-provider/index.ts",
-    "./accounts": "./accounts/index.ts"
+    "./accounts": "./accounts/index.ts",
+    "./salon-native": "./salon-native/index.ts"
   },
   "scripts": {
     "test": "vitest run",

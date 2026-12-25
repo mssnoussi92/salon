@@ -10,7 +10,10 @@ import type { PlayerEngineFactory } from './player.ts';
 import type { SecretStore } from './secrets.ts';
 import type { StorageFactory } from './storage.ts';
 
-/** `web` serves the LG browser, iPhone and desktop; `android-launcher` is the CHiQ (DIST-07). */
+/**
+ * `web` serves the browsers; `android-apk` is the Android app, one for the TV and the phone
+ * (ADR-0021); `android-launcher` (DIST-07) goes when that app replaces the owner's test app.
+ */
 export type PlatformId = 'web' | 'android-launcher' | 'android-apk' | 'webos-app';
 
 export interface Platform {
@@ -26,11 +29,12 @@ export interface Platform {
   readonly external: ExternalPlayerPort;
   /** The transport sources use (wrapped by the RequestScheduler in the data runtime). */
   readonly http: HttpTransport;
-  /** Web: same-origin `/api/v1` (404 in v0.1). A later APK: from settings. */
+  /** Web: same-origin `/api/v1` (404 in v0.1). The Android app: from its settings, or null (ADR-0021 §3). */
   companionBaseUrl(): string | null;
   /**
    * After "Leave Salon?" (ADR-0006 §4). Web: steps back past the history trap, through the input
-   * source; the launcher: `SalonHost.exit()` (Android `finish()`); webOS app: `platformBack`.
+   * source; the launcher: `SalonHost.exit()` (Android `finish()`); the Android app: `app.exit`
+   * (ports/native.ts); webOS app: `platformBack`.
    */
   exit?(): void;
 }

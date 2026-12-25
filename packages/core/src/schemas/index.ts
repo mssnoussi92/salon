@@ -28,5 +28,6 @@ export {
   TitlesPageSchema,
   TitlesRequestSchema,
 } from './companion.ts';
+export { readAppMessage, readPageMessage } from './native.ts';
 export { parseWith } from './parse.ts';
 export { SMART_LIMITS, SmartCategoriesSchema, SmartFilterSchema } from './smart.ts';
