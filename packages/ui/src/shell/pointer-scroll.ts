@@ -162,6 +162,16 @@ function listen(
       dragged = false;
     });
   };
+  /**
+   * The browser would end a flick with a fling of its own, though nothing scrolls, and take the next tap
+   * as the one that stops it: for up to a second a press did nothing (CHORE-FLAKE-22). Two fingers zoom.
+   */
+  const flick = (event: TouchEvent): void => {
+    const [touch] = event.touches;
+    if (finger === null || touch === undefined || event.touches.length > 1) return;
+    const far = dragged || Math.abs(touch.clientX - finger.x) > SLOP_PX;
+    if (far && event.cancelable) event.preventDefault();
+  };
   const click = (event: Event): void => {
     if (!dragged) return;
     dragged = false;
@@ -188,6 +198,7 @@ function listen(
   document.addEventListener('pointermove', moved, capture);
   document.addEventListener('pointerup', up, capture);
   document.addEventListener('pointercancel', up, capture);
+  document.addEventListener('touchmove', flick, { capture: true, passive: false });
   document.addEventListener('wheel', wheel, capture);
   document.addEventListener('keydown', leave, capture);
   document.addEventListener('click', click, true);
@@ -200,6 +211,7 @@ function listen(
     document.removeEventListener('pointermove', moved, true);
     document.removeEventListener('pointerup', up, true);
     document.removeEventListener('pointercancel', up, true);
+    document.removeEventListener('touchmove', flick, true);
     document.removeEventListener('wheel', wheel, true);
     document.removeEventListener('keydown', leave, true);
     document.removeEventListener('click', click, true);

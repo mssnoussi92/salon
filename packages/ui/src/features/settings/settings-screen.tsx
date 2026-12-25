@@ -26,6 +26,7 @@ import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { usePageReveal } from '../tracks/page-scroll.ts';
 import {
+  ABOUT_FILMS,
   ABOUT_LICENCES,
   ABOUT_RETRY,
   AboutContent,
@@ -265,7 +266,7 @@ function landingIn(
   const to = new Map<FocusId, string>();
   if (layout.back) to.set(scoped('back'), 'back');
   // About's controls show in its pane only; the grouped list has About's row instead.
-  for (const id of [ABOUT_RETRY, ABOUT_LICENCES]) {
+  for (const id of [ABOUT_RETRY, ABOUT_LICENCES, ABOUT_FILMS]) {
     to.set(scoped(id), layout.grouped ? rowFocusId('about') : id);
   }
   for (const section of model.sections) {

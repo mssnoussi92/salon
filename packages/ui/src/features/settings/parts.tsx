@@ -28,6 +28,7 @@ import {
 } from './settings-model.ts';
 import { exportFocusIds, ExportRow, ImportRow } from './backup-rows.tsx';
 import { DataRow } from './data-rows.tsx';
+import { FilmDatabaseCard } from './film-database-card.tsx';
 import type { LanguagesSummary, SummarySwitch } from './languages-summary.ts';
 import { choiceFocusId, OtherSourcesGroup } from './other-sources-row.tsx';
 import styles from './settings.module.css';
@@ -56,9 +57,11 @@ export function focusIdsOf(row: RowId): readonly string[] {
   return row === 'export' ? exportFocusIds(id) : [id];
 }
 
-/** About's own controls: Try again (the version), Open-source licences (US-54). */
+/** About's own stops: Try again (the version), Open-source licences (US-54). */
 export const ABOUT_RETRY = 'about.retry';
 export const ABOUT_LICENCES = 'about.licences';
+/** Film database (CMP-06): it does nothing on OK. */
+export const ABOUT_FILMS = 'about.films';
 
 /** The page's first line: ‹ Back where there's a pointer or a finger (05 P4, §5.6), the title. */
 export function PageTop(props: {
@@ -435,13 +438,18 @@ function Fact(props: {
  * About (S19; US-54 AC1): the name, what Salon is for (the household's own account), the version
  * and build date from `/version.json`, the build ID, the disclaimer (PRD L6), the privacy sentence,
  * then **Open-source licences ›** (the build's list, US-54) when the root gives it: About's first
- * row, so the focus starts there (05 §5.4). While the version loads, its values are text bars; if
- * it can't be read, a notice says so and **Try again** reads it again (05 P6).
+ * row, so the focus starts there (05 §5.4); last, **Film database** when the home server has its key
+ * (CMP-06). While the version loads, its values are text bars; if it can't be read, a notice says so
+ * and **Try again** reads it again (05 P6).
  */
 export function AboutContent({ model }: { readonly model: SettingsBaseModel }) {
   const { t, format } = useTranslator();
   const state = useStore(model.version);
-  useEffect(() => model.loadVersion(), [model]);
+  const films = useStore(model.films);
+  useEffect(() => {
+    model.loadVersion();
+    model.loadFilms();
+  }, [model]);
   const info = state.s === 'ready' ? state.info : null;
   return (
     <div class={styles.about}>
@@ -495,6 +503,7 @@ export function AboutContent({ model }: { readonly model: SettingsBaseModel }) {
           <Hint text={t('settings.licences.hint')} />
         </div>
       )}
+      {films && <FilmDatabaseCard id={ABOUT_FILMS} />}
     </div>
   );
 }

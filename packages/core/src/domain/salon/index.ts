@@ -1,5 +1,7 @@
 // Salon's own categories in the domain (US-72; ADR-0024): the shapes, the themes with their words as
 // data, their order, the reader of a name, and the count over real names.
+export { SALON_VIEWS, salonCategory, salonCategoryOf } from './category.ts';
+export { groupsOf } from './groups.ts';
 export { measureReading, unreadIn } from './measure.ts';
 export {
   DEFAULT_SALON_CHOICES,
@@ -10,6 +12,14 @@ export {
   THEMES_OF,
 } from './order.ts';
 export { readCategory } from './read.ts';
+export {
+  NO_VOICE,
+  placeOf,
+  SIGNAL_RULES,
+  withVoice,
+  type SignalRules,
+  type Voices,
+} from './signals.ts';
 export { createCategoryReader } from './tagger.ts';
 export { THEME_RULES } from './themes.ts';
 export {
@@ -31,6 +41,7 @@ export {
   type SalonCategoryId,
   type SalonChoices,
   type SalonGroup,
+  type SalonView,
   type SignalCount,
   type ThemeId,
   type ThemeRule,
