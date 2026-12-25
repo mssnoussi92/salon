@@ -922,7 +922,10 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     p.act(() => p.playback.playing());
     // Backup's copy from ⋯ More's sheet while the channel plays: a play of its own (A15).
     p.act(() => p.button(playerEn['player.more']).click());
-    p.act(() => p.button(playerEn['player.sources.title']).click());
+    // On the live table's options sheet its row says who plays now (UI-18; J6).
+    p.act(() =>
+      document.querySelector<HTMLElement>('[data-focus-id$="player-options.sources"]')?.click(),
+    );
     await settle();
     expect(p.focused()).toBe('player-sources.copy-0-0');
     p.press('ok');

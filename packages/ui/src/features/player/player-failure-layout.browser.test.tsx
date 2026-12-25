@@ -113,11 +113,13 @@ describe.each([
       it(`${mode} ${String(width)}×${String(height)}`, async () => {
         const { p, card, top } = await ends(mode, width, height);
         const row = part(p, 'liveRow');
+        // The live table since UI-18; the TV has its row alone.
+        const foot = mode === 'tv' ? row : part(p, 'slot');
         const panel = box(card);
         expect(panel.top).toBeGreaterThanOrEqual(box(top).bottom - 0.5);
-        expect(panel.bottom).toBeLessThanOrEqual(box(row).top + 0.5);
-        // Just above the row: the space under the panel is the row's scrim, no more.
-        expect(box(row).top - panel.bottom).toBeLessThanOrEqual(80);
+        expect(panel.bottom).toBeLessThanOrEqual(box(foot).top + 0.5);
+        // Just above it: the space under the panel is the row's scrim, no more.
+        expect(box(foot).top - panel.bottom).toBeLessThanOrEqual(80);
         // In the middle, inside the side margins.
         expect(Math.abs(panel.left + panel.right - width)).toBeLessThanOrEqual(1);
         expectOnScreen(box(row));

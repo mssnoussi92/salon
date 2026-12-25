@@ -366,11 +366,11 @@ function Laptop({ model, view, fullscreen, more }: LiveTableProps) {
 }
 
 /** Read out as each channel comes, for as long as the table comes by itself (05 §7.3). */
-function Said({ model }: { readonly model: PlayerModel }) {
+function Said({ model, on }: { readonly model: PlayerModel; readonly on: boolean }) {
   const banner = useStore(model.banner);
   return (
     <p class={visuallyHidden} role="status">
-      {banner !== null && (
+      {on && banner !== null && (
         <span class={playerStyles.banner}>
           {banner.num !== undefined && `${String(banner.num)} `}
           <ProviderText as="span" text={banner.title} />
@@ -416,7 +416,7 @@ export function LiveTable(props: LiveTableProps) {
         </FocusZone>
       </div>
       {props.children}
-      <Said model={model} />
+      <Said model={model} on={on} />
     </div>
   );
 }

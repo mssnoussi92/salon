@@ -1,6 +1,6 @@
 // A channel in the player with everything that the live table shows (UI-18): a category of channels, a
 // library, two or more accounts, and programmes that come when the test says so. Placeholders only.
-import { bannerOf, lineOf, listWith, type AccountView } from '@salon/core/app';
+import { lineOf, listWith, type AccountView } from '@salon/core/app';
 import {
   accountIdFromBytes,
   type AccountId,
@@ -141,6 +141,7 @@ export function answer(p: Player, title = 'The Match, live', next = 'After the m
   if (banner === null) throw new Error('no channel on screen');
   const at = p.clock.now();
   const programme = (name: string, from: number, hours: number): Programme => ({
+    channelId: 'epg-14',
     title: name,
     start: at + from * HOUR,
     end: at + (from + hours) * HOUR,
@@ -166,6 +167,3 @@ export async function playingLive(scene: LiveScene): Promise<Player> {
   await atRest();
   return p;
 }
-
-/** Whether `channel` is the one on screen. */
-export const onScreen = (p: Player): string => bannerOf(p.playback.last()).title;

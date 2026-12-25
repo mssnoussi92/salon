@@ -1,12 +1,10 @@
 // A live channel's controls on the phone and the tablet in a real Chromium with the real
-// stylesheets (BUG-PLY-14). The bottom row: ▲ ▼, List, Last channel and Full screen whole, on
-// screen, a finger's size and apart, at the Fold 4's widths and a phone's, in English and French
-// (on main Last channel's word pushed Full screen off a 412 px screen). The account that plays, with
-// two or more saved accounts, never cut in the title and the live banner: the channel's name is
-// (on main both were, "FR: Example Monde · Exa…", as grouped Live TV zapped to another account).
-// The banner's card keeps its height and its clock as a channel starts, and the Staging badge lies
-// on nothing (CHORE-PLAYER-15).
-// TV and the desktop keep their one line and Last channel's word. happy-dom lays nothing out:
+// stylesheets (BUG-PLY-14; the live table since UI-18). The table's keys: the rocker, List, Back to
+// the last channel and Full screen whole, on screen, a finger's size and apart, at the Fold 4's widths
+// and a phone's, in English and French. The account that plays, with two or more saved accounts, never
+// cut: the channel's name is. The table keeps its box, its keys and its words' places as a channel
+// starts, and the Staging badge lies on nothing (CHORE-PLAYER-15).
+// TV keeps its one line and Last channel's word. happy-dom lays nothing out:
 // player-last, player-banner and player-sources.test.tsx check the behaviour. Placeholders only.
 import { lineOf, listWith, type AccountView } from '@salon/core/app';
 import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
@@ -153,10 +151,11 @@ async function live(p: Player, last = true, title = LONG): Promise<void> {
   await atRest();
 }
 
-/** Each button of `row` whole on screen, at least 44 px each way (05 §5.8), on one line, apart. */
-function expectWhole(row: HTMLElement, names: readonly string[]): void {
-  const buttons = [...row.querySelectorAll('button')];
-  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(names);
+/** Each key of the table whole on screen, at least 44 px each way (05 §5.8), its words uncut; apart. */
+function expectWhole(p: Player, names: readonly string[]): void {
+  const buttons = [...part(p, 'liveRow').querySelectorAll('button')];
+  const label = (button: Element): string => button.getAttribute('aria-label') ?? '';
+  expect(buttons.map(label).sort()).toEqual([...names].sort());
   const boxes = buttons.map(box);
   for (const [i, one] of boxes.entries()) {
     expect(one.left).toBeGreaterThanOrEqual(-0.5);
@@ -164,37 +163,54 @@ function expectWhole(row: HTMLElement, names: readonly string[]): void {
     expect(one.bottom).toBeLessThanOrEqual(window.innerHeight + 0.5);
     expect(one.width).toBeGreaterThanOrEqual(44);
     expect(one.height).toBeGreaterThanOrEqual(44);
-    expect(one.top).toBeCloseTo(boxes[0]?.top ?? -1, 0);
-    const next = boxes[i + 1];
-    if (next !== undefined) expect(next.left).toBeGreaterThanOrEqual(one.right + 7.5);
+    for (const next of boxes.slice(i + 1)) {
+      const beside = next.left >= one.right - 0.5 || next.right <= one.left + 0.5;
+      const under = next.top >= one.bottom - 0.5 || next.bottom <= one.top + 0.5;
+      expect(beside || under).toBe(true);
+    }
+  }
+  // Only the last channel's name may be cut, never a key's word nor the plate.
+  for (const button of buttons) {
+    const last = button.dataset['focusId']?.endsWith('last-channel') === true;
+    if (last) {
+      const plate = button.querySelector('span');
+      if (plate === null) throw new Error('no plate');
+      expect(box(plate).width).toBeGreaterThanOrEqual(43);
+      continue;
+    }
+    for (const word of button.querySelectorAll('span')) {
+      expect(word.scrollWidth).toBeLessThanOrEqual(word.clientWidth);
+    }
   }
 }
 
-const rowNames = (locale: Locale, last: boolean): string[] => [
+/** The upright Fold has the list beside its keys, always: no List key (J17). */
+const listed = ([width, height]: readonly [number, number]): boolean =>
+  width >= 744 && height > width;
+
+const keyNames = (size: readonly [number, number], locale: Locale, last: boolean): string[] => [
   WORDS[locale]['player.channel.up'],
   WORDS[locale]['player.channel.down'],
-  WORDS[locale]['player.guide.open'],
-  ...(last ? [WORDS[locale]['player.channel.last.to'](LONG)] : []),
+  ...(listed(size) ? [] : [WORDS[locale]['player.guide.open']]),
+  ...(last ? [WORDS[locale]['player.table.back.to'](LONG)] : []),
   WORDS[locale]['player.fullscreen'],
 ];
 
-/** Last channel's word is drawn beside its icon. */
+/** Last channel's word is drawn beside its icon (TV). */
 const lastWord = (p: Player): boolean => box(part(p, 'pillWord')).width > 0;
 
-describe('the live bottom row on touch: every control whole', () => {
+describe('the live table’s keys on touch: every one whole', () => {
   for (const size of TOUCH) {
     for (const locale of LOCALES) {
       it(`${size.join('×')}, ${locale}: with Last channel, and without`, async () => {
         const p = await start('touch', size, locale);
         await live(p, false);
-        expectWhole(part(p, 'liveRow'), rowNames(locale, false));
+        expectWhole(p, keyNames(size, locale, false));
         p.act(() => p.playback.zap(1));
         p.clock.advance(400);
         p.act(() => p.playback.playing());
         await atRest();
-        expectWhole(part(p, 'liveRow'), rowNames(locale, true));
-        // The phone upright has no room for its word: the icon, named for screen readers.
-        expect(lastWord(p)).toBe(size[0] >= 600);
+        expectWhole(p, keyNames(size, locale, true));
         // Audio, Subtitles and ⋯ More are in the top bar, whole too.
         for (const button of part(p, 'top').querySelectorAll('button')) {
           expect(box(button).left).toBeGreaterThanOrEqual(-0.5);
@@ -212,10 +228,10 @@ describe('the live bottom row on touch: every control whole', () => {
     const error = appError('STREAM_FAILED', 'play');
     p.act(() => p.playback.state.set({ s: 'failed', ctx: state.ctx, error, external: [] }));
     await atRest();
-    expectWhole(part(p, 'liveRow'), rowNames('fr-FR', true));
+    expectWhole(p, keyNames([412, 915], 'fr-FR', true));
     p.act(() => void p.playback.stop('external'));
     await atRest();
-    expectWhole(part(p, 'liveRow'), rowNames('fr-FR', true));
+    expectWhole(p, keyNames([412, 915], 'fr-FR', true));
   });
 });
 
@@ -235,57 +251,36 @@ const cut = (element: HTMLElement): boolean => element.scrollWidth > element.cli
 describe('the account that plays, with two or more saved accounts', () => {
   for (const size of TOUCH) {
     for (const locale of LOCALES) {
-      it(`touch ${size.join('×')}, ${locale}: whole in the title and the banner, the name gives way`, async () => {
+      it(`touch ${size.join('×')}, ${locale}: whole in the table, the name gives way`, async () => {
         const p = await start('touch', size, locale);
         await live(p);
         const title = part(p, 'title');
         const account = expectAccountWhole(title, ACCOUNT);
         const name = part(p, 'name');
-        const tag = title.lastElementChild;
-        if (tag === null) throw new Error('no Live tag');
-        expect(box(tag).right).toBeLessThanOrEqual(box(title).right + 0.5);
-        expect(box(tag).top).toBeLessThan(box(name).bottom);
-        const banner = part(p, 'banner');
-        const inBanner = expectAccountWhole(banner, ACCOUNT);
-        const bannerName = part(p, 'bannerName');
         const phone = size[0] < 600;
-        // On the phone a line of its own under the name; else beside it.
+        // On the upright phone a line of its own under the name; else beside it.
         expect(account.top >= box(name).bottom - 0.5).toBe(phone);
-        expect(inBanner.top >= box(bannerName).bottom - 0.5).toBe(phone);
-        // The name gives way (always on the phone), with enough of it left to know the channel by:
-        // five times the font's size.
-        expect(!phone || (cut(name) && cut(bannerName))).toBe(true);
-        for (const shown of [name, bannerName]) {
-          const em = Number.parseFloat(getComputedStyle(shown).fontSize);
-          expect(box(shown).width).toBeGreaterThanOrEqual(5 * em);
-        }
-        const clock = box(part(p, 'bannerClock'));
-        expect(clock.right).toBeLessThanOrEqual(box(banner).right);
-        expect(clock.bottom).toBeLessThanOrEqual(box(banner).bottom);
-        expect(box(banner).bottom).toBeLessThanOrEqual(box(part(p, 'liveRow')).top);
+        // Enough of the name is left to know the channel by: five times the font's size.
+        const em = Number.parseFloat(getComputedStyle(name).fontSize);
+        expect(box(name).width).toBeGreaterThanOrEqual(5 * em);
+        // Over the keys, inside the table.
+        const table = box(part(p, 'slot'));
+        expect(box(title).top).toBeGreaterThanOrEqual(table.top);
+        expect(box(title).bottom).toBeLessThanOrEqual(box(part(p, 'liveRow')).top + 0.5);
       });
     }
   }
 
   for (const size of [TOUCH[0], TOUCH[2]]) {
-    it(`touch ${size.join('×')}, fr-FR: whole while the channel starts; the chip clear of the title`, async () => {
+    it(`touch ${size.join('×')}, fr-FR: the chip clear of the table and of the keys at the top`, async () => {
       const p = await start('touch', size, 'fr-FR');
       await live(p);
-      p.act(() => p.playback.zap(1));
-      p.clock.advance(400);
-      await atRest();
-      expect(part(p, 'banner').textContent).toContain(playerFr['player.starting']);
-      // Beside "Starting…" and the clock, the narrowest phone may cut it: most of it stays.
-      if (size[0] >= 400) expectAccountWhole(part(p, 'banner'), ACCOUNT);
-      const source = part(p, 'bannerSource');
-      const em = Number.parseFloat(getComputedStyle(source).fontSize);
-      expect(box(source).width).toBeGreaterThanOrEqual(5 * em);
-      const state = box(part(p, 'bannerState'));
-      expect(state.right).toBeLessThanOrEqual(box(part(p, 'bannerClock')).left + 0.5);
-      // The sound prompt, in the state chip under the top bar.
+      // The sound prompt, in the state chip.
       p.act(() => p.playback.playing({ muted: true }));
       await atRest();
-      expect(box(part(p, 'status')).top).toBeGreaterThanOrEqual(box(part(p, 'title')).bottom);
+      const chip = box(part(p, 'status'));
+      expect(chip.top).toBeGreaterThanOrEqual(box(part(p, 'top')).bottom - 0.5);
+      expect(chip.bottom).toBeLessThanOrEqual(box(part(p, 'slot')).top);
     });
 
     it(`touch ${size.join('×')}, fr-FR: a film’s title too`, async () => {
@@ -314,32 +309,25 @@ describe('the account that plays, with two or more saved accounts', () => {
   });
 });
 
-describe('the banner’s card while a channel starts (CHORE-PLAYER-15)', () => {
+describe('the table while a channel starts (CHORE-PLAYER-15; UI-18)', () => {
   const OLD = 'A long account name of the whole house';
   for (const size of TOUCH) {
     for (const accounts of [[ACCOUNT], [ACCOUNT, 'Backup'], [OLD, 'Backup']]) {
       const [name = ''] = accounts;
-      it(`touch ${size.join('×')}, fr-FR, ${String(accounts.length)} saved, “${name}”: one height, the clock in its place`, async () => {
+      it(`touch ${size.join('×')}, fr-FR, ${String(accounts.length)} saved, “${name}”: its box and its keys in their places`, async () => {
         const p = await start('touch', size, 'fr-FR', accounts);
         await live(p);
-        const clock = () => box(part(p, 'bannerClock'));
-        const [before, at] = [box(part(p, 'banner')), clock()];
+        const places = (): number[] =>
+          [part(p, 'slot'), part(p, 'title'), part(p, 'liveRow')].flatMap((each) => {
+            const { top, bottom } = box(each);
+            return [Math.round(top), Math.round(bottom)];
+          });
+        const before = places();
         p.act(() => p.playback.zap(1));
         p.clock.advance(400);
         await atRest();
-        const state = part(p, 'bannerState');
-        expect(state.textContent).toBe(playerFr['player.starting']);
-        const card = box(part(p, 'banner'));
-        expect(card.height).toBeCloseTo(before.height, 0);
-        expect(clock().top).toBeCloseTo(at.top, 0);
-        expect(clock().right).toBeCloseTo(at.right, 0);
-        expect(clock().right).toBeLessThanOrEqual(card.right);
-        // Whole, on screen, over nothing.
-        expect(box(state).right).toBeLessThanOrEqual(card.right);
-        expect(box(state).bottom).toBeLessThanOrEqual(card.bottom);
-        const apart =
-          box(state).right <= clock().left + 0.5 || box(state).top >= clock().bottom - 0.5;
-        expect(apart).toBe(true);
+        expect(part(p, 'slot').textContent).toContain(playerFr['player.starting']);
+        expect(places()).toEqual(before);
       });
     }
   }
@@ -347,7 +335,7 @@ describe('the banner’s card while a channel starts (CHORE-PLAYER-15)', () => {
 
 describe('the Staging badge on touch (CHORE-PLAYER-15)', () => {
   for (const size of TOUCH) {
-    it(`${size.join('×')}, fr-FR: on no title, no button and not on the banner`, async () => {
+    it(`${size.join('×')}, fr-FR: on no title, no button and not on the table`, async () => {
       const p = await start('touch', size, 'fr-FR', [ACCOUNT, 'Backup'], true);
       await live(p);
       const badge = [...p.host.querySelectorAll('p')].find(
@@ -358,7 +346,7 @@ describe('the Staging badge on touch (CHORE-PLAYER-15)', () => {
       expect(at.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
       expect(at.height).toBeGreaterThan(at.width);
       const buttons = [...p.host.querySelectorAll('button')].filter((each) => each !== p.picture());
-      for (const each of [...buttons, part(p, 'title'), part(p, 'banner')]) {
+      for (const each of [...buttons, part(p, 'title'), part(p, 'slot')]) {
         const other = box(each);
         const over =
           at.left < other.right - 0.5 &&
@@ -371,11 +359,8 @@ describe('the Staging badge on touch (CHORE-PLAYER-15)', () => {
   }
 });
 
-describe('TV and the desktop, unchanged: one line, and Last channel’s word', () => {
-  for (const [mode, size] of [
-    ['tv', [1920, 1080]],
-    ['desktop', [1366, 768]],
-  ] as const) {
+describe('TV, unchanged: one line, and Last channel’s word', () => {
+  for (const [mode, size] of [['tv', [1920, 1080]]] as const) {
     it(`${mode} ${size.join('×')}, fr-FR`, async () => {
       const p = await start(mode, size, 'fr-FR');
       await live(p);

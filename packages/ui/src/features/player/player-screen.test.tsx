@@ -375,7 +375,9 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     await live.open(CHANNEL);
     live.act(() => live.playback.playing());
     live.act(() => live.picture().click());
-    const full = roundButton(live, playerEn['player.fullscreen']);
+    // A key of the live table, its icon alone where the table lies under the picture (UI-18).
+    const full = live.button(playerEn['player.fullscreen']);
+    expect(full.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen$/);
     expect(full.closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
     expect(full.closest(`.${styles.top ?? 'none'}`)).toBeNull();
   });

@@ -3,9 +3,8 @@
 // Controls fading out take no tap from the moment they start to hide, in every mode (the layer
 // stays visible through its fade, so on main a tap 120 ms after they hid pressed Pause); the
 // controls a side tap has just shown leave the next tap to the picture while a slow double-tap may
-// still come, then take taps again; keys move the focus as before. The live title keeps "En
-// direct" on one line in French (on main it wrapped at 344, 412 and 700 px wide on touch), the
-// provider's name cut instead. The double-tap's plain arrow points the way the head went in both
+// still come, then take taps again; keys move the focus as before. The TV's live title keeps
+// "En direct" on one line in French. The double-tap's plain arrow points the way the head went in both
 // writing directions (CHORE-PLAYER-13). Placeholders only.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -205,14 +204,10 @@ describe('the double-tap’s arrow (CHORE-PLAYER-13)', () => {
 
 describe('the live title (CHORE-PLAYER-12)', () => {
   for (const [mode, width, height] of [
-    ['touch', 344, 882],
-    ['touch', 412, 915],
-    // A tablet's width: the title shares the top bar with ‹, Audio, Subtitles and ⋯.
-    ['touch', 700, 900],
-    ['desktop', 1366, 768],
+    // The phone, the Fold and the laptop have the live table: live-table.browser.test.tsx (UI-18).
     ['tv', 1920, 1080],
   ] as const) {
-    it(`${mode} ${String(width)}×${String(height)}, French: "En direct" on one line, the long name cut`, async () => {
+    it(`${mode} ${String(width)}×${String(height)}, French: "En direct" on one line, the long name whole`, async () => {
       const p = await start(mode, width, height, 'fr-FR');
       const channels = liveChannels(6).map((item) => ({
         ...item,
@@ -234,10 +229,10 @@ describe('the live title (CHORE-PLAYER-12)', () => {
       expect(tagBox.height).toBeLessThanOrEqual(line + 1);
       expect(tagBox.right).toBeLessThanOrEqual(title.getBoundingClientRect().right + 0.5);
       expect(tagBox.right).toBeLessThanOrEqual(window.innerWidth);
-      // On the phone the name gives way, cut with an ellipsis; TV and the desktop have room.
+      // TV has room for the name.
       const name = title.querySelector<HTMLElement>(`.${styles.name ?? 'none'}`);
       if (name === null) throw new Error('no name');
-      expect(name.scrollWidth > name.clientWidth).toBe(mode === 'touch');
+      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
     });
   }
 });
