@@ -301,7 +301,7 @@ describe('the top line (05 §3.6, §4.4)', () => {
 describe('the page scrolls (05 §5.3 rule 4)', () => {
   const at = (id: string): DOMRect => box(document.querySelector(`[data-focus-id$="${id}"]`));
 
-  it('a new screen starts at its top; Back brings the card that was left into view, clear of the line', async () => {
+  it('a new screen starts at its top; Back brings the card that was left into view, clear of the line and of the foot', async () => {
     await page.viewport(1366, 768);
     const foot = (
       <FocusZone id="foot" layout="row" reveal={pageReveal}>
@@ -312,6 +312,7 @@ describe('the page scrolls (05 §5.3 rule 4)', () => {
       <>
         {LONG_PAGE}
         {foot}
+        {LONG_PAGE}
       </>
     );
     const t = await start([
@@ -336,7 +337,8 @@ describe('the page scrolls (05 §5.3 rule 4)', () => {
     await settle();
     await frames();
     expect(t.focused()).toBe('s/last');
-    expect(at('/last').bottom).toBeLessThanOrEqual(768);
+    // Its ring, 6 px around it, is whole.
+    expect(at('/last').bottom).toBeLessThanOrEqual(768 - 6);
     // Up again, past the screen's first keys: the wall's show the whole wall.
     t.press('up');
     t.press('up');

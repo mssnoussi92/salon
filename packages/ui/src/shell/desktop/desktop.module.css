@@ -3,9 +3,9 @@
    first screen shows. Logical longhands only, no flexbox gap, no inset-* (04 §1.6); what depends on a
    side has a [dir='rtl'] rule beside it. */
 
-/* A focus moved by the keys never stops under the line. */
+/* A focus moved by the keys never stops under the line, nor with its ring cut at the window's foot. */
 :root[data-ui='desktop'] {
-  scroll-padding-block-start: 6rem;
+  scroll-padding-block: 6rem var(--space-4);
 }
 
 /* Where the table's edge stands under the top line, when nothing says otherwise: the plain stage. */

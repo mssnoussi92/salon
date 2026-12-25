@@ -1395,7 +1395,7 @@ flowchart TB
 | Where | English | Français |
 |---|---|---|
 | The control (view), where it has words | All accounts · ‹nickname› | Tous les comptes · ‹nickname› |
-| Its accessible name | Showing: All accounts · Showing: ‹nickname› | Affichage : Tous les comptes · Affichage : ‹nickname› |
+| Its accessible name (with one saved account: Account: ‹nickname›) | All accounts · Showing: ‹nickname› (today's TV header: Showing: All accounts) | Tous les comptes · Affichage : ‹nickname› |
 | The first row | All accounts / Every saved account together | Tous les comptes / Tous les comptes enregistrés ensemble |
 | The account in use | In use | Utilisé |
 | An account that is out (under All accounts) | Left out of All accounts | Exclu de Tous les comptes |
