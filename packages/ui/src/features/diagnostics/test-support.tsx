@@ -1,4 +1,4 @@
-// Test support for Diagnostics (US-52a): the real shell, focus engine, kit and UI mode, Settings
+// Test support for Diagnostics (US-52a, US-52b): the real shell, focus engine, kit and UI mode, Settings
 // (UI-08) with this page behind its Diagnostics row, on top of a stand-in Home, and CORE-14's real
 // DiagnosticsService over the real logger (CORE-03), memory only, on a clock the test moves.
 // Placeholders only: provider.example, USER, PASS. Imported by tests only.
@@ -7,7 +7,15 @@ import {
   createLogger,
   type AppLogger,
   type DiagnosticsService,
+  type KeyInput,
 } from '@salon/core/app';
+import {
+  FORMAT_CHECKS,
+  capabilityProfileFor,
+  formatLines,
+  type FormatAnswer,
+  type FormatId,
+} from '@salon/core/capabilities';
 import {
   writable,
   type Clock,
@@ -27,7 +35,7 @@ import type { FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { settingsFeature } from '../settings/index.ts';
 import { settle, sync, VERSION_BODY } from '../settings/test-support.tsx';
-import { diagnosticsPage } from './index.ts';
+import { diagnosticsPage, type DeviceReport } from './index.ts';
 
 export { settle };
 
@@ -86,6 +94,20 @@ const HOME: FeatureModule = {
   routes: [{ pattern: '/home', topLevel: true, load: () => Promise.resolve(home) }],
 };
 
+const DESKTOP = { family: 'desktop-chromium', engine: { name: 'chromium', major: 120 } } as const;
+
+/** What a desktop Chromium answers: `answers` for the formats named, H.264 and nothing else else. */
+export function reportOf(answers: Partial<Record<FormatId, FormatAnswer>> = {}): DeviceReport {
+  const given = FORMAT_CHECKS.map(
+    ({ id }): FormatAnswer =>
+      answers[id] ??
+      (id.startsWith('h264') || id === 'live-hlsjs'
+        ? { element: 'probably', mse: true }
+        : { element: '', mse: false }),
+  );
+  return { formats: formatLines(given, capabilityProfileFor(DESKTOP), 120), touch: false };
+}
+
 /** A desktop Chromium's user agent (no real device's). */
 export const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -101,6 +123,13 @@ export interface DiagnosticsHarness {
   readonly version: Mock<() => Promise<unknown>>;
   /** One input event through the shell (the engine, then Back), as the root wires it. */
   press(action: InputAction, phase?: InputEvent['phase']): void;
+  /**
+   * One press of a key as the root wires it: the action through the shell, then the key to whoever
+   * listens (the input source logs a key after what it did).
+   */
+  key(key: Partial<KeyInput> & Pick<KeyInput, 'key'>): void;
+  /** Somebody listens to the keys now. */
+  listening(): boolean;
   /** Clicks (or taps) the element and lets what follows settle. */
   click(element: Element): Promise<void>;
   /** The button whose words or label are `text`. */
@@ -110,6 +139,8 @@ export interface DiagnosticsHarness {
   focused(): string | undefined;
   /** The facts as "label value" lines. */
   facts(): string[];
+  /** The formats as "label: value" lines. */
+  formats(): string[];
   /** The log rows the list draws now, top to bottom: "title / end / details". */
   rows(): string[];
   /** The performance table's body rows, cells joined by " | ". */
@@ -121,6 +152,13 @@ export interface DiagnosticsHarness {
   /** Moves the clock: the page reads the snapshot again after a change. */
   advance(ms: number): void;
   stop(): void;
+}
+
+/** A list's lines: each label and its value. */
+export function linesOf(list: Element | null, between: string): string[] {
+  return [...(list?.children ?? [])].map((line) =>
+    [...line.children].map((part) => part.textContent ?? '').join(between),
+  );
 }
 
 const running: DiagnosticsHarness[] = [];
@@ -139,6 +177,8 @@ export interface DiagnosticsOptions {
   readonly version?: () => Promise<unknown>;
   /** What the service holds before the page opens. */
   readonly before?: (service: DiagnosticsService, logger: AppLogger, clock: ManualClock) => void;
+  /** What the browser answers (US-52b); default: `reportOf()`. */
+  readonly report?: () => Promise<DeviceReport>;
   /** Stop in Settings, before its Diagnostics row is used. */
   readonly stayInSettings?: boolean;
 }
@@ -157,6 +197,7 @@ export async function startDiagnostics(
   const service = createDiagnosticsService({ clock, logger });
   options.before?.(service, logger, clock);
   const version = vi.fn(options.version ?? (() => Promise.resolve<unknown>(VERSION_BODY)));
+  let heard: ((key: KeyInput) => void) | null = null;
   const host = document.createElement('div');
   document.body.append(host);
   const shell = createShell({
@@ -171,7 +212,15 @@ export async function startDiagnostics(
         pages: {
           diagnostics: diagnosticsPage({
             diagnostics: service,
-            device: { userAgent: USER_AGENT, screen: { w: 1920, h: 1080, dpr: 1 } },
+            device: {
+              userAgent: USER_AGENT,
+              screen: { w: 1920, h: 1080, dpr: 1 },
+              engine: DESKTOP.engine,
+            },
+            report: options.report ?? (() => Promise.resolve(reportOf())),
+            listenToKeys: (listener) => {
+              heard = listener;
+            },
             profile: 'desktop-chromium',
             viewport: () => ({ w: window.innerWidth, h: window.innerHeight }),
             rules: { formats: 1, keys: 1 },
@@ -203,6 +252,24 @@ export async function startDiagnostics(
         shell.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' });
       });
     },
+    key(given) {
+      const key: KeyInput = {
+        phase: 'down',
+        code: given.key,
+        keyCode: 0,
+        consumed: true,
+        ...given,
+      };
+      // In one task, as the input source does: what the press opened listens from the next one.
+      sync(() => {
+        const { action, phase } = key;
+        if (action !== undefined) {
+          shell.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' });
+        }
+        heard?.(key);
+      });
+    },
+    listening: () => heard !== null,
     async click(element) {
       sync(() => (element as HTMLElement).click());
       await settle();
@@ -219,11 +286,8 @@ export async function startDiagnostics(
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);
     },
-    facts: () =>
-      [...host.querySelectorAll('dl > div')].map(
-        (line) =>
-          `${line.querySelector('dt')?.textContent ?? ''} ${line.querySelector('dd')?.textContent ?? ''}`,
-      ),
+    facts: () => linesOf(host.querySelector('dl'), ' '),
+    formats: () => linesOf(host.querySelector('section dl'), ': '),
     rows: () =>
       [...host.querySelectorAll('li[role="listitem"]')]
         .sort(

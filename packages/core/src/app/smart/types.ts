@@ -1,7 +1,6 @@
 // Smart categories on the device (DESIGN.md; PRD US-64): the shapes. L3's own (core/app, not
-// contracts). The setting, what the household chose, the entries of each rail and the accounts' pages
-// as one list are beside this file, with their tests. The service is PR 3 of DESIGN.md §12:
-// smart.spec.test.ts says what it must do.
+// contracts). Everything is beside this file, with its tests; smart.spec.test.ts says what the screens
+// still have to do. Nothing makes the service before PR 5 of DESIGN.md §12.
 //
 // Privacy: nothing here holds a host, a nickname or a login. A filter says what a household watches:
 // logs carry counts, codes and times only, never a filter, a name or an index ID.
@@ -18,7 +17,7 @@ import type { Clock, CompanionClient, Logger, ReadableStore } from '../../ports/
 import type { AccountView } from '../accounts/types.ts';
 import type { AccountIndexes, ScopeLine } from '../search/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
-import type { AccountCatalogues, AccountsView, LibraryLanguages } from '../sources/types.ts';
+import type { AccountCatalogues, AccountsView, LibraryLanguages, Turns } from '../sources/types.ts';
 
 /** An entry of the rail, and a row of Home. */
 export interface SmartEntry {
@@ -42,14 +41,16 @@ export type SmartCards =
       readonly cards: readonly TitleCard[];
       /**
        * Films found that aren't in `cards`, to be placed above what the person looks at:
-       * `SmartVisit.settle`. 500 at most (`MergedCards.waiting`).
+       * `SmartVisit.settle`. 500 at most. No screen says it as "N new films": it counts those too that
+       * another account hasn't given yet and that will stand below the screen (`MergedCards.waiting`).
        */
       readonly waiting: number;
       /**
        * - `more`: others come when the grid nears its last card (`SmartVisit.need`);
        * - `whole`: these are all, of the accounts that answer;
-       * - `cut`: there are more, and they don't come. `SmartPages.maxCards` are there, or an account
-       *   that came late has more newer ones than are read: those wait (DESIGN.md §6).
+       * - `cut`: there are more, and they don't come. `SmartPages.maxCards` are there, an account gave
+       *   `maxTitles`, or one that came late has more newer ones than are read: those wait
+       *   (DESIGN.md §6).
        */
       readonly end: 'more' | 'whole' | 'cut';
     };
@@ -58,11 +59,12 @@ export type SmartCards =
 export interface SmartVisit {
   readonly state: ReadableStore<SmartCards>;
   /**
-   * The accounts that aren't in it, in the search's one sentence (`scopeLineOf`); null when each is.
-   * The foot of the grid, and what `preparing` says.
+   * The accounts that aren't in it, in the search's one sentence (`scopeLineOf`); null when each is,
+   * and until the list has stayed for `SmartPages.stayMs`: before that nobody knows when a missing one
+   * comes. The foot of the grid, and what `preparing` says.
    */
   readonly line: ReadableStore<ScopeLine | null>;
-  /** The grid may soon show this many cards: the pages they need are asked for. */
+  /** The grid shows this many cards, or is about to: `SmartPages.ahead` more are made ready. */
   need(count: number): void;
   /**
    * The first `count` cards keep their places and their pictures, whatever arrives
@@ -98,7 +100,11 @@ export interface SmartTitles {
   opened(kind: SmartKind): void;
   /**
    * One at a time: another entry closes the one before. The one that was open last is there at once,
-   * as it was left.
+   * as it was left. The screen says again what is held. When what it was drawn from has changed (an
+   * account, what a library shows, an index built again), the accounts are asked again behind it.
+   *
+   * It asks for the indexes that are missing or old, by the rules of the search, once it has stayed
+   * open for `SmartPages.stayMs` (OD-27).
    */
   open(entry: SmartEntry): SmartVisit;
   /**
@@ -106,7 +112,10 @@ export interface SmartTitles {
    * because nobody answered or there is nothing. It never asks for a build.
    */
   row(entry: SmartEntry, signal: AbortSignal): Promise<readonly TitleCard[] | null>;
-  /** By account, never added up: two accounts may have the same films. */
+  /**
+   * By account, never added up: two accounts may have the same films. Those that answered in time.
+   * Rejects with UNKNOWN once `signal` has aborted: an older question's answer goes nowhere.
+   */
   count(filter: SmartFilter, signal: AbortSignal): Promise<readonly AccountCount[]>;
   dispose(): void;
 }
@@ -140,10 +149,19 @@ export interface SmartPages {
    * comes late, too.
    */
   readonly maxCards: number;
+  /** Titles read of one account, however few cards they make: many copies of each film. */
+  readonly maxTitles: number;
   /** Cards of a row of Home. */
   readonly homeCards: number;
   /** The accounts that answer within it are shown together; a later one joins (the search's own). */
   readonly togetherMs: number;
+  /** An account that hasn't answered by then is named; a row of Home goes without it. */
+  readonly answerMs: number;
+  /**
+   * How long a smart category's list stays on screen before it asks for builds: a passage over it on
+   * the rail asks for none (OD-27).
+   */
+  readonly stayMs: number;
 }
 
 export interface SmartTitlesDeps {
@@ -159,12 +177,19 @@ export interface SmartTitlesDeps {
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   /** Each account's category lists: the names left out become its IDs. */
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
-  /** The search's own: one object asks for builds, whichever screen wants them (DESIGN.md §6). */
-  readonly indexes: AccountIndexes;
-  /** Asked only of a companion that says `features.titles`. */
+  /** The turns that the rails and the search share to read those lists: one pool, one limit. */
+  readonly turns: Turns;
+  /**
+   * The search's own: one object asks for builds, whichever screen wants them (DESIGN.md §6). Never
+   * `gone`: an index without filters still answers the search.
+   */
+  readonly indexes: Pick<AccountIndexes, 'plan' | 'refOf' | 'follow' | 'leave'>;
+  /**
+   * Whether the companion has the route (`features.titles`), and the year: the home server's clock
+   * says it (`serverTime`), because a TV's can be years off.
+   */
+  readonly capabilities: CompanionClient['capabilities'];
   readonly titles: CompanionClient['index']['titles'];
-  /** By the home server's clock (`ServerCapabilities.serverTime`): a TV's can be years off. */
-  readonly thisYear: () => number;
   readonly clock: Clock;
   readonly log: Logger;
   readonly pages?: Partial<SmartPages>;

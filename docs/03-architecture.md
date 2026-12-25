@@ -311,9 +311,9 @@ flowchart LR
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
 | SearchService | main | One search over one account or all of them: each account's index when it has one, its opened categories otherwise; the pause, one list in one order (v0.2) | SRCH-01/02/03/10 |
 | AccountIndexes | main | Which account has an index on the companion; asks for one, follows it, stops it when something plays (v0.2) | SRCH-03, US-37 AC3 |
-| HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
+| HandoffService | main | Receive (TV) and send (phone) 1 to 40 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
-| DiagnosticsService | main | Logger, redactor, performance log, key log, capability report, data versions | DIAG-05/10 |
+| DiagnosticsService | main | Logger, redactor, performance log, the key test's keys, data versions; the screen adds the capability report (`core/capabilities/format-checks.ts`, US-52b) | DIAG-05/10 |
 | Image pipeline | main | TMDB size rewriting; queue of at most 6; cancels work for tiles that left the screen; placeholders | PERF-04, MOV-06 |
 | CatalogueRepository | worker | Categories (with language tags) and per-category lists with stale-while-revalidate, oversize markers, details, now/next, cache budget | PERF-01/02/05, US-55 |
 | Content-language classifier | worker | Tags each category when the category lists load; tags are cached with them and recomputed when the rules' `dataVersion` changes | OD-01, ADR-0019 |
@@ -333,7 +333,7 @@ flowchart LR
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
 | `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). The root makes one per kind, with grouped Live TV's turns, and the screens get them through `AppServices.across` (`US-69b`): Movies and Series (`US-69c`) |
 | `TitleCards`, `CardLibrary`, `CardCopies`, `CardEpisodes` | `core/app/sources/cards` (L3, `CORE-20`) | One card per film and per series under All accounts (OD-24): one entry's lists (Movies and Series together: one entry held) read through `GroupedTitles.items` in the accounts' turns, one after another, and joined on the main thread within `CARD_LIMITS`; the libraries read by title, and a star or a minute written to each one that has the title (`CardLibrary`, over `AccountsLibrary`; the cards met in this session in `CardMemory`); a card's copies for **Sources**, on the page and in the player (`CardCopies`); a series in two accounts, its lists read for an episode's minute, for the copy that follows one that fails and for the next episode that only another account has (`CardEpisodes`). The rule of what is one card is `cardMatchOf` in `core/domain/matching`, over the clean title, for the grids, the search and Home (ADR-0020 §13) |
-| `SmartTitles` | `core/app/smart` (L3, `US-64`; its design: the types and the rules are in, nothing makes it yet) | Smart categories: a saved filter over whole catalogues, asked of one index at a time and merged, a page at a time, into one list of cards, 500 at most (rule 5). The filter, the ratings, the genres and the presets are `core/domain/smart`'s; the companion's half stands beside its index |
+| `SmartTitles` | `core/app/smart` (L3, `US-64`; built, and nothing makes it before the rails have it) | Smart categories: a saved filter over whole catalogues, asked of one index at a time and merged, a page at a time, into one list of cards, 500 at most (rule 5). One whose list has stayed on screen asks for the indexes that are missing, through `AccountIndexes` (OD-27). The filter, the ratings, the genres and the presets are `core/domain/smart`'s; the companion's half stands beside its index |
 | `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. The root makes it beside grouped Live TV's lists, in the same lazy chunk (`AppServices.across`, `US-69b`): Home's rows under All accounts (`ui/features/home/sources.ts`), and a film's or series' page of another account's server has its library |
 | `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
 | `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
@@ -345,7 +345,7 @@ flowchart LR
 flowchart LR
   in["HTTP from Caddy<br/>loopback only"] --> guard["Guards<br/>source-address allowlist, Host check (own channel's origins),<br/>Origin + JSON check, body limits, rate limits"]
   guard --> health["Health and capabilities"]
-  guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 20 accounts each,<br/>polls answered at once"]
+  guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 40 accounts each,<br/>polls answered at once"]
   guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>the resident indexes in one budget (ADR-0011 table),<br/>search + paged category items"]
   guard --> qa["QA sink<br/>staging instance only"]
   index --> xt["core/sources/xtream<br/>role = server"]
@@ -1153,7 +1153,7 @@ interface ServerCapabilities {
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
 interface HandoffSession { code: string; pollToken: string; expiresAt: number }   // 6 digits, 128 bits, 10 min
-/** ADR-0012 §3 (amended, OD-16): 1 to 20 accounts, in the phone's order; server memory only, read once, never logged. */
+/** ADR-0012 §3 (amended, OD-16): 1 to 40 accounts, in the phone's order; server memory only, read once, never logged. */
 interface HandoffAccount { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets }
 interface HandoffEnvelope { v: 2; enc: 'none'; accounts: HandoffAccount[] }
 interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed';
@@ -1195,7 +1195,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel` and `search`; `titles` joins them with `US-64`'s PR 3. `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search` and `titles` (`US-64`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1257,7 +1257,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `ui.mode`, `ui.dir`, `ui.locale`, `input.mode` | Ui / Input | app | TV / touch / desktop; ltr / rtl; keys / pointer / touch |
 | `connectivity` | CompanionClient + online events | app | Online flag, `ServerCapabilities` or null (always null in v0.1) |
 | `SearchVisit.view`, `.line` | SearchService | while Search is open | The cards with the text they answer; the status line for all the accounts searched (v0.2) |
-| `AccountIndexes.plan` | AccountIndexes | app; empty while Search is closed | Whose index is asked for, and how far its build is. The index itself: `Account.indexRef` (v0.2) |
+| `AccountIndexes.plan` | AccountIndexes | app; empty while neither Search nor a smart category that has stayed on screen is open (OD-27) | Whose index is asked for, and how far its build is. The index itself: `Account.indexRef` (v0.2) |
 | `update.available` | UpdateService | app | Shown on Home only, never during playback |
 | Screen models | Each feature | one navigation entry | Ephemeral lists, sort order, loading and error. Snapshot kept on the navigation stack so Back restores the screen. |
 
@@ -1535,7 +1535,7 @@ sequenceDiagram
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
 - **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
-- **A smart category's titles** (`US-64`; ADR-0011, AM-43) come from the same index: `POST /api/v1/index/<indexId>/titles` takes a filter and the excluded categories, and answers at most 100 titles and 50 KB, the newest added first, with the total and `builtAt`. What a household hides is left out by the search's own code (`shownPlaces`, `core/search`). The server keeps nothing between two pages. 404 means no index, or one of format 1 (§5.5). [`core/app/smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §5 has the reasons.
+- **A smart category's titles** (`US-64`; ADR-0011, AM-43) come from the same index: `POST /api/v1/index/<indexId>/titles` takes a filter and the excluded categories, and answers at most 100 titles and 50 KB, the newest added first, with the total and `builtAt`. What a household hides is left out by the search's own code (`shownPlaces`, `core/search`). The server keeps nothing between two pages. 404 means no index, or one of format 1 (§5.5): the device then takes the account for one without an index here, and goes on searching it. [`core/app/smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §5 has the reasons.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
 - **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order, each with this category first in `categoryIds`; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
@@ -1633,7 +1633,7 @@ sequenceDiagram
     PH->>P: account check (ONB-06) on the phone first
     P-->>PH: Active
   end
-  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v2, 1 to 20 accounts, enc none)
+  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v2, 1 to 40 accounts, enc none)
   C->>C: check the schema and the size, keep it in memory only, never logged
   TV->>C: next poll
   C-->>TV: 200 envelope (read once, then deleted)
@@ -1646,7 +1646,7 @@ sequenceDiagram
 ```
 
 - **Delivery** takes at most about 2 s plus network time, inside the 3 s target. There's **no long-poll** (CTO M-4), so Caddy needs no special flushing. Wrong codes are limited to **5 per minute per source address**, after which that address waits 1 minute (US-05 AC5).
-- **Limits:** 1 to 20 accounts, a 32 KB body, 16 open codes per instance (§7.5; why: ADR-0012 §6).
+- **Limits:** 1 to 40 accounts, a 64 KB body, 16 open codes per instance (§7.5; why: ADR-0012 §6).
 - **Reading needs the `pollToken`,** which only the TV has, so guessing a code can at most *send* accounts. The TV checks every account and saves nothing until the person presses Keep; until then the accounts are in the page's memory.
 - **Same server and user name = the same account.** `HandoffService` compares the parsed config's `SourceKey` and the trimmed user name on the main thread, as the login form does, and shows neither. A match goes through `AccountService.replace` (the same server, so the library stays): id, nickname, order and language choices stay too, and a failed or unanswered check changes nothing. Anything else is a new account.
 - **Replace isn't a default any more:** a new account whose check answered Active, on the server of a saved one that is out (or has under 6 h left), can take its place through the same `replace`, only when the person ticks it. `HandoffService` makes the offers (ADR-0012 §10): never for a saved account that a received one matches (two `replace` calls on one id would lose a login), and each saved account on one row only, the first new account of its server, in the phone's order, that answered Active. One that didn't answer gets no offer: `replace` would check it again and reject (US-08 AC4).
@@ -1835,7 +1835,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 |---|---|
 | `logs` | Last 200 redacted entries |
 | `perf` | Last 50 perf events (`DIAG-10`): type, item kind + id, `appMs`, `networkMs`, `settleMs`, outcome code |
-| `keys` | Last 50 key events: `key`, `code`, `keyCode`, the mapped action (DIAG-05) |
+| `keys` | Last 50 key events of Diagnostics' key test: `key`, `code`, `keyCode`, the mapped action (DIAG-05). No other key is recorded (US-52 AC5, 2026-12-24); the store's version 2 dropped the ones that version 1 kept |
 | `counters` | Plays started, plays failed by code (M8) |
 
 **`localStorage`** holds only `salon.boot = { v: 1, installId, uiMode? }`. It's read synchronously before the first paint, and it's used to detect evicted storage (§6.5).
@@ -1964,7 +1964,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `PROVIDER_DOWN` | HTTP 5xx, Cloudflare 52x, or 429, after the scheduler's retries (429: TL, `CORE-04b`, #39); keeps `httpStatus` and `retryAfterMs` | Same (backoff only; no circuit breaker, ADR-0004 §4) | Retry |
 | `DEVICE_OFFLINE` | `navigator.onLine === false` and the request failed | Waits for the `online` event | Retry |
 | `NOT_XTREAM` | The account check returned HTML or something that isn't JSON | No | Edit |
-| `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK | Next route **once** | Open in VLC / another app, Back |
+| `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK. `details` is `no picture` when the sound plays alone (`CHORE-CARDS-18`): the table has words of its own for it | Next route **once** | Open in VLC / another app, Back |
 | `TITLE_REMOVED` | 404 on the stream (when it can be seen) | No | Back |
 | `STREAM_FAILED` | Start failure the classifier can't pin down | Per LIVE-08 / PLY-14 | Retry, Next channel, Back |
 | `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Search: its opened categories, and the companion again after 30 s (§4.4) | Non-blocking notice |
@@ -2059,8 +2059,9 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Diagnostics screen (US-52):**
   - version and `buildId`, the platform profile and data versions (capability table, key maps, content-language rules)
   - UI mode, user agent, screen and pixel ratio
-  - `canPlayType` results, the last engine used, companion status, cache sizes
-  - the key log, and the last errors (code + redacted details)
+  - the device report (US-52b): one line per format, by `canPlayType`, `MediaSource.isTypeSupported` and, where it exists, `mediaCapabilities.decodingInfo`; what the capability table believes when it is the opposite. It is asked when the screen opens (a lazy part), plays nothing, sends no request and makes no `<video>`; an API that is missing, throws or stays silent for 1 s says "Not known"
+  - the last engine used, companion status, cache sizes
+  - the keys of the **key test**, and the last errors (code + redacted details). The root gives the input source's key log to the test alone, and only while it is open; once a Back has closed it, Back alone is still recorded for 2 s (that Back, and the second one of a TV that sends it twice)
   - **Show report as text**. Nothing is uploaded.
 - **Counters** for M8: plays started, and failures per code, split into provider-side and app-side.
 
@@ -2116,7 +2117,7 @@ flowchart LR
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
 | Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and for IPv4 only, the address checked is the one connected to, and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
-| Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 20 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
+| Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 40 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |
 | Import file | Hostile or malformed JSON | 5 MB limit, schema validation, never evaluated, all-or-nothing |
@@ -2160,7 +2161,7 @@ It runs hls.js with `enableWorker: false`, so it starts no worker of its own. It
   - route parameters are parsed as IDs
   - imports are validated against a schema
 - **Server:**
-  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
+  - every body is validated against a schema, with size limits: handoff ≤ 64 KB (1 to 40 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
   - codes must be exactly 6 digits
   - `indexId` must be 32 hex characters
   - the outbound guard from §7.2 applies

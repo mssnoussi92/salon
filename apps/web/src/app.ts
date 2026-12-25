@@ -165,6 +165,7 @@ import {
   type AccountSession,
   type AddressBar,
   type CreateFocusEngine,
+  type DiagnosticsPageDeps,
   type FocusEngine,
   type SettingsData,
   type Shell,
@@ -419,13 +420,15 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
   // passed in. The history trap goes in at the first input; where Back comes from is the map's.
   const keyMap = keyMapFor(device);
+  // No key is kept but by Diagnostics' key test, while it runs (US-52 AC5).
+  let keyTest: Parameters<DiagnosticsPageDeps['listenToKeys']>[0] = null;
   const input = createInputSource({
     document: doc,
     window: browser.window,
     keys: (key) => actionForKey(keyMap, key),
     clock,
     mode: INITIAL_INPUT_MODE[ui.mode.get()],
-    keyLog: (entry) => diagnostics.recordKey(entry),
+    keyLog: (entry) => keyTest?.(entry),
     history: browser.history,
     backDelivery: keyMap.backDelivery,
   });
@@ -922,6 +925,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             viewport: () => ({ w: browser.window.innerWidth, h: browser.window.innerHeight }),
             rules: { formats: CAPABILITY_TABLE.dataVersion, keys: KEY_MAP_TABLE.dataVersion },
             hosts: () => session.hosts(),
+            listenToKeys: (listener) => {
+              keyTest = listener;
+            },
+            report: async () => {
+              const { readDeviceReport } = await import('./device-report.ts');
+              const { window, navigator } = browser;
+              return readDeviceReport({ device, profile, clock, window, navigator });
+            },
           }),
         },
         data: dataPrivacy,

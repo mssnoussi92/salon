@@ -12,6 +12,7 @@ import {
   createOtherSources,
   lineOf,
   listWith,
+  OTHER_SOURCES_MODES,
   type AccountItem,
   type AccountSearch,
   type AccountView,
@@ -292,6 +293,9 @@ async function setup(
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),
+        leave: () => {
+          policy.leave();
+        },
         nextElsewhere: () => Promise.resolve(null),
       };
     },
@@ -458,6 +462,25 @@ describe('"Switch automatically"', () => {
     expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
     expect(p.text()).toContain(labelFor('retry'));
     expect(buttons(p)).toContain(playerEn['player.sources.more']);
+  });
+
+  it('a copy that failed starts by itself again only once the person has left the player (CHORE-CARDS-18)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    await s.policy().setMode('auto');
+    await fail(p, await film(s));
+    await fail(p, p.playback.last());
+    p.act(() => p.button(labelFor('retry')).click());
+    await fail(p, p.playback.last());
+    // Not a second time while the person is here: the panel names its account still.
+    expect(p.playback.last().accountId).toBe(A);
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    await fail(p, await film(s));
+    expect(p.playback.last().accountId).toBe(B);
   });
 
   it.each(['looking', 'trying'] as const)(
@@ -942,7 +965,13 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
         accounts: {
           pages: fakePages([
             { ...ACCOUNT, nickname: 'Trial Monday', catalogue: fakeCatalogue() },
-            { id: B, libraryKey: server, nickname: 'Backup', catalogue: fakeCatalogue() },
+            {
+              id: B,
+              libraryKey: server,
+              nickname: 'Backup',
+              catalogue: fakeCatalogue(),
+              expiresAt: new Date(2026, 11, 7, 21, 40).getTime(),
+            },
           ]),
           inUse: ACCOUNT,
         },
@@ -994,12 +1023,16 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     p.act(() => p.playback.state.set({ s: 'releasing', reason: 'ended' }));
     p.act(() => p.playback.state.set({ s: 'idle' }));
   }
-  /** `ctx` fails because its account has expired; then the panel's Replace details. */
-  async function expires(p: Player, ctx: PlayContext): Promise<void> {
+  /** `ctx` fails because its account has expired. */
+  async function expired(p: Player, ctx: PlayContext): Promise<void> {
     const error = appError('ACCOUNT_EXPIRED', 'play');
     p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
     p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
     await settle();
+  }
+  /** The same; then the panel's Replace details. */
+  async function expires(p: Player, ctx: PlayContext): Promise<void> {
+    await expired(p, ctx);
     p.act(() => p.button(labelFor('replace')).click());
   }
   /** Channel ▲, and the channel that it starts. */
@@ -1102,6 +1135,51 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       expect(s.p.writes[s.p.writes.length - 1]).toBe(`#/accounts/${B}/replace`);
     },
   );
+
+  describe('one chosen in another account whose account has expired: the panel gives that one’s date and its Replace details (CHORE-CARDS-18)', () => {
+    /** The source line and the date are Backup's; then Replace details, and where it leads. */
+    async function replaceDetails(p: Player, ctx = last(p)): Promise<string | undefined> {
+      expect(ctx.accountId).toBe(B);
+      await expired(p, ctx);
+      expect(line(p)).toContain(', Backup');
+      expect(p.text()).toContain('This account expired on Mon 7 Dec, 21:40.');
+      p.act(() => p.button(labelFor('replace')).click());
+      return p.writes[p.writes.length - 1];
+    }
+    const BACKUPS = `#/accounts/${B}/replace`;
+
+    it.each(OTHER_SOURCES_MODES)('a film (%s)', async (mode) => {
+      const s = await start();
+      await s.policy().setMode(mode);
+      await choose(s.p, 'Example Film 2');
+      expect(await replaceDetails(s.p)).toBe(BACKUPS);
+    });
+
+    it.each(OTHER_SOURCES_MODES)('a channel (%s)', async (mode) => {
+      const [one, two] = liveChannels(2) as [ItemSummary, ItemSummary];
+      const s = await start(null, zapContextOf([one, two], 0));
+      await s.policy().setMode(mode);
+      s.finder.give(copyOf(one, B));
+      await choose(s.p, 'Channel 11');
+      expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
+      expect(await replaceDetails(s.p)).toBe(BACKUPS);
+    });
+
+    it('a channel of that account in a grouped list, zapped to', async () => {
+      const [one, two] = liveChannels(2) as [ItemSummary, ItemSummary];
+      const opened = zapContextOf([one, two], 0);
+      const entries = (opened.zapList?.entries ?? []).map((entry, i) => ({
+        ...entry,
+        accountId: i === 0 ? A : B,
+      }));
+      const zapList = { listId: 'category:200', entries, index: 0 };
+      const s = await start(null, { ...opened, zapList });
+      await s.policy().setMode('off');
+      const ctx = zapped(s.p);
+      expect(ctx.item.id).toBe(two.id);
+      expect(await replaceDetails(s.p, ctx)).toBe(BACKUPS);
+    });
+  });
 
   it('C14 a busy account: "Trying again…" while its one retry waits', async () => {
     const { p } = await start();
@@ -1359,7 +1437,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     const copy = copyOf(one, B);
     const opened = zapContextOf([one, two, copy.item], 0);
     const entries = (opened.zapList?.entries ?? []).map((entry, i) =>
-      i < 2 ? entry : { item: copy.item, itemKey: copy.itemKey, accountId: B },
+      i < 2 ? { ...entry, accountId: A } : { item: copy.item, itemKey: copy.itemKey, accountId: B },
     );
     const s = await start(null, {
       ...opened,

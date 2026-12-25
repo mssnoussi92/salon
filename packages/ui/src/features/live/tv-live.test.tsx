@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import header from '../../shell/header/header.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import {
   cached,
   categories,
@@ -87,6 +88,8 @@ describe('the rows and the wall', () => {
     const l = await onTv();
     expect(l.focused()).toBe('channels-100');
     expect(wall(l)).toEqual(['Channel 1', expect.stringContaining('Category 1')]);
+    // Nothing known of what is on: the name has the programme's room.
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(true);
     l.press('down');
     expect(l.index()).toBe(1);
     expect(focusedRow(l)?.textContent).toContain('Channel 2');
@@ -105,6 +108,7 @@ describe('the rows and the wall', () => {
     expect(wall(l)[1]).toContain('Channel 1');
     expect(wall(l)[1]).toContain('Later 1');
     expect(focusedRow(l)?.textContent).toContain('Show 1');
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(false);
   });
 
   it('on the categories the wall says the open one, and how many channels', async () => {
@@ -112,6 +116,29 @@ describe('the rows and the wall', () => {
     l.press('left');
     expect(l.focused()).toBe('rail');
     expect(wall(l)).toEqual(['Category 1', '40 channels']);
+  });
+
+  it('an arrow held crosses a long rail as it crosses a long list, and says where it is', async () => {
+    await loadRace();
+    const many = (catalogue: FakeCatalogue): void => {
+      standard(catalogue);
+      catalogue.categories.mockResolvedValue(cached(categories(1_800)));
+    };
+    const l = await onTv({ setup: many });
+    l.press('left');
+    l.press('down');
+    for (let n = 0; n < 9; n += 1) l.press('down', 'repeat');
+    expect(l.index()).toBe(1);
+    // 6 s of a key held, a repeat every 50 ms.
+    for (let n = 0; n < 120; n += 1) {
+      sync(() => l.clock.advance(50));
+      sync(() => dom.frames());
+      l.press('down', 'repeat');
+    }
+    expect(l.focused()).toBe('rail');
+    expect(l.index()).toBeGreaterThan(400);
+    expect(l.host.querySelector('main nav')?.textContent).toContain('of 1,800');
+    l.press('down', 'up');
   });
 
   it('Right reaches the star, OK saves the channel, and the row says so', async () => {

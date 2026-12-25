@@ -513,7 +513,6 @@ function GridArea(props: {
   readonly restore: Restore;
 }) {
   const { model, mode, tv = null, titleId, restore } = props;
-  const { t, format } = useTranslator();
   const { engine, scope, scoped } = useFocusEngine();
   const list = useStore(model.list);
   const items = useStore(model.items);
@@ -564,14 +563,7 @@ function GridArea(props: {
     const at = engine.focused.get();
     if (at === null || at.id.startsWith(`${scope}/`)) engine.focus(scoped(gridId));
   }, [engine, scope, scoped, gridId, shown, settledList, restore]);
-  const pillText = useMemo(
-    () =>
-      mode === 'tv'
-        ? (position: number, total: number) =>
-            t('browse.position', format.number(position), format.number(total))
-        : undefined,
-    [mode, t, format],
-  );
+  const pillText = usePillText(mode === 'tv');
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) {
     return (
@@ -606,6 +598,18 @@ function GridArea(props: {
   );
 }
 
+/** "412 of 2,000" (05 §4.7), where a held arrow races: the race needs it (virtual/DESIGN.md §17). */
+function usePillText(wanted: boolean): ((position: number, total: number) => string) | undefined {
+  const { t, format } = useTranslator();
+  return useMemo(
+    () =>
+      wanted
+        ? (position, total) => t('browse.position', format.number(position), format.number(total))
+        : undefined,
+    [wanted, t, format],
+  );
+}
+
 /** The rail (TV, desktop): the visible categories, the selected one marked (05 §4.7). */
 function Rail(props: {
   readonly model: BrowseModel;
@@ -618,6 +622,8 @@ function Rail(props: {
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
   const label = t(WORDS[model.section.kind].categories);
+  // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
+  const pillText = usePillText(tv !== null);
   const options = useCategoryOptions<BrowseEntry>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
@@ -658,6 +664,7 @@ function Rail(props: {
           layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIndex(model)}
           onAction={onAction}
+          {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
     </nav>

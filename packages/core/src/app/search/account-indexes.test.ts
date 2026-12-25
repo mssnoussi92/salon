@@ -739,6 +739,47 @@ describe('Search closes, and opens again', () => {
   });
 });
 
+describe('a smart category asks too, by the same rules (US-64, OD-27)', () => {
+  it('one screen at a time: the one that closes late stops nothing of the other’s', async () => {
+    const t = setupIndexes();
+    t.indexes.follow([id(3)], { by: 'smart' });
+    await t.time.run(SECOND);
+    // Search opens before the category has closed.
+    t.indexes.follow(ALL);
+    t.indexes.leave('smart');
+    await t.time.run(3 * BUILT);
+    // The one that ran goes on; the companion says "later" until it has ended.
+    expect(t.companion.started).toEqual([3, 1, 2]);
+    expect(t.companion.asked).not.toContain('cancel 3');
+    expect(t.companion.mostAtOnce).toBe(1);
+    // And back: a new opening, for which nothing is left to ask.
+    t.indexes.follow([id(1)], { by: 'smart' });
+    t.indexes.leave();
+    expect(t.phases()).toEqual(['rest']);
+    t.indexes.leave('smart');
+    expect(t.indexes.plan.get()).toEqual([]);
+    expect(t.time.pending()).toBe(0);
+  });
+
+  it('for an index that has no filters a build is asked, as if there were none; Search keeps it', async () => {
+    const t = setupIndexes({ accounts: [1, 2] });
+    t.built(1, HOUR);
+    t.built(2, HOUR);
+    t.companion.withoutFilters.add(indexOf(2));
+    t.indexes.follow([id(1), id(2)]);
+    await t.time.run(HOUR);
+    expect(t.companion.calls).toEqual([]);
+    t.indexes.follow([id(1), id(2)], { by: 'smart', without: new Set([id(2)]) });
+    await t.time.run(SECOND);
+    expect(t.companion.asked).toEqual(['ensure 2']);
+    expect(t.indexes.refOf(id(2))).toMatchObject({ indexId: indexOf(2) });
+    await t.time.run(BUILT);
+    expect(t.phases()).toEqual(['rest', 'rest']);
+    // The new one's, and never `null`.
+    expect(t.kept).toEqual([['2', { indexId: indexOf(2), builtAt: expect.any(Number) as number }]]);
+  });
+});
+
 describe('is there a companion? (DESIGN.md §4)', () => {
   it('I20 is asked when Search opens while it is null, then 30 s after each answer; never while Search is closed, never two at once', async () => {
     const t = setupIndexes({ capabilities: null });

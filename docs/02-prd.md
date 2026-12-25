@@ -602,7 +602,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SRV-16 | API caching proxy | C | Later (was R3) | |
 | SRV-17 | [MOONSHOT] Own-media source | W | Later | |
 | SRV-18 | [MOONSHOT] Home automation hooks | W | Later | |
-| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; 1 to 20 accounts kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2, **round 14** (OD-16) | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
+| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; 1 to 40 accounts kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2, **round 14** (OD-16) | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
 | **SRV-20** (new) | **Updates with no device action:** deploy and roll back with one command; devices get the new version at their next load | M | v0.1 | Deploy to staging, promote the same build to production, and roll back: one command each |
 | SEC-01 | No third-party telemetry | M | v0.1 | |
 | SEC-02 | Credentials hidden everywhere | M | v0.1 | |
@@ -1188,7 +1188,7 @@ It appears once per provider host, as a step after the first successful login on
 - **AC2** (`DIAG-10`, v0.1) A performance log keeps the last 50 events: app start to usable Home, Play to first frame (live and VOD, with the playback engine used), zap to first frame, opening a category and, from v0.2, search. Each event shows the app's share and the network or provider's share where they can be measured, with a P50/P90 summary.
 - **AC3** The log contains **no credentials and no full stream URLs**; items are recorded only by kind and id.
 - **AC4** **Show report as text** displays the report for copying. Nothing is uploaded anywhere.
-- **AC5** (`DIAG-05`, v0.2) The screen adds the device report: the browser identification (user agent), the screen size and pixel ratio, the formats the browser reports it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3, from `canPlayType` and the media checks) and the remote keys received during this session. Until then, the G0a probe page records these facts for each device (OD-02 D-7).
+- **AC5** (`DIAG-05`, v0.2) The screen adds the device report: the browser identification (user agent), the screen size and pixel ratio, the formats the browser reports it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3, from `canPlayType` and the media checks) and the remote keys received during this session. Until then, the G0a probe page records these facts for each device (OD-02 D-7). (amended 2026-12-24, `US-52b`) **The keys are those of a key test, not of the session:** **Test the keys** opens it, each key then shows with its name, its code and what Salon does with it, and does nothing else; Back ends it, or 30 seconds without a key. No key is recorded outside it: a session's keys can hold a password typed on the remote, and the report is made to be sent. What Salon's own table believes stands beside the browser's answer where the two differ.
 
 #### US-53 · Data and privacy settings — `SET-04` (S)
 - **AC1** Settings offers **Clear catalogue cache**, **Clear watch progress**, **Remove all accounts from this device** and **Reset app**. Each asks for confirmation and says what will be lost.
@@ -1318,7 +1318,7 @@ It appears once per provider host, as a step after the first successful login on
 ## 5. Non-functional requirements
 
 ### 5.1 Performance budgets
-The **reference TV** is the slower of the LG browser and the CHiQ launcher's WebView, measured at G0a. Until then, assume a browser engine as old as Chromium 79, about 1.5 GB of RAM and a 1080p interface (UNVERIFIED). Timings assume a healthy provider and a good wired or Wi-Fi connection. The provider's share is recorded separately in `DIAG-10`.
+The **reference TV** is the slower of the LG browser and the CHiQ launcher's WebView, measured at G0a. Until then, assume a browser engine as old as Chromium 79, about 1.5 GB of RAM and a 1080p interface (UNVERIFIED). *(2026-12-24: the household's Android TV has been measured, 1,349 MB and a 1080p interface: [results](qa/and-00-results.md). The LG hasn't.)* Timings assume a healthy provider and a good wired or Wi-Fi connection. The provider's share is recorded separately in `DIAG-10`.
 
 **Timings (P50 target / P90 limit)**
 

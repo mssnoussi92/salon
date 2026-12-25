@@ -4,6 +4,20 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-28 · The TV's lists are rebuilt on the web and measured on the TV, before anything is made a second time (2026-12-24)
+Owner decision, given in chat on 2026-12-24. The orchestrator told the owner the results of the three parts of the measure on the TV ([`AND-00`](qa/and-00-results.md)) and recommended the order below. The owner said go. Recorded by the orchestrator.
+
+**Decision:** the TV's lists and walls are first rebuilt on the web side, with the real look, as a prototype that is measured on the owner's TV (`UI-21`). Making the TV's screens a second time in Android's own way (Compose) stays ready as the second plan, for the case where the prototype fails ([ADR-0023](adr/0023-tv-screens-in-compose.md)). If the prototype passes, every device keeps one interface, as OD-22 item 4 has it.
+
+**Still the owner's to decide, only if the prototype fails:** the second plan and its price, **every new screen of the TV made twice.** The owner accepted that price on 2026-12-22, before any figure was known (ADR-0021 §12); it is put to the owner again, with the figures.
+
+**How** (the orchestrator's part, which it can change):
+- the technique, in ADR-0023 §2 and `UI-21`'s brief;
+- the limits, in ADR-0021 §1.5, two of them set by us: 350 MB for this TV, and the frames judged by the decoder's count;
+- the order of the items: what starts now and what waits for `UI-21` is in [07 §6.1](07-delivery-plan.md).
+
+---
+
 ## OD-27 · Opening a smart category may prepare the catalogue too, as opening Search does (2026-12-24)
 Owner decision, given in chat on 2026-12-24. The orchestrator asked, in French, whether opening a smart category may also start the preparation of an account's whole film list on the home server, which only opening Search starts today, never during a playback, and recommended yes, by the same rules. The owner answered yes. Recorded by the orchestrator.
 

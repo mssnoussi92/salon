@@ -42,7 +42,7 @@ import {
   type PlayerEngineFactory,
   type Unsubscribe,
 } from '@salon/core/ports';
-import type { OutsideTextEngine, OutsideTextTrack, SeekInPlace } from '@salon/core/app';
+import type { OutsideTextEngine, OutsideTextTrack, SeekInPlace, SoundAlone } from '@salon/core/app';
 import { mimeOf } from '@salon/core/capabilities';
 import { EngineListeners, showsFrame, whenEmptied, type PendingLoad } from './engine-parts.ts';
 import {
@@ -59,6 +59,9 @@ import {
 import { mediaFailure, playFailure } from './media-errors.ts';
 import { OutsideTrack } from './outside-track.ts';
 import { videoOf } from './video-host.ts';
+
+/** CORE-20: a film starts with its sound and no picture. */
+const SOUND_ALONE: SoundAlone = { kind: 'decode', soundAlone: true };
 
 export interface Html5EngineDeps {
   /** For the teardown's safety limit only. */
@@ -172,7 +175,7 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
     return this.video.play().then(
       () => {
         // The muted start of a load that was `blocked`: its first frame is here, not in `load()`.
-        if (this.soundAlone()) throw new EngineFailure({ kind: 'decode' });
+        if (this.soundAlone()) throw new EngineFailure(SOUND_ALONE);
       },
       (error: unknown) => {
         throw new EngineFailure(playFailure(error, this.elementError()));
@@ -322,7 +325,7 @@ class Html5Engine implements PlayerEngine, SeekInPlace, OutsideTextEngine {
   private checkFirstFrame(): void {
     const pending = this.pending;
     if (pending === null || !pending.played || !showsFrame(this.video)) return;
-    this.settle(this.soundAlone() ? { kind: 'decode' } : null);
+    this.settle(this.soundAlone() ? SOUND_ALONE : null);
   }
 
   /**

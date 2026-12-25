@@ -75,6 +75,7 @@ async function device(): Promise<SearchDevice> {
     clock: systemClock,
     logins: mocks.map(({ url: baseUrl, credentials }) => ({ baseUrl, ...credentials })),
     limits: { pollMs: 50 },
+    pages: { stayMs: 50 },
   });
   undo.push(() => {
     started.stop();
@@ -132,5 +133,41 @@ it('three accounts, one slow and one refused, in French and in Arabic, then with
   expect(said).toContain('search: answered');
   expect(said).not.toMatch(/etrange|Étrange|مثال|USER|PASS|127\.0\.0\.1|Example/);
   // Whole lists were asked by the server alone, and no stream by anybody.
+  expect(mocks.map((mock) => mock.counters().streamRequests)).toEqual([0, 0, 0]);
+});
+
+it('a smart category asks for the three indexes itself, and reads one list of the two that come (US-64)', async () => {
+  const t = await device();
+  mocks[2]?.use('refused-login', { route: 'api' });
+  const filter = { v: 1, kind: 'movie', languages: ['fr'] } as const;
+  const visit = t.smart.open({ id: 'own-a', name: 'Evenings', filter });
+  expect(visit.state.get()).toEqual({ s: 'loading' });
+  await expect.poll(() => visit.state.get(), SOON).toEqual({ s: 'preparing' });
+
+  const third = { say: 'limited-for', count: 1, accountId: t.ids[2] };
+  await expect.poll(() => visit.line.get(), { ...SOON, timeout: 40_000 }).toEqual(third);
+  const cards = (): string[] => {
+    const now = visit.state.get();
+    return now.s === 'ready' ? cardsIn(t, now) : [now.s];
+  };
+  // Newest first, and one film for one year; nobody has opened a category on this device.
+  await expect
+    .poll(cards, SOON)
+    .toEqual([
+      'Example Grand Film 1 2',
+      'Example Le Film Étrange 1 2',
+      'Example Voyage 1',
+      'Example Petit Film 1',
+      'Example Film Seul 1',
+      'Example Petit Film 2',
+      'Example Night Story 2',
+      'EXAMPLE VOYAGE 2',
+    ]);
+  expect(visit.state.get()).toMatchObject({ s: 'ready', waiting: 0, end: 'whole' });
+  visit.close();
+
+  const said = JSON.stringify(t.log());
+  expect(said).toContain('smart: the accounts have answered');
+  expect(said).not.toMatch(/Evenings|USER|PASS|127\.0\.0\.1|Example/);
   expect(mocks.map((mock) => mock.counters().streamRequests)).toEqual([0, 0, 0]);
 });

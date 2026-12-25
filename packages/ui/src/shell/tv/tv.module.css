@@ -1,0 +1,526 @@
+/* What only the TV loads of the screens with a list (UI-21): the stage, the rows of channels, the wall of
+   posters. One sheet for both screens: each file of its own starts gzip again, and all the sheets together
+   have a budget (04 B6). TV px, 16 to a rem. Logical longhands, no inset-* (04 §1.6). */
+
+/* Boxes as large as what holds them. */
+.wall,
+.light,
+.letters,
+.picture,
+.ornament,
+.marks,
+.whole,
+.grown {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, the same in both directions */
+  left: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* ---- The stage behind a list (UX §2.12 to §2.14, §3.2, §3.6). What stands still is one layer (.stage);
+   the words and the window are small layers of their own, so that nothing under them is drawn again when
+   they change. ---- */
+
+/* The page over the stage: its parts have fixed places on the 1920 × 1080 canvas; the table takes the
+   height that is left. */
+.page {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  right: 0;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+
+  /* Opaque, so that the browser draws nothing of the page's own wall under it. */
+  background-color: var(--color-wall-mid);
+  will-change: transform;
+}
+
+.wall {
+  background-image: var(--matter-wall);
+}
+
+/* The lamp: Live TV's stands at the window's edge, the films' over the end of the wall (UX §2.12). */
+.list .light {
+  background-image: radial-gradient(
+    ellipse 56.25rem 28.75rem at 86.875rem 13.125rem,
+    var(--wall-light)
+  );
+}
+
+.grid .light {
+  background-image: radial-gradient(
+    ellipse 52.5rem 31.25rem at 83.125rem 1.875rem,
+    var(--wall-light)
+  );
+}
+
+[dir='rtl'] .light {
+  transform: scaleX(-1);
+}
+
+.table {
+  position: absolute;
+  bottom: 0;
+  inline-size: 100%;
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
+}
+
+.list .table {
+  top: 23.5rem;
+}
+
+.grid .table {
+  top: 16.875rem;
+}
+
+/* ---- The wall's words ---- */
+.words {
+  position: absolute;
+  overflow: hidden;
+  contain: strict;
+  margin-inline-start: 6rem;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.twoLines {
+  top: 9.75rem;
+  inline-size: 64rem;
+  block-size: 11.25rem;
+}
+
+/* The facts stand on the title's line (05 §4.7). */
+.oneLine {
+  top: 8.75rem;
+  display: flex;
+  align-items: baseline;
+  inline-size: 67.375rem;
+  block-size: 7rem;
+}
+
+.title {
+  overflow: hidden;
+  font-size: var(--type-wall-2-size);
+  font-weight: var(--type-wall-2-weight);
+  letter-spacing: var(--type-wall-tracking);
+  line-height: 6.25rem;
+  text-overflow: ellipsis;
+}
+
+.title > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The next size down, on the same line (05 §2.4). */
+.small {
+  font-size: 3.5rem;
+}
+
+.facts {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+  text-overflow: ellipsis;
+}
+
+.twoLines .facts {
+  max-inline-size: 59.5rem;
+  margin-block-start: var(--space-3);
+}
+
+.oneLine .title {
+  flex: 0 1 auto;
+  max-inline-size: 48rem;
+}
+
+.oneLine .facts {
+  flex: 0 0 auto;
+  margin-inline-start: 2.25rem;
+}
+
+.chips {
+  flex: none;
+  margin-inline-start: 1.5rem;
+}
+
+/* ---- The columns on the table (05 §3.2): the categories 96 → 396, what one chooses from 430 → 1824,
+   each box with the 16 TV px of room its list keeps around its tiles. ---- */
+.rail {
+  position: absolute;
+  bottom: 0;
+  inline-size: 20.75rem;
+  margin-inline-start: 5rem;
+}
+
+.main {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  inline-size: 89.125rem;
+  margin-inline-start: 25.875rem;
+}
+
+.inList {
+  top: 24.375rem;
+}
+
+.inGrid {
+  top: 17.75rem;
+}
+
+/* Sort and ⋯ until the accounts' sheet has them (UI-13b b7): on the wall, at its end or beside the
+   window. Above the table's own column, where they stand in the focus. */
+.tools {
+  position: absolute;
+  bottom: 100%;
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-block-end: 2.25rem;
+  padding-inline-end: 1rem;
+}
+
+.inList .tools {
+  padding-inline-end: 28.25rem;
+}
+
+/* ---- The arch window (UX §2.14): 1404, 48, 420 × 330, its rim the lamp's ---- */
+.window {
+  position: absolute;
+  top: 3rem;
+  box-sizing: border-box;
+  inline-size: 26.25rem;
+  block-size: 20.5rem;
+  margin-inline-start: 87.75rem;
+  padding: 2px;
+  padding-block-end: 0;
+  border-radius: 13.125rem 13.125rem 0 0;
+  background-image: var(--window-rim);
+  contain: strict;
+  will-change: transform;
+}
+
+/* The channel's plate (../../components/plate.tsx), in the window's shape. */
+.window .pane {
+  block-size: 100%;
+  padding-block-start: 0;
+  border-radius: 13rem 13rem 0 0;
+  box-shadow: none;
+}
+
+.pane > img {
+  padding: 3.7rem 3.9rem;
+}
+
+.pane > span {
+  font-size: var(--type-wall-2-size);
+}
+
+/* ---- A channel's row, painted (UI-21; UX §3.2, §4.6): a layer of 1,394 × 84 TV px with its plate and
+   its words. The focused one stands over it, drawn again on its linen, a layer that moves. TV px, 16 to a
+   rem. */
+.channel {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0.875rem;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-on-table);
+  text-align: start;
+}
+
+.plate {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  inline-size: 6.75rem;
+  block-size: 4.125rem;
+  border-radius: 0.9rem;
+  background-color: var(--color-plate-2);
+  background-image: var(--matter-plate);
+}
+
+.letters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-inverse);
+  font-size: var(--type-body-lg-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.letters[hidden] {
+  display: none;
+}
+
+/* The logo whole, a seventh of the plate's height around it. */
+.logo {
+  position: absolute;
+  top: 0.5rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  left: 0.5rem;
+  inline-size: 5.75rem;
+  block-size: 3.125rem;
+  object-fit: contain;
+}
+
+.number {
+  flex: none;
+  inline-size: 3.75rem;
+  text-align: end;
+}
+
+.name {
+  flex: none;
+  inline-size: 17.25rem;
+  margin-inline-start: 1.5rem;
+}
+
+.programme {
+  flex: none;
+  inline-size: 34rem;
+  margin-inline-start: 1.5rem;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ends {
+  flex: none;
+  inline-size: 11.5rem;
+  margin-inline-start: 5rem;
+  text-align: end;
+}
+
+.name,
+.programme {
+  display: block;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.number,
+.ends {
+  font-size: 1.625rem;
+}
+
+/* The star: a mark when it is a favourite; its own stop, so it shows there in any case. */
+.star,
+.linenStar {
+  position: absolute;
+  top: 0.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin-inline-start: 67.4rem;
+}
+
+.star {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.starOn,
+.starOff {
+  display: none;
+}
+
+.star[aria-pressed='true'] .starOn,
+.onStar .star[aria-pressed='false'] .starOff {
+  display: flex;
+}
+
+/* ---- The focused row, drawn again on its linen (UX §2.8): one layer, the only thing drawn when the focus
+   moves. The dark gap, then the ring in the lamp's colour. The marks take their ink from the tokens. ---- */
+.linen {
+  --color-accent: var(--color-text-inverse);
+  --color-accent-2: var(--color-text-inverse-soft);
+}
+
+.linenRow,
+.linenStar {
+  background-color: var(--color-focus);
+  box-shadow:
+    0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
+    0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
+}
+
+.linenRow {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-inline-end: 2.25rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-inverse);
+}
+
+.linenStar {
+  border-radius: var(--radius-pill);
+  visibility: hidden;
+}
+
+.linen .channel {
+  position: relative;
+  color: var(--color-text-inverse-soft);
+}
+
+.linen .programme {
+  color: var(--color-text-inverse);
+}
+
+/* Nothing known of what is on: the name has that room too. */
+.channel[data-bare] .name {
+  inline-size: 52.75rem;
+}
+
+.channel[data-bare] .programme {
+  display: none;
+}
+
+/* On the star: the row under it is as it was. */
+.onStar .linenRow,
+.onStar .channel {
+  visibility: hidden;
+}
+
+.onStar .linenStar {
+  visibility: visible;
+}
+
+/* OK held down (UX §2.9). */
+.linen[data-pressed] > * {
+  transform: scale(var(--pressed-scale));
+}
+
+/* ---- The wall of posters, painted (UI-21; UX §2.8, §2.11, §3.2, §4.7). Six posters of 206 × 309 TV px
+   are one layer, drawn when the line is filled. The focused one stands over it, drawn again 1.08 × larger in
+   its frame, a layer that moves; its halo is another, under the lines, drawn once. */
+.poster {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-poster);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+}
+
+.picture {
+  object-fit: cover;
+}
+
+/* No picture's box before its picture. */
+.logo,
+.picture {
+  visibility: hidden;
+}
+
+.logo[data-loaded],
+.picture[data-loaded] {
+  visibility: visible;
+}
+
+.thread {
+  position: absolute;
+  bottom: var(--space-3);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  left: var(--space-3);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  right: var(--space-3);
+}
+
+.tick {
+  position: absolute;
+  top: var(--space-2);
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-inline-end: var(--space-2);
+}
+
+/* The focused poster (UX §2.8 sign 2): its own copy, at its size, in the layer that has the frame. */
+.grown {
+  transform: scale(var(--focus-scale));
+}
+
+.lit[data-pressed] .whole {
+  transform: scale(var(--pressed-scale));
+}
+
+/* The frame: linen, then a dark gap, around the poster at its focused size (1.08): 4 % of the poster and
+   the two widths beyond it on each side. */
+.frame {
+  --out-inline: calc(var(--tile-inline) * 0.04 + var(--focus-frame-width) + var(--focus-frame-gap));
+  --out-block: calc(var(--tile-block) * 0.04 + var(--focus-frame-width) + var(--focus-frame-gap));
+
+  box-sizing: border-box;
+  inline-size: calc(var(--tile-inline) + 2 * var(--out-inline));
+  block-size: calc(var(--tile-block) + 2 * var(--out-block));
+  margin-block-start: calc(-1 * var(--out-block));
+  margin-inline-start: calc(-1 * var(--out-inline));
+  border: var(--focus-frame-width) solid var(--color-focus);
+  border-radius: calc(
+    var(--radius-poster) * 1.08 + var(--focus-frame-width) + var(--focus-frame-gap)
+  );
+  box-shadow: inset 0 0 0 var(--focus-frame-gap) var(--focus-gap-color);
+}
+
+/* The lamp's halo behind it: 1.7 × the poster's width, 2.2 × its height (UX §2.8 sign 3). */
+.halo {
+  inline-size: calc(var(--tile-inline) * 1.7);
+  block-size: calc(var(--tile-block) * 2.2);
+  margin-block-start: calc(var(--tile-block) * -0.6);
+  margin-inline-start: calc(var(--tile-inline) * -0.35);
+  background-image: var(--focus-halo);
+}
+
+/* The mark of the focus is the layer over these (UX §2.8). */
+.channel:focus,
+.star:focus,
+.poster:focus {
+  outline: none;
+}

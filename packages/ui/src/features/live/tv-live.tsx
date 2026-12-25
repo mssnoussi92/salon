@@ -5,10 +5,10 @@
 import type { ChannelSource } from '@salon/core/app';
 import type { ReadableStore, Unsubscribe } from '@salon/core/ports';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Artwork } from '../../components/artwork.tsx';
 import { cx } from '../../components/control.ts';
-import { QueuedImage, usePicture } from '../../components/picture.tsx';
-import { initialsOf } from '../../components/plate.tsx';
 import type { ImagePipeline } from '../../components/image-pipeline.ts';
+import { initialsOf } from '../../components/plate.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -24,7 +24,6 @@ import { isFavourites } from './lists.ts';
 import { starIdOf } from './live-model.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
-import styles from './tv-live.module.css';
 
 const { truncate, visuallyHidden, tabularNums } = UTILITY_CLASSES;
 
@@ -80,11 +79,11 @@ export function channelRows<E extends LiveEntry, R>(
     let row: R | undefined;
     const nodes = made(
       <>
-        <button type="button" class={styles.channel} data-part="row">
-          <span class={styles.plate} aria-hidden="true">
-            <span class={styles.letters} data-part="letters" />
+        <button type="button" class={tvStyles.channel} data-part="row">
+          <span class={tvStyles.plate} aria-hidden="true">
+            <span class={tvStyles.letters} data-part="letters" />
             <img
-              class={styles.logo}
+              class={tvStyles.logo}
               data-part="logo"
               width={92}
               height={50}
@@ -92,23 +91,23 @@ export function channelRows<E extends LiveEntry, R>(
               decoding="async"
             />
           </span>
-          <span class={cx(styles.number, tabularNums)} data-part="number" />
-          <bdi dir="auto" class={cx(styles.name, truncate)} data-part="name" />
-          <bdi dir="auto" class={cx(styles.programme, truncate)} data-part="programme" />
-          <span class={cx(styles.ends, tabularNums)} data-part="ends" />
+          <span class={cx(tvStyles.number, tabularNums)} data-part="number" />
+          <bdi dir="auto" class={cx(tvStyles.name, truncate)} data-part="name" />
+          <bdi dir="auto" class={cx(tvStyles.programme, truncate)} data-part="programme" />
+          <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
           <span class={visuallyHidden} data-part="also" />
         </button>
         {starred && (
           <button
             type="button"
-            class={styles.star}
+            class={tvStyles.star}
             data-part="star"
             aria-label={t('components.favourite')}
           >
-            <span class={styles.starOff}>
+            <span class={tvStyles.starOff}>
               <Icon name="star" />
             </span>
-            <span class={styles.starOn}>
+            <span class={tvStyles.starOn}>
               <Icon name="star-filled" />
             </span>
           </button>
@@ -144,6 +143,7 @@ export function channelRows<E extends LiveEntry, R>(
       say.number(item.num === undefined ? '' : String(item.num));
       say.name(item.title);
       say.programme(on?.title ?? '');
+      control.toggleAttribute('data-bare', on === undefined);
       say.ends(on === undefined ? '' : t('live.ends', format.time(on.end)));
       say.also(model.across === undefined ? '' : also(model.across.sourcesOf(next)));
       const pressed = model.starred.get()(next) ? 'true' : 'false';
@@ -172,11 +172,11 @@ export function channelRows<E extends LiveEntry, R>(
       focus(starred) {
         // The row again, in ink on its linen, with the chevron that says "Right gives more".
         const [over] = made(
-          <div class={styles.linen}>
-            <div class={styles.linenRow}>
+          <div class={tvStyles.linen}>
+            <div class={tvStyles.linenRow}>
               <Icon name="chevron-end" />
             </div>
-            <div class={styles.linenStar} />
+            <div class={tvStyles.linenStar} />
           </div>,
         );
         if (over === undefined) throw new Error('no linen');
@@ -185,7 +185,7 @@ export function channelRows<E extends LiveEntry, R>(
         return {
           over,
           show(item, _index, second, tile) {
-            over.classList.toggle(styles.onStar ?? '', second);
+            over.classList.toggle(tvStyles.onStar ?? '', second);
             twin.write(item);
             twin.logo.follow(tile?.logo);
           },
@@ -292,21 +292,15 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
     <>
       <div ref={host} />
       <div class={tvStyles.window} aria-hidden="true" data-stage="window">
-        <div class={tvStyles.pane}>
-          {item !== undefined && (
-            <WindowPlate key={item.image} name={item.title} logo={item.image} />
-          )}
-        </div>
+        <Artwork
+          name={item?.title ?? ''}
+          src={item?.image}
+          shape="logo"
+          width={294}
+          height={210}
+          class={tvStyles.pane}
+        />
       </div>
     </>
-  );
-}
-
-function WindowPlate({ name, logo }: { readonly name: string; readonly logo: string | undefined }) {
-  const picture = usePicture(logo, 'logo');
-  return picture.missing ? (
-    <bdi class={tvStyles.letters}>{initialsOf(name)}</bdi>
-  ) : (
-    <QueuedImage picture={picture} width={294} height={210} class={tvStyles.logo} />
   );
 }

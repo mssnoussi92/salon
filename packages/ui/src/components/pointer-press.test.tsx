@@ -92,6 +92,10 @@ describe('the line under a field that is left', () => {
   });
 
   for (const [what, end] of [
+    [
+      'the menu of a Mac’s Ctrl+click',
+      () => send(new MouseEvent('contextmenu', { bubbles: true })),
+    ],
     ['a key', () => send(new KeyboardEvent('keydown', { bubbles: true }))],
     ['dragged text', () => send(new Event('pointercancel', { bubbles: true }))],
     ['another window', () => sync(() => void window.dispatchEvent(new Event('blur')))],
@@ -105,6 +109,19 @@ describe('the line under a field that is left', () => {
       expect(line()).toBe('Added http://.');
     });
   }
+
+  it('a finger’s long press, its menu event first: the tap after it waits for its own release', async () => {
+    const { leave, line } = edited();
+    send(new MouseEvent('contextmenu', { bubbles: true }));
+    expect(pointerPress.get()).toBe(false);
+    mouse('mousedown');
+    leave();
+    await frame();
+    expect(line()).toBeUndefined();
+    mouse('mouseup');
+    await frame();
+    expect(line()).toBe('Added http://.');
+  });
 
   it('the screen left during a press: nothing listens any more, and the next one starts afresh', () => {
     const { k } = edited();

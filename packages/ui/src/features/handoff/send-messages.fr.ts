@@ -34,7 +34,7 @@ export const handoffSendFr = {
   'handoff.send.block.code': 'Saisissez les 6 chiffres affichés sur la TV.',
   'handoff.send.block.tick': 'Cochez au moins un compte.',
   'handoff.send.block.many':
-    'Cochez 20 comptes au plus : c’est le maximum qu’un code peut transmettre.',
+    'Cochez 40 comptes au plus : c’est le maximum qu’un code peut transmettre.',
   'handoff.send.block.wait': 'Trop de codes erronés. Attendez une minute, puis réessayez.',
   'handoff.send.sent': 'Envoyé. Regardez la TV.',
   'handoff.send.sent.count': (n: number) =>
@@ -58,7 +58,7 @@ export const handoffSendFr = {
         'Les identifiants enregistrés de # comptes cochés ne peuvent plus être lus sur cet appareil, donc rien n’a été envoyé. Ils sont maintenant décochés : remplacez leurs identifiants dans Comptes pour les envoyer.',
     }),
   'handoff.send.many':
-    'Un code transmet 20 comptes au plus, donc rien n’a été envoyé. Décochez-en quelques-uns.',
+    'Un code transmet 40 comptes au plus, donc rien n’a été envoyé. Décochez-en quelques-uns.',
   'handoff.send.foot':
     'Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus.',
   'handoff.send.asking': 'Connexion au serveur de la maison…',

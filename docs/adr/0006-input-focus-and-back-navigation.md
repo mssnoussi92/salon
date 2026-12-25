@@ -13,7 +13,7 @@
 - An Arabic interface (right-to-left) comes Later and must not need a rewrite.
 
 ## Decision
-1. **Input normalisation.** Raw events are turned into a closed set of semantic `InputAction`s through a **`KeyMapProfile` per platform, stored as data**. The profile maps keys (by `key`, with a `keyCode` fallback such as `kc:461`) and declares `backDelivery: popstate | keydown | native-event`. Native shells add key bridges (Android `dispatchKeyEvent`) that feed the same `InputSource`. Each event carries `phase` (down, repeat, up) and `heldMs` for scrolling faster while a key is held (`NAV-06`). Received keys are logged for Diagnostics.
+1. **Input normalisation.** Raw events are turned into a closed set of semantic `InputAction`s through a **`KeyMapProfile` per platform, stored as data**. The profile maps keys (by `key`, with a `keyCode` fallback such as `kc:461`) and declares `backDelivery: popstate | keydown | native-event`. Native shells add key bridges (Android `dispatchKeyEvent`) that feed the same `InputSource`. Each event carries `phase` (down, repeat, up) and `heldMs` for scrolling faster while a key is held (`NAV-06`). Received keys are logged for Diagnostics (amended 2026-12-24: only by its key test, while it is open).
 2. **A logical focus tree, not DOM geometry:**
    - Node types: `item`, `row`, `column`, `grid`, `zone`, `trap` (dialog).
    - **Rows, lists and grids always move by index** (`count`, `columns`). The virtualiser renders the window around the focused index, so focus never depends on tiles being in the DOM, and no layout is measured on a key press.
@@ -56,3 +56,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. A2 accepted by the owner: app stack plus one trap entry replaces "one history entry per screen" (C-7). Focus rule made precise: index-based for rows, lists and grids; geometry only in small free-form zones (`layout: 'free'`), from rectangles measured once per layout (C-8). CHiQ goes through the launcher. "Leave Salon?". RTL is Later. | OD-02 D-2, D-11; CTO C-7, C-8, m-5, M-9; OD-04 |
+| 2026-12-24 | Received keys are recorded only while Diagnostics' key test is open (§1): a session's keys can hold a password typed on the remote. The input source is unchanged, the root hands its key log to the test alone. | US-52 AC5, `US-52b` |

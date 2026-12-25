@@ -420,14 +420,14 @@ describe('the port’s other parts', () => {
     expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'start']);
   });
 
-  it('makes the port with them, but for `items`, the data worker’s, and `titles`, which no route answers yet', () => {
+  it('makes the port with them, but for `items`, the data worker’s', () => {
     type Index = CompanionClient['index'];
     expectTypeOf<
       CompanionClientLite & {
         readonly handoff: HandoffCalls;
-        readonly index: IndexCalls & Pick<Index, 'items' | 'titles'>;
+        readonly index: IndexCalls & Pick<Index, 'items'>;
       }
     >().toExtend<CompanionClient>();
-    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items' | 'titles'>();
+    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items'>();
   });
 });

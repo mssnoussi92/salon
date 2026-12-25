@@ -310,7 +310,7 @@ describe('the parts', () => {
     expect(rows(() => undefined)).toEqual([[B, []]]);
   });
 
-  it('C27 a hanging film moves on only to a copy of its account that this device’s rules let play (CORE-20)', () => {
+  describe('a hanging film', () => {
     const film = (id: string, container: string): ItemSummary => ({
       kind: 'movie',
       id,
@@ -326,15 +326,15 @@ describe('the parts', () => {
       langHint: [],
     });
     const failed = copyOf('1', 'mkv');
-    const movesOnTo = (container: string | null): boolean => {
-      const sources = container === null ? [failed] : [failed, copyOf('2', container)];
-      const parts = createSourcesParts({
-        ...deps(2),
+    /** The parts, once the household knows a card with these copies, or none. */
+    const carded = (sources: readonly unknown[] | null, given = deps(2)): SourcesParts =>
+      createSourcesParts({
+        ...given,
         household: {
           load: () => Promise.resolve(null),
           loaded: () =>
             ({
-              cardMemory: { of: () => (container === null ? undefined : { key: 'k', sources }) },
+              cardMemory: { of: () => (sources === null ? undefined : { key: 'k', sources }) },
               cards: { begun: () => null },
               languages: { of: () => null },
             }) as never,
@@ -342,14 +342,35 @@ describe('the parts', () => {
           languages: () => ['fr'],
         },
       });
-      const answer = parts.movesOn(failed);
+
+    it('C27 moves on only to a copy of its account that this device’s rules let play (CORE-20)', () => {
+      const movesOnTo = (container: string | null): boolean => {
+        const parts = carded(container === null ? null : [failed, copyOf('2', container)]);
+        const answer = parts.movesOn(failed);
+        parts.dispose();
+        return answer;
+      };
+      expect(movesOnTo('mkv')).toBe(true);
+      // Desktop Chrome plays no AVI: the table's rule, whatever failed here before.
+      expect(movesOnTo('avi')).toBe(false);
+      expect(movesOnTo(null)).toBe(false);
+    });
+
+    it('not by itself to one that failed, until the player says that the person has left it (CHORE-CARDS-18)', () => {
+      const given = { ...deps(2), mode: writable<OtherSourcesMode>('ask') };
+      const other = copyOf('2', 'mkv');
+      const parts = carded([failed, other], given);
+      given.mode.set('auto');
+      expect(parts.movesOn(failed)).toBe(true);
+      const state = given.playback.state as WritableStore<PlaybackState>;
+      const error = { code: 'STREAM_FAILED', op: 'play' };
+      state.set({ s: 'failed', ctx: other, error, external: [] } as unknown as PlaybackState);
+      state.set({ s: 'idle' });
+      expect(parts.movesOn(failed)).toBe(false);
+      parts.player.leave();
+      expect(parts.movesOn(failed)).toBe(true);
       parts.dispose();
-      return answer;
-    };
-    expect(movesOnTo('mkv')).toBe(true);
-    // Desktop Chrome plays no AVI: the table's rule, whatever failed here before.
-    expect(movesOnTo('avi')).toBe(false);
-    expect(movesOnTo(null)).toBe(false);
+    });
   });
 
   it('the end screen asks the household for the next episode elsewhere, with the card’s choice (CORE-20)', async () => {
