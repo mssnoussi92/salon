@@ -118,7 +118,7 @@ export const FILTERS: readonly Asked[] = [
 export const PAGE = 100;
 
 /** The most that a request names (`MOST_ALSO_IN`, core/schemas). */
-export const MOST_LISTS = 1_000;
+const MOST_LISTS = 1_000;
 /** These IDs, and invented ones up to the most: an index passes over a category it doesn't have. */
 export const filledUp = (ids: readonly string[]): string[] => [
   ...ids,

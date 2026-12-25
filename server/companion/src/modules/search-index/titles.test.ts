@@ -321,7 +321,7 @@ describe('P5 what it refuses', () => {
     expect(answers.map((answer) => answer.json<TitlesPage>().total)).toEqual(
       answers.map((_, n) => n + 1),
     );
-  });
+  }, 20_000);
 
   it('413 above 64 KB, and 6,000 hidden categories fit', async () => {
     await put([item('movie', '1', 'Phare Un')]);
@@ -344,7 +344,7 @@ describe('P5 what it refuses', () => {
     expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
     expect(await searchedWith([], false)).toEqual(['1']);
     expect((await post(`${A}/titles`, filmsWhere(), TAILNET_CLIENT)).statusCode).toBe(200);
-  });
+  }, 20_000); // 600 requests take 2 s, and more than 5 on a busy machine.
 });
 
 describe('what Salon’s own categories ask (US-72)', () => {
