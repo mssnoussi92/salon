@@ -8,6 +8,8 @@ export interface BuildInfo {
   readonly version: string;
   /** `YYYYMMDD-HHMM-<git short sha>`, or `dev` from source. */
   readonly buildId: string;
+  /** Its About has TMDB's notice and logo (tmdb-notice.ts). Without both TMDB is asked nothing (CMP-06). */
+  readonly hasTmdbNotice?: boolean;
 }
 
 export const DEV_BUILD: BuildInfo = { version: '0.0.0', buildId: 'dev' };

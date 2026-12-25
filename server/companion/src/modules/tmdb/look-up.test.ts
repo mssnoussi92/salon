@@ -141,6 +141,41 @@ describe('without a number: one film of the same words and the same year', () =>
     );
   });
 
+  // A word of TMDB's own title is never a code or a mark, whatever it looks like: with the reading of
+  // the lists' names each of these pairs was one film (review of #165).
+  it.each([
+    ['The Larkhollow Plan', 'The Backup Larkhollow Plan'],
+    ['The Backup Larkhollow Plan', 'The Larkhollow Plan'],
+    ['Larkhollow', 'It: Larkhollow'],
+    ['Larkhollow', 'Larkhollow 4K'],
+    ['Larkhollow', 'Fr Larkhollow'],
+  ])('nothing for “%s” when TMDB has “%s” alone', async (ours, original) => {
+    const film: Invented = { ...FOG, original, titles: {} };
+    expect((await ask([film], ours, { year: 2021 }, ['en'])).facts).toBeNull();
+    const { id: tmdbId } = FOG;
+    expect((await ask([film], ours, { year: 2021, tmdbId }, ['en'])).facts).toBeNull();
+  });
+
+  it('knows a title that has such a word itself, with it or without', async () => {
+    const other: Invented = { ...FOG, id: 2_000_000_003, original: 'It: Larkhollow', titles: {} };
+    const plain: Invented = { ...FOG, original: 'Larkhollow', titles: {} };
+    for (const film of [other, plain]) {
+      const { facts } = await ask([film], 'It: Larkhollow', { year: 2021 }, ['en']);
+      expect(facts, film.original).toEqual(FOG_FACTS);
+    }
+    // Both are there: which of the two it is, nobody can say.
+    const both = await ask([other, plain], 'It: Larkhollow', { year: 2021 }, ['en']);
+    expect(both.facts).toBeNull();
+  });
+
+  it('a year that TMDB writes in the title itself is none of its words', async () => {
+    const film: Invented = { ...FOG, original: 'Larkhollow 2021', titles: {} };
+    expect((await ask([film], 'Larkhollow', { year: 2021 }, ['en'])).facts).toEqual(FOG_FACTS);
+    // Another number is: a second part.
+    const part: Invented = { ...FOG, original: 'Larkhollow 2', titles: {} };
+    expect((await ask([part], 'Larkhollow', { year: 2021 }, ['en'])).facts).toBeNull();
+  });
+
   it('isn’t asked at all without a year', async () => {
     expect(await ask([FOG], 'Fog over Brumeval', {})).toEqual({ asked: [], facts: undefined });
   });

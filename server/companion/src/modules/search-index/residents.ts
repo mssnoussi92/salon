@@ -79,8 +79,8 @@ export function createResidents(deps: ResidentsDeps): Residents {
       return undefined;
     };
 
-    // A build since then has put another file in its place.
-    if (index?.header.builtAt !== file.builtAt) {
+    // A build since then has put another file in its place, or the film database has filled it.
+    if (index?.header.builtAt !== file.builtAt || index.header.filledAt !== file.filledAt) {
       if (isOnlyOneAllowed()) clear();
       const from = performance.now();
       const opened = await openIndexFile(indexFileOf(dir, indexId));
