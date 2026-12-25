@@ -272,7 +272,7 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
   });
 
   describe('a key read late, by a page that was busy', () => {
-    it('it came when the browser says, and was held for as long as the hand held it', () => {
+    it('came when the browser says, and was held for as long as the hand held it', () => {
       const { seen, log, advance } = setUp();
       advance(1_000);
       key('ArrowDown', { timeStamp: 700 });
