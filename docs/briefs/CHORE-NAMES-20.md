@@ -29,7 +29,7 @@ None changes. `ItemSummary.name` stays the raw name of every kind; a channel's `
 ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2, §4.3. Those that say how it was are updated here.
 
 ## 5. The rules as built
-**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts, `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
+**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts of every colour with what is joined to them (`❤️‍🔥`), `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
 
 **Added dates** (films and series, rule 5 of `US-29b` §5). What goes:
 
@@ -50,7 +50,7 @@ Years from 2015 to 2099 only. I read "a number of days" as day and month: a coun
 
 ## 7. Test plan and result
 - **Names:** 63 more in `clean-title.names.ts`, 328 in all, every title invented: marks 9 of 10 clean, added dates 15 of 17, titles that are or hold a date **36 of 36 whole**. All: 319, 97.3 %. The three untidy ones keep too much.
-- **`channel-name.test.ts`:** 109: marks, headings, and the names that look like one.
+- **`channel-name.test.ts`:** 120: marks, headings, and the names that look like one.
 - **Callers:** the adapter; a cached list cleaned with no request and no event; search and the companion's index give a channel no language from its marks; grouping; zapping both ways; a favourite saved before.
 - **Device checks:** the owner's own lists, on staging. How often each shape comes is UNVERIFIED.
 

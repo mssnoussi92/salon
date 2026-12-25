@@ -53,6 +53,18 @@ describe('the marks around a name', () => {
     'Umbrella, I ♥',
     'Umbrella ❤️',
     'Umbrella 💛',
+    // Unicode has its hearts in five places.
+    'Umbrella 🖤',
+    'Umbrella 🧡',
+    'Umbrella 🤍',
+    'Umbrella 🤎',
+    'Umbrella 🩵',
+    'Umbrella 🩶',
+    'Umbrella 🩷',
+    '🖤 Umbrella',
+    // A heart on fire, a mending one: a second sign is joined to the heart.
+    'Umbrella ❤️\u200D🔥',
+    'Umbrella ❤️\u200D🩹',
     'Umbrella in C♯',
     'Umbrella ✚',
     'Umbrella ➕',
@@ -159,6 +171,7 @@ describe('the headings that providers sell as channels', () => {
     '((Larkhollow))',
     '[[ Larkhollow ]]',
     '♥♥ Larkhollow ♥♥',
+    '🖤🖤 Larkhollow 🖤🖤',
     // Too few to be a line.
     '---',
     '★',

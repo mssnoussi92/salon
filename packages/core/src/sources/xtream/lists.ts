@@ -198,9 +198,10 @@ function addTitleFields(item: MutableItem, fields: Fields, role: SourceDeps['rol
  *
  * `name` is the raw name. `title` is it for a channel, without the marks around it (CHORE-NAMES-20);
  * for a film or a series it is the clean title (US-29b) of the provider's own `title`, else of the
- * name, and `year` is the provider's, else the one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
- * episode). A film's or a series' `genre`, as the list writes it, and its TMDB number are for the home
- * server alone (US-64, CMP-06): no device's list or cache grows by them.
+ * name, and `year` is the provider's, else the one in brackets there. Series take `addedAt` from
+ * `added`, else `last_modified` (the newest episode). A film's or a series' `genre`, as the list
+ * writes it, and its TMDB number are for the home server alone (US-64, CMP-06): no device's list or
+ * cache grows by them.
  */
 export function readItem(
   kind: CatalogueKind,
