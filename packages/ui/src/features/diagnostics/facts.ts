@@ -8,7 +8,7 @@ import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
 import type { UiModeSource, UiModeState } from '../../shell/types.ts';
 import type { VersionState } from '../settings/types.ts';
-import type { Fact } from './types.ts';
+import { FILM_DATABASE_KEYS, type Fact, type FilmDatabaseKey } from './types.ts';
 import { ENGINE_NAME, joined } from './words.ts';
 
 export interface FactsInput {
@@ -28,6 +28,21 @@ export interface FactsInput {
   readonly touch?: boolean;
   readonly viewport: { readonly w: number; readonly h: number };
   readonly snapshot: DiagnosticsSnapshot;
+  /** Absent: the home server doesn't use a film database, or there is no companion. */
+  readonly filmDatabase?: FilmDatabaseKey;
+}
+
+const FILM_DATABASE = {
+  present: 'diagnostics.films.present',
+  missing: 'diagnostics.films.missing',
+  refused: 'diagnostics.films.refused',
+} as const satisfies Readonly<Record<FilmDatabaseKey, MessageKey>>;
+
+/** `tmdbKey` of the home server's health (CMP-06); a word this build doesn't know says nothing. */
+export function filmDatabaseOf(health: unknown): FilmDatabaseKey | undefined {
+  if (typeof health !== 'object' || health === null) return undefined;
+  const { tmdbKey } = health as { readonly tmdbKey?: unknown };
+  return FILM_DATABASE_KEYS.find((known) => known === tmdbKey);
 }
 
 /** Settings' own words for the modes and the languages (05 §4.12, §7.6). */
@@ -183,5 +198,14 @@ export function factsOf(input: FactsInput, words: Translator): Fact[] {
       label: t('diagnostics.fact.storage'),
       value: storageFact(input.snapshot, words),
     },
+    ...(input.filmDatabase === undefined
+      ? []
+      : [
+          {
+            id: 'films',
+            label: t('diagnostics.fact.films'),
+            value: t(FILM_DATABASE[input.filmDatabase]),
+          },
+        ]),
   ];
 }

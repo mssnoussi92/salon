@@ -131,6 +131,7 @@ function Facts({ model }: { readonly model: DiagnosticsModel }) {
   useStore(model.view);
   useStore(model.version);
   useStore(model.device);
+  useStore(model.filmDatabase);
   useStore(ui.state);
   useStore(i18n.choice);
   useResized();
