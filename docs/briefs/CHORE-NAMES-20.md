@@ -1,0 +1,80 @@
+# CHORE-NAMES-20: Marks, dates and headings in the names
+
+| | |
+|---|---|
+| Release / milestone | v0.2, round 20 |
+| Priority, size | S; S |
+| Lane, author | L3 `core/domain/text`, BE-2; listed edits in L2 (`sources/xtream/lists.ts`, `data/`), L4 (`search-index/lang-tags.ts`) and L7 (`app/playback/zap.ts`) |
+| Reviewer | A different agent; PO for §11 |
+| Design PR first? | no: pure functions, no contract |
+| Brief written by, date | BE-2 for the orchestrator, 2026-12-25 |
+| Status | In review (PR #n) |
+
+## 1. Goal
+The names on screen are the names a person would say. Providers put marks around them (`🔴 Larkhollow Sport`), the date they added a film (`Larkhollow 12/2025`), and headings among the channels (`##### SPORT #####`). `US-29b` left all three.
+
+## 2. Acceptance criteria (the orchestrator's, as checks)
+1. **Marks:** `↺ Larkhollow News`, `Quillsnout ✅✅`, `🔴 Larkhollow Sport`, `◉`, `▶` and the variation selectors after them go from the clean name; the raw name stays where it is shown.
+2. **Dates:** `Larkhollow 12/2025` and `Quillsnout [18-12]` lose the date. A title that is a date or has one inside (`1917`, `9/11: …`, `2012`, `The 15:17 to …`) stays whole. Tests for both sides, more of the second.
+3. **Headings:** a function says surely that a channel is one (the same ornament at both ends, two signs or more); its clean name is what is between. CH+ and CH− pass over it, OK still tries to play it, and it is offered as the first channel, or counted, by nobody.
+4. **Numbers that jump when copies are joined:** said in §11, nothing changed.
+5. Names stored before are cleaned with no request. US-38's benchmark before and after.
+
+## 3. Contracts and types
+None changes. `ItemSummary.name` stays the raw name of every kind; a channel's `title` was its name and is now that name without marks. From `@salon/core/domain`:
+- `channelTitleOf(name): string`, a channel's clean name; `isHeading(name): boolean`. **Both read the raw name** (`item.name`), never a title.
+- `TITLE_RULES.dataVersion`: 5. New data: `beforeDate` (words that call for a date), `addedFrom` (2015).
+
+## 4. Doc sections that apply
+ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2, §4.3. Those that say how it was are updated here.
+
+## 5. The rules as built
+**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts, `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
+
+**Added dates** (films and series, rule 5 of `US-29b` §5). What goes:
+
+| Written | Goes | Stays |
+|---|---|---|
+| In `[ ]` or `{ }` | `[18-12]`, `[25/11]`, `[18-12-2025]`, `[2025-12-18]`, `[18.12.25]`, `[12-2025]` | `[05-12]` (which is the month?), `[24/7]`, `[9/11]`, `[02/10]` |
+| In `( )` | `(18/12/2025)`, `(12/2025)` | `(18-12)`: may be the title's |
+| With no brackets | `… 12/2025` at the end or before the tags | `… 18/12`, `… 14/07/2016`, `12-2025`, `12/2025` alone or before the title, `Since 12/2025` |
+
+Years from 2015 to 2099 only. I read "a number of days" as day and month: a count (`[30 days]`) isn't in the examples, and stays.
+
+**Headings** (`channel-name.ts`). The same ornament, two signs or more, at both ends of the whole name: in the same order (`★☆★ X ★☆★`), or from the outside in, turned signs with their pair (`◄◄ X ►►`). Or a name of ornaments alone, four signs or more (`##########`), which keeps its raw name. Ornaments: marks, `# = * ~ _ : < > « » ‹ › ·` and dashes. **Not sure, so a channel:** one sign (`- NEWS -`), one side only, two different ones, the same one again in between (`**FR** X **HD**`), pipes, brackets, `+ . !`, and a code before the ornament (`FR | #### X ####`).
+
+**What reads it.** The adapter and the cache (a list of channels stored before is cleaned as it is read). `zapTarget`: CH+ and CH−, the arrows and the swipe pass over headings, wrap past one at either end, and walk a list of nothing else. Grouped Live TV: a heading's key starts with `#`, so it is no copy of the channel of that name (CH+ would have lost that channel), while two accounts' same heading is one row. A favourite saved before is cleaned as it is read; a record has no raw name, so a starred heading is a channel for CH+.
+
+## 6. Dependencies
+`US-29b`, `CORE-18c`, `CORE-19b`, `PLY-28`: merged. **`UI-21`** has the Live TV screens: §10.
+
+## 7. Test plan and result
+- **Names:** 63 more in `clean-title.names.ts`, 328 in all, every title invented: marks 9 of 10 clean, added dates 15 of 17, titles that are or hold a date **36 of 36 whole**. All: 319, 97.3 %. The three untidy ones keep too much.
+- **`channel-name.test.ts`:** 109: marks, headings, and the names that look like one.
+- **Callers:** the adapter; a cached list cleaned with no request and no event; search and the companion's index give a channel no language from its marks; grouping; zapping both ways; a favourite saved before.
+- **Device checks:** the owner's own lists, on staging. How often each shape comes is UNVERIFIED.
+
+## 8. Budgets
+US-38's benchmark (the build container, 85,807 titles): the numbers come with this PR's last push. Budgets of the build: in the PR.
+
+## 9. Privacy and safety notes
+Pure functions; no host, log or request. Names in the tests are invented (`Larkhollow`, `Quillsnout`): the owner's lists were not read, asked for or quoted.
+
+**Stored data:** version 5. A device cleans each cached list once, from the raw names, when it opens it. The companion's index made by version 4 or before keeps answering; it is built again when a device next asks, as `CORE-18c`'s change needs already.
+
+## 10. Out of scope: what the screens need (`UI-21`, `features/live`; the player's list)
+Core has no place that offers a first channel, nor one that shows a number of channels. With `isHeading(item.name)` (a row of grouped Live TV: its first source's item):
+1. **A row that is one is drawn as one:** its words, no number, no plate or initials, no "now / next", no star. Until then it looks like a channel called `SPORT`, where it showed `##### SPORT #####` before.
+2. **The first focus of a category, and the first channel a section offers to start, is the first row that isn't one** (`useMainEntry` and the list's `initial`); the remote may still stop on a heading, and OK plays it.
+3. **Counts leave them out:** `live.count` in `live-screen.tsx`, `tv-live.tsx`, `player/guide.tsx`. A category of headings alone counts 0 and still shows them.
+4. No now/next request for one (`now-next.ts`), and none in Search's channels (`US-37`).
+
+**ADR-0024 §5** says that in Salon's own categories a heading is not shown at all; here, in the provider's, it stays and plays. Both can stand: `US-72` uses the same `isHeading`.
+
+## 11. Open points
+1. **Numbers that jump (1, 2, 4, 6). Owner.**
+   - **Today** the number is the provider's own (`item.num`), of the row's first source. Seen in the channel list, the TV's information, the player's banner, its keys and its list. With several accounts joined it jumps where a copy (HD, FHD, another account's) is behind a row, and starts over at the rows that only another account has: two rows can both say 12.
+   - **Who uses it: nobody.** Typing a number is `LIVE-03`, Later; the digit keys do nothing. It is only read.
+   - **Recommendation:** with several accounts joined, show the row's **place in the list** (1, 2, 3 …), headings without one, and let `LIVE-03` type that. With one account, keep the provider's number: it is what its own papers say (US-69 AC8). The cost: a channel's number then depends on the category open, and moves when the provider adds one; "Our channels" (`LIVE-10`, 1 to 20) is the lasting answer.
+2. **`[05-12]`, `18/12` with no brackets** stay: it can't be said which is the month, or whether it is the title's. One line of rule each, if the owner sees many.
+3. **Headings with a code before the ornament** (`FR | #### X ####`) are channels. UNVERIFIED whether providers write them.
