@@ -8,7 +8,7 @@
 | Reviewer | A different agent, with PLT's eyes (`AND-02` to `AND-04`) and BE-1's (`AND-03`) |
 | Design PR first? | This is it: types, schemas, a fake, their tests. No Kotlin, no Gradle, no screen |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | In review |
+| Status | In review (PR #155) |
 
 ## 1. Goal
 The page and the Android app are written in two languages, by two agents, at the same time. This item fixes what they say to each other, so that each can be built and tested without the other: the player under a transparent page, the two device families, every message, and a fake app for the tests. **The web version doesn't change,** nor does its first download.
