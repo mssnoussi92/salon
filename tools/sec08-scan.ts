@@ -18,7 +18,10 @@
 //   node tools/sec08-scan.ts fixtures   the fixtures only (pnpm verify:fast, the pre-push hook)
 //   node tools/sec08-scan.ts dist       the build only
 //   node tools/sec08-scan.ts repo       every tracked file, privacy rules only (pnpm sec08:repo)
-// Exit code: 0 clean, 1 findings, 2 usage error, missing folder or no git work tree.
+//   node tools/sec08-scan.ts push <remote>   every commit that a push would publish, in the
+//                                       repository of the current folder; the pre-push hook gives
+//                                       it git's lines on stdin (CHORE-SEC-22)
+// Exit code: 0 clean, 1 findings, 2 usage error, missing folder, no git work tree or git failed.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -399,6 +402,38 @@ function position(text: string, index: number): { line: number; column: number }
   return { line, column: index - start + 1 };
 }
 
+/** The text of a file, or undefined for a binary one (media and the like). */
+function textOf(bytes: Buffer): string | undefined {
+  return bytes.subarray(0, 8000).includes(0) ? undefined : bytes.toString('utf8');
+}
+
+/** The build's or the fixtures' rules over one file (a .gz file is read unpacked). */
+function scanTreeFile(
+  file: string,
+  raw: Buffer,
+  target: Target,
+  icons: ReadonlySet<string>,
+): Finding[] {
+  const findings: Finding[] = [];
+  const bytes = file.endsWith('.gz') ? gunzipSync(raw) : raw;
+  const name = file.replace(/\.gz$/, '');
+  if (isImage(name, bytes)) {
+    const image = { file, line: 1, column: 1, rule: 'image' } as const;
+    if (target === 'fixtures') {
+      findings.push({ ...image, detail: 'an image in the fixtures' });
+    } else if (!icons.has(sha256(bytes))) {
+      findings.push({ ...image, detail: "an image that is not one of the app's own icons" });
+    }
+    if (!name.toLowerCase().endsWith('.svg')) return findings;
+  }
+  const text = textOf(bytes);
+  if (text === undefined) return findings;
+  for (const hit of scanText(text, target)) {
+    findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
+  }
+  return findings;
+}
+
 /** Scans every file under `dir` (node_modules and .git skipped; .gz files are read unpacked). */
 export function scanTree(
   dir: string,
@@ -408,34 +443,7 @@ export function scanTree(
   const findings: Finding[] = [];
   for (const path of walk(dir)) {
     const file = relative(options.relativeTo, path);
-    const raw = readFileSync(path);
-    const bytes = path.endsWith('.gz') ? gunzipSync(raw) : raw;
-    const name = path.replace(/\.gz$/, '');
-    if (isImage(name, bytes)) {
-      if (target === 'fixtures') {
-        findings.push({
-          file,
-          line: 1,
-          column: 1,
-          rule: 'image',
-          detail: 'an image in the fixtures',
-        });
-      } else if (!options.icons.has(sha256(bytes))) {
-        findings.push({
-          file,
-          line: 1,
-          column: 1,
-          rule: 'image',
-          detail: "an image that is not one of the app's own icons",
-        });
-      }
-      if (!name.toLowerCase().endsWith('.svg')) continue;
-    }
-    if (bytes.subarray(0, 8000).includes(0)) continue; // binary: media and the like
-    const text = bytes.toString('utf8');
-    for (const hit of scanText(text, target)) {
-      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
-    }
+    findings.push(...scanTreeFile(file, readFileSync(path), target, options.icons));
   }
   return findings;
 }
@@ -591,6 +599,22 @@ function trackedFiles(repoRoot: string): string[] | undefined {
   return run.stdout.split('\0').filter((path) => path !== '');
 }
 
+/** The household-detail rules over one file; `file` is its path from the repository root. */
+function scanRepoFile(file: string, bytes: Buffer): Finding[] {
+  const allowed = REPO_ALLOWED_FILES.find((entry) => entry.path === file)?.rules ?? [];
+  if (REPO_RULES.every((rule) => allowed.includes(rule))) return [];
+  const text = textOf(bytes);
+  if (text === undefined) return [];
+  return repoHits(text)
+    .filter((hit) => !allowed.includes(hit.rule))
+    .map((hit) => ({
+      file,
+      ...position(text, hit.index),
+      rule: hit.rule,
+      detail: hit.detail,
+    }));
+}
+
 /**
  * Scans the given files (relative to `repoRoot`) with the household-detail rules. Files missing
  * from the work tree, symbolic links and binary files are skipped.
@@ -598,17 +622,9 @@ function trackedFiles(repoRoot: string): string[] | undefined {
 export function scanRepo(repoRoot: string, files: readonly string[]): Finding[] {
   const findings: Finding[] = [];
   for (const file of files) {
-    const allowed = REPO_ALLOWED_FILES.find((entry) => entry.path === file)?.rules ?? [];
-    if (REPO_RULES.every((rule) => allowed.includes(rule))) continue;
     const path = join(repoRoot, file);
     if (!existsSync(path) || !lstatSync(path).isFile()) continue;
-    const bytes = readFileSync(path);
-    if (bytes.subarray(0, 8000).includes(0)) continue;
-    const text = bytes.toString('utf8');
-    for (const hit of repoHits(text)) {
-      if (allowed.includes(hit.rule)) continue;
-      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
-    }
+    findings.push(...scanRepoFile(file, readFileSync(path)));
   }
   return findings;
 }
@@ -634,6 +650,193 @@ function mainRepo(repoRoot: string): number {
   return 1;
 }
 
+// ---- a push: every commit it would publish (CHORE-SEC-22) ----------------------------------------
+// The scans above read the files that are checked out. A push publishes more: the text that a later
+// commit removes, and branches that aren't checked out. CI sees neither before it is public.
+
+/** One of git's lines to the hook: <local ref> <id> <remote ref> <id>. The first may hold spaces. */
+const PUSHED_REF = /^.* ([0-9a-f]{40,64}) (\S+) [0-9a-f]{40,64}$/;
+/** Who wrote a commit or a tag, also in the copy of a tag that a merge commit holds. */
+const IDENTITY = /^ ?(?:author|committer|tagger) .*<(.*)> \d+ [+-]\d+$/gm;
+
+/** Git in `cwd`: its output, or an exception, so that what can't be read is never called clean. */
+function git(cwd: string, args: readonly string[], input = ''): Buffer {
+  const run = spawnSync('git', args, {
+    cwd,
+    input,
+    // The objects as they are pushed, not what `git replace` shows instead of them.
+    env: { ...withoutGitVariables(), GIT_NO_REPLACE_OBJECTS: '1' },
+    maxBuffer: Infinity,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  if (run.status !== 0) throw new Error(`git ${args[0] ?? ''} failed`);
+  return run.stdout;
+}
+
+/** The objects with these ids, in this order; some at a time, so that they fit in memory. */
+function* readObjects(
+  cwd: string,
+  ids: readonly string[],
+): Generator<{ id: string; type: string; bytes: Buffer }> {
+  for (let from = 0; from < ids.length; from += 500) {
+    const some = ids.slice(from, from + 500);
+    const out = git(cwd, ['cat-file', '--batch'], `${some.join('\n')}\n`);
+    let at = 0;
+    for (const id of some) {
+      const start = out.indexOf('\n', at) + 1;
+      // "<id> <type> <size>", or "<id> missing"
+      const [, type, size] = out.toString('latin1', at, start - 1).split(' ');
+      if (type === undefined || size === undefined) throw new Error('an object is missing');
+      at = start + Number(size) + 1;
+      yield { id, type, bytes: out.subarray(start, at - 1) };
+    }
+  }
+}
+
+/** Is this address nobody's mailbox and no computer's name (user@laptop)? */
+function isPublicIdentity(address: string): boolean {
+  const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+  return (
+    address === '' ||
+    ALLOWED_EMAILS.has(address.toLowerCase()) ||
+    ALLOWED_EMAIL_DOMAIN.test(domain) ||
+    hostAllowed(domain)
+  );
+}
+
+/** Everything that pushing these refs to `remote` would publish, as printable lines. */
+function scanPush(
+  cwd: string,
+  remote: string,
+  refLines: string,
+): { commits: number; files: number; findings: string[] } {
+  // A Set: an author who is also the committer is one finding.
+  const findings = new Set<string>();
+  const add = (id: string, where: string, rule: RuleId) =>
+    findings.add(`${id.slice(0, 12)}  ${where}  ${rule}`);
+
+  const tips: string[] = [];
+  for (const line of refLines.split('\n').filter((text) => text !== '')) {
+    const [, id, ref] = PUSHED_REF.exec(line) ?? [];
+    if (id === undefined || ref === undefined) throw new Error("a line on stdin isn't git's");
+    if (/^0+$/.test(id)) continue; // a deleted ref
+    tips.push(id);
+    for (const hit of repoHits(ref)) add(id, "the ref's name", hit.rule);
+  }
+  if (tips.length === 0) return { commits: 0, files: 0, findings: [] };
+
+  /** The text of a commit or a tag: its header (who, when), an empty line, its message. */
+  const scanHeaderAndMessage = (id: string, type: string, text: string) => {
+    const end = text.includes('\n\n') ? text.indexOf('\n\n') : text.length;
+    const header = text.slice(0, end);
+    const message = text.slice(end + 2);
+    for (const hit of repoHits(header)) add(id, `the ${type}'s header`, hit.rule);
+    for (const [, address = ''] of matches(IDENTITY, header)) {
+      if (!isPublicIdentity(address)) add(id, `the ${type}'s header`, 'email');
+    }
+    for (const hit of repoHits(message)) {
+      const { line, column } = position(message, hit.index);
+      add(id, `the ${type}'s message:${line}:${column}`, hit.rule);
+    }
+  };
+
+  // An annotated tag is an object of its own, and may name another tag.
+  for (let ids = tips; ids.length > 0;) {
+    const tagged: string[] = [];
+    for (const { id, type, bytes } of readObjects(cwd, ids)) {
+      if (type === 'commit') continue;
+      const text = bytes.toString('utf8');
+      const target = type === 'tag' ? /^object ([0-9a-f]+)\n/.exec(text)?.[1] : undefined;
+      if (target === undefined) throw new Error("a pushed ref isn't a commit");
+      scanHeaderAndMessage(id, type, text);
+      tagged.push(target);
+    }
+    ids = tagged;
+  }
+
+  const revisions = ['rev-list', '--reverse', ...tips, '--not', `--remotes=${remote}`];
+  const commits = git(cwd, revisions).toString('latin1').split('\n').slice(0, -1);
+  for (const { id, type, bytes } of readObjects(cwd, commits)) {
+    scanHeaderAndMessage(id, type, bytes.toString('utf8'));
+  }
+
+  // -c: of a merge, the files that are like none of its parents'. The others are a parent's, which
+  // is on the remote already or among these commits.
+  const diff = ['diff-tree', '--stdin', '-r', '-c', '--root', '--no-renames', '--raw', '-z'];
+  const words = git(cwd, diff, `${commits.join('\n')}\n`)
+    .toString('utf8')
+    .split('\0');
+  const files = new Map<string, { commit: string; path: string; id: string }>();
+  for (let i = 0, commit = ''; i < words.length; i++) {
+    const word = words[i] ?? '';
+    if (!word.startsWith(':')) {
+      commit = word;
+      continue;
+    }
+    // One colon, mode and id per parent, then the mode and the id of the result, the status; the
+    // path is the next word.
+    const parents = word.search(/[^:]/);
+    const fields = word.slice(parents).split(' ');
+    const mode = fields[parents];
+    const id = fields[2 * parents + 1] ?? '';
+    const path = words[++i] ?? '';
+    // Not a deleted file, nor a submodule (a commit of another repository).
+    if (mode === '000000' || mode === '160000') continue;
+    const key = `${id} ${path}`;
+    if (!files.has(key)) files.set(key, { commit, path, id });
+  }
+
+  const entries = [...files.values()];
+  let next = 0;
+  for (const { bytes } of readObjects(
+    cwd,
+    entries.map(({ id }) => id),
+  )) {
+    const { commit, path } = entries[next++] as (typeof entries)[number];
+    const inName = repoHits(path);
+    for (const hit of inName) add(commit, "a file's name", hit.rule);
+    // A name must bring neither a finding nor a control character to the terminal.
+    const shown = inName.length > 0 ? '(the file above)' : path.replace(/\p{C}/gu, '?');
+    const found = scanRepoFile(path, bytes);
+    if (FIXTURE_DIRS.some((dir) => path.startsWith(`${dir}/`))) {
+      found.push(...scanTreeFile(path, bytes, 'fixtures', new Set()));
+    }
+    for (const { line, column, rule } of found) add(commit, `${shown}:${line}:${column}`, rule);
+  }
+  return { commits: commits.length, files: entries.length, findings: [...findings] };
+}
+
+export function mainPush(args: readonly string[], cwd: string, refLines: string): number {
+  const [remote = ''] = args;
+  if (args.length !== 1 || remote === '') {
+    process.stderr.write("usage: node tools/sec08-scan.ts push <remote>, git's lines on stdin\n");
+    return 2;
+  }
+  let result: ReturnType<typeof scanPush>;
+  try {
+    result = scanPush(cwd, remote, refLines);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'unknown error';
+    process.stderr.write(`SEC-08 push: can't read what is pushed: ${reason}\n`);
+    return 2;
+  }
+  const { commits, files, findings } = result;
+  if (findings.length === 0) {
+    process.stdout.write(
+      `SEC-08 push: clean (${commits} new commits, ${files} versions of files)\n`,
+    );
+    return 0;
+  }
+  process.stderr.write(
+    `SEC-08 push: ${findings.length} finding(s) in what this push would publish\n` +
+      `${findings.map((finding) => `  ${finding}\n`).join('')}` +
+      'The repository is public (OD-12), and every commit of a push can be read by anyone: one ' +
+      'more commit that removes the text is not enough. Rewrite the commits that hold it (git ' +
+      'commit --amend, or git reset --soft and commit again). The matched text is not printed.\n',
+  );
+  return 1;
+}
+
 // ---- command line -------------------------------------------------------------------------------
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -641,7 +844,9 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 export function main(args: readonly string[], repoRoot: string = REPO_ROOT): number {
   const scope = args[0] ?? 'all';
   if (args.length > 1 || !['all', 'dist', 'fixtures', 'repo'].includes(scope)) {
-    process.stderr.write('usage: node tools/sec08-scan.ts [all|dist|fixtures|repo]\n');
+    process.stderr.write(
+      'usage: node tools/sec08-scan.ts [all|dist|fixtures|repo|push <remote>]\n',
+    );
     return 2;
   }
   if (scope === 'repo') return mainRepo(repoRoot);
@@ -680,4 +885,10 @@ export function main(args: readonly string[], repoRoot: string = REPO_ROOT): num
   return 1;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  const [scope, ...rest] = process.argv.slice(2);
+  process.exitCode =
+    scope === 'push'
+      ? mainPush(rest, process.cwd(), readFileSync(0, 'utf8'))
+      : main(process.argv.slice(2));
+}

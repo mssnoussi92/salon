@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   iconHashes,
   main,
+  mainPush,
   REPO_ALLOWED_FILES,
   scanRepo,
   scanTree,
@@ -50,12 +51,13 @@ function repoScan(files: Record<string, string | Buffer>) {
 }
 
 /** git in the temporary folder, without the repository variables a pre-push hook exports. */
-function git(...args: string[]): void {
+function git(...args: string[]): string {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
   const run = spawnSync('git', args, { cwd: root, encoding: 'utf8', env });
   expect(run.status, run.stderr).toBe(0);
+  return run.stdout.trim();
 }
 
 describe('scanTree: planted content fails', () => {
@@ -316,21 +318,208 @@ describe('scanRepo: placeholders and generic values pass', () => {
   });
 });
 
-describe('main', () => {
-  let out: string;
-  let err: string;
-  beforeEach(() => {
-    out = '';
-    err = '';
-    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-      out += String(chunk);
-      return true;
-    });
-    vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
-      err += String(chunk);
-      return true;
-    });
+let out: string;
+let err: string;
+function captureOutput(): void {
+  out = '';
+  err = '';
+  vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+    out += String(chunk);
+    return true;
   });
+  vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+    err += String(chunk);
+    return true;
+  });
+}
+
+// The pushes themselves, by git and through the hook, are in git-hooks/pre-push.test.ts.
+describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () => {
+  const ZERO = '0'.repeat(40);
+  const ADDRESS = '192.168.7.23';
+
+  beforeEach(() => {
+    captureOutput();
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'test');
+    git('config', 'user.email', '1+someone@users.noreply.github.com');
+    commit({ 'a.md': 'one\n' });
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Commits these files and gives the first figures of the commit, as a finding shows them. */
+  function commit(files: Record<string, string | Buffer>, ...args: string[]): string {
+    write(files);
+    git('add', '-A');
+    git('commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', 'test', ...args);
+    return git('rev-parse', 'HEAD').slice(0, 12);
+  }
+  function scanRefs(...refs: string[]): number {
+    const lines = refs.map((ref) => `${ref} ${git('rev-parse', ref)} refs/heads/x ${ZERO}\n`);
+    return mainPush(['origin'], root, lines.join(''));
+  }
+  /** The findings printed, once it is sure that none of them prints what it found. */
+  function findings(): string[] {
+    expect(err).not.toMatch(/192\.168|alice|jane|laptop|sec08-test/);
+    return err.split('\n').flatMap((line) => (line.startsWith('  ') ? [line.trim()] : []));
+  }
+
+  it('names the commit, the file and the rule, also when a later commit removes the text', () => {
+    const id = commit({ 'docs/a.md': `one\nssh root@${ADDRESS}\n`, 'b.md': '/home/alice/x' });
+    commit({ 'docs/a.md': 'one\n', 'b.md': '' });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  b.md:1:1  home-path`,
+      `${id}  docs/a.md:2:10  private-address`,
+    ]);
+    expect(err).toContain('one more commit that removes the text is not enough');
+  });
+
+  it('counts what it read, and reads nothing for a deleted ref', () => {
+    commit({ 'b.md': 'x' });
+    commit({ 'b.md': 'y', 'c.md': 'x' });
+    expect(scanRefs('main')).toBe(0);
+    expect(out).toContain('clean (2 new commits, 3 versions of files)');
+    expect(mainPush(['origin'], root, `(delete) ${ZERO} refs/heads/x ${'1'.repeat(40)}\n`)).toBe(0);
+    expect(out).toContain('clean (0 new commits, 0 versions of files)');
+  });
+
+  it("reads the files of a merge that are none of its parents', and no others", () => {
+    git('checkout', '-q', '-b', 'x');
+    commit({ 'a.md': 'x\n' });
+    git('checkout', '-q', 'main');
+    commit({ 'a.md': 'main\n', 'main.md': `peer ${ADDRESS}` });
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('checkout', '-q', 'x');
+    git('merge', '-q', '-s', 'ours', '--no-commit', 'main');
+    write({ 'a.md': `x and main, ${ADDRESS}\n`, 'main.md': `peer ${ADDRESS}` });
+    const id = commit({});
+    expect(scanRefs('x')).toBe(1);
+    expect(findings()).toEqual([`${id}  a.md:1:13  private-address`]);
+  });
+
+  it('reads the messages', () => {
+    const id = commit(
+      {},
+      '-m',
+      `Seen on ${ADDRESS}`,
+      '-m',
+      'Reported-by: jane@mail.sec08-test.net',
+    );
+    commit({}, '-m', 'Co-Authored-By: Claude <noreply@anthropic.com>');
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  the commit's message:3:9  private-address`,
+      `${id}  the commit's message:5:14  email`,
+    ]);
+  });
+
+  it.each(['jane@mail.sec08-test.net', 'jane@laptop', 'jane@laptop.local', 'jane'])(
+    'refuses the author or committer %s',
+    (address) => {
+      const author = commit({}, `--author=x <${address}>`);
+      git('config', 'user.email', address);
+      const committer = commit({}, '--author=x <noreply@github.com>');
+      git('config', 'user.email', '1+someone@users.noreply.github.com');
+      const both = commit({}, `--author=x <${address}>`);
+      expect(scanRefs('main')).toBe(1);
+      expect(findings()).toEqual(
+        [author, committer, both].map((id) => `${id}  the commit's header  email`),
+      );
+    },
+  );
+
+  it.each(['noreply@github.com', 'noreply@anthropic.com', 'test@example.invalid', ''])(
+    'lets the author <%s> through',
+    (address) => {
+      commit({}, `--author=x <${address}>`);
+      expect(scanRefs('main')).toBe(0);
+    },
+  );
+
+  it("reads a file's name without printing it, and what the file holds", () => {
+    const id = commit({ [`notes-${ADDRESS}.md`]: 'see /home/alice/x' });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  a file's name  private-address`,
+      `${id}  (the file above):1:5  home-path`,
+    ]);
+  });
+
+  it('prints no control character of a name', () => {
+    commit({ 'a\n\u001b[2J\u009bb.md': `peer ${ADDRESS}` });
+    expect(scanRefs('main')).toBe(1);
+    expect(err).toContain('  a??[2J?b.md:1:6  private-address\n');
+  });
+
+  it("reads an annotated tag, a tag of it, and the ref's name", () => {
+    git('tag', '-a', 'v1', '-m', `built on ${ADDRESS}`);
+    git('tag', '-a', 'v2', '-m', 'fine', 'v1');
+    const id = git('rev-parse', 'v1').slice(0, 12);
+    expect(scanRefs('v2')).toBe(1);
+    expect(findings()).toEqual([`${id}  the tag's message:1:10  private-address`]);
+    err = '';
+    const head = git('rev-parse', 'HEAD');
+    const line = `HEAD^{/two words} ${head} refs/heads/fix-${ADDRESS} ${ZERO}\n`;
+    expect(mainPush(['origin'], root, line)).toBe(1);
+    expect(findings()).toEqual([`${head.slice(0, 12)}  the ref's name  private-address`]);
+  });
+
+  it("reads a link's target, and skips binary files and the files with planted values", () => {
+    symlinkSync('/home/alice/notes.md', join(root, 'link.md'));
+    const id = commit({
+      'a.bin': Buffer.from(`\0 peer ${ADDRESS}`),
+      'tools/sec08-scan.test.ts': `peer ${ADDRESS}`,
+    });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([`${id}  link.md:1:1  home-path`]);
+  });
+
+  it("applies the fixtures' rules to the fixtures", () => {
+    const planted = `{"password":"${FAKE_PASS}"}`;
+    const id = commit({
+      'packages/test-fixtures/a.json.gz': gzipSync(planted),
+      'packages/test-fixtures/b.png': PNG,
+      'docs/a.json': planted,
+    });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  packages/test-fixtures/a.json.gz:1:2  credential`,
+      `${id}  packages/test-fixtures/b.png:1:1  image`,
+    ]);
+  });
+
+  it('reads what is pushed, not what git replace shows instead', () => {
+    commit({ 'b.md': `peer ${ADDRESS}` });
+    write({ 'clean.md': 'fine' });
+    git('replace', git('rev-parse', 'HEAD:b.md'), git('hash-object', '-w', 'clean.md'));
+    expect(scanRefs('main')).toBe(1);
+  });
+
+  it("reads what another remote has: that one isn't public", () => {
+    commit({ 'b.md': `peer ${ADDRESS}` });
+    git('update-ref', 'refs/remotes/archive/main', 'HEAD');
+    expect(scanRefs('main')).toBe(1);
+  });
+
+  it("answers 2, never clean, when it can't read what is pushed", () => {
+    const blob = git('rev-parse', 'HEAD:a.md');
+    for (const line of [
+      `refs/heads/x ${'1'.repeat(40)} refs/heads/x ${ZERO}\n`, // no such object
+      `refs/tags/x ${blob} refs/tags/x ${ZERO}\n`,
+      'refs/heads/x\n',
+    ]) {
+      expect(mainPush(['origin'], root, line)).toBe(2);
+    }
+    expect(mainPush([], root, '')).toBe(2);
+    expect(mainPush([''], root, '')).toBe(2);
+    expect(out).toBe('');
+  });
+});
+
+describe('main', () => {
+  beforeEach(captureOutput);
   afterEach(() => vi.restoreAllMocks());
 
   it('rejects unknown arguments', () => {
