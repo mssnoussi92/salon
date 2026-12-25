@@ -32,12 +32,22 @@ export interface LanguageWords {
   readonly words: LanguagePhrases<LanguageNameTag>;
 }
 
+/** What every name is read by, an item's or a category's (`readItemSignals`, `classifyCategory`). */
+export interface NameRules extends LanguageWords {
+  /** Rule 2 looks at the 2–3 letters before the first of these characters (leading ones skipped). */
+  readonly prefixSeparators: readonly string[];
+  /** These split a bilingual name into parts; a phrase never spans two parts. */
+  readonly partSeparators: readonly string[];
+}
+
 /**
  * What only a category is read by (version 2, CORE-18c): its code however the provider writes it, and
  * the countries. An item's name isn't read so, and neither is a title: there are 100,000 of them, and
  * nobody reviews them.
  */
 export interface CategoryNameRules {
+  /** Rule 1, beside the shared ones: `DUB AR` in a title may be anything. */
+  readonly markers: LanguagePhrases<MarkerTag>;
   /**
    * These end a code wherever they stand (`FR • …`, `[FR] …`): characters and ranges, as between the
    * brackets of a regular expression. The text normaliser makes a space of every one of them.
@@ -79,6 +89,10 @@ export interface CategoryNameRules {
   readonly beforeLowerCase: readonly string[];
   /** And when the word before isn't: `Example IT`, not `WATCH IT`. */
   readonly afterLowerCase: readonly string[];
+  /** A list with one of these words has more languages than the code beside it says: never `other`. */
+  readonly several: readonly string[];
+  /** A code of `other`, and the words before it that make something else of it (`SPORT | PL`: the Premier League). */
+  readonly doubtful: { readonly [code: string]: readonly string[] };
   /** Codes that are words or other things' initials too: only alone in a field, at the start (`LA | …`, not `… (LA)`). */
   readonly onlyFirst: readonly string[];
   /** Codes that also start an Arabic name in Latin letters (`Es-…`): not before a dash inside a word. */
@@ -93,7 +107,10 @@ export interface CategoryNameRules {
    * when nothing else counts (`Ramadan 2026`). They stay topic words.
    */
   readonly ramadan: readonly string[];
-  /** Rule 5: whether a name in Arabic letters alone is Arabic. */
+  /**
+   * Rule 5: whether a name in Arabic letters alone is Arabic, and a list of films or of series with
+   * Arabic words Arabic too when all that the other rules read is `other`.
+   */
   readonly readsScript: boolean;
   /** It isn't, with one of these words (`أفلام أجنبية`: foreign films). */
   readonly notArabic: readonly string[];
@@ -104,14 +121,10 @@ export interface CategoryNameRules {
  * real provider's category names (ADR-0001). Every change bumps `dataVersion`, and the next category
  * load classifies again.
  */
-export interface ContentLanguageRules extends LanguageWords {
+export interface ContentLanguageRules extends NameRules {
   /** Shown in Diagnostics and stored with the cached tags (`rulesVersion`, 03 §5). */
   readonly dataVersion: number;
-  /** Rule 2 looks at the 2–3 letters before the first of these characters (leading ones skipped). */
-  readonly prefixSeparators: readonly string[];
-  /** These split a bilingual name into parts; a phrase never spans two parts. */
-  readonly partSeparators: readonly string[];
-  /** Rules 2, 4 and 5 for a category's name alone. */
+  /** What only a category's name is read by. */
   readonly categories: CategoryNameRules;
 }
 
@@ -121,8 +134,8 @@ export interface ContentLanguageRules extends LanguageWords {
  */
 export interface CategoryTagger {
   readonly version: number;
-  /** Rejects when the rules can't be loaded. The next call tries again. */
-  load(): Promise<TagCategories>;
+  /** Rejects when the rules can't be loaded, or once `signal` aborts. The next call tries again. */
+  load(signal?: AbortSignal): Promise<TagCategories>;
 }
 export type TagCategories = (categories: readonly Category[]) => Category[];
 

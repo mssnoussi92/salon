@@ -4,7 +4,8 @@
 // a category's code, of version 2, are in category-code.test.ts.
 import { describe, expect, it } from 'vitest';
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
-import { classifyCategory, readItemSignals } from './classify.ts';
+import { classifyCategory } from './classify.ts';
+import { readItemSignals } from './name-reader.ts';
 import { NO_CATEGORY_RULES } from './rules.test-support.ts';
 import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 import { LANGUAGE_RULE_KINDS, type ContentLanguageRules } from './types.ts';
@@ -174,8 +175,8 @@ describe('rule 3: language words', () => {
     expect(tagsOf('القنوات الفرنسية')).toEqual(['fr']);
     expect(tagsOf('أفلام إنجليزية')).toEqual(['en']);
     expect(tagsOf('افلام انجليزيه')).toEqual(['en']);
-    expect(tagsOf('مسلسلات تركية')).toEqual(['other']);
-    expect(tagsOf('أفلام ألمانية')).toEqual(['other']);
+    expect(tagsOf('قنوات تركية', 'live')).toEqual(['other']);
+    expect(tagsOf('القنوات الألمانية', 'live')).toEqual(['other']);
   });
 
   it('match each part of a bilingual name on its own and merge the tags', () => {

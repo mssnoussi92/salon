@@ -17,6 +17,16 @@ import type { CategoryNameRules } from './types.ts';
 const listed = (...lines: readonly string[]): readonly string[] => lines.join(', ').split(', ');
 
 export const CATEGORY_NAME_RULES: CategoryNameRules = {
+  markers: {
+    'dub-ar': [
+      'DUB AR',
+      'DUBBED AR',
+      'AR DUBBED',
+      'Dub Arabic',
+      'Dubbed Arabic',
+      'Dubbed in Arabic',
+    ],
+  },
   // Pipes and colons in other shapes, bullets, guillemets, closing brackets; arrows, boxes, stars
   // and other shapes (U+2190 to U+2BFF, without the minus sign); emoji.
   separators:
@@ -177,6 +187,12 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
   ),
   beforeLowerCase: ['EN', 'DE'],
   afterLowerCase: ['EN', 'DE', 'ES', 'IT', 'US', 'SE'],
+  several: listed('MULTI, MULTILANG, MULTILINGUAL, DUAL, BILINGUAL'),
+  // PL is also the Premier League, CN a children's channel. `PL | SPORTS` is Poland's.
+  doubtful: {
+    PL: listed('SP, SPT, SPORT, SPORTS, Football, Foot, Soccer, رياضة, كرة'),
+    CN: listed('KIDS, Kid, Children, Cartoon, Cartoons, Enfants, Jeunesse, أطفال, كرتون'),
+  },
   onlyFirst: ['ID', 'IS', 'KU', 'LA', 'SCA', 'SO'],
   articles: ['ES', 'EN'],
   subjects: {

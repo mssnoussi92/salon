@@ -4,6 +4,7 @@ import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 import type { CategoryNameRules, ContentLanguageRules } from './types.ts';
 
 export const NO_CATEGORY_RULES: CategoryNameRules = {
+  markers: {},
   separators: '|',
   dashes: '-',
   leads: { kinds: { live: [], movie: [], series: [] }, regions: [], others: [], elsewhere: [] },
@@ -12,6 +13,8 @@ export const NO_CATEGORY_RULES: CategoryNameRules = {
   besideSpace: [],
   beforeLowerCase: [],
   afterLowerCase: [],
+  several: [],
+  doubtful: {},
   onlyFirst: [],
   articles: [],
   subjects: {},

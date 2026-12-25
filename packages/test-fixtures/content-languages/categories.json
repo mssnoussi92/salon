@@ -408,10 +408,10 @@
   {
     "name": "Example German Movies | أفلام ألمانية",
     "kind": "movie",
-    "set": "other",
-    "tags": ["other"],
-    "rules": ["word"],
-    "group": "other"
+    "set": "mixed",
+    "tags": ["ar", "other"],
+    "rules": ["word", "script"],
+    "group": "yours"
   },
   {
     "name": "Example Turkish Series",

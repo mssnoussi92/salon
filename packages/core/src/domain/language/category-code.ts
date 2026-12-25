@@ -1,6 +1,6 @@
 // The code in a category's name, however the provider writes it (CORE-18c; ADR-0019 §1 rule 2,
 // version 2): first (`FR • …`, `VOD | FR - …`, `[FR] …`, `|EN-AR| …`, `FR EXAMPLE HD`) or last
-// (`EXAMPLE FR`, `Example | FR HD`). The form of version 1, `FR | …` in any case, is classify.ts's,
+// (`EXAMPLE FR`, `Example | FR HD`). The form of version 1, `FR | …` in any case, is name-reader.ts's,
 // for items' names too; this one is for categories only.
 //
 // In capitals always, and out of a table: a wrong guess hides a category that the household wants.
@@ -28,6 +28,8 @@ export interface CategoryCodes<Code> {
   readonly qualities: ReadonlySet<string>;
   /** The codes that count beside a space, and last. */
   readonly anywhere: ReadonlyMap<string, Code>;
+  /** Those of them that are codes wherever they stand in capitals. */
+  readonly clear: ReadonlyMap<string, Code>;
   /** The first word of each of them: most names start with none. */
   readonly starts: ReadonlySet<string>;
   readonly besideSpace: ReadonlySet<string>;
@@ -41,6 +43,10 @@ export interface CategoryCodes<Code> {
   readonly divider: RegExp;
   /** Between the two codes of a pair: `EN-AR`, `FR/EN`. */
   readonly joint: RegExp;
+  /** A text that ends with such a joint. */
+  readonly joined: RegExp;
+  /** All that may part two words. */
+  readonly between: RegExp;
 }
 
 /** The codes of a name, and where they are among its folded words. */
@@ -64,6 +70,11 @@ export function compileCategoryCodes<Code>(
 ): CategoryCodes<Code> {
   const { separators, dashes } = rules;
   const onlyFirst = keysOf(rules.onlyFirst);
+  const besideSpace = keysOf(rules.besideSpace);
+  const beforeLowerCase = keysOf(rules.beforeLowerCase);
+  const afterLowerCase = keysOf(rules.afterLowerCase);
+  const isClear = (key: string): boolean =>
+    besideSpace.has(key) || beforeLowerCase.has(key) || afterLowerCase.has(key);
   const { kinds, regions, others } = rules.leads;
   const leads = new Map<string, CatalogueKind | boolean>();
   for (const lead of keysOf([...others, ...rules.leads.elsewhere, ...rules.qualities])) {
@@ -82,10 +93,11 @@ export function compileCategoryCodes<Code>(
     elsewhere,
     qualities: keysOf(rules.qualities),
     anywhere: new Map([...codes].filter(([key]) => !onlyFirst.has(key))),
+    clear: new Map([...codes].filter(([key]) => isClear(key))),
     starts: new Set(all.map((key) => key.split(' ')[0] as string)),
-    besideSpace: keysOf(rules.besideSpace),
-    beforeLowerCase: keysOf(rules.beforeLowerCase),
-    afterLowerCase: keysOf(rules.afterLowerCase),
+    besideSpace,
+    beforeLowerCase,
+    afterLowerCase,
     ornaments: new RegExp(`^[\\s${separators}${dashes}]+`),
     ornament: new RegExp(`[\\s${separators}${dashes}]`),
     opener: new RegExp(`(?:[(\\[{\u3010${separators}]|\\s[${dashes}])\\s*$`),
@@ -93,6 +105,8 @@ export function compileCategoryCodes<Code>(
       `[${separators}]|\\s[${dashes}]|[${dashes}](?=[\\s${separators}${dashes}]|$)`,
     ),
     joint: new RegExp(`\\s*[/&+,]\\s*|[${dashes}]`),
+    joined: new RegExp(`[/&+,]\\s*$|\\S[${dashes}]$`),
+    between: new RegExp(`[\\s()[\\]{}\u3010/&+,.${separators}${dashes}]+`),
   };
 }
 
@@ -261,10 +275,12 @@ export function firstRegionOf<Code>(
   return undefined;
 }
 
+/** Which of the name's folded words are written in capitals. */
+const capitalsOf = <Code>(name: string, { between }: CategoryCodes<Code>): boolean[] =>
+  name.split(between).flatMap((piece) => foldWords(piece).map(() => isInCapitals(piece)));
+
 /** The last word of a text, when it is one of capitals and digits. */
 const LAST_WORD = /(?:^|[^A-Za-z0-9])([A-Z0-9]{2,6})$/;
-/** The word before it, for a look at its case. */
-const WORD_BEFORE = /([^\s()[\]{}|]+)[\s()[\]{}|]*$/;
 
 /** The code at the end of a category's name, its qualities apart: `⭐ EXAMPLE FR`, `Example (IT) HD`. */
 export function lastCodeOf<Code>(
@@ -272,12 +288,13 @@ export function lastCodeOf<Code>(
   words: readonly string[],
   rules: CategoryCodes<Code>,
 ): CategoryCodesFound<Code> | undefined {
+  const { anywhere, qualities, besideSpace, afterLowerCase } = rules;
   let end = name.length;
   for (let at = words.length - 1, k = 0; at > 0 && k <= MAX_QUALITIES; at -= 1, k += 1) {
     // The tables first: most names end with a word of neither.
     const key = words[at] as string;
-    const code = rules.anywhere.get(key);
-    const isQuality = rules.qualities.has(key);
+    const code = anywhere.get(key);
+    const isQuality = qualities.has(key);
     if (code === undefined && !isQuality) return undefined;
     while (end > 0 && rules.ornament.test(name.charAt(end - 1))) end -= 1;
     const word = LAST_WORD.exec(name.slice(Math.max(0, end - 8), end))?.[1];
@@ -285,18 +302,49 @@ export function lastCodeOf<Code>(
     end -= word.length;
     if (isQuality) continue;
 
+    // `EXAMPLE FR • NL`, `EXAMPLE FR HD NL`: the codes before it count too.
+    const capitals = capitalsOf(name, rules);
+    const codes = [code as Code];
+    const places = [at];
+    for (let back = at - 1, skipped = 0; back >= 0 && skipped <= MAX_QUALITIES; back -= 1) {
+      const other = capitals[back] ? anywhere.get(words[back] as string) : undefined;
+      if (other !== undefined) {
+        codes.push(other);
+        places.push(back);
+        skipped = 0;
+      } else if (qualities.has(words[back] as string)) skipped += 1;
+      else break;
+    }
+
     // What is just before: enough of it, however long the name.
     const before = name.slice(Math.max(0, end - 24), end);
-    const previous = WORD_BEFORE.exec(before)?.[1];
-    if (code === undefined || previous === undefined) return undefined;
-    // `… FR & EN`, `… FR EN`: as in `codeBeforeSpace`.
-    if (/[&+/,]\s*$/.test(before)) return undefined;
-    if (isInCapitals(previous) && rules.anywhere.has(keyOf(previous))) return undefined;
-    const isCode =
-      rules.opener.test(before) ||
-      (/\s$/.test(before) &&
-        (rules.besideSpace.has(key) || (rules.afterLowerCase.has(key) && !isInCapitals(previous))));
-    return isCode ? { codes: [code], at: [at], kindAt: [] } : undefined;
+    /** `Example IT`, `EXAMPLE FR IT`; not `WATCH IT`. */
+    const isNoWord = !capitals[at - 1] || besideSpace.has(words[at - 1] as string);
+    const isCode = rules.joined.test(before)
+      ? codes.length > 1
+      : rules.opener.test(before) ||
+        (/\s$/.test(before) && (besideSpace.has(key) || (afterLowerCase.has(key) && isNoWord)));
+    return isCode ? { codes: codes.reverse(), at: places.reverse(), kindAt: [] } : undefined;
   }
   return undefined;
+}
+
+/** The codes that `isWanted`, anywhere in the name: the last ones, and those that nothing else is written as. */
+export function codesAmong<Code>(
+  name: string,
+  words: readonly string[],
+  rules: CategoryCodes<Code>,
+  isWanted: (code: Code, at: number) => boolean,
+): CategoryCodesFound<Code> | undefined {
+  const found = new Map<number, Code>();
+  const capitals = capitalsOf(name, rules);
+  words.forEach((word, at) => {
+    const code = capitals[at] ? rules.clear.get(word) : undefined;
+    if (code !== undefined) found.set(at, code);
+  });
+  const last = lastCodeOf(name, words, rules);
+  last?.codes.forEach((code, k) => found.set(last.at[k] as number, code));
+  const wanted = [...found].filter(([at, code]) => isWanted(code, at));
+  if (wanted.length === 0) return undefined;
+  return { codes: wanted.map(([, code]) => code), at: wanted.map(([at]) => at), kindAt: [] };
 }

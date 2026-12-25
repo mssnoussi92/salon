@@ -8,7 +8,7 @@
 //
 // How to write a phrase: see `LanguagePhrases` (types.ts). A phrase of several words matches those
 // words in a row, inside one part of the name; at each position the longest phrase wins.
-import type { LanguageWords } from './types.ts';
+import type { LanguageWords, NameRules } from './types.ts';
 
 /**
  * The version of every rule a category's tags come from: these lists and category-rules.ts. Each
@@ -161,4 +161,11 @@ export const LANGUAGE_WORDS: LanguageWords = {
       'Finnish',
     ],
   },
+};
+
+/** What an item's name is read by, and the shared half of a category's. */
+export const NAME_RULES: NameRules = {
+  prefixSeparators: ['|', ':', '-'],
+  partSeparators: ['|'],
+  ...LANGUAGE_WORDS,
 };

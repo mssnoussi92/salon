@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueKind } from '../catalogue.ts';
 import { categoryKeyOf } from '../matching/category-key.ts';
-import { classifyCategory, readItemSignals } from './classify.ts';
+import { classifyCategory } from './classify.ts';
+import { readItemSignals } from './name-reader.ts';
 import { RULES_V1 } from './rules.test-support.ts';
 import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 
@@ -85,6 +86,76 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Example (US)', '-', 'en', 'series'],
     ['EXAMPLE - DE', '-', 'other', 'movie'],
   ],
+  'two codes last: both count': [
+    ['EXAMPLE FR | NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR • NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR - NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR — NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR ★ NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE (FR) • (NL)', '-', 'fr other', 'movie'],
+    ['EXAMPLE [AR] - [TR]', '-', 'ar other', 'movie'],
+    ['EXAMPLE |EN-AR|', '-', 'ar en', 'movie'],
+    ['EXAMPLE FR NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR IT', '-', 'fr other', 'movie'],
+    ['EXAMPLE AR TR', '-', 'ar other'],
+    ['EXAMPLE FR/NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR & EN', '-', 'fr en', 'movie'],
+    ['EXAMPLE FR + TR', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR, NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR HD NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR (4K) NL', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR NL HD', '-', 'fr other', 'movie'],
+    ['EXAMPLE MA - TR', '-', 'ar other', 'movie'],
+    ['EXAMPLE NL 4K HD FR', '-', 'fr other', 'movie'],
+    ['EXAMPLE FR EXAMPLE NL', '-', 'fr other'],
+    ['EXAMPLE TR EXAMPLE FR', '-', 'fr'],
+    ['Example Us TR', '-', 'other'],
+    ['BELGIQUE FR - NL', '-', 'fr other'],
+    ['SUISSE FR - DE', '-', 'fr other'],
+    ['SUISSE FR • DE • IT', '-', 'fr other'],
+    ['EXAMPLE DE | NL', '-', 'other'],
+  ],
+  'a list of films or series named in Arabic, from another country': [
+    ['TR • مسلسلات مثال', '-', 'ar other', 'series'],
+    ['TR | مسلسلات مثال', 'other', 'ar other', 'series'],
+    ['SRS | TR | مسلسلات مثال', '-', 'ar other', 'series'],
+    ['مسلسلات مثال (TR)', '-', 'ar other', 'series'],
+    ['IN • أفلام مثال', '-', 'ar other', 'movie'],
+    ['TURKEY | مسلسلات مثال', '-', 'ar other', 'series'],
+    ['تركيا | مسلسلات مثال', '-', 'ar other', 'series'],
+    ['AS | مسلسلات مثال', '-', 'ar other', 'series'],
+    ['مسلسلات تركية', 'other', 'ar other', 'series'],
+    ['أفلام مثال هندية', 'other', 'ar other', 'movie'],
+    ['مسلسلات تركيا', '-', 'ar other', 'series'],
+    ['أفلام مثال الهند', '-', 'ar other', 'movie'],
+    ['Turkish Example | مسلسلات مثال', 'other', 'ar other', 'series'],
+    ['مسلسلات تركية [مترجم]', 'sub other', 'ar sub other', 'series'],
+    // Not Arabic by its letters, and nothing but a marker in Arabic.
+    ['TR • فیلم مثال', '-', 'other', 'movie'],
+    ['Turkish Example [مترجم]', 'sub other', 'sub other', 'series'],
+    // A live channel speaks its country's language.
+    ['TR • قنوات مثال', '-', 'other'],
+    ['TR | قنوات مثال', 'other', 'other'],
+    ['قنوات تركية', 'other', 'other'],
+  ],
+  'and one that says Arabic, French or English beside the other code': [
+    ['TR • EXAMPLE [AR SUB] FR', 'sub', 'fr sub other', 'movie'],
+    ['TR • EXAMPLE AR', '-', 'ar other', 'series'],
+    ['TR | EXAMPLE AR', 'other', 'ar other', 'series'],
+    ['TR EXAMPLE (AR)', '-', 'ar other', 'series'],
+    ['TR • EXAMPLE (MA) HD', '-', 'ar other', 'series'],
+    ['DE • EXAMPLE FR', '-', 'fr other', 'movie'],
+    ['TR • FR EXAMPLE', '-', 'fr other', 'movie'],
+    ['NL • EN Example', '-', 'en other', 'movie'],
+    ['TR • FRENCH EXAMPLE', 'fr', 'fr other', 'movie'],
+    ['TR DUB AR', '-', 'dub-ar other', 'series'],
+    ['TR • DUBBED AR', '-', 'dub-ar other', 'series'],
+    ['Example Dubbed in Arabic', 'ar', 'dub-ar', 'series'],
+    ['TR • EXAMPLE AR SUB', 'sub', 'sub other', 'series'],
+    ['TR • Example Ar', '-', 'other', 'series'],
+    ['TR • EXAMPLE AR', '-', 'other'],
+    ['TR • FR EXAMPLE', '-', 'other'],
+  ],
   'styled letters': [
     ['ᴛʀ • EXAMPLE', '-', 'other'],
     ['ᶠᴿ • EXAMPLE', '-', 'fr'],
@@ -100,7 +171,6 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['مثال الأطفال HD', '-', 'ar'],
     ['مسلسلات مثال ٢٠٢٤', '-', 'ar', 'series'],
     ['أفلام مثال مصر', '-', 'ar', 'movie'],
-    ['أفلام مثال هندية', 'other', 'other', 'movie'],
     ['مسلسلات مثال [مترجم]', 'sub', 'sub', 'series'],
   ],
   'a code in capitals, and only a space': [
@@ -171,6 +241,16 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['EXAMPLE LA FR', '-', 'fr'],
     ['AR KU EXAMPLE', '-', 'ar'],
   ],
+  'and what those words leave as it was': [
+    ['FR | MULTI EXAMPLE', 'fr', 'fr', 'movie'],
+    ['EXAMPLE MULTI (FR)', '-', 'fr', 'movie'],
+    ['TR | MULTI-SUB EXAMPLE', 'sub other', 'sub other', 'series'],
+    ['PL | SPORTS', 'other', 'other'],
+    ['SPORT | POL', '-', 'other'],
+    ['SPORT | TR', '-', 'other'],
+    ['KIDS | PL', '-', 'other'],
+    ['CN | KIDS', 'other', 'other'],
+  ],
   'a region of one language, and a subject': [
     ['Example Québec', '-', 'fr', 'movie'],
     ['Example québécoise', '-', 'fr', 'series'],
@@ -202,7 +282,21 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Example Asia', '-', '-'],
     ['Example Flandre', '-', '-'],
     ['EU ⇒ MULTI EXAMPLE', '-', '-'],
+    // MULTI, and a sport or children's word before PL or CN: something else than the code says.
     ['MULTI | DE | EXAMPLE', '-', '-', 'movie'],
+    ['MULTI | TR', '-', '-', 'movie'],
+    ['MULTI TR', '-', '-', 'movie'],
+    ['EXAMPLE MULTI (NL)', '-', '-', 'movie'],
+    ['DUAL AUDIO | IT', '-', '-', 'movie'],
+    ['TR • MULTI EXAMPLE', '-', '-', 'movie'],
+    ['NL | EXAMPLE MULTI', 'other', '-', 'movie'],
+    ['AS | MULTI', '-', '-', 'movie'],
+    ['SPORT | PL', '-', '-'],
+    ['SPORTS | PL | EXAMPLE', '-', '-'],
+    ['EXAMPLE SPORT (PL)', '-', '-'],
+    ['KIDS | CN', '-', '-'],
+    ['KIDS | CN | EXAMPLE', '-', '-'],
+    ['KIDS EXAMPLE [CN] HD', '-', '-'],
     ['EU | EXAMPLE', '-', '-'],
     ['BE | EXAMPLE', '-', '-'],
     ['CH • EXAMPLE', '-', '-'],
@@ -219,7 +313,6 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Example Serbia', '-', '-', 'movie'],
     ['Example مثال', '-', '-', 'movie'],
     ['أفلام مثال أجنبية', '-', '-', 'movie'],
-    ['أفلام مثال الهند', '-', '-', 'movie'],
     ['مثال أوروبي', '-', '-'],
     ['مثال گ', '-', '-'],
     ['فیلم مثال', '-', '-', 'movie'],
@@ -250,9 +343,17 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['CN', '-', '-'],
     ['Ar Example', '-', '-', 'movie'],
     ['Tr Example', '-', '-', 'movie'],
+    // In capitals always, but for the form of version 1.
+    ['It • Example', '-', '-', 'movie'],
+    ['No – Example', '-', '-', 'movie'],
+    ['La | Example', '-', '-', 'movie'],
+    ['VOD | It | Example', '-', '-', 'movie'],
+    ['EXAMPLE TR HD FHD 4K', '-', '-'],
+    ['EXAMPLE/NL', '-', '-', 'movie'],
+    ['EXAMPLE & TR', '-', '-', 'movie'],
+    ['EXAMPLE US IT', '-', '-', 'movie'],
     ['FR & EN EXAMPLE', '-', '-', 'movie'],
     ['FR EN EXAMPLE', '-', '-', 'movie'],
-    ['EXAMPLE FR & EN', '-', '-', 'movie'],
     ['ES-EXAMPLE', 'other', '-'],
     ['En-Example', 'en', '-'],
     ['AT-EXAMPLE', '-', '-'],
@@ -292,9 +393,9 @@ describe('names read by version 1 and by version 2', () => {
   it('the figures of the brief', () => {
     const read = (version: 1 | 2): number => ALL.filter((name) => name[version] !== '-').length;
     expect({ names: ALL.length, v1: read(1), v2: read(2) }).toEqual({
-      names: 228,
-      v1: 27,
-      v2: 149,
+      names: 316,
+      v1: 44,
+      v2: 218,
     });
   });
 });

@@ -8,12 +8,10 @@
 // loads later.
 import { CATEGORY_NAME_RULES } from './category-rules.ts';
 import type { ContentLanguageRules } from './types.ts';
-import { LANGUAGE_RULES_VERSION, LANGUAGE_WORDS } from './words.ts';
+import { LANGUAGE_RULES_VERSION, NAME_RULES } from './words.ts';
 
 export const CONTENT_LANGUAGE_RULES: ContentLanguageRules = {
   dataVersion: LANGUAGE_RULES_VERSION,
-  prefixSeparators: ['|', ':', '-'],
-  partSeparators: ['|'],
-  ...LANGUAGE_WORDS,
+  ...NAME_RULES,
   categories: CATEGORY_NAME_RULES,
 };

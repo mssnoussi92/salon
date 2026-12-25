@@ -1,7 +1,8 @@
 // The content-language classifier (CORE-18a; ADR-0019 §1; 03 §3.4.1, §4.10): a pure function of a
 // category's name, its kind and the keyword rules. It runs in the data worker when the category
 // lists load (about 350 names) and, from v0.2, in the companion at index build time, so both tag
-// every category the same way.
+// every category the same way. It brings every rule along: what the screens read an item's name with
+// is name-reader.ts alone, so import this one only from code that loads later.
 //
 // The rule kinds apply in ADR-0019 §1's order, on the normalised words of the name:
 // 1. markers: anywhere; a marker consumes its words, so "English Sub" gives `sub`, not `en`;
@@ -17,12 +18,17 @@
 // Each part of a bilingual name (`French Movies | أفلام فرنسية`) is matched on its own: a phrase
 // never spans two parts, and the tags of all parts are merged. When no rule fires the result is "not
 // sure": no tag is ever guessed.
+//
+// `other` alone hides a category, so what stands beside it is looked at again. A list of films or of
+// series that is named in Arabic is for people who read Arabic, dubbed or subtitled, whatever country
+// it is from (`مسلسلات تركية`): it is `ar` too. So is `TR • EXAMPLE AR`, and `DE • EXAMPLE FR` is `fr`
+// too. A live channel speaks its country's language: there the code is right.
+//
 // The words no rule consumed are returned too (`unclaimed`), with the places the others name
-// (`places`), and `readItemSignals` runs the first two rule kinds alone on an item's name: both feed
-// matching across accounts (ADR-0020 §2; CORE-19b).
+// (`places`): both feed matching across accounts (ADR-0020 §2; CORE-19b).
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
-import { foldWords, withoutArticle } from '../text/normalise.ts';
 import {
+  codesAmong,
   compileCategoryCodes,
   firstCodesOf,
   firstRegionOf,
@@ -31,101 +37,45 @@ import {
   type CategoryCodes,
   type CategoryCodesFound,
 } from './category-code.ts';
+import {
+  claim,
+  longestAt,
+  phrasesOf,
+  phraseTable,
+  prefixOf,
+  scan,
+  startReading,
+  wordOf,
+  type NameWord,
+  type Phrase,
+  type PhraseTable,
+  type Reading,
+} from './name-reader.ts';
 import { withPlainLetters } from './plain-letters.ts';
-import type {
-  CategoryClassification,
-  CategoryNameRules,
-  ContentLanguageRules,
-  LanguagePhrases,
-  LanguageRuleKind,
-  LanguageRuleMatch,
-  NameWordReading,
-} from './types.ts';
-
-/** The folded feminine ending: ة becomes ه (ADR-0019 §7). */
-const FEMININE = '\u0647';
-
-/** A prefix is 2–3 Latin letters once normalised. */
-const PREFIX_CODE = /^[a-z]{2,3}$/;
-
-interface Phrase {
-  readonly words: readonly string[];
-  readonly tag: LangTag;
-  /** As written in the rules. */
-  readonly text: string;
-  /** The country or the language, when the tag doesn't say it (`CategoryClassification.places`). */
-  readonly place?: string;
-}
-
-/** Phrases by their first word, longest first. */
-type PhraseTable = ReadonlyMap<string, readonly Phrase[]>;
+import type { CategoryClassification, CategoryNameRules, ContentLanguageRules } from './types.ts';
 
 interface CompiledRules {
-  readonly prefixSeparators: readonly string[];
-  readonly partSeparators: readonly string[];
   readonly markers: PhraseTable;
-  readonly prefixes: ReadonlyMap<string, Phrase>;
   readonly words: PhraseTable;
   readonly countries: PhraseTable;
-  readonly categoryCodes: CategoryCodes<Phrase>;
+  /** Those of another language than Arabic, for a name in Arabic letters. */
+  readonly foreignCountries: PhraseTable;
+  readonly codes: CategoryCodes<Phrase>;
   readonly subjects: PhraseTable;
+  /** Folded, as every set below. */
   readonly ramadan: ReadonlySet<string>;
-  /** Folded: not before a dash inside a word, in a category's name. */
+  /** Not before a dash inside a word. */
   readonly articles: ReadonlySet<string>;
-  readonly readsScript: boolean;
-  /** Folded: in an Arabic name, they say that what it holds isn't. */
+  readonly several: ReadonlySet<string>;
+  /** By the code as the rules write it. */
+  readonly doubtful: ReadonlyMap<string, ReadonlySet<string>>;
+  /** In an Arabic name, they say that what it holds isn't. */
   readonly notArabic: ReadonlySet<string>;
-}
-
-/** A word of the name, with the forms it may match. */
-interface NameWord {
-  /** The folded word, then without ال, then without the feminine ending, then both. */
-  readonly forms: readonly string[];
-  /** Which part of a bilingual name it is in. */
-  readonly part: number;
 }
 
 /** What rule 5 finds: no phrase of the rules. */
 const IN_ARABIC: Phrase = { words: [], tag: 'ar', text: '' };
 const OF_RAMADAN: Phrase = { words: [], tag: 'ar', text: 'Ramadan' };
-
-const compiledRules = new WeakMap<ContentLanguageRules, CompiledRules>();
-
-function phrasesOf<T extends LangTag>(phrases: LanguagePhrases<T>): Phrase[] {
-  const out: Phrase[] = [];
-  for (const tag of LANG_TAGS) {
-    const list = (phrases as LanguagePhrases<LangTag>)[tag];
-    if (list === undefined) continue;
-    for (const text of list) {
-      const words = foldWords(text);
-      if (words.length > 0) out.push({ words, tag, text });
-    }
-  }
-  return out;
-}
-
-function phraseTable(phrases: readonly Phrase[]): PhraseTable {
-  const table = new Map<string, Phrase[]>();
-  for (const phrase of phrases) {
-    const first = phrase.words[0] as string;
-    const list = table.get(first);
-    if (list === undefined) table.set(first, [phrase]);
-    else list.push(phrase);
-  }
-  for (const list of table.values()) list.sort((a, b) => b.words.length - a.words.length);
-  return table;
-}
-
-function prefixTable<T extends LangTag>(phrases: LanguagePhrases<T>): Map<string, Phrase> {
-  const table = new Map<string, Phrase>();
-  for (const phrase of phrasesOf(phrases)) {
-    const code = phrase.words[0] as string;
-    if (phrase.words.length === 1 && PREFIX_CODE.test(code) && !table.has(code)) {
-      table.set(code, phrase);
-    }
-  }
-  return table;
-}
 
 /** The three parts of a place's line, each as phrases: codes, names, words. */
 type PlacePhrases = readonly [codes: Phrase[], names: Phrase[], words: Phrase[]];
@@ -140,7 +90,7 @@ function placePhrases(places: CategoryNameRules['places']): PlacePhrases {
       const place = id === tag ? {} : { place: id };
       lists.forEach((texts, at) => {
         for (const text of texts) {
-          if (text !== '') parts[at]?.push({ words: foldWords(text), tag, text, ...place });
+          if (text !== '') parts[at]?.push({ words: keyOf(text).split(' '), tag, text, ...place });
         }
       });
     }
@@ -150,6 +100,9 @@ function placePhrases(places: CategoryNameRules['places']): PlacePhrases {
 
 const byKey = (phrases: readonly Phrase[]): Map<string, Phrase> =>
   new Map(phrases.map((phrase) => [phrase.words.join(' '), phrase]));
+const keysOf = (texts: readonly string[]): ReadonlySet<string> => new Set(texts.map(keyOf));
+
+const compiledRules = new WeakMap<ContentLanguageRules, CompiledRules>();
 
 /** The rules once normalised, cached per rules object: the data is the same for every name. */
 function compile(rules: ContentLanguageRules): CompiledRules {
@@ -171,173 +124,62 @@ function compile(rules: ContentLanguageRules): CompiledRules {
       place: regions[0]?.words[0] as string,
     }));
     compiled = {
-      prefixSeparators: rules.prefixSeparators,
-      partSeparators: rules.partSeparators,
-      markers: phraseTable(phrasesOf(rules.markers)),
-      prefixes: prefixTable(rules.prefixes),
+      markers: phraseTable([...phrasesOf(rules.markers), ...phrasesOf(categories.markers)]),
       words: phraseTable([...words.values()]),
       countries: phraseTable(names),
-      categoryCodes: compileCategoryCodes(categories, byKey(codes), byKey(coded), byKey(elsewhere)),
+      foreignCountries: phraseTable(names.filter(({ tag }) => tag !== 'ar')),
+      codes: compileCategoryCodes(categories, byKey(codes), byKey(coded), byKey(elsewhere)),
       subjects: phraseTable(phrasesOf(categories.subjects)),
-      ramadan: new Set(categories.ramadan.map(keyOf)),
-      articles: new Set(categories.articles.map(keyOf)),
-      readsScript: categories.readsScript,
-      notArabic: new Set(categories.notArabic.map(keyOf)),
+      ramadan: keysOf(categories.ramadan),
+      articles: keysOf(categories.articles),
+      several: keysOf(categories.several),
+      doubtful: new Map(
+        Object.entries(categories.doubtful).map(([code, before]) => [code, keysOf(before)]),
+      ),
+      notArabic: keysOf(categories.notArabic),
     };
     compiledRules.set(rules, compiled);
   }
   return compiled;
 }
 
-function formsOf(word: string): string[] {
-  const forms = [word];
-  const bare = withoutArticle(word);
-  if (bare !== undefined) forms.push(bare);
-  const count = forms.length;
-  for (let at = 0; at < count; at += 1) {
-    const form = forms[at] as string;
-    if (form.length > 2 && form.endsWith(FEMININE)) forms.push(form.slice(0, -1));
-  }
-  return forms;
+/** One name while it is read. */
+interface CategoryName {
+  readonly name: string;
+  readonly kind: CatalogueKind;
+  /** Its folded words, as `reading.words` has them. */
+  readonly folded: readonly string[];
+  readonly reading: Reading;
+  readonly rules: CompiledRules;
 }
 
-function splitOn(text: string, separators: readonly string[]): string[] {
-  let parts = [text];
-  for (const separator of separators) {
-    // Most names hold no separator: skip the copy (keying a 5,000-item category reads every name).
-    if (separator === '' || text.indexOf(separator) < 0) continue;
-    const next: string[] = [];
-    for (const part of parts) for (const piece of part.split(separator)) next.push(piece);
-    parts = next;
-  }
-  return parts;
-}
+const isOther = ({ tag }: { readonly tag: LangTag }): boolean => tag === 'other';
+/** A tag that says which language the sound is, one of the household's. */
+const isSpoken = ({ tag }: { readonly tag: LangTag }): boolean => tag !== 'other' && tag !== 'sub';
+/** Of what is read, `other` is all there is, subtitles apart. */
+const isOnlyOther = ({ matched }: Reading): boolean =>
+  matched.some(isOther) && !matched.some(isSpoken);
 
-function nameWords(name: string, rules: CompiledRules): NameWord[] {
-  const words: NameWord[] = [];
-  splitOn(name, rules.partSeparators).forEach((part, index) => {
-    for (const word of foldWords(part)) words.push({ forms: formsOf(word), part: index });
-  });
-  return words;
-}
+const isAnyOf = (word: NameWord, words: ReadonlySet<string> | undefined): boolean =>
+  words !== undefined && word.forms.some((form) => words.has(form));
 
-/**
- * Where the first prefix separator is, when exactly one word comes before it, ignoring separators the
- * name starts with (`|FR| …`); else -1. That word is then the name's first word.
- */
-function prefixEnd(name: string, separators: readonly string[]): number {
-  const isSeparator = (char: string): boolean => char.trim() === '' || separators.includes(char);
-  let start = 0;
-  while (start < name.length && isSeparator(name.charAt(start))) start += 1;
-  for (let end = start; end < name.length; end += 1) {
-    if (separators.includes(name.charAt(end))) {
-      return foldWords(name.slice(start, end)).length === 1 ? end : -1;
-    }
-  }
-  return -1;
-}
-
-/** A dash inside a word: `Es-Example`, not `ES - Example`. */
-const isInsideWord = (name: string, at: number): boolean =>
-  name.charAt(at) === '-' && /\S/.test(name.charAt(at - 1)) && /\S/.test(name.charAt(at + 1));
-
-/** Per word of the name, the match that consumed it (`undefined`: none yet). */
-type Consumed = (LanguageRuleMatch | undefined)[];
-
-function fits(phrase: Phrase, at: number, words: readonly NameWord[], by: Consumed): boolean {
-  const n = phrase.words.length;
-  if (at + n > words.length) return false;
-  const part = (words[at] as NameWord).part;
-  for (let k = 0; k < n; k += 1) {
-    const word = words[at + k] as NameWord;
-    if (by[at + k] !== undefined || word.part !== part) return false;
-    if (!word.forms.includes(phrase.words[k] as string)) return false;
-  }
-  return true;
-}
-
-function longestAt(
-  table: PhraseTable,
-  at: number,
-  words: readonly NameWord[],
-  by: Consumed,
-): Phrase | undefined {
-  let best: Phrase | undefined;
-  for (const form of (words[at] as NameWord).forms) {
-    for (const phrase of table.get(form) ?? []) {
-      if (best !== undefined && phrase.words.length <= best.words.length) break;
-      if (fits(phrase, at, words, by)) best = phrase;
-    }
-  }
-  return best;
-}
-
-/** What the rules read in one name. */
-interface Reading {
-  readonly words: readonly NameWord[];
-  readonly by: Consumed;
-  /** Every rule that fired, in the order the rules applied. */
-  readonly matched: LanguageRuleMatch[];
-  readonly places: Set<string>;
-}
-
-/** Notes that a rule fired, and the words it consumes. */
-function claim(
-  { by, matched, places }: Reading,
-  rule: LanguageRuleKind,
-  phrase: Phrase,
-  at: readonly number[],
-): void {
-  const match: LanguageRuleMatch = { rule, tag: phrase.tag, phrase: phrase.text };
-  for (const place of at) by[place] = match;
-  matched.push(match);
-  if (phrase.place !== undefined) places.add(phrase.place);
-}
-
-/** Matches one phrase table along the name, left to right; matched words are consumed. */
-function scan(rule: LanguageRuleKind, table: PhraseTable, reading: Reading): void {
-  const { words, by } = reading;
-  for (let at = 0; at < words.length; at += 1) {
-    if (by[at] !== undefined) continue;
-    const phrase = longestAt(table, at, words, by);
-    if (phrase === undefined) continue;
-    claim(
-      reading,
-      rule,
-      phrase,
-      phrase.words.map((_, k) => at + k),
-    );
-    at += phrase.words.length - 1;
-  }
-}
-
-/** The folded word itself: the first of its forms. */
-const wordOf = (word: NameWord): string => word.forms[0] as string;
-
-/** Rule 2 as version 1 has it, for a category and for an item. */
-function readPrefix(
-  name: string,
-  reading: Reading,
-  rules: CompiledRules,
-  isCategory: boolean,
+/** Codes of `other` alone, where the name says that there is more, or something else. */
+function isInDoubt(
+  { reading: { words, by }, rules }: CategoryName,
+  { codes, at }: CategoryCodesFound<Phrase>,
 ): boolean {
-  // The table first: most names don't start with a code, and then the separator check (which folds
-  // the start of the name again) is skipped.
-  const first = reading.words[0];
-  const code = first === undefined ? '' : wordOf(first);
-  const prefix = rules.prefixes.get(code);
-  if (prefix === undefined || reading.by[0] !== undefined) return false;
-  const end = prefixEnd(name, rules.prefixSeparators);
-  if (end < 0) return false;
-  if (isCategory && rules.articles.has(code) && isInsideWord(name, end)) return false;
-  claim(reading, 'prefix', rules.categoryCodes.codes.get(code) ?? prefix, [0]);
-  return true;
+  if (!codes.every(isOther)) return false;
+  if (words.some((word, k) => by[k] === undefined && isAnyOf(word, rules.several))) return true;
+  const before = words.slice(0, Math.max(...at));
+  return codes.some(({ text }) => before.some((word) => isAnyOf(word, rules.doubtful.get(text))));
 }
 
-/** Rule 2 as version 2 adds to it, for a category. */
-function readCodes(reading: Reading, found: CategoryCodesFound<Phrase> | undefined): boolean {
+/** Rule 2: claims the codes, unless they are in doubt. */
+function readCodes(from: CategoryName, found: CategoryCodesFound<Phrase> | undefined): boolean {
+  const { reading } = from;
   // A marker has the words first: `AR DUB | …`.
   if (found === undefined || found.at.some((at) => reading.by[at] !== undefined)) return false;
+  if (isInDoubt(from, found)) return false;
   // `VOD | FR | Sports` is `FR | Sports`; but `Films FR` is `FR | Films`, not `FR` alone.
   const hasMore = reading.words.length > found.at.length + found.kindAt.length;
   const claimed = hasMore ? [...found.at, ...found.kindAt] : found.at;
@@ -345,6 +187,39 @@ function readCodes(reading: Reading, found: CategoryCodesFound<Phrase> | undefin
     claim(reading, 'prefix', code, k === 0 ? claimed : []);
   });
   return true;
+}
+
+/** A dash inside a word: `Es-Example`, not `ES - Example`. */
+const isInsideWord = (name: string, at: number): boolean =>
+  name.charAt(at) === '-' && /\S/.test(name.charAt(at - 1)) && /\S/.test(name.charAt(at + 1));
+
+/** The code first, as version 1 reads it. */
+function firstPrefixOf(
+  { name, folded, reading, rules }: CategoryName,
+  shared: ContentLanguageRules,
+): CategoryCodesFound<Phrase> | undefined {
+  const prefix = prefixOf(name, reading, shared);
+  if (prefix === undefined) return undefined;
+  const code = folded[0] as string;
+  if (rules.articles.has(code) && isInsideWord(name, prefix.end)) return undefined;
+  return { codes: [rules.codes.codes.get(code) ?? prefix.phrase], at: [0], kindAt: [] };
+}
+
+/** Rule 2, wherever the code stands. True when it stands first. */
+function readAllCodes(from: CategoryName, shared: ContentLanguageRules): boolean {
+  const { name, kind, folded, reading, rules } = from;
+  const isFirst =
+    readCodes(from, firstCodesOf(name, kind, folded, rules.codes)) ||
+    readCodes(from, firstPrefixOf(from, shared));
+  if (isFirst && kind === 'live') return true;
+  if (!isFirst && !readCodes(from, lastCodeOf(name, folded, rules.codes))) return false;
+  // `TR • EXAMPLE AR`, `EXAMPLE FR EXAMPLE NL`: the household's code counts wherever it stands.
+  if (isOnlyOther(reading)) {
+    const isFree = (code: Phrase, at: number): boolean =>
+      isSpoken(code) && reading.by[at] === undefined;
+    readCodes(from, codesAmong(name, folded, rules.codes, isFree));
+  }
+  return isFirst;
 }
 
 /**
@@ -357,83 +232,75 @@ const ARABIC_WORD = /^[\u0621-\u063A\u0641-\u064A]{2,}$/;
 const NUMBER = /^[0-9]+$/;
 
 /** Rule 5: is the name Arabic by its letters alone? */
-function isInArabic(name: string, { words, by }: Reading, rules: CompiledRules): boolean {
+function isInArabic({ name, reading, rules }: CategoryName): boolean {
   let count = 0;
-  for (const [at, word] of words.entries()) {
+  for (const word of reading.words) {
     const text = wordOf(word);
     if (ARABIC_WORD.test(text)) count += 1;
-    else if (!NUMBER.test(text) && !rules.categoryCodes.qualities.has(text)) return false;
-    if (word.forms.some((form) => rules.notArabic.has(form))) return false;
-    // A country says nothing of a film's language (rule 4), but it may be another one than Arabic.
-    if ((longestAt(rules.countries, at, words, by)?.tag ?? 'ar') !== 'ar') return false;
+    else if (!NUMBER.test(text) && !rules.codes.qualities.has(text)) return false;
+    if (isAnyOf(word, rules.notArabic)) return false;
   }
   return count > 0 && !NOT_ARABIC_LETTER.test(name);
 }
 
+/** Has it a word in Arabic, a marker's (`[مترجم]`) apart? */
+const hasArabic = ({ name, folded, reading }: CategoryName): boolean =>
+  folded.some((word, at) => ARABIC_WORD.test(word) && reading.by[at]?.rule !== 'marker') &&
+  !NOT_ARABIC_LETTER.test(name);
+
 const YEAR = /^(?:19|20)[0-9]{2}$/;
 
 /** `Ramadan 2026`, `Ramadan Egypt`, in a list of series; not `Ramadan Turkey`. */
-function readRamadan(reading: Reading, rules: CompiledRules): void {
-  const { words, by } = reading;
-  if (!words.some((word) => rules.ramadan.has(wordOf(word)))) return;
-  const tags = words.map((_, at) => longestAt(rules.countries, at, words, by)?.tag ?? '');
+function readRamadan({ folded, reading, rules }: CategoryName): void {
+  if (!folded.some((word) => rules.ramadan.has(word))) return;
+  const tags = folded.map((_, at) => longestAt(rules.countries, at, reading)?.tag ?? '');
   if (tags.some((tag) => tag !== '' && tag !== 'ar')) return;
   if (tags.includes('ar')) scan('country', rules.countries, reading);
-  else if (words.some((word) => YEAR.test(wordOf(word)))) claim(reading, 'word', OF_RAMADAN, []);
+  else if (folded.some((word) => YEAR.test(word))) claim(reading, 'word', OF_RAMADAN, []);
 }
 
 /** What counts when no rule fired, and before the script: a subject, Ramadan, a region. */
-function readLast(
-  name: string,
-  kind: CatalogueKind,
-  folded: readonly string[],
-  reading: Reading,
-  rules: CompiledRules,
-): void {
-  const { words, by, matched } = reading;
-  for (let at = 0; at < words.length && matched.length === 0; at += 1) {
-    const subject = longestAt(rules.subjects, at, words, by);
+function readLast(from: CategoryName): void {
+  const { name, kind, folded, reading, rules } = from;
+  const { matched } = reading;
+  for (let at = 0; at < folded.length && matched.length === 0; at += 1) {
+    const subject = longestAt(rules.subjects, at, reading);
     if (subject !== undefined) claim(reading, 'word', subject, []);
   }
-  if (matched.length === 0 && kind === 'series') readRamadan(reading, rules);
-  // Beside an Arabic word, a region says too little to hide the category.
-  if (matched.length === 0 && !folded.some((word) => ARABIC_WORD.test(word))) {
-    readCodes(reading, firstRegionOf(name, folded, rules.categoryCodes));
+  if (matched.length === 0 && kind === 'series') readRamadan(from);
+  // Beside an Arabic word, a region says too little to hide a live category.
+  if (matched.length === 0 && (kind !== 'live' || !hasArabic(from))) {
+    readCodes(from, firstRegionOf(name, folded, rules.codes));
   }
 }
 
-/** Rules 1 and 2 (markers, then the prefix) and, for a category (`all`), the others. */
-function read(
-  name: string,
-  kind: CatalogueKind,
-  rules: ContentLanguageRules,
-  all: boolean,
-): Reading {
-  const compiled = compile(rules);
-  const words = nameWords(name, compiled);
-  const reading: Reading = { words, by: [], matched: [], places: new Set() };
-  const { matched } = reading;
-
-  scan('marker', compiled.markers, reading);
-  if (!all) {
-    readPrefix(name, reading, compiled, false);
-    return reading;
-  }
-
-  const folded = words.map(wordOf);
-  const codes = compiled.categoryCodes;
-  const hasFirst =
-    readCodes(reading, firstCodesOf(name, kind, folded, codes)) ||
-    readPrefix(name, reading, compiled, true);
-  if (!hasFirst) readCodes(reading, lastCodeOf(name, folded, codes));
-  scan('word', compiled.words, reading);
-  if (kind === 'live' && !hasFirst && !matched.some((m) => m.rule === 'word')) {
-    scan('country', compiled.countries, reading);
-  }
-  if (matched.length === 0) readLast(name, kind, folded, reading, compiled);
-  if (matched.length === 0 && compiled.readsScript && isInArabic(name, reading, compiled)) {
+/** Rule 5. */
+function readScript(from: CategoryName): void {
+  const { kind, reading, rules } = from;
+  if (reading.matched.length === 0) {
+    if (!isInArabic(from)) return;
+    // Rule 4 is for live, and has been there: `أفلام الهند`.
+    scan('country', rules.foreignCountries, reading);
+    claim(reading, 'script', IN_ARABIC, []);
+  } else if (kind !== 'live' && isOnlyOther(reading) && hasArabic(from)) {
     claim(reading, 'script', IN_ARABIC, []);
   }
+}
+
+function read(name: string, kind: CatalogueKind, shared: ContentLanguageRules): Reading {
+  const rules = compile(shared);
+  const reading = startReading(name, shared);
+  const from: CategoryName = { name, kind, folded: reading.words.map(wordOf), reading, rules };
+  const { matched } = reading;
+
+  scan('marker', rules.markers, reading);
+  const hasFirst = readAllCodes(from, shared);
+  scan('word', rules.words, reading);
+  if (kind === 'live' && !hasFirst && !matched.some((m) => m.rule === 'word')) {
+    scan('country', rules.countries, reading);
+  }
+  if (matched.length === 0) readLast(from);
+  if (shared.categories.readsScript) readScript(from);
   return reading;
 }
 
@@ -453,30 +320,9 @@ export function classifyCategory(
   kind: CatalogueKind,
   rules: ContentLanguageRules,
 ): CategoryClassification {
-  const { words, by, matched, places } = read(withPlainLetters(name), kind, rules, true);
+  const { words, by, matched, places } = read(withPlainLetters(name), kind, rules);
   const found = new Set(matched.map((m) => m.tag));
   const tags = LANG_TAGS.filter((tag) => found.has(tag));
   const unclaimed = words.filter((_, at) => by[at] === undefined).map(wordOf);
   return { tags, matched, notSure: tags.length === 0, unclaimed, places: [...places].sort() };
-}
-
-/**
- * What an item's name takes from the classifier (ADR-0020 §2.2; CORE-19b): its folded words, each
- * with the marker or the leading prefix code that consumed it. Language words and country names are
- * never read here: a title keeps them ("The French Film" keeps "french" and gives no `fr`).
- *
- *   readItemSignals('FR: Channel A HD', CONTENT_LANGUAGE_RULES)
- *   // [{ word: 'fr', match: { rule: 'prefix', tag: 'fr', phrase: 'FR' } }, { word: 'channel' },
- *   //  { word: 'a' }, { word: 'hd' }]
- */
-export function readItemSignals(
-  name: string,
-  rules: ContentLanguageRules,
-): readonly NameWordReading[] {
-  // The kind only matters to country names, which an item's name never reads.
-  const { words, by } = read(name, 'movie', rules, false);
-  return words.map((word, at) => {
-    const match = by[at];
-    return match === undefined ? { word: wordOf(word) } : { word: wordOf(word), match };
-  });
 }
