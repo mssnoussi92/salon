@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # /usr/local/sbin/salon-tmdb-key: the key of the film database TMDB, which the owner types once
 # (CMP-06; docs/06-infrastructure.md §3.8, §8.1, §8.5). Installed root:root 0755 by runbook step
-# E3b. The owner runs it in their own terminal; no agent does:
+# E3b, which asks it for --check. Only the owner types or removes the key, in their own terminal:
 #   ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 #
 # Usage:
 #   salon-tmdb-key            asks for the "API Read Access Token" of TMDB's account settings, asks
 #                             TMDB whether it is good, and puts it in place for both companions
 #   salon-tmdb-key --check    says "accepted", "refused" or "missing" for each; changes nothing
-#   salon-tmdb-key --remove   takes the key away, with all that came from TMDB
+#   salon-tmdb-key --remove   takes the key away, with all that came from TMDB, whatever the settings say
 #
-# Exit codes: 0 accepted or done, 1 nothing was changed, 2 usage, 4 missing, 5 refused, 6 no answer.
+# Exit codes: 0 accepted or done, 1 nothing was changed (--remove: it says what is left), 2 usage,
+# 4 missing, 5 refused, 6 no answer.
 #
 # The key is never an argument, an exported variable, a here-document (bash may write one to a
 # file) or an output. curl reads it from its standard input. Only the two key files hold it.
@@ -55,12 +56,28 @@ ask_tmdb() { # the key on standard input; prints accepted, refused or no-answer
 	esac
 }
 
-turn() { # <0|1>: the switch in both settings files, as step E3b renders it
+turn_on() { # the switch in both settings files, as step E3b renders it
 	local inst file
 	for inst in "${INSTANCES[@]}"; do
 		file=$(env_of "$inst")
-		grep -qx "SALON_TMDB=$1" "$file" || sed -i "s/^SALON_TMDB=[01]\$/SALON_TMDB=$1/" "$file"
+		grep -qx 'SALON_TMDB=1' "$file" || sed -i 's/^SALON_TMDB=[01]$/SALON_TMDB=1/' "$file"
 	done
+}
+
+turn_off() { # <instance>: the same switch, however it is written. Says what it did.
+	local file line='^[[:space:]]*SALON_TMDB[[:space:]]*='
+	file=$(env_of "$1")
+	if [ ! -e "$file" ]; then
+		say "$(name_of "$1"): there is no settings file, so nothing to turn off"
+	elif ! grep -q "$line" "$file"; then
+		# None is added: it would look as if step E3b had been here, and the key could be typed.
+		say "$(name_of "$1"): the settings have no SALON_TMDB, which is off"
+	elif sed -i "s/$line.*/SALON_TMDB=0/" "$file"; then
+		say "$(name_of "$1"): SALON_TMDB is 0 in the settings"
+	else
+		say "$(name_of "$1"): SALON_TMDB could NOT be set to 0 in the settings"
+		return 1
+	fi
 }
 
 check() {
@@ -128,32 +145,56 @@ put() {
 		mv -f "$(key_of "$inst").new" "$(key_of "$inst")"
 	done
 	token=""
-	turn 1
+	turn_on
 	for inst in "${INSTANCES[@]}"; do
 		systemctl try-restart "$(unit_of "$inst")" # production has none until its first release
 	done
 	say "accepted: the key is in place, for production and for staging"
 }
 
+# Nothing here is a reason to stop: what goes wrong for one is said, and the rest is still done. The
+# key goes first, from both places, before anything that depends on the settings or on systemd.
 remove() {
-	local inst unit runs rc=0
+	local inst key unit runs had left=0
 	for inst in "${INSTANCES[@]}"; do
-		rm -f "$(key_of "$inst")" "$(key_of "$inst").new"
+		key=$(key_of "$inst")
+		had=0
+		if [ -e "$key" ] || [ -e "$key.new" ]; then had=1; fi
+		if ! rm -f "$key" "$key.new"; then
+			say "$(name_of "$inst"): the key could NOT be deleted"
+			left=1
+		elif [ "$had" = 1 ]; then
+			say "$(name_of "$inst"): the key is deleted"
+		else
+			say "$(name_of "$inst"): there was no key"
+		fi
 	done
-	turn 0
+	for inst in "${INSTANCES[@]}"; do turn_off "$inst" || left=1; done
 	for inst in "${INSTANCES[@]}"; do
 		unit=$(unit_of "$inst")
 		runs=0
 		if systemctl is-active --quiet "$unit"; then runs=1; fi
-		systemctl stop "$unit"
+		# It fails too for a unit that isn't installed: only one that still runs matters.
+		if ! systemctl stop "$unit" && systemctl is-active --quiet "$unit"; then
+			say "$(name_of "$inst"): the companion could NOT be stopped"
+			left=1
+		fi
 		# Every index goes: a file with TMDB's facts can't be told from the others here, and a
 		# device that asks for its index has it built again.
-		rm -rf -- "$ROOT/var/lib/salon/$inst/tmdb" "$ROOT/var/lib/salon/$inst/index" || rc=1
-		[ "$runs" = 0 ] || systemctl start "$unit"
+		if rm -rf -- "$ROOT/var/lib/salon/$inst/tmdb" "$ROOT/var/lib/salon/$inst/index"; then
+			say "$(name_of "$inst"): all that came from TMDB is deleted, and the search indexes, which are built again when a device asks"
+		else
+			say "$(name_of "$inst"): what came from TMDB could NOT all be deleted"
+			left=1
+		fi
+		if [ "$runs" = 1 ] && ! systemctl start "$unit"; then
+			say "$(name_of "$inst"): the companion could NOT be started again"
+			left=1
+		fi
 	done
-	[ "$rc" = 0 ] || die 1 "the key is gone, but not every file that came from TMDB: run --remove again"
-	say "removed: the key, all that came from TMDB, and the search indexes, which are built again when a device asks"
 	say "now set SALON_TMDB=0 in infra/local.env on the laptop, or the next step E2 or E3b asks for the key again"
+	[ "$left" = 0 ] || die 1 "NOT finished: see the lines with NOT above, then run --remove again"
+	say "removed"
 }
 
 # ---- main ----
@@ -163,6 +204,10 @@ case ${1:-} in
 *) usage ;;
 esac
 if [ -z "$ROOT" ]; then [ "$(id -u)" = 0 ] || die 1 "run as root, inside the container"; fi
+if [ "${1:-}" = --remove ]; then # before any look at the settings: they are no reason to keep a key
+	remove
+	exit 0
+fi
 for inst in "${INSTANCES[@]}"; do
 	if [ ! -d "$(dirname "$(key_of "$inst")")" ] || ! grep -qsE '^SALON_TMDB=[01]$' "$(env_of "$inst")"; then
 		die 1 "the settings for the film database aren't there: run step E3b first"
@@ -170,6 +215,5 @@ for inst in "${INSTANCES[@]}"; do
 done
 case ${1:-} in
 --check) check ;;
---remove) remove ;;
 *) put ;;
 esac

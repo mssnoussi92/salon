@@ -5,7 +5,8 @@
 //   curl       reads the header from its standard input as the real one does, says 200 to the good
 //              key, 401 to another, nothing with FAKE_TMDB=down; and looks for the key in what `ps`
 //              could show at that moment: every argument and every environment on the machine
-//   systemctl  is-active answers from FAKE_ACTIVE; the rest is written down
+//   systemctl  is-active answers from FAKE_ACTIVE; the rest is written down, and fails if FAKE_FAILS
+//              names it
 //   chown      is written down: the test isn't root
 // Every call goes to calls.log, which must never hold the key.
 import { spawn, spawnSync } from 'node:child_process';
@@ -48,6 +49,7 @@ if [ "$1" = is-active ]; then
 	case " $FAKE_ACTIVE " in *" \${!#} "*) exit 0 ;; *) exit 3 ;; esac
 fi
 printf 'systemctl %s\\n' "$*" >>"$STUB_LOG"
+[[ " \${FAKE_FAILS:-} " != *" $1 "* ]]
 `,
   chown: `#!/usr/bin/env bash
 printf 'chown %s\\n' "$*" >>"$STUB_LOG"
@@ -295,7 +297,7 @@ describe('--remove', () => {
       write(envFile(instance), readFileSync(envFile(instance), 'utf8').replace('=0', '=1'));
     }
     const { status, shown } = withoutTerminal(['--remove']);
-    expect(shown).toContain('removed: the key');
+    expect(shown).toContain('salon-tmdb-key: removed\n');
     expect(status).toBe(0);
     expect(filesWith(good)).toEqual([]);
     for (const instance of ['prod', 'staging']) {
@@ -309,5 +311,71 @@ describe('--remove', () => {
         .join(''),
     );
     expect(withoutTerminal(['--remove']).status).toBe(0);
+  });
+
+  it('says what it did, one line for each step', () => {
+    place(good, 'prod');
+    write(envFile('prod'), 'SALON_TMDB=1\n');
+    const { shown } = withoutTerminal(['--remove']);
+    expect(shown.split('\n').map((line) => line.replace('salon-tmdb-key: ', ''))).toEqual([
+      'production: the key is deleted',
+      'staging: there was no key',
+      'production: SALON_TMDB is 0 in the settings',
+      'staging: SALON_TMDB is 0 in the settings',
+      expect.stringMatching(/^production: all that came from TMDB is deleted/),
+      expect.stringMatching(/^staging: all that came from TMDB is deleted/),
+      expect.stringMatching(/^now set SALON_TMDB=0 in infra\/local.env/),
+      'removed',
+      '',
+    ]);
+    expect(shown).not.toContain(good);
+  });
+
+  it.each<[string, string | undefined, string | undefined, string]>([
+    ['no SALON_TMDB line', 'A=1\n', 'A=1\n', 'have no SALON_TMDB, which is off'],
+    ['an empty switch', 'SALON_TMDB=\n', 'SALON_TMDB=0\n', 'SALON_TMDB is 0'],
+    ['another word in it', 'SALON_TMDB=yes\nA=1\n', 'SALON_TMDB=0\nA=1\n', 'SALON_TMDB is 0'],
+    ['spaces around it', ' SALON_TMDB = 1 \n', 'SALON_TMDB=0\n', 'SALON_TMDB is 0'],
+    ['no settings file', undefined, undefined, 'there is no settings file'],
+  ])('takes the key away with %s', (_name, settings, after, words) => {
+    place(good, 'prod', 'staging');
+    write(`${keyFile('prod')}.new`, good); // what an interrupted run could leave
+    if (settings === undefined) rmSync(envFile('prod'));
+    else writeFileSync(envFile('prod'), settings);
+    const { status, shown } = withoutTerminal(['--remove']);
+    expect(filesWith(good)).toEqual([]);
+    expect(shown).toContain(
+      `production: ${words.startsWith('have') ? 'the settings ' : ''}${words}`,
+    );
+    expect(status).toBe(0);
+    expect(existsSync(envFile('prod')) ? readFileSync(envFile('prod'), 'utf8') : undefined).toBe(
+      after,
+    );
+    expect(switchOf('staging')).toBe('0');
+    expect(readdirSync(join(root, 'var/lib/salon/prod'))).toEqual(['later']);
+  });
+
+  it('takes it away from one instance when the other has no place for a key', () => {
+    place(good, 'staging');
+    rmSync(dirname(keyFile('prod')), { recursive: true });
+    env = { ...env, FAKE_FAILS: 'stop', FAKE_ACTIVE: '' }; // units that aren't installed
+    expect(withoutTerminal(['--remove']).status).toBe(0);
+    expect(filesWith(good)).toEqual([]);
+  });
+
+  it('goes on after what it can’t do, says it, and doesn’t say removed', () => {
+    place(good, 'staging');
+    write(join(keyFile('prod'), 'in-the-way'), ''); // a folder: rm -f refuses it
+    env = { ...env, FAKE_FAILS: 'stop start' };
+    const { status, shown } = withoutTerminal(['--remove']);
+    expect(shown).toContain('production: the key could NOT be deleted');
+    expect(shown).toContain('staging: the key is deleted');
+    expect(shown).toContain('staging: the companion could NOT be stopped');
+    expect(shown).toContain('staging: the companion could NOT be started again');
+    expect(shown).toContain('NOT finished');
+    expect(shown).not.toContain('salon-tmdb-key: removed');
+    expect(status).toBe(1);
+    expect(filesWith(good)).toEqual([]);
+    expect(existsSync(join(root, 'var/lib/salon/staging/tmdb'))).toBe(false);
   });
 });
