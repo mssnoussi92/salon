@@ -255,7 +255,7 @@ describe('the results', () => {
     s.clock.advance(0);
     await settle();
     expect(s.path()).toBe('/search');
-    expect(s.search.opened.at(-1)).toEqual(view);
+    expect(s.search.opened).toEqual([undefined, view]);
     expect(s.input().value).toBe('a');
     expect(s.focused()).toBe('s/row.movie');
     expect(plain(document.activeElement?.textContent)).toContain('Film 2');

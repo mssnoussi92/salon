@@ -134,6 +134,7 @@ export function fakeDeps() {
   const opener = () => ({
     open: vi.fn<ItemOpener['open']>((nav, item) => {
       nav.navigate(`/${item.kind}/${item.id}`);
+      return true;
     }),
   });
   return {

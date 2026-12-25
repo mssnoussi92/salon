@@ -199,7 +199,7 @@ describe('Back (05 §5.2)', () => {
     const saved = first.model.snapshot?.();
 
     // The line has moved on since: under a finger it keeps its words, then its room.
-    const { model, search, kinds } = start(saved, { say: 'late' });
+    const { model, search, kinds } = start(saved, { say: 'late', step: undefined });
     expect(search.opened).toEqual([view]);
     expect(model.text.get()).toBe('film');
     expect(model.part.get()).toBe('movie');
