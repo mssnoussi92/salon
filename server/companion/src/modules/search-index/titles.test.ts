@@ -446,7 +446,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
       const page = await pageOf(asked);
       expect([idsOf(page.items), page.total]).toEqual([['2'], 1]);
       // Nor does a count tell of it.
-      if (entry.countGenres === true) expect(page.genres).toEqual({ action: 1 });
+      expect(page.genres).toEqual(entry.countGenres === true ? { action: 1 } : undefined);
       // Each index answers by its own provider's marks: it knows of no other account.
       expect((await pageOf(asked, B)).total).toBe(2);
       expect((await pageOf({ ...asked, includeAdultItems: true })).total).toBe(2);
@@ -475,13 +475,15 @@ describe('what Salon’s own categories ask (US-72)', () => {
   it('C6 a device of before gets the answer that it got: nothing in it is of the new parts', async () => {
     await put(FILMS, LISTS);
     await start();
+    const unsaidFilm = item('movie', '3', 'Phare Trois', { addedAt: 7, categoryIds: ['12'] });
     const asked = { kind: 'movie', where: { languages: ['fr'] }, excludeCategoryIds: [] };
     const answer = await ask100({ ...asked, includeAdultItems: false, offset: 0, limit: 100 });
     expect(answer.json()).toStrictEqual({
       items: [
         { ...FILMS[0], langTags: ['fr'] },
         { ...FILMS[1], langTags: ['fr'] },
-        { ...withoutGenre(FILMS[2]), langTags: ['fr'] },
+        // A genre's words stay on the server, and so does the year of its list.
+        { ...unsaidFilm, langTags: ['fr'] },
       ],
       total: 3,
       builtAt: BUILT_AT,
@@ -511,11 +513,6 @@ it('C7 `features.salonTitles` is true: each part that the contract has for it is
   }
   expect(await pageOf(filmsWhere(null, parts))).toMatchObject({ total: 1, genres: { action: 1 } });
 });
-
-/** As a device gets it: a genre's words stay on the server. */
-function withoutGenre({ genre: _, ...others }: Partial<ItemSummary> = {}): Partial<ItemSummary> {
-  return others;
-}
 
 it('P7 the log holds neither the filter, nor a title, nor the index ID', async () => {
   await put([item('movie', '1', 'Phare Un', { categoryIds: ['shown-one'], rating: 8 })]);

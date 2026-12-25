@@ -83,7 +83,7 @@ function genreCounter(facts: TitleFacts) {
       }
     },
     /** A genre that no title has isn't there. */
-    counts: (): PickedTitles['genres'] =>
+    counts: (): NonNullable<PickedTitles['genres']> =>
       Object.fromEntries(
         GENRE_IDS.map((id, at) => [id, counts[at] as number] as const).filter(([, n]) => n > 0),
       ),

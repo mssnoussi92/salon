@@ -316,6 +316,22 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **The benchmark hides a third of the categories of `QA-04` only since then.** The mock provider's lists of categories are not those of its generated titles, so what it hid there held no title; it takes them from the titles now. So `QA-04`'s films have the languages of their names alone, which is why so few are "in French" here.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
 
+**One of Salon's own categories, page by page** (`US-72` PR 5; ADR-0024 §6). The same route, limits and answers; a request says more. A title is in when the household sees it and one of these holds: it meets `where` (with `unsaid`, only if nothing gives it a language); one of its lists is in `alsoIn` and isn't hidden itself; it is marked adult and `alsoMarkedAdult` asks for those.
+
+| Worked out | When |
+|---|---|
+| The genre and the year from the names of a title's lists; its languages, from its lists and its own marks | At the build, in the file (§5) |
+| Which titles are in the lists asked for, hidden, or marked adult; that nothing says a language; how many titles each genre has | For each page, from what the file already had: no field more in it |
+
+- **The lists are compared once for each distinct set of categories** (`doorsOf`, `pick-titles.ts`), not for each title: a thousand IDs cost what ten do.
+- **A hidden list gives nothing,** also when it is asked for by its name. A title that a shown list has too is still found by the filter.
+- **A title marked adult in an ordinary list** is in no answer, and in no count, without `includeAdultItems`; the adult entry has it (C4). Each index answers by its own provider's marks: the companion never learns that another account has the film unmarked. That is for the device to settle, which holds both cards (PR 6).
+- **An index of before** answers all of it at once, by what the titles say themselves (C5): a film without a genre, in a list called "action", comes by `alsoIn` and not yet by its genre, and one without a year isn't under its list's year. It is ready, stays, and is built again when a device asks (§3, N9).
+- **A device of before** gets the answer that it got (C6). After its account's next build, a filter by genre or by year finds the titles that only their lists place, too.
+- **`features.salonTitles` promises every part of the contract:** a part added to `TitlesRequest` doesn't compile in test C7 until it is answered.
+
+MEASURED
+
 ## 13. The implementation of the builds
 
 About 3.5 agent-days, each pull request at most 400 lines of code. The specifications began as `it.todo` in `search-index.spec.test.ts`; all of them are tests now, next to the code.

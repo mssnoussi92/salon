@@ -134,8 +134,8 @@ export const entriesOf = (named: readonly string[]): readonly Asked[] => {
   const alsoIn = filledUp(named);
   return [
     { kind: 'movie', where: null, alsoIn },
-    { kind: 'movie', where: { languages: ['fr'], genres: ['action', 'adventure'] }, alsoIn },
-    { kind: 'movie', where: { genres: ['action', 'adventure'] }, unsaid: true, alsoIn },
+    { kind: 'movie', where: { languages: ['fr'], genres: ['action', 'war'] }, alsoIn },
+    { kind: 'movie', where: { genres: ['action', 'war'] }, unsaid: true, alsoIn },
     { kind: 'movie', where: { yearFrom: 2023, yearTo: 2023 }, alsoIn, countGenres: true },
   ];
 };
