@@ -1154,6 +1154,7 @@ export function createPlayerModel(
   let leaving: {
     readonly film: PlayContext;
     readonly picked: ItemKey | null;
+    readonly leftRun: FailedPlay | null;
     readonly view: PlayerView;
     readonly position: typeof lastPosition;
   } | null = null;
@@ -1161,10 +1162,16 @@ export function createPlayerModel(
     if (left || films?.listed() !== true) return false;
     const target = films.step(step);
     if (target === null) return true; // the list's end, which the screen says: nothing stops
-    leaveRun();
     settleFilm?.();
     settleFilm = undefined;
-    leaving ??= { film: onScreen.get(), picked, view: view.get(), position: lastPosition };
+    leaving ??= {
+      film: onScreen.get(),
+      picked,
+      leftRun,
+      view: view.get(),
+      position: lastPosition,
+    };
+    leaveRun();
     if (leaving.film.itemKey === target.itemKey) {
       // Back on the film that plays (or failed, or ended): as it was, never asked for again.
       const was = leaving;
@@ -1172,8 +1179,12 @@ export function createPlayerModel(
       if (was.view.s !== 'starting') settled.set(true);
       shown = was.view;
       lastPosition = was.position;
-      // A copy chosen there may still be starting: it is this screen's again.
-      picked = was.picked;
+      // A copy chosen there may still be starting, or the account's next one play by now: it is this
+      // screen's again, and so is the run of a failure, with its offers.
+      const on = contextOf(playback.state.get());
+      const now = on === null ? null : chosenOf(on).itemKey;
+      picked = now === null || now === was.film.itemKey ? was.picked : now;
+      leftRun = was.leftRun;
       onScreen.set(was.film);
       return true;
     }

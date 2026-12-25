@@ -1428,6 +1428,67 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
   });
 
+  describe('there and back within 400 ms: the film is as it was (CHORE-CARDS-20)', () => {
+    const starts = (p: Player): void =>
+      p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    function thereAndBack(p: Player): void {
+      p.press('channelUp');
+      expect(line(p)).toContain('Film 3');
+      p.press('channelDown');
+      p.act(() => p.clock.advance(400));
+    }
+
+    it('its failure keeps what the other accounts offer, and the way to the sheet', async () => {
+      const s = await start(null);
+      const { p, finder } = s;
+      finder.give(copyOf(FILM_2, B));
+      await fail(p, last(p));
+      const before = plainButtons(p);
+      expect(before).toEqual(
+        expect.arrayContaining([plain(offer('Backup')), playerEn['player.sources.more']]),
+      );
+      thereAndBack(p);
+      expect(plainButtons(p)).toEqual(before);
+      p.act(() => p.button(offer('Backup')).click());
+      expect(last(p)).toMatchObject({ accountId: B, origin: { itemKey: mine.itemKey } });
+    });
+
+    it('an offer chosen that fails after that: the others come back', async () => {
+      const s = await start();
+      const { p, finder } = s;
+      finder.give(theirs);
+      await fail(p, last(p));
+      p.act(() => p.button(playerEn['player.sources.version']).click());
+      await settle();
+      starts(p);
+      thereAndBack(p);
+      expect(p.text()).toContain(playerEn['player.sources.version.next']);
+      await fail(p, last(p));
+      expect(plainButtons(p)).toContain(plain(offer('Backup')));
+    });
+
+    it.each(['still starting', 'playing already'])(
+      'the film broke meanwhile, and its account’s next copy is %s: that one is on screen',
+      async (now) => {
+        const s = await start();
+        const { p } = s;
+        await s.policy().setMode('auto');
+        p.press('channelUp');
+        await fail(p, last(p));
+        expect(last(p).itemKey).toBe(mineIn4K.itemKey);
+        starts(p);
+        if (now === 'playing already') plays(p, 620);
+        p.press('channelDown');
+        p.act(() => p.clock.advance(400));
+        if (now === 'still starting') plays(p, 620);
+        expect(p.text()).not.toContain(playerEn['player.starting']);
+        await ends(p);
+        p.act(() => p.button(playerEn['player.again']).click());
+        expect(last(p)).toMatchObject({ accountId: A, itemKey: mineIn4K.itemKey, startAtSec: 0 });
+      },
+    );
+  });
+
   // Two subscriptions on one server: a copy has the key of the source it takes the place of.
   describe('C13 two accounts on one server, no card: as before', () => {
     const onOneServer = (item: ItemSummary): SourceCandidate => ({
