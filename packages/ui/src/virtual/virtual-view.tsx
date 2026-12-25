@@ -669,8 +669,11 @@ class Core<T> implements PaintedList<T> {
     return true;
   };
 
-  /** What shell/pointer-scroll.ts moves: this list, in its column. */
-  readonly hand = { move: this.byHand, column: () => this.viewport };
+  /**
+   * What shell/pointer-scroll.ts moves: this list, in its column. That is the box around the viewport,
+   * which itself is wider: the focus's frame and its light have room in it, over the list beside it.
+   */
+  readonly hand = { move: this.byHand, column: () => this.viewport?.parentElement ?? null };
 
   /** The view goes there and the focus stays. */
   private shift(offset: number, g: Geometry, transition?: string): void {

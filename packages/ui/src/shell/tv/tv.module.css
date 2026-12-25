@@ -282,9 +282,13 @@
   margin-inline-start: -19.875rem;
 }
 
-/* Over the light of a poster of the first row, which is later in the page. */
-.line {
+/* Both over the light of a poster of the first row, which is later in the page. */
+.line,
+.inGrid .choices {
   z-index: 1;
+}
+
+.line {
   flex: 1 0 48rem;
   max-inline-size: 67.375rem;
   margin-block-end: -1rem;

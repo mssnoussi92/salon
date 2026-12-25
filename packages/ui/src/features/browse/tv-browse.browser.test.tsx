@@ -9,7 +9,8 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
-import { onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
+import { mouse, onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
+import { EDGE_WAIT_MS } from '../../shell/pointer-scroll.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import { BACKUP, fakeTitles, group, MONDAY, SPARE, together } from './grouped.test-support.ts';
 import {
@@ -118,6 +119,20 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
     .filter((each) => each === halo || words.contains(each));
   expect(both.length).toBeGreaterThan(1);
   expect(both[both.length - 1]).toBe(halo);
+
+  // The fifth poster's reaches Sort, which is over it too.
+  for (let i = 0; i < 3; i++) b.press('right');
+  await atRest();
+  const sort = b.host.querySelector('main [aria-haspopup="menu"]');
+  if (sort === null) throw new Error('no Sort');
+  const [at, near] = [box(sort), box(halo)];
+  const [x, y] = [Math.max(at.left, near.left) + 20, (at.top + at.bottom) / 2];
+  expect(x).toBeLessThan(near.right);
+  expect(near.top).toBeLessThan(y);
+  const there = document.elementsFromPoint(x, y);
+  const [key, under] = [there.findIndex((each) => sort.contains(each)), there.indexOf(halo)];
+  expect(key).toBeGreaterThanOrEqual(0);
+  expect(under).toBeGreaterThan(key);
 });
 
 describe("the choices at the wall's end (CHORE-TV-21)", () => {
@@ -274,4 +289,15 @@ it('by hand: the wall follows a finger to the px, the wheel a line a notch (CHOR
   expect(tops()).toEqual([rail, wall - 400 - 341]);
   await swipe(from, { ...from, y: from.y + 200 });
   expect(tops()).toEqual([rail, wall - 541]);
+
+  // The end of a category, where the wall's clipping box is too (it has room for a poster's light).
+  const end = onScreen(380 / 1920, 0.8);
+  await swipe(end, { ...end, y: end.y - 200 });
+  expect(tops()).toEqual([rail - 200, wall - 541]);
+  await mouse('mouseMoved', onScreen(380 / 1920, 0.5));
+  await mouse('mouseMoved', onScreen(380 / 1920, 0.99));
+  b.clock.advance(EDGE_WAIT_MS);
+  await atRest();
+  await mouse('mouseMoved', onScreen(0.5, 0.2));
+  expect(tops()).toEqual([rail - 281, wall - 541]);
 });

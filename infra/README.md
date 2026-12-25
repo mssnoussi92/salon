@@ -20,8 +20,8 @@ The companion (Node) came with v0.2's extension steps `E1` and `E2`, run on 2026
 | `runbook/lib.sh` | Helpers prepended to every step (`say`, `check`, `stop`, `put_file`, …). |
 | `bin/build-box.sh` | Runs a heavy command (tests, a build) of a work tree on the build container instead of the laptop (OD-18). |
 | `runbook/build/B1-build-ct.sh` | Creates that container, CT 112 `salon-build` (docs/06 §1.8). Not part of Salon. |
-| `runbook/v0.2/E*.sh` | v0.2 extension: Node, then the two companion instances. **Not part of the v0.1 window.** |
-| `ct/salon/` | Files for CT 110, laid out like its filesystem: Caddyfile, nftables, systemd units, `salon-activate`, `salon-healthcheck`, sshd, journald, apt and needrestart settings, the placeholder release. |
+| `runbook/v0.2/E*.sh` | v0.2 extension: Node, then the two companion instances; `E3a` and `E3b`, the place of the film database's key (`CMP-06`). **Not part of the v0.1 window.** |
+| `ct/salon/` | Files for CT 110, laid out like its filesystem: Caddyfile, nftables, systemd units, `salon-activate`, `salon-healthcheck`, `salon-tmdb-key`, sshd, journald, apt and needrestart settings, the placeholder release. |
 | `ct/salon-build/` | Files for CT 112: its sshd settings and `salon-build-run`. |
 | `proxmox/` | `firewall/{host,cluster,110,112}.fw` and `lxc-110.conf.reference` (what `pct config 110` should show). |
 | `tailscale/policy.hujson.example` | The tailnet policy draft the owner merges before step 12a. |
@@ -48,6 +48,12 @@ infra/render.sh                                 # optional: see what will be sen
 - Exit codes: **0** done and verified, **3 STOP** (report to the owner, change nothing more), anything else failed. A step that ends without its done marker counts as failed.
 - Only in a window the owner approved. The owner's "go" on 2026-12-07 covers steps 1–12 (OD-02 D-6). Root or hypervisor changes outside that list ask the owner again (D-16).
 - No new keys on pve1. The deploy key (`~/.ssh/salon_deploy`, made on the laptop before step 8) is for the CT's unprivileged `deploy` user only.
+
+### The one thing that isn't a step
+The owner types the film database's key on the server, with `salon-tmdb-key` (docs/06 §8.1, §8.5):
+`infra-push.sh` keeps a transcript and gives a step no input. No agent runs it, asks for the key or
+reads its file. `tools/salon-tmdb-key.test.ts` and `tools/runbook-e3.test.ts` try all of it with
+stand-ins and look for the key everywhere.
 
 ### Step 12a waits for the owner
 `tailscale up` prints a login link and waits up to 15 minutes. Run that step in the background,
@@ -77,8 +83,8 @@ re-run `07-caddy` → `bin/check-from-laptop.sh` → `12b-finish`.
 ## Validate locally
 ```sh
 for f in infra/render.sh infra/bin/*.sh infra/runbook/*.sh infra/runbook/v0.2/*.sh \
-         infra/ct/salon/usr/local/bin/*; do bash -n "$f"; done
-shellcheck -x infra/render.sh infra/bin/*.sh infra/ct/salon/usr/local/bin/*
+         infra/ct/salon/usr/local/{bin,sbin}/*; do bash -n "$f"; done
+shellcheck -x infra/render.sh infra/bin/*.sh infra/ct/salon/usr/local/{bin,sbin}/*
 shellcheck -s bash infra/runbook/*.sh infra/runbook/v0.2/*.sh
 infra/render.sh --env infra/local.env.example
 ```
