@@ -5,6 +5,7 @@
 import * as v from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createCategoryTagger,
   fail,
   itemTitleOf,
   type AccountId,
@@ -31,6 +32,7 @@ import {
 } from './catalogue.test-support.ts';
 import { createMemoryStorage } from './memory-storage.test-support.ts';
 import { CACHED_SEARCH, createCachedSearch } from './search-cached.ts';
+import { createTagRules } from './tag-rules.ts';
 
 vi.mock('../search/index.ts', { spy: true });
 const { createSearchEngine, searchRowOf } = matcher;
@@ -89,6 +91,7 @@ async function setup(searchClock: (clock: Clock) => Clock = (clock) => clock) {
 
   function open(accountId: AccountId, source = new FakeSource()) {
     const repo = createCatalogueRepository({
+      tagRules: createTagRules({ tagger: createCategoryTagger(), clock, log }),
       accountId,
       source,
       db,

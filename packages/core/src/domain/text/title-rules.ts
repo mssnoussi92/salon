@@ -15,15 +15,15 @@
 // (WEB-DL, BluRay, CAM), codes of services and collections, country names. A year without brackets
 // goes only where the provider's own year field says the same (OD-19): clean-title.ts.
 import type { LangTag } from '../catalogue.ts';
-import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
-import type { ContentLanguageRules, LanguagePhrases, MarkerTag } from '../language/types.ts';
+import type { LanguagePhrases, LanguageWords, MarkerTag } from '../language/types.ts';
+import { LANGUAGE_WORDS } from '../language/words.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import type { MatchRules } from '../matching/types.ts';
 
 export interface TitleRules {
   readonly dataVersion: number;
   /** Its codes, markers and language words are title tags (ADR-0019 §1). Not its country names. */
-  readonly language: ContentLanguageRules;
+  readonly language: LanguageWords;
   /** Its quality and version words are title tags, and its years are a title's (ADR-0020 §2.2). */
   readonly match: MatchRules;
 
@@ -56,7 +56,7 @@ export interface TitleRules {
 
 export const TITLE_RULES: TitleRules = {
   dataVersion: 4,
-  language: CONTENT_LANGUAGE_RULES,
+  language: LANGUAGE_WORDS,
   match: MATCH_RULES,
 
   markers: {

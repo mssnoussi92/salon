@@ -25,7 +25,7 @@ export const REVIEW_GROUPS = ['yours', 'not-sure', 'other'] as const;
 export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
 
 /** ADR-0019 §1 rule kinds, in the order they apply. */
-export const CLASSIFIER_RULE_KINDS = ['marker', 'prefix', 'word', 'country'] as const;
+export const CLASSIFIER_RULE_KINDS = ['marker', 'prefix', 'word', 'country', 'script'] as const;
 export type ClassifierRuleKind = (typeof CLASSIFIER_RULE_KINDS)[number];
 
 /** Where a case's name is copied from word for word, if anywhere. */

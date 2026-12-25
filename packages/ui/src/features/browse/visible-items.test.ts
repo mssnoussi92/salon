@@ -74,6 +74,16 @@ describe('visibleItemsOf (US-49 AC1)', () => {
     expect(visible(items, ACTION).map((item) => item.id)).toEqual(['1', '3']);
   });
 
+  it('leaves a favourite of another language beside one of those (US-16 AC5)', async () => {
+    const service = languages();
+    await service.ready();
+    const foreign = { ...category('300', 'Example'), langTags: ['other'] as const };
+    expect(service.visibleCategories('movie', [ACTION, foreign])).toEqual([ACTION]);
+    const items = [film('1', '300'), film('2', '100', true), film('3', '100')];
+    const shown = visibleItemsOf(service, 'movie')(items, category('favourites', ''));
+    expect(shown.map((item) => item.id)).toEqual(['1', '3']);
+  });
+
   it('marks the items of an adult category adult, by its flag or by a keyword in its name', async () => {
     const service = languages();
     await service.setShowAdult(true);

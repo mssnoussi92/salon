@@ -4,11 +4,11 @@
 // copies together, a map lookup each.
 import {
   cardMatchOf,
-  MATCHING_RULES,
+  ITEM_MATCHING_RULES,
   type CardMatch,
   type ItemKey,
   type LibraryKey,
-  type MatchingRules,
+  type ItemMatchingRules,
 } from '../../../domain/index.ts';
 import type { AccountItem } from '../types.ts';
 import type { TitleCard } from './types.ts';
@@ -22,7 +22,7 @@ export interface KeyedCopy {
 /** Reads the names of `copies`: one slice of an account's list at a time. */
 export const keyCopies = (
   copies: readonly AccountItem[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): KeyedCopy[] =>
   copies.map((copy) => ({ copy, match: cardMatchOf(copy.item, copy.langHint, rules) }));
 

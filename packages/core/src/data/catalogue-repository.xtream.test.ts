@@ -2,7 +2,7 @@
 // through CORE-06's RequestScheduler, over a fake raw transport that answers placeholder JSON. The
 // fixture-driven quirk tests of the provider itself live in @salon/test-fixtures.
 import { describe, expect, it } from 'vitest';
-import { fail } from '../domain/index.ts';
+import { createCategoryTagger, fail } from '../domain/index.ts';
 import { MB, type HttpRequest, type HttpResponse, type HttpTransport } from '../ports/index.ts';
 import { createXtreamProvider } from '../sources/xtream/index.ts';
 import type { Revalidated } from './api.ts';
@@ -18,6 +18,7 @@ import {
 } from './catalogue.test-support.ts';
 import { createMemoryStorage } from './memory-storage.test-support.ts';
 import { createRequestScheduler } from './request-scheduler.ts';
+import { createTagRules } from './tag-rules.ts';
 
 // Placeholders only (AGENTS.md rule 2).
 const BASE = 'http://provider.example:8080';
@@ -70,6 +71,7 @@ async function compose() {
   const db = await openCatalogueCache({ storage, log });
   // The same limit as the provider's guard, as the data runtime gives both (OD-13 item 3).
   const repo = createCatalogueRepository({
+    tagRules: createTagRules({ tagger: createCategoryTagger(), clock, log }),
     accountId: ACCOUNT,
     source,
     db,

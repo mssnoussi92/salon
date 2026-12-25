@@ -26,6 +26,7 @@ import { fail } from '../domain/index.ts';
 import type {
   AccountId,
   AccountStatus,
+  CategoryTagger,
   OperationId,
   SourceSecrets,
   SourceType,
@@ -50,6 +51,7 @@ import {
   createCatalogueRepository,
   createIndexPages,
   createRequestScheduler,
+  createTagRules,
   openCatalogueCache,
   type SessionCatalogue,
 } from '../data/index.ts';
@@ -67,6 +69,8 @@ export interface DataRuntimeDeps {
   readonly deleteDatabase?: (name: DbName) => Promise<void>;
   /** The device profile's limits, from the boot message (03 §3.4.10). */
   readonly limits: CapabilityLimits;
+  /** What gives the categories their language tags: its rules load with the first list. */
+  readonly tagger: CategoryTagger;
   /** Where the account's index is, as far as the main thread has said (index-place.ts). */
   readonly indexOf?: (accountId: AccountId) => IndexPlace | undefined;
   /** The source factories by type. Default: Xtream only (v0.1). */
@@ -125,6 +129,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   const budget =
     limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
   const search = createCachedSearch({ clock, log });
+  const tagRules = createTagRules({ tagger: deps.tagger, clock, log });
   const sessions = new Map<AccountId, Session>();
   /** The open of each account still waiting for the cache; a close or a newer open replaces it. */
   const opening = new Map<AccountId, object>();
@@ -210,6 +215,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         db,
         clock,
         log,
+        tagRules,
         maxCategoryBytes: limits.maxCategoryBytes,
         listRefused: createIndexPages({
           http: deps.transport,
