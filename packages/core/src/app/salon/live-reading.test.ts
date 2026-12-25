@@ -676,6 +676,89 @@ describe('what changes meanwhile', () => {
     expect(asked(t)).toEqual([]);
   });
 
+  it.each([
+    ['off', true, ['Larkhollow', 'Example Night'], ['Larkhollow']],
+    ['on', false, ['Larkhollow'], ['Larkhollow', 'Example Night']],
+  ])('adult titles turned %s while the entry is closed', async (_, before, first, then) => {
+    const night = { id: '103', name: 'Example Night', adult: true };
+    const { t, channels, lists } = await setup({ 1: { 'FR | SPORT': ['Larkhollow', night] } });
+    await t.choices.of(t.key(1)).setShowAdult(before);
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(first);
+    visit.close();
+    t.clear();
+    await t.choices.of(t.key(1)).setShowAdult(!before);
+    await passing(t, 1_000);
+    const again = channels.open(group);
+    await passing(t, 1_000);
+    expect(namesOf(readyIn(again).rows)).toEqual(then);
+    expect(asked(t)).toEqual([]);
+  });
+
+  /** An entry that was closed in the middle of joining its first list, of 400 channels. */
+  async function cutInJoin(o: Parameters<typeof setup>[1] = {}, isAdult = false) {
+    const large = Array.from({ length: 400 }, (_, at) => ({
+      id: String(1_000 + at),
+      name: `Example ${String(at)}`,
+      adult: isAdult && at % 2 === 1,
+    }));
+    const small = ['Wickerdale', 'Thistlecombe'];
+    const s = await setup({ 1: { 'FR | SPORT': large, 'FR | SPORT HD': small } }, o);
+    if (isAdult) await s.t.choices.of(s.t.key(1)).setShowAdult(true);
+    const group = await s.lists();
+    const visit = s.channels.open(group);
+    for (let i = 0; i < 100 && visit.state.get().s !== 'ready'; i += 1) {
+      s.t.clock.advance(1);
+      await flush();
+    }
+    visit.close();
+    const { rows, reading } = readyIn(visit);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThan(400);
+    expect(reading.read).toBe(0);
+    await passing(s.t, 1_000);
+    return { ...s, group };
+  }
+
+  it('a list that is hidden after a close cut its join leaves nothing in the rows', async () => {
+    const { t, channels, group } = await cutInJoin();
+    const visit = channels.open({ ...group, members: group.members.slice(1) });
+    await passing(t, 1_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Thistlecombe']);
+    expect(readyIn(visit).reading).toEqual({ read: 1, lists: 1, rest: 'none' });
+  });
+
+  it('a join that a close cut goes on: the rows that were there stay, and each is there once', async () => {
+    const { t, channels, group } = await cutInJoin();
+    const visit = channels.open(group);
+    const counts: number[] = [];
+    visit.state.subscribe((state) => counts.push(state.s === 'ready' ? state.rows.length : 0));
+    await passing(t, 3_000);
+    expect(readyIn(visit).rows).toHaveLength(402);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+    expect(counts[0] ?? 0).toBeGreaterThan(0);
+  });
+
+  it('adult titles turned off after a close cut the join', async () => {
+    const { t, channels, group } = await cutInJoin({}, true);
+    await t.choices.of(t.key(1)).setShowAdult(false);
+    const visit = channels.open(group);
+    await passing(t, 3_000);
+    expect(readyIn(visit).rows).toHaveLength(202);
+    expect(readyIn(visit).rows.some(({ sources: [{ item }] }) => item.adult === true)).toBe(false);
+  });
+
+  it('a list whose join was cut and that is past the bound now leaves nothing', async () => {
+    const { t, channels, group } = await cutInJoin({ maxChannels: 401 });
+    // The household has put the other list first.
+    const visit = channels.open({ ...group, members: [...group.members].reverse() });
+    await passing(t, 3_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Thistlecombe']);
+    expect(readyIn(visit).reading).toEqual({ read: 1, lists: 2, rest: 'over' });
+  });
+
   it('a list that is too large is left out, for its twins too, and the others are read', async () => {
     const { t, channels, lists } = await setup({ 1: LISTS, 2: LISTS }, { servers: { 2: 1 } });
     const group = await lists();

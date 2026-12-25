@@ -20,7 +20,8 @@
 //   other lists, however old (`cacheAnswerMs`). Those it doesn't have are given up, and the notes name
 //   their accounts. No other retry: the person has "Try again".
 // - A row of ornaments is no channel (`isHeading`). What a library hides isn't there (`itemsShown`).
-// - One entry is kept, the last: opened again within 12 h it goes on where it was.
+// - One entry is kept, the last: opened again within 12 h it goes on where it was. What the household
+//   hid or showed meanwhile, a list or adult titles, counts from then on.
 // - Logs carry counts, times and codes: never a name, an account or a host.
 import {
   isHeading,
@@ -167,6 +168,10 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     let parts: readonly Part[] = [];
     /** Those in the rows, in the order they came. */
     let joined: readonly Part[] = [];
+    /** Some of their channels are in the rows, not all: the join goes on, or a close has cut it. */
+    const begun = new Set<Part>();
+    /** Whether each library showed the titles marked as adult when its channels went into the rows. */
+    const adultIn = new Map<LibraryKey, boolean>();
     let rows: RowJoin = createRowJoin();
     let channels = 0;
     let isOver = false;
@@ -277,7 +282,11 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       const library = languages.of(libraryKey);
       await library.ready();
       const items = (part.twinOf ?? part).items ?? [];
-      const shown = itemsShown(library.state.get(), category, items);
+      const choices = library.state.get();
+      // It has changed since the library's list before this one.
+      if ((adultIn.get(libraryKey) ?? choices.showAdult) !== choices.showAdult) isOutdated = true;
+      adultIn.set(libraryKey, choices.showAdult);
+      const shown = itemsShown(choices, category, items);
       const of = part.twinOf?.member.accountId;
       return inSlices(
         shown,
@@ -312,6 +321,8 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     /** Nothing more fits: a part of a list would be no use, and the next ones aren't asked. */
     function stopAtBound(): void {
       isOver = true;
+      // One that had begun before the entry was closed: what it has in the rows goes.
+      if (begun.size > 0) isOutdated = true;
       for (const part of parts) {
         if (!isLeft(part)) continue;
         asking.get(part)?.abort();
@@ -325,12 +336,14 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       const size = part.items?.length ?? 0;
       if (channels > 0 && channels + size > maxChannels) return stopAtBound();
       // Its channels show as they are added: they are at the end, or beside one that is there.
+      begun.add(part);
       if (!(await addTo(rows, part, drawSoon))) return;
       if (!parts.includes(part)) {
         // The household hid it meanwhile.
         isOutdated = true;
         return;
       }
+      begun.delete(part);
       part.s = 'in';
       channels += size;
       joined = [...joined, part];
@@ -339,6 +352,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     /** Every list again, in the order they came; those shown stay until all are. */
     async function joinAgain(): Promise<void> {
       isOutdated = false;
+      adultIn.clear();
       const again = createRowJoin();
       const all = joined.filter((part) => parts.includes(part));
       for (const part of all) {
@@ -348,6 +362,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         }
       }
       rows = again;
+      begun.clear();
       joined = all;
       channels = all.reduce((sum, { items }) => sum + (items?.length ?? 0), 0);
     }
@@ -366,6 +381,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       if (current === null) return;
       if (channels >= maxChannels && parts.some(isLeft)) {
         stopAtBound();
+        if (isOutdated) return joinAll();
         drawSoon();
       }
       askMore();
@@ -557,34 +573,39 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         part.twinOf = null;
       }
       for (const gone of before.values()) asking.get(gone)?.abort();
-      if (joined.some((part) => !parts.includes(part))) isOutdated = true;
+      if ([...joined, ...begun].some((part) => !parts.includes(part))) isOutdated = true;
       if (isOver && isOutdated) {
         isOver = false;
         for (const part of parts) if (part.s === 'over') part.s = 'todo';
       }
     }
 
-    /** What the libraries of the entry say of titles marked as adult. */
-    const adultShown = (): string =>
-      [...new Set(parts.map(({ member }): LibraryKey => member.libraryKey))]
-        .map((libraryKey) => languages.of(libraryKey).state.get().showAdult)
-        .join();
+    /** The rows are made again when a library shows adult titles, or hides them, since they went in. */
+    function seeAdult(): void {
+      if (current === null || isOutdated) return;
+      const isOther = ([libraryKey, was]: readonly [LibraryKey, boolean]): boolean => {
+        const { loaded, showAdult } = languages.of(libraryKey).state.get();
+        return loaded && showAdult !== was;
+      };
+      if (![...adultIn].some(isOther)) return;
+      isOutdated = true;
+      goOn();
+    }
 
     function follow(): void {
-      let shownBefore = adultShown();
       stops = [
         playback.subscribe(() => {
           for (const [part, stop] of asking) if (!mayAsk(part)) stop.abort();
           goOn();
         }),
-        languages.onChanged(() => {
-          const now = adultShown();
-          if (now === shownBefore) return;
-          shownBefore = now;
-          isOutdated ||= joined.length > 0;
-          goOn();
-        }),
+        languages.onChanged(seeAdult),
       ];
+      // It may have changed while the entry was closed. Choices that are still being read tell
+      // nobody when they have come.
+      seeAdult();
+      for (const libraryKey of adultIn.keys()) {
+        void languages.of(libraryKey).ready().then(seeAdult);
+      }
     }
 
     function close(): void {
