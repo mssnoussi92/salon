@@ -31,7 +31,7 @@ What an index file holds of the same names is no longer what FORMAT in this test
 
 The files on the server were made by the code before yours. If you meant this change, it is one of two:
   - a word is on the other side of the |, or a tag or a genre differs, because you changed TITLE_RULES,
-    CONTENT_LANGUAGE_RULES or GENRE_RULES and raised their dataVersion. Leave FILE_FORMAT: a file says
+    CONTENT_LANGUAGE_RULES, GENRE_RULES or THEME_RULES and raised their dataVersion. Leave FILE_FORMAT: a file says
     which rules made it, still answers, and is built again when a device asks. In
     index-format.test.ts, put in FORMAT what was received below;
   - anything else: names are cut into other words, the layout is another, or a number of a title's
@@ -148,10 +148,11 @@ it('F7 other words or tags from the same names fail this test, which says what t
 it('F7, N7b so do other facts of the same titles, or another order of the tags or the genres', () => {
   const maker = createIndexFileMaker(TOLD.map(([, tags], at) => category('movie', `${at}`, tags)));
   const facts = TOLD.map(([name, , more], at) => {
-    const { ratings, years, languages, genres } = maker.add('movie', {
+    const { kept } = maker.add('movie', {
       ...item('movie', String(at), name, { categoryIds: [String(at)] }),
       ...more,
     });
+    const { ratings, years, languages, genres } = kept;
     return [name, [ratings, years, languages, genres]];
   });
   expect(

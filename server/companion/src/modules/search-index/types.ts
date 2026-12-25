@@ -102,6 +102,8 @@ export interface RuleVersions {
   readonly languages: number;
   /** The words of the genres (GENRE_RULES). A file of format 1 has no such list, and doesn't say it. */
   readonly genres: number;
+  /** What a list's name says of its titles (THEME_RULES). Absent: a file of before US-72's PR 5. */
+  readonly themes: number;
 }
 
 /** What is known of a finished file without reading its titles: from its first line. */
