@@ -18,8 +18,9 @@
 // - `ask` looks in every other account (`all`) and offers each copy as soon as it is found (CORE-21b);
 //   nothing plays by itself.
 // - `auto` looks until a sure copy is found, and 2 s more for a better one (`first`; CORE-21b), tries
-//   the best account's exact copies (2 at most, 3 in all), and moves on at once after any failure: ACCOUNT_BUSY and the account-wide failures end
-//   that account's turn. A copy that plays ends the run with the notice.
+//   the best account's exact copies (2 at most, 3 in all), and moves on at once after any failure:
+//   ACCOUNT_BUSY and the account-wide failures end that account's turn. A copy that plays ends the run
+//   with the notice.
 // - A try is a context the policy hands to `play()` (`pending`), matched by identity in the states
 //   that follow. Anything else (a zap press, Back, a newer play, a stop: the controller's `intents`
 //   count at once, then its states) cancels the run while it looks or tries: its find is aborted,
