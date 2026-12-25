@@ -295,8 +295,8 @@ describe('property: a registered secret survives in no form (rule 1)', () => {
 
   // Every run registers new secrets, so V8 compiles about 1,600 new patterns in all (on first use,
   // then again to machine code): most of the test's time, 1.3 s on an idle laptop and 4 s at a load
-  // average of 7, past Vitest's 5 s default during `pnpm verify` (CHORE-FLAKE-7). Same texts, more
-  // time allowed.
+  // average of 7, past Vitest's 5 s default during `pnpm verify` (CHORE-FLAKE-7); 34 s on the build
+  // container at 23 (CHORE-FLAKE-21). Same texts, more time allowed.
   it('in 400 random texts holding two or three accounts’ secrets in random forms', () => {
     const { random, pick, secret } = generator(20261208);
     for (let run = 0; run < 400; run += 1) {
@@ -308,7 +308,7 @@ describe('property: a registered secret survives in no form (rule 1)', () => {
       }
       expectNoMarker(redactWith(secrets, text), text);
     }
-  }, 30_000);
+  }, 120_000);
 });
 
 describe('property: an unregistered secret survives in no form rules 2 to 4 cover', () => {

@@ -25,6 +25,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAN_CLIENT, TAILNET_CLIENT, ask, testApp, type TestApp } from '../test-support.ts';
 import { MAX_WRONG_CODES } from './handoff.ts';
 
+/** Vitest's 1 s is short for the first request of a companion on a busy machine. */
+const SOON = { timeout: 20_000 };
 const ACTIVE: AccountStatus = { state: 'active', expiresAt: null, checkedAt: 1 };
 
 let test: TestApp;
@@ -167,7 +169,7 @@ async function tvWaiting() {
     const state = receiver.state.get();
     if (state.phase !== 'waiting') throw new Error(state.phase);
     return state.code;
-  });
+  }, SOON);
   return { tv, receiver, code };
 }
 
@@ -177,7 +179,7 @@ describe('the device and this companion', () => {
     const phone = device(TAILNET_CLIENT, ['blue-heron', 'grey-heron']);
     // Nothing yet: the TV asks, and goes on waiting.
     tv.tick();
-    await vi.waitFor(() => expect(test.requests()).toHaveLength(2));
+    await vi.waitFor(() => expect(test.requests()).toHaveLength(2), SOON);
     expect(receiver.state.get()).toEqual({ phase: 'waiting', code });
 
     await expect(phone.service.send(code, phone.ids)).resolves.toEqual({ kind: 'sent', count: 2 });
@@ -187,11 +189,13 @@ describe('the device and this companion', () => {
       error: { httpStatus: 410 },
     });
     tv.tick();
-    await vi.waitFor(() =>
-      expect(receiver.state.get()).toMatchObject({
-        phase: 'received',
-        counts: { total: 2, answered: 2, ticked: 2 },
-      }),
+    await vi.waitFor(
+      () =>
+        expect(receiver.state.get()).toMatchObject({
+          phase: 'received',
+          counts: { total: 2, answered: 2, ticked: 2 },
+        }),
+      SOON,
     );
     await expect(phone.service.send(code, phone.ids)).resolves.toMatchObject({
       why: 'code',
@@ -230,8 +234,9 @@ describe('the device and this companion', () => {
     const phone = device(TAILNET_CLIENT, users);
     await expect(phone.service.send(code, phone.ids)).resolves.toMatchObject({ kind: 'sent' });
     tv.tick();
-    await vi.waitFor(() =>
-      expect(receiver.state.get()).toMatchObject({ counts: { total: HANDOFF_MAX_ACCOUNTS } }),
+    await vi.waitFor(
+      () => expect(receiver.state.get()).toMatchObject({ counts: { total: HANDOFF_MAX_ACCOUNTS } }),
+      SOON,
     );
     receiver.dispose();
   });

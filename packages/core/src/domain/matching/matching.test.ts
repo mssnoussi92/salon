@@ -7,6 +7,7 @@ import { LANG_TAGS, type CatalogueKind, type ItemKind, type LangTag } from '../c
 import { classifyCategory } from '../language/classify.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { LanguageRuleKind } from '../language/types.ts';
+import { processorTime } from '../processor-time.test-support.ts';
 import { foldWords } from '../text/normalise.ts';
 import { categoryKeyOf } from './category-key.ts';
 import { compareEpisodeCopies, compareItems, rankCandidates } from './compare.ts';
@@ -1020,11 +1021,11 @@ describe('speed (loose bound: never flaky)', () => {
     names[100] = 'FR: Example Grand Film 8 (2019) HD';
     const origin = itemFactsOf({ kind: 'movie', name: 'Example Grand Film 8 (2019)' }, ['fr']);
     if (origin === null) throw new Error('no facts');
-    const start = Date.now();
+    const spent = processorTime();
     const ranked = rankCandidates(origin, names, (name) =>
       itemFactsOf({ kind: 'movie', name }, ['fr']),
     );
-    const elapsed = Date.now() - start;
+    const elapsed = spent();
     expect(ranked.map((r) => [r.candidate, r.level])).toEqual([
       ['FR: Example Grand Film 8 (2019) HD', 'exact'],
       ['Example Grand Film 8', 'likely'],
