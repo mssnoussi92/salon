@@ -358,7 +358,7 @@ describe('main', () => {
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 
     expect(out).toHaveBeenCalledWith(expect.stringMatching(/entry CSS +0\.7 KB \/ 15\.0 KB/));
-    expect(out).toHaveBeenCalledWith(expect.stringMatching(/CSS, all files +0\.9 KB \/ 50\.0 KB/));
+    expect(out).toHaveBeenCalledWith(expect.stringMatching(/CSS, all files +0\.9 KB \/ 56\.0 KB/));
 
     writeBuild({ 'assets/index.css': 15_001 });
     expect(main([dir])).toBe(1);
