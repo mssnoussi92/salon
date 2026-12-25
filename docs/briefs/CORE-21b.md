@@ -8,7 +8,7 @@
 | Reviewer | another agent; the TL for the contract line and ADR-0020's amendment (AM-53) |
 | Design PR first? | no |
 | Brief written by, date | BE-2, 2026-12-25; to be reviewed by the TL |
-| Status | In progress. Stands on `CORE-21` (#151) |
+| Status | Built. Stands on `CORE-21` (#151) |
 
 ## 1. Goal
 A film doesn't play; the household has 22 accounts and some don't answer. Today each of those costs 47 s, two at a time or one after another: 4 of them make "Ask me" wait 94 s and "Switch automatically" 188 s, so no copy is ever seen (measured in #151's review). After this item one healthy account that has the film is enough: its offer is there in under 3 s, its picture is asked for in under 6 s, whatever the others do.
@@ -25,7 +25,7 @@ From the TL's request of 2026-12-25; each is a check.
 
 ## 3. Contracts and types
 - **`LoadOpts.retry?: 'never'`** (`core/data/api.ts`; proposed here, the TL's yes of 2026-12-25): the network is asked once, and a saved answer that is old is given as it is, with nothing refreshed behind. Nothing else in the contracts: `SourceCallOpts` can't carry it, so the data runtime gives the repository a second provider over the same scheduler, whose requests say `retry: 'never'`.
-- L3, L7: `FinderLimits` gets `answerMs`, `lateMs`, `betterMs`, `freshMs`, `besidePicture`; `FindOpts` gets `playing?`; `first` looks at several servers at once.
+- L3, L7: `FinderLimits` gets `servers`, `serversBesidePicture`, `indexMs`, `lateMs`, `answerMs`, `betterMs`, `freshMs`; `FindOpts` gets `playing?`; `first` looks at several servers at once.
 
 ## 4. Decisions, each with its reason
 1. **The indexes first, all together, before any provider.** One question for each account (an index holds one account, not many), four at a time, in milliseconds. A whole answer without the film ends its account: its provider isn't asked. A home server that hangs holds the providers back for 1 s at most.
@@ -34,17 +34,19 @@ From the TL's request of 2026-12-25; each is a check.
 4. **A copy counts once its account has answered** in the last 5 minutes, by its category list if by nothing else. An index and saved lists know films of accounts that are dead; three of those would use up the three tries. A list that a person opens shows them at once, as today.
 5. **Old lists** (past their 6, 12 or 24 h) are asked for again, once, before they are used: nothing is refreshed behind a look any more.
 6. **Which sure copy starts:** another server than the one that failed, then the one named 4K (OD-26), then the accounts' order. After a try that failed, a copy already known starts at once.
-7. **Offers:** in the order found, at most three. While it looks, the third place is kept for a sure copy; when the look ends the free places are filled best first.
+7. **Offers:** in the order found, at most three. While it looks, the third place is kept for a sure copy; when the look ends the free places are filled best first. Three sure copies end it; it goes on if a chosen one fails.
 8. **The origin's own lists** get 1.5 s when an index can be asked, else 6 s; then the film is looked for by what its name says.
 
+**Not held** (test clock; a provider answers in 300 ms): the first offer comes at 3.6 s instead of 3 when 8 accounts on 8 different servers are silent and stand first, the first time only (they go last afterwards); and without any index, when the only account that has the film is the last of 22, the offer comes at 4.2 s with nobody dead and at 6 s (start 8 s) with 8 silent.
+
 ## 5. Files and lane
-`core/data` (`api.ts`, `catalogue-repository.ts`), `core/worker/runtime.ts`; `core/app/sources` (`finder.ts`, `by-title.ts`, `limits.ts`, `types.ts`); `core/app/playback/other-sources.ts`; `ui/features/player` (`sources.tsx`, its styles, two words). ADR-0020 §2.4, §3.3, §3.4, §3.7; 03 §3.4.3; 05 §4.11.7.
+`core/data` (`api.ts`, `catalogue-repository.ts`), `core/worker/runtime.ts`; `core/app/sources` (`finder.ts`, `server-lanes.ts`, `by-title.ts`, `limits.ts`, `types.ts`); `core/app/playback/other-sources.ts`; `ui/features/player` (`sources.tsx`, its styles, two words). ADR-0020 §2.4, §3.3, §3.4, §3.7; 03 §3.4.3; 05 §4.11.7.
 
 ## 6. Dependencies
 `CORE-21` (#151). `UI-18` redraws the panel: the change there stays small.
 
 ## 7. Test plan
-Unit, over the real data runtime and scheduler with the test clock: the limit, the lanes, the order, stepping aside, a dead server, the start's 2 s, the offers' places, silence from the end, the abort; `finder.wait.test.ts` holds the figures. **Device check:** a film that fails, on the CHiQ and the Fold, with an account whose server is off. UNVERIFIED until then: how long real providers take.
+Unit, over the real data runtime and scheduler with the test clock: the limit, the lanes, the order, stepping aside, a dead server, the start's 2 s, the offers' places, silence from the end, the abort (`finder.wait.test.ts`); the household of 22 accounts and its figures (`other-sources.wait.test.ts`). **Device check:** a film that fails, on the CHiQ and the Fold, with an account whose server is off. UNVERIFIED until then: how long real providers take.
 
 ## 8. Budgets
 All in the lazy other-sources chunk (27.9 of 60 KB); the contract's few bytes go to the data worker.

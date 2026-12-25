@@ -88,7 +88,12 @@ export function SourceOffers(props: {
       </p>
       <FocusZone id="sources" layout="column" class={styles.choices} order={1}>
         {offers.length > 0 && (
-          <FocusZone id="offers" layout="row" class={styles.row} rememberLast={false}>
+          <FocusZone
+            id="offers"
+            layout={isStill ? 'column' : 'row'}
+            class={styles.row}
+            rememberLast={false}
+          >
             {offers.map((offer, i) => {
               const label = copyLabel(offer, origin);
               // The failed copy's own account: another version, known by the card (CORE-20).

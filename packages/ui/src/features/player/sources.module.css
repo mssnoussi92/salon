@@ -61,21 +61,22 @@
   margin-inline-end: var(--space-2);
 }
 
-/* Offers that come one by one (CORE-21b) don't move each other: the row starts at its start, not in
-   the middle, and on touch, where the panel grows upwards, the room of those still to come is kept.
-   The line keeps its own once it has nothing more to say. */
+/* Offers that come one by one (CORE-21b) don't move each other: one under the other, with the room of
+   those still to come, because the panel grows upwards. The line keeps its own once it has nothing
+   more to say. */
 .still .row {
-  align-self: stretch;
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: center;
 }
 
-.still .line:empty {
-  display: block;
+.still .line {
+  display: flex;
   min-block-size: var(--type-secondary-line);
 }
 
 .place {
-  display: none;
+  min-block-size: var(--control-height);
+  margin-block-start: var(--space-2);
 }
 
 /* Touch, the phone and the tablet ("Tablet: the phone's offers", UX §4.11.7): the offers full
@@ -95,10 +96,10 @@
   white-space: normal;
 }
 
+/* A label may take two lines: each has room for them. */
+:root[data-ui='touch'] .still .offer,
 :root[data-ui='touch'] .place {
-  display: block;
-  min-block-size: var(--control-height);
-  margin-block-start: var(--space-2);
+  min-block-size: calc(2 * var(--type-body-line) + var(--space-4));
 }
 
 /* The phone (touch, under 600 wide): the panel's narrower room. */
@@ -107,6 +108,11 @@
   :root[data-ui='touch'] .offers {
     padding-inline-start: var(--space-4);
     padding-inline-end: var(--space-4);
+  }
+
+  /* "Looking in your other accounts… Back to stop." takes two lines. */
+  :root[data-ui='touch'] .still .line {
+    min-block-size: calc(2 * var(--type-secondary-line));
   }
 }
 

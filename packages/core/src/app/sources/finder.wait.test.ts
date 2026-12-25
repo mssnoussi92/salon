@@ -122,7 +122,7 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
     for (const n of [2, 4, 5, 6]) finder.forget(id(n));
     views.update((list) =>
       list.map((view) =>
-        view.id === id(2) ? { ...view, checkError: appError('PROVIDER_DOWN', 'login') } : view,
+        view.id === id(2) ? { ...view, checkError: appError('PROVIDER_DOWN', 'check-account') } : view,
       ),
     );
     transport.pace = () => 300;
