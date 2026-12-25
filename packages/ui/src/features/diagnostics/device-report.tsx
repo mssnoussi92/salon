@@ -9,6 +9,7 @@
 // doesn't know. The mouse has Close, a finger the sheet's ✕.
 import type { InputEvent } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
+import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -17,7 +18,7 @@ import { Sheet } from '../../components/overlays.tsx';
 import { Skeleton } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
-import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import type { DiagnosticsModel } from './diagnostics-model.ts';
@@ -47,17 +48,22 @@ export function FactLine({ fact }: { readonly fact: Fact }) {
   );
 }
 
-/** The section's focus zone and its button: the page shows the whole section (its `reveal`). */
+/** The section's focus zone, its list on TV, and the key test: the page shows the whole section. */
 export const FORMATS_ZONE = 'formats';
+export const FORMATS_LIST = 'formats.list';
 export const KEY_TEST_BUTTON = 'keytest';
 
-/** What the browser says it plays, with the button that opens the key test under it. */
-export function DeviceFormats({ model }: { readonly model: DiagnosticsModel }) {
-  const words = useTranslator();
-  const { t } = words;
+/**
+ * **Test the keys**: on the title's line on TV (CHORE-SCREEN-20), under the formats elsewhere.
+ * `order`: its place on the title's line.
+ */
+export function KeyTestButton(props: {
+  readonly model: DiagnosticsModel;
+  readonly order?: number;
+}) {
+  const { t } = useTranslator();
   const { overlays } = useApp();
-  const report = useStore(model.device);
-  const titleId = useFocusEngine().scoped('formats-title');
+  const { model, order } = props;
   const openTest = (): void => {
     overlays.openDialog({
       labelledBy: KEY_TEST_TITLE_ID,
@@ -66,24 +72,54 @@ export function DeviceFormats({ model }: { readonly model: DiagnosticsModel }) {
     });
   };
   return (
+    <Button
+      id={KEY_TEST_BUTTON}
+      label={t('diagnostics.test')}
+      haspopup="dialog"
+      onPress={openTest}
+      {...(order === undefined ? {} : { focus: { order } })}
+    />
+  );
+}
+
+/**
+ * TV: the formats take the focus as one block, as a licence's card does, so that Down shows them
+ * whole on its way to the logs; OK does nothing there.
+ */
+function FormatsStop({ children }: { readonly children: ComponentChildren }) {
+  const ref = useFocusItem(FORMATS_LIST);
+  return (
+    <div ref={ref} tabIndex={-1} class={cx(styles.stop, FOCUS_RING_CLASSES.ring)}>
+      {children}
+    </div>
+  );
+}
+
+/** What the browser says it plays, with the button that opens the key test under it (not on TV). */
+export function DeviceFormats({ model }: { readonly model: DiagnosticsModel }) {
+  const words = useTranslator();
+  const tv = useUiMode() === 'tv';
+  const report = useStore(model.device);
+  const titleId = useFocusEngine().scoped('formats-title');
+  const list = (
+    <dl class={cx(styles.facts, styles.columns)}>
+      {formatFacts(report === null ? null : report.formats, words).map((fact) => (
+        <FactLine key={fact.id} fact={fact} />
+      ))}
+    </dl>
+  );
+  return (
     <section class={styles.section} aria-labelledby={titleId}>
       <FocusZone id={FORMATS_ZONE} layout="column" order={1}>
         <h2 id={titleId} class={styles.heading}>
-          {t('diagnostics.formats')}
+          {words.t('diagnostics.formats')}
         </h2>
-        <dl class={cx(styles.facts, styles.columns)}>
-          {formatFacts(report === null ? null : report.formats, words).map((fact) => (
-            <FactLine key={fact.id} fact={fact} />
-          ))}
-        </dl>
-        <div class={styles.reportSlot}>
-          <Button
-            id={KEY_TEST_BUTTON}
-            label={t('diagnostics.test')}
-            haspopup="dialog"
-            onPress={openTest}
-          />
-        </div>
+        {tv ? <FormatsStop>{list}</FormatsStop> : list}
+        {!tv && (
+          <div class={styles.reportSlot}>
+            <KeyTestButton model={model} />
+          </div>
+        )}
       </FocusZone>
     </section>
   );

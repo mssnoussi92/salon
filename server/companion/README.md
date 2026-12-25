@@ -13,7 +13,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
 | `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 | `POST /api/v1/index/:indexId/search` | A `SearchRequest`: 200 with `SearchResults`; 404 when there is no index |
-| `POST /api/v1/index/:indexId/titles` | A `TitlesRequest`, a smart category's filter: 200 with a `TitlesPage`, the newest first, 100 at most; 404 when there is no index, or one from before the filters (format 1) |
+| `POST /api/v1/index/:indexId/titles` | A `TitlesRequest`, a smart category's filter: 200 with a `TitlesPage`, the newest first, 100 at most; 404 when there is no index, or one from before the filters (format 1); 400 for the parts that Salon's own categories ask, which the capabilities say it can't answer yet (`salonTitles`, `US-72`) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | A page of a category: 200 with a `CategoryItemsPage`; 404 when there is no index |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.

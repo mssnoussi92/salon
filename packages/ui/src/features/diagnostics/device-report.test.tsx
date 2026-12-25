@@ -106,7 +106,8 @@ describe('what the browser says it plays', () => {
 describe('the key test', () => {
   it('TV: every key shows and none acts, OK included; Back leaves, and is the last one shown', async () => {
     const page = await startDiagnostics({ uiMode: 'tv' });
-    page.press('down');
+    // On the title's line, before Show report as text (CHORE-SCREEN-20).
+    page.press('left');
     expect(page.focused()).toBe('keytest');
     // The OK that opens it is no key of the test.
     page.key(OK);
@@ -173,7 +174,7 @@ describe('the key test', () => {
 
   it('ends alone after 30 s without a key, whatever the remote’s Back does', async () => {
     const page = await startDiagnostics({ uiMode: 'tv' });
-    page.press('down');
+    page.press('left');
     page.key(OK);
     await settle();
     page.advance(KEY_TEST_IDLE_MS - 1);

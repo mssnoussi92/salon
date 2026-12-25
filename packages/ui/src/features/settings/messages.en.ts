@@ -33,8 +33,8 @@ export const settingsEn = {
     `${shown} of ${total} categories shown`,
   /** All four switches off. */
   'settings.languages.none': 'No language switched on',
-  'settings.diagnostics': 'Diagnostics',
-  'settings.diagnostics.hint': 'Version, timings, keys received and recent errors.',
+  'settings.diagnostics': 'Open diagnostics',
+  'settings.diagnostics.hint': 'Formats played, key test, response times and last errors.',
 
   /**
    * Accounts → Live TV from every account (US-66 AC2, US-67; 05 §4.12.4's words): shown with two or
