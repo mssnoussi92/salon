@@ -744,8 +744,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
   const filePicker = subtitleFilesFor(profile.id, device);
-  const tvStage = (): boolean =>
-    ui.mode.get() === 'tv' && asksForTvStage(browser.location.search, device.family);
+  const tvStage = ui.mode.get() === 'tv' && asksForTvStage(browser.location.search, device.family);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();

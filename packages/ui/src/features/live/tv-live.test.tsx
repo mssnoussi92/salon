@@ -4,7 +4,6 @@
 import type { Programme } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
-import header from '../../shell/header/header.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import {
@@ -20,7 +19,7 @@ import {
   type Live,
   type LiveOptions,
 } from './test-support.tsx';
-import './tv-live.tsx';
+import './tv-screen.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -59,6 +58,14 @@ const stage = (l: Live, part: string): HTMLElement | null =>
   l.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
 const wall = (l: Live): string[] =>
   [...(stage(l, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+/** An arrow already pressed is held for `ms` more: a repeat every 50 ms, and a frame each. */
+function held(l: Live, ms: number): void {
+  for (let gone = 0; gone < ms; gone += 50) {
+    sync(() => l.clock.advance(50));
+    sync(() => dom.frames());
+    l.press('down', 'repeat');
+  }
+}
 const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
 
 describe('who gets it', () => {
@@ -68,7 +75,7 @@ describe('who gets it', () => {
     expect(stage(l, 'window')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('live');
     expect(l.info()).toBeUndefined();
-    expect(l.host.querySelector('header')?.className).toContain(header.staged);
+    expect(document.documentElement.dataset['tvStage']).toBe('');
     expect(l.rows()).toBeGreaterThan(6);
   });
 
@@ -129,16 +136,55 @@ describe('the rows and the wall', () => {
     l.press('down');
     for (let n = 0; n < 9; n += 1) l.press('down', 'repeat');
     expect(l.index()).toBe(1);
-    // 6 s of a key held, a repeat every 50 ms.
-    for (let n = 0; n < 120; n += 1) {
-      sync(() => l.clock.advance(50));
-      sync(() => dom.frames());
-      l.press('down', 'repeat');
-    }
+    held(l, 6_000);
     expect(l.focused()).toBe('rail');
     expect(l.index()).toBeGreaterThan(400);
     expect(l.host.querySelector('main nav')?.textContent).toContain('of 1,800');
     l.press('down', 'up');
+  });
+
+  it('nothing is loaded for a row that goes by: one category, and what is on, at rest', async () => {
+    await loadRace();
+    const l = await onTv({
+      setup: (catalogue) => {
+        guide(catalogue);
+        catalogue.categories.mockResolvedValue(cached(categories(300)));
+        catalogue.items.mockResolvedValue(cached(channels(300)));
+      },
+    });
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    const { items, nowNext } = l.catalogue;
+    nowNext.mockClear();
+    items.mockClear();
+    l.press('down');
+    held(l, 3_000);
+    await settle();
+    expect(l.index()).toBeGreaterThan(40);
+    expect(nowNext).not.toHaveBeenCalled();
+    expect(l.playback.play).not.toHaveBeenCalled();
+    l.press('down', 'up');
+    const rest = l.index();
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    expect(l.index()).toBe(rest);
+    // Of the 40 and more that went by, only the rows around it are asked for.
+    const asked = nowNext.mock.calls.flatMap(([rows]) => rows.map(({ id }) => Number(id)));
+    expect(asked).toContain(Number(rest) + 1);
+    expect(asked.every((id) => Math.abs(id - Number(rest) - 1) < 16)).toBe(true);
+
+    l.press('left');
+    l.press('down');
+    held(l, 3_000);
+    await settle();
+    // The press's own, 350 ms after it (05 §4.6): the hold is known at 400. None of the 40 after it.
+    expect(items.mock.calls.map(([, id]) => id)).toEqual(['101']);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(349));
+    expect(items).toHaveBeenCalledTimes(1);
+    sync(() => l.clock.advance(1));
+    await settle();
+    expect(items.mock.calls.map(([, id]) => id)).toEqual(['101', String(100 + (l.index() ?? 0))]);
   });
 
   it('Right reaches the star, OK saves the channel, and the row says so', async () => {

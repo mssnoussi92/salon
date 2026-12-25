@@ -21,8 +21,7 @@ import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
-import { isFavourites } from './lists.ts';
-import { starIdOf } from './live-model.ts';
+import { isFavourites, starIdOf } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
 

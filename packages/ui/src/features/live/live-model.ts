@@ -84,9 +84,6 @@ import {
 import { createRowProgrammes } from './now-next.ts';
 import type { LiveShared } from './types.ts';
 
-/** The star's focus ID beside a list's (UI-04 DESIGN.md §8: "Right on a row focuses its star"). */
-export const starIdOf = (listId: string): string => `${listId}-star`;
-
 /** The default adult rule until the household's keyword list exists (US-49): adult tags the record. */
 const isAdult = adultCategoryRule();
 

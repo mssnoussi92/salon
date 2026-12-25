@@ -591,6 +591,7 @@ function GridArea(props: {
           {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
           onScrolled={onScrolled}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -664,6 +665,7 @@ function Rail(props: {
           layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIndex(model)}
           onAction={onAction}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -1062,16 +1064,12 @@ function BrowseView({
   return <BrowseBody key={key} model={browse} from={from} tv={tv} />;
 }
 
-/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
-const tvHalf = async () => await import('./tv-browse.tsx');
-
-/** S11 for one section of one feature instance. */
-export async function browseScreen(
+/** S11 for one section of one feature instance. `tv`: the TV's half (./tv-screen.ts), where it was asked for. */
+export function browseScreen(
   shared: BrowseShared,
   section: BrowseSection,
-): Promise<ScreenModule> {
-  // Without its half, or once switched to TV, the screen draws its wall as the others do.
-  const tv = shared.tvStage?.() === true ? await tvHalf().catch(() => null) : null;
+  tv: TvBrowse | null = null,
+): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
     View: (props) => <BrowseView {...props} tv={tv} />,

@@ -110,6 +110,8 @@ export interface VirtualProps<T> {
    * pill, and a held key goes one item a repeat however long the list is (DESIGN.md §17).
    */
   readonly pillText?: (position: number, total: number) => string;
+  /** On the TV's rebuilt screens (UI-21): a held arrow steps 20 times a second, not 8 (`BRISK`, §17). */
+  readonly brisk?: boolean;
   /** Focus node fields, passed to `useFocusIndexed` and read live (focus DESIGN.md §9). */
   readonly order?: number;
   readonly next?: Partial<Readonly<Record<LogicalDir, string>>>;

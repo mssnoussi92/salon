@@ -68,9 +68,8 @@ import {
 import { Sources, sourcesSaid, useOtherSources, useRowSources } from './across.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { AboutFailing, FromLine, useFailing } from './from.tsx';
-import { isFavourites } from './lists.ts';
+import { isFavourites, starIdOf } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
-import { starIdOf } from './live-model.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
 import { leftAt, nowNextAt, progressAt } from './programmes.ts';
@@ -488,6 +487,7 @@ function ChannelArea<E extends LiveEntry, R>(
           onScrolled={onScrolled}
           onVisible={onVisible}
           {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -764,6 +764,7 @@ function Rail<E extends LiveEntry, R>(
           layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -1263,13 +1264,8 @@ function LiveView({ model: host, tv }: ScreenProps<LiveHost> & { readonly tv: Tv
   );
 }
 
-/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
-const tvHalf = async () => await import('./tv-live.tsx');
-
-/** S10 for one feature instance. */
-export async function liveScreen(shared: LiveShared): Promise<ScreenModule> {
-  // Without its half, or once switched to TV, the screen draws its list as the others do.
-  const tv = shared.tvStage?.() === true ? await tvHalf().catch(() => null) : null;
+/** S10 for one feature instance. `tv`: the TV's half (./tv-screen.ts), where its chunk was asked for. */
+export function liveScreen(shared: LiveShared, tv: TvLive | null = null): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
     View: (props) => <LiveView {...props} tv={tv} />,

@@ -37,7 +37,9 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     visits: {},
   };
   const screen = acrossAccounts(() =>
-    import('./browse-screen.tsx').then((m) => m.browseScreen(shared, section)),
+    (deps.tvStage === true ? import('./tv-screen.ts') : import('./browse-screen.tsx')).then((m) =>
+      m.browseScreen(shared, section),
+    ),
   );
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {

@@ -21,7 +21,7 @@ import {
   type BrowseOptions,
   type FakeCatalogue,
 } from './test-support.tsx';
-import './tv-browse.tsx';
+import './tv-screen.ts';
 
 let dom: Dom;
 beforeEach(() => {
