@@ -18,6 +18,7 @@ import {
   GENRE_RULES,
   itemTitleOf,
   parseIndexId,
+  THEME_RULES,
   TITLE_RULES,
   type AppFailure,
   type CatalogueKind,
@@ -133,6 +134,7 @@ describe('an index file', () => {
         titles: TITLE_RULES.dataVersion,
         languages: CONTENT_LANGUAGE_RULES.dataVersion,
         genres: GENRE_RULES.dataVersion,
+        themes: THEME_RULES.dataVersion,
       },
       counts: { live: 201, movie: 800, series: 200 },
     });

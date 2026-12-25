@@ -23,7 +23,7 @@ import { pageIn } from './pages.ts';
 import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
-import { filterIn, titlesIn } from './titles.ts';
+import { titlesIn } from './titles.ts';
 import type { BuildRequest, FileProblem } from './types.ts';
 
 /** An address and a login, each at its limit. */
@@ -63,7 +63,7 @@ interface OfCategory {
 
 export const index: CompanionModule = {
   name: 'index',
-  features: ['searchIndex', 'titles'],
+  features: ['searchIndex', 'titles', 'salonTitles'],
   routes(app, { config, now, counts }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -163,11 +163,7 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => {
-        const filter = filterIn(body);
-        if (!filter.ok) throw new ApiError(400, 'invalid-body', filter.error);
-        return answerFrom(params, (index) => titlesIn(index, filter.value));
-      },
+      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
     );
 
     app.get<OfCategory>(
