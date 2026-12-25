@@ -84,7 +84,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 - **The lease stays in the page** (ADR-0005), with a second lock in the app:
   - one player; a new `load` closes the old stream before it opens;
   - `released` means that the connection is closed;
-  - events of an older `load` are dropped;
+  - events of an older `load` are dropped, except its `released`: it comes once for every load, or the page's lease would wait for ever;
   - the player stops within 2 s when the app is hidden (US-47), except in picture-in-picture or sound only;
   - it stops when the page reloads or its renderer dies.
 - **It brings** real HTTP errors, no autoplay refusal, and buffers we can cap (32 MB on the TV to start with).
@@ -93,21 +93,22 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 ### 5. The bridge
 **`SalonNative`, through `addWebMessageListener`,** for §2's origin and the main frame only [15]. `addJavascriptInterface` is visible to every frame, with no way to tell who calls [16]. **It needs WebView 83:** in 81 it exists for development only [17].
 
-JSON messages with a type, an id and a schema in `core/ports`, checked on both sides; an unknown type is an error. **S** = carries a secret.
+JSON messages with a type, an id and a schema, checked on both sides; an unknown type is an error. **The contract is `core/ports/native.ts`** (types, versions, sizes) with its schemas in `core/schemas/native.ts` (`AND-01`); both languages test the same samples. The table is its summary. **S** = carries a secret.
 
 | Page → app | App → page |
 |---|---|
-| `hello` | `hello.ok`: versions, memory, `tv` or `touch`, decoders, outputs |
+| `hello`: protocol, build | `hello.ok`: protocol, versions, memory, `tv` or `touch`, what this app has, decoders, outputs |
 | `player.load` **S**: seq, address, live or file, start, muted | `player.firstFrame`, `.playing`, `.paused`, `.stalled`, `.ended`, `.released`: seq |
 | `player.play`, `.pause`, `.seek`, `.mute`, `.selectAudio`, `.selectText`, `.release` | `player.time`, `.tracks` |
 | `player.layout`: rectangle, fit, subtitle lift and size | `player.error`: kind, HTTP status, code; **never an address or an exception's text** |
 | `session.meta`: title, line, live; `session.mode`: picture-in-picture, sound only | `media`: play, pause, stop, seek, **nothing else** |
 | `http.send` **S** (`POST`, `PUT`), `http.abort` | `http.answer` **S** |
-| `secrets.get`, `.set` **S**, `.delete`; `library.save`, `.load` | `secrets.value` **S**; `library.copy` |
-| `downloads.add`, `.pause`, `.resume`, `.remove`, `.list` | `downloads.changed` |
-| `app.openExternal` **S**, `.saveFile`, `.update`, `.exit` | `key`, `back`, `lifecycle`, `insets` |
+| `secrets.get`, `.set` **S**, `.delete`, `.clear`; `library.save`, `.load` | `secrets.value` **S**; `library.copy` |
+| `downloads.add`, `.pause`, `.resume`, `.remove`, `.list`: names only, fields with `AND-12` | `downloads.changed`: the same |
+| `app.openExternal` **S**, `.saveFile` **S**, `.exit`; `.update`: name only, fields with `AND-08` | `key`, `back`, `lifecycle`, `insets` |
+| `error`: a code and the names of the wrong fields, never a value | `error`: the same; `ok`: done, for what has nothing else to answer |
 
-**A stream's address** exists only in `player.load`. The app keeps it in memory in a type that prints `<redacted>` and drops it at `release`: never in saved state, the media session, a crash text or Logcat.
+**A stream's address** exists only in the two messages that play it: `player.load`, and `app.openExternal` for another app, after the release. The app keeps it in memory in a type that prints `<redacted>` and drops it at `release`: never in saved state, the media session, a crash text or Logcat.
 
 **Logcat.** When a call fails, Chromium writes the full address in it, name and password included (seen on WebView 109). §3 removes that case. For the others, release builds return `true` from `onConsoleMessage`; an emulator test makes calls fail, the worker's included, then searches `adb logcat` for `USER` and `PASS`.
 
@@ -175,7 +176,7 @@ JSON messages with a type, an id and a schema in `core/ports`, checked on both s
 ## Consequences
 - **Positive:** one interface everywhere, open with the server off; what a browser refuses (Context); picture-in-picture and downloads without a second app.
 - **Negative:** the TV still depends on a WebView, **the strongest objection**; each release is signed and installed; Kotlin, a second language, enters the project; the app starts with an empty library (`LIB-08` and the phone-to-TV code fill it).
-- **Amends** (those documents change with `AND-01`, when `AND-00`'s result is known):
+- **Amends** (done with `AND-01`, 2026-12-25, but for AGENTS.md and 07, which are the orchestrator's):
   - **OD-14 item 1, OD-20 item 3** (the device order): §12.
   - ADR-0001 item 7 (the way: §8). ADR-0002 (`apps/android`, `packages/platform-android` replace three planned packages). ADR-0005 (`underlay`; Media3 comes now). ADR-0006 (no history trap in the app). ADR-0009 (the CHiQ row, the app's address, updates). ADR-0013 (its baseline holds in the app too). **ADR-0018** (its exit path covers the web version only; the app's is §2).
   - **07 DL-2** (the launcher, no APK before Later): replaced by `AND-00` to `AND-05a`.
@@ -194,7 +195,7 @@ Sizes as in 07 §4.0. docs/07 points here for them.
 | # | ID | Item | Size | Depends on | Role |
 |---|---|---|---|---|---|
 | **0** | **AND-00** | **Done** (2026-12-24, [results](../qa/and-00-results.md)). **Measure the real TV** (§1.5), [brief](../briefs/AND-00.md). Built in GitHub Actions with a throwaway key and its own id, never merged. **Before AND-01, and before `UI-13b` freezes the TV's stage** | M | the owner: about 25 minutes, then the TV alone, in two parts | PLT |
-| **1** | AND-01 | Contract PR: `underlay`, two families, the bridge's schemas, the fake `SalonNative` | M | 0 | TL |
+| **1** | AND-01 | Contract PR: `underlay`, two families, the bridge's schemas, the fake `SalonNative`. [Brief](../briefs/AND-01.md) | M | 0 | TL |
 | | INF-4a, INF-4b | Signing tools on the laptop; the key and its copies | S + S | the owner | OPS |
 | | AND-02 | The shell: loader, refusal of §2, CSP, navigation lock, Back, keys, insets, banner, screen on, WebView check, §10's rules, silent console with its Logcat test, CI | L | AND-01 | PLT |
 | | AND-03 | `platform-android`: composition, bridge, `/native/`, `POST` and `PUT`, server address, databases that survive a rollback and the way forward | M | AND-01 | PLT, BE-1 |
@@ -283,3 +284,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 | 2026-12-22 | **Accepted by the owner;** §12 says what was asked and what is still open; Android TV 11 | The owner, in chat |
 | 2026-12-23 | §1.5: the 2 hours also ask for 98 % of the film: a picture that stops loses no frame and would have looked perfect | `AND-00`'s dry runs and the code's review |
 | 2026-12-24 | §1.5: `AND-00`'s outcome; the way out is `UI-21`, then Compose; memory 350 MB on this TV, on the two hours; frames by the decoder's count. What may start before `UI-21`'s result | OD-28, [results](../qa/and-00-results.md), AM-44 |
+| 2026-12-25 | §4, §5: the contract is written (`core/ports/native.ts`). What it adds to the table: `error` both ways, `ok`, `secrets.clear`; `app.saveFile` is a secret (an export may hold logins); `released` comes for every load; a stream's address is in `app.openExternal` too, which the table already marked **S**; the downloads and the updates keep their names and get their fields later | `AND-01`; AM-47 |

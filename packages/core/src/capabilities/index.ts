@@ -4,6 +4,8 @@
 // core/ports. v1 held OD-08's starting values: each is an "OD-08 default; revisit after the owner's
 // device test", changed as data with a `dataVersion` bump and the evidence (07 §8.2). v2 is OD-13
 // (PLT-03b): the `android-browser` family and the TVs' 12 MB category limit.
+// The Android app's two families (AND-01, ADR-0021): tables of their own, not in the web's download.
+export { ANDROID_APP_CAPABILITY_TABLE, ANDROID_APP_KEY_MAP_TABLE } from './android-app.ts';
 export { CAPABILITY_TABLE } from './capability-table.ts';
 // The container → MIME type `canPlayType` is asked about (US-43: the RouteSelector and the html5
 // engine's error mapping read the same row).

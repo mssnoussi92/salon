@@ -26,9 +26,11 @@ describe('the key-map profiles v3 (PLT-03, OD-08 defaults; PLT-03b, OD-13; CHORE
     expect(phone.backDelivery).toEqual(tv.backDelivery);
   });
 
-  it('has exactly one profile per device family, named after it', () => {
+  it('has exactly one profile per device family of the web version, named after it', () => {
     const families = KEY_MAP_TABLE.profiles.map((p) => p.match.family);
-    expect([...families].sort()).toEqual([...DEVICE_FAMILIES].sort());
+    // The Android app's two have a table of their own (android-app.test.ts).
+    const app: readonly DeviceFamily[] = ['android-app-tv', 'android-app-touch'];
+    expect([...families, ...app].sort()).toEqual([...DEVICE_FAMILIES].sort());
     for (const p of KEY_MAP_TABLE.profiles) expect(p.id).toBe(p.match.family);
   });
 
