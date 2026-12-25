@@ -21,6 +21,7 @@ import type { HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
+import { PLAIN_STAGE } from './stage/stage-store.ts';
 import type { StageControl } from './stage/types.ts';
 import { touchStage, useHasTitleLine } from './touch/entry.ts';
 import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
@@ -118,6 +119,8 @@ function HeaderFrame(props: {
   const mode = useUiMode();
   const touch = mode === 'touch';
   const tv = mode === 'tv';
+  // The TV's rebuilt screens stand on the stage (UI-21): the header is the wall's top line (05 §3.2).
+  const staged = useStore(stage.now).tableTop !== PLAIN_STAGE.tableTop;
   // The header's room and the banner's are CSS there; on the laptop the wall is in the page.
   const kept = tv || touch;
   // A screen waited for its mode's chunk; a device switched to another mode asks for it now.
@@ -145,7 +148,7 @@ function HeaderFrame(props: {
       )}
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
-      {tv && <Header model={header} />}
+      {tv && <Header model={header} oneLine={staged} />}
       {laptop !== null && (
         <laptop.DesktopStage model={header} stage={stage} navigation={navigation} />
       )}

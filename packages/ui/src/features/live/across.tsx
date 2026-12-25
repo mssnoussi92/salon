@@ -6,6 +6,7 @@ import type { AccountId } from '@salon/core/domain';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import styles from './live.module.css';
@@ -15,7 +16,15 @@ export function useRowSources(
   sources: readonly ChannelSource[],
 ): { readonly count: string; readonly also: string } | undefined {
   const { t } = useTranslator();
-  const nickname = useNicknames();
+  return sourcesSaid(sources, useNicknames(), t);
+}
+
+/** The same, for a row that is no component (the TV's painted ones, ./tv-live.tsx). */
+export function sourcesSaid(
+  sources: readonly ChannelSource[],
+  nickname: ReturnType<typeof useNicknames>,
+  t: Translator['t'],
+): { readonly count: string; readonly also: string } | undefined {
   if (sources.length < 2) return undefined;
   // The accounts after the one that plays, each once: one account can have the channel twice.
   const others = new Set(sources.map((source) => source.accountId));

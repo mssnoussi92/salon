@@ -75,6 +75,7 @@ function ExpiryChip(props: {
 interface AccountChipProps {
   readonly account: HeaderAccountView;
   readonly several: HeaderAccountsView | null;
+  readonly order: number;
   readonly open: boolean;
   readonly onOpen: () => void;
 }
@@ -84,9 +85,9 @@ interface AccountChipProps {
  * nickname. Two or more (US-69): the view, "All accounts" or the nickname of the account shown, named
  * "Showing: ‹view›". It opens the account switcher (US-07), which is then the chooser.
  */
-function AccountChip({ account, several, open, onOpen }: AccountChipProps) {
+function AccountChip({ account, several, order, open, onOpen }: AccountChipProps) {
   const { t } = useTranslator();
-  const ref = useControl('account', { order: 0 });
+  const ref = useControl('account', { order });
   const { nickname } = account;
   const all = several?.view === 'all';
   const view = all ? t('header.view.all') : isolate(nickname);
@@ -114,6 +115,7 @@ function AccountChip({ account, several, open, onOpen }: AccountChipProps) {
 interface TabsProps {
   readonly model: HeaderModel;
   readonly section: TopSection;
+  readonly order: number;
 }
 
 /**
@@ -143,7 +145,7 @@ export function useTabKeys(model: HeaderModel, into: InputAction) {
  * The section tabs (05 UX-5): OK, a click or a tap selects at once and moves into the content.
  * Entering the band always lands on the current tab.
  */
-function Tabs({ model, section }: TabsProps) {
+function Tabs({ model, section, order }: TabsProps) {
   const { t } = useTranslator();
   const keys = useTabKeys(model, 'down');
   return (
@@ -151,7 +153,7 @@ function Tabs({ model, section }: TabsProps) {
       <FocusZone
         id="tabs"
         layout="row"
-        order={1}
+        order={order}
         rememberLast={false}
         defaultChild={tabId(section)}
         reveal={keys.reveal}
@@ -176,12 +178,17 @@ function Tabs({ model, section }: TabsProps) {
 
 export interface HeaderProps {
   readonly model: HeaderModel;
+  /**
+   * The wall's top line over the TV's rebuilt screens (UI-21; 05 §3.2): the sections, then the accounts,
+   * on one line, which their sheet draws (shell/tv/tv.module.css). Else the accounts stand over the tabs.
+   */
+  readonly oneLine: boolean;
 }
 
 /** The header of the top screen's section; nothing when the screen has none (03 §3.6). */
-export function Header({ model }: HeaderProps) {
+export function Header({ model, oneLine }: HeaderProps) {
   const section = useStore(model.section);
-  return section === null ? null : <HeaderBar model={model} section={section} />;
+  return section === null ? null : <HeaderBar model={model} section={section} oneLine={oneLine} />;
 }
 
 /**
@@ -202,13 +209,7 @@ export function useSwitcher(): { readonly open: boolean; readonly onOpen: () => 
   };
 }
 
-function HeaderBar({
-  model,
-  section,
-}: {
-  readonly model: HeaderModel;
-  readonly section: TopSection;
-}) {
+function HeaderBar({ model, section, oneLine }: HeaderProps & { readonly section: TopSection }) {
   const { t } = useTranslator();
   const app = useApp();
   const account = useStore(model.account);
@@ -224,7 +225,7 @@ function HeaderBar({
       >
         <FocusZone
           id="bar"
-          layout="column"
+          layout={oneLine ? 'row' : 'column'}
           rememberLast={false}
           defaultChild="tabs"
           class={styles.bar}
@@ -238,11 +239,16 @@ function HeaderBar({
             {account !== null && (
               <>
                 <ExpiryChip account={account} several={several} />
-                <AccountChip account={account} several={several} {...switcher} />
+                <AccountChip
+                  account={account}
+                  several={several}
+                  order={oneLine ? 1 : 0}
+                  {...switcher}
+                />
               </>
             )}
           </div>
-          <Tabs model={model} section={section} />
+          <Tabs model={model} section={section} order={oneLine ? 0 : 1} />
         </FocusZone>
       </header>
     </FocusScope>

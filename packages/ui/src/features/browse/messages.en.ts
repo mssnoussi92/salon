@@ -56,6 +56,8 @@ export const browseEn = {
 
   /** The TV focus info line (05 §4.7): "★ 7.2". */
   'browse.rating': (value: string) => `★ ${value}`,
+  /** The wall of the TV's grid (UI-21; 05 §4.7): "2022, rated 8.1". */
+  'browse.wall.rating': (value: string) => `rated ${value}`,
   /** The focused poster's progress in the info line (05 §2.3: "32 min left"), from the duration format. */
   'browse.left': (duration: string) => `${duration} left`,
   /** The position pill (05 §4.7, §7.6): numbers grouped by the interface language. */
