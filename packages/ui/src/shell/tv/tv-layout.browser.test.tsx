@@ -248,7 +248,7 @@ describe('the walls (05 §3.2, §3.6)', () => {
 
       const table = box(one('table'));
       expect([table.left, Math.round(table.top), table.right]).toEqual([0, tableTop, 1920]);
-      expect(box(main()).top).toBeCloseTo(tableTop, 0);
+      expect(box(main()).top).toBeCloseTo(tableTop + 2, 0);
       expect(box(main()).bottom).toBeCloseTo(1080, 0);
 
       const column = one('column', wallStyles);
@@ -343,7 +343,8 @@ describe('the plain stage', () => {
         },
       ]);
       const at = box(main());
-      expect([at.left, at.top, at.right, at.bottom].map(Math.round)).toEqual([0, 134, 1920, 1080]);
+      // Two pixels under the edge: what scrolls passes under its light.
+      expect([at.left, at.top, at.right, at.bottom].map(Math.round)).toEqual([0, 136, 1920, 1080]);
       expect(Math.round(box(one('table')).top)).toBe(134);
       // The screen pads its own top by the page's margin; this one has none, so its key is there at once.
       expect(document.documentElement.scrollHeight).toBe(height);
@@ -390,10 +391,10 @@ describe('the plain stage', () => {
       96,
       1920 - 96,
     ]);
-    // The height that the banners are given is theirs, or 2 px more each.
+    // The height that the banners are given is theirs, or 2 px more each, then the edge's two.
     const under = box(main()).top - box(said[count - 1]).bottom;
     expect(under).toBeGreaterThanOrEqual(0);
-    expect(under).toBeLessThanOrEqual(2 * count);
+    expect(under).toBeLessThanOrEqual(2 * count + 2);
     expect(Math.round(box(main()).bottom)).toBe(1080);
   });
 

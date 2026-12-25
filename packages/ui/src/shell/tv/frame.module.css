@@ -40,15 +40,17 @@
 .tvFrame ~ main {
   /* From the edge to the screen's first line. The screen still pads its own top by the page's margin, so
      it starts that much higher. */
-  --tv-lead: 1.375rem;
+  --tv-lead: 1.25rem;
+
+  /* What scrolls passes under the lit edge, not over it: two pixels of the table are the frame's. */
+  --tv-top: calc(var(--table-top) + 0.125rem + var(--banner-block-size, 0rem));
   --screen-block-size: calc(
-    var(--viewport-block-size) - var(--table-top) - var(--banner-block-size, 0rem) -
-      var(--tv-lead) + var(--page-margin-block)
+    var(--viewport-block-size) - var(--tv-top) - var(--tv-lead) + var(--page-margin-block)
   );
   --page-block-size: var(--screen-block-size);
 
   position: absolute;
-  top: calc(var(--table-top) + var(--banner-block-size, 0rem));
+  top: var(--tv-top);
   bottom: 0;
   overflow: hidden;
   inline-size: 100%;
