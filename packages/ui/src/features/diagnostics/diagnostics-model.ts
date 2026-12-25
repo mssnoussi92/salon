@@ -4,7 +4,7 @@
 // masked again (scrub.ts) before anything shows it: the view and the report read only this one.
 // The key test (US-52b) is the only thing that records a key, from `startKeyTest` to `stopKeyTest`.
 import type { DiagnosticsSnapshot, KeyInput } from '@salon/core/app';
-import { ADULT_KEYWORD_RULES, CONTENT_LANGUAGE_RULES } from '@salon/core/domain';
+import { ADULT_KEYWORD_RULES, LANGUAGE_RULES_VERSION } from '@salon/core/domain';
 import { writable, type LogEntry, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { VersionState } from '../settings/types.ts';
@@ -197,7 +197,7 @@ export function createDiagnosticsModel(
       ui: ctx.ui.state.get(),
       language: { choice: ctx.i18n.choice.get(), locale: translator.locale },
       rules: {
-        languages: CONTENT_LANGUAGE_RULES.dataVersion,
+        languages: LANGUAGE_RULES_VERSION,
         adult: ADULT_KEYWORD_RULES.dataVersion,
         formats: deps.rules.formats,
         keys: deps.rules.keys,

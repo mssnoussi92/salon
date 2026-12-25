@@ -14,9 +14,10 @@ import {
   flush as settleData,
   testClock,
 } from '../../data/catalogue.test-support.ts';
-import type { Cached, LoadOpts } from '../../data/index.ts';
+import { createTagRules, type Cached, type LoadOpts } from '../../data/index.ts';
 import { createMemoryStorage } from '../../data/memory-storage.test-support.ts';
 import {
+  createCategoryTagger,
   fail,
   type Episode,
   type ItemKey,
@@ -213,7 +214,14 @@ describe('end to end: the repository, the controller and its lease', () => {
     const db = await openCatalogueCache({ storage: createMemoryStorage(), log });
     const source = new FakeSource();
     source.series.set(SERIES_ID, detailOf());
-    const repo = createCatalogueRepository({ accountId: DATA_ACCOUNT, source, db, clock, log });
+    const repo = createCatalogueRepository({
+      accountId: DATA_ACCOUNT,
+      source,
+      db,
+      clock,
+      log,
+      tagRules: createTagRules({ tagger: createCategoryTagger(), clock, log }),
+    });
     const spec = specs.open();
     const finder = createNextEpisodes({ catalogue: repo, itemOf });
     return { clock, source, repo, spec, finder };

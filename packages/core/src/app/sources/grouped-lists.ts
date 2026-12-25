@@ -44,6 +44,7 @@ import { itemOfRecord } from '../library/snapshot.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
 import { lookUp } from './lookup.ts';
+import { isSameList } from './same-list.ts';
 import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import type {
   AccountItem,
@@ -192,7 +193,7 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
   /** The account's category list with its keys, computed once per list. */
   function memoOf(id: AccountId, list: Cached<Category[]>): Memo {
     const memo = memos.get(id);
-    if (memo !== undefined && memo.list.fetchedAt === list.fetchedAt) return memo;
+    if (memo !== undefined && isSameList(memo.list, list)) return memo;
     const keys = new Map(
       list.data.map((category) => [
         category.id,

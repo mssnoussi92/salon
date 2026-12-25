@@ -10,7 +10,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { failureOf, flush, RecordingLogger, testClock } from '../../data/catalogue.test-support.ts';
 import type { CatalogueRepository, DataClient } from '../../data/index.ts';
-import { appError, fail, type AccountId } from '../../domain/index.ts';
+import { appError, createCategoryTagger, fail, type AccountId } from '../../domain/index.ts';
 import {
   MB,
   writable,
@@ -561,6 +561,7 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     };
     const transport = new TooLarge();
     const runtime = createDataRuntime({
+      tagger: createCategoryTagger(),
       transport,
       clock: testClock(),
       log: new RecordingLogger(),

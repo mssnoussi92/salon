@@ -12,7 +12,8 @@ export {
 } from './card.ts';
 export { compareEpisodeCopies, compareItems, rankCandidates, shareLanguage } from './compare.ts';
 export { itemFactsOf } from './item-facts.ts';
-export { MATCH_RULES, MATCHING_RULES } from './rules.ts';
+export { MATCHING_RULES } from './all-rules.ts';
+export { ITEM_MATCHING_RULES, MATCH_RULES } from './rules.ts';
 export {
   MATCH_LEVELS,
   type CategoryKeyInput,
@@ -24,6 +25,7 @@ export {
   type ItemFactsInput,
   type ItemFactsOf,
   type ItemMatchFacts,
+  type ItemMatchingRules,
   type MatchingRules,
   type MatchLevel,
   type MatchRules,
