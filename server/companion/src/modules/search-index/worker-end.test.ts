@@ -89,7 +89,9 @@ it('makes no stream when there is no room for it, and can be ended all the same'
 
 describe('B18 with Node’s own streams', () => {
   it('60 workers, each ended while it does nothing but make them, and the process goes on', async () => {
-    // A process of its own: without the switch it aborts, after 9 workers on average.
+    // A process of its own: without the switch it aborts, after 9 workers on average. With a switch
+    // that ends nobody it would go on for ever, so it is killed before the test's time is up, and
+    // kills itself should Vitest be gone by then.
     const module = JSON.stringify(new URL('./worker-end.ts', import.meta.url));
     const worker = `
       import { parentPort, workerData } from 'node:worker_threads';
@@ -103,6 +105,7 @@ describe('B18 with Node’s own streams', () => {
       import { setTimeout as pause } from 'node:timers/promises';
       import { Worker } from 'node:worker_threads';
       import { createEndSwitch, endWorker } from ${module};
+      setTimeout(() => process.kill(process.pid, 'SIGKILL'), 50_000).unref();
       const program = new URL(${JSON.stringify(`data:text/javascript,${encodeURIComponent(worker)}`)});
       let ended = 0;
       const startAndEnd = async (after) => {
@@ -117,11 +120,11 @@ describe('B18 with Node’s own streams', () => {
       };
       for (let round = 0; round < 15; round += 1) await Promise.all([0, 1, 2, 3].map(startAndEnd));
       console.log(ended);`;
-    const { stdout } = await promisify(execFile)(process.execPath, [
-      '--input-type=module',
-      '--eval',
-      companion,
-    ]);
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['--input-type=module', '--eval', companion],
+      { timeout: 45_000, killSignal: 'SIGKILL' },
+    );
     expect(stdout.trim()).toBe('60');
   }, 60_000);
 });
