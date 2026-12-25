@@ -1,6 +1,6 @@
 # ADR-0021: Salon as an Android app, for the TV and for the phone
 
-- **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. `AND-00` has measured the TV (2026-12-24, §1.5): today's page is too slow there, a bare page isn't. So the TV's lists are rebuilt on the web first (`UI-21`, OD-28), and Compose is plan B ([ADR-0023](0023-tv-screens-in-compose.md)).
+- **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. `AND-00` has measured the TV (2026-12-24, §1.5): today's page is too slow there, a bare page isn't. So the TV's lists were rebuilt on the web (`UI-21`, OD-28), and pass on the TV (2026-12-25): one interface for every device. Compose, the plan B of [ADR-0023](0023-tv-screens-in-compose.md), isn't started.
 - **Related:** OD-28 (the TV's lists rebuilt on the web first); OD-22 (the TV is the target, and Salon becomes an Android app; `UI-12`, #79); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
 - `[n]` points to §13. **UNVERIFIED** means that nobody can tell without the device.
 
@@ -33,7 +33,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 4. **Two names that can never change,** because storage, updates and Google's registration hang on them:
    - the application id: **`household.salon.app`** (`household` isn't an internet domain, so it borrows nobody's name; `.salon` is one), with `household.salon.app.staging` beside it;
    - the page's address (§2).
-5. **`AND-00` decided first, `UI-21` decides next.** The limits, measured on the CHiQ. **They are written here only** (amended 2026-12-24, AM-44):
+5. **`AND-00` and `UI-21` have decided: web screens on the TV too.** The limits, measured on the CHiQ. **They are written here only** (amended 2026-12-24, AM-44):
 
 | Measured | Limit | If it fails |
 |---|---|---|
@@ -58,7 +58,22 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 - **A bare web page, which nobody had planned, passes** the focus (P50 38 to 49 ms) and moves every row. **It fails** the stop after a held arrow over the video (174 and 287 ms). It had reached 306 MB after five minutes. Its frames at the screen and its two hours weren't measured.
 - The rest passes: the video's layer, the zaps, the trips Home, the WebView, the worker, `/native/`, the redirect. The cold start misses its P50 by 40 ms.
 
-**No page has run for two hours yet:** `UI-21`'s does. What else its measure must include is in [ADR-0023](0023-tv-screens-in-compose.md) §3.
+**`UI-21`'s outcome (2026-12-25; [every figure](../qa/and-00-results.md)): the web stays.** The rebuilt lists with the whole look, on the same TV, P50 / P90 in ms:
+
+| | Before | **Rebuilt** | Limit |
+|---|---|---|---|
+| 2,000 channels | 151 / 217 | **66 / 83** | 100 / 150 |
+| 2,000 channels over the video | 217 / 323 | **90 / 118** | 100 / 150 |
+| 5,000 films | 258 / 319 | **66 / 83** | 100 / 150 |
+| 5,000 films over the video | 414 / 506 | **129 / 171: over** | 100 / 150 |
+| 1,800 categories over the video | 167 / 242 | **164 / 236: over** | 100 / 150 |
+| Two hours over the video: frames dropped by the decoder; memory; film played | not measured | **0.1 per 1,000; 311 MB at most; 99.9 %** | 1 per 1,000; 350 MB; 98 % |
+
+- **The look costs nothing that counts:** without the light, the window, the halo and the slide the figures are the same within 2 ms.
+- **The films over the video:** no screen of Salon shows that wall over a video. It is looked at again if one ever does.
+- **The categories:** the tool pressed every 400 ms and a category opens 300 ms after the key is up, so each press waited behind an opening. `UI-21b` makes the rail wait at the remote's own pace; measured again on the TV with the next occasion.
+- **A held arrow** goes faster and faster in the rebuilt lists (05 §5.3), so it moves more than 100 rows, and stops 27 to 82 ms after the key. The row of the limits counts the same thing, that no press is lost.
+- **Five minutes** gave 2.7 frames per 1,000 while the tool also read SurfaceFlinger; the two hours, without those readings, gave 0.1. The two hours decide.
 
 **Compose can't call our TypeScript core:** it would need a JavaScript engine in the app, or a port. The measure leaves that out, so it shows native at its best.
 
@@ -285,3 +300,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 | 2026-12-23 | §1.5: the 2 hours also ask for 98 % of the film: a picture that stops loses no frame and would have looked perfect | `AND-00`'s dry runs and the code's review |
 | 2026-12-24 | §1.5: `AND-00`'s outcome; the way out is `UI-21`, then Compose; memory 350 MB on this TV, on the two hours; frames by the decoder's count. What may start before `UI-21`'s result | OD-28, [results](../qa/and-00-results.md), AM-44 |
 | 2026-12-25 | §4, §5: the contract is written (`core/ports/native.ts`). What it adds to the table: `error` both ways, `ok`, `secrets.clear`; `app.saveFile` is a secret (an export may hold logins); `released` comes for every load; a stream's address is in `app.openExternal` too, which the table already marked **S**; the downloads and the updates keep their names and get their fields later | `AND-01`; AM-47 |
+| 2026-12-25 | §1.5: `UI-21`'s outcome on the TV: the web stays for the TV's screens, with two rows over their limits and why they don't decide | OD-28, [results](../qa/and-00-results.md), AM-62 |
