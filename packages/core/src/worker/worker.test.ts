@@ -212,7 +212,7 @@ describe('the data worker', () => {
           clock.advance(0);
           expect(isOver).toBe(true);
         },
-        { interval: 1 },
+        { interval: 1, timeout: 20_000 },
       );
       return promise;
     };

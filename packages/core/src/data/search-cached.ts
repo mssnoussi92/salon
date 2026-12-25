@@ -141,10 +141,11 @@ function best(found: Found[], limit: number): Found[] {
     });
 }
 
-/** The tags of its categories, and those its clean title took off its name, as in a list. */
+/** The tags of its categories, and those a film's or a series' clean title took off, as in a list. */
 function tagsOf(item: ItemSummary, byCategory: ReadonlyMap<string, readonly LangTag[]>): LangTag[] {
-  const { name, title, year, categoryIds } = item;
-  const tags = new Set(name === title ? [] : cleanTitle(name, year).langTags);
+  const { kind, name, title, year, categoryIds } = item;
+  const isRaw = kind === 'live' || name === title;
+  const tags = new Set(isRaw ? [] : cleanTitle(name, year).langTags);
   for (const id of categoryIds) for (const tag of byCategory.get(id) ?? []) tags.add(tag);
   return LANG_TAGS.filter((tag) => tags.has(tag));
 }

@@ -93,4 +93,25 @@ describe('the raw name in a library record (US-29b, CORE-11d)', () => {
       film,
     ]);
   });
+
+  it('a channel kept with its provider’s marks is shown without them; its row stays (CHORE-NAMES-20)', async () => {
+    const { repo, db } = await openTestLibrary();
+    const starred = (id: string, title: string): Favourite => ({
+      itemKey: keyOf(`xtream:http://provider.example:8080|live|${id}`),
+      libraryKey: LIBRARY,
+      kind: 'live',
+      snapshot: { title, categoryIds: ['30'], num: 4 },
+      addedAt: NOW,
+      updatedAt: NOW,
+    });
+    const rows = [starred('8', '↺ Larkhollow News ✅'), starred('9', '=== SPORT ===')];
+    for (const row of rows) await db.put(LIBRARY_STORES.favourites, row);
+    const read = await repo.favourites(LIBRARY);
+    expect(read).toEqual(rows);
+    // No raw name is kept, so a starred heading is a channel like another for CH+ and CH−.
+    expect(read.map(itemOfRecord)).toMatchObject([
+      { id: '8', name: 'Larkhollow News', title: 'Larkhollow News', num: 4 },
+      { id: '9', name: 'SPORT', title: 'SPORT', num: 4 },
+    ]);
+  });
 });

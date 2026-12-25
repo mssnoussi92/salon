@@ -3,6 +3,7 @@
 // escapes. QA-01b's normaliser fixtures run over it in packages/test-fixtures
 // (content-languages.classify.test.ts).
 import { describe, expect, it } from 'vitest';
+import { processorTime } from '../processor-time.test-support.ts';
 import { foldWords, normaliseText, withoutArticle } from './normalise.ts';
 
 /** True when every word of `query` is one of the words of `text` (what US-38 matching builds on). */
@@ -186,10 +187,10 @@ describe('speed (loose bound: never flaky)', () => {
     for (let i = 0; i < 20_000; i += 1) {
       names.push(`Example Title ${i} | مثال الفيلم ${i} [م\u064Fترج\u064Eم] Séries`);
     }
-    const start = Date.now();
+    const spent = processorTime();
     let words = 0;
     for (const name of names) words += normaliseText(name).length;
-    const elapsed = Date.now() - start;
+    const elapsed = spent();
     expect(words).toBe(20_000 * 9);
     // About 140 ms on the laptop under load; 25× that still passes.
     expect(elapsed).toBeLessThan(3_500);

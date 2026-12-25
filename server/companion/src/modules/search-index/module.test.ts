@@ -16,7 +16,6 @@ import {
 import type { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { WorkerOptions } from 'node:worker_threads';
 import { createIndexCalls } from '@salon/core/app';
 import { createIndexPages } from '@salon/core/data';
 import {
@@ -37,11 +36,16 @@ import type {
 import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
 import { createXtreamProvider } from '@salon/core/sources/xtream';
 import { startMockProvider } from '@salon/test-fixtures/mock-provider';
-import { build as bundle } from 'rolldown';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { workerConfig } from '../../../rolldown.config.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config.ts';
-import { ask, STAGING_ENV, TAILNET_CLIENT, testApp, type TestApp } from '../../test-support.ts';
+import {
+  ask,
+  limitOf,
+  STAGING_ENV,
+  TAILNET_CLIENT,
+  testApp,
+  type TestApp,
+} from '../../test-support.ts';
 import {
   actionsOf,
   film,
@@ -62,31 +66,10 @@ import {
 } from './module.ts';
 import type { Panel } from './outbound.test-support.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
-import type * as Threads from 'node:worker_threads';
 
-/**
- * A build's worker as the release has it, bundled once for this file; run-build.test.ts starts it from
- * source. From source each start reads the TypeScript of @salon/core again, 1.3 s of the processor's
- * time against 0.2 s, some fifty times here: on a busy machine builds outlasted `SOON` (CHORE-FLAKE-17).
- */
-const worker = vi.hoisted(() => ({ file: '' }));
 vi.mock(import('node:worker_threads'), async (original) => {
-  const real: typeof Threads = await original();
-  class Bundled extends real.Worker {
-    constructor(_source: string | URL, options?: WorkerOptions) {
-      super(worker.file, options);
-    }
-  }
-  return { ...real, Worker: Bundled };
-});
-let release: string;
-beforeAll(async () => {
-  release = mkdtempSync(join(tmpdir(), 'salon-index-worker-'));
-  worker.file = join(release, 'index-worker.mjs');
-  await bundle({ ...workerConfig, output: { ...workerConfig.output, file: worker.file } });
-}, 30_000);
-afterAll(() => {
-  rmSync(release, { recursive: true, force: true });
+  const { withReleaseWorker } = await import('./release-worker.test-support.ts');
+  return withReleaseWorker(await original());
 });
 
 const LOGIN = { username: 'USERNAME-ONE', password: 'PASS word/é&1' };
@@ -781,14 +764,12 @@ describe('POST /index/:indexId/search', () => {
     const { url } = await panelOf(FILMS);
     const test = await companion();
     const { indexId } = await built(test, url);
-    for (let times = 0; times < SEARCHES_PER_MINUTE; times += 1) {
-      expect((await search(test, indexId)).statusCode).toBe(200);
-    }
-    const refused = await search(test, indexId);
-    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect(SEARCHES_PER_MINUTE).toBe(600);
+    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 599]);
     expect((await get(test, indexId)).statusCode).toBe(200);
+    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 598]);
     const other = await post(test, `${indexId}/search`, searchFor('phare'), TAILNET_CLIENT);
-    expect(other.statusCode).toBe(200);
+    expect(limitOf(other)).toEqual([SEARCHES_PER_MINUTE, 599]);
   });
 
   it('S14 a search is a use: its file stays another 30 days', async () => {
@@ -801,7 +782,7 @@ describe('POST /index/:indexId/search', () => {
     utimesSync(path, weeksAgo, weeksAgo);
     const second = await companion();
     await search(second, indexId);
-    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+    await expect.poll(() => statSync(path).mtimeMs / 1000, SOON).toBeGreaterThan(weeksAgo + 1);
   });
 
   it('S15 the log holds the index and the time, never the query nor a title', async () => {
@@ -1039,12 +1020,11 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
     const { url } = await panelOf(FILMS);
     const test = await companion();
     const { indexId } = await built(test, url);
-    for (let times = 0; times < PAGES_PER_MINUTE; times += 1) {
-      expect((await pageOf(test, `${indexId}/categories/movie/1`)).statusCode).toBe(200);
-    }
-    const refused = await pageOf(test, `${indexId}/categories/movie/1`);
-    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect(PAGES_PER_MINUTE).toBe(600);
+    const page = () => pageOf(test, `${indexId}/categories/movie/1`);
+    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 599]);
     expect((await search(test, indexId)).statusCode).toBe(200);
+    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 598]);
   });
 
   it('P8 a page is a use, and the log holds neither a title nor the category', async () => {
@@ -1061,7 +1041,7 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
     const second = await companion();
     const before = second.lines.length;
     await pageOf(second, `${indexId}/categories/movie/7001`);
-    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+    await expect.poll(() => statSync(path).mtimeMs / 1000, SOON).toBeGreaterThan(weeksAgo + 1);
     const lines = second.lines.slice(before).join('\n');
     expect(lines).toContain('/categories/:kind/:categoryId/items');
     expect(foundIn(lines, ['phare', 'gris', '7001', indexId])).toEqual([]);

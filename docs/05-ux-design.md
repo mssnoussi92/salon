@@ -2182,7 +2182,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 
 | Key | Action |
 |---|---|
-| Up / Down (and CH+/CH−, PageUp/PageDown, where delivered) | Next / previous channel in the list you started from; wraps at both ends (US-20 AC1) |
+| Up / Down (and CH+/CH−, PageUp/PageDown, where delivered) | Next / previous channel in the list you started from; wraps at both ends (US-20 AC1), and passes over a heading that the provider sells as a channel (`##### SPORT #####`, `CHORE-NAMES-20`) |
 | OK | Open the channel list over the video (US-21) |
 | Left | Previous channel (US-22) |
 | Right (and Info, where delivered) | Open the options sheet |

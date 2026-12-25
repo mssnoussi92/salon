@@ -85,6 +85,7 @@ export interface ItemMatchFacts {
    * The title words in order, joined by one space: the folded raw name without a leading prefix
    * code, the classifier's markers, the quality and version words and (films, series) the year.
    * Digits stay words: `Channel 1` and `Channel 2` differ, so do `Channel A +1` and `Channel A`.
+   * A heading among the channels starts with `# `, so it is no channel's copy (CHORE-NAMES-20).
    */
   readonly key: string;
   /**

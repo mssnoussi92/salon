@@ -574,6 +574,102 @@ const BARE_YEAR: readonly NameCase[] = [
   given(2022, name('VOSTFR | Cœur de Moquette 2022 HD', 'Cœur de Moquette', 2022, 'sub', 'HD')),
 ];
 
+/** Marks around the name (CHORE-NAMES-20): they go; one between two words, or that is one, stays. */
+const MARKS: readonly NameCase[] = [
+  name('Quillsnout ✅✅', 'Quillsnout'),
+  name('🔴 Le Phare de Brumeval', 'Le Phare de Brumeval'),
+  name('FR - ★ Le Phare de Brumeval (2019) 4K ★', 'Le Phare de Brumeval', 2019, 'fr', '4K'),
+  name('▶\uFE0F EN | Two Spoons North [HD]', 'Two Spoons North', undefined, 'en', 'HD'),
+  name('Two Spoons North ✅ (2021)', 'Two Spoons North', 2021),
+  given(2021, name('Two Spoons North 2021 ✅', 'Two Spoons North', 2021)),
+  name('✅ AR | خباز شارع النعناع', 'خباز شارع النعناع', undefined, 'ar'),
+  name('Lucky ☆ Umbrella (2014)', 'Lucky ☆ Umbrella', 2014),
+  name('Oxwick, I ♥ You', 'Oxwick, I ♥ You'),
+  name('FR | Quillsnout ∞ (2019) ✅', 'Quillsnout ∞', 2019, 'fr'),
+  name('Quillsnout 2 ✅ (2021)', 'Quillsnout 2', 2021),
+  name('Quillsnout ★★★★☆ (2019)', 'Quillsnout', 2019),
+  untidy(name('EN - ★ (2016)', '★', 2016, 'en'), 'a title with no letter', 'EN - ★ (2016)'),
+  untidy(
+    name('Quillsnout 5★ (2019)', 'Quillsnout', 2019),
+    'five stars, or the fifth film: with its star, the number is not read as the title’s',
+    'Quillsnout 5★',
+    2019,
+  ),
+];
+
+/** A date that somebody added to the list with the film (CHORE-NAMES-20): not its year. */
+const ADDED_DATE: readonly NameCase[] = [
+  name('Larkhollow 12/2025', 'Larkhollow'),
+  name('Quillsnout [18-12]', 'Quillsnout'),
+  name('FR - Quillsnout [18-12]', 'Quillsnout', undefined, 'fr'),
+  name('[25/11] Quillsnout', 'Quillsnout'),
+  name('Quillsnout {30.06}', 'Quillsnout'),
+  name('Le Phare de Brumeval (2019) 12/2025', 'Le Phare de Brumeval', 2019),
+  name('Le Phare de Brumeval (2019) [18-12] VOSTFR', 'Le Phare de Brumeval', 2019, 'sub'),
+  given(2024, name('Two Spoons North 2024 12/2025 4K', 'Two Spoons North', 2024, '', '4K')),
+  name('EN | Two Spoons North | 03/2024', 'Two Spoons North', undefined, 'en'),
+  name('Two Spoons North - 03/2024 - MULTI', 'Two Spoons North', undefined, '', 'MULTI'),
+  name('Two Spoons North (18/12/2025)', 'Two Spoons North'),
+  name('Two Spoons North [2025-12-18]', 'Two Spoons North'),
+  name('Two Spoons North [18.12.25]', 'Two Spoons North'),
+  name('Two Spoons North [12-2025]', 'Two Spoons North'),
+  name('خباز شارع النعناع ١٢/٢٠٢٥', 'خباز شارع النعناع'),
+  untidy(
+    name('Quillsnout [05-12]', 'Quillsnout'),
+    'may be the parts or the ages 5 to 12',
+    'Quillsnout [05-12]',
+  ),
+  untidy(
+    name('Quillsnout 18/12', 'Quillsnout'),
+    'no brackets and no year: a title may end on a day (or on a match’s score)',
+    'Quillsnout 18/12',
+  ),
+];
+
+/** A title that is a date, or has one inside, or ends on numbers that look like one. */
+const DATE_IS_TITLE: readonly NameCase[] = [
+  name('9/11: The Long Morning of Oxwick', '9/11: The Long Morning of Oxwick'),
+  name('The Long Morning of 9/11', 'The Long Morning of 9/11'),
+  name('Oxwick (9/11)', 'Oxwick (9/11)'),
+  name('Oxwick [9/11]', 'Oxwick [9/11]'),
+  name('Les Heures du 26/11', 'Les Heures du 26/11'),
+  name('Oxwick (26/11)', 'Oxwick (26/11)'),
+  name('The 15:17 to Oxwick', 'The 15:17 to Oxwick'),
+  name('12/2025', '12/2025'),
+  name('FR | 12/2025', '12/2025', undefined, 'fr'),
+  name('[18-12]', '[18-12]'),
+  name('12/2025: Le Dernier Hiver', '12/2025: Le Dernier Hiver'),
+  name('12/2025 - Le Dernier Hiver', '12/2025 - Le Dernier Hiver'),
+  name('Le Dernier Hiver 12/2025, Brumeval', 'Le Dernier Hiver 12/2025, Brumeval'),
+  name('Le Journal du 12/2025', 'Le Journal du 12/2025'),
+  name('Lost Since 12/2025', 'Lost Since 12/2025'),
+  name('Brumeval 06/06/1944', 'Brumeval 06/06/1944'),
+  name('Brumeval (06/06/1944)', 'Brumeval (06/06/1944)'),
+  name('Brumeval 05/1968', 'Brumeval 05/1968'),
+  name('Brumeval [05/1968]', 'Brumeval [05/1968]'),
+  // A whole date with no brackets: a day that a film is about.
+  name('Brumeval 14/07/2016', 'Brumeval 14/07/2016'),
+  // A year to come: no list has added a film in it.
+  name('Quill 10/2077', 'Quill 10/2077'),
+  name('Quill [11.22.63]', 'Quill [11.22.63]'),
+  name('Oxwick 24/7', 'Oxwick 24/7'),
+  name('Oxwick [24/7]', 'Oxwick [24/7]'),
+  name('Two Spoons North (1/2)', 'Two Spoons North (1/2)'),
+  name('Two Spoons North [02/10]', 'Two Spoons North [02/10]'),
+  name('Two Spoons North (10-12)', 'Two Spoons North (10-12)'),
+  name('Two Spoons North [16/9]', 'Two Spoons North [16/9]'),
+  name('Two Spoons North [31-13]', 'Two Spoons North [31-13]'),
+  name('Two Spoons North [18-12+]', 'Two Spoons North [18-12+]'),
+  name('Two Spoons North [18-12/25]', 'Two Spoons North [18-12/25]'),
+  name('Two Spoons North [Part 18-12]', 'Two Spoons North [Part 18-12]'),
+  name('Two Spoons North 12-2025', 'Two Spoons North 12-2025'),
+  name('Two Spoons North 13/2025', 'Two Spoons North 13/2025'),
+  name('Two Spoons North 1/2025', 'Two Spoons North 1/2025'),
+  name('Two Spoons North 12/2025!', 'Two Spoons North 12/2025!'),
+  name('Two Spoons North & 12/2025', 'Two Spoons North & 12/2025'),
+  given(2025, name('Le Journal du 12/2025', 'Le Journal du 12/2025')),
+];
+
 /** Nothing but tags: the raw name comes back, with no year and no tag (PRD US-29 AC4). */
 const NOTHING_LEFT: readonly NameCase[] = [
   name('4K', '4K'),
@@ -595,6 +691,9 @@ export const NAME_GROUPS = {
   'Title is a code': TITLE_IS_A_CODE,
   'Country kept': COUNTRY_KEPT,
   'Bare year': BARE_YEAR,
+  Marks: MARKS,
+  'Added date': ADDED_DATE,
+  'Date is title': DATE_IS_TITLE,
   'Nothing left': NOTHING_LEFT,
 } as const satisfies Record<string, readonly NameCase[]>;
 

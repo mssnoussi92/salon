@@ -2,7 +2,7 @@
 // DESIGN.md §8). The zapper (implementation PR) adds the settle timer and the history around them.
 // PLY-28 (ADR-0020 §3.9, §6): a zap's context comes from its entry's account, with no origin; the
 // item the person chose, which a copy from another account counts as, for the history.
-import type { AccountId, ItemKey } from '../../domain/index.ts';
+import { isHeading, type AccountId, type ItemKey } from '../../domain/index.ts';
 import type { ChannelBanner, PlayContext } from '../../ports/index.ts';
 
 /**
@@ -59,12 +59,23 @@ export function sameChosen(a: PlayContext, b: PlayContext): boolean {
   return x.accountId === y.accountId && x.itemKey === y.itemKey;
 }
 
-/** Where `zap(step)` goes from `base` (US-20 AC1). Null when there is no list to walk. */
+/**
+ * Where `zap(step)` goes from `base` (US-20 AC1), past the headings that a provider sells as channels
+ * (`##### SPORT #####`, CHORE-NAMES-20). In a list of nothing else they are what there is to walk. Null
+ * when there is no list.
+ */
 export function zapTarget(base: PlayContext, step: 1 | -1): PlayContext | null {
   const list = base.zapList;
   if (list === undefined) return null;
-  const index = wrapIndex(list.index, step, list.entries.length);
-  return index === null ? null : contextAt(base, index);
+  const { entries, index } = list;
+  const next = wrapIndex(index, step, entries.length);
+  if (next === null) return null;
+  for (let passed = 0; passed < entries.length; passed += 1) {
+    const at = wrapIndex(next, step * passed, entries.length) ?? next;
+    const item = entries[at]?.item;
+    if (item?.kind !== 'live' || !isHeading(item.name)) return contextAt(base, at);
+  }
+  return contextAt(base, next);
 }
 
 /**
