@@ -103,6 +103,21 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
   expect(light.height / of.height).toBeCloseTo(2.2, 2);
   expect(Math.abs((light.left + light.right) / 2 - (of.left + of.right) / 2)).toBeLessThan(1);
   expect(Math.abs((light.top + light.bottom) / 2 - (of.top + of.bottom) / 2)).toBeLessThan(1);
+
+  // On the first row it reaches the wall's words, and is under them. (Neither hears a pointer.)
+  b.press('up');
+  await atRest();
+  const words = b.host.querySelector<HTMLElement>("[data-stage='words']");
+  if (words === null || !(halo instanceof HTMLElement)) throw new Error('no words, or no halo');
+  words.style.pointerEvents = 'auto';
+  halo.style.pointerEvents = 'auto';
+  const [text, over] = [box(words), box(halo)];
+  expect(over.top).toBeLessThan(text.bottom);
+  const both = document
+    .elementsFromPoint((over.left + over.right) / 2, text.bottom - 2)
+    .filter((each) => each === halo || words.contains(each));
+  expect(both.length).toBeGreaterThan(1);
+  expect(both[both.length - 1]).toBe(halo);
 });
 
 describe("the choices at the wall's end (CHORE-TV-21)", () => {

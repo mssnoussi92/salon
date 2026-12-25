@@ -282,7 +282,9 @@
   margin-inline-start: -19.875rem;
 }
 
+/* Over the light of a poster of the first row, which is later in the page. */
 .line {
+  z-index: 1;
   flex: 1 0 48rem;
   max-inline-size: 67.375rem;
   margin-block-end: -1rem;
