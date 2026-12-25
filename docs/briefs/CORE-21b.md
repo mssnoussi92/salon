@@ -5,10 +5,10 @@
 | Release / milestone | v0.2 (07 §5, row 23c) |
 | Priority, size | M · M |
 | Lane, author | L3 core services; BE-2, with one line of the Data API and its way to the scheduler (L2), the policy (L7), the panel's words (L6) |
-| Reviewer | another agent; the TL for the contract line and ADR-0020's amendment (AM-53) |
+| Reviewer | another agent; the TL for the contract line and ADR-0020's amendment (AM-55) |
 | Design PR first? | no |
 | Brief written by, date | BE-2, 2026-12-25; to be reviewed by the TL |
-| Status | Built. Stands on `CORE-21` (#151) |
+| Status | In review (#168) |
 
 ## 1. Goal
 A film doesn't play; the household has 22 accounts and some don't answer. Today each of those costs 47 s, two at a time or one after another: 4 of them make "Ask me" wait 94 s and "Switch automatically" 188 s, so no copy is ever seen (measured in #151's review). After this item one healthy account that has the film is enough: its offer is there in under 3 s, its picture is asked for in under 6 s, whatever the others do.
@@ -50,7 +50,7 @@ From the TL's request of 2026-12-25; each is a check.
 Unit, over the real data runtime and scheduler with the test clock: the limit, the lanes, the order, stepping aside, a dead server, the start's 2 s, the offers' places, silence from the end, the abort (`finder.wait.test.ts`); the household of 22 accounts and its figures (`other-sources.wait.test.ts`). **Device check:** a film that fails, on the CHiQ and the Fold, with an account whose server is off. UNVERIFIED until then: how long real providers take.
 
 ## 8. Budgets
-All in the lazy other-sources chunk (27.9 of 60 KB); the contract's few bytes go to the data worker.
+All in the lazy other-sources chunk (35.6 → 37.5 of 60 KB); the contract's few bytes go to the data worker.
 
 ## 9. Privacy and safety notes
 Rule 4: no stream is opened by a look, and one ends when a copy starts. Rule 5: the same lists as before, fewer. Rule 12: counts and durations only.
@@ -59,4 +59,4 @@ Rule 4: no stream is opened by a look, and one ends when a copy starts. Rule 5: 
 Channels (`CORE-21c`); one question to the home server for all the accounts (it needs a route); the sheet's own look (`UI-18`).
 
 ## 11. Open questions
-`SourceCallOpts.retry` would be the natural way to the scheduler: a second contract line, for the TL.
+None. `SourceCallOpts.retry` was asked and isn't added: the second provider stays (TL, 2026-12-25).
