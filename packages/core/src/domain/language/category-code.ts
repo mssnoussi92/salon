@@ -42,8 +42,10 @@ export interface CategoryCodes<Code> {
 /** The codes of a name, and where they are among its folded words. */
 export interface CategoryCodesFound<Code> {
   readonly codes: readonly Code[];
-  /** Their places, and those of the words before that say nothing they and the list's kind don't. */
+  /** Their places, and those of the regions beside them. */
   readonly at: readonly number[];
+  /** The places of the words before that say the list's kind. */
+  readonly kindAt: readonly number[];
 }
 
 export const keyOf = (text: string): string => foldWords(text).join(' ');
@@ -85,6 +87,9 @@ export function compileCategoryCodes<Code>(
 }
 
 const isInCapitals = (text: string): boolean => text === text.toUpperCase();
+/** `count` places from `at` on. */
+const run = (at: number, count: number): number[] =>
+  Array.from({ length: count }, (_, k) => at + k);
 
 /** The codes of one field, from its first word's place `at`: `FR`, `EN-AR`, `BE-FR`, `Turkey`. */
 function codesOfField<Code>(
@@ -94,17 +99,18 @@ function codesOfField<Code>(
   { codes, names, leads, joint }: CategoryCodes<Code>,
 ): CategoryCodesFound<Code> | undefined {
   const folded = keyOf(field);
-  const placesOf = (key: string, from: number): number[] => key.split(' ').map((_, k) => from + k);
+  const placesOf = (key: string, from: number): number[] => run(from, key.split(' ').length);
   // Live has rule 4 for them, which leaves them alone beside a language (`Germany | Arabic …`).
   const named = kind === 'live' ? undefined : names.get(folded);
   if (!isInCapitals(field) && named === undefined) return undefined;
   const alone = codes.get(folded) ?? named;
-  if (alone !== undefined) return { codes: [alone], at: placesOf(folded, at) };
+  if (alone !== undefined) return { codes: [alone], at: placesOf(folded, at), kindAt: [] };
 
   const parts = field.split(joint).map(keyOf);
   if (parts.length < 2 || parts.length > 3) return undefined;
   const found: Code[] = [];
   const claimed: number[] = [];
+  const kindAt: number[] = [];
   let place = at;
   for (const part of parts) {
     const places = placesOf(part, place);
@@ -115,10 +121,11 @@ function codesOfField<Code>(
       return undefined;
     }
     if (code !== undefined) found.push(code);
-    if (code !== undefined || lead !== false) claimed.push(...places);
+    if (code !== undefined || lead === true) claimed.push(...places);
+    else if (lead !== false) kindAt.push(...places);
     place += places.length;
   }
-  return found.length === 0 ? undefined : { codes: found, at: claimed };
+  return found.length === 0 ? undefined : { codes: found, at: claimed, kindAt };
 }
 
 /** `FR EXAMPLE HD`, `FR.1`: the code that a field starts with, when only a space or a dot follows. */
@@ -168,6 +175,7 @@ export function firstCodesOf<Code>(
 ): CategoryCodesFound<Code> | undefined {
   const codes: Code[] = [];
   const claimed: number[] = [];
+  const kindAt: number[] = [];
   let at = 0;
   let rest = name;
   let leads = 0;
@@ -190,33 +198,35 @@ export function firstCodesOf<Code>(
     if (found !== undefined) {
       codes.push(...found.codes);
       claimed.push(...found.at);
+      kindAt.push(...found.kindAt);
       codeFields += 1;
     } else {
       // After a code, only another one alone in its field counts: `FR | AR | …`.
       if (codeFields > 0) break;
       const spaced = codeBeforeSpace(field, first, isAfterSpace, rules);
-      if (spaced !== undefined) return { codes: [spaced], at: [...claimed, at] };
+      if (spaced !== undefined) return { codes: [spaced], at: [...claimed, at], kindAt };
       const lead = end < 0 ? undefined : rules.leads.get(folded);
       leads += 1;
       if (lead === undefined) {
-        const words2 = words.slice(at, at + 2);
-        const spacedKind = isAfterSpace ? undefined : kindBeforeSpace(field, words2, rules);
-        if (spacedKind === undefined) return undefined;
-        if (spacedKind.kind === kind)
-          for (let k = 0; k < spacedKind.count; k += 1) claimed.push(at + k);
-        at += spacedKind.count;
-        rest = rest.slice(spacedKind.text.length);
+        const said = isAfterSpace
+          ? undefined
+          : kindBeforeSpace(field, words.slice(at, at + 2), rules);
+        if (said === undefined) return undefined;
+        if (said.kind === kind) kindAt.push(...run(at, said.count));
+        at += said.count;
+        rest = rest.slice(said.text.length);
         isAfterSpace = true;
         continue;
       }
-      if (lead === true || lead === kind) for (let k = 0; k < count; k += 1) claimed.push(at + k);
+      if (lead === true) claimed.push(...run(at, count));
+      if (lead === kind) kindAt.push(...run(at, count));
     }
     if (end < 0) break;
     at += count;
     rest = rest.slice(end);
     isAfterSpace = false;
   }
-  return codes.length === 0 ? undefined : { codes, at: claimed };
+  return codes.length === 0 ? undefined : { codes, at: claimed, kindAt };
 }
 
 /** The last word of a text, when it is one of capitals and digits. */
@@ -254,7 +264,7 @@ export function lastCodeOf<Code>(
       rules.opener.test(before) ||
       (/\s$/.test(before) &&
         (rules.besideSpace.has(key) || (rules.afterLowerCase.has(key) && !isInCapitals(previous))));
-    return isCode ? { codes: [code], at: [at] } : undefined;
+    return isCode ? { codes: [code], at: [at], kindAt: [] } : undefined;
   }
   return undefined;
 }

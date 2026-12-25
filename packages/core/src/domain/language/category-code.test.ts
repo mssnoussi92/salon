@@ -212,10 +212,10 @@ const tagsOf = (name: string, kind: CatalogueKind, rules = CONTENT_LANGUAGE_RULE
 describe('names read by version 1 and by version 2', () => {
   for (const [form, names] of Object.entries(NAMES)) {
     for (const [name, v1, v2, kind = 'live'] of names) {
+      // Version 1 left styled letters as they were; its rules here are read by today's code.
+      const before = form === 'styled letters' ? v1 : tagsOf(name, kind, RULES_V1);
       it(`${form}: ${name}`, () => {
-        expect(tagsOf(name, kind), 'version 2').toBe(v2);
-        // Version 1 left styled letters as they were; its rules here are read by today's code.
-        if (form !== 'styled letters') expect(tagsOf(name, kind, RULES_V1), 'version 1').toBe(v1);
+        expect([before, tagsOf(name, kind)]).toEqual([v1, v2]);
       });
     }
   }
@@ -266,6 +266,12 @@ describe('what a name keeps to match by (ADR-0020 §2.1)', () => {
   ] as const)('%s is TR | SPORTS of another account', (name, kind) => {
     expect(read(name, kind)).toMatchObject({ unclaimed: ['sports'], places: ['tr'] });
     expect(keyOf(name, kind)).toBe(keyOf('TR | SPORTS', kind));
+  });
+
+  it('the kind of the list stays when it is all that the name says', () => {
+    for (const name of ['Films FR', 'French Films', 'FILMS | FR']) {
+      expect(keyOf(name, 'movie'), name).toBe(keyOf('FR | Films', 'movie'));
+    }
   });
 
   it.each([

@@ -325,8 +325,11 @@ function readPrefix(
 function readCodes(reading: Reading, found: CategoryCodesFound<Phrase> | undefined): boolean {
   // A marker has the words first: `AR DUB | …`.
   if (found === undefined || found.at.some((at) => reading.by[at] !== undefined)) return false;
+  // `VOD | FR | Sports` is `FR | Sports`; but `Films FR` is `FR | Films`, not `FR` alone.
+  const hasMore = reading.words.length > found.at.length + found.kindAt.length;
+  const claimed = hasMore ? [...found.at, ...found.kindAt] : found.at;
   found.codes.forEach((code, k) => {
-    claim(reading, 'prefix', code, k === 0 ? found.at : []);
+    claim(reading, 'prefix', code, k === 0 ? claimed : []);
   });
   return true;
 }
