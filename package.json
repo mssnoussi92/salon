@@ -33,7 +33,7 @@
     "knip": "knip",
     "build": "pnpm --filter @salon/web build && node tools/precompress.ts && pnpm --filter @salon/companion build",
     "build:test": "pnpm --filter @salon/web build:test && node tools/precompress.ts && pnpm --filter @salon/companion build",
-    "build:check": "node tools/check-web-build.ts && node tools/check-companion-build.ts && es-check && node tools/check-css-floor.ts && node tools/sec08-scan.ts && node tools/check-budgets.ts && node tools/precompress.ts --check",
+    "build:check": "node tools/check-web-build.ts && node tools/check-category-tagger.ts && node tools/check-companion-build.ts && es-check && node tools/check-css-floor.ts && node tools/sec08-scan.ts && node tools/check-budgets.ts && node tools/precompress.ts --check",
     "sec08:fixtures": "node tools/sec08-scan.ts fixtures",
     "sec08:repo": "node tools/sec08-scan.ts repo",
     "styles:unused": "node tools/unused-styles.ts",

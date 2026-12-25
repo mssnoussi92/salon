@@ -11,7 +11,8 @@
 // it leaves. Engine floor (03 §1.3): no Unicode property escapes, no lookbehind.
 import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
-import { classifyCategory, readItemSignals } from '../language/classify.ts';
+import { classifyCategory } from '../language/classify.ts';
+import { readItemSignals } from '../language/name-reader.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import { GENRE_RULES } from '../smart/genre-rules.ts';

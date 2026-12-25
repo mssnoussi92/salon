@@ -10,7 +10,7 @@ import {
   compareItems,
   itemFactsOf,
   itemKeyOf,
-  MATCHING_RULES,
+  ITEM_MATCHING_RULES,
   type AccountId,
   type Category,
   type CategoryMatchKey,
@@ -18,7 +18,7 @@ import {
   type ItemMatchFacts,
   type ItemSummary,
   type LibraryKey,
-  type MatchingRules,
+  type ItemMatchingRules,
 } from '../../domain/index.ts';
 import type { ZapEntry } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
@@ -96,7 +96,7 @@ interface Row {
  */
 export function mergeSources(
   sources: readonly ChannelSource[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): GroupedChannel[] {
   const rows: Row[] = [];
   const byKey = new Map<string, Row[]>();
@@ -129,7 +129,10 @@ export function mergeSources(
 }
 
 /** An entry's rows (§4.6): its members' channels, member by member, each with its category's tags. */
-export const rowsOf = (lists: readonly MemberItems[], rules?: MatchingRules): GroupedChannel[] =>
+export const rowsOf = (
+  lists: readonly MemberItems[],
+  rules?: ItemMatchingRules,
+): GroupedChannel[] =>
   mergeSources(
     lists.flatMap(({ member: { accountId, libraryKey, category }, items }) =>
       items.map((item) => ({

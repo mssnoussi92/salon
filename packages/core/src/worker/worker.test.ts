@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, type AppLogger } from '../app/index.ts';
 import { films, testClock, type TestClock } from '../data/catalogue.test-support.ts';
 import type { IndexPlace } from '../data/index.ts';
-import { AppFailure, fail } from '../domain/index.ts';
+import { AppFailure, createCategoryTagger, fail } from '../domain/index.ts';
 import type { AccountId, AppError, IndexId } from '../domain/index.ts';
 import {
   MB,
@@ -125,7 +125,13 @@ function start(pair: Pair, limits = { maxCategoryBytes: 4_000_000 }): Started {
   const storage = gatedStorage();
   const clock = testClock();
   const scope = withErrors(pair.port2);
-  serveDataWorker(scope, { transport, clock, storage, random: () => 0 });
+  serveDataWorker(scope, {
+    tagger: createCategoryTagger(),
+    transport,
+    clock,
+    storage,
+    random: () => 0,
+  });
   const worker = withErrors(pair.port1);
   const mainLog = createLogger({ thread: 'main', clock: { now: () => 7 } });
   const onFailed = vi.fn();
@@ -302,7 +308,12 @@ describe('a category too large for the device (CMP-05)', () => {
     opened.push(pair);
     const transport = new HouseTransport();
     const scope = withErrors(pair.port2);
-    serveDataWorker(scope, { transport, clock: testClock(), storage: gatedStorage() });
+    serveDataWorker(scope, {
+      tagger: createCategoryTagger(),
+      transport,
+      clock: testClock(),
+      storage: gatedStorage(),
+    });
     const limits = { maxCategoryBytes: 4 * MB };
     return { transport, client: connectDataWorker(withErrors(pair.port1), { limits, indexOf }) };
   }
@@ -349,7 +360,12 @@ describe('the data worker’s boot message', () => {
     opened.push(pair);
     const scope = withErrors(pair.port2);
     const transport = new PanelTransport();
-    serveDataWorker(scope, { transport, clock: testClock(), storage: gatedStorage() });
+    serveDataWorker(scope, {
+      tagger: createCategoryTagger(),
+      transport,
+      clock: testClock(),
+      storage: gatedStorage(),
+    });
     // Not booted: no RPC server yet, so nothing answers; no error handler either.
     pair.port1.postMessage({ rpc: 1, kind: 'call', id: 1, method: 'closeSession', args: [A] });
     expect(scope.fail()).toBe(false);
@@ -365,7 +381,12 @@ describe('the data worker’s boot message', () => {
     opened.push(pair);
     const scope = withErrors(pair.port2);
     const transport = new PanelTransport();
-    serveDataWorker(scope, { transport, clock: testClock(), storage: gatedStorage() });
+    serveDataWorker(scope, {
+      tagger: createCategoryTagger(),
+      transport,
+      clock: testClock(),
+      storage: gatedStorage(),
+    });
     const mainLog = createLogger({ thread: 'main', clock: { now: () => 1 } });
     const client = connectDataWorker(withErrors(pair.port1), {
       limits: { maxCategoryBytes: Number.NaN },

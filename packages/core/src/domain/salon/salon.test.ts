@@ -102,17 +102,22 @@ describe('the words', () => {
   });
 
   it('know every Arab country that the language rules know', () => {
-    const { prefixes, words, countries } = CONTENT_LANGUAGE_RULES;
+    const { prefixes, categories } = CONTENT_LANGUAGE_RULES;
+    // A line is `codes; names; words` (`CategoryNameRules.places`).
+    const said = (categories.places.ar ?? [])
+      .flatMap((line) => line.split(';').slice(1).join(',').split(','))
+      .map((text) => text.trim())
+      .filter((text) => text !== '');
     const known = Object.values(THEME_RULES.countries);
     const codes = known.flatMap((country) => country.codes);
     const names = known.flatMap((country) => country.words).map(folded);
     const language = ['AR', 'ARA', 'ARB'];
     expect((prefixes.ar ?? []).filter((code) => !codes.includes(code))).toEqual(language);
-    expect(
-      [...(words.ar ?? []), ...(countries.ar ?? [])].filter(
-        (word) => !names.includes(folded(word)),
-      ),
-    ).toEqual(['Arabic', 'Arab', 'Arabe', 'Arabes', 'عربي']);
+    expect(said.filter((word) => !names.includes(folded(word)))).toEqual([
+      ...['Arabic', 'Arab', 'Arabe', 'Arabes', 'عربي'],
+      // Several countries; and Saudi Arabia, known by a word of its own.
+      ...['Maghreb', 'Saudi Arabia', 'Arabie Saoudite'],
+    ]);
     expect(Object.keys(THEME_RULES.countries).sort()).toEqual([...COUNTRY_IDS].sort());
     expect(new Set(names).size).toBe(names.length);
   });
