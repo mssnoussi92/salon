@@ -76,10 +76,18 @@ export async function dragTo(from: At, to: At, steps = 8): Promise<void> {
   }
 }
 
-/** A finger laid on `from`, dragged to `to` and lifted; all at rest. */
+/** Nothing moved for longer than this, and the browser no longer counts a lift as a flick. */
+const HELD_MS = 100;
+
+/**
+ * A finger laid on `from`, dragged to `to`, held and lifted; all at rest. Held: after a flick under a
+ * dialog, which the page leaves to the browser, the browser flings for up to a second though nothing
+ * scrolls, and the next tap only stops that, in the next test too (CHORE-FLAKE-22).
+ */
 export async function swipe(from: At, to: At): Promise<void> {
   await pressDown('finger', from);
   await dragTo(from, to);
+  await new Promise((resolve) => setTimeout(resolve, HELD_MS));
   await letGo('finger', to);
   await atRest();
 }
