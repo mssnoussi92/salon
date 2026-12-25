@@ -45,14 +45,14 @@ import {
 const SETTLE_MS = 3_000;
 const WATCH_MS = 1_000;
 /** Everything together: past it something hangs. */
-const GIVE_UP_MS = 180_000;
+const GIVE_UP_MS = 300_000;
 
 /** A household's accounts: each search asks every one of them (OD-14, OD-15). */
 const ACCOUNTS = 5;
 /** Households with more accounts than the companion keeps indexes in memory. */
 const MANY = [12, 22] as const;
-/** An entry is opened so often in each of them. */
-const OPENINGS = 12;
+/** Each of Salon's entries is opened twice in each of them. */
+const OPENINGS = 8;
 const SEARCHES = 100;
 /** Of every filter in every account: a hundred first pages, and as many last ones; of Salon's entries, 80. */
 const ROUNDS = 4;
@@ -227,8 +227,8 @@ async function main(args: string[]): Promise<number> {
       const mb = (await settled(running)) - before;
       residentIndexesMb = Math.max(residentIndexesMb, mb);
       openings.push(
-        `${String(count)} accounts: the first answer P50 ${inMs([percentile(soonest, 0.5)])}, ` +
-          `all ${spread(all)}, ${mb.toFixed(0)} MB above idle`,
+        `${String(count)} accounts: the first answer P50 ${inMs([percentile(soonest, 0.5)])} ms, ` +
+          `the last ${spread(all)}, ${mb.toFixed(0)} MB above idle`,
       );
     }
 

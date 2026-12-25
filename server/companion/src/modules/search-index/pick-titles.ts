@@ -15,7 +15,10 @@ export interface PickedTitles {
   readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
 }
 
-/** What a request lets of the titles that are in the same categories, and marked adult or not. */
+/**
+ * What a request lets of the titles that are in the same categories, and marked adult or not. The first
+ * two are what `shownPlaces` gives.
+ */
 const DOOR = {
   /** None: the household hides them. */
   closed: 0,
