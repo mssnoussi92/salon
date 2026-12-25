@@ -58,6 +58,7 @@ async function together(
   count: number,
   dir: 'ltr' | 'rtl' = 'ltr',
   named = (n: number): string => `Channel ${String(n)}`,
+  sources = 1,
 ): Promise<Live> {
   await page.viewport(1920, 1080);
   document.documentElement.dir = dir;
@@ -70,7 +71,12 @@ async function together(
   });
   accounts.lists.channels.mockResolvedValue({
     rows: Array.from({ length: count }, (_, i) =>
-      row(source(i + 1, MONDAY, { title: named(i + 1) })),
+      row(
+        source(i + 1, MONDAY, { title: named(i + 1) }),
+        ...Array.from({ length: sources - 1 }, (_other, at) =>
+          source((i + 1) * 1000 + at, BACKUP, { title: named(i + 1) }),
+        ),
+      ),
     ),
     notes: [],
   });
@@ -125,6 +131,19 @@ describe('names of two scripts in one list (05 §7.6)', () => {
       expect(Math.abs(all.right - box.right)).toBeLessThanOrEqual(1);
     }
   });
+});
+
+it('a channel with as many sources as 22 accounts give says so on one line', async () => {
+  const l = await together(3, 'ltr', undefined, 129);
+  const said = [...l.host.querySelectorAll('main button span')].filter(
+    (each) => each.childElementCount === 0 && each.textContent === '129 sources',
+  );
+  expect(said.length).toBeGreaterThanOrEqual(3);
+  for (const each of said) {
+    const { lineHeight } = getComputedStyle(each);
+    expect(letters(each).height).toBeLessThan(1.5 * px(lineHeight));
+    expect(letters(each).width).toBeLessThanOrEqual(each.getBoundingClientRect().width);
+  }
 });
 
 describe("the wall's words in Arabic (05 §7.8)", () => {

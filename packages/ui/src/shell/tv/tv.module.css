@@ -411,10 +411,11 @@
 .sources {
   display: none;
   flex: none;
-  inline-size: 7rem;
+  inline-size: 8.5rem;
   color: var(--color-text-secondary);
   font-size: var(--type-secondary-size);
   text-align: end;
+  white-space: nowrap;
 }
 
 .ends {
@@ -526,11 +527,11 @@
 }
 
 .channel[data-sources] .programme {
-  inline-size: 27rem;
+  inline-size: 25.5rem;
 }
 
 .channel[data-sources][data-bare] .name {
-  inline-size: 45.75rem;
+  inline-size: 44.25rem;
 }
 
 /* On the star: the row under it is as it was. */
