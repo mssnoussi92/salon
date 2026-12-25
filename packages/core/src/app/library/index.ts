@@ -70,9 +70,9 @@ export type {
 } from './backup-types.ts';
 // The channel watched last on this device (CORE-11e): when it counts, when it is forgotten.
 export { LAST_CHANNEL_SETTING, followLastChannel, isLastChannel } from './last-channel.ts';
+export { itemOfRecord } from './record-item.ts';
 export {
   adultCategoryRule,
-  itemOfRecord,
   itemSnapshotOf,
   librarySnapshotOf,
   savedNameOf,

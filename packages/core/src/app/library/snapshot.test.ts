@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { itemKeyOf, type Category, type ItemKey, type ItemSummary } from '../../domain/index.ts';
 import { LIBRARY } from './library.test-support.ts';
-import { adultCategoryRule, itemOfRecord, itemSnapshotOf, librarySnapshotOf } from './snapshot.ts';
+import { itemOfRecord } from './record-item.ts';
+import { adultCategoryRule, itemSnapshotOf, librarySnapshotOf } from './snapshot.ts';
 
 const film: ItemSummary = {
   kind: 'movie',

@@ -1,7 +1,8 @@
 // The marks around a name, and the headings among the channels (CHORE-NAMES-20). Every name is
 // invented; only the shapes are the ones providers write (ADR-0001).
 import { describe, expect, it } from 'vitest';
-import { channelTitleOf, isHeading } from './channel-name.ts';
+import { channelTitleOf } from './channel-name.ts';
+import { isHeading } from './heading.ts';
 import { withoutMarks } from './marks.ts';
 
 const NAME = 'Larkhollow News';

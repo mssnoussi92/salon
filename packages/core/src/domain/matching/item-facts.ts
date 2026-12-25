@@ -9,7 +9,7 @@
 // language facts on an item, as `VF` is a version word, not a language.
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
 import { readItemSignals } from '../language/name-reader.ts';
-import { isHeading } from '../text/channel-name.ts';
+import { isHeading } from '../text/heading.ts';
 import { ITEM_MATCHING_RULES } from './rules.ts';
 import type { ItemFactsInput, ItemMatchFacts, ItemMatchingRules, MatchRules } from './types.ts';
 

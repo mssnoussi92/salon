@@ -11,7 +11,8 @@ import {
 } from '../../domain/index.ts';
 import { LIBRARY_STORES } from './library-db.ts';
 import { LIBRARY, openTestLibrary } from './library.test-support.ts';
-import { itemOfRecord, librarySnapshotOf, savedNameOf } from './snapshot.ts';
+import { itemOfRecord } from './record-item.ts';
+import { librarySnapshotOf, savedNameOf } from './snapshot.ts';
 
 function keyOf(text: string): ItemKey {
   if (parseItemKey(text) === null) throw new Error('bad placeholder');

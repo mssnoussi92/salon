@@ -39,7 +39,7 @@ import { utf8Length } from './backup-export.ts';
 import { createLibraryRepository, type StoredRecords } from './library-repository.ts';
 import { createLibraryService } from './library-service.ts';
 import { ACCOUNT, LIBRARY, OTHER_LIBRARY, episodeAt, snapshotOf } from './library.test-support.ts';
-import { itemOfRecord } from './snapshot.ts';
+import { itemOfRecord } from './record-item.ts';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

@@ -29,7 +29,7 @@ None changes. `ItemSummary.name` stays the raw name of every kind; a channel's `
 ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2, §4.3. Those that say how it was are updated here.
 
 ## 5. The rules as built
-**Marks** (`marks.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts, `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
+**Marks** (`marks.ts`, the signs in `signs.ts`; films, series, channels). A sign, an arrow, a star, a ball, a tick or an emoji goes **at an end of the name or beside a separator**, with its variation selectors. Inside, it stays: `Quill ★ Snout`. Always kept, because they say something: flags, `🔞`, hearts, `♭ ♮ #`, letters and digits in circles, `+`. A name of nothing but marks stays as it is. `↺` adds nothing: `archiveDays` says catch-up.
 
 **Added dates** (films and series, rule 5 of `US-29b` §5). What goes:
 
@@ -41,7 +41,7 @@ ADR-0019 §7; ADR-0020 §2.2, §4.6, §4.8; ADR-0024 §5; US-29b §5; 03 §3.4.2
 
 Years from 2015 to 2099 only. I read "a number of days" as day and month: a count (`[30 days]`) isn't in the examples, and stays.
 
-**Headings** (`channel-name.ts`). The same ornament, two signs or more, at both ends of the whole name: in the same order (`★☆★ X ★☆★`), or from the outside in, turned signs with their pair (`◄◄ X ►►`). Or a name of ornaments alone, four signs or more (`##########`), which keeps its raw name. Ornaments: marks, `# = * ~ _ : < > « » ‹ › ·` and dashes. **Not sure, so a channel:** one sign (`- NEWS -`), one side only, two different ones, the same one again in between (`**FR** X **HD**`), pipes, brackets, `+ . !`, and a code before the ornament (`FR | #### X ####`).
+**Headings** (`heading.ts`). The same ornament, two signs or more, at both ends of the whole name: in the same order (`★☆★ X ★☆★`), or from the outside in, turned signs with their pair (`◄◄ X ►►`). Or a name of ornaments alone, four signs or more (`##########`), which keeps its raw name. Ornaments: marks, `# = * ~ _ : < > « » ‹ › ·` and dashes. **Not sure, so a channel:** one sign (`- NEWS -`), one side only, two different ones, the same one again in between (`**FR** X **HD**`), pipes, brackets, `+ . !`, and a code before the ornament (`FR | #### X ####`).
 
 **What reads it.** The adapter and the cache (a list of channels stored before is cleaned as it is read). `zapTarget`: CH+ and CH−, the arrows and the swipe pass over headings, wrap past one at either end, and walk a list of nothing else. Grouped Live TV: a heading's key starts with `#`, so it is no copy of the channel of that name (CH+ would have lost that channel), while two accounts' same heading is one row. A favourite saved before is cleaned as it is read; a record has no raw name, so a starred heading is a channel for CH+.
 

@@ -18,7 +18,7 @@ import {
   type Progress,
 } from '../../../domain/index.ts';
 import type { OnAccount } from '../../library/accounts-library.ts';
-import { itemOfRecord } from '../../library/snapshot.ts';
+import { itemOfRecord } from '../../library/record-item.ts';
 import type { AccountItem } from '../types.ts';
 import { createCardJoin, type KeyedCopy } from './join.ts';
 import type { TitleCard, TitleRecords } from './types.ts';
