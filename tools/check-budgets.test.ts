@@ -349,10 +349,10 @@ describe('main', () => {
     expect(main([dir])).toBe(1);
     write({ 'assets/parts.js': LAZY_PARTS.map(({ text }) => text).join('\n') });
     expect(main([dir])).toBe(1);
-    write({ 'assets/category-tagger-AbC1.js': bytes(9_700) });
+    write({ 'assets/category-tagger-AbC1.js': bytes(14_700) });
     expect(main([dir])).toBe(0);
     expect(out).toHaveBeenCalledWith(
-      expect.stringMatching(/category rules, with the first list +9\.7 KB \/ 12\.0 KB/),
+      expect.stringMatching(/category rules, with the first list +14\.7 KB \/ 18\.0 KB/),
     );
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 

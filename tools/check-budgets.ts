@@ -3,7 +3,8 @@
 // PERF-12; FND-08). It reads the Vite manifest of dist/web:
 //   - first download: the entry chunks, their static imports and the data worker     ≤ 150 KB
 //   - each lazy chunk (a dynamic import) with the static imports it adds               ≤ 60 KB
-//   - the categories' language rules, a file of the data worker's (CORE-18c)           ≤ 12 KB
+//   - the rules that read a category's name, a file of the data worker's (CORE-18c,
+//     US-72)                                                                           ≤ 18 KB
 //   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
 //   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
@@ -30,7 +31,7 @@ const KB = 1000;
 export const BUDGETS = {
   firstDownloadJs: 150 * KB,
   lazyChunk: 60 * KB,
-  categoryRules: 12 * KB,
+  categoryRules: 18 * KB,
   entryCss: 15 * KB,
   css: 45 * KB,
   images: 50 * KB,
@@ -82,6 +83,8 @@ export const LAZY_PARTS: readonly LazyPart[] = [
       budget: BUDGETS.categoryRules,
     },
   },
+  // The themes of Salon's own categories, in the same file (US-72).
+  { source: 'packages/core/src/domain/salon/themes.ts', text: 'Telenovelas' },
   // The player's parts (CHORE-SIZE-18). The channel list, a channel's alone: its second panel.
   {
     source: 'packages/ui/src/features/player/guide.tsx',

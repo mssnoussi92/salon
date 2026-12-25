@@ -1,7 +1,8 @@
-// tools/check-category-tagger: runs the part of the data worker that tags the categories, as the build
-// wrote it (CORE-18c). The worker loads it with `importScripts`, and it leaves the tagger on the global
-// scope (apps/web/src/category-tagger.ts). The unit tests import it as a module, so nothing else sees a
-// build that wraps, renames or forgets it; every category would then stay "not sure".
+// tools/check-category-tagger: runs the part of the data worker that reads the categories' names, as the
+// build wrote it (CORE-18c; US-72). The worker loads it with `importScripts`, and it leaves the tagger on
+// the global scope (apps/web/src/category-tagger.ts). The unit tests import it as a module, so nothing
+// else sees a build that wraps, renames or forgets it; every category would then stay "not sure", and
+// without a theme.
 //
 //   node tools/check-category-tagger.ts [dir]      dir defaults to dist/web
 import { readdirSync, readFileSync } from 'node:fs';
@@ -20,9 +21,10 @@ interface Tagged {
   readonly kind: string;
   readonly name: string;
   readonly langTags: readonly string[];
+  readonly about?: { readonly themes: readonly string[] };
 }
-/** Only version 2 of the rules reads it. */
-const SAMPLE: Tagged = { kind: 'movie', name: 'FR • Example', langTags: [] };
+/** Only version 2 of the languages' rules reads it. */
+const SAMPLE: Tagged = { kind: 'movie', name: 'FR • Comedies', langTags: [] };
 
 export async function checkCategoryTagger(dir: string): Promise<string[]> {
   const files = readdirSync(dir, { recursive: true, encoding: 'utf8' });
@@ -43,8 +45,14 @@ export async function checkCategoryTagger(dir: string): Promise<string[]> {
     runInNewContext(code(part), scope);
     const tag = await scope.salonCategoryTagger?.load();
     if (tag === undefined) problems.push(`${part}: it leaves no tagger on the global scope`);
-    else if (tag([SAMPLE])[0]?.langTags.join() !== 'fr') {
-      problems.push(`${part}: it doesn't tag "${SAMPLE.name}"`);
+    else {
+      const [read] = tag([SAMPLE]);
+      if (read?.langTags.join() !== 'fr') {
+        problems.push(`${part}: it doesn't tag "${SAMPLE.name}"`);
+      }
+      if (read?.about?.themes.join() !== 'comedy') {
+        problems.push(`${part}: it doesn't say what "${SAMPLE.name}" is about`);
+      }
     }
   } catch (caught) {
     problems.push(`${part}: ${caught instanceof Error ? caught.message : String(caught)}`);
@@ -59,7 +67,7 @@ export async function main(args: readonly string[]): Promise<number> {
   }
   const problems = await checkCategoryTagger(args[0] ?? DEFAULT_DIR);
   if (problems.length === 0) {
-    process.stdout.write('category tagger: the built part tags a category\n');
+    process.stdout.write('category tagger: the built part tags a category and reads its theme\n');
     return 0;
   }
   process.stderr.write(`category tagger: ${problems.join('\n  ')}\n`);

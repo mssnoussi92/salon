@@ -15,7 +15,7 @@
    | Database | Contents | Lifecycle |
    |---|---|---|
    | `salon-library` | Accounts, secrets (web only), favourites, progress, category preferences (including content-language overrides), source preferences (including the content-language selection), item preferences, settings (including track preferences), learned format failures | Durable, versioned, migrated, **never evicted**. Main thread. |
-   | `salon-cache` | Categories (with their language tags), per-category lists (compact `ItemSummary[]`, one record per category), oversize markers, details, EPG, size budget | Disposable. Owned by the data worker. On a version change it's dropped and rebuilt, never migrated. |
+   | `salon-cache` | Categories (with their language tags, and what their names say for Salon's own categories), per-category lists (compact `ItemSummary[]`, one record per category), oversize markers, details, EPG, size budget | Disposable. Owned by the data worker. On a version change it's dropped and rebuilt, never migrated. |
    | `salon-diag` | Logs, perf events, key log, counters | Ring buffers. Main thread. |
 
    `localStorage` holds only a tiny boot marker (`salon.boot`) for UI mode and eviction detection.
@@ -63,3 +63,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Databases renamed `salon-library`, `salon-cache`, `salon-diag` and the boot marker `salon.boot` (three databases confirmed, C-9). Sync: keep `updatedAt` and tombstones only, no `changesSince`/`applyRemote` code before sync is built. Export/import is v0.2. New decision 9: content-language selection and overrides are library data keyed by `libraryKey`. | OD-03, OD-04, CTO C-9, M-4, OD-01, ADR-0019 |
+| 2026-12-25 | §1: `salon-cache` keeps what a category's name says (themes, years, countries) with its language tags. One version stands for both rules; when it changes the stored names are read again, with no request. No change of the database's version: an older record is still valid. | AM-54; `US-72` PR 2a |
