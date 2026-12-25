@@ -9,11 +9,11 @@ import { FOCUS_RING_CLASSES } from '../../styles/index.ts';
 import styles from './settings.module.css';
 
 /** TMDB's own words, which its terms ask for: never translated, never changed (CMP-06 §9). */
-export const TMDB_NOTICE =
+const TMDB_NOTICE =
   'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
 
 /** Read, not opened: a TV has no way back from another site. */
-export const TMDB_ADDRESS = 'www.themoviedb.org';
+const TMDB_ADDRESS = 'www.themoviedb.org';
 
 export function FilmDatabaseCard({ id }: { readonly id: string }) {
   const { t } = useTranslator();

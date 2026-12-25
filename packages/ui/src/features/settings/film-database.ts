@@ -3,7 +3,7 @@
 // two chunks share.
 
 /** In the words of `health`'s `tmdbKey`. */
-export const FILM_DATABASE_KEYS = ['present', 'missing', 'refused'] as const;
+const FILM_DATABASE_KEYS = ['present', 'missing', 'refused'] as const;
 export type FilmDatabaseKey = (typeof FILM_DATABASE_KEYS)[number];
 
 /** Undefined: not set up, or no companion; a word this build doesn't know says nothing either. */
