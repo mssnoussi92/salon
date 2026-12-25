@@ -15,7 +15,7 @@ On the owner's device 396 of 416 categories stayed "not sure", so shown: version
 
 ## 2. Acceptance criteria
 - **US-63 AC4** still holds, word for word (the fixtures of its names are unchanged).
-- The forms seen, with invented names, in a table of 170 (`category-code.test.ts`): version 1 reads **20**, version 2 **107**; the other 63 are "not sure" on purpose (what mixes languages, and traps such as `IT EXAMPLE`, `EN 2024`, `TV-MA`).
+- The forms seen, with invented names, in a table of 228 (`category-code.test.ts`): version 1 reads **27**, version 2 **149**; the other 79 are "not sure" on purpose (what mixes languages, and traps such as `IT EXAMPLE`, `EN 2024`, `TV-MA`).
 - **In doubt, "not sure"**, which shows the category.
 - A stored list is read again at its next load, with nothing downloaded; ticks and choices stay (`new-rules.test.ts`). The companion's index made by version 1 answers until its next build, which is due at once (AM-40).
 - An item's name and a title are read exactly as before.
@@ -38,6 +38,8 @@ CORE-18a, CORE-18b, CORE-19b: merged.
 - **Two codes** (`|EN-AR|`): both tags. It may be a language and its subtitles, or a language and a country; either way a household that ticks one of them finds the category. `|BE-FR|`, `|VOD-FR|`: the code decides. One unknown code of the two: not sure.
 - **A name in Arabic letters** is Arabic. Not with a letter that only Persian, Urdu or Kurdish use, nor with a word such as أجنبي (foreign), nor with the name of another country.
 - **A code beside a space** counts when it is no word and no usual initials (`FR`, `TR`, not `IT`, `NO`, `PL`); some more when the word beside isn't in capitals (`Example IT`, not `WATCH IT`).
+- **What the real lists added** (the TL counted 3,737 names: not sure 2,232 with version 1, 1,069 before this round). Neutral words before a code (`SP`, `KIDS`, `LQ`, …). `IS`, `ID`, `KU`, `LA`, `SCA`, `SO`: another language, only first and alone in a field (`Example (LA)` may be an American channel). `AS`: another language when nothing after it decides. Québec, Wallonia, Flanders, "kinderen", Ramadan in a list of series.
+- **Refused:** `CRB` as another language (the Caribbean speaks English and French too): the next field decides, as after `CA`. `Flandre` in French (also in France). Ramadan with neither a year nor an Arab country, or with another country.
 - **A place** is a line of `category-rules.ts`: its codes, its names, its language. Its first spelling goes in the key, so `TR`, `Turkey` and `تركيا` stay one category.
 - **The part of the worker.** The data worker counts in the first download, so the rules left it: a second classic script, asked for beside the first category list and only when a list needs it. While it can't be loaded, a stored list keeps its tags, and a new one has none (shown) until the next read.
 
@@ -56,6 +58,6 @@ Every name in the code, the tests and here is invented ("Example"); the owner's 
 Titles and items' names; a filter of the provider's prefixes; anything on a screen but which categories the lists hold.
 
 ## 11. Open points
-- The codes that are still not read in the owner's lists: the TL counts them, a data PR adds them.
+- The TL's count after this round. A later data PR adds what is still clear.
 - `مسلسلات تركية` (Turkish series, in Arabic) is `other`, as in version 1, so hidden without `[مترجم]` or `[مدبلج]`. A list written in Arabic is probably dubbed or subtitled in Arabic: for the owner.
 - **UNVERIFIED:** the time on the TV; the part inside the Android app (it runs in Chromium 79 and in today's, from the built app under the server's CSP).

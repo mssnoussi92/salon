@@ -56,6 +56,8 @@ export interface CategoryNameRules {
     readonly regions: readonly string[];
     /** Say something of their own, so they stay topic words: a packaging, or a place of several languages. */
     readonly others: readonly string[];
+    /** Regions of other languages, one place: `other` when nothing else in the name says more (`AS | …`). */
+    readonly elsewhere: readonly string[];
   };
   /** Leads too (`4K | FR | …`), and what may follow a last code (`… FR HD`) or stand in an Arabic name. */
   readonly qualities: readonly string[];
@@ -77,8 +79,20 @@ export interface CategoryNameRules {
   readonly beforeLowerCase: readonly string[];
   /** And when the word before isn't: `Example IT`, not `WATCH IT`. */
   readonly afterLowerCase: readonly string[];
+  /** Codes that are words or other things' initials too: only alone in a field, at the start (`LA | …`, not `… (LA)`). */
+  readonly onlyFirst: readonly string[];
   /** Codes that also start an Arabic name in Latin letters (`Es-…`): not before a dash inside a word. */
   readonly articles: readonly string[];
+  /**
+   * Regions of one language, for films and series too, and subjects in one language: these count when
+   * nothing else does, and stay topic words.
+   */
+  readonly subjects: LanguagePhrases<LanguageNameTag>;
+  /**
+   * That month's series are the Arab channels': in a list of series, with a year or an Arab country,
+   * when nothing else counts (`Ramadan 2026`). They stay topic words.
+   */
+  readonly ramadan: readonly string[];
   /** Rule 5: whether a name in Arabic letters alone is Arabic. */
   readonly readsScript: boolean;
   /** It isn't, with one of these words (`أفلام أجنبية`: foreign films). */

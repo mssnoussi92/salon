@@ -12,6 +12,8 @@
 // 4. country names, for live categories only, and only when no first code or language word matched;
 // 5. script: a category's name in Arabic letters is Arabic when nothing above matched, unless it has
 //    letters of another language or a word that says otherwise (CORE-18c).
+// Where rules 1 to 4 found nothing, some words that say less count, before rule 5: a region or a subject
+// of one language, the month of Ramadan in a list of series, a region of others (`AS | …`).
 // Each part of a bilingual name (`French Movies | أفلام فرنسية`) is matched on its own: a phrase
 // never spans two parts, and the tags of all parts are merged. When no rule fires the result is "not
 // sure": no tag is ever guessed.
@@ -23,6 +25,7 @@ import { foldWords, withoutArticle } from '../text/normalise.ts';
 import {
   compileCategoryCodes,
   firstCodesOf,
+  firstRegionOf,
   keyOf,
   lastCodeOf,
   type CategoryCodes,
@@ -65,6 +68,8 @@ interface CompiledRules {
   readonly words: PhraseTable;
   readonly countries: PhraseTable;
   readonly categoryCodes: CategoryCodes<Phrase>;
+  readonly subjects: PhraseTable;
+  readonly ramadan: ReadonlySet<string>;
   /** Folded: not before a dash inside a word, in a category's name. */
   readonly articles: ReadonlySet<string>;
   readonly readsScript: boolean;
@@ -82,6 +87,7 @@ interface NameWord {
 
 /** What rule 5 finds: no phrase of the rules. */
 const IN_ARABIC: Phrase = { words: [], tag: 'ar', text: '' };
+const OF_RAMADAN: Phrase = { words: [], tag: 'ar', text: 'Ramadan' };
 
 const compiledRules = new WeakMap<ContentLanguageRules, CompiledRules>();
 
@@ -159,6 +165,11 @@ function compile(rules: ContentLanguageRules): CompiledRules {
       // A word of no line is a language of its own.
       if (!words.has(key)) words.set(key, { ...phrase, place: key });
     }
+    const regions = phrasesOf({ other: categories.leads.elsewhere });
+    const elsewhere = regions.map((phrase) => ({
+      ...phrase,
+      place: regions[0]?.words[0] as string,
+    }));
     compiled = {
       prefixSeparators: rules.prefixSeparators,
       partSeparators: rules.partSeparators,
@@ -166,7 +177,9 @@ function compile(rules: ContentLanguageRules): CompiledRules {
       prefixes: prefixTable(rules.prefixes),
       words: phraseTable([...words.values()]),
       countries: phraseTable(names),
-      categoryCodes: compileCategoryCodes(categories, byKey(codes), byKey(coded)),
+      categoryCodes: compileCategoryCodes(categories, byKey(codes), byKey(coded), byKey(elsewhere)),
+      subjects: phraseTable(phrasesOf(categories.subjects)),
+      ramadan: new Set(categories.ramadan.map(keyOf)),
       articles: new Set(categories.articles.map(keyOf)),
       readsScript: categories.readsScript,
       notArabic: new Set(categories.notArabic.map(keyOf)),
@@ -357,6 +370,38 @@ function isInArabic(name: string, { words, by }: Reading, rules: CompiledRules):
   return count > 0 && !NOT_ARABIC_LETTER.test(name);
 }
 
+const YEAR = /^(?:19|20)[0-9]{2}$/;
+
+/** `Ramadan 2026`, `Ramadan Egypt`, in a list of series; not `Ramadan Turkey`. */
+function readRamadan(reading: Reading, rules: CompiledRules): void {
+  const { words, by } = reading;
+  if (!words.some((word) => rules.ramadan.has(wordOf(word)))) return;
+  const tags = words.map((_, at) => longestAt(rules.countries, at, words, by)?.tag ?? '');
+  if (tags.some((tag) => tag !== '' && tag !== 'ar')) return;
+  if (tags.includes('ar')) scan('country', rules.countries, reading);
+  else if (words.some((word) => YEAR.test(wordOf(word)))) claim(reading, 'word', OF_RAMADAN, []);
+}
+
+/** What counts when no rule fired, and before the script: a subject, Ramadan, a region. */
+function readLast(
+  name: string,
+  kind: CatalogueKind,
+  folded: readonly string[],
+  reading: Reading,
+  rules: CompiledRules,
+): void {
+  const { words, by, matched } = reading;
+  for (let at = 0; at < words.length && matched.length === 0; at += 1) {
+    const subject = longestAt(rules.subjects, at, words, by);
+    if (subject !== undefined) claim(reading, 'word', subject, []);
+  }
+  if (matched.length === 0 && kind === 'series') readRamadan(reading, rules);
+  // Beside an Arabic word, a region says too little to hide the category.
+  if (matched.length === 0 && !folded.some((word) => ARABIC_WORD.test(word))) {
+    readCodes(reading, firstRegionOf(name, folded, rules.categoryCodes));
+  }
+}
+
 /** Rules 1 and 2 (markers, then the prefix) and, for a category (`all`), the others. */
 function read(
   name: string,
@@ -385,6 +430,7 @@ function read(
   if (kind === 'live' && !hasFirst && !matched.some((m) => m.rule === 'word')) {
     scan('country', compiled.countries, reading);
   }
+  if (matched.length === 0) readLast(name, kind, folded, reading, compiled);
   if (matched.length === 0 && compiled.readsScript && isInArabic(name, reading, compiled)) {
     claim(reading, 'script', IN_ARABIC, []);
   }

@@ -136,7 +136,71 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Example Écosse', '-', 'en'],
     ['Example Émirats', '-', 'ar'],
   ],
+  'a neutral word, then a code, a country or a language': [
+    ['SP | FR | EXAMPLE', '-', 'fr'],
+    ['SPT | TR | EXAMPLE', '-', 'other'],
+    ['SPORTS | EN | EXAMPLE', '-', 'en'],
+    ['KIDS | AR | EXAMPLE', '-', 'ar'],
+    ['LQ | FR | EXAMPLE', '-', 'fr'],
+    ['EXAMPLE FR LQ', '-', 'fr'],
+    ['SP | PORTUGAL | EXAMPLE', 'other', 'other'],
+    ['SRS | PORTUGAL', '-', 'other', 'series'],
+    ['SRS | TURKISH | EXAMPLE', 'other', 'other', 'series'],
+  ],
+  'a region: what follows decides': [
+    ['AS | EXAMPLE', '-', 'other'],
+    ['ASIA | EXAMPLE', '-', 'other', 'movie'],
+    ['VIP | AS | EXAMPLE', '-', 'other'],
+    ['SP | ASIA', '-', 'other'],
+    ['AS | NEW ZEALAND | EXAMPLE', '-', 'en'],
+    ['AS | NEW ZEALAND | EXAMPLE', '-', 'en', 'movie'],
+    ['AS | FR | EXAMPLE', '-', 'fr'],
+    ['ASIA | Arabic Example', 'ar', 'ar', 'movie'],
+    ['AM | US | EXAMPLE', '-', 'en'],
+    ['AM | MEXICO | EXAMPLE', '-', 'other', 'series'],
+    ['CRB | CUBA | EXAMPLE', '-', 'other'],
+  ],
+  'a code that counts only at the start, alone in its field': [
+    ['LA | EXAMPLE', '-', 'other'],
+    ['IS | EXAMPLE', '-', 'other'],
+    ['ID | EXAMPLE', '-', 'other', 'movie'],
+    ['SO | EXAMPLE', '-', 'other'],
+    ['KU | EXAMPLE', '-', 'other', 'series'],
+    ['SCA | EXAMPLE', '-', 'other'],
+    ['FR LA EXAMPLE', '-', 'fr'],
+    ['EXAMPLE LA FR', '-', 'fr'],
+    ['AR KU EXAMPLE', '-', 'ar'],
+  ],
+  'a region of one language, and a subject': [
+    ['Example Québec', '-', 'fr', 'movie'],
+    ['Example québécoise', '-', 'fr', 'series'],
+    ['BE | WALLONIE', '-', 'fr'],
+    ['BE | FLANDERS', '-', 'other'],
+    ['BE | KINDEREN', '-', 'other'],
+    ['FR | KINDEREN', 'fr', 'fr'],
+    // Beside a country, both count, as two countries do.
+    ['Québec Tunisia', 'ar', 'fr ar'],
+    ['France Flanders', 'fr', 'fr other'],
+  ],
+  'the series of Ramadan': [
+    ['RAMADAN 2024', '-', 'ar', 'series'],
+    ['Ramadan 2024 رمضان', '-', 'ar', 'series'],
+    ['SRS | Example Ramadhan ٢٠٢٤', '-', 'ar', 'series'],
+    ['Ramadan Egypt', '-', 'ar', 'series'],
+    ['TR | RAMADAN 2024', 'other', 'other', 'series'],
+    ['Ramadan Turkey 2024', '-', '-', 'series'],
+    ['Example Ramadan', '-', '-', 'series'],
+    ['RAMADAN 2024', '-', '-', 'movie'],
+    ['RAMADAN 2024', '-', '-'],
+  ],
   'not sure, so the category stays shown': [
+    ['SP | EXAMPLE', '-', '-', 'movie'],
+    ['AM | EXAMPLE', '-', '-'],
+    ['CRB | EXAMPLE', '-', '-'],
+    ['AS | قنوات مثال', '-', '-'],
+    ['ASIA', '-', '-'],
+    ['Example Asia', '-', '-'],
+    ['Example Flandre', '-', '-'],
     ['EU ⇒ MULTI EXAMPLE', '-', '-'],
     ['MULTI | DE | EXAMPLE', '-', '-', 'movie'],
     ['EU | EXAMPLE', '-', '-'],
@@ -170,6 +234,11 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['IN EXAMPLE', '-', '-', 'movie'],
     ['AS EXAMPLE', '-', '-'],
     ['IS EXAMPLE', '-', '-', 'movie'],
+    ['ID EXAMPLE', '-', '-'],
+    ['SO EXAMPLE', '-', '-', 'movie'],
+    ['LA EXAMPLE', '-', '-', 'movie'],
+    ['Example (LA)', '-', '-'],
+    ['EXAMPLE | LA', '-', '-'],
     ['MA EXAMPLE', '-', '-', 'movie'],
     ['SE EXAMPLE', '-', '-', 'movie'],
     ['ES EXAMPLE', '-', '-'],
@@ -223,9 +292,9 @@ describe('names read by version 1 and by version 2', () => {
   it('the figures of the brief', () => {
     const read = (version: 1 | 2): number => ALL.filter((name) => name[version] !== '-').length;
     expect({ names: ALL.length, v1: read(1), v2: read(2) }).toEqual({
-      names: 170,
-      v1: 20,
-      v2: 107,
+      names: 228,
+      v1: 27,
+      v2: 149,
     });
   });
 });
@@ -268,6 +337,20 @@ describe('what a name keeps to match by (ADR-0020 §2.1)', () => {
     expect(keyOf(name, kind)).toBe(keyOf('TR | SPORTS', kind));
   });
 
+  it('AS | SPORTS is ASIA | SPORTS of another account', () => {
+    expect(read('AS | SPORTS')).toMatchObject({ unclaimed: ['sports'], places: ['as'] });
+    expect(keyOf('AS | SPORTS')).toBe(keyOf('ASIA | SPORTS'));
+  });
+
+  it('a word that says a subject too stays in the key', () => {
+    expect(read('KINDEREN')).toMatchObject({ tags: ['other'], unclaimed: ['kinderen'] });
+    expect(read('Ramadan 2024', 'series')).toMatchObject({ unclaimed: ['ramadan', '2024'] });
+    expect(read('Ramadan Egypt', 'series')).toMatchObject({
+      unclaimed: ['ramadan'],
+      places: ['eg'],
+    });
+  });
+
   it('the kind of the list stays when it is all that the name says', () => {
     for (const name of ['Films FR', 'French Films', 'FILMS | FR']) {
       expect(keyOf(name, 'movie'), name).toBe(keyOf('FR | Films', 'movie'));
@@ -287,6 +370,9 @@ describe('what a name keeps to match by (ADR-0020 §2.1)', () => {
     ['Tunisia تونس', 'Egypt مصر', 'live'],
     ['Serbia', 'Croatia', 'live'],
     ['|AR-TR| SPORTS', '|AR-IN| SPORTS', 'movie'],
+    ['AS | SPORTS', 'TR | SPORTS', 'live'],
+    ['NL | KINDEREN', 'NL | SPORTS', 'live'],
+    ['Ramadan 2024', 'Ramadan 2023', 'series'],
     // Not read, and not the same either.
     ['BE | SPORTS', 'CH | SPORTS', 'live'],
     // The word before the code says something.

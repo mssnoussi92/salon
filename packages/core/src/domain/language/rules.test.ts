@@ -158,14 +158,16 @@ describe('the rules for a category’s name alone (version 2)', () => {
   });
 
   it('names codes of the tables only, and none that is also skipped', () => {
-    const { besideSpace, beforeLowerCase, afterLowerCase, articles, qualities, leads } = categories;
-    for (const code of [...besideSpace, ...beforeLowerCase, ...afterLowerCase, ...articles]) {
-      expect(codes, code).toContain(key(code));
-    }
+    const { besideSpace, beforeLowerCase, afterLowerCase, articles, onlyFirst } = categories;
+    const { qualities, leads } = categories;
+    const beside = [...besideSpace, ...beforeLowerCase, ...afterLowerCase, ...articles];
+    for (const code of [...beside, ...onlyFirst]) expect(codes, code).toContain(key(code));
+    expect(onlyFirst.filter((code) => beside.includes(code))).toEqual([]);
     const skipped = [
       ...Object.values(leads.kinds).flat(),
       ...leads.regions,
       ...leads.others,
+      ...leads.elsewhere,
       ...qualities,
     ];
     for (const lead of skipped) expect(codes, lead).not.toContain(key(lead));
@@ -173,7 +175,7 @@ describe('the rules for a category’s name alone (version 2)', () => {
   });
 
   it('has no code of a place that mixes languages, and none that two places share', () => {
-    for (const code of ['be', 'ch', 'ca', 'af', 'lu', 'sw', 'su', 'ku']) {
+    for (const code of ['be', 'ch', 'ca', 'af', 'lu', 'sw', 'su', 'am', 'as', 'sp', 'crb']) {
       expect(codes).not.toContain(code);
     }
   });

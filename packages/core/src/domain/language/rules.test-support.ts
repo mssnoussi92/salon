@@ -6,13 +6,16 @@ import type { CategoryNameRules, ContentLanguageRules } from './types.ts';
 export const NO_CATEGORY_RULES: CategoryNameRules = {
   separators: '|',
   dashes: '-',
-  leads: { kinds: { live: [], movie: [], series: [] }, regions: [], others: [] },
+  leads: { kinds: { live: [], movie: [], series: [] }, regions: [], others: [], elsewhere: [] },
   qualities: [],
   places: {},
   besideSpace: [],
   beforeLowerCase: [],
   afterLowerCase: [],
+  onlyFirst: [],
   articles: [],
+  subjects: {},
+  ramadan: [],
   readsScript: false,
   notArabic: [],
 };

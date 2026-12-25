@@ -5,9 +5,11 @@
 //
 // In doubt a category stays "not sure", which shows it; a wrong guess would hide it. So these are
 // left out:
-// - BE, CH, CA, AF: places that mix languages. A code beside one decides (`CA | FR | …`, `|BE-FR|`);
-// - SW (Sweden or Switzerland?), SU (Sudan?), KU (Kuwait or Kurdistan?), ME, CL and Georgia (also a
-//   state of the USA), GEO, PAL, EST: short for something else as often;
+// - BE, CH, CA, AF, AM (the Americas, or Armenia), CRB (the Caribbean: English, French, Spanish):
+//   places that mix languages. A code beside one decides (`CA | FR | …`, `|BE-FR|`);
+// - SP: Spain, but sport as often. SW (Sweden or Switzerland?), SU (Sudan?), ME, CL and Georgia
+//   (also a state of the USA), GEO, PAL, EST: short for something else as often;
+// - Flandre, in French: also in France. The Arabic name of Somalia: its channels speak both;
 // - MULTI before a code: such a list has more than that one language.
 import type { CategoryNameRules } from './types.ts';
 
@@ -30,17 +32,19 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
     },
     regions: ['EU', 'EUROPE'],
     others: listed(
-      'PPV, 24/7, NEW',
-      'AF, AFR, AFRICA, AS, ASIA, AP, BE, BEL, CH, SUI, CA, CAN, LU, SW',
+      'PPV, 24/7, NEW, KIDS, SP, SPT, SPORT, SPORTS',
+      'AF, AFR, AFRICA, AM, AP, BE, BEL, CH, SUI, CA, CAN, CRB, LU, SW',
     ),
+    elsewhere: ['AS', 'ASIA'],
   },
-  qualities: listed('VIP, SD, HD, FHD, UHD, 4K, 8K, 3D, HEVC, H265, RAW'),
+  qualities: listed('VIP, SD, LQ, HD, FHD, UHD, 4K, 8K, 3D, FPS, HEVC, H265, RAW'),
   // Codes; the names of the country, in English, French and Arabic, then as it writes them; words.
   places: {
     fr: [
       'FR FRA FRE; France, فرنسا; French, Français, Française, Françaises, Francophone, VF, VFF, فرنسي',
       'RE',
-      'QC; Quebec',
+      'QC; Québec; Québécois, Québécoise, Québécoises',
+      '; Wallonia, Wallonie; Wallon, Wallonne',
     ],
     ar: [
       'AR ARA ARB ARAB; ; Arabic, Arab, Arabe, Arabes, عربي',
@@ -80,11 +84,12 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'DE GER DEU; Germany, Allemagne, ألمانيا, Deutschland; German, Deutsch, Allemand, ألماني',
       'AT AUT; Austria, Autriche, النمسا, Österreich',
       'NL NED NLD; Netherlands, Holland, Pays-Bas, Hollande, هولندا, Nederland; Dutch',
+      '; Flanders, Vlaanderen; Flemish, Vlaams, Vlaamse, Flamand, Flamande',
       'IT ITA; Italy, Italie, إيطاليا, Italia; Italian, Italiano, Italien, إيطالي',
       'ES ESP SPA; Spain, Espagne, إسبانيا, España; Spanish, Español, Espagnol, إسباني',
       'PT POR PRT; Portugal, البرتغال; Portuguese, Português, برتغالي',
       'BR BRA; Brazil, Brésil, البرازيل, Brasil',
-      'LAT LATAM LATIN; ; Latino',
+      'LAT LATAM LATIN LA; ; Latino',
       'MX MEX; Mexico, Mexique, المكسيك',
       'ARG; Argentina, Argentine, الأرجنتين',
       'COL; Colombia, Colombie, كولومبيا',
@@ -100,8 +105,8 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'NO NOR; Norway, Norvège, النرويج, Norge; Norwegian',
       'DK DNK DEN; Denmark, Danemark, الدنمارك, Danmark; Danish',
       'FI FIN; Finland, Finlande, فنلندا, Suomi; Finnish',
-      'ISL; Iceland, Islande',
-      'NORDIC; Scandinavia, Scandinavie',
+      'ISL IS; Iceland, Islande',
+      'NORDIC SCA; Scandinavia, Scandinavie',
       'PL POL; Poland, Pologne, بولندا, Polska; Polish',
       'CZ CZE; Czech, Czechia, Czech Republic, Tchéquie, التشيك, Česko',
       'SK SVK; Slovakia, Slovaquie, سلوفاكيا, Slovensko; Slovak',
@@ -132,7 +137,7 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'KZ KAZ; Kazakhstan',
       'UZ UZB; Uzbekistan, Ouzbékistan',
       'TR TUR TURK; Turkey, Turquie, تركيا, Türkiye; Turkish, Türk, Türkçe, Turc, تركي',
-      'KUR KRD KURD; Kurdistan, كردستان; Kurdish, كردي',
+      'KUR KRD KURD KU; Kurdistan, كردستان; Kurdish, كردي',
       'IL ISR; Israel, إسرائيل',
       'IR IRN; Iran, إيران; Iranian, Persian, Farsi, فارسي, إيراني',
       'AFG; Afghanistan, أفغانستان',
@@ -154,9 +159,10 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'TH THA; Thailand, Thaïlande, تايلاند; Thai',
       'VN VNM VIET; Vietnam, فيتنام; Vietnamese',
       'PH PHL PINOY; Philippines, الفلبين; Filipino',
-      'IDN INDO; Indonesia, Indonésie, إندونيسيا; Indonesian',
+      'IDN INDO ID; Indonesia, Indonésie, إندونيسيا; Indonesian',
       'MYS; Malaysia, Malaisie, ماليزيا',
       'SG; Singapore, Singapour',
+      'SO SOM; Somalia, Somalie; Somali',
     ],
   },
   // Not here: words of English, French, Spanish or German (IT, US, IN, NO, AT, DE, ES, SE, MA, RE,
@@ -171,7 +177,13 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
   ),
   beforeLowerCase: ['EN', 'DE'],
   afterLowerCase: ['EN', 'DE', 'ES', 'IT', 'US', 'SE'],
+  onlyFirst: ['ID', 'IS', 'KU', 'LA', 'SCA', 'SO'],
   articles: ['ES', 'EN'],
+  subjects: {
+    fr: ['Québec', 'Wallonia', 'Wallonie'],
+    other: ['Flanders', 'Vlaanderen', 'Kinderen'],
+  },
+  ramadan: listed('Ramadan, Ramadhan, Ramadane, رمضان'),
   readsScript: true,
   notArabic: listed(
     // Foreign, international, Western; of the continents; of the United States, of Britain, of Europe.

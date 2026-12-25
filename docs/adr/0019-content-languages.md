@@ -27,6 +27,7 @@
    - *(Amended 2026-12-25, `CORE-18c`, AM-48: rules version 2, for a **category's** name only. An item's name and a title are read as before.)*
      - **Rule 2, more forms:** other separators (`FR • …`, `[FR] …`), a kind, a region or a packaging before the code (`VOD | FR - …`, `EU | FR | …`), the code before or after a space when it is no word (`FR EXAMPLE HD`, `EXAMPLE FR`), styled letters (`ᴛʀ`), more codes. **Two codes both count** (`|EN-AR| …` is `en` and `ar`): nothing says which one is the sound and which one the subtitles.
      - **Rule 4:** more countries; and for films and series, a country's name alone where the code goes (`Turkey | …`).
+     - **Words that say less,** only when rules 1 to 4 found nothing: a region or a subject of one language (Québec, Flanders, "kinderen"); in a list of series, Ramadan with a year or an Arab country is `ar`; `AS | …` and `ASIA | …` are `other`.
      - **Rule 5, script,** last: a name **wholly in Arabic letters** is `ar` when nothing else matched. Not with letters that only Persian, Urdu or Kurdish use, nor with a word or a country that says it is something else (`أفلام أجنبية`, foreign films). A name in both scripts stays "not sure".
      - In doubt a category stays "not sure", which shows it. The words are `category-rules.ts`; they load with the first category list, not with the app.
    - Names are normalised first with the same normaliser as search (decision 7), so `[مُترجَم]` matches `[مترجم]`.
