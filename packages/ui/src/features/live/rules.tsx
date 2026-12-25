@@ -266,6 +266,18 @@ export function useMainEntry<E extends LiveEntry, R>(model: LiveTv<E, R>): strin
 }
 
 /**
+ * Where the list's column takes the focus: its `entry` (`useMainEntry`), or the slow line's Cancel while
+ * it is all the column has to offer (05 §4.15.1).
+ */
+export function useMainDefault<E extends LiveEntry, R>(
+  model: LiveTv<E, R>,
+  entry: string | undefined,
+): string | undefined {
+  const list = useStore(model.list);
+  return entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
+}
+
+/**
  * The focus starts in the list (05 §4.6), once the first category's channels are there (`shown`):
  * unless the focus has left the screen (a header tab), is in the list already, or has moved on the rail
  * meanwhile (another category looked at, or chosen). Back from the player on the channel a zap moved it

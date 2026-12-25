@@ -199,7 +199,7 @@ describe('TV and desktop', () => {
 
   it('on the TV’s stage: 300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
     const all = answering();
-    const b = await start(all, { uiMode: 'tv', tvStage: true });
+    const b = await start(all, { uiMode: 'tv' });
     const { items } = all.titles;
     items.mockClear();
     b.press('down');

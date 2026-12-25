@@ -20,15 +20,10 @@ export interface LiveParts {
 }
 
 export type LiveLook = ReturnType<typeof lazyPart<LiveParts>>;
-export type ViewOf = (mode: UiMode, tvStage: boolean) => LiveLook;
+export type ViewOf = (mode: UiMode) => LiveLook;
 
-function LiveView(props: {
-  readonly host: LiveHost;
-  readonly tvStage: boolean;
-  readonly viewOf: ViewOf;
-}) {
-  const { host, tvStage, viewOf } = props;
-  const part = viewOf(useUiMode(), tvStage);
+function LiveView({ host, viewOf }: { readonly host: LiveHost; readonly viewOf: ViewOf }) {
+  const part = viewOf(useUiMode());
   const views = useStore(part.views);
   useEffect(() => {
     // One that doesn't come is asked for again when Live TV opens next (shell/lazy-part.ts).
@@ -41,8 +36,6 @@ function LiveView(props: {
 export function liveScreen(shared: LiveShared, viewOf: ViewOf): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
-    View: ({ model }) => (
-      <LiveView host={model} tvStage={shared.tvStage === true} viewOf={viewOf} />
-    ),
+    View: ({ model }) => <LiveView host={model} viewOf={viewOf} />,
   });
 }

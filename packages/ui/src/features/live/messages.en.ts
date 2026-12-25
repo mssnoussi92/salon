@@ -29,7 +29,7 @@ export const liveEn = {
   /** A row two accounts or more have; `names`: the accounts after the one that plays. */
   'live.sources': (n: number) => plural('en', n, { one: '# source', other: '# sources' }),
   'live.sources.also': (names: string) => `, also on ${names}`,
-  /** The information column's and the row menu's list, in the order the sources play. */
+  /** The row menu's list, in the order the sources play. */
   'live.sources.title': (n: number) => plural('en', n, { one: 'Source', other: 'Sources' }),
   'live.sources.first': '(plays first)',
   /** The list's foot: other accounts still being read, then each account left out. */
@@ -43,12 +43,11 @@ export const liveEn = {
   /** The position pill (05 §7.6): numbers grouped by the interface language. */
   'live.position': (position: string, total: string) => `${position} of ${total}`,
 
-  /** The information column (05 §4.6): now/next, the time left, how to start it. */
+  /** The live banner's now/next and the time left (the player's; US-23b). */
   'live.now': 'Now',
   'live.next': 'Next',
   'live.span': (from: string, to: string) => `${from}–${to}`,
   'live.left': (time: string) => `${time} left`,
-  'live.watch': 'Press OK to watch',
   /** The TV (UI-21; 05 §3.2, §4.6): a row's end, and the wall's line under what is on. */
   'live.ends': (time: string) => `ends ${time}`,
   /** The same at the end of a row of the page (05 §2.15, §2.16). */
@@ -58,11 +57,6 @@ export const liveEn = {
 
   /** Favourites (US-25; 05 §4.6): the first category while it has channels. */
   'live.favourites': 'Favourites',
-  /** The information column's favourite state (05 §4.6: "★ In Favourites"). */
-  'live.favourite.in': 'In Favourites',
-  /** The information column while the star has the focus: what OK does there. */
-  'live.favourite.ok.add': 'Press OK to add to Favourites',
-  'live.favourite.ok.remove': 'Press OK to remove from Favourites',
   /** The toasts after the star (05 §8.2 Toast: "Added to Favourites"). */
   'live.favourite.added': 'Channel added to Favourites',
   'live.favourite.removed': 'Channel removed from Favourites',

@@ -1,8 +1,6 @@
-// What a move of the focus costs in the TV's poster grid (CHORE-GRID-16; US-11 AC5: 100 ms on a modest
-// TV; 05 §2.8 "moving the focus changes two elements … never the layout"), in a real Chromium with
-// the real stylesheets. It counts work, not milliseconds: each test is a cause found with a trace of
-// Chromium 79, the processor slowed six times, where one key drew every poster three times. This
-// Chromium draws otherwise, so the tests hold the causes and not that engine's count of pictures.
+// What a move of the focus costs in the TV's wall of posters (CHORE-GRID-16, UI-21; US-11 AC5: 100 ms on
+// a modest TV; 05 §2.8 "moving the focus changes two elements … never the layout"), in a real Chromium
+// with the real stylesheets. It counts work, not milliseconds: what is written, and what moves by itself.
 // Placeholders only: made-up names, no provider.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -114,12 +112,6 @@ const moving = (within: Element): string[] =>
     .filter(({ effect }) => effect instanceof KeyframeEffect && within.contains(effect.target))
     .map((each) => (each instanceof CSSTransition ? each.transitionProperty : 'animation'));
 
-const focusedCard = (track: Element): HTMLElement => {
-  const card = track.querySelector<HTMLElement>('.is-focused');
-  if (card === null) throw new Error('no focused poster');
-  return card;
-};
-
 describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
   it('along a row: two tiles change, and no frame fades in or out', async () => {
     const { b, track, changed } = await grid(4 * COLUMNS + 2);
@@ -150,54 +142,5 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
       shifted += tiles;
     }
     expect(shifted).toBeGreaterThan(0);
-  });
-
-  it('the layer the grid is drawn on begins at one place, wherever the focus and the window are', async () => {
-    const { b, track } = await grid(0);
-    const px = (value: string): number => Number.parseFloat(value);
-    // The first poster's light, scaled with it: the furthest that anything reaches.
-    const card = focusedCard(track);
-    const light = getComputedStyle(card, '::before');
-    const box = card.getBoundingClientRect();
-    const start = track.getBoundingClientRect();
-    const scale = box.width / card.offsetWidth;
-    expect(scale).toBeCloseTo(1.08, 2);
-    const left = box.left - start.left + scale * px(light.left);
-    const top = box.top - start.top + scale * (px(light.top) + px(light.marginTop));
-    expect(left).toBeLessThan(0);
-    const holder = getComputedStyle(track, '::before');
-    expect(holder.content).toBe('""');
-    expect(px(holder.left)).toBeLessThan(left);
-    expect(px(holder.top)).toBeLessThan(top);
-    // The window's first line leaves the track's start: the track keeps its length.
-    const { height } = start;
-    for (let row = 0; row < 8; row += 1) {
-      b.press('down');
-      await atRest();
-      expect(track.getBoundingClientRect().height).toBe(height);
-    }
-    expect(height).toBeGreaterThan(40 * 300);
-  });
-
-  it('a film with language chips and one without: the grid stays as tall', async () => {
-    const { b, track } = await grid(4 * COLUMNS);
-    const tall = (): number | undefined => track.parentElement?.getBoundingClientRect().height;
-    const before = tall();
-    const words = (): string => document.querySelector('main p[aria-hidden]')?.textContent ?? '';
-    expect(words()).not.toContain('FR');
-    b.press('right');
-    await atRest();
-    expect(words()).toContain('FR');
-    expect(tall()).toBe(before);
-  });
-
-  it('the header slides: the screen’s new height isn’t handed to the cards, which it would restyle', async () => {
-    const { b, track } = await grid(0);
-    const handed = (): string =>
-      getComputedStyle(focusedCard(track)).getPropertyValue('--screen-block-size');
-    expect(handed()).toBe('');
-    b.press('down');
-    await atRest();
-    expect(handed()).toBe('');
   });
 });

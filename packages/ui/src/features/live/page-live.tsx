@@ -43,6 +43,7 @@ import {
   useEnterList,
   useFocusFollow,
   useLoadingWords,
+  useMainDefault,
   useMainEntry,
   useRailGone,
   type ModelProps,
@@ -284,6 +285,7 @@ function Page<E extends LiveEntry, R>(
   const both = useMediaQuery(touch ? PAGES_QUERY : COLUMNS_QUERY, !touch);
   const list = useStore(model.list);
   const entry = useMainEntry(model);
+  const into = useMainDefault(model, entry);
   const gone = useRailGone(model);
   const footed = useFooted(model);
   const onEnter = useEnterList(entry);
@@ -339,7 +341,7 @@ function Page<E extends LiveEntry, R>(
             layout="column"
             order={1}
             rememberLast={false}
-            {...(entry === undefined ? {} : { defaultChild: entry })}
+            {...(into === undefined ? {} : { defaultChild: into })}
             class={styles.column}
           >
             {heading}

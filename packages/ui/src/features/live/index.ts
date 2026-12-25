@@ -19,7 +19,7 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null, lists: null };
   const { accounts } = deps;
   const load = async (ctx: AppContext) => {
-    const look = viewOf(ctx.ui.mode.get(), deps.tvStage === true);
+    const look = viewOf(ctx.ui.mode.get());
     const [lists] = await Promise.all([accounts?.lists(), look.load()]);
     shared.lists = lists ?? null;
     const parts = look.views.get();

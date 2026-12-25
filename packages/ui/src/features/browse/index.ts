@@ -9,6 +9,7 @@
 import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createSortMemory } from './sort-memory.ts';
+import { tvHalf } from './tv-half.ts';
 import type { BrowseDeps, BrowseSection, BrowseShared, SortMemory } from './types.ts';
 
 export type {
@@ -36,10 +37,11 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       (memory ??= createSortMemory({ active: deps.session.active, prefs: deps.prefs, clock })),
     visits: {},
   };
-  const screen = acrossAccounts(() =>
-    (deps.tvStage === true ? import('./tv-screen.ts') : import('./browse-screen.tsx')).then((m) =>
-      m.browseScreen(shared, section),
-    ),
+  const screen = acrossAccounts((ctx) =>
+    Promise.all([
+      import('./browse-screen.tsx'),
+      ctx.ui.mode.get() === 'tv' ? tvHalf.load() : undefined,
+    ]).then(([m]) => m.browseScreen(shared, section)),
   );
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {

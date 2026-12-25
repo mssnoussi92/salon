@@ -368,8 +368,8 @@ export interface Live {
   /** The focused element's local focus ID (without the screen's scope) and index. */
   focused(): string | undefined;
   index(): number | undefined;
-  /** The information column's words (TV). */
-  info(): string | undefined;
+  /** What the TV's wall says; undefined in the other layouts. */
+  wall(): string | undefined;
   stop(): void;
 }
 
@@ -418,8 +418,6 @@ export interface LiveOptions {
   readonly library?: FakeLibraryStore | false;
   /** The device's clock as the app starts, epoch ms; default 0. */
   readonly at?: number;
-  /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
-  readonly tvStage?: boolean;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
   readonly accounts?: {
     readonly live: LiveAccounts;
@@ -485,7 +483,6 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
-        tvStage: options.tvStage === true,
       }),
       player,
     ],
@@ -566,7 +563,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
       return id?.slice(id.indexOf('/') + 1);
     },
     index: () => engine.focused.get()?.index,
-    info: () => host.querySelector('main aside')?.textContent ?? undefined,
+    wall: () => host.querySelector('[data-stage="words"]')?.textContent ?? undefined,
     stop() {
       sync(() => shell.unmount());
       library?.dispose();

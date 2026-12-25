@@ -7,6 +7,7 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { PICTURES_REST_MS } from '../../virtual/painted.ts';
 import {
   cached,
   categories,
@@ -38,7 +39,7 @@ afterEach(() => {
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-it('Down held through 2,000 films: whole rows of titles at each frame, a step’s tiles and no more, no poster until it rests', async () => {
+it('Down held through 2,000 films: whole rows at each frame, a step’s tiles and no more, no poster until it rests', async () => {
   await page.viewport(1920, 1080);
   document.documentElement.setAttribute('data-ui', 'tv');
   const catalogue = fakeCatalogue();
@@ -46,7 +47,7 @@ it('Down held through 2,000 films: whole rows of titles at each frame, a step’
   catalogue.items.mockResolvedValue(
     cached(
       Array.from({ length: COUNT }, (_, i) =>
-        // Every seventh has no poster: its title stands on the ornament's plate at rest.
+        // Every seventh has no poster: its title stands on the ornament at rest.
         film(String(i + 1), i % 7 === 0 ? {} : { image: `${PIXEL}#${String(i)}` }),
       ),
     ),
@@ -74,20 +75,20 @@ it('Down held through 2,000 films: whole rows of titles at each frame, a step’
   });
   /** Pictures asked for: an `src` came. */
   const asked = (): number => track.querySelectorAll('img[src]').length;
-  /** The tiles on screen, by index, each with the place of its title. */
-  const shown = (): Map<number, { readonly title: string; readonly seen: boolean }> => {
+  /** The tiles on screen, by index: what its control is called, and whether its plate is there. */
+  const shown = (): Map<number, { readonly name: string; readonly seen: boolean }> => {
     const css = getComputedStyle(viewport);
     const box = viewport.getBoundingClientRect();
     const top = box.top + Number.parseFloat(css.paddingTop);
     const bottom = box.bottom - Number.parseFloat(css.paddingBottom);
-    const found = new Map<number, { title: string; seen: boolean }>();
-    for (const li of track.children) {
+    const found = new Map<number, { name: string; seen: boolean }>();
+    for (const li of track.querySelectorAll('li[aria-posinset]')) {
       const at = li.getBoundingClientRect();
       if (at.bottom <= top + 1 || at.top >= bottom - 1) continue;
-      const title = li.querySelector('span[dir="auto"], bdi');
+      const control = li.querySelector('button');
       found.set(Number(li.getAttribute('aria-posinset')) - 1, {
-        title: title?.textContent ?? '',
-        seen: (title?.getBoundingClientRect().width ?? 0) > 20,
+        name: (control?.getAttribute('aria-label') ?? '').replace(/[\u2066-\u2069]/g, ''),
+        seen: (control?.getBoundingClientRect().width ?? 0) > 20,
       });
     }
     return found;
@@ -107,19 +108,22 @@ it('Down held through 2,000 films: whole rows of titles at each frame, a step’
     steps += 1;
     const now = shown();
     const first = Math.min(...now.keys());
-    // Whole lines, from the first tile on screen to the last: no hole, no tile without its title.
+    // Whole lines, from the first tile on screen to the last: no hole, no tile without its name.
     expect([...now.keys()].sort((x, y) => x - y)).toEqual(
       Array.from({ length: now.size }, (_, i) => first + i),
     );
     expect(first % COLUMNS).toBe(0);
     expect(now.size).toBeGreaterThanOrEqual(3 * COLUMNS);
     expect(now.has(last)).toBe(true);
-    for (const [index, { title, seen }] of now) {
-      expect([title, seen]).toEqual([`Film ${String(index + 1)}`, true]);
+    for (const [index, { name, seen }] of now) {
+      expect([name, seen]).toEqual([`Film ${String(index + 1)}`, true]);
     }
     // The first step ends what the press began (a poster under way, the window's shift).
     const fresh = [...now.keys()].filter((index) => !before.has(index)).length;
-    expect(changed.size).toBeLessThanOrEqual(steps > 1 ? fresh + 2 : Infinity);
+    // By single lines the two tiles the focus leaves and takes are the only others. By more, the line it
+    // leaves is drawn until it has: its other tiles go.
+    const others = fresh > COLUMNS ? COLUMNS : 2;
+    expect(changed.size).toBeLessThanOrEqual(steps > 1 ? fresh + others : Infinity);
     changed.clear();
     before = new Set(now.keys());
   }
@@ -128,7 +132,7 @@ it('Down held through 2,000 films: whole rows of titles at each frame, a step’
   expect(asked()).toBe(0);
 
   b.press('down', 'up');
-  b.clock.advance(100);
+  b.clock.advance(PICTURES_REST_MS);
   await expect.poll(asked).toBeGreaterThan(2 * COLUMNS);
   expect(b.index()).toBe(last);
 });

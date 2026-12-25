@@ -2,7 +2,7 @@
 // semantics, the element budget on QA-04's synthetic categories (US-56 AC1, US-19 AC4) and the
 // CSP rules (UI-04; happy-dom, the real focus engine).
 import type { ComponentType, VNode } from 'preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveGeometry } from './geometry.ts';
 import { CHANNEL_LIST, POSTER_GRID } from './layouts.ts';
 import positionPillSource from './position-pill.tsx?raw';
@@ -335,8 +335,15 @@ describe('§13 accessibility', () => {
 });
 
 describe('§14 element budget', () => {
-  it('a 5,000-poster TV grid with an 11-element tile keeps the page at or under 1,500 elements at the top, the middle and the end (QA-04’s 5,000-film category)', async () => {
-    const { films: category } = await syntheticCategories();
+  // Made once for the two tests that read it: most of their time, and more than their 5 s with the
+  // laptop loaded.
+  let synthetic: Awaited<ReturnType<typeof syntheticCategories>>;
+  beforeAll(async () => {
+    synthetic = await syntheticCategories();
+  }, 30_000);
+
+  it('a 5,000-poster TV grid with an 11-element tile keeps the page at or under 1,500 elements at the top, the middle and the end (QA-04’s 5,000-film category)', () => {
+    const { films: category } = synthetic;
     expect(category).toHaveLength(5000);
     const h = harness();
     const host = mount(gridView(h, category, { Tile: PosterTile }));
@@ -351,8 +358,8 @@ describe('§14 element budget', () => {
     expect(Math.max(...counts)).toBeGreaterThan(61 * 11 * 0.9);
   });
 
-  it('a 2,000-channel TV list with a 10-element row keeps the page at or under 1,500 elements (US-19 AC4; QA-04’s 2,000-channel category)', async () => {
-    const { channels } = await syntheticCategories();
+  it('a 2,000-channel TV list with a 10-element row keeps the page at or under 1,500 elements (US-19 AC4; QA-04’s 2,000-channel category)', () => {
+    const { channels } = synthetic;
     expect(channels).toHaveLength(2000);
     const h = harness();
     const host = mount(listView(h, channels, { Tile: ChannelRow, second: { id: 'stars' } }));

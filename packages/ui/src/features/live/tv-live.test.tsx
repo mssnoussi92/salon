@@ -3,15 +3,17 @@
 // the window, the star, and who gets it. Placeholders only: made-up IDs and names.
 import type { Programme } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
+import { languagesEn } from '../languages/messages.en.ts';
 import {
   cached,
   categories,
   channels,
   deferred,
+  fakeLanguages,
   fakeLibraryStore,
   favourite,
   programme,
@@ -24,7 +26,7 @@ import {
   type LiveOptions,
 } from './test-support.tsx';
 import { SLOW_MS } from './live-view.ts';
-import './tv-screen.ts';
+import { viewOf } from './views.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -59,7 +61,7 @@ function guide(catalogue: FakeCatalogue): void {
 }
 
 const onTv = (options: LiveOptions = {}): Promise<Live> =>
-  startLive({ uiMode: 'tv', tvStage: true, setup: standard, ...options });
+  startLive({ uiMode: 'tv', setup: standard, ...options });
 
 const stage = (l: Live, part: string): HTMLElement | null =>
   l.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
@@ -76,12 +78,37 @@ function held(l: Live, ms: number): void {
 const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
 
 describe('who gets it', () => {
-  it('a TV whose root asks for it: its words and its window on the frame, rows painted', async () => {
+  it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
+    // The first test of the file: nothing has loaded the TV's look, so it is the screen that asks for it.
+    expect(viewOf('tv').views.get()).toBeNull();
+    const l = await startLive({ setup: standard, uiMode: 'desktop' });
+    l.press('left');
+    l.press('down');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(l.focused()).toBe('channels-101');
+    const choose = async (mode: 'tv' | 'desktop'): Promise<void> => {
+      await l.open('/settings');
+      sync(() => void l.shell.context.ui.choose(mode).catch(() => undefined));
+      await settle();
+      await l.open('/live');
+    };
+    await choose('tv');
+    await vi.waitFor(() => expect(viewOf('tv').views.get()).not.toBeNull());
+    await settle();
+    expect(stage(l, 'words')).not.toBeNull();
+    expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);
+    await choose('desktop');
+    expect(stage(l, 'words')).toBeNull();
+    expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);
+  });
+
+  it('a TV: its words and its window on the frame, rows painted', async () => {
     const l = await onTv();
     expect(stage(l, 'words')).not.toBeNull();
     expect(stage(l, 'window')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('live');
-    expect(l.info()).toBeUndefined();
     expect(l.rows()).toBeGreaterThan(6);
   });
 
@@ -89,17 +116,10 @@ describe('who gets it', () => {
     const l = await onTv();
     expect(l.host.querySelectorAll('[data-stage="behind"]')).toHaveLength(1);
     expect(l.host.querySelector<HTMLElement>('[data-top]')?.dataset['top']).toBe('376');
-    const today = await startLive({ setup: standard, uiMode: 'tv', tvStage: false });
-    expect(stage(today, 'behind')).not.toBeNull();
-    expect(today.host.querySelector<HTMLElement>('[data-top]')?.dataset['top']).toBe('134');
   });
 
-  it.each([
-    ['a TV whose root does not', { uiMode: 'tv', tvStage: false }],
-    ['a desktop', { uiMode: 'desktop', tvStage: true }],
-    ['a phone', { uiMode: 'touch', tvStage: true }],
-  ] satisfies [string, LiveOptions][])('not %s', async (_who, options) => {
-    const l = await startLive({ setup: standard, ...options });
+  it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
+    const l = await startLive({ setup: standard, uiMode });
     expect(stage(l, 'words')).toBeNull();
     expect(l.rows()).toBeGreaterThan(0);
   });
@@ -246,29 +266,21 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     expect(opened(l)).toEqual([]);
   });
 
-  it('Right once it is slow: to its Cancel, as before', async () => {
-    const l = await onRail();
+  it('Right once it is slow: to its Cancel; Up from there is ⋯', async () => {
+    const l = await onRail({ languages: fakeLanguages().service });
     l.catalogue.items.mockReturnValue(deferred<never>().promise);
     l.press('down');
     l.press('down', 'up');
     sync(() => l.clock.advance(300));
     sync(() => l.clock.advance(SLOW_MS));
     l.press('right');
-    expect(l.focused()).not.toBe('rail');
-    l.press('down');
     expect(l.focused()).toBe('cancel');
-  });
-
-  it('today’s lists on a TV: 350 ms after the press, as before', async () => {
-    const l = await onRail({ tvStage: false });
-    l.press('down');
-    sync(() => l.clock.advance(349));
-    expect(opened(l)).toEqual([]);
-    sync(() => l.clock.advance(1));
-    expect(opened(l)).toEqual(['101']);
-    l.press('down', 'up');
-    sync(() => l.clock.advance(5_000));
-    expect(opened(l)).toEqual([]);
+    l.press('up');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      languagesEn['languages.options'],
+    );
+    l.press('left');
+    expect(l.focused()).toBe('rail');
   });
 });
 
