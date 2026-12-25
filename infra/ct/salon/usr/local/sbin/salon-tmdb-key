@@ -14,7 +14,8 @@
 #
 # The key is never an argument, an exported variable, a here-document (bash may write one to a
 # file) or an output. curl reads it from its standard input. Only the two key files hold it.
-{ set +x; } 2>/dev/null # `bash -x` would print the key
+{ set +ax; } 2>/dev/null # `bash -x` would print the key, `-a` would export it to what this runs,
+unset token              # and so would a `token` that the caller had exported
 set -euo pipefail
 umask 077
 export PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"

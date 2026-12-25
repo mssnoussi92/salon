@@ -33,6 +33,7 @@ const PROMPT = 'Nothing shows while you paste: ';
 
 const STUBS: Readonly<Record<string, string>> = {
   curl: `#!/usr/bin/env bash
+set +eo pipefail # a test hands SHELLOPTS down, and not every /proc file can be read
 printf 'curl %s\\n' "$*" >>"$STUB_LOG"
 header=$(cat)
 key=\${header#Authorization: Bearer }
@@ -192,6 +193,16 @@ describe('the owner types the key', () => {
     const { status, shown } = await inTerminal(good, `bash -x ${COMMAND}`);
     expect(status).toBe(0);
     expect(shown).not.toContain(good);
+  });
+
+  it.each([
+    ['exported a `token`', { token: 'of the caller' }],
+    ['exports everything', { SHELLOPTS: 'allexport' }],
+  ])('stays out of what it runs when the caller %s', async (_name, more) => {
+    env = { ...env, ...more };
+    const { status } = await inTerminal(good);
+    expect(status).toBe(0);
+    expect(calls()).not.toContain('ps shows the key');
   });
 
   it('takes the place of an older one, a second time too', async () => {
