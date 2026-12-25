@@ -102,8 +102,11 @@ export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
   toggleFavourite(row: R): void;
   /** Selects an entry at once (OK, a click, a tap, the phone's sheet) and loads its channels. */
   select(entryId: string): void;
-  /** The rail's focus: the entry is selected 350 ms later unless the focus moves on; null cancels. */
-  focusCategory(entryId: string | null): void;
+  /**
+   * The rail's focus: the entry is selected 350 ms later, or `waitMs`, unless the focus moves on; null
+   * cancels.
+   */
+  focusCategory(entryId: string | null, waitMs?: number): void;
   /** Loads again what failed or was cancelled. */
   retry(): void;
   /** Stops a slow load (05 §4.15.1). */
@@ -162,8 +165,11 @@ export function runLatest<T>(
 
 /** The rail selects on focus after a pause (UX-7; 05 §4.6), one entry at a time. */
 export interface SelectOnFocus {
-  /** The focus is on `id`: `select(id)` after 350 ms, unless it is the selected one; null cancels. */
-  readonly focus: (id: string | null) => void;
+  /**
+   * The focus is on `id`: `select(id)` after 350 ms, or `waitMs`, unless it is the selected one; null
+   * cancels. Said again with another wait, that one counts, from now.
+   */
+  readonly focus: (id: string | null, waitMs?: number) => void;
   cancel(): void;
 }
 
@@ -172,20 +178,22 @@ export function createSelectOnFocus(
   selectedId: () => string | undefined,
   select: (id: string) => void,
 ): SelectOnFocus {
-  let pending: { readonly id: string; readonly cancel: Unsubscribe } | undefined;
+  let pending:
+    { readonly id: string; readonly waitMs: number; readonly cancel: Unsubscribe } | undefined;
   const cancel = (): void => {
     pending?.cancel();
     pending = undefined;
   };
   return {
     cancel,
-    focus(id) {
-      if (pending?.id === id) return;
+    focus(id, waitMs = SELECT_DELAY_MS) {
+      if (pending?.id === id && pending.waitMs === waitMs) return;
       cancel();
       if (id === null || selectedId() === id) return;
       pending = {
         id,
-        cancel: clock.after(SELECT_DELAY_MS, () => {
+        waitMs,
+        cancel: clock.after(waitMs, () => {
           pending = undefined;
           select(id);
         }),

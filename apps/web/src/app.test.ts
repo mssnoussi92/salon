@@ -1088,6 +1088,55 @@ describe('Live TV across the accounts (US-67)', () => {
   }, 20_000);
 });
 
+describe('the TV’s rebuilt lists (UI-21): on in the household’s test app only', () => {
+  const ON_ANDROID = 'Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko)';
+  const TEST_APP = `${ON_ANDROID} Version/4.0 Chrome/120.0.0.0 Safari/537.36 SalonLauncher/1`;
+  const TV_BROWSER = `${ON_ANDROID} Chrome/120.0.0.0 Safari/537.36`;
+
+  it.each([
+    ['the test app at the plain address', TEST_APP, '', true],
+    ['the test app told off', TEST_APP, '?stage=off', false],
+    ['the browser of the TV', TV_BROWSER, '?ui=tv', false],
+    ['the browser of the TV told on', TV_BROWSER, '?ui=tv&stage=on', true],
+    ['a desktop told on: the TV’s layout only', DESKTOP_CHROME, '?stage=on', false],
+  ])(
+    '%s',
+    async (_name, userAgent, search, rebuilt) => {
+      const cached = (data: unknown) => ({ data, fetchedAt: 0, stale: false, origin: 'cache' });
+      const answers = {
+        ...SESSION_ANSWERS,
+        'catalogue.categories': cached([
+          { kind: 'live', id: '7', name: 'Example News', order: 0, adult: false, langTags: [] },
+        ]),
+        'catalogue.items': cached([
+          {
+            kind: 'live',
+            id: '70',
+            name: 'Example Info',
+            title: 'Example Info',
+            categoryIds: ['7'],
+          },
+        ]),
+      };
+      const storage = createMemoryStorage();
+      await start(browser(''), { worker: () => fakeWorker(answers), storage });
+      await logIn();
+      await app?.stop();
+      document.body.replaceChildren();
+
+      const page = browser('', { search });
+      const started = await start(
+        { ...page, navigator: { ...page.navigator, userAgent } },
+        { worker: () => fakeWorker(answers), storage },
+      );
+      started.shell.context.navigation.navigate('/live');
+      await vi.waitFor(() => expect(heading()).toMatch(/^Example News/), FIRST_CHUNK);
+      expect(html.hasAttribute('data-tv-stage')).toBe(rebuilt);
+    },
+    15_000,
+  );
+});
+
 describe('Movies across the accounts (US-69c)', () => {
   it('one account: its own Movies; two: one rail, one account’s films, the switch and the address', async () => {
     const cached = (data: unknown): unknown => ({
@@ -1957,6 +2006,7 @@ describe('the CompanionClient (CORE-12)', () => {
       handoff: true,
       searchIndex: false,
       titles: false,
+      salonTitles: false,
       relay: false,
       sync: false,
       catalogueCache: false,
@@ -2195,6 +2245,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
       handoff: true,
       searchIndex: false,
       titles: false,
+      salonTitles: false,
       relay: false,
       sync: false,
       catalogueCache: false,

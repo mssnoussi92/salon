@@ -1,13 +1,12 @@
 // Salon's own categories over every account (US-72's DESIGN pull request; ADR-0024): the shapes the
-// services and the screens will share. L3's own (core/app, not contracts), but for the last two,
-// which the contract pull request takes over. Nothing makes them yet.
+// services and the screens will share. L3's own (core/app, not contracts). Nothing makes them yet. What
+// an index is asked for an entry is the contract's `TitlesRequest` (core/ports, US-72 PR 4).
 //
 // Privacy: an entry holds providers' names of categories, as the rails do today. Logs carry counts,
 // times and the entry's ID at most, never a name.
 import type {
   AccountId,
   CountryId,
-  GenreId,
   SalonCategory,
   SalonGroup,
   SmartWhere,
@@ -15,7 +14,6 @@ import type {
   ThemeId,
   PlatformId,
 } from '../../domain/index.ts';
-import type { TitlesPage, TitlesRequest } from '../../ports/index.ts';
 import type { CategoryGroup, CategoryGroupMember, GroupNote } from '../sources/types.ts';
 
 /** The rows under the entry that is open: the filter of OD-29 item 3, in the rail. */
@@ -130,27 +128,4 @@ export interface ReadingLimits {
   readonly maxCards: number;
   /** The very first opening: the rail waits no longer than this for accounts it knows nothing of. */
   readonly railSettlesAfterMs: number;
-}
-
-/** Proposed for `TitlesRequest` (US-72 PR 4, a contract pull request). */
-export interface SalonTitlesRequest extends Omit<TitlesRequest, 'where'> {
-  /** Null: the titles of `alsoIn` and no other (`{}` would be the whole catalogue). */
-  readonly where: SmartWhere | null;
-  /**
-   * This account's categories whose names say the entry, 1,000 at most: a title in one of them is in,
-   * whatever `where` says of it. `excludeCategoryIds` goes first: a hidden category gives nothing.
-   */
-  readonly alsoIn?: readonly string[];
-  /**
-   * Only titles that nothing says a language of, neither a category nor a mark of their own: "Action,
-   * language not said" also has those of lists with unknown names, by the title's own genre.
-   */
-  readonly unsaid?: true;
-  /** The first page then says how many titles each genre has (`Narrowing`). */
-  readonly countGenres?: boolean;
-}
-
-/** Proposed for `TitlesPage`, in the same pull request. */
-export interface SalonTitlesPage extends TitlesPage {
-  readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
 }

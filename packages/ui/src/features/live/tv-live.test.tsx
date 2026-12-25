@@ -1,0 +1,350 @@
+// Live TV as the TV draws it (UI-21; 05 §3.2, §4.6), in the real shell, header, focus engine and
+// virtualiser: the stage, the painted rows and their names, the wall's words with the focus, the plate in
+// the window, the star, and who gets it. Placeholders only: made-up IDs and names.
+import type { Programme } from '@salon/core/domain';
+import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { componentsEn } from '../../components/messages.en.ts';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { loadRace } from '../../virtual/virtual-view.tsx';
+import {
+  cached,
+  categories,
+  channels,
+  deferred,
+  programme,
+  settle,
+  startLive,
+  stopLive,
+  sync,
+  type FakeCatalogue,
+  type Live,
+  type LiveOptions,
+} from './test-support.tsx';
+import { SLOW_MS } from './live-view.ts';
+import './tv-screen.ts';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopLive();
+  dom.restore();
+  // A race writes it, and the input source, which isn't here, takes it back at the key-up.
+  document.documentElement.removeAttribute(KEY_REPEAT_ATTRIBUTE);
+});
+
+const MINUTE = 60_000;
+
+function standard(catalogue: FakeCatalogue): void {
+  catalogue.categories.mockResolvedValue(cached(categories(3)));
+  catalogue.items.mockResolvedValue(cached(channels(40)));
+}
+
+function guide(catalogue: FakeCatalogue): void {
+  standard(catalogue);
+  catalogue.nowNext.mockImplementation((asked) => {
+    const lists = asked.map(({ id }): [string, Programme[]] => [
+      id,
+      [
+        programme(`epg-${id}`, `Show ${id}`, 0, 30 * MINUTE),
+        programme(`epg-${id}`, `Later ${id}`, 30 * MINUTE, 60 * MINUTE),
+      ],
+    ]);
+    return Promise.resolve(new Map(lists));
+  });
+}
+
+const onTv = (options: LiveOptions = {}): Promise<Live> =>
+  startLive({ uiMode: 'tv', tvStage: true, setup: standard, ...options });
+
+const stage = (l: Live, part: string): HTMLElement | null =>
+  l.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
+const wall = (l: Live): string[] =>
+  [...(stage(l, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+/** An arrow already pressed is held for `ms` more: a repeat every 50 ms, and a frame each. */
+function held(l: Live, ms: number): void {
+  for (let gone = 0; gone < ms; gone += 50) {
+    sync(() => l.clock.advance(50));
+    sync(() => dom.frames());
+    l.press('down', 'repeat');
+  }
+}
+const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
+
+describe('who gets it', () => {
+  it('a TV whose root asks for it: the stage, a header of one line, rows painted', async () => {
+    const l = await onTv();
+    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'window')).not.toBeNull();
+    expect(document.documentElement.dataset['light']).toBe('live');
+    expect(l.info()).toBeUndefined();
+    expect(document.documentElement.dataset['tvStage']).toBe('');
+    expect(l.rows()).toBeGreaterThan(6);
+  });
+
+  it.each([
+    ['a TV whose root does not', { uiMode: 'tv', tvStage: false }],
+    ['a desktop', { uiMode: 'desktop', tvStage: true }],
+    ['a phone', { uiMode: 'touch', tvStage: true }],
+  ] satisfies [string, LiveOptions][])('not %s', async (_who, options) => {
+    const l = await startLive({ setup: standard, ...options });
+    expect(stage(l, 'behind')).toBeNull();
+    expect(l.rows()).toBeGreaterThan(0);
+  });
+});
+
+/** The categories whose channels were asked for since the last look. */
+function opened({ catalogue }: Live): string[] {
+  const ids = catalogue.items.mock.calls.map(([, id]) => id);
+  catalogue.items.mockClear();
+  return ids;
+}
+
+describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', () => {
+  const onRail = async (options: LiveOptions = {}): Promise<Live> => {
+    await loadRace();
+    const l = await onTv({
+      setup: (catalogue) => {
+        standard(catalogue);
+        catalogue.categories.mockResolvedValue(cached(categories(300)));
+      },
+      ...options,
+    });
+    l.press('left');
+    opened(l);
+    return l;
+  };
+
+  it('an arrow held: nothing, then the one it stops on, 300 ms after the key is up', async () => {
+    const l = await onRail();
+    l.press('down');
+    held(l, 3_000);
+    await settle();
+    expect(l.index()).toBeGreaterThan(40);
+    expect(opened(l)).toEqual([]);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(299));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual([String(100 + (l.index() ?? 0))]);
+    sync(() => l.clock.advance(5_000));
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('two quick presses are one read; a press that is not up yet waits', async () => {
+    const l = await onRail();
+    l.press('down');
+    sync(() => l.clock.advance(350));
+    expect(opened(l)).toEqual([]);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(200));
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    expect(opened(l)).toEqual(['102']);
+  });
+
+  it('a remote that never says a key is up: 1 s after the last step', async () => {
+    const l = await onRail();
+    // Not one key-up so far, so each `down` is a press of its own (virtual DESIGN.md §17).
+    l.press('down');
+    sync(() => l.clock.advance(900));
+    l.press('down');
+    sync(() => l.clock.advance(999));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual(['102']);
+  });
+
+  it('Right before it has opened: it opens at once, and the focus goes into its list', async () => {
+    const l = await onRail();
+    l.press('down');
+    l.press('down', 'up');
+    l.press('right');
+    l.press('right', 'up');
+    expect(opened(l)).toEqual(['101']);
+    expect(l.focused()).toBe('rail');
+    await settle();
+    expect(l.focused()).toBe('channels-101');
+    // Open already: Right is an arrow like any other.
+    l.press('left');
+    l.press('right');
+    expect(l.focused()).toBe('channels-101');
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('Right while it is still loading: into its list when it comes, held or not', async () => {
+    const l = await onRail();
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    l.catalogue.items.mockReturnValue(wait.promise);
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    expect(opened(l)).toEqual(['101']);
+    l.press('right');
+    l.press('right', 'repeat');
+    l.press('right', 'up');
+    expect(l.focused()).toBe('rail');
+    wait.resolve(cached(channels(40)));
+    await settle();
+    expect(l.focused()).toBe('channels-101');
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('Right once it is slow: to its Cancel, as before', async () => {
+    const l = await onRail();
+    l.catalogue.items.mockReturnValue(deferred<never>().promise);
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    sync(() => l.clock.advance(SLOW_MS));
+    l.press('right');
+    expect(l.focused()).not.toBe('rail');
+    l.press('down');
+    expect(l.focused()).toBe('cancel');
+  });
+
+  it('today’s lists on a TV: 350 ms after the press, as before', async () => {
+    const l = await onRail({ tvStage: false });
+    l.press('down');
+    sync(() => l.clock.advance(349));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual(['101']);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(5_000));
+    expect(opened(l)).toEqual([]);
+  });
+});
+
+describe('the rows and the wall', () => {
+  it('the focus is on a real row, and the wall says its channel in the same frame', async () => {
+    const l = await onTv();
+    expect(l.focused()).toBe('channels-100');
+    expect(wall(l)).toEqual(['Channel 1', expect.stringContaining('Category 1')]);
+    // Nothing known of what is on: the name has the programme's room.
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(true);
+    l.press('down');
+    expect(l.index()).toBe(1);
+    expect(focusedRow(l)?.textContent).toContain('Channel 2');
+    expect(document.activeElement).toBe(focusedRow(l));
+    expect(wall(l)[0]).toBe('Channel 2');
+    expect(l.host.querySelectorAll('main .is-focused')).toHaveLength(1);
+    // The row and its star again, on the focus's layer: no Tab stop in what a screen reader isn't told of.
+    const copies = [...l.host.querySelectorAll('main [aria-hidden="true"] button')];
+    expect(copies.map((copy) => copy.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+  });
+
+  it('what is on: in the row and on the wall, with when it ends and what comes next', async () => {
+    const l = await onTv({ setup: guide });
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    // What the rows show changed: they are written in the next frame, all together.
+    sync(() => dom.frames());
+    expect(wall(l)[0]).toBe('Show 1');
+    expect(wall(l)[1]).toContain('Channel 1');
+    expect(wall(l)[1]).toContain('Later 1');
+    expect(focusedRow(l)?.textContent).toContain('Show 1');
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(false);
+  });
+
+  it('on the categories the wall says the open one, and how many channels', async () => {
+    const l = await onTv();
+    l.press('left');
+    expect(l.focused()).toBe('rail');
+    expect(wall(l)).toEqual(['Category 1', '40 channels']);
+  });
+
+  it('an arrow held crosses a long rail as it crosses a long list, and says where it is', async () => {
+    await loadRace();
+    const many = (catalogue: FakeCatalogue): void => {
+      standard(catalogue);
+      catalogue.categories.mockResolvedValue(cached(categories(1_800)));
+    };
+    const l = await onTv({ setup: many });
+    l.press('left');
+    l.press('down');
+    for (let n = 0; n < 9; n += 1) l.press('down', 'repeat');
+    expect(l.index()).toBe(1);
+    held(l, 6_000);
+    expect(l.focused()).toBe('rail');
+    expect(l.index()).toBeGreaterThan(400);
+    expect(l.host.querySelector('main nav')?.textContent).toContain('of 1,800');
+    l.press('down', 'up');
+  });
+
+  it('nothing is loaded for a row that goes by: what is on, at rest', async () => {
+    await loadRace();
+    const l = await onTv({
+      setup: (catalogue) => {
+        guide(catalogue);
+        catalogue.categories.mockResolvedValue(cached(categories(300)));
+        catalogue.items.mockResolvedValue(cached(channels(300)));
+      },
+    });
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    const { nowNext } = l.catalogue;
+    nowNext.mockClear();
+    l.press('down');
+    held(l, 3_000);
+    await settle();
+    expect(l.index()).toBeGreaterThan(40);
+    expect(nowNext).not.toHaveBeenCalled();
+    expect(l.playback.play).not.toHaveBeenCalled();
+    l.press('down', 'up');
+    const rest = l.index();
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    expect(l.index()).toBe(rest);
+    // Of the 40 and more that went by, only the rows around it are asked for.
+    const asked = nowNext.mock.calls.flatMap(([rows]) => rows.map(({ id }) => Number(id)));
+    expect(asked).toContain(Number(rest) + 1);
+    expect(asked.every((id) => Math.abs(id - Number(rest) - 1) < 16)).toBe(true);
+  });
+
+  it('Right reaches the star, OK saves the channel, and the row says so', async () => {
+    const l = await onTv();
+    l.press('right');
+    const star = document.activeElement;
+    expect(star?.getAttribute('aria-label')).toBe(componentsEn['components.favourite']);
+    expect(star?.getAttribute('aria-pressed')).toBe('false');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    // What the rows show changed: they are written in the next frame, all together.
+    sync(() => dom.frames());
+    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    expect(l.store.stored.size).toBe(1);
+  });
+
+  it('OK on a row plays it', async () => {
+    const l = await onTv();
+    l.press('down');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(l.writes[l.writes.length - 1]).toContain('/play');
+  });
+
+  it('the plate comes into the window once the focus rests', async () => {
+    const l = await onTv();
+    const letters = (): string => stage(l, 'window')?.textContent ?? '';
+    expect(letters()).not.toBe('');
+    l.press('down');
+    l.press('down');
+    const before = letters();
+    sync(() => l.clock.advance(299));
+    expect(letters()).toBe(before);
+    sync(() => l.clock.advance(1));
+    expect(letters()).not.toBe('');
+  });
+
+  it('leaving takes the light with it', async () => {
+    const l = await onTv();
+    await l.open('/settings');
+    expect(document.documentElement.dataset['light']).toBeUndefined();
+  });
+});

@@ -19,6 +19,7 @@ import type { HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
+import { PLAIN_STAGE } from './stage/stage-store.ts';
 import type { StageControl } from './stage/types.ts';
 import { loadTouchStage, touchStage, useHasTitleLine } from './touch/entry.ts';
 import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
@@ -79,7 +80,7 @@ const NO_BANNER: ReadableStore<null> = { get: () => null, subscribe: () => () =>
 const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
 
 /** The room a header's layout takes when it isn't its mode's own (UI-06a). */
-const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
+const LAYOUT_CLASS: Readonly<Partial<Record<HeaderLayout, string | undefined>>> = {
   tv: undefined,
   desktop: undefined,
   narrow: styles.narrow,
@@ -124,6 +125,8 @@ function HeaderFrame(props: {
   const mode = useUiMode();
   const layout = useHeaderLayout(mode, frame);
   const touch = mode === 'touch';
+  // The TV's rebuilt screens stand on the stage (UI-21): the header is the wall's top line (05 §3.2).
+  const staged = useStore(stage.now).tableTop !== PLAIN_STAGE.tableTop && mode === 'tv';
   // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
   useEffect(() => {
     if (touch) loadTouchStage().catch(() => undefined);
@@ -151,7 +154,7 @@ function HeaderFrame(props: {
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
       {!touch ? (
-        <Header model={header} layout={layout} />
+        <Header model={header} layout={staged ? 'stage' : layout} />
       ) : (
         shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />
       )}

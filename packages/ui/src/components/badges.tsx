@@ -3,7 +3,7 @@
 // a card or a row is one control, named from its content (05 §7.3).
 import type { LanguageChip as ChipCode } from '@salon/core/domain';
 import { useTranslator } from '../i18n/use-translator.ts';
-import type { MessageKey } from '../i18n/types.ts';
+import type { MessageKey, Translator } from '../i18n/types.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { UTILITY_CLASSES } from '../styles/index.ts';
 import styles from './badges.module.css';
@@ -103,16 +103,18 @@ export function LanguageChips({
   );
 }
 
+/** What the chips are called, for a tile that is no component (UI-21); '' without any. */
+export function chipNames(chips: readonly ChipCode[], t: Translator['t']): string {
+  return shownChips(chips)
+    .map((chip) => t(CHIP_KEYS[chip].spoken))
+    .join(', ');
+}
+
 /** The chips' spoken names, for screen readers only: "French, Subtitled" (05 §4.18). */
 export function LanguageChipNames({ chips: given }: { readonly chips: readonly ChipCode[] }) {
   const { t } = useTranslator();
-  const chips = shownChips(given);
-  if (chips.length === 0) return null;
-  return (
-    <span class={UTILITY_CLASSES.visuallyHidden}>
-      {chips.map((chip) => t(CHIP_KEYS[chip].spoken)).join(', ')}
-    </span>
-  );
+  const names = chipNames(given, t);
+  return names === '' ? null : <span class={UTILITY_CLASSES.visuallyHidden}>{names}</span>;
 }
 
 export interface TextBadgeProps {

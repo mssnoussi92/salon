@@ -1,0 +1,230 @@
+// Movies and Series as the TV draws them (UI-21; 05 §3.2, §4.7), in the real shell, header, focus engine
+// and virtualiser: the stage, the painted posters and their names, the wall's words with the focus, a
+// poster with no picture, how far a film is, and who gets it. Placeholders only: made-up IDs and names.
+import type { ItemSummary } from '@salon/core/domain';
+import { itemKeyOf } from '@salon/core/domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { MOVIES, SERIES } from './index.ts';
+import {
+  ACCOUNT,
+  cached,
+  categories,
+  deferred,
+  fakeCatalogue,
+  fakeLibrary,
+  film,
+  films,
+  seriesList,
+  settle,
+  startBrowse,
+  stopBrowses,
+  sync,
+  type Browse,
+  type BrowseOptions,
+  type FakeCatalogue,
+} from './test-support.tsx';
+import './tv-screen.ts';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopBrowses();
+  dom.restore();
+});
+
+function lists(list: readonly ItemSummary[] = films(40)): FakeCatalogue {
+  const catalogue = fakeCatalogue();
+  catalogue.categories.mockResolvedValue(cached(categories(3)));
+  catalogue.items.mockResolvedValue(cached([...list]));
+  return catalogue;
+}
+
+const onTv = (options: BrowseOptions = {}): Promise<Browse> =>
+  startBrowse({ uiMode: 'tv', tvStage: true, catalogue: lists(), ...options });
+
+const stage = (b: Browse, part: string): HTMLElement | null =>
+  b.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
+const wall = (b: Browse): string[] =>
+  [...(stage(b, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+const name = (b: Browse, index: number): string | null | undefined =>
+  b
+    .posters()
+    .find((poster) => poster.dataset['focusIndex'] === String(index))
+    ?.getAttribute('aria-label');
+
+describe('who gets it', () => {
+  it('a TV whose root asks for it: the stage, and posters named by what they are', async () => {
+    const b = await onTv();
+    expect(stage(b, 'behind')).not.toBeNull();
+    expect(document.documentElement.dataset['light']).toBe('films');
+    expect(b.posters().length).toBeGreaterThan(11);
+    expect(name(b, 0)).toContain('Film 1');
+  });
+
+  it('Series have their own light', async () => {
+    const catalogue = lists(seriesList(12));
+    const b = await onTv({ catalogue, sections: [SERIES] });
+    expect(document.documentElement.dataset['light']).toBe('series');
+    expect(name(b, 0)).toContain('Series 1');
+  });
+
+  it.each([
+    ['a TV whose root does not', { uiMode: 'tv', tvStage: false }],
+    ['a desktop', { uiMode: 'desktop', tvStage: true }],
+    ['a phone', { uiMode: 'touch', tvStage: true }],
+  ] satisfies [string, BrowseOptions][])('not %s', async (_who, options) => {
+    const b = await startBrowse({ catalogue: lists(), ...options });
+    expect(stage(b, 'behind')).toBeNull();
+    expect(b.posters().length).toBeGreaterThan(0);
+  });
+});
+
+describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', () => {
+  /** The categories whose titles were asked for since the last look. */
+  const opened = ({ catalogue }: Browse): string[] => {
+    const ids = catalogue.items.mock.calls.map(([, id]) => id);
+    catalogue.items.mockClear();
+    return ids;
+  };
+
+  it.each([
+    ['Movies', MOVIES],
+    ['Series', SERIES],
+  ])('%s: 300 ms after the key is up, 1 s after a step without one', async (_name, section) => {
+    const b = await onTv({ sections: [section] });
+    opened(b);
+    b.press('down');
+    sync(() => b.clock.advance(999));
+    expect(opened(b)).toEqual([]);
+    b.press('down', 'up');
+    sync(() => b.clock.advance(299));
+    expect(opened(b)).toEqual([]);
+    sync(() => b.clock.advance(1));
+    expect(opened(b)).toEqual(['101']);
+    b.press('down');
+    sync(() => b.clock.advance(1_000));
+    expect(opened(b)).toEqual(['102']);
+    b.press('down', 'up');
+    sync(() => b.clock.advance(1_000));
+    expect(opened(b)).toEqual([]);
+  });
+
+  it('Right before it has opened: it opens at once, and the focus goes into its wall', async () => {
+    const b = await onTv();
+    b.press('down');
+    b.press('down', 'up');
+    opened(b);
+    b.press('right');
+    b.press('right', 'up');
+    expect(opened(b)).toEqual(['101']);
+    await settle();
+    expect(b.focused()).toContain('101');
+    expect(b.index()).toBe(0);
+  });
+
+  it('Right while it is still loading: into its wall when it comes', async () => {
+    const b = await onTv();
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    b.catalogue.items.mockReturnValue(wait.promise);
+    b.press('down');
+    b.press('down', 'up');
+    sync(() => b.clock.advance(300));
+    b.press('right');
+    b.press('right', 'repeat');
+    expect(b.focused()).toBe('rail');
+    wait.resolve(cached(films(40)));
+    await settle();
+    expect(b.focused()).toContain('101');
+    expect(b.index()).toBe(0);
+  });
+
+  it('today’s wall on a TV: 350 ms after the press, as before', async () => {
+    const b = await onTv({ tvStage: false });
+    opened(b);
+    b.press('down');
+    sync(() => b.clock.advance(349));
+    expect(opened(b)).toEqual([]);
+    sync(() => b.clock.advance(1));
+    expect(opened(b)).toEqual(['101']);
+  });
+});
+
+describe('the posters and the wall', () => {
+  it('the rail first: the wall says the open category and how many films', async () => {
+    const b = await onTv();
+    expect(b.focused()).toBe('rail');
+    expect(wall(b)).toEqual(['Category 1', '40 films']);
+  });
+
+  it('in the grid the wall says the focused film, its year and its rating, with the key', async () => {
+    const list = [film('1', { year: 2024, rating: 7.66 }), ...films(20, 2)];
+    const b = await onTv({ catalogue: lists(list) });
+    b.press('right');
+    expect(b.index()).toBe(0);
+    expect(wall(b)[0]).toBe('Film 1');
+    expect(wall(b)[1]).toContain('2024');
+    expect(wall(b)[1]).toContain('7.7');
+    b.press('right');
+    expect(wall(b)).toEqual(['Film 2', '']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(name(b, 1));
+    expect(name(b, 0)).toContain('2024');
+  });
+
+  it('a film with no picture has its title on the ornament; the frame’s copy too, unread', async () => {
+    const b = await onTv();
+    b.press('right');
+    const poster = b.posters().find((p) => p.dataset['focusIndex'] === '0');
+    expect(poster?.textContent).toContain('Film 1');
+    const copies = [...b.host.querySelectorAll('main [aria-hidden="true"] [data-part="poster"]')];
+    expect(copies).toHaveLength(1);
+    expect(copies[0]?.textContent).toContain('Film 1');
+    // No Tab stop in what a screen reader isn't told of.
+    expect(
+      b.host.querySelectorAll('main [aria-hidden="true"] button:not([tabindex="-1"])'),
+    ).toHaveLength(0);
+  });
+
+  it('films with no picture: a poster used again has the title of its own film', async () => {
+    const b = await onTv({ catalogue: lists(films(90)) });
+    b.press('right');
+    for (let row = 1; row < 15; row += 1) {
+      b.press('down');
+      expect(b.index()).toBe(row * 6);
+      // Those in a line that waits to be used again are hidden, and empty.
+      const drawn = b.posters().filter((poster) => poster.closest('[hidden]') === null);
+      expect(drawn.length).toBeGreaterThan(11);
+      for (const poster of drawn) {
+        const own = `Film ${String(Number(poster.dataset['focusIndex']) + 1)}`;
+        expect([own, poster.textContent]).toEqual([own, own]);
+      }
+      expect(b.host.querySelector('[data-part="grown"]')?.textContent).toBe(
+        `Film ${String(row * 6 + 1)}`,
+      );
+    }
+  });
+
+  it('a watched film and one in progress say so in their names', async () => {
+    const key = (id: string) => itemKeyOf(ACCOUNT.libraryKey, 'movie', id);
+    const library = fakeLibrary(
+      new Map([
+        [key('1'), { fav: false, progress: 'watched' as const }],
+        [key('2'), { fav: false, progress: 'inProgress' as const, pct: 0.4 }],
+      ]),
+    );
+    const b = await onTv({ library });
+    expect(name(b, 0)).toMatch(/watched/i);
+    expect(name(b, 1)).toMatch(/progress/i);
+    expect(name(b, 2)).not.toMatch(/watched|progress/i);
+  });
+
+  it('OK opens the film', async () => {
+    const b = await onTv();
+    b.press('right');
+    b.press('ok');
+    b.press('ok', 'up');
+    expect(b.writes[b.writes.length - 1]).toContain('1');
+  });
+});

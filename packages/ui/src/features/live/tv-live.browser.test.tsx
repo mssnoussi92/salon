@@ -1,0 +1,144 @@
+// Live TV's stage on the TV in Arabic (UI-21; 05 §7.6, §7.8) and its focused star, in a real Chromium with
+// the real stylesheets: every row's words start on one side whatever their script, a name too long for its
+// room is cut at its own end, no letter's tail is cut, and the star is drawn in ink on the focus's linen.
+// happy-dom lays nothing out, so tv-live.test.tsx checks what is written and this file where it stands.
+// Placeholders only: made-up names, no provider.
+import type { ItemSummary } from '@salon/core/domain';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import baseCss from '../../styles/base.css?raw';
+import focusRingCss from '../../styles/focus-ring.css?raw';
+import statesCss from '../../styles/states.css?raw';
+import tokensCss from '../../styles/tokens.css?raw';
+import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
+import type { Live } from './test-support.tsx';
+import './tv-screen.ts';
+
+const LATIN = 'Example channel';
+/** "Example channel", with letters that go below the line. */
+const ARABIC = 'قناة المثال للجميع';
+const LONG = Array.from({ length: 12 }, () => ARABIC).join(' ');
+
+beforeAll(() => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+  const global = document.createElement('style');
+  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  document.head.prepend(global);
+});
+afterEach(() => {
+  stopLive();
+  document.documentElement.removeAttribute('dir');
+});
+
+/** Live TV on TV, 1920 × 1080, the focus on the first of these channels. */
+async function onTv(names: readonly string[], dir: 'ltr' | 'rtl' = 'ltr'): Promise<Live> {
+  await page.viewport(1920, 1080);
+  document.documentElement.dir = dir;
+  const items = channels(names.length).map((item, i): ItemSummary => {
+    const name = names[i] ?? '';
+    return { ...item, name, title: name };
+  });
+  const l = await startLive({
+    uiMode: 'tv',
+    tvStage: true,
+    setup: (catalogue) => {
+      catalogue.categories.mockResolvedValue(cached(categories(1)));
+      catalogue.items.mockResolvedValue(cached(items));
+    },
+  });
+  await settle();
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  return l;
+}
+
+const px = (value: string): number => Number.parseFloat(value);
+
+/** Where the letters are, the ones that are cut away included. */
+function letters(element: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect();
+}
+
+/** The names of the rows, by what they say; the focused row is there twice. */
+function names(l: Live, text: string): Element[] {
+  const found = [...l.host.querySelectorAll("main [data-part='name']")].filter(
+    (name) => name.textContent === text,
+  );
+  if (found.length === 0) throw new Error(`no row says ${text}`);
+  return found;
+}
+
+function title(l: Live): { readonly line: HTMLElement; readonly name: Element } {
+  const line = l.host.querySelector<HTMLElement>("[data-stage='words'] > p");
+  const name = line?.firstElementChild ?? undefined;
+  if (line === null || name === undefined) throw new Error('no title on the wall');
+  return { line, name };
+}
+
+describe('names of two scripts in one list (05 §7.6)', () => {
+  it.each(['ltr', 'rtl'] as const)('%s: they all start at the same place', async (dir) => {
+    const l = await onTv([ARABIC, LATIN, ARABIC, LATIN], dir);
+    const starts = [...names(l, ARABIC), ...names(l, LATIN)].map((name) =>
+      Math.round(dir === 'ltr' ? letters(name).left : letters(name).right),
+    );
+    // Two rows of each, and the focused one drawn again.
+    expect(starts).toHaveLength(5);
+    expect(new Set(starts).size).toBe(1);
+  });
+
+  it('a name longer than its room keeps its beginning, which is on the right in Arabic', async () => {
+    const l = await onTv([LONG, LATIN]);
+    for (const name of [...names(l, LONG), title(l).name]) {
+      const box = name.getBoundingClientRect();
+      const all = letters(name);
+      expect(all.width).toBeGreaterThan(box.width);
+      expect(Math.abs(all.right - box.right)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("the wall's words in Arabic (05 §7.8)", () => {
+  it('its title has a line of 1.4 or more, inside its layer, and no letters drawn closer', async () => {
+    const l = await onTv([ARABIC, LATIN]);
+    const { line, name } = title(l);
+    expect(name.textContent).toBe(ARABIC);
+    const look = getComputedStyle(name);
+    expect(px(look.lineHeight) / px(look.fontSize)).toBeGreaterThanOrEqual(1.4);
+    expect(px(look.letterSpacing) || 0).toBe(0);
+
+    const facts = line.nextElementSibling;
+    const layer = line.parentElement?.getBoundingClientRect();
+    if (facts === null || layer === undefined) throw new Error('no facts under the title');
+    const small = getComputedStyle(facts);
+    expect(px(small.lineHeight) / px(small.fontSize)).toBeGreaterThanOrEqual(1.4);
+    expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(layer.top);
+    expect(facts.getBoundingClientRect().bottom).toBeLessThanOrEqual(layer.bottom);
+  });
+
+  it("a Latin title keeps the look's tracking", async () => {
+    const l = await onTv([LATIN]);
+    expect(px(getComputedStyle(title(l).name).letterSpacing)).toBeLessThan(0);
+  });
+});
+
+describe('the star under the focus (05 §2.8)', () => {
+  it("a channel that isn't a favourite: in ink on the linen, as the row's name", async () => {
+    const l = await onTv([LATIN, ARABIC]);
+    l.press('right');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement?.getAttribute('data-part')).toBe('star');
+    // Drawn again on the focus's layer, over the one that has the focus.
+    const star = l.host.querySelector('main [aria-hidden="true"] > [data-part="star"]');
+    if (star === null) throw new Error('no star on the linen');
+    expect(getComputedStyle(star).visibility).toBe('visible');
+    expect(star.getAttribute('aria-pressed')).toBe('false');
+    // --color-text-inverse, 4.5 : 1 or more on the linen (styles.test.ts).
+    const ink = document.createElement('i');
+    document.body.append(ink);
+    ink.style.color = 'var(--color-text-inverse)';
+    expect(getComputedStyle(star).color).toBe(getComputedStyle(ink).color);
+    const mark = [...star.children].filter((each) => getComputedStyle(each).display !== 'none');
+    expect(mark).toHaveLength(1);
+  });
+});

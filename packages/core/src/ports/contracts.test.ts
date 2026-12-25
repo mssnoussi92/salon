@@ -5,6 +5,7 @@ import type {
   AccountId,
   CatalogueKind,
   ErrorCode,
+  GenreId,
   IndexId,
   ItemKey,
   ItemSummary,
@@ -407,18 +408,39 @@ describe('a title found (ADR-0011 §2; CORE-16)', () => {
 });
 
 describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
+  /** As US-64 made it: what an app from before US-72 sends. */
+  interface TitlesRequestBefore {
+    readonly kind: SmartKind;
+    readonly where: SmartWhere;
+    readonly excludeCategoryIds: readonly string[];
+    readonly includeAdultItems: SearchRequest['includeAdultItems'];
+    readonly offset: number;
+    readonly limit: number;
+  }
+
   it('asks one index, with no place for an account or a second index', () => {
     expectTypeOf<CompanionClient['index']['titles']>().toEqualTypeOf<
       (indexId: IndexId, request: TitlesRequest, signal?: AbortSignal) => Promise<TitlesPage>
     >();
     expectTypeOf<TitlesRequest>().toEqualTypeOf<{
       readonly kind: SmartKind;
-      readonly where: SmartWhere;
+      readonly where: SmartWhere | null;
+      readonly alsoIn?: readonly string[];
+      readonly unsaid?: true;
+      readonly countGenres?: boolean;
       readonly excludeCategoryIds: readonly string[];
       readonly includeAdultItems: SearchRequest['includeAdultItems'];
       readonly offset: number;
       readonly limit: number;
     }>();
+  });
+
+  it('adds parts for Salon’s own categories, and a smart category asks as it did (US-72)', () => {
+    expectTypeOf<TitlesRequestBefore>().toExtend<TitlesRequest>();
+    expectTypeOf<Omit<TitlesPage, 'genres'>>().toExtend<TitlesPage>();
+    expectTypeOf<TitlesPage['genres']>().toEqualTypeOf<
+      Readonly<Partial<Record<GenreId, number>>> | undefined
+    >();
   });
 
   it('answers with titles as a hit of the search is, without its rank', () => {
@@ -432,7 +454,14 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
     expectTypeOf<ServerCapabilities['features']>().toEqualTypeOf<
       Readonly<
         Record<
-          'handoff' | 'searchIndex' | 'titles' | 'relay' | 'sync' | 'catalogueCache' | 'qaSink',
+          | 'handoff'
+          | 'searchIndex'
+          | 'titles'
+          | 'salonTitles'
+          | 'relay'
+          | 'sync'
+          | 'catalogueCache'
+          | 'qaSink',
           boolean
         >
       >

@@ -18,7 +18,8 @@ describe('the types', () => {
   });
 
   it('send no name of a category, and no year that moves', () => {
-    expectTypeOf<TitlesRequest['where']>().toEqualTypeOf<SmartWhere>();
+    // Null is for Salon's own categories (US-72).
+    expectTypeOf<TitlesRequest['where']>().toEqualTypeOf<SmartWhere | null>();
     expectTypeOf<keyof SmartWhere>().toEqualTypeOf<
       'ratingMin' | 'yearFrom' | 'yearTo' | 'languages' | 'genres'
     >();

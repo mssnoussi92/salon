@@ -73,9 +73,10 @@ export function useTouchLayout(mode: UiMode): TouchLayout | null {
 
 /**
  * The header's layout (05 §3.1, §8.2): TV, two lines; desktop, one line (`desktop`), or two in a
- * window under 1,024 px (`narrow`). On touch there is no header (shell/touch).
+ * window under 1,024 px (`narrow`). On touch there is no header (shell/touch). `stage`: the TV's one
+ * line on the wall of its rebuilt screens (UI-21), whose sheet draws it (shell/tv/tv.module.css).
  */
-export type HeaderLayout = 'tv' | 'desktop' | 'narrow';
+export type HeaderLayout = 'tv' | 'desktop' | 'narrow' | 'stage';
 
 /**
  * The header's layout for the mode, following the window's size. `frame` holds the header: the

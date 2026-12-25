@@ -34,6 +34,9 @@ packages/ui/src/virtual/
   virtual-list.tsx    VirtualList = the core with a ListLayout and a `column` or `row` node
   position-pill.tsx   the pill leaf, bound to its own store
   virtual.module.css  viewport, track, tile, pill
+  painted.ts          the TV's tiles without Preact: TileBoard, paintedTiles (§18); in the chunks of
+                      the screens' TV halves, not in index.ts
+  painted.module.css  their layers
 ```
 Imports: `@salon/focus` (types, `FOCUS_INDEX_ATTRIBUTE`), `@salon/core/ports` (`UiMode`, `InputEvent`, stores), `../shell` (`useFocusIndexed`, `useFocusEngine`, `useApp` for the Clock, `useImagePipeline`). Nothing from `core/data` or `platform-web` (depcruise `ui-uses-services-only`).
 
@@ -164,23 +167,25 @@ Styles through the CSSOM only (Preact's `style` objects and direct `element.styl
 - **UNVERIFIED:** ≤ 100 ms per move and ≥ 30 fps on a 2,000-channel list on both TVs (owner's test of `WSK-01`); the Magic Remote's wheel delta; a `scrollTop` write animated by CSS `scroll-behavior: smooth` on desktop Chromium and iOS Safari 16 (§5); the instant overrides around a write that keeps the place (§5): `transition: none` on the track committed by one style read of `transitionProperty`, with no layout (both TVs) and `scroll-behavior: auto` around a `scrollTop` write (desktop Chromium, iOS Safari 16); VoiceOver with `aria-setsize` on `listitem` and with recycled windows; scroll snapping with transformed tiles on iOS; very long tracks (10,000 items ≈ 615,000 px) on webOS.
 
 ## 17. A held key races through a long list (US-14b; US-14 AC2; 05 §5.3 rule 5)
-**Where.** The transform model (TV), Up and Down, in a grid or a list of more than `PILL_MIN_COUNT` (100) items that has a `pillText`: nobody races blind. So: channels and their stars, Movies, Series, a season of more than 100 episodes, the player's channel list. Everywhere else a repeat moves one item, as before: 100 items or fewer, a rail or Left and Right along a row (a row is six posters), the native model. On the laptop the keyboard's own repeat (about 30 a second) crosses as fast, and there is a scrollbar.
+**Where.** The transform model (TV), Up and Down, in a grid or a list of more than `PILL_MIN_COUNT` (100) items that has a `pillText`: nobody races blind. So: channels and their stars, Movies, Series, a season of more than 100 episodes, the player's channel list. With the painted tiles of §18, the rail of categories too: several accounts together have many hundreds, 1,800 take 90 s at one a repeat. Everywhere else a repeat moves one item, as before: 100 items or fewer, a rail or Left and Right along a row (a row is six posters), the native model. On the laptop the keyboard's own repeat (about 30 a second) crosses as fast, and there is a scrollbar.
 
 **Its code is a chunk of its own** (`race-list.ts`, 1.9 KB gzip), because the player's screen, which has a list too, is at 59 of its 60 KB. The first list on a TV asks for it (`loadRace`), the later ones have it at once. Until it is here, or if it never comes, a held key moves one item a repeat. It imports no code of the core's chunk, which hands it `LineTools`: otherwise Vite's list of what to preload with it, 30 names, goes into every screen that has a list (0.45 KB).
 
 **The rhythm** (`RACE` in `race.ts`, every number of it, to be tuned on the real TV). Time decides it, not the remote: remotes repeat 5 to 30 times a second or never, and a slow TV gets their repeats late, in a heap.
 
-| Since the press | A step, one every 125 ms | Why |
+| Since the press | A step, one every 125 ms (`RACE.stepMs`) | Why |
 |---|---|---|
 | 0.4 s | a line | The press itself moved one; this says that it is a hold |
 | 2 s | a screen of whole lines (2 of posters, 10 of channels) | AC2 |
 | 4 s | what crosses the whole list in 7 s, a screen at least (6 lines of 334, 36 of 2,000) | Screens alone take 22 s for 2,000 films and 27 for 2,000 channels |
 
+**The TV's rebuilt lists have a rhythm of their own** (`brisk`, `BRISK` in `race.ts`; tried from 2026-12-25, the owner judges). Eight steps a second look like jerks however fast they are drawn, and §18's tiles can be drawn more often than §4's. So `RACE`'s step for the first half second (`easeMs`), slow enough to stop on a line, then one every 50 ms (`stepMs`) to the end. The table's distances a second stay: a step takes the share of a screen, or of the list, that goes with the time since the one before (`sinceMs`, 125 ms at most), so a TV that draws only ten a second goes as far, in longer steps, and none is longer than the table's. A list of short lines is as it was: a wall of posters (two lines a screen) goes a line at a time until 4 s.
+
 From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for any list. A number of lines ("five rows a step") would be slower than a screen in a list of channels.
 
 **A repeat moves nothing.** It says that the key is still down. The steps are the race's own: a Clock timer, then an animation frame, then `engine.focus()`; so one step a frame at most, and what a late frame missed is not made up for. The key-up therefore finds nothing left to play, and the focus rests where it was last seen.
 - *A remote that never repeats* races too, once it has said on any list, a rail of categories for one, when a key is let go (an `up`; `Remote`, one per focus engine). Before that a hold waits for a repeat, so a remote that never says it can't run the list away. A single key-up lost by a remote that says them and has not repeated yet can (UNVERIFIED that one is ever lost): the race then runs until the next key, or to the last line.
-- *A remote that repeats, silent for 1 s*: its key-up was lost. The race stops, and goes on at the next repeat.
+- *A remote that repeats, silent for 1 s* (`silenceMs`; half a second in `BRISK`, ten steps): its key-up was lost. The race stops, and goes on at the next repeat.
 - *Repeats that aren't flagged*: a second `down` with no `up` before it is one. *Nothing but `down`s*: each is a press, one line, as before. *A `down` and an `up` for each repeat*: not a hold for anyone (UNVERIFIED that a TV does this).
 
 **What ends it.** The key-up. Another key, which then acts as usual. Back (to the first item). The first or the last line: the rest of the hold moves nothing and never leaves the list, a new press does. The focus going elsewhere (a dialog takes it, and the keys with it). What is left of an ended hold does nothing until the key is let go, or the focus leaves the list: the key-up goes to what has the focus by then (`packages/focus` DESIGN.md §6), so the list would never see it. `ListRace` therefore watches `engine.focused` and forgets the press the moment the focus is out. A key held when the focus comes back, Down pressed on the toolbar for one, starts a hold of its own at its first repeat (with no repeats, it is one move). A refresh doesn't end it: the race goes on from its item's new place (§5), unless the list is 100 items or fewer now.
@@ -191,3 +196,24 @@ From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for 
 - the image pipeline starts no load (`ImagePipeline.hold`), `onVisible` waits for the rest (now/next isn't asked for either), and motion is off (`data-key-repeat`, which the race sets itself for a remote that repeats nothing).
 
 **After it.** 100 ms after the last step's key-up (`restMs`) the pipeline goes on and the tiles are drawn whole, two frames apart: the focused line's, the rest of the screen's, then one more line either side at a time until the window of §6 is back. A key pressed meanwhile moves at once.
+
+## 18. Painted tiles: the TV's channel list and wall of posters (UI-21)
+**Why.** On the owner's TV a move took 217 ms on the list and 353 on the wall, a page with recycled nodes and flat colours 49. The figures and the three causes are in [UI-21's brief](../../../../docs/briefs/UI-21.md): large shared layers drawn again, a costly path from the key to the commit (Preact's diff, styles, layout, paint), too many frames for one key. So the core above is unchanged (geometry, window, pool, focus, race, pill, names) and only the drawing of the tiles is another: `painted.ts`, in the chunk of the screens' TV half, never loaded by a phone or a desktop.
+
+**How a screen asks for it.** `painted={…}` on `VirtualGrid` or `VirtualList`, transform model only; `Tile` stays and is what every other mode renders. The value comes from `paintedTiles(painter, window?)` and keeps its identity, like `Tile` (§9). A painter gives:
+- `tile(second)`: one tile's nodes, made once (`nodes`, `control`, `second`), with `show(item, index, passing)` and `clear()`. It writes only what differs: a text node's `data`, an attribute, an `<img>`. No `render()` in the key's frame, except for what most tiles don't have (the ornament, the thread, chips);
+- `focus(second)`: the focused tile drawn a second time as the focus wants it (`over`), and what lies under the tiles (`under`, the halo). `show(item, index, second, tile)` runs in the key's own frame;
+- `watch(changed)`: something else than `items` changed (a programme, a favourite).
+
+**Who draws when.** `Core.render()` calls the board (`TileBoard.draw`) in place of a render of the component; the component still renders for a new layout, a new list or another state (`stale`), and `core.draw()` runs after it. The window, the slots and the passing tiles come from the same `Core.arrange` as Preact's tiles, so §5 to §7 and §17 hold, and `painted-parity.test.tsx` runs this folder's tests over again with painted tiles.
+
+**Layers.** What the compositor pays for on this TV is drawing, not moving; and the main thread pays for each layer in every frame (56 poster layers: 27 ms of a key's frame at a sixth of a laptop's speed).
+- One line of tiles is one layer (`.line`; in a list of one column, the tile's own `<li>`), drawn when it is filled and never again until it is recycled. The `<div role="none">` around six `<li>` keeps the list's roles.
+- The focus is two layers at most, in the track, placed on the focused tile. The real tile keeps the DOM focus, the focus attributes and the name; the copy is `aria-hidden` with no `id` or focus attribute, and its buttons are no Tab stop, so a screen reader, the browser's Tab key and the engine know one tile. `data-focus-nudge` and `data-pressed` are mirrored on it by a MutationObserver.
+- `will-change: transform` on these and on the track only. Nothing of the page's background is under them: the stage (`shell/tv/stage.tsx`) is one still, opaque layer.
+
+**Fewer lines around the screen.** `TV_WINDOW` keeps a quarter of a screen either side (§6 keeps one): a line of posters is 2.1 MB of the TV's memory at 960 CSS px and ratio 2.
+
+**Pictures.** No load starts during a move or for `PICTURES_REST_MS` (200) after it (`ImagePipeline.hold`), and there is no fade: a fade is ten more frames, each drawing the line. While an arrow is held a tile has no picture at all (§17).
+
+**What it may not do.** Read a style or a size in the key's frame (`Place` remembers what it wrote; the wall's title is measured on a canvas). Create nodes in a move, the first pass through the pool aside. Reach outside its own tile.
