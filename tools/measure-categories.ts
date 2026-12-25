@@ -8,8 +8,8 @@
 // for the one person who may read it. Both files must be outside every git repository, so that no name
 // is ever committed (AGENTS.md rules 1 and 2).
 //
-// The input is a JSON array, one entry a list. The kind and the name are enough; the rest is for the
-// servers of each entry and the two signals (`MeasuredList`):
+// The input is a JSON array, one entry a list. The kind and the name are enough, and a name then counts
+// once; the rest is for the servers of each entry and the two signals (`MeasuredList`):
 //   { "kind": "live" | "films" | "series", "name": "…",
 //     "id": "…", "account": "…", "server": "…", "items": ["…"] }
 import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -106,12 +106,16 @@ function signalLine(name: string, needs: string, count: SignalCount): string {
     : `    ${name}: would place ${String(wouldPlace)}; right in ${share(right, tried)} of the ${String(tried)} whose name says it`;
 }
 
-/** What the tool prints: numbers and our own words. `ms`: the time to read each kind's names. */
+/** What is printed: numbers and our own words. `ms`: the time to read the names of each kind. */
 function reportLines(
   { rules, kinds, entries, phrases }: ReadingReport,
   ms: Readonly<Record<CatalogueKind, number>>,
+  given: number,
 ): readonly string[] {
-  const lines = [`Rules: languages ${String(rules.languages)}, themes ${String(rules.themes)}`];
+  const lines = [
+    `Rules: languages ${String(rules.languages)}, themes ${String(rules.themes)}`,
+    `The file has ${String(given)} entries; the same list counts once`,
+  ];
   for (const kind of CATALOGUE_KINDS) {
     const count = kinds[kind];
     const of = (part: number): string => share(part, count.lists - count.adult);
@@ -172,7 +176,7 @@ function run(args: readonly string[]): readonly string[] {
     movie: timeOf(lists, 'movie'),
     series: timeOf(lists, 'series'),
   };
-  const lines = reportLines(measureReading(lists, new Date().getFullYear()), ms);
+  const lines = reportLines(measureReading(lists, new Date().getFullYear()), ms, lists.length);
   if (output === undefined) return lines;
   const unread = unreadIn(lists);
   writeFileSync(output, `${JSON.stringify(unread, null, 1)}\n`, { mode: 0o600 });

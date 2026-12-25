@@ -96,11 +96,13 @@ describe('what it prints', () => {
       { kind: 'live', name: 'FR | SPORT' },
       { kind: 'films', name: 'FR | ACTION 2026' },
       { kind: 'movie', name: 'EXAMPLE' },
+      { kind: 'films', name: 'EXAMPLE' },
       { kind: 'series', name: 'Documentaries' },
     ];
     expect(main([give(lists)])).toBe(0);
     for (const line of [
       'Rules: languages ',
+      'The file has 5 entries',
       'FILMS: 2 lists, 0 of them adult',
       '  a language 1 (50.0 %), a theme 1 (50.0 %), a year 1 (50.0 %), a country 0 (0.0 %)',
       '  none of the four 1 (50.0 %)',
