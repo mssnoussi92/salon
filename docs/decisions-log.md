@@ -4,6 +4,21 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-30 · A country is a filter inside one Arabic list, and opening Movies or Series may prepare the catalogue (2026-12-25)
+Owner decision, given in chat in the night of 2026-12-25. With the design of Salon's own categories ([ADR-0024](adr/0024-salon-categories.md)), the orchestrator put two questions, each with a recommendation. The owner approved the recommendations ("Je valide tes recommandations"). Recorded by the orchestrator.
+
+**Decision:**
+1. **The Arabic general channels are one list, with a filter by country,** and not one category for each country.
+2. **When a person opens Movies or Series, Salon may prepare the catalogue on the home server,** by the same rules as Search (OD-23 item 2, OD-27): never beside something that plays on that device, stopped when a film or a channel starts there, and **once a day at most for each provider.** This answers the open point of OD-29.
+
+**How** (the orchestrator's part, which it can change):
+- The countries are rows under the open entry, as the genres are under a year; the one chosen last is kept (ADR-0024 §2, US-72 AC10).
+- "A provider" is a provider's server: accounts of one server that have the same lists share one preparation (ADR-0024 §5.1, §6). The list has to stay 2 s on screen, one catalogue is prepared at a time, up to about two minutes each.
+- Built in `US-72`'s sixth pull request; before it, no visit asks for anything. As with OD-23 and OD-27, whether a preparation disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14).
+- With these two answers ADR-0024 is accepted.
+
+---
+
 ## OD-29 · Salon makes its own categories, and a film database fills what the provider leaves empty (2026-12-24)
 Owner decision, given in chat in the evening of 2026-12-24, after trying the grouped accounts on their devices. Recorded by the orchestrator.
 
