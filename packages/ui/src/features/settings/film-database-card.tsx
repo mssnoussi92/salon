@@ -32,7 +32,7 @@ export function FilmDatabaseCard({ id }: { readonly id: string }) {
           {t('diagnostics.fact.films')}
         </p>
         {/* TMDB's own file, never changed: SEC-08 knows it by its hash (ADR-0001 §1). */}
-        <img class={styles.filmsLogo} src={logo} alt="TMDB" />
+        <img class={styles.filmsLogo} src={logo} alt={t('settings.films.logo')} />
       </div>
       <p class={styles.filmsText}>{t('settings.films.use')}</p>
       <p class={styles.filmsText} lang="en" dir="ltr">

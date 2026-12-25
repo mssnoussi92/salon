@@ -241,6 +241,8 @@ export const settingsEn = {
   /** About → Film database (CMP-06, US-73 AC1, AC2); its title is Diagnostics' word for it. */
   'settings.films.use':
     'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
+  /** The logo's name: TMDB's own, the same in every language. */
+  'settings.films.logo': 'TMDB',
 
   /** About → Open-source licences (US-54 AC1; 04 §8): the build's packages, listed when it was built. */
   'settings.licences': 'Open-source licences',

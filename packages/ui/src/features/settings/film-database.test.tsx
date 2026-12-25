@@ -87,7 +87,7 @@ describe('with a key on the home server', () => {
     await about({ uiMode: 'touch', locale: 'fr-FR' });
     expect(lines()).toEqual([
       'Base de films',
-      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
+      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
       NOTICE,
       'www.themoviedb.org',
     ]);
