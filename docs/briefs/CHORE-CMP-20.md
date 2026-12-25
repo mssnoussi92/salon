@@ -50,7 +50,7 @@ A child process (AM-37), a streaming parser, the file's format, a newer Node.
 
 ## 11. What came out of it (`DESIGN.md` §6, §12)
 - **How often:** 1 abort in 10 ends of a worker that only makes gunzip streams; 5 of 12 processes, in 2,672 builds of the release's own code stopped as such a stream is made; none in 1,200 stopped at any moment. With the change: none in 3,600.
-- **A stop:** 8 ms at the median and 59 at P95, before and after.
+- **A stop:** 8 ms at the median and 59 at P95, before and after. Around an answer's stream 118 ms at most, 42 before.
 - **The peak,** five accounts searched, five runs each on the build container: 245 to 272 MB before, 220 to 247 after. On CI's machine 259 to 292 before, 239 to 263 after.
 
 ## 12. Open points
