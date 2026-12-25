@@ -16,8 +16,9 @@ import { nextNight } from './night.ts';
 import type { BrokenOff, RunningStretch, StartStretch } from './run-stretch.ts';
 import type { StretchEnd } from './stretch.ts';
 
+const DAY_MS = 24 * 60 * 60_000;
 /** No fact stays longer in a file. The 29 days are when it is written again (fill-file.ts). */
-const MOST_FILLED_MS = 30 * 24 * 60 * 60_000;
+const MOST_FILLED_MS = 30 * DAY_MS;
 /** Under a day, so that a night that starts a little early compares them too. */
 const CHECK_GENRES_MS = 20 * 60 * 60_000;
 
@@ -27,6 +28,8 @@ export interface PassesDeps {
   readonly dir: string;
   readonly cacheFile: string;
   readonly hasCache: () => boolean;
+  /** Of the cache, on this thread: cache.ts. */
+  readonly dropOldAnswers: () => Promise<void>;
   readonly files: Pick<IndexFiles, 'all' | 'lost'>;
   readonly startStretch: StartStretch;
   readonly log: Pick<Logger, 'info' | 'warn'>;
@@ -111,6 +114,10 @@ export function createPasses(deps: PassesDeps): Passes {
       if (!isGood) isResting = true;
     }
     await dropOld();
+    // Else the stretch has saved the cache, and that took them out.
+    if (typeof end === 'string' || end.why === 'disk') {
+      await deps.dropOldAnswers().catch(() => undefined);
+    }
     running = undefined;
     if (isNightDue) startNight();
     else if (isMore || (typeof end !== 'string' && end.why === 'hour')) start();
@@ -139,14 +146,18 @@ export function createPasses(deps: PassesDeps): Passes {
     cancelWait = clock.after(waitMs, () => {
       // Its timer may be a moment early, and nothing else would start the pass again by day.
       notBefore = -Infinity;
-      start();
+      // After five failures the end of the wait is no reason: 01:00 is.
+      if (!isResting) start();
     });
   }
 
   /** Their writing failed for days, or their worker did: the index is built again when asked for. */
   async function dropOld(): Promise<void> {
     for (const [indexId, { filledAt }] of files.all()) {
-      if (filledAt === undefined || clock.now() - filledAt < MOST_FILLED_MS) continue;
+      if (filledAt === undefined) continue;
+      const age = clock.now() - filledAt;
+      // Of a day to come: the clock was wrong then, and it would stay too long.
+      if (age > -DAY_MS && age < MOST_FILLED_MS) continue;
       await files.lost(indexId, 'broken').catch(() => undefined);
     }
   }
