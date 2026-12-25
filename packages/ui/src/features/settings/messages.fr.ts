@@ -31,8 +31,9 @@ export const settingsFr = {
   'settings.languages.count': (shown: string, total: string) =>
     `${shown} sur ${total} catégories affichées`,
   'settings.languages.none': 'Aucune langue activée',
-  'settings.diagnostics': 'Diagnostic',
-  'settings.diagnostics.hint': 'Version, temps de réponse, touches reçues et dernières erreurs.',
+  'settings.diagnostics': 'Ouvrir le diagnostic',
+  'settings.diagnostics.hint':
+    'Formats lus, test des touches, temps de réponse et dernières erreurs.',
 
   'settings.live': 'TV en direct de tous les comptes',
   'settings.live.hint':

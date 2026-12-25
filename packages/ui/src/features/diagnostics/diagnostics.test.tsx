@@ -319,7 +319,7 @@ describe('the report (Show report as text; US-52 AC4)', () => {
 });
 
 describe('by keys (TV)', () => {
-  it('from Settings’ row: on Show report as text; Down to the key test, the tabs and the list; Back to the row', async () => {
+  it('from Settings’ row: on Show report as text; Down to the formats, the tabs and the list; Back to the row', async () => {
     const page = await startDiagnostics({ uiMode: 'tv', before: session, stayInSettings: true });
     for (let i = 0; i < 6 && page.focused() !== 'section.diagnostics'; i += 1) page.press('down');
     expect(page.focused()).toBe('section.diagnostics');
@@ -332,7 +332,10 @@ describe('by keys (TV)', () => {
     // TV has its Back key: no ‹ Back.
     expect(() => page.button(en['diagnostics.back'])).toThrow();
     page.press('down');
-    expect(page.focused()).toBe('keytest');
+    expect(page.focused()).toBe('formats.list');
+    // The formats are read, not pressed.
+    page.press('ok');
+    expect(page.dialog()).toBeNull();
     page.press('down');
     expect(page.focused()).toBe('timings');
     page.press('right');

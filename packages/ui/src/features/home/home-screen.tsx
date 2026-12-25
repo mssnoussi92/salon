@@ -40,6 +40,7 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { sectionDef } from '../../shell/header/sections.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
+import { HEADER_SLIDE_REM, layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { TABLET_QUERY, useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -480,12 +481,15 @@ interface Measured {
  */
 const COLLAPSED_LEAD_REM = 2;
 
+/** TV: the page's end stops at the safe area, 54 px above the screen's bottom (05 §3.2). */
+const SAFE_AREA_REM = 3.375;
+
 /** The rows and the tiles, in the page's track, and the anchored scrolling between them. */
 function Content({ model, mode }: { readonly model: HomeModel; readonly mode: UiMode }) {
   const rows = useStore(model.rows);
   const screen = useRailScreen(mode);
   const slide = useHeaderSlide();
-  const { scoped } = useFocusEngine();
+  const { engine, scope, scoped } = useFocusEngine();
   const track = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
   const refs = useRef(new Map<string, (element: HTMLElement | null) => void>());
@@ -503,13 +507,16 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
   const keys = [...rows.map((row) => row.id), 'tiles'];
   const order = keys.join(' ');
 
-  // What the anchored scrolling knows: the measure, the focused section, whether it was placed.
+  // What the anchored scrolling knows: the measure, the focused section, whether it was placed; on
+  // TV how far the page is moved up in all (the header's slide, then the track) and whether by hand.
   const state = useRef<{
     measured: Measured | null;
     focused: string | undefined;
     placed: boolean;
     flushed: string;
-  }>({ measured: null, focused: undefined, placed: false, flushed: '' });
+    y: number;
+    byHand: boolean;
+  }>({ measured: null, focused: undefined, placed: false, flushed: '', y: 0, byHand: false });
   const latest = useRef({ mode, slide });
   latest.current = { mode, slide };
 
@@ -528,7 +535,9 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
       const offset =
         index === 0 ? 0 : Math.max(0, Math.round(delta - COLLAPSED_LEAD_REM * m.rootPx));
       const first = instant || !s.placed;
-      if (first) element.style.transition = 'none';
+      s.y = index === 0 ? 0 : HEADER_SLIDE_REM * m.rootPx + offset;
+      s.byHand = false;
+      element.style.transition = first ? 'none' : '';
       element.style.transform = offset === 0 ? '' : `translateY(${String(-offset)}px)`;
       if (first) {
         // Commits the transform with no transition: a style read no layout decides (UI-04 §5).
@@ -550,8 +559,9 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     if (key === undefined) return;
     const s = state.current;
     s.focused = key;
-    // Content under a still pointer, or under a finger, never moves (05 §5.6, §5.8).
-    if (source === 'pointer') return;
+    // Content under a still pointer, or under a finger, never moves (05 §5.6, §5.8); nor does a
+    // dialog that closes undo a move by hand.
+    if (source === 'pointer' || (source === 'restore' && s.byHand)) return;
     place(key, source === 'restore' && !s.placed);
   }).current;
 
@@ -570,7 +580,8 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
         tops: found.map((key) => sections.current.get(key)?.offsetTop ?? 0),
         rootPx,
       };
-      if (s.focused !== undefined && latest.current.mode === 'tv') place(s.focused, true);
+      const { focused, byHand } = s;
+      if (focused !== undefined && !byHand && latest.current.mode === 'tv') place(focused, true);
     };
     measure();
     if (typeof ResizeObserver !== 'function') return undefined;
@@ -590,12 +601,45 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     // `keys` is read through `order`, its string; `place` and `scoped` are stable.
   }, [order, screen, mode]);
 
+  // TV, by hand (CHORE-SCREEN-20): px, not sections, until the next key. The header's slide is the
+  // first of them, as on every page under it (page-scroll.ts).
+  const move = (px: number, transition: string): boolean => {
+    const s = state.current;
+    const element = track.current;
+    if (s.measured === null || element === null) return false;
+    const { rootPx } = s.measured;
+    const end = layoutTop(element) + element.offsetHeight + SAFE_AREA_REM * rootPx;
+    const max = Math.max(s.y, end - window.innerHeight);
+    const y = Math.max(0, Math.min(s.y + px, max));
+    if (y === s.y) return false;
+    // A focus in the header would keep it there, over the page (05 §3.2).
+    if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
+      engine.focus(scope, { source: 'pointer' });
+    }
+    s.y = y;
+    s.byHand = true;
+    slide(y > 0);
+    const own = Math.max(0, y - HEADER_SLIDE_REM * rootPx);
+    element.style.transition = transition;
+    element.style.transform = own === 0 ? '' : `translateY(${String(-own)}px)`;
+    return true;
+  };
+  const follow = (): void => {
+    const { byHand, measured } = state.current;
+    const at = engine.focused.get();
+    // In the header: the page's top under it.
+    const key = at === null ? undefined : sectionOf(at.id, scoped(''));
+    if (byHand) place(key ?? measured?.keys[0] ?? '', false);
+  };
+  usePointerScroll({ move, follow });
+
   // Leaving TV mode: the page scrolls natively again, from its top.
   useLayoutEffect(() => {
     const element = track.current;
     if (mode === 'tv' || element === null) return;
+    element.style.transition = '';
     element.style.transform = '';
-    state.current.placed = false;
+    Object.assign(state.current, { placed: false, y: 0, byHand: false });
   }, [mode]);
 
   const first = rows.length === 0;

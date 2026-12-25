@@ -23,6 +23,11 @@ html {
 :root[data-ui='tv'] {
   overflow: hidden;
   font-size: calc(100vw / 120 * var(--tv-text-scale));
+
+  /* A finger's moves reach the page, which moves by its transform (shell/pointer-scroll.ts): the
+     browser, with nothing of its own to scroll, would keep them. Two fingers still zoom. */
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
+  touch-action: pinch-zoom;
 }
 
 /* The wall (UX §2.7 level 0): one gradient, still, behind every screen; html's flat colour is what the

@@ -2,8 +2,8 @@
 // kit and virtualiser: the first-run Home, the rows in order with the empty ones hidden, the
 // cards' words, the focus map (first card, Down and Up between rows, Up to the tabs), OK on a card
 // and on a tile, the mouse, the anchored scrolling (TV's track and header slide, the desktop's page
-// scroll), the slow library's skeleton, and French. happy-dom with UI-04's viewport stubs;
-// placeholders only.
+// scroll, the TV's page moved by the wheel), the slow library's skeleton, and French. happy-dom with
+// UI-04's viewport stubs; placeholders only.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HeaderModel } from '../../shell/header/header-model.ts';
@@ -348,6 +348,40 @@ describe('anchored scrolling (05 §5.3 rule 4)', () => {
     s.press('right');
     s.press('up');
     expect(s.dom.total()).toBe(0);
+  });
+
+  it('TV, without an arrow: the wheel moves it by px to its end, until the next arrow', async () => {
+    const s = await startHome(ALL);
+    layOut(s, [24, 424, 824, 1224, 1624]);
+    Object.defineProperty(s.track(), 'offsetHeight', { configurable: true, value: 2000 });
+    const wheel = (deltaY: number): void =>
+      sync(() => void s.track().dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY })));
+    const transform = (): string => s.track().style.transform;
+    const focus = s.focused();
+    // The header's slide, 176 px, is the first of them.
+    wheel(100);
+    expect(collapsed(s)).toBe(true);
+    expect(transform()).toBe('');
+    wheel(600);
+    expect(transform()).toBe('translateY(-524px)');
+    // The end: 54 px over the bottom of the 768 px window.
+    wheel(5000);
+    expect(transform()).toBe('translateY(-1110px)');
+    // What loads meanwhile doesn't pull it back to the focus, which stayed where it was.
+    s.dom.resize();
+    s.dom.frames();
+    expect(transform()).toBe('translateY(-1110px)');
+    expect(s.focused()).toBe(focus);
+    s.press('down');
+    expect(transform()).toBe('translateY(-368px)');
+    wheel(-5000);
+    expect(transform()).toBe('');
+    expect(collapsed(s)).toBe(false);
+    // An arrow with nowhere to go shows the focus again all the same.
+    wheel(5000);
+    s.press('left');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(transform()).toBe('translateY(-368px)');
   });
 
   it('desktop: keys scroll the page to the focused row; the pointer moves nothing', async () => {
