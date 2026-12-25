@@ -318,6 +318,9 @@ describe('the whole app', () => {
   afterEach(unload);
 
   const page = (): string => document.querySelector('#app main')?.textContent ?? '';
+  /** The title on Home's wall, above the page: the film begun last (05 §4.5), without its marks of direction. */
+  const wall = (): string | undefined =>
+    document.querySelector('#app h1')?.textContent?.replace(/[\u2066-\u2069]/g, '');
 
   it('a file with an account opens it, its library shows without a reload, and a reload has it all', async () => {
     const first = await launch();
@@ -369,16 +372,24 @@ describe('the whole app', () => {
     shell.context.navigation.navigate('/home');
     await vi.waitFor(() => {
       expect(page()).toContain('Example Film 1');
-      expect(page()).toContain('Example Night 1');
+      expect(wall()).toBe('Example Night 1');
     }, WAIT);
     expect(document.documentElement.lang).toBe('fr');
 
-    // Another file, with Home open: its rows follow.
+    // Another file, with Home open: its rows follow, and the film begun after the first takes the
+    // wall, which leaves the first to the row "Continue".
     const more = await backup.importFile(
-      fileOf({ favourites: [favourite('movie', 1), favourite('movie', 2)] }),
+      fileOf({
+        favourites: [favourite('movie', 1), favourite('movie', 2)],
+        progress: [position(1), position(2)],
+      }),
     );
-    expect(more).toMatchObject({ report: { favourites: 1 } });
-    await vi.waitFor(() => expect(page()).toContain('Example Film 2'), WAIT);
+    expect(more).toMatchObject({ report: { favourites: 1, progress: { added: 1 } } });
+    await vi.waitFor(() => {
+      expect(page()).toContain('Example Film 2');
+      expect(wall()).toBe('Example Night 2');
+      expect(page()).toContain('Example Night 1');
+    }, WAIT);
     // With no reload and no second start: the app is the one that was open.
     expect(services.library?.favourites.movie.get()).toHaveLength(2);
 
@@ -387,11 +398,12 @@ describe('the whole app', () => {
     next.context.navigation.navigate('/home');
     await vi.waitFor(() => {
       expect(page()).toContain('Example Film 2');
+      expect(wall()).toBe('Example Night 2');
       expect(page()).toContain('Example Night 1');
     }, WAIT);
     // And out: without the option, nothing of the account is in the text.
     const made = await app?.backup?.exportFile();
-    expect(made).toMatchObject({ favourites: 2, progress: 1, accounts: 0 });
+    expect(made).toMatchObject({ favourites: 2, progress: 2, accounts: 0 });
     expect(made?.text).not.toMatch(/USER|PASS|Trial Monday/);
   }, 30_000);
 
