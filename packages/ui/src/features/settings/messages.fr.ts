@@ -225,7 +225,7 @@ export const settingsFr = {
     'Salon n’envoie rien à personne d’autre que votre fournisseur et votre serveur de la maison.',
 
   'settings.films.use':
-    'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base la nuit. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte.',
+    'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte.',
 
   'settings.licences': 'Licences open source',
   'settings.licences.hint': 'Les paquets open source utilisés par Salon, et leurs licences.',

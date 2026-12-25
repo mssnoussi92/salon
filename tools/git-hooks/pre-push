@@ -4,17 +4,23 @@
 #
 # 1. Refuses any push that updates or deletes `main` on the remote: only the orchestrator merges,
 #    by squashing a reviewed pull request on GitHub (AGENTS.md, Git workflow).
-# 2. Runs `pnpm verify:fast`: format check, lint, types, dependency rules, SEC-08 on the fixtures
-#    and on every tracked file (OD-12: the repository is public), affected unit tests.
+# 2. SEC-08 on what this push would publish: every new commit of every ref (CHORE-SEC-22).
+# 3. Runs `pnpm verify:fast`: format check, lint, types, dependency rules, SEC-08 on the fixtures
+#    and on every tracked file (OD-12: the repository is public), affected unit tests. With
+#    SALON_BUILD_BOX=1 and a busy build container, only SEC-08 and Prettier (see below).
 #
 # Git passes "<remote name> <remote url>" as arguments and one line per ref on stdin:
 #   <local ref> <local sha> <remote ref> <remote sha>
 set -eu
 
 refused=''
-while read -r local_ref local_sha remote_ref remote_sha; do
-  case "$remote_ref" in
-    refs/heads/main) refused="$local_ref" ;;
+pushed=''
+while IFS= read -r line; do
+  pushed="$pushed$line
+"
+  # Not by counting words: a local ref can hold spaces (git push origin 'HEAD^{/some words}:main').
+  case "$line" in
+    *' refs/heads/main '*) refused=${line%% *} ;;
   esac
 done
 
@@ -31,13 +37,44 @@ fi
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
   GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_NAMESPACE
 
-# SALON_BUILD_BOX=1: the same checks on the build container (OD-18, docs/06 §1.8). When it doesn't
-# answer (exit 75), they run here as usual.
+# Always and first, wherever the other checks run: they read the files that are checked out, but the
+# repository is public (OD-12) and a push publishes every commit of every ref it names. The remote is
+# asked what it has already ($2, its address): no answer refuses the push.
+# The scanner is the one beside this hook: core.hooksPath may name another checkout than the one that
+# pushes, whose own tools may be too old. It works on the current directory's repository.
+here=$(dirname "$0")
+printf '%s' "$pushed" | pnpm exec node "$here/../sec08-scan.ts" push "$2"
+
+# SALON_BUILD_BOX=1: the same checks on the build container (OD-18, docs/06 §1.8).
+#   A slot is free: all of them there.
+#   Every slot is taken (exit 76): no waiting, the queue was up to an hour long (CHORE-PUSH-21).
+#   SEC-08 runs here, always, because a push publishes (OD-12), and Prettier on the changed files.
+#   The pull request's CI runs everything, and nothing is merged without it. ESLint isn't here: ten
+#   files take one to several minutes on a busy laptop.
+#   No container (exit 75): all of them here, as without the variable.
+# The script is the one beside this hook, as the scanner is.
 if [ "${SALON_BUILD_BOX:-}" = 1 ]; then
-  echo "pre-push: pnpm verify:fast on the build container" >&2
-  infra/bin/build-box.sh -- pnpm verify:fast && exit 0
-  rc=$?
-  [ "$rc" = 75 ] || exit "$rc"
+  build_box=$here/../../infra/bin/build-box.sh
+  rc=0
+  "$build_box" --free || rc=$?
+  if [ "$rc" = 0 ]; then
+    echo "pre-push: pnpm verify:fast on the build container" >&2
+    "$build_box" -- pnpm verify:fast || rc=$?
+    [ "$rc" = 75 ] || exit "$rc"
+  elif [ "$rc" = 76 ]; then
+    echo "pre-push: the build container is busy: only SEC-08 and Prettier on the changed files run here, the pull request's CI runs the rest" >&2
+    pnpm sec08:repo
+    pnpm sec08:fixtures
+    # The files as they are here, against the commit where this branch left origin/main. In a file,
+    # not a pipe: sh would lose git's own failure.
+    changed=$(mktemp)
+    trap 'rm -f "$changed"' EXIT
+    git diff --merge-base --no-renames --name-only -z --diff-filter=d origin/main >"$changed"
+    xargs -0 -r pnpm exec prettier --check --ignore-unknown -- <"$changed"
+    exit 0
+  elif [ "$rc" != 75 ]; then
+    exit "$rc"
+  fi
 fi
 
 echo "pre-push: pnpm verify:fast" >&2

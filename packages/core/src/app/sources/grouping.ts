@@ -50,7 +50,8 @@ export interface MemberItems {
 
 /**
  * The key of what never groups: its own account and ID. No category or item key starts with `|`
- * (the first starts with its kind, the second with a folded word), so it meets no other.
+ * (the first starts with its kind, the second with a folded word or a heading's `#`), so it meets
+ * no other.
  */
 const ownKey = (accountId: AccountId, id: string): string => `|${accountId}|${id}`;
 

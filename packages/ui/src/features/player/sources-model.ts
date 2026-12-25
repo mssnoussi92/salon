@@ -21,7 +21,7 @@ import {
   type SourceAccountRow,
   type SourceCandidate,
 } from '@salon/core/app';
-import { itemFactsOf, shareLanguage, type AccountId, type ItemKey } from '@salon/core/domain';
+import { itemFactsOf, sayTheSame, type AccountId, type ItemKey } from '@salon/core/domain';
 import type { ChannelBanner, PlaybackState, PlayContext, ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
@@ -103,7 +103,7 @@ export function copyLabel(
   const theirs = itemFactsOf(candidate.item, candidate.langHint);
   if (mine === null || theirs === null) return 'language';
   const isOneYear = (mine.year === undefined) !== (theirs.year === undefined);
-  return isOneYear || shareLanguage(mine, theirs) ? 'year' : 'language';
+  return isOneYear || sayTheSame(mine, theirs) ? 'year' : 'language';
 }
 
 /** An account's nickname as screens show it (US-10); '' while the account is unknown here. */

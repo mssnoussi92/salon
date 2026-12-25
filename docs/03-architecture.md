@@ -326,7 +326,7 @@ flowchart LR
 |---|---|---|
 | `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `maintenance`); at most 4 lookup sessions; idle ones close after 10 min (ADR-0020 §1) |
 | `PlayHolds` | `core/app/sources` (L3) | Holds the account of each resolve while it plays, then lets it go (§1.4) |
-| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in another account: its category list, then for a film, a series or an episode its index on the home server, by title (`CORE-21`), else at most 2 categories by key; never `listAllItems`, nor a build, nor what that account's library hides (§2.4) |
+| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in the other accounts: for a film, a series or an episode their indexes on the home server, by title (`CORE-21`), then each account's category list and at most 2 categories by key, on 3 servers at once, one account at a time on each, every request once and with 6 s to begin to be answered; one look for an item, whoever asks for it (`CORE-21b`); never `listAllItems`, nor a build, nor what that account's library hides (§2.4) |
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
@@ -529,7 +529,11 @@ type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 interface FieldError { field: string; code: 'required' | 'invalid' | 'too-long' }   // the UI words it (US-02 AC4)
 
 interface Category { kind: CatalogueKind; id: string; name: string; parentId?: string; order: number; adult: boolean;
-  langTags: LangTag[] }                 // set in the worker by classifyCategory; [] = not sure
+  langTags: LangTag[];                  // set in the worker by classifyCategory; [] = not sure
+  about?: CategoryAbout }               // set with langTags (US-72, ADR-0024 §3); absent: nobody has read it
+/** What the name says for Salon's own categories, by our IDs. The shape is domain/salon's own: a row that the
+ *  reader gains later is optional, and is no change of this contract. */
+interface CategoryAbout { groups: SalonGroup[]; themes: ThemeId[]; years: number[]; countries: CountryId[] }
 
 /** Compact item: everything a grid tile, a channel row or a search result needs. */
 interface ItemSummary {
@@ -672,7 +676,7 @@ interface RequestScheduler extends HttpTransport {
 - An HTML page or a body that isn't JSON raises the typed error `NOT_XTREAM`. A broken item is skipped and counted (`DATA_PARTIAL` in the log). It never breaks a list.
 - `direct_source` and any field outside the domain model are **dropped**. An image URL that contains the account's username or password is dropped too.
 - Image URLs are accepted only with the `http:` or `https:` scheme.
-- `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name: `HD` and `FHD` tell two copies apart.
+- `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name without the marks around it (`channelTitleOf`, `CHORE-NAMES-20`); everything else stays: `HD` and `FHD` tell two copies apart. `isHeading(name)` says that a channel is a heading its provider sells as one (`##### SPORT #####`): CH+ and CH− pass over it.
 - **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2 (`CMP-05`) the repository then reads the category from the account's index on the companion (`listRefused`, `core/data/index-pages.ts`; ADR-0011 §7): right after the refusal, and on each visit while the marker lasts, without asking the provider. It asks for all pages at once, up to `maxCategoryBytes` / 340 titles, so sorting, the language filter and the focus work as in any category and no screen changes. Without an index, or above that bound, the message stays. The main thread tells the worker where the index is (`Account.indexRef`) with a message of its own before each `items` call.
 
 #### 3.4.3 Data layer (`core/data`): ADR-0007
@@ -681,7 +685,8 @@ The Data API types (`core/data/api.ts`) are a TL contract inside L2's folder. Ev
 **The RPC's method table** (`CORE-02`, TL, #32). Both ends share one table. A row's op names only the `UNKNOWN` failure of an aborted, lost or unknown call: `openSession` → `start`; `closeSession` → `switch-account`; `checkDraft` and `checkAccount` → `check-account`; `resolvePlayback` → `play`; `categories` → `load-categories`; `items` → `load-category`; `movieDetail` and `seriesDetail` → `load-detail`; `nowNext` → `load-epg`; `clear` → `clear-cache`. Arguments and results are typed by the table, not schema-checked: both ends come from one build and the port is our own worker. Only the envelopes are checked.
 ```ts
 interface Cached<T> { data: T; fetchedAt: number; stale: boolean; origin: 'cache' | 'network' }
-interface LoadOpts { priority?: RequestPriority; signal?: AbortSignal; forceRefresh?: boolean }
+interface LoadOpts { priority?: RequestPriority; signal?: AbortSignal; forceRefresh?: boolean;
+  answerWithinMs?: number }              // asked once, from the sending to the headers; nothing refreshed behind (CORE-21b)
 
 /** What a revalidation event is about, so a screen model can tell whether it concerns the list it shows. */
 type CacheRef =
@@ -1192,7 +1197,7 @@ interface SearchHit extends ItemSummary { langTags: LangTag[];    // ADR-0019 §
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
 interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
-  alsoIn?: string[];                                 // US-72, with null: titles of these categories too (≤ 1,000)
+  alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
@@ -1207,7 +1212,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 
 **`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
 
-**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. A companion that can't answer them refuses such a request (400, with the names of the parts), whether it is from before the contract or, until `US-72`'s PR 5, today's: an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
+**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. Ours answers `true` since `US-72`'s PR 5. A companion from before refuses such a request (400, with the names of the parts): an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
@@ -1499,7 +1504,7 @@ sequenceDiagram
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
 - **Language tags** are computed when the category lists load (about 350 names, a few milliseconds; UNVERIFIED on the TV) and cached with them. When the rules' `dataVersion` changes, the next load re-classifies.
-- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
+- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists of every kind and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
 
 ### 4.4 Search: server index and on-device fallback (v0.2: SRCH-01, SRCH-02, SRCH-03 lite, SRCH-10, SRV-07 lite)
 
@@ -1599,7 +1604,7 @@ sequenceDiagram
 
 **Tracks (`PLY-05`, `PLY-06`).** When the engine reports its tracks, the controller applies `TrackPreferences`. A per-item choice made earlier wins (US-44 AC1). Otherwise it picks the first audio track in the audio order (FR → AR → EN), and turns subtitles on, in the order AR → FR → EN, only when the audio is in another language. When tracks carry no language, `PlayContext.langHint` (the category tags) decides. It re-applies when the track list changes (live HLS can add tracks late) unless the user picked a track, and it never reloads the stream on `html5`. What each engine exposes on each device is GA-10.
 
-**After recovery: other sources** ([ADR-0020](adr/0020-several-accounts-together.md) §3; two or more saved accounts). When the same-source recovery above has failed with a trigger code (`FALLBACK_TRIGGERS`: not `DEVICE_OFFLINE`, `UNKNOWN` or a storage code), the other-sources policy looks for the item in the other taking-part accounts through `SourceFinder` (bounded, `user` lane, aborted by a zap, Back or a newer play), by the setting `playback.otherSources`: `ask` (the default) offers up to 3 copies; `auto` starts `exact` copies one after another (at most 2 per account, 3 in all), each a normal `PlaybackController.play` through the same lease with `origin` set; `off` does nothing. A copy's resume points and favourite go to the origin (`origin.itemKey`); from `US-71` on, a copy of the same card that a person chooses plays without `origin` and has its own, and so does the same account's next copy on the card, which comes before the other accounts, without a lookup, when a copy fails (OD-26; ADR-0020 §3.9); the controller asks the policy's `movesOn(ctx)` then, so a start that hung isn't tried a second time. Account-wide failures mark the account out for 10 min, and the controller asks the policy's `refuse(ctx)` before each start, so a start from an out account fails at once without a request. A grouped Live TV row's other sources are its candidates with no lookup.
+**After recovery: other sources** ([ADR-0020](adr/0020-several-accounts-together.md) §3; two or more saved accounts). When the same-source recovery above has failed with a trigger code (`FALLBACK_TRIGGERS`: not `DEVICE_OFFLINE`, `UNKNOWN` or a storage code), the other-sources policy looks for the item in the other taking-part accounts through `SourceFinder` (bounded, `visible` lane, aborted by a zap, Back or a newer play), by the setting `playback.otherSources`: `ask` (the default) offers up to 3 copies, each as soon as it is found; `auto` starts `exact` copies one after another (at most 2 per account, 3 in all), the first one 2 s after a copy was found (`CORE-21b`), each a normal `PlaybackController.play` through the same lease with `origin` set; `off` does nothing. A copy's resume points and favourite go to the origin (`origin.itemKey`); from `US-71` on, a copy of the same card that a person chooses plays without `origin` and has its own, and so does the same account's next copy on the card, which comes before the other accounts, without a lookup, when a copy fails (OD-26; ADR-0020 §3.9); the controller asks the policy's `movesOn(ctx)` then, so a start that hung isn't tried a second time. Account-wide failures mark the account out for 10 min, and the controller asks the policy's `refuse(ctx)` before each start, so a start from an out account fails at once without a request. A grouped Live TV row's other sources are its candidates with no lookup.
 
 ### 4.6 Resume and favourites (LIB-01/02/03; sync Later)
 
@@ -1751,14 +1756,14 @@ Who reads what when two or more accounts are saved:
 | Movies and Series under All accounts | Each account's film or series category list; **one** category of **one** account in the grid | Non-negotiable 5 unchanged: the source switch loads one category at a time |
 | The same with `US-71` (OD-24, ADR-0020 §13) | The entry's category of every account that has it, one list after another, the account in use's first | One entry held, of Movies or of Series; 10,000 copies on a TV and an iPhone, 20,000 elsewhere; the byte guard per list; an account that doesn't fit keeps the line above |
 | A detail page, series page or player of another account | `AccountCatalogues.of(id)` under a `lookup` hold; the route's `?acc=` | One session per account; at most 4 lookup sessions |
-| A failure with other sources | `SourceFinder`: a category list, then one question to the account's index (not for a channel), else at most 2 categories per account; one that didn't answer rests 5 min | Never `listAllItems`, never a build; results in memory only (200, 12 h) |
+| A failure with other sources | `SourceFinder`: one question to each account's index (not for a channel), then a category list and at most 2 categories per account that none has answered for; each request once, 3 servers at a time; an account that didn't answer rests 5 min | Never `listAllItems`, never a build; results in memory only (200, 12 h) |
 
 ```mermaid
 flowchart LR
   F["failed (trigger code)<br/>after same-source recovery"] --> M{"playback.otherSources"}
   M -->|"off"| P0["Panel as US-51c"]
-  M -->|"ask"| L["SourceFinder: other taking-part accounts<br/>(2 at a time, user lane)"] --> O["Panel offers ≤ 3 + Other sources…"]
-  M -->|"auto"| T["Try exact copies in saved order<br/>(≤ 2 per account, ≤ 3 in all)"]
+  M -->|"ask"| L["SourceFinder: other taking-part accounts<br/>(indexes first, then 3 servers at a time, visible lane)"] --> O["Panel offers ≤ 3 + Other sources…"]
+  M -->|"auto"| T["Try exact copies, another server first<br/>(≤ 2 per account, ≤ 3 in all)"]
   O -->|"chosen"| S["PlaybackController.play(copy, origin)<br/>same lease, PlayHolds"]
   T --> S
   S -->|"plays"| N["Notice + source line;<br/>library writes go to origin"]
@@ -1831,8 +1836,8 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 
 | Store | keyPath | Indexes | Content |
 |---|---|---|---|
-| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags), rulesVersion, fetchedAt, hash, bytes }` |
-| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (films, series: the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
+| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags and about), rulesVersion (one number for the languages' and the themes' rules), fetchedAt, hash, bytes }` |
+| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
 | `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail, with the title rules' `rulesVersion` |
 | `epg` | [`accountId`,`channelId`] | — | Now/next, 5 min |
 | `oversize` | [`accountId`,`kind`,`categoryId`] | — | `{ approxBytes, seenAt }`: the category raised `CATEGORY_TOO_LARGE` on this device; expires with the category-list TTL |
@@ -1940,7 +1945,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.
-- The content-language rules carry their own `dataVersion`. A change re-classifies on the next category load; nothing is migrated, and user overrides are kept. The title rules (`TITLE_RULES`) do the same for cached films and series (§4.3).
+- The content-language rules carry their own `dataVersion`, and so do the themes of Salon's own categories (US-72). A change of either re-reads the stored names on the next category load, with no request; nothing is migrated, and user overrides are kept. The stored list has one `rulesVersion` for the two: the languages' in the thousands, the themes' in the rest (2002). The title rules (`TITLE_RULES`) do the same for cached films, series and channels (§4.3).
 
 ---
 

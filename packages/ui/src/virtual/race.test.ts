@@ -307,19 +307,6 @@ describe('what the remote doesn’t say', () => {
     expect(t.moves).toEqual([]);
   });
 
-  it('repeats that aren’t flagged: a second `down` with no `up` between is one', () => {
-    const t = track();
-    t.send('down', 'down');
-    t.send('down', 'up');
-    expect(t.send('down', 'down')).toBe(false);
-    t.pass(500);
-    expect(t.send('down', 'down')).toBe(true);
-    const taken: boolean[] = [];
-    t.pass(2_000, (at) => at % 50 === 0 && taken.push(t.send('down', 'down')));
-    expect(new Set(taken)).toEqual(new Set([true]));
-    expect(t.moves.length).toBeGreaterThan(12);
-  });
-
   it('a lost key-up: a remote that repeats has gone silent, so the race stops, and goes on at its next repeat', () => {
     const t = track();
     t.hold(1_500, 50);

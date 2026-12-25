@@ -529,6 +529,9 @@ export const painting = { on: false };
 
 const twins = new Map<unknown, PaintedTiles<Film>>();
 
+/** Painted twins made so far: a list makes none for the rows it gets from the one before (UI-21b). */
+export const twinsMade = { count: 0 };
+
 /**
  * The painted twin of a test's tile (DESIGN.md §18): the same nodes, made once and written to through a
  * root of their own, so the same test reads both. Nothing while `painting` is off.
@@ -541,6 +544,7 @@ export function twinOf(Tile: ComponentType<TileProps<Film>>): {
   if (twin === undefined) {
     twin = paintedTiles<Film>({
       tile(starred) {
+        twinsMade.count += 1;
         const host = document.createElement('div');
         const found: { control?: HTMLElement; second?: HTMLElement } = {};
         const control = (index: number, name: 'control' | 'second'): TileControl => ({
@@ -642,3 +646,11 @@ export function focusedIndex(): number | undefined {
 
 /** Every element in the document. */
 export const pageElements = (): number => document.getElementsByTagName('*').length;
+
+/** What an element and all in it are: tags, attributes in one order, words. For nodes used again. */
+export function drawing(node: Node | null | undefined): unknown {
+  if (!(node instanceof Element)) return node?.textContent;
+  const attributes = [...node.attributes].map(({ name, value }) => `${name}=${value}`);
+  const inside = [...node.childNodes].map(drawing).filter((words) => words !== '');
+  return [node.tagName, attributes.filter((one) => !/^(class|style)=$/.test(one)).sort(), inside];
+}

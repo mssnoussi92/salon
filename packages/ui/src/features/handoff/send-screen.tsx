@@ -35,6 +35,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { pageReveal } from '../../shell/page-reveal.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -603,7 +604,13 @@ function SendView({ model }: ScreenProps<SendModel>) {
   }
   return (
     <div class={cx(styles.page, mode === 'touch' && styles.touch)}>
-      <FocusZone id="page" layout="column" defaultChild={entry} class={styles.column}>
+      <FocusZone
+        id="page"
+        layout="column"
+        defaultChild={entry}
+        reveal={pageReveal}
+        class={styles.column}
+      >
         <div class={styles.top}>
           {/* ‹ Back where there's a pointer or a finger (05 P4); TV has its Back key. The Sent
               frame has none: Done is the way on. */}

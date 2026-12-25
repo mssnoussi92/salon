@@ -4,10 +4,13 @@
    are TV px ÷ 16 (UX-2). */
 
 /* ---- The page: inside the safe area (TV: 96 / 54 TV px, 05 §3.2); under the header (UI-07),
-   at least the screen's box (`--screen-block-size`), without it the viewport ---- */
+   at least the screen's box (`--screen-block-size`), without it the viewport. The room over the first
+   line is also what a row keeps under it when the page scrolls to it (usePageReveal): on the laptop's
+   table twice the table's own, from higher up, so that it holds the row's hint, on two lines too ---- */
 .page {
   min-block-size: var(--screen-block-size, 100vh);
-  padding-block-start: calc(var(--page-margin-block) + var(--space-6));
+  margin-block-start: calc(-2 * var(--table-lead, 0rem));
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6) + var(--table-lead, 0rem));
   padding-block-end: calc(var(--page-margin-block) + var(--space-8));
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);

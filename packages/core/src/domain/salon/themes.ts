@@ -1,27 +1,45 @@
-// The words that providers write a list's theme in, v1 (US-72; ADR-0024 §3). DATA, tuned as the other
-// rules are: in a data pull request with tests, bumping `dataVersion`. Plain words in English, French
-// and Arabic, and nothing else: no real category, no channel, no service, no brand (ADR-0001). The
-// real names say what is missing: the orchestrator counts it on the laptop (OD-29 item 4).
+// The words that providers write a list's theme in, v2 (US-72; ADR-0024 §3, AM-53). DATA, tuned as the
+// other rules are: in a data pull request with tests, bumping `dataVersion`. Words in English, French
+// and Arabic, never a real category. The real names say what is missing: the orchestrator counts it on
+// the owner's computer (OD-29 item 4), and v2 has the words that the first count asked for.
+//
+// Some lists have no word but a public name: a league, a sports broadcaster, a streaming service, a
+// series of films. Those names are here to be read, and nothing else of theirs: no logo, no picture,
+// no address, no content (ADR-0001).
 //
 // How to write a word: as a person does, in the form without its article and in the masculine for
 // Arabic (`رياضي` reads `الرياضية` too: classify.ts does it for the languages); singular and plural are
 // two words, and an accent changes nothing (`Comedies` is there once). A phrase reads its words in a
 // row, the longest first. Genres are `GENRE_RULES`', quality marks `MATCH_RULES`': neither is copied.
 //
-// Left out on purpose: an English word as a sign of an English film (every provider writes in
-// English); names of services and networks; "24/7", "VIP" and the like, which say how a list is sold.
-import type { ThemeRule, ThemeRules } from './types.ts';
+// Left out on purpose, so that such a list stays in `other`, by its provider's own name: an English word
+// as a sign of an English film (every provider writes in English); actors; the broadcasters of general
+// channels; "24/7".
+import type { PlatformId, ThemeRule, ThemeRules } from './types.ts';
+import { THEME_RULES_VERSION } from './version.ts';
 
 const NEW: ThemeRule = {
-  en: ['New', 'New releases', 'Latest', 'Recent', 'Recently added', 'Just added'],
-  fr: ['Nouveauté', 'Nouveautés', 'Nouveau', 'Nouveaux', 'Récents', 'Derniers ajouts'],
-  ar: ['جديد', 'أحدث', 'حديث', 'مضاف حديثا'],
+  en: ['New', 'New releases', 'Latest', 'Recent', 'Recently added', 'Just added', 'Now showing'],
+  fr: [
+    ...['Nouveauté', 'Nouveautés', 'Nouveau', 'Nouveaux', 'Récents'],
+    ...['Derniers ajouts', 'Dernières sorties'],
+  ],
+  ar: ['جديد', 'أحدث', 'حديث', 'مضاف حديثا', 'مضاف', 'أضيف', 'أضيفت', 'حديثا', 'يعرض الآن'],
 };
-const SPORT: ThemeRule = {
-  en: ['Sport', 'Sports', 'Football', 'Soccer', 'Basketball', 'Tennis', 'Boxing', 'Racing', 'Golf'],
-  fr: ['Sportif', 'Sportifs', 'Foot', 'Boxe', 'Cyclisme'],
-  ar: ['رياضة', 'رياضي', 'كرة القدم', 'كرة', 'مباريات'],
-};
+/** Of a channel and of a film. What a film may also be called ("League", "Fight") is in `live` only. */
+const SPORT = {
+  en: [
+    ...['Sport', 'Sports', 'Football', 'Soccer', 'Basketball', 'Tennis', 'Boxing', 'Racing'],
+    ...['Golf', 'UEFA', 'NBA', 'WNBA', 'NFL', 'NHL', 'MLB', 'MLS', 'NCAA', 'UFC', 'WWE'],
+    ...['Champions League', 'Premier League', 'LaLiga', 'La Liga', 'Bundesliga'],
+    ...['Formula 1', 'ESPN', 'DAZN', 'Eurosport'],
+  ],
+  fr: [
+    ...['Sportif', 'Sportifs', 'Foot', 'Boxe', 'Cyclisme', 'Basket', 'Formule 1'],
+    ...['Ligue 1', 'Ligue des champions'],
+  ],
+  ar: ['رياضة', 'رياضي', 'سبورت', 'كرة القدم', 'كرة', 'مباريات'],
+} as const satisfies ThemeRule;
 const RELIGION: ThemeRule = {
   en: ['Religion', 'Religious', 'Islam', 'Islamic', 'Quran', 'Christian'],
   fr: ['Religieux', 'Religieuse', 'Religions', 'Islamique', 'Coran', 'Chrétien'],
@@ -41,9 +59,34 @@ const DOCUMENTARY: ThemeRule = {
 };
 const STAGE: ThemeRule = {
   en: ['Concert', 'Concerts', 'Theatre', 'Theater', 'Stand-up', 'Plays'],
-  fr: ['Spectacle', 'Spectacles', 'Humoristes'],
+  // The last one is no collection of classics.
+  fr: ['Spectacle', 'Spectacles', 'Humoristes', 'Musique classique'],
   ar: ['حفلات', 'مسرحيات', 'مسرحي'],
   genres: ['music'],
+};
+
+/** The services that `PLATFORMS` names; and a list that says it is of one, and not of which. */
+const PLATFORM: ThemeRule = {
+  en: ['Platform', 'Platforms', 'Streaming', 'Original', 'Originals'],
+  fr: ['Plateforme', 'Plateformes', 'Originaux', 'Originales'],
+  ar: ['منصة', 'منصات', 'أصلي'],
+};
+/** A sign at the end is no word: `Disney+` is `Disney`. */
+const PLATFORMS: Readonly<Record<PlatformId, readonly string[]>> = {
+  netflix: ['Netflix', 'نتفلكس', 'نتفليكس'],
+  disney: ['Disney', 'Disney Plus', 'ديزني'],
+  prime: ['Amazon', 'Amazon Prime', 'Amazon Prime Video', 'Prime Video', 'Prime', 'أمازون'],
+  apple: ['Apple TV', 'Apple TV Plus', 'Apple'],
+  max: ['HBO', 'HBO Max', 'Max'],
+  paramount: ['Paramount', 'Paramount Plus'],
+  hulu: ['Hulu'],
+  peacock: ['Peacock'],
+  shahid: ['Shahid', 'شاهد'],
+  osn: ['OSN'],
+  starzplay: ['StarzPlay', 'Starz Play'],
+  tod: ['TOD', 'تود'],
+  showtime: ['Showtime'],
+  discovery: ['Discovery', 'Discovery Plus'],
 };
 
 /** What films and series share. The genres' plurals are here: `GENRE_RULES` reads one title's words. */
@@ -82,6 +125,7 @@ const STORIES = {
   },
   kids: KIDS,
   documentary: DOCUMENTARY,
+  platform: PLATFORM,
   religion: RELIGION,
 } as const satisfies Readonly<Record<string, ThemeRule>>;
 
@@ -101,9 +145,21 @@ const LINKS = [
   'و',
   'كل',
 ];
+/**
+ * They say nothing of any list: its packaging, its quality, its sound, that it isn't from here. `HEVC`,
+ * `Multi` and the like are `MATCH_RULES`'.
+ */
+const PACKAGING = [
+  ...['VIP', 'RAW', 'LQ', 'FPS', 'Dolby', 'Dolby Vision', 'Audio', 'Multilanguage', 'Multilingue'],
+  ...['Network', 'Package', 'Bouquet', 'باقة', 'باقات', 'Sat', 'Cable', 'Delay', 'Web', 'SRS'],
+  ...['Foreign', 'Étranger', 'Étrangers', 'Étrangères', 'أجنبي'],
+];
+/** The marks of 4K that `MATCH_RULES` hasn't: a theme for films, and nothing elsewhere. */
+const ULTRA_HD = ['Ultra HD', '3840p'];
+const ULTRA_HD_AR = ['فائق الوضوح'];
 
 export const THEME_RULES: ThemeRules = {
-  dataVersion: 1,
+  dataVersion: THEME_RULES_VERSION,
   themes: {
     live: {
       general: {
@@ -116,7 +172,16 @@ export const THEME_RULES: ThemeRules = {
         fr: ['Info', 'Infos', 'Information', 'Actualité', 'Actualités'],
         ar: ['أخبار', 'إخباري'],
       },
-      sport: SPORT,
+      sport: {
+        en: [
+          ...SPORT.en,
+          ...['League', 'Liga', 'Serie A', 'Champions', 'Formula', 'Fight', 'Fights'],
+          ...['Martial arts', 'beIN', 'SSC', 'Al Kass', 'Viaplay'],
+        ],
+        fr: [...SPORT.fr, 'Ligue', 'Arts martiaux'],
+        // The second is Al Kass, and any cup.
+        ar: [...SPORT.ar, 'بي إن', 'كأس'],
+      },
       cinema: {
         en: ['Cinema', 'Movie', 'Movies', 'Film', 'Films', 'Series'],
         fr: ['Série', 'Fiction'],
@@ -153,11 +218,17 @@ export const THEME_RULES: ThemeRules = {
     movie: {
       ...STORIES,
       saga: {
-        en: ['Saga', 'Sagas', 'Collection', 'Collections', 'Trilogy', 'Box set', 'Box sets'],
-        fr: ['Intégrale', 'Intégrales', 'Trilogie', 'Coffret', 'Coffrets'],
-        ar: ['سلسلة', 'سلاسل'],
+        en: [
+          ...['Saga', 'Sagas', 'Collection', 'Collections', 'Trilogy', 'Box set', 'Box sets'],
+          ...['Classic', 'Classics', 'Christmas', 'Marvel', 'DC', 'James Bond'],
+        ],
+        fr: [
+          ...['Intégrale', 'Intégrales', 'Trilogie', 'Coffret', 'Coffrets'],
+          ...['Classique', 'Classiques', 'Noël'],
+        ],
+        ar: ['سلسلة', 'سلاسل', 'كلاسيك', 'كلاسيكي', 'كلاسيكيات', 'قديم'],
       },
-      uhd: { en: ['4K', 'UHD', 'Ultra HD', '2160p'], fr: [], ar: [] },
+      uhd: { en: ['4K', 'UHD', '2160p', ...ULTRA_HD], fr: [], ar: ULTRA_HD_AR },
       music: STAGE,
       sport: SPORT,
     },
@@ -173,20 +244,34 @@ export const THEME_RULES: ThemeRules = {
     },
   },
   neutral: {
-    live: [...LINKS, 'Live', 'TV', 'Channel', 'Channels', 'Chaîne', 'Chaînes', 'قنوات', 'قناة'],
-    movie: [
-      ...LINKS,
-      'VOD',
-      'Movie',
-      'Movies',
-      'Film',
-      'Films',
-      'Cinema',
-      'أفلام',
-      'فيلم',
-      'سينما',
+    live: [
+      ...[...PACKAGING, ...ULTRA_HD, ...ULTRA_HD_AR],
+      ...['Live', 'TV', 'Channel', 'Channels', 'Chaîne', 'Chaînes', 'قنوات', 'قناة'],
+      // A theme of films and series: a list of channels isn't looked for by it.
+      ...[...PLATFORM.en, ...PLATFORM.fr, ...PLATFORM.ar, ...Object.values(PLATFORMS).flat()],
     ],
-    series: [...LINKS, 'TV', 'Series', 'Serie', 'TV shows', 'مسلسلات', 'مسلسل'],
+    movie: [
+      ...[...PACKAGING, 'Series', 'Serie'],
+      ...['VOD', 'Movie', 'Movies', 'Film', 'Films', 'Cinema', 'أفلام', 'فيلم', 'سينما'],
+    ],
+    series: [
+      ...[...PACKAGING, ...ULTRA_HD, ...ULTRA_HD_AR],
+      ...['TV', 'Series', 'Serie', 'TV shows', 'مسلسلات', 'مسلسل'],
+    ],
+  },
+  links: LINKS,
+  neutralBeside: ['Box', 'Play', 'Plus', 'Office'],
+  not: ['غير'],
+  readsPlatforms: true,
+  platforms: PLATFORMS,
+  ordinary: [
+    ...['Prime', 'Apple', 'Max', 'Paramount', 'Peacock', 'Shahid', 'شاهد', 'TOD', 'تود'],
+    ...['Showtime', 'Discovery', 'Original', 'Originals', 'Originaux', 'Originales', 'أصلي'],
+  ],
+  yielding: {
+    words: ['beIN', 'بي إن', 'Viaplay'],
+    // In English a service's "shows" are often its series.
+    besides: ['news', 'events', 'new', 'saga', 'uhd', 'shows', 'dubbed'],
   },
   // The codes are those of the language rules, version 2 (`CORE-18c`): version 1 reads fewer.
   countries: {

@@ -8,6 +8,7 @@ import {
   parseAccountId,
   TITLE_RULES,
   type AccountId,
+  type CatalogueKind,
   type Category,
   type CategoryTagger,
   type ContentLanguageRules,
@@ -69,6 +70,7 @@ interface Options {
   /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
   readonly maxCategoryBytes?: number | null;
   readonly listRefused?: ListRefused;
+  readonly sourceOnce?: FakeSource;
 }
 
 async function setup(o: Options = {}) {
@@ -89,6 +91,7 @@ async function setup(o: Options = {}) {
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
     ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
+    ...(o.sourceOnce === undefined ? {} : { sourceOnce: () => o.sourceOnce ?? fake }),
   });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
@@ -408,7 +411,7 @@ describe('categories', () => {
 
 describe('clean titles of what is stored (US-29b)', () => {
   /** A film or a series as `readItem` gives it. */
-  const titled = (kind: 'movie' | 'series', name: string, title: string, year?: number) => ({
+  const titled = (kind: CatalogueKind, name: string, title: string, year?: number) => ({
     ...item(kind, '1', name),
     title,
     ...(year === undefined ? {} : { year }),
@@ -433,7 +436,7 @@ describe('clean titles of what is stored (US-29b)', () => {
     }
   }
 
-  it('stores films and series with the rules’ version, and channels with none', async () => {
+  it('stores the lists of every kind and the details with the rules’ version', async () => {
     const { storage, repo } = await setup();
     await repo.items('movie', '1');
     await repo.items('series', '1');
@@ -449,7 +452,7 @@ describe('clean titles of what is stored (US-29b)', () => {
     const { dataVersion } = TITLE_RULES;
     expect(new Map(versions('items') as [string, unknown][])).toEqual(
       new Map([
-        ['live', undefined],
+        ['live', dataVersion],
         ['movie', dataVersion],
         ['series', dataVersion],
       ]),
@@ -509,12 +512,30 @@ describe('clean titles of what is stored (US-29b)', () => {
     expect(source.count('listItems')).toBe(1);
   });
 
-  it('leaves a channel as it is stored', async () => {
-    const { source, repo } = await setup();
-    source.items.set('1', [item('live', '1', 'FR - Example News HD')]);
+  it('cleans the channels stored before too, with no request and no event: marks and headings only', async () => {
+    const { storage, db, source, repo, events } = await setup();
+    const names = ['FR - Example News HD', '↺ Larkhollow News', '##### SPORT #####'];
+    source.items.set(
+      '1',
+      names.map((name) => titled('live', name, name)),
+    );
     await repo.items('live', '1');
     await flush();
-    expect((await repo.items('live', '1')).data[0]?.title).toBe('FR - Example News HD');
+    await storeAs(storage, db, 'items', beforeRules);
+
+    const read = await repo.items('live', '1');
+    expect(read).toMatchObject({ origin: 'cache', stale: false, fetchedAt: NOW });
+    expect(read.data.map(({ name, title }) => [name, title])).toEqual([
+      ['FR - Example News HD', 'FR - Example News HD'],
+      ['↺ Larkhollow News', 'Larkhollow News'],
+      ['##### SPORT #####', 'SPORT'],
+    ]);
+    await flush();
+    expect(storage.rows('salon-cache', CACHE_STORES.items)).toMatchObject([
+      { rulesVersion: TITLE_RULES.dataVersion, data: read.data },
+    ]);
+    expect(source.count('listItems')).toBe(1);
+    expect(events).toEqual([]);
   });
 
   it('cleans stored details too: a film’s with its tags, and one with no item as it is', async () => {
@@ -675,6 +696,50 @@ describe('time to live and revalidation', () => {
     await repo.categories('movie');
     await flush();
     expect(usageRows(storage)[0]?.lastUsedAt).toBe(NOW + MINUTE);
+  });
+});
+
+describe('answerWithinMs (CORE-21b; its times are in worker/answer-within.test.ts)', () => {
+  it('asks the source that never retries, and gives an old entry with nothing refreshed behind', async () => {
+    const sourceOnce = new FakeSource();
+    const { clock, source, repo } = await setup({ sourceOnce });
+    const answerWithinMs = 6_000;
+    await repo.categories('movie', { answerWithinMs, priority: 'visible' });
+    await flush();
+    clock.advance(CATALOGUE_TTL_MS.categories + 1);
+    const old = await repo.categories('movie', { answerWithinMs });
+    expect(old).toMatchObject({ stale: true, origin: 'cache', fetchedAt: NOW });
+    await flush();
+    expect(sourceOnce.calls.map((c) => [c.method, c.opts?.priority])).toEqual([
+      ['listCategories', 'visible'],
+    ]);
+    const fresh = await repo.categories('movie', { answerWithinMs, forceRefresh: true });
+    expect(fresh).toMatchObject({ stale: false, origin: 'network' });
+    expect(sourceOnce.count('listCategories')).toBe(2);
+    expect(source.calls).toEqual([]);
+  });
+
+  it('a page that joined its read asks again when it fails, but not past the byte guard', async () => {
+    for (const [code, asked] of [
+      ['PROVIDER_UNREACHABLE', 1],
+      ['CATEGORY_TOO_LARGE', 0],
+    ] as const) {
+      const sourceOnce = new FakeSource();
+      const { source, repo } = await setup({ sourceOnce });
+      sourceOnce.holding = true;
+      sourceOnce.failures.set('listItems', fail(code, 'load-category'));
+      source.items.set('7', films(2));
+      const look = failureOf(repo.items('movie', '7', { answerWithinMs: 6_000 }));
+      await flush();
+      const page = repo.items('movie', '7').then(
+        ({ data }) => data.length,
+        () => 'failed',
+      );
+      await flush();
+      sourceOnce.release();
+      expect(await look).toMatchObject({ code });
+      expect([await page, source.count('listItems')]).toEqual([asked === 1 ? 2 : 'failed', asked]);
+    }
   });
 });
 

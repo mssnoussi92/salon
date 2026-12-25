@@ -663,6 +663,17 @@ describe('item facts and levels (ADR-0020 §2.2, §2.3; CORE-19b `itemFactsOf`, 
       langFacts: [],
     });
   });
+  it('a heading sold as a channel has a key of its own kind: it meets no channel, only the same heading', () => {
+    const keyOf = (name: string, tags: readonly LangTag[] = []) =>
+      itemFactsOf({ kind: 'live', name }, tags)?.key;
+    expect(keyOf('##### Example Sports #####')).toBe('# example sports');
+    expect(keyOf('=== EXAMPLE SPORTS ===')).toBe('# example sports');
+    expect(keyOf('🔴 Example Sports ✅')).toBe('example sports');
+    // A film's name is a name, whatever is around it.
+    expect(itemFactsOf({ kind: 'movie', name: '=== Example Sports ===' }, [])?.key).toBe(
+      'example sports',
+    );
+  });
   it('a name of quality and version words only ("HD", "MULTI 4K") gives no facts (null)', () => {
     for (const name of ['HD', 'MULTI 4K', 'FR: HD', 'VOSTFR', '', '[ ]', 'FHD | HEVC']) {
       expect(itemFactsOf({ kind: 'movie', name }, []), name).toBeNull();

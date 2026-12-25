@@ -4,50 +4,16 @@
 import type { CatalogueKind } from '../catalogue.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { GenreId } from '../smart/types.ts';
+import type {
+  CategoryAbout,
+  CountryId,
+  FilmYear,
+  PlatformId,
+  SalonGroup,
+  ThemeId,
+} from './about.ts';
 
-/**
- * Whose entry it is, in the order of the rail. Between `all` and `sub` the household's languages
- * stand in its own order (`SalonChoices.languages`).
- *
- * - `all`: every language together: the years, the best rated;
- * - `sub`: another language, with subtitles;
- * - `unsaid`: no name says the language. The names say the theme all the same;
- * - `other`: languages outside the household's, when it shows them (US-63).
- */
-export const SALON_GROUPS = ['all', 'ar', 'fr', 'en', 'sub', 'unsaid', 'other'] as const;
-export type SalonGroup = (typeof SALON_GROUPS)[number];
-
-/** What a list is about. Their names are the screens', by these IDs. */
-export const THEME_IDS = [
-  'new',
-  'general',
-  'ramadan',
-  'news',
-  'sport',
-  'cinema',
-  'action',
-  'comedy',
-  'drama',
-  'crime',
-  'horror',
-  'science-fiction',
-  'kids',
-  'documentary',
-  'saga',
-  'uhd',
-  'shows',
-  'music',
-  'religion',
-  'dubbed',
-  'events',
-  'top',
-  'adult',
-  'other',
-] as const;
-export type ThemeId = (typeof THEME_IDS)[number];
-
-/** Films only: a year of its own, `2026`. */
-export type FilmYear = number;
+export * from './about.ts';
 
 /**
  * `live/ar/sport`, `movie/all/2026`, `movie/fr/2025`, `live/all/adult`: kept in settings and in the
@@ -62,45 +28,10 @@ export interface SalonCategory {
   readonly about: ThemeId | FilmYear;
 }
 
-/** The Arab countries, by ISO code, and the Gulf, which many names say as one. */
-export const COUNTRY_IDS = [
-  'ae',
-  'bh',
-  'dz',
-  'eg',
-  'iq',
-  'jo',
-  'kw',
-  'lb',
-  'ly',
-  'ma',
-  'mr',
-  'om',
-  'ps',
-  'qa',
-  'sa',
-  'sd',
-  'sy',
-  'tn',
-  'ye',
-  'gulf',
-] as const;
-export type CountryId = (typeof COUNTRY_IDS)[number];
-
-/** What one category's name says. It is never empty: an unknown name is `unsaid` and `other`. */
-export interface CategoryReading {
-  /** One at least, never `all`. `other` only when the name says other languages and no more. */
-  readonly groups: readonly SalonGroup[];
-  /**
-   * One at least. `general`: the name says nothing more ("Arabic films"). `other`: it does, in words
-   * that no rule knows. `adult` is alone, and such a list has no year: its one entry is
-   * `‹kind›/all/adult`, whatever else its name says.
-   */
-  readonly themes: readonly ThemeId[];
-  /** As the name writes them, "2026", "2025-2026": in order, and of a span its two ends. */
-  readonly years: readonly FilmYear[];
-  /** Of an Arabic list, or of one that says no language: a signal may still place that one. */
-  readonly countries: readonly CountryId[];
+/** The same with the words, for the count: nothing of these is kept. */
+export interface CategoryReading extends CategoryAbout {
+  /** What is read now always has it. */
+  readonly platforms: readonly PlatformId[];
   /** The rules' own phrases that matched: what a count may say. */
   readonly matched: readonly string[];
   /** The provider's words that no rule knows: they stay on the device, and out of every count. */
@@ -118,7 +49,7 @@ export interface ThemeRule {
 
 /** Matched like the language rules' phrases: the longest wins, each part of a name on its own. */
 export interface ThemeRules {
-  /** Raised by every change: the names are read again, and an index counts as old. */
+  /** `THEME_RULES_VERSION`: raised by every change. The names are read again, and an index counts as old. */
   readonly dataVersion: number;
   /** By kind: "Films" is a theme of Live TV, and says nothing in a list of films. */
   readonly themes: Readonly<Record<CatalogueKind, Readonly<Partial<Record<ThemeId, ThemeRule>>>>>;
@@ -128,6 +59,33 @@ export interface ThemeRules {
    * rules know, and the countries.
    */
   readonly neutral: Readonly<Record<CatalogueKind, readonly string[]>>;
+  /** They say nothing either: they join two words ("of"), or say "all of them". */
+  readonly links: readonly string[];
+  /**
+   * They say nothing next to a neutral word or to each other (`VIP PLAY`, `BOX OFFICE`). Alone, or next
+   * to any other word, they are part of a name (`EXAMPLE PLUS`, `The Office`).
+   */
+  readonly neutralBeside: readonly string[];
+  /** Before a marker of subtitles they say the contrary: `غير مترجم`, not subtitled. Else nothing. */
+  readonly not: readonly string[];
+  /**
+   * False takes the theme `platform` away, and its lists go back to `other`: the household sees it once
+   * and may say no (AM-53). Live TV has no such theme, and there these words say nothing.
+   */
+  readonly readsPlatforms: boolean;
+  /** Each says `platform`, and which one. */
+  readonly platforms: Readonly<Record<PlatformId, readonly string[]>>;
+  /**
+   * Words of `platform` that are ordinary words, or a person's name, as well: they count when the rules
+   * know every other word of their part. `PRIME` is a platform, `Prime Minister` isn't.
+   */
+  readonly ordinary: readonly string[];
+  /**
+   * These words and those of `platform` give way to another theme that the name says: the comedies of a
+   * platform are looked for among the comedies, and `beIN Movies` is no sport. But not to a theme of
+   * `besides`, which says when a list came, or how it is: the list is then in both.
+   */
+  readonly yielding: { readonly words: readonly string[]; readonly besides: readonly ThemeId[] };
   /**
    * `codes` only where the language rules read a code ("MA | …"), `words` anywhere in a name.
    */

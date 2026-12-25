@@ -4,6 +4,21 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-31 · The home server may ask the film database at any hour (2026-12-25)
+Owner decision, given in chat on 2026-12-25, after the key was typed. The design had TMDB asked from 01:00 to 07:00 only, so as not to disturb anybody, and the orchestrator had said so. The owner answered that they can do without Salon meanwhile, and that the work may be done outside the night ("je peux ne pas utilisé le salon donc c'est pas u, souci pour moi si tu fait le travail hors nuit"). Recorded by the orchestrator.
+
+**Decision:** the home server's work for the film database isn't kept for the night. It may run by day as well.
+
+**How** (the orchestrator's part, which it can change):
+- **The first pass starts as soon as it can,** at any hour: the key is there, About has the logo and the notice (TMDB's terms), and an index is there. It goes on until every title that lacks something was asked about once. A new account, or an index built again with new titles, is a first pass too, for those titles alone.
+- **What comes back every few months stays at night:** facts asked again after 150 days, from 01:00 to 07:00 in the server's time zone. The look at the ages that deletes at 180 days is done every night at least.
+- **It gives way by day as at night:** one request at a time, 4 a second at most, nothing while an index is built. A search and a page keep the limits they have (US-37, ADR-0011) while it runs.
+- **The facts go into the index files at the end of each stretch,** and a stretch ends after an hour at most, so what was found in the first hour is used after it. An entry that was empty, so not shown, comes back with the catalogue's next preparation.
+- It changes `US-73` AC5, `CMP-06` and ADR-0024 §9. The five accounts measured then need nine hours at one request a title, or eighteen at two, instead of two to four nights.
+- The other nights' work of the server doesn't change: the backup and the updates keep their hours (06 §6).
+
+---
+
 ## OD-30 · A country is a filter inside one Arabic list, and opening Movies or Series may prepare the catalogue (2026-12-25)
 Owner decision, given in chat in the night of 2026-12-25. With the design of Salon's own categories ([ADR-0024](adr/0024-salon-categories.md)), the orchestrator put two questions, each with a recommendation. The owner approved the recommendations ("Je valide tes recommandations"). Recorded by the orchestrator.
 
@@ -53,6 +68,7 @@ Owner decision, given in chat on 2026-12-24. The orchestrator told the owner the
 - the technique, in ADR-0023 §2 and `UI-21`'s brief;
 - the limits, in ADR-0021 §1.5, two of them set by us: 350 MB for this TV, and the frames judged by the decoder's count;
 - the order of the items: what starts now and what waits for `UI-21` is in [07 §6.1](07-delivery-plan.md).
+- **The result (2026-12-25): the web stays, one interface for every device.** On the owner's TV the lists of channels and the wall of films pass wherever Salon shows them, and two hours over a video pass every row. Three rows are over their limits: a wall of films over a video, which no screen of Salon has; a single press among the categories over a video, whose cause is known (`UI-21b` changes it; not measured again on the TV yet); and the frames dropped in five minutes, which the two hours don't show again. The orchestrator reads this as passed and told the owner so, with the figures ([ADR-0021](adr/0021-android-app.md) §1.5). Plan B isn't started.
 
 ---
 

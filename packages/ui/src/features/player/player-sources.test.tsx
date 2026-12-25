@@ -146,7 +146,10 @@ class Finder {
   readonly answers = new Map<AccountId, AccountSearch>();
   readonly signals: AbortSignal[] = [];
   holding = false;
+  /** One more account is looked in, and never answers. */
+  isOpen = false;
   private held: (() => void)[] = [];
+  private results: WritableStore<readonly AccountSearch[]> | null = null;
   private readonly order: () => readonly AccountId[];
   constructor(order: () => readonly AccountId[]) {
     this.order = order;
@@ -170,6 +173,13 @@ class Finder {
     for (const go of held) go();
   }
 
+  /** Account `id` answers while the others are still looked in. */
+  tell(id: AccountId): void {
+    const answer = this.answers.get(id);
+    if (answer === undefined) throw new Error('no answer to tell');
+    this.results?.update((rows) => rows.map((row) => (row.accountId === id ? answer : row)));
+  }
+
   find(origin: FindOrigin, opts: FindOpts & { readonly signal?: AbortSignal }): FindRun {
     if (opts.signal !== undefined) this.signals.push(opts.signal);
     const ids = this.order().filter(
@@ -179,8 +189,12 @@ class Finder {
       (id): AccountSearch => this.answers.get(id) ?? { state: 'not-found', accountId: id },
     );
     const results = writable<readonly AccountSearch[]>(
-      ids.map((id) => ({ state: 'looking', accountId: id })),
+      [...ids, ...(this.isOpen ? [idOf(99)] : [])].map((id) => ({
+        state: 'looking',
+        accountId: id,
+      })),
     );
+    this.results = results;
     const answer = (): readonly AccountSearch[] => {
       results.set(rows);
       return rows;
@@ -314,9 +328,9 @@ async function setup(
 const FAILED = appError('STREAM_FAILED', 'play');
 
 /** The controller gives up on `ctx`: the release, then `failed`; the policy's turn settles. */
-async function fail(p: Player, ctx: PlayContext): Promise<void> {
+async function fail(p: Player, ctx: PlayContext, error = FAILED): Promise<void> {
   p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
-  p.act(() => p.playback.state.set({ s: 'failed', ctx, error: FAILED, external: [] }));
+  p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
   await settle();
 }
 
@@ -360,16 +374,44 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     expect(spare).toBeGreaterThan(backup);
     expect(shown.indexOf(playerEn['player.sources.more'])).toBeGreaterThan(spare);
     expect(p.focused()).toBe('retry');
-    // Down from the actions reaches the first offer, then Other sources…, then back up.
+    // One under the other: Down from the actions reaches them in order, then Other sources….
+    for (const id of ['offer-0', 'offer-1', 'sources-more']) {
+      p.press('down');
+      expect(p.focused()).toBe(id);
+    }
+    for (const id of ['offer-1', 'offer-0', 'retry']) {
+      p.press('up');
+      expect(p.focused()).toBe(id);
+    }
+  });
+
+  it('each offer comes as soon as it is found, after those there; Back stops the look (CORE-21b)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(yearless(FILM), B, 'likely'), copyOf({ ...FILM, year: 2019 }, C));
+    finder.holding = true;
+    // Until it ends: another account never answers.
+    finder.isOpen = true;
+    await fail(p, await film(s));
+    const offers = (): string[] => plainButtons(p).filter((words) => words.startsWith('Play from'));
+    const unsure = `${plain(offer('Backup'))} · ${playerEn['player.sources.label.year']}`;
+    p.act(() => finder.tell(B));
+    await settle();
+    expect(offers()).toEqual([unsure]);
+    expect(p.text()).toContain(playerEn['player.sources.looking']);
     p.press('down');
     expect(p.focused()).toBe('offer-0');
-    p.press('right');
-    expect(p.focused()).toBe('offer-1');
-    p.press('down');
-    expect(p.focused()).toBe('sources-more');
-    p.press('up');
-    p.press('up');
-    expect(p.focused()).toBe('retry');
+    const focused = document.activeElement;
+    // A better one comes: after it, and the focus stays on the same key.
+    p.act(() => finder.tell(C));
+    await settle();
+    expect(offers()).toEqual([unsure, plain(offer('Spare'))]);
+    expect(document.activeElement).toBe(focused);
+    expect(finder.signals.map(({ aborted }) => aborted)).toEqual([false]);
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    expect(finder.signals.map(({ aborted }) => aborted)).toEqual([true]);
   });
 
   it('an offer plays its copy: "Trying…", then the notice for 4 s and the source line', async () => {
@@ -1048,12 +1090,8 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     p.act(() => p.playback.state.set({ s: 'idle' }));
   }
   /** `ctx` fails because its account has expired. */
-  async function expired(p: Player, ctx: PlayContext): Promise<void> {
-    const error = appError('ACCOUNT_EXPIRED', 'play');
-    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
-    p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
-    await settle();
-  }
+  const expired = (p: Player, ctx: PlayContext): Promise<void> =>
+    fail(p, ctx, appError('ACCOUNT_EXPIRED', 'play'));
   /** The same; then the panel's Replace details. */
   async function expires(p: Player, ctx: PlayContext): Promise<void> {
     await expired(p, ctx);
@@ -1188,6 +1226,34 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
+
+    it.each(OTHER_SOURCES_MODES)(
+      'its file’s format, not that of the film on screen (%s, CHORE-CARDS-20)',
+      async (mode) => {
+        const [film, , there] = CARD.sources as [AccountItem, AccountItem, AccountItem];
+        const inMkv = { ...there, item: { ...there.item, container: 'mkv' } };
+        const opened = filmContextOf(FILMS, 1);
+        const s = await start(
+          { ...CARD, sources: [film, inMkv] },
+          {
+            ...opened,
+            item: { ...opened.item, container: 'mp4' },
+          },
+        );
+        const { p } = s;
+        await s.policy().setMode(mode);
+        const unsupported = appError('FORMAT_UNSUPPORTED', 'play');
+        const says = (format: string): string => `This video is ${format}, which this TV`;
+        await choose(p, 'Example Film 2');
+        await fail(p, last(p), unsupported);
+        expect(p.text()).toContain(says('MKV'));
+        // Try again plays the film from before the choice: its own words then.
+        p.act(() => p.button('Try here anyway').click());
+        expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey });
+        await fail(p, last(p), unsupported);
+        expect(p.text()).toContain(says('MP4'));
+      },
+    );
 
     it('a channel of that account in a grouped list, zapped to', async () => {
       const [one, two] = liveChannels(2) as [ItemSummary, ItemSummary];
@@ -1402,6 +1468,67 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     await ends(p);
     p.act(() => p.button(playerEn['player.again']).click());
     expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
+  });
+
+  describe('there and back within 400 ms: the film is as it was (CHORE-CARDS-20)', () => {
+    const starts = (p: Player): void =>
+      p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    function thereAndBack(p: Player): void {
+      p.press('channelUp');
+      expect(line(p)).toContain('Film 3');
+      p.press('channelDown');
+      p.act(() => p.clock.advance(400));
+    }
+
+    it('its failure keeps what the other accounts offer, and the way to the sheet', async () => {
+      const s = await start(null);
+      const { p, finder } = s;
+      finder.give(copyOf(FILM_2, B));
+      await fail(p, last(p));
+      const before = plainButtons(p);
+      expect(before).toEqual(
+        expect.arrayContaining([plain(offer('Backup')), playerEn['player.sources.more']]),
+      );
+      thereAndBack(p);
+      expect(plainButtons(p)).toEqual(before);
+      p.act(() => p.button(offer('Backup')).click());
+      expect(last(p)).toMatchObject({ accountId: B, origin: { itemKey: mine.itemKey } });
+    });
+
+    it('an offer chosen that fails after that: the others come back', async () => {
+      const s = await start();
+      const { p, finder } = s;
+      finder.give(theirs);
+      await fail(p, last(p));
+      p.act(() => p.button(playerEn['player.sources.version']).click());
+      await settle();
+      starts(p);
+      thereAndBack(p);
+      expect(p.text()).toContain(playerEn['player.sources.version.next']);
+      await fail(p, last(p));
+      expect(plainButtons(p)).toContain(plain(offer('Backup')));
+    });
+
+    it.each(['still starting', 'playing already'])(
+      'the film broke meanwhile, and its account’s next copy is %s: that one is on screen',
+      async (now) => {
+        const s = await start();
+        const { p } = s;
+        await s.policy().setMode('auto');
+        p.press('channelUp');
+        await fail(p, last(p));
+        expect(last(p).itemKey).toBe(mineIn4K.itemKey);
+        starts(p);
+        if (now === 'playing already') plays(p, 620);
+        p.press('channelDown');
+        p.act(() => p.clock.advance(400));
+        if (now === 'still starting') plays(p, 620);
+        expect(p.text()).not.toContain(playerEn['player.starting']);
+        await ends(p);
+        p.act(() => p.button(playerEn['player.again']).click());
+        expect(last(p)).toMatchObject({ accountId: A, itemKey: mineIn4K.itemKey, startAtSec: 0 });
+      },
+    );
   });
 
   // Two subscriptions on one server: a copy has the key of the source it takes the place of.

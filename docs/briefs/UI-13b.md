@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews §3 |
 | Design PR first? | **yes:** §3's types with tests, no view |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | **In review (PR #84), the design pull request.** Its merge freezes the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **The TV's side stays provisional until `UI-21` is measured on the owner's TV** (OD-28): `tableTop`'s values, `useWall` on the TV, the window's rhythm there. If `UI-21` changes one of them, a pull request changes the type and the laptop follows. **Next: the laptop's pull request;** which steps it takes and which wait: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9 |
+| Status | **Merged: the design pull request (#84)**, which froze the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **Merged (#160): the laptop's half of the first pull request** (b1, b2, b3, b4 and b5 for the laptop). **The TV's half starts now:** `UI-21` passes on the owner's TV (2026-12-25, [ADR-0021](../adr/0021-android-app.md) §1.5), with the whole look and `UI-21`'s own lists. `tableTop`'s values, `useWall` on the TV and the window's rhythm there are frozen by it; if one has to change, that pull request changes the type and the laptop follows. What waits: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9. Then the second pull request (b7, b8) |
 
 ## 1. Goal
 The TV and the laptop get the frame every screen of the new look stands in (OD-22): one line at the top, a wall that says what the remote is on, a table that holds what one chooses from, and one kind of sheet for the rest. `UI-14`, `UI-17` and `UI-18` start on the first pull request.
@@ -90,7 +90,7 @@ export interface SlotKey { readonly id: string; readonly label: string; readonly
 - **Deletes in the same pull request:** the two header lines and their slide, the TV popover, the banner's boxes; `useHeaderSlide` does nothing from here on, and `UI-14`, `UI-15` and `UI-17` each drop their call.
 
 ## 6. Dependencies
-`UI-13a` (merged); `UI-21`'s result for the TV's half (status line). `CORE-11e` isn't needed: without a backdrop the window shows the poster.
+`UI-13a` and `UI-21` (merged; measured on the TV). `CORE-11e` isn't needed: without a backdrop the window shows the poster.
 
 ## 7. Test plan
 - **Unit:** the stores of `StageSpec`, wall, choices and notice.
@@ -100,7 +100,7 @@ export interface SlotKey { readonly id: string; readonly label: string; readonly
 - **Device checks** (owner, staging): steps in the light on a TV panel; reading from 3 m.
 
 ## 8. Budgets
-First-download JS is at **145.2 KB** (2026-12-24, limit 150, `US-37` needs part of the rest). The design pull request adds nothing to it. **The laptop's half: 0.5 KB at most,** because its frame and the window are chunks of their own, loaded as touch's is, so a TV and a phone never load them (DESIGN.md §10). Back climbs and the held OK (0.3) come with their first caller. When only the TV draws today's header, it becomes a chunk too and gives back 4.2 KB. Still too much: the item stops and asks; the limit isn't moved. Entry styles ≤ 15 (10.1), all styles ≤ 45 (42.0). TV: ≤ 1,500 elements; the wall adds 16 at most.
+First-download JS is at **145.2 KB** (2026-12-24, limit 150, `US-37` needs part of the rest). The design pull request adds nothing to it. **The laptop's half: 0.5 KB at most,** because its frame and the window are chunks of their own, loaded as touch's is, so a TV and a phone never load them (DESIGN.md §10). Back climbs and the held OK (0.3) come with their first caller. When only the TV draws today's header, it becomes a chunk too and gives back 4.2 KB. Still too much: the item stops and asks; the limit isn't moved. Entry styles ≤ 15 (10.1), all styles ≤ 45 (42.0; ≤ 50 while the TV has its old and new ones at once, `UI-21`). TV: ≤ 1,500 elements; the wall adds 16 at most.
 
 ## 9. Privacy and safety notes
 No `style` attribute in HTML (values through the CSSOM or classes). The window asks for pictures through the image queue only. One stream (rule 4): no video ever plays in the window.
@@ -109,9 +109,10 @@ No `style` attribute in HTML (values through the CSSOM or classes). The window a
 Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-17`); the touch side (`UI-13c`); J1, J2, J5 to J12, J14 to J18; Search.
 
 ## 11. Open points
-`UI-21`'s result, for the TV's half: the orchestrator. UNVERIFIED: that the light and the picture's fade hold 100 ms on the CHiQ and the LG.
+The light, the window, the halo and the slide change no result on the owner's TV (`UI-21`, 2026-12-25: 1 ms at P50 and 4 to 11 at P90, over a video). UNVERIFIED: the same on the LG, and Home's evening grid on either.
 
 ## Found since this brief was written (2026-12-23)
 - The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
 - `UI-13c` was merged first (#96), and its `touchLight` is a step of the default light already. The step above it, the route's own `stage`, comes with the laptop's pull request (`UI-13c` §3; DESIGN.md §3, §9).
-- The laptop's places of the light in 05 §2.12 are for a page 1440 wide, not 1280: the laptop's pull request corrects the line, and writes its widths in §3.6.
+- The laptop's places of the light in 05 §2.12 were for a page 1440 wide, not 1280: corrected with the laptop's pull request, which wrote its measures in §3.6.
+- **Back in a section on the laptop** (b5) goes Home at once, as 05 §5.2 row 7b and `back-climbs.ts` say: "the top of the page with the top line focused, then Home" is the TV's.

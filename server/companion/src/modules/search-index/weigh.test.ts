@@ -84,7 +84,7 @@ describe('what an answer weighs', () => {
       ]);
       return [new Scales().add(text), new TextDecoder().decode(text).length];
     };
-    // Two bytes for each letter, and the text is there twice.
+    // Two bytes for each letter, and as much beside the text: its bytes, then its values.
     for (const letter of ['é', 'ق', 'aق', '中', '\u{40000}']) {
       const [weight, letters] = weighed([...Buffer.from(letter)]);
       expect(weight / letters, letter).toBeCloseTo(4, 1);
