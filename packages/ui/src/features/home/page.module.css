@@ -130,33 +130,6 @@
   content: '';
 }
 
-/* The rows scroll under a finger or two; the laptop shows the bar while the mouse is over the row, and
-   keeps its place, so that nothing moves. */
-.strip,
-.quarters,
-.railViewport {
-  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
-  scrollbar-width: none;
-}
-
-.strip::-webkit-scrollbar,
-.quarters::-webkit-scrollbar,
-.railViewport::-webkit-scrollbar {
-  display: none;
-}
-
-:root[data-ui='desktop'] .strip::-webkit-scrollbar,
-:root[data-ui='desktop'] .railViewport::-webkit-scrollbar {
-  display: block;
-  block-size: 0.5rem;
-}
-
-.strip:hover::-webkit-scrollbar-thumb,
-.railViewport:hover::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-surface-3);
-}
-
 /* A rail of posters or plates: as tall as its cards and their ring room, its first card at the margin. */
 .rail {
   block-size: var(--rail-block);
@@ -244,6 +217,35 @@
 
 .quarter > :nth-child(n + 3) {
   margin-block-start: var(--space-4);
+}
+
+/* ---- What scrolls, and its bar ---- */
+
+/* The rows scroll under a finger or two; the laptop shows the bar while the mouse is over the row, and
+   keeps its place, so that nothing moves. `scrollbar-width` is for touch alone: a Chromium that knows it
+   ignores the bar drawn below as soon as it has a value. */
+:root[data-ui='touch'] .strip,
+:root[data-ui='touch'] .quarters,
+:root[data-ui='touch'] .railViewport {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
+  scrollbar-width: none;
+}
+
+:root[data-ui='touch'] .strip::-webkit-scrollbar,
+:root[data-ui='touch'] .quarters::-webkit-scrollbar,
+:root[data-ui='touch'] .railViewport::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-ui='desktop'] .strip::-webkit-scrollbar,
+:root[data-ui='desktop'] .railViewport::-webkit-scrollbar {
+  block-size: 0.5rem;
+}
+
+.strip:hover::-webkit-scrollbar-thumb,
+.railViewport:hover::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-3);
 }
 
 /* ---- A 16:9 card: the picture, then the name with its ⋯, then one line (05 §2.16) ---- */
@@ -487,24 +489,30 @@
   justify-content: space-between;
 }
 
-.leadTitle {
-  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
-  display: -webkit-box;
-  flex: 0 1 auto;
-  overflow: hidden;
-  min-inline-size: 0;
+.leadTitle,
+.leadWait {
   color: var(--color-text-primary);
   font-size: var(--type-wall-2-size);
   font-weight: var(--type-wall-2-weight);
   letter-spacing: var(--type-wall-tracking);
   line-height: var(--type-wall-2-line);
   overflow-wrap: break-word;
+}
+
+.leadTitle {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
+  display: -webkit-box;
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-inline-size: 0;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* Without the room for one line beside the ⋯: smaller, on two (05 §2.4). */
-.leadLong {
+/* Without the room for one line beside the ⋯: smaller, on two (05 §2.4). The app's own sentence, while
+   nothing is begun, has as many lines as it needs: only a provider's title is ever cut. */
+.leadLong,
+.leadWait {
   font-size: var(--type-display-size);
   line-height: var(--type-display-line);
 }
@@ -993,6 +1001,19 @@
   font-size: var(--type-title-2-size);
   font-weight: var(--type-title-2-weight);
   line-height: var(--type-title-2-line);
+}
+
+/* The narrowest phones (the Fold 4 folded) and the narrowest two pages: "Accounts" and "Réglages" keep
+   the tile's own room after them. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width < 375px), (width >= 744px) and (width < 800px) {
+  :root[data-ui='touch'] .page .tiles .tile > button {
+    padding-inline-start: var(--space-4);
+  }
+
+  :root[data-ui='touch'] .page .tiles .tile > button > span {
+    margin-inline-start: var(--space-2);
+  }
 }
 
 /* The laptop: the five in one line, each icon over its word. */

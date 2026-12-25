@@ -70,7 +70,9 @@ const FULL: HomeOptions = {
 
 const SIZES = {
   phone: [412, 915],
+  middle: [360, 800],
   small: [344, 882],
+  narrowPages: [744, 1000],
   fold: [884, 1104],
   laptop: [1366, 768],
 } as const;
@@ -81,6 +83,8 @@ const frames = async (count = 4): Promise<void> => {
     await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   }
 };
+
+const EMPTY: HomeOptions = { laidOut: true, at: EVENING };
 
 async function open(size: Size, options: HomeOptions = FULL): Promise<HomeHarness> {
   const [width, height] = SIZES[size];
@@ -154,6 +158,37 @@ describe.each(['phone', 'small', 'fold', 'laptop'] as const)('on the %s, in Fren
   });
 });
 
+describe.each(['phone', 'middle', 'small', 'narrowPages', 'fold'] as const)(
+  'an empty Home on touch, on the %s',
+  (size) => {
+    it.each([
+      ['fr-FR', 'Ce que vous commencez vous attendra ici'],
+      ['en-GB', 'What you start watching will wait for you here'],
+    ] as const)(
+      'its sentence is whole, in the window, and each word has room in its tile (%s)',
+      async (locale, words) => {
+        const s = await open(size, { ...EMPTY, locale });
+        const sentence = [...s.host.querySelectorAll('p')].find((p) => p.textContent === words);
+        const line = parseFloat(getComputedStyle(sentence as HTMLElement).lineHeight);
+        // The letters go a pixel or two below the last line's box; a line that is cut is a whole one.
+        const hidden = (sentence?.scrollHeight ?? 999) - (sentence?.clientHeight ?? 0);
+        expect(hidden).toBeLessThan(line / 2);
+        expect(box(sentence).height).toBeLessThanOrEqual(3 * line + 1);
+        // On the window's straight sides, under the arch's rise.
+        const window_ = box(all(s, 'lead')[0]);
+        expect(box(sentence).top).toBeGreaterThan(window_.top + window_.height / 2);
+        const tiles = all(s, 'tile');
+        expect(tiles).toHaveLength(5);
+        for (const tile of tiles) {
+          const word = tile.querySelector('button > span');
+          const left = box(tile).right - letters(word).right;
+          expect(left, word?.textContent ?? '').toBeGreaterThanOrEqual(11.5);
+        }
+      },
+    );
+  },
+);
+
 describe('the window’s title (05 §2.4, §7.8)', () => {
   it.each([
     ['Latin', LONG],
@@ -198,6 +233,61 @@ describe('a row that scrolls by itself (05 §2.16)', () => {
     const films = [...s.host.querySelectorAll('h2')].find((h) => h.textContent === 'Films favoris');
     const card = s.card('Film 10');
     expect(box(card).left).toBeCloseTo(letters(films).left, 0);
+  });
+});
+
+describe('a row under the mouse (05 §4.5)', () => {
+  /** "Continue" and the films: what a row scrolls in. */
+  const rows = (s: HomeHarness): HTMLElement[] => [
+    control(s, 'row.continue'),
+    ...all(s, 'railViewport'),
+  ];
+
+  it('on the laptop each row that is longer than the page has its bar', async () => {
+    const s = await open('laptop');
+    const long = rows(s).filter((row) => row.scrollWidth > row.clientWidth);
+    expect(long).toHaveLength(2);
+    for (const row of long) {
+      // Any other value, and Chromium leaves out the bar the stylesheet draws.
+      expect(getComputedStyle(row).getPropertyValue('scrollbar-width')).toBe('auto');
+      const bar = getComputedStyle(row, '::-webkit-scrollbar');
+      expect(bar.display).not.toBe('none');
+      expect(bar.height).toBe('8px');
+    }
+  });
+
+  it.each(['phone', 'fold'] as const)('on the %s no row shows one', async (size) => {
+    const s = await open(size);
+    expect(rows(s).length).toBeGreaterThan(1);
+    for (const row of rows(s)) {
+      expect(getComputedStyle(row).getPropertyValue('scrollbar-width')).toBe('none');
+    }
+  });
+});
+
+describe('the phone turned on its side (05 §2.14)', () => {
+  it('"Continue" starts with what the window showed, each time', async () => {
+    const s = await open('small');
+    const strip = control(s, 'row.continue');
+    const first = (): HTMLElement | undefined => all(s, 'card')[0];
+    for (let turn = 0; turn < 2; turn++) {
+      expect(all(s, 'leadTitle')[0]?.textContent).toBe(LONG);
+      expect(first()?.textContent).toContain(ARABIC);
+      // Where the row was left, upright, doesn't matter.
+      strip.scrollLeft = turn === 0 ? 0 : 400;
+      await frames();
+      await page.viewport(882, 344);
+      await frames(8);
+      expect(all(s, 'leadTitle')).toHaveLength(0);
+      expect(first()?.textContent).toContain(LONG);
+      expect(strip.scrollLeft).toBe(0);
+      const heading = [...s.host.querySelectorAll('h2')].find((h) => h.textContent === 'Continuer');
+      expect(box(first()).left).toBeCloseTo(letters(heading).left, 0);
+      await page.viewport(344, 882);
+      await frames(8);
+      expect(strip.scrollLeft).toBe(0);
+      expect(box(first()).left).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 

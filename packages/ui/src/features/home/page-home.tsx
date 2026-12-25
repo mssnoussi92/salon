@@ -248,7 +248,7 @@ function WaitingWindow() {
   return (
     <div class={styles.lead}>
       <Window picture={pictureOf(null)} size="home">
-        <p class={cx(styles.leadTitle, styles.leadLong)}>{t('home.wait')}</p>
+        <p class={styles.leadWait}>{t('home.wait')}</p>
       </Window>
     </div>
   );
@@ -404,6 +404,15 @@ function ContinueRow(props: {
     const item = items[index];
     if (item !== undefined) open(item);
   }, cardAt);
+  // The phone turned: the row starts with the window's film, or without it. The scroll snap would hold on
+  // to the card that was first, and leave the new first one before the screen's start (05 §2.14).
+  const started = useRef(props.from);
+  useLayoutEffect(() => {
+    if (started.current === props.from) return;
+    started.current = props.from;
+    const box = strip.current?.firstElementChild;
+    if (box instanceof HTMLElement) box.scrollLeft = 0;
+  }, [props.from]);
   const titleId = scoped('title-continue');
   const cards = items.map((item, index) => (
     <ContinueCard key={cardKey(item)} item={item} index={index} />
