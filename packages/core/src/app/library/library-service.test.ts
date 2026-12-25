@@ -592,6 +592,22 @@ describe('progress (LIB-02; US-40 AC1, AC5; 03 §4.6)', () => {
     expect(await saved()).toMatchObject([{ positionSec: 120, season, episode }]);
   });
 
+  it('a position and a star that don’t say adult keep the record’s mark, in memory too (CHORE-CARDS-20)', async () => {
+    const { service, saved, repo } = await setup();
+    const marked = filmAt('1', 100, 1000, LIBRARY, { adult: true });
+    service.recordProgress(marked);
+    service.recordProgress(filmAt('1', 200));
+    expect(service.progressOf(filmKey('1'))?.snapshot.adult).toBe(true);
+    await service.setFavourite(marked, true);
+    await service.setFavourite(filmAt('1', 200), true);
+    expect(service.records.get().map(({ snapshot }) => snapshot.adult)).toEqual([true, true]);
+    // Hidden with the adult categories, as before the second one.
+    expect(service.continueWatching.get()).toEqual([]);
+    await service.flush();
+    expect((await saved())[0]?.snapshot.adult).toBe(true);
+    expect((await repo.favourites(LIBRARY))[0]?.snapshot.adult).toBe(true);
+  });
+
   it('a position saved without a backdrop keeps the record’s, at every one the player saves (CORE-11e)', async () => {
     const backdrop = 'http://img.example/wide/1.jpg';
     const { service, clock, saved } = await setup({
