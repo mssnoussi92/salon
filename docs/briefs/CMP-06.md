@@ -8,13 +8,13 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design in review. **The owner has the account and the key** (2026-12-25, O-34): PR 1, PR 2 and PR 3 can start once it is merged |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, PR 2 and PR 3 are being built |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
 
 ## 2. Acceptance criteria
-**US-73 AC1 to AC6** (PRD §4, E4), in review in the same pull request: only what is empty and only on a sure match (AC1); only a title, its year or its TMDB number leaves the house (AC2); nothing without a key, all deleted when it is taken away (AC3); nothing kept over 6 months, nothing on a device (AC4); at night, one request at a time, giving way to a build (AC5); logo and notice in About (AC6).
+**US-73 AC1 to AC6** (PRD §4, E4): only what is empty and only on a sure match (AC1); only a title, its year or its TMDB number leaves the house (AC2); nothing without a key, all deleted when it is taken away (AC3); nothing kept over 6 months, nothing on a device (AC4); at night, one request at a time, giving way to a build (AC5); logo and notice in About (AC6).
 
 ## 3. Contracts and types
 - **Contract, PR 1:** `ItemSummary.tmdbId?: number`, filled for `role: 'server'` only, as `genre` is. The lists' `tmdb` field isn't read today (`sources/xtream/lists.ts`), nor may it be on a device.

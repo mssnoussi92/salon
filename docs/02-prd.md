@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22: what follows from the pictures (US-09 AC4, US-16 AC2, US-23 AC2, US-26 AC2, US-27 AC1, AC2 and AC4, US-29 AC3, US-33 AC2, US-40 AC2, US-65 AC1, AC2, AC3 and AC5, US-69 AC1, §5.1's fonts, placeholder and logo rows), and the changes the owner said yes to, J1 to J18 of UX §5.4 (US-05 AC9, US-09 AC1, US-12 AC3 and AC5, US-16 AC1 and AC2, US-34 AC1 and AC2, US-42 AC1 and AC3, US-63 AC1, US-65 AC1, US-66 AC1, US-69 AC1, US-70 AC1 and AC9). Amended 2026-12-23 for what the second pictures settled: US-23 AC2, US-34 AC1, US-35 AC1, US-65 AC3 and AC5, US-70 AC6; for OD-23, the search in every account: `ACC-14`, US-37 AC3, US-69 AC7; and for OD-24 to OD-26 (`CORE-20`): new story US-71, one card per film and per series (`MOV-08`, `ACC-14`, US-69 AC3 and AC7, US-70 AC2). Proposed 2026-12-24 with its design: the story US-64, smart categories (`PERS-10`, `MOV-03`, `HOME-04`, `HOME-05`). Amended 2026-12-24: US-64 AC7 (OD-27), US-37 AC4 (one more refresh after a change of the rules, AM-40), and the idle screensaver is `PERS-12`. Proposed 2026-12-25 with their design (OD-29, [ADR-0024](adr/0024-salon-categories.md)): the stories US-72, Salon's own categories (`PERS-13`), and US-73, the film database (`MOV-15`); with them US-58 AC1, US-64 AC2 and AC3, L7 and L8. |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22: what follows from the pictures (US-09 AC4, US-16 AC2, US-23 AC2, US-26 AC2, US-27 AC1, AC2 and AC4, US-29 AC3, US-33 AC2, US-40 AC2, US-65 AC1, AC2, AC3 and AC5, US-69 AC1, §5.1's fonts, placeholder and logo rows), and the changes the owner said yes to, J1 to J18 of UX §5.4 (US-05 AC9, US-09 AC1, US-12 AC3 and AC5, US-16 AC1 and AC2, US-34 AC1 and AC2, US-42 AC1 and AC3, US-63 AC1, US-65 AC1, US-66 AC1, US-69 AC1, US-70 AC1 and AC9). Amended 2026-12-23 for what the second pictures settled: US-23 AC2, US-34 AC1, US-35 AC1, US-65 AC3 and AC5, US-70 AC6; for OD-23, the search in every account: `ACC-14`, US-37 AC3, US-69 AC7; and for OD-24 to OD-26 (`CORE-20`): new story US-71, one card per film and per series (`MOV-08`, `ACC-14`, US-69 AC3 and AC7, US-70 AC2). Proposed 2026-12-24 with its design: the story US-64, smart categories (`PERS-10`, `MOV-03`, `HOME-04`, `HOME-05`). Amended 2026-12-24: US-64 AC7 (OD-27), US-37 AC4 (one more refresh after a change of the rules, AM-40), and the idle screensaver is `PERS-12`. Added 2026-12-25 with their design (OD-29, OD-30, [ADR-0024](adr/0024-salon-categories.md)): the stories US-72, Salon's own categories (`PERS-13`), and US-73, the film database (`MOV-15`); with them US-58 AC1, US-64 AC2 and AC3, L7 and L8. |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -697,7 +697,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   - a status badge with text and an icon
   - the expiry countdown
   - a marker on the active account
-- **AC2** Given 20 saved accounts, then the list stays usable and smooth.
+- **AC2** Given 40 saved accounts, then the list stays usable and smooth. (20 until 2026-12-25; the owner has 22, and one handoff carries 40, AM-46)
 - **AC3** I can rename and delete an account. Deleting asks for confirmation and doesn't delete the library, because the library is keyed by host (`LIB-05`).
 - **AC4** Given Accounts opens, then each account's status is refreshed at most **once every 30 s** (`PERF-09`).
 
@@ -1808,8 +1808,8 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | MOV-14 (OD-17) | US-70 | v0.1, round 14 |
 | MOV-08 (OD-24) | US-71 | v0.2 |
 | MOV-03 (filters), PERS-10, HOME-04, HOME-05 (OD-09) | US-64 (proposed) | v0.2 |
-| PERS-13 (OD-29) | US-72 (proposed) | v0.2 |
-| MOV-15 (OD-29) | US-73 (proposed) | v0.2 |
+| PERS-13 (OD-29) | US-72 | v0.2 |
+| MOV-15 (OD-29) | US-73 | v0.2 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |

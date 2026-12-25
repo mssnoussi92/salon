@@ -12,9 +12,9 @@ Owner decision, given in chat in the night of 2026-12-25. With the design of Sal
 2. **When a person opens Movies or Series, Salon may prepare the catalogue on the home server,** by the same rules as Search (OD-23 item 2, OD-27): never beside something that plays on that device, stopped when a film or a channel starts there, and **once a day at most for each provider.** This answers the open point of OD-29.
 
 **How** (the orchestrator's part, which it can change):
-- The countries are rows under the open entry, as the genres are under a year; the one chosen last is kept (ADR-0024 §2, US-72 AC10).
-- "A provider" is a provider's server: accounts of one server that have the same lists share one preparation (ADR-0024 §5.1, §6). The list has to stay 2 s on screen, one catalogue is prepared at a time, up to about two minutes each.
-- Built in `US-72`'s sixth pull request; before it, no visit asks for anything. As with OD-23 and OD-27, whether a preparation disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14).
+- The countries are rows under the open entry, as the genres are under a year; the one chosen last is kept (ADR-0024 §2, US-72 AC10). The owner was asked about the general channels; the same rows stand under any Arabic entry whose lists name two countries or more.
+- "A provider" is a provider's server, and the limit holds for the whole of it: accounts of one server that have the same lists share one preparation (ADR-0024 §5.1, §6), and when their lists differ, a visit prepares one of them a day, the account in use first. Opening Search keeps its own rule (OD-23). The list has to stay 2 s on screen, one catalogue is prepared at a time, up to about two minutes each.
+- Built in `US-72`'s sixth pull request; before it, only Search and a smart category ask for a preparation, as today. As with OD-23 and OD-27, whether a preparation disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14).
 - With these two answers ADR-0024 is accepted.
 
 ---
@@ -35,7 +35,7 @@ Owner decision, given in chat in the evening of 2026-12-24, after trying the gro
 - The design is `US-72` with ADR-0024: a language and a theme for each category. The order of the languages becomes a setting of its own, Arabic, French, English to start with (today only the audio and subtitle tracks have an order, and it stays).
 - Reading languages in category names is mended first (`CORE-18c`): the filter leaves nearly everything on screen when a provider writes the language in a way that the rules don't know.
 - TMDB is `CMP-06`, brought forward. Its terms, read on 2026-12-24: free for non-commercial use, nothing kept for more than 6 months, its logo and its notice in About. The owner creates the account and the key. The key stays on the home server, and only titles, years and ids leave the house. Without a key Salon works as before, with the provider's own genres.
-- **Open, put to the owner with the design:** Salon's categories stand where the sections open, so may opening Movies or Series start the preparation of a catalogue? OD-23 and OD-27 allow it for Search and for a smart category that stays on screen.
+- **Open, put to the owner with the design:** Salon's categories stand where the sections open, so may opening Movies or Series start the preparation of a catalogue? OD-23 and OD-27 allow it for Search and for a smart category that stays on screen. *(Answered: yes, OD-30.)*
 - ADR-0024 widens what ADR-0019 reads in a name, "languages and markers only", to themes.
 - **A fact to know, not a decision:** the owner's devices use accounts of their own on staging, because there is no production yet. Rule 9 of AGENTS.md keeps those for production; it stays the rule for every agent and every automated test.
 - A category that a household hid, adult categories and the content languages keep their meaning inside Salon's categories.
@@ -59,7 +59,7 @@ Owner decision, given in chat on 2026-12-24. The orchestrator told the owner the
 ## OD-27 · Opening a smart category may prepare the catalogue too, as opening Search does (2026-12-24)
 Owner decision, given in chat on 2026-12-24. The orchestrator asked, in French, whether opening a smart category may also start the preparation of an account's whole film list on the home server, which only opening Search starts today, never during a playback, and recommended yes, by the same rules. The owner answered yes. Recorded by the orchestrator.
 
-**Decision:** when a person opens a smart category (`US-64`) and an account that takes part has no index, or one of more than 24 h, Salon asks the companion to prepare it, **by the same rules as Search** (OD-23 item 2): never beside something that plays on that device, and stopped when a film or a channel starts there. This widens OD-23 item 2 from one occasion to two.
+**Decision:** when a person opens a smart category (`US-64`) and an account that takes part has no index, or one of more than 24 h, Salon asks the companion to prepare it, **by the same rules as Search** (OD-23 item 2): never beside something that plays on that device, and stopped when a film or a channel starts there. This widens OD-23 item 2 from one occasion to two. *(OD-30 adds a third: opening Movies or Series, once a day a provider at most.)*
 
 **How** (the orchestrator's part):
 - The rest is Search's own too: the account in use first, one account at a time, not again after a refusal. One piece of code serves both (`AccountIndexes`).
@@ -115,7 +115,7 @@ Owner decision, given in chat on 2026-12-23. The owner asked whether films and s
 1. **The search of v0.2 looks in one account or in every account together, from its first day** (`CORE-16`, `US-37`). This changes OD-20 item 4 for the search only: it had moved the search across accounts to the films and series phase. One card per film with all its versions stays there. *(OD-24, the same day, brings it forward too.)*
    - **Why now:** the household's own wish is every account together by default, with the choice of one (OD-14, OD-15). The reason to wait was memory, and the file built in `CMP-03a` takes 20 to 35 MB per account once in memory, not 109 to 140 (ADR-0011, AM-31).
    - **What changes with it,** each in the pull request of its item: ADR-0011 §6, 03 and the PRD's memory lines in `CMP-03b`; PRD `ACC-14` and US-69 AC7, and ADR-0020, in `CORE-16`'s design.
-2. **A build starts only when a person opens Search** *(since OD-27, or a smart category)*, never by itself, never while something plays on that device; it stops when a film or a channel starts there. This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
+2. **A build starts only when a person opens Search** *(since OD-27, or a smart category; since OD-30, or Movies or Series)*, never by itself, never while something plays on that device; it stops when a film or a channel starts there. This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
    - **Why:** whether preparing a catalogue disturbs a film that plays elsewhere on the same account was never measured (G0-14), and no tool may measure it (OD-08). The owner tries it once; then builds in quiet moments are decided again.
 
 ---

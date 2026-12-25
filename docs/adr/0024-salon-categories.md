@@ -54,7 +54,7 @@ Adult (only when the household shows it) · Provider's categories
 - **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more, **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
 - **The years are for all languages together,** films only: this year and the two before it, by the home server's clock, else the device's. An entry that no account can fill leaves the rail.
 - **A year in one language: Left on it, as everywhere.** The list then has "All languages" and those of the household that have that year; French gives the French films of 2025 (`movie/fr/2025`) in the place of that row, with its own genres under it. So French comedies of 2025 are Left, French, Comedy, and the rail keeps three years.
-- **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer, OD-30 item 1). PR 2b builds it.
+- **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
 ### 3. How a name is read
@@ -110,7 +110,7 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 - **The years** ask for the title's own year, and in one language for both. The year in a list's name counts only for a title without one. **The genres** under a year are those that the first page counted.
 - **One index is enough for accounts that have the same lists** (§5.1); any others have one each.
 - An account without an index gives its lists (§5) after the titles of the others. Until an index answers, those lists are there: the grid is never empty.
-- **Who starts the preparation of a catalogue: opening Movies or Series may** (the owner's answer, OD-30 item 2), by OD-27's rules as they are: the list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it. Salon's categories are the first thing these sections show, so nearly every visit would ask: once a day a server at most, one catalogue at a time, up to two minutes each.
+- **Who starts the preparation of a catalogue: opening Movies or Series may** (the owner's answer, OD-30 item 2), by OD-27's rules as they are: the list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it. Salon's categories are the first thing these sections show, so nearly every visit would ask: once a day a server at most, one catalogue at a time, up to two minutes each. The limit holds for the whole server: when its accounts have different lists, a visit prepares one of them a day, the account in use first.
   - Until PR 6 no visit asks: the entries use the indexes that Search made, and the lists by name else.
   - One value in the code holds the answer.
 
@@ -168,3 +168,4 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-25 | New ADR, proposed. | OD-29; `US-72`, `CMP-06` |
+| 2026-12-25 | Accepted, with the owner's two answers: the Arab countries are rows under the open entry (§2); opening Movies or Series may start the preparation of a catalogue, once a day a server at most (§6). | OD-30 |
