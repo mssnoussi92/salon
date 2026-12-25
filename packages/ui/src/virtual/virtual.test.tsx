@@ -23,6 +23,7 @@ import {
   installDom,
   logOf,
   mount,
+  painting,
   NameTile,
   Screen,
   screenY,
@@ -32,6 +33,7 @@ import {
   sync,
   tileAt,
   tiles,
+  twinOf,
   track,
   trackWrites,
   unmount,
@@ -65,6 +67,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -86,6 +89,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         next={{ prev: 'rail' }}
@@ -409,7 +413,8 @@ describe('§5 anchored scrolling', () => {
         renders += diffs(() => h.press('down', phase)).get(VirtualView) ?? 0;
       }
       expect(`${viewport(host).className}|${track(host).className}`).toBe(classes);
-      expect(h.clock.pending()).toBe(0);
+      // Painted tiles keep the pictures back until the focus rests (painted.test.tsx).
+      expect(h.clock.pending()).toBe(painting.on ? 1 : 0);
       unmount();
       return renders;
     };
@@ -764,8 +769,10 @@ describe('§6 the render window', () => {
       const after = diffs(dom.frames);
       const fresh = indexes(host).filter((index) => !before.has(index)).length;
       expect(fresh).toBeLessThanOrEqual(G.columns);
-      expect(after.get(VirtualView) ?? 0).toBe(fresh > 0 ? 1 : 0);
-      expect(after.get(NameTile) ?? 0).toBe(fresh);
+      expect(after.get(VirtualView) ?? 0).toBe(fresh > 0 && !painting.on ? 1 : 0);
+      // A painted twin renders once more when it is made (test-support.tsx).
+      const made = painting.on ? tiles(host).length - before.size : 0;
+      expect(after.get(NameTile) ?? 0).toBe(fresh + made);
       if (fresh > 0) shifts += 1;
       expect(dom.queuedFrames()).toBe(0);
     }
@@ -874,7 +881,8 @@ describe('§6 the render window', () => {
       h.engine.handle({ action: 'back', phase: 'down', heldMs: 0, at: 0, source: 'keys' });
       during = focusedIndex();
     });
-    expect(during).not.toBe(0);
+    // Painted tiles are there with the key; Preact's come with its render.
+    expect(during === 0).toBe(painting.on);
     expect(focusedIndex()).toBe(0);
     expect(tileAt(host, 0)?.querySelector('button')?.classList.contains('is-focused')).toBe(true);
     expect(h.renderedCalls.get('s/grid')).toBeGreaterThan(calls);

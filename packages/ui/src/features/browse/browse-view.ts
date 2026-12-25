@@ -93,8 +93,11 @@ export interface BrowseModel extends ScreenModel {
   readonly keyOf: (item: ItemSummary) => string;
   /** Selects a category at once (OK, a click, a tap, the phone's sheet) and loads its items. */
   select(entryId: string): void;
-  /** The rail's focus: the category is selected 350 ms later unless the focus moves on; null cancels. */
-  focusCategory(entryId: string | null): void;
+  /**
+   * The rail's focus: the category is selected 350 ms later, or `waitMs`, unless the focus moves on; null
+   * cancels.
+   */
+  focusCategory(entryId: string | null, waitMs?: number): void;
   /** Sorts the list; rejects when the device couldn't keep the choice (it still applies). */
   chooseOrder(order: SortOrder): Promise<void>;
   /** Loads again what failed or was cancelled. */

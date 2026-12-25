@@ -11,6 +11,9 @@ import {
 } from '@salon/core/domain';
 import type { ZapEntry } from '@salon/core/ports';
 
+/** The star's focus ID beside a list's (UI-04 DESIGN.md §8: "Right on a row focuses its star"). */
+export const starIdOf = (listId: string): string => `${listId}-star`;
+
 /** The Favourites category's ID: never a provider's (Xtream's are numbers; this starts with ':'). */
 export const FAVOURITES_ID = ':favourites';
 

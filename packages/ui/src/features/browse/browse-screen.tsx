@@ -35,11 +35,12 @@ import { LoadingLine } from '../../components/spinner.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp, useUiMode } from '../../shell/context.ts';
+import { useApp, useImagePipeline, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery, useTouchLayout, type TouchLayout } from '../../shell/touch-layout.ts';
+import { useStage } from '../../shell/stage/use-stage.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -220,9 +221,9 @@ function categoryTile(model: BrowseModel, then?: () => void) {
 
 /**
  * The focus rules that read the engine (05 §4.7, §5.4): the rail's focus selects its category
- * after 350 ms, and the grid's focus is remembered per category.
+ * after 350 ms (on the TV's stage: shell/tv/rail.ts), and the grid's focus is remembered per category.
  */
-function useFocusFollow(model: BrowseModel): void {
+function useFocusFollow(model: BrowseModel, tv: TvBrowse | null): void {
   const { engine, scoped } = useFocusEngine();
   useLayoutEffect(
     () =>
@@ -230,7 +231,7 @@ function useFocusFollow(model: BrowseModel): void {
         const index = target?.index;
         const rail = model.rail.get();
         if (target?.id === scoped('rail') && index !== undefined && rail.s === 'ready') {
-          model.focusCategory(rail.shown[index]?.id ?? null);
+          model.focusCategory(rail.shown[index]?.id ?? null, tv?.RAIL_STEP_MS);
           return;
         }
         model.focusCategory(null);
@@ -238,7 +239,7 @@ function useFocusFollow(model: BrowseModel): void {
           model.remember(model.items.get()[index] ?? null);
         }
       }),
-    [engine, scoped, model],
+    [engine, scoped, model, tv],
   );
 }
 
@@ -307,7 +308,12 @@ function useCount(model: BrowseModel): string | null {
 }
 
 /** The toolbar's title: "Action · 1,240 films" (05 §4.7), the grid's name. */
-function Title({ model, titleId }: { readonly model: BrowseModel; readonly titleId: string }) {
+function Title(props: {
+  readonly model: BrowseModel;
+  readonly titleId: string;
+  readonly hidden?: boolean;
+}) {
+  const { model, titleId, hidden = false } = props;
   const { t } = useTranslator();
   const category = useStore(model.selected);
   const count = useCount(model);
@@ -320,7 +326,7 @@ function Title({ model, titleId }: { readonly model: BrowseModel; readonly title
     name = <ProviderText text={category.name} as="span" class={styles.name} />;
   }
   return (
-    <h1 id={titleId} class={styles.title}>
+    <h1 id={titleId} class={hidden ? visuallyHidden : styles.title}>
       {name}
       {count !== null && <span class={styles.count}>{` · ${count}`}</span>}
     </h1>
@@ -388,7 +394,8 @@ function InfoLine({ model }: { readonly model: BrowseModel }) {
  * itself after 500 ms), after 8 s "The provider is slow to answer." and Cancel (05 §4.15.1); on
  * TV, otherwise, the focus info line.
  */
-function StatusLine({ model, mode }: { readonly model: BrowseModel; readonly mode: UiMode }) {
+function StatusLine(props: { readonly model: BrowseModel; readonly info: boolean }) {
+  const { model, info } = props;
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const list = useStore(model.list);
@@ -424,7 +431,7 @@ function StatusLine({ model, mode }: { readonly model: BrowseModel; readonly mod
       </div>
     );
   }
-  return mode === 'tv' ? <InfoLine model={model} /> : null;
+  return info ? <InfoLine model={model} /> : null;
 }
 
 /** The panel in place of the grid (05 §4.14.1): the error table's words and actions, and Details. */
@@ -477,6 +484,22 @@ function Panel(props: {
   );
 }
 
+/** The TV's half of the screen (UI-21): its chunk, or null in the other modes and without it. */
+type TvBrowse = typeof import('./tv-browse.tsx');
+
+const NO_SLIDE = (): void => undefined;
+
+/** The TV's painter of these posters (UI-21), once its half of the screen is there. */
+function usePaintedWall(model: BrowseModel, tv: TvBrowse | null) {
+  const app = useApp();
+  const images = useImagePipeline();
+  const translator = useTranslator();
+  return useMemo(
+    () => tv?.posters(model, { app, images, translator }),
+    [model, tv, app, images, translator],
+  );
+}
+
 /**
  * The grid area: the grid (placeholders while it loads), or the panel. The grid is keyed by its
  * focus ID, one per category and order, so each starts at its own place (UI-04 DESIGN.md §5).
@@ -484,19 +507,22 @@ function Panel(props: {
 function GridArea(props: {
   readonly model: BrowseModel;
   readonly mode: UiMode;
+  readonly tv?: TvBrowse | null;
   readonly titleId: string;
   readonly toRail: () => void;
   readonly restore: Restore;
 }) {
-  const { model, mode, titleId, restore } = props;
-  const { t, format } = useTranslator();
+  const { model, mode, tv = null, titleId, restore } = props;
   const { engine, scope, scoped } = useFocusEngine();
   const list = useStore(model.list);
   const items = useStore(model.items);
   const gridId = useStore(model.gridId);
   const Tile = useMemo(() => posterTile(model), [model]);
   const touchLayout = useTouchLayout(mode);
-  const slide = useHeaderSlide();
+  const painted = usePaintedWall(model, tv);
+  const headerSlides = useHeaderSlide();
+  // Over the TV's stage the top line stays (UI-21; 05 §3.2).
+  const slide = tv === null ? headerSlides : NO_SLIDE;
   // The TV header follows the grid on screen: a new grid starts at its top (05 §3.2).
   const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
   const onScrolled = useMemo(
@@ -537,14 +563,7 @@ function GridArea(props: {
     const at = engine.focused.get();
     if (at === null || at.id.startsWith(`${scope}/`)) engine.focus(scoped(gridId));
   }, [engine, scope, scoped, gridId, shown, settledList, restore]);
-  const pillText = useMemo(
-    () =>
-      mode === 'tv'
-        ? (position: number, total: number) =>
-            t('browse.position', format.number(position), format.number(total))
-        : undefined,
-    [mode, t, format],
-  );
+  const pillText = usePillText(mode === 'tv');
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) {
     return (
@@ -566,9 +585,13 @@ function GridArea(props: {
           Tile={Tile}
           Placeholder={PosterPlaceholder}
           label={{ labelledBy: titleId }}
-          layout={touchLayout === null ? POSTER_GRID[mode] : TOUCH_GRIDS[touchLayout]}
+          layout={
+            tv?.TV_WALL ?? (touchLayout === null ? POSTER_GRID[mode] : TOUCH_GRIDS[touchLayout])
+          }
+          {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
           onScrolled={onScrolled}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -576,13 +599,32 @@ function GridArea(props: {
   );
 }
 
+/** "412 of 2,000" (05 §4.7), where a held arrow races: the race needs it (virtual/DESIGN.md §17). */
+function usePillText(wanted: boolean): ((position: number, total: number) => string) | undefined {
+  const { t, format } = useTranslator();
+  return useMemo(
+    () =>
+      wanted
+        ? (position, total) => t('browse.position', format.number(position), format.number(total))
+        : undefined,
+    [wanted, t, format],
+  );
+}
+
 /** The rail (TV, desktop): the visible categories, the selected one marked (05 §4.7). */
-function Rail({ model, mode }: { readonly model: BrowseModel; readonly mode: UiMode }) {
-  const { t } = useTranslator();
+function Rail(props: {
+  readonly model: BrowseModel;
+  readonly mode: UiMode;
+  readonly tv: TvBrowse | null;
+}) {
+  const { model, mode, tv } = props;
+  const { t, dir } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
   const label = t(WORDS[model.section.kind].categories);
+  // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
+  const pillText = usePillText(tv !== null);
   const options = useCategoryOptions<BrowseEntry>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
@@ -594,18 +636,22 @@ function Rail({ model, mode }: { readonly model: BrowseModel; readonly mode: UiM
   // OK selects at once and moves into the grid; its focus waits for the first poster, so the
   // focus stays on the rail while the category loads (05 §4.15.1).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
-    if (event.action !== 'ok') return undefined;
-    if (event.phase === 'down' && rail.s === 'ready' && at.index !== undefined) {
-      const category = rail.shown[at.index];
-      if (category !== undefined) {
-        model.select(category.id);
-        engine.focus(scoped(model.gridId.get()));
-      }
+    const category =
+      rail.s === 'ready' && at.index !== undefined ? rail.shown[at.index] : undefined;
+    const enters = category !== undefined && tv?.railKey(model, category, event, dir) === true;
+    if (event.action !== 'ok' && !enters) return undefined;
+    if (event.phase === 'down' && category !== undefined) {
+      model.select(category.id);
+      engine.focus(scoped(model.gridId.get()));
     }
     return true;
   };
   return (
-    <nav class={styles.rail} aria-label={label} {...press}>
+    <nav
+      class={tv === null ? styles.rail : cx(tv.TV_PLACES.rail, tv.TV_PLACES.inGrid)}
+      aria-label={label}
+      {...press}
+    >
       <div class={styles.fill}>
         <VirtualList
           id="rail"
@@ -616,9 +662,11 @@ function Rail({ model, mode }: { readonly model: BrowseModel; readonly mode: UiM
           Tile={Tile}
           Placeholder={RowPlaceholder}
           label={label}
-          layout={CATEGORY_LIST[mode]}
+          layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIndex(model)}
           onAction={onAction}
+          brisk={tv !== null}
+          {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
     </nav>
@@ -689,6 +737,7 @@ interface LayoutProps {
   readonly model: BrowseModel;
   readonly mode: UiMode;
   readonly restore: Restore;
+  readonly tv: TvBrowse | null;
   /** All accounts with one alone taking part: whose films these are (05 §4.7); null: no line. */
   readonly from: string | null;
 }
@@ -702,15 +751,17 @@ function GridFoot({ model }: { readonly model: BrowseModel }) {
 interface ToolbarProps {
   readonly model: BrowseModel;
   readonly titleId: string;
+  /** On the TV's stage (UI-21): at the wall's end, without the title, which the wall says. */
+  readonly place?: string | undefined;
 }
 
 /** The toolbar on one line (05 §4.7): the title, whose films these are, Sort ▾ and ⋯. */
-function Toolbar({ model, titleId }: ToolbarProps) {
+function Toolbar({ model, titleId, place }: ToolbarProps) {
   const category = useStore(model.selected);
   const source = useSource(model);
   return (
-    <div class={cx(styles.toolbar, model.across !== undefined && styles.shared)}>
-      <Title model={model} titleId={titleId} />
+    <div class={place ?? cx(styles.toolbar, model.across !== undefined && styles.shared)}>
+      <Title model={model} titleId={titleId} hidden={place !== undefined} />
       {category !== null && (
         <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
           {source?.named === true && (
@@ -769,7 +820,7 @@ function TwoLineToolbar({ model, titleId }: ToolbarProps) {
 }
 
 /** TV and desktop: the rail beside the toolbar, the info line (TV) and the grid. */
-function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
+function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
   const oneLine = useMediaQuery(mode === 'desktop' ? ONE_LINE_QUERY : null, true);
@@ -777,6 +828,7 @@ function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const toRail = (): void => engine.focus(scoped('rail'));
+  useStage(tv === null || gone ? null : { tableTop: 270 });
   if (gone) {
     return (
       <div class={styles.page}>
@@ -785,17 +837,22 @@ function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
       </div>
     );
   }
+  const place = tv?.TV_PLACES;
   return (
-    <div class={styles.page}>
+    <div class={place === undefined ? styles.page : place.page}>
+      {tv !== null && <tv.BrowseStage model={model} />}
       <FocusZone
         id="page"
         layout="row"
         defaultChild={model.start === 'grid' && entry !== undefined ? 'main' : 'rail'}
         onAction={arrowDrops(restore)}
-        class={styles.panes}
+        class={place === undefined ? styles.panes : undefined}
       >
-        <Rail model={model} mode={mode} />
-        <section class={styles.main} aria-labelledby={titleId}>
+        <Rail model={model} mode={mode} tv={tv} />
+        <section
+          class={place === undefined ? styles.main : cx(place.main, place.inGrid)}
+          aria-labelledby={titleId}
+        >
           <FocusZone
             id="main"
             layout="column"
@@ -804,11 +861,12 @@ function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
             class={styles.mainZone}
           >
             <FromLine name={from} />
-            <Bar model={model} titleId={titleId} />
-            <StatusLine model={model} mode={mode} />
+            <Bar model={model} titleId={titleId} place={place?.tools} />
+            <StatusLine model={model} info={mode === 'tv' && tv === null} />
             <GridArea
               model={model}
               mode={mode}
+              tv={tv}
               titleId={titleId}
               toRail={toRail}
               restore={restore}
@@ -817,6 +875,7 @@ function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
           </FocusZone>
         </section>
       </FocusZone>
+      {tv !== null && <tv.BrowseWall model={model} />}
     </div>
   );
 }
@@ -879,7 +938,7 @@ function CategorySheet(props: {
 }
 
 /** Touch, and narrow desktop windows: Category ▾ and Sort ▾ over the grid (05 §4.7 phone). */
-function CompactBrowse({ model, mode, restore, from }: LayoutProps) {
+function CompactBrowse({ model, mode, restore, from }: Omit<LayoutProps, 'tv'>) {
   const { t } = useTranslator();
   const { overlays } = useApp();
   const { scoped } = useFocusEngine();
@@ -958,7 +1017,7 @@ function CompactBrowse({ model, mode, restore, from }: LayoutProps) {
             </div>
           </FocusZone>
         )}
-        <StatusLine model={model} mode={mode} />
+        <StatusLine model={model} info={false} />
         <GridArea
           model={model}
           mode={mode}
@@ -973,33 +1032,42 @@ function CompactBrowse({ model, mode, restore, from }: LayoutProps) {
 }
 
 /** One model's screen. */
-function BrowseBody({ model, from }: Pick<LayoutProps, 'model' | 'from'>): VNode {
+function BrowseBody(props: Pick<LayoutProps, 'model' | 'from' | 'tv'>): VNode {
+  const { model, from } = props;
   // A switch (US-15) or a resize renders the other layout on the same model: the category, the
   // order and the list stay.
   const mode = useUiMode();
+  const tv = mode === 'tv' ? props.tv : null;
   const railFits = useMediaQuery(RAIL_QUERY, true);
-  useFocusFollow(model);
+  useFocusFollow(model, tv);
   const restore = useRef(model.start === 'grid');
   const compact = mode === 'touch' || (mode === 'desktop' && !railFits);
   return compact ? (
     <CompactBrowse model={model} mode={mode} restore={restore} from={from} />
   ) : (
-    <PanedBrowse model={model} mode={mode} restore={restore} from={from} />
+    <PanedBrowse model={model} mode={mode} restore={restore} tv={tv} from={from} />
   );
 }
 
 /** The accounts together, or the account in use's: another model is another screen (US-69). */
-function BrowseView({ model }: ScreenProps<BrowseHost>): VNode {
+function BrowseView({
+  model,
+  tv,
+}: ScreenProps<BrowseHost> & { readonly tv: TvBrowse | null }): VNode {
   const browse = useStore(model.browse);
   const from = useStore(model.from);
   const key = browse.across === undefined ? 'one' : 'together';
-  return <BrowseBody key={key} model={browse} from={from} />;
+  return <BrowseBody key={key} model={browse} from={from} tv={tv} />;
 }
 
-/** S11 for one section of one feature instance. */
-export function browseScreen(shared: BrowseShared, section: BrowseSection): ScreenModule {
+/** S11 for one section of one feature instance. `tv`: the TV's half (./tv-screen.ts), where it was asked for. */
+export function browseScreen(
+  shared: BrowseShared,
+  section: BrowseSection,
+  tv: TvBrowse | null = null,
+): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
-    View: BrowseView,
+    View: (props) => <BrowseView {...props} tv={tv} />,
   });
 }

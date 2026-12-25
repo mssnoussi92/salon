@@ -15,6 +15,7 @@ import {
   indexes,
   installDom,
   mount,
+  painting,
   NameTile,
   pageElements,
   PosterTile,
@@ -24,6 +25,7 @@ import {
   tileAt,
   tileRenders,
   tiles,
+  twinOf,
   track,
   unmount,
   viewport,
@@ -55,6 +57,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -76,6 +79,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         {...extra}
@@ -273,7 +277,8 @@ describe('§7 the recycled tile pool', () => {
       h.engine.focus('s/grid', { index: 1500 });
       ringed = document.querySelectorAll('.is-focused').length;
     });
-    expect(ringed).toBe(0);
+    // Painted tiles are there with the jump; Preact's come with its render.
+    expect(ringed).toBe(painting.on ? 1 : 0);
     expect(document.activeElement).toBe(tileAt(host, 1500)?.querySelector('button'));
     for (let step = 0; step < 12; step += 1) h.press('down');
     for (const li of tiles(host)) {
@@ -282,7 +287,7 @@ describe('§7 the recycled tile pool', () => {
     }
   });
 
-  it('calls rendered() after each window render', () => {
+  it.skipIf(painting.on)('calls rendered() after each window render', () => {
     const h = harness();
     mount(gridView(h, films(2000)));
     focus(h, 's/grid', 0);
