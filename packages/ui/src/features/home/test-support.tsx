@@ -452,6 +452,8 @@ export interface HomeOptions extends LibraryContent {
   readonly household?: HouseholdParts;
   /** The expiry banner's place above Home (US-09), as the root hands it to both. */
   readonly banner?: ExpiryBannerSlot;
+  /** In a real browser, which lays the page out: no stand-in for its boxes (page.browser.test.tsx). */
+  readonly laidOut?: boolean;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }
@@ -503,7 +505,10 @@ export function stopHome(): void {
 
 /** The shell with the header and Home at `/home`, as the root wires them. */
 export async function startHome(options: HomeOptions = {}): Promise<HomeHarness> {
-  const dom = installDom(options.viewport?.inline ?? 1824, options.viewport?.block ?? 300);
+  const dom =
+    options.laidOut === true
+      ? null
+      : installDom(options.viewport?.inline ?? 1824, options.viewport?.block ?? 300);
   const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const follow = (event: FocusEvent): void => {
@@ -514,7 +519,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   document.documentElement.setAttribute('data-ui', ui.mode.get());
   setWindow(options.mode === 'touch' ? (options.screen ?? 'phone') : 'default');
   // Without one every row is in sight.
-  vi.stubGlobal('IntersectionObserver', options.observer);
+  if (dom !== null) vi.stubGlobal('IntersectionObserver', options.observer);
   const clock = manualClock();
   clock.advance(options.at ?? 0);
   const { household } = options;
@@ -577,7 +582,10 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     shell,
     engine,
     clock,
-    dom,
+    get dom() {
+      if (dom === null) throw new Error('the boxes are the browser’s own');
+      return dom;
+    },
     library,
     catalogue,
     player,
@@ -616,7 +624,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
       sync(() => shell.unmount());
       document.removeEventListener('focusin', follow);
       host.remove();
-      dom.restore();
+      dom?.restore();
     },
   };
   running.push(harness);
