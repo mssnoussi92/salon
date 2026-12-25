@@ -33,10 +33,10 @@ export interface Category {
   /** Set in the data worker by `classifyCategory` (ADR-0019 §1). `[]` = not sure. */
   readonly langTags: readonly LangTag[];
   /**
-   * What its name says for Salon's own categories (US-72; ADR-0024 §3): the themes, the years, the
-   * countries, by our IDs. Set in the data worker with `langTags`, by the same reading. Absent: nobody
-   * has read it, as in what a source gives, or while the rules can't be loaded. It is then a list whose
-   * theme isn't known, never one to leave out.
+   * What its name says for Salon's own categories (US-72; ADR-0024 §3): whose it is, the themes, the
+   * years, the countries, by our IDs. Set in the data worker with `langTags`, by the same reading.
+   * Absent: nobody has read it, as in what a source gives, or while the rules can't be loaded. It is
+   * then a list whose theme isn't known, never one to leave out.
    */
   readonly about?: CategoryAbout;
 }
