@@ -550,9 +550,20 @@
 }
 
 .strip {
+  /* A chip that goes on under the list's key fades out before it, over the line's own room (12 px): only
+     how opaque the mask is counts, not its colour. */
+  --fade: linear-gradient(to left, var(--color-scrim-clear), var(--color-text-primary) 0.75rem);
+
   overflow: auto hidden;
   block-size: 3rem;
   overscroll-behavior-inline: contain;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Chromium 79 to 119 know only this one */
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+[dir='rtl'] .strip {
+  --fade: linear-gradient(to right, var(--color-scrim-clear), var(--color-text-primary) 0.75rem);
 }
 
 .track {

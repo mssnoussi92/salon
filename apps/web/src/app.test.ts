@@ -259,6 +259,12 @@ function watchedController() {
 }
 
 const heading = () => document.querySelector('#app h1')?.textContent;
+/** Live TV's list and its count: under the wall on a laptop (UI-17), the page's own heading on the TV. */
+const liveHeading = () =>
+  (document.querySelector('#app main section > div > h2')?.textContent ?? heading())?.replace(
+    /[\u2068\u2069]/g,
+    '',
+  );
 /** Home's rows by their titles: happy-dom lays nothing out, so the rails draw no card here. */
 const homeRows = (): string[] =>
   [...document.querySelectorAll('#app main h2')].map((title) => title.textContent ?? '');
@@ -994,7 +1000,7 @@ describe('Live TV across the accounts (US-67)', () => {
   };
   const openLive = async (started: App, title: string): Promise<void> => {
     started.shell.context.navigation.navigate('/live');
-    await vi.waitFor(() => expect(heading()).toBe(title), FIRST_CHUNK);
+    await vi.waitFor(() => expect(liveHeading()).toBe(title), FIRST_CHUNK);
   };
   /** Pages whose AccountIds differ from one account to the next, across reloads too. */
   function pages(): () => Browser {
@@ -1020,7 +1026,7 @@ describe('Live TV across the accounts (US-67)', () => {
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
     await openLive(started, 'Example News · 1 channel · 2 accounts');
-    expect(document.querySelector('#app main')?.textContent).toContain('2 sources');
+    expect(document.querySelector('#app main')?.textContent).toContain(', also on ');
     await app?.stop();
     document.body.replaceChildren();
 
@@ -1032,7 +1038,7 @@ describe('Live TV across the accounts (US-67)', () => {
     stored.close();
     const next = await start(page(), parts);
     await openLive(next, 'Example News · 1 channel');
-    expect(document.querySelector('#app main')?.textContent).toMatch(/From “\u2068sec••• /);
+    expect(document.querySelector('#app')?.textContent).toMatch(/From “\u2068sec••• /);
   });
 
   it('Settings → Content languages: a language turned off on the other account’s server takes its channels out of the rows, and back (US-68)', async () => {
@@ -1080,10 +1086,10 @@ describe('Live TV across the accounts (US-67)', () => {
     // The account in use's own choices are as they were: its server still shows the category.
     expect(started.shell.context.services.languages?.state.get().selection?.fr).not.toBe(false);
     await openLive(started, 'Example News · 1 channel');
-    expect(main()).not.toContain('2 sources');
+    expect(main()).not.toContain(', also on ');
     await pressOnTheOther();
     await openLive(started, 'Example News · 1 channel · 2 accounts');
-    expect(main()).toContain('2 sources');
+    expect(main()).toContain(', also on ');
     // Two log-ins and five pages, each with its chunk: over Vitest's 5 s on a busy machine.
   }, 20_000);
 });
@@ -1130,7 +1136,7 @@ describe('the TV’s rebuilt lists (UI-21): on in the household’s test app onl
         { worker: () => fakeWorker(answers), storage },
       );
       started.shell.context.navigation.navigate('/live');
-      await vi.waitFor(() => expect(heading()).toMatch(/^Example News/), FIRST_CHUNK);
+      await vi.waitFor(() => expect(liveHeading()).toMatch(/^Example News/), FIRST_CHUNK);
       expect(html.hasAttribute('data-tv-stage')).toBe(rebuilt);
     },
     15_000,
