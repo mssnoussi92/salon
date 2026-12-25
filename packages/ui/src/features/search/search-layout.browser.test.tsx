@@ -268,3 +268,40 @@ it.each([
     expectFirst(rail(), 'Film 301');
   },
 );
+
+it.each([
+  [744, 1104],
+  [768, 1024],
+])(
+  '%i × %i: the five tabs’ words are whole under half of a tablet, each on one line',
+  async (...size) => {
+    const s = await start(...size);
+    const tabs = s.tabs();
+    expect(tabs).toHaveLength(5);
+    const all = tabs.map((tab) => words(tab.querySelector('span') ?? tab));
+    expectInLine(all, size[0] / 2);
+    for (const { height } of all) expect(height).toBeLessThan(20);
+  },
+);
+
+it('412 × 915: Back near the foot of the page finds its place, though the slot comes after it', async () => {
+  const s = await start(412, 915);
+  const results = (): HTMLElement => {
+    const element = s.item('/results')?.parentElement;
+    if (element === null || element === undefined) throw new Error('no results');
+    return element;
+  };
+  sync(() => results().dispatchEvent(new Event('pointerdown', { bubbles: true })));
+  results().scrollTop = results().scrollHeight;
+  await frames();
+  const { scrollTop } = results();
+  expect(scrollTop).toBeGreaterThan(100);
+  const { navigation } = s.shell.context;
+  sync(() => void navigation.navigate('/series/1'));
+  await frames();
+  expect(s.path()).toBe('/series/1');
+  s.press('back');
+  await frames();
+  expect(s.path()).toBe('/search');
+  expect(results().scrollTop).toBe(scrollTop);
+});

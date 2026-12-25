@@ -113,6 +113,15 @@ describe('the field', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('signs without a word, which are never asked, leave the page saying what to do', async () => {
+    const s = await start();
+    s.write('!!!');
+    expect(s.words()).toContain('Search channels, films and series.');
+    // Words that nothing answered yet: nothing is said.
+    s.write('film');
+    expect(s.words()).not.toContain('Search channels, films and series.');
+  });
+
   it('Cancel is there while it is edited: it empties the field and closes the keyboard', async () => {
     const s = await start();
     expect(s.button('Cancel')).toBeUndefined();

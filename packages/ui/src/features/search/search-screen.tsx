@@ -9,7 +9,12 @@
 // - The results scroll in their own box under the field, so nothing passes over the wall's light.
 // - Nothing moves under a finger (search-model.ts `among`); Back finds the results as they were.
 import type { SearchCard, SearchService } from '@salon/core/app';
-import { languageChips, type CatalogueKind, type LanguageChip } from '@salon/core/domain';
+import {
+  foldWords,
+  languageChips,
+  type CatalogueKind,
+  type LanguageChip,
+} from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { createContext } from 'preact';
@@ -403,7 +408,8 @@ function Nothing({ model, part }: { readonly model: SearchModel; readonly part: 
     );
   }
   if (query === '') {
-    if (text.trim() !== '') return null;
+    // Words that nothing answered yet; signs alone ("!!!") are never asked.
+    if (foldWords(text).length > 0) return null;
     return (
       <div class={styles.start}>
         <span class={styles.startIcon}>
@@ -477,10 +483,21 @@ function Results({
   const shown = useRef<string>();
   useLayoutEffect(() => {
     const element = box.current;
-    if (element === null) return;
+    if (element === null) return undefined;
     if (shown.current !== undefined && shown.current !== at) model.place.top = 0;
     shown.current = at;
-    element.scrollTop = model.place.top;
+    const { top } = model.place;
+    element.scrollTop = top;
+    const cut = element.scrollTop;
+    if (cut >= top || typeof ResizeObserver !== 'function') return undefined;
+    // Near the foot, Back's place is cut while the table has no slot yet: once more when it has, before
+    // the paint, unless somebody has scrolled since.
+    const observer = new ResizeObserver(() => {
+      if (element.scrollTop === cut) element.scrollTop = top;
+      if (element.scrollTop !== cut) observer.disconnect();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [at, model]);
   // With nobody among them what comes is seen from the top, as each list is from its first card.
   useLayoutEffect(() => {
