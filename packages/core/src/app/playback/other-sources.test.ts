@@ -1585,7 +1585,7 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     expect(t.finder.calls).toEqual([]);
   });
 
-  it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is found nowhere, with no find", async () => {
+  it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is looked for nowhere, with no find", async () => {
     const t = await setup({
       accounts: ABCD(),
       deps: { episodePlace: () => Promise.resolve(null) },
@@ -1602,8 +1602,123 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     expect(words?.map((row) => row.word)).toEqual(['no-answer', 'disabled', 'login-missing']);
     await playing(t, { ...vodContext(episode('301')), seriesId: '50' });
     const none = await t.policy.list(new AbortController().signal)?.done;
-    expect(none?.map((row) => row.word)).toEqual(['not-found', 'not-found', 'not-found']);
+    expect(none?.map((row) => row.word)).toEqual(['partly', 'partly', 'partly']);
     expect(t.finder.calls).toHaveLength(1);
+  });
+
+  it('an account that was looked at in part says so, not "Not found" (CORE-21)', async () => {
+    const t = await setup();
+    t.finder.answer({ state: 'not-found', accountId: B, partly: true });
+    await playing(t, vodContext(film()));
+    const rows = await t.policy.list(new AbortController().signal)?.done;
+    expect(rows?.map((row) => row.word)).toEqual(['partly', 'not-found']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Several providers (CORE-21)
+// ---------------------------------------------------------------------------------------------
+
+describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
+  const partly: AccountSearch = { state: 'not-found', accountId: B, partly: true };
+  const tooLarge: AccountSearch = { state: 'too-large', accountId: B };
+  const failed: AccountSearch = {
+    ...{ state: 'failed', accountId: B },
+    error: appError('PROVIDER_DOWN', 'load-categories'),
+  };
+
+  describe.each(['ask', 'auto'] as const)('%s', (mode) => {
+    it.each([
+      ['looked at in part', partly],
+      ['too big', tooLarge],
+      ['no answer', failed],
+    ])('one account couldn’t be searched whole (%s): it says so', async (_, row) => {
+      const t = await setup({ mode });
+      t.finder.answer(row);
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+      expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
+    });
+
+    it('all of them searched whole: nothing is added', async () => {
+      const t = await setup({ mode });
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).not.toHaveProperty('doubt');
+      expect(lineOf(stateOf(t))?.line).toBe('not-found');
+    });
+  });
+
+  it('auto: a copy that isn’t sure isn’t played, and the words lead to the list', async () => {
+    const t = await setup({ mode: 'auto' });
+    const item = film();
+    t.finder.answer(partly);
+    t.finder.give(item, copyOf(item, C, { level: 'likely' }));
+    await failsToStart(t, vodContext(item));
+    expect(resolvedAccounts(t)).toEqual([A]);
+    expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'unsure' });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'unsure', accounts: [] });
+  });
+
+  it('auto: after a try, the words are those of the tries', async () => {
+    const t = await setup({ mode: 'auto' });
+    const item = film();
+    t.finder.answer({ ...partly, accountId: C });
+    t.finder.give(item, copyOf(item, B));
+    await failsToStart(t, vodContext(item));
+    await copyFails(t, t.vod);
+    expect(lineOf(stateOf(t))).toEqual({ line: 'also-tried', accounts: [B] });
+  });
+});
+
+describe('another server first (CORE-21)', () => {
+  const item = film();
+  const mine = vodContext(item);
+  /** Account `id`'s copy, on account A's own server. */
+  const besideMine = (id: AccountId, of: ItemSummary = item): SourceCandidate => {
+    const copy = copyOf(of, id);
+    const library = splitItemKey(mine.itemKey)?.libraryKey as LibraryKey;
+    return { ...copy, itemKey: itemKeyOf(library, of.kind, copy.item.id) };
+  };
+
+  it('auto: each find is told whose stream or server has failed so far', async () => {
+    const t = await setup({ mode: 'auto', accounts: ABCD() });
+    t.finder.give(item, copyOf(item, B), copyOf(item, C));
+    await failsToStart(t, mine);
+    await copyFails(t, t.vod);
+    expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[A], [A, B]]);
+  });
+
+  it.each(['ACCOUNT_BUSY', 'ACCOUNT_EXPIRED', 'AUTH_REFUSED'] as const)(
+    'auto: %s says nothing of the server: its other accounts keep their place',
+    async (code) => {
+      const t = await setup({ mode: 'auto' });
+      t.answers.set(A, code);
+      await failsToStart(t, mine);
+      if (code === 'ACCOUNT_BUSY') {
+        // The busy retry.
+        await t.spec.h.time.run(3_000);
+        await copyFails(t, t.vod);
+      }
+      expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[]]);
+    },
+  );
+
+  it('ask: the three offers begin with the other servers’, within a level', async () => {
+    const t = await setup({ accounts: [...ABCD(), view(E, 5)] });
+    const [inB, inC, inD, inE] = [besideMine(B), besideMine(C), copyOf(item, D), copyOf(item, E)];
+    t.finder.give(item, inB, inC, inD, { ...inE, level: 'likely' });
+    await failsToStart(t, mine);
+    expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [inD, inB, inC] });
+  });
+
+  it('auto, a grouped channel: its row’s source on another server is tried first', async () => {
+    const [near, far] = [besideMine(B, channel(1)), copyOf(channel(1), C)];
+    const t = await setup({ mode: 'auto', deps: { sourcesOf: () => [near, far] } });
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C, attempt: 1 });
+    await copyFails(t);
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 2 });
+    await copyPlays(t);
   });
 });
 

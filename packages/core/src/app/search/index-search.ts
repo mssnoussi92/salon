@@ -7,7 +7,7 @@ import { toAppError, type AccountId, type AppError, type IndexId } from '../../d
 import { writable, type ReadableStore } from '../../ports/index.ts';
 import type { SearchRequest, SearchResults } from '../../ports/index.ts';
 import { createTurns } from '../sources/turns.ts';
-import type { SearchLimits, SearchServiceDeps } from './types.ts';
+import type { AccountIndexes, SearchLimits, SearchServiceDeps } from './types.ts';
 
 /** What the companion's silence leaves (`CoverageFacts.unanswered`). */
 interface Silence {
@@ -39,8 +39,15 @@ export interface IndexSearch {
 const isGoneAway = ({ httpStatus }: AppError): boolean =>
   httpStatus === undefined || httpStatus === 502 || httpStatus === 504;
 
+/** Search's (`AccountIndexes`), or the finder's (title-index.ts). */
+interface IndexSearchDeps extends Pick<SearchServiceDeps, 'index' | 'clock' | 'log'> {
+  readonly indexes: Pick<AccountIndexes, 'refOf' | 'gone'> & {
+    readonly available: Pick<AccountIndexes['available'], 'get'>;
+  };
+}
+
 export function createIndexSearch(
-  { indexes, index, clock, log }: Pick<SearchServiceDeps, 'indexes' | 'index' | 'clock' | 'log'>,
+  { indexes, index, clock, log }: IndexSearchDeps,
   limits: SearchLimits,
 ): IndexSearch {
   const turns = createTurns(limits.accountsAtOnce, () => false);

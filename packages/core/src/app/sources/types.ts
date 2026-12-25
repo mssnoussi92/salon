@@ -35,6 +35,8 @@ import type {
   PlaybackState,
   ReadableStore,
   RequestPriority,
+  SearchRequest,
+  SearchResults,
   SecretStore,
   SourceCapabilities,
   Unsubscribe,
@@ -210,7 +212,16 @@ export type AccountSearch =
       /** Best level first, then the provider's order; never empty. */
       readonly candidates: readonly SourceCandidate[];
     }
-  | { readonly state: 'not-found'; readonly accountId: AccountId }
+  | {
+      readonly state: 'not-found';
+      readonly accountId: AccountId;
+      /**
+       * A film, a series or an episode: only a part of the account was looked at, so it may have a copy
+       * all the same (CORE-21). It has no index, its index is old or didn't answer; or it has several
+       * series of this title, and only the best was looked in for the episode.
+       */
+      readonly partly?: true;
+    }
   | {
       readonly state: 'skipped';
       readonly accountId: AccountId;
@@ -231,6 +242,11 @@ export interface FindOpts {
   readonly priority?: RequestPriority;
   /** Left out besides the origin's account: already tried, or busy (the policy decides). */
   readonly exclude?: readonly AccountId[];
+  /**
+   * Accounts whose server has just refused the item: the others on the same servers are looked in
+   * last, because they would play the same stream (CORE-21). The rows keep the saved order.
+   */
+  readonly refused?: readonly AccountId[];
 }
 
 /** One find, as it goes. */
@@ -242,9 +258,10 @@ export interface FindRun {
 }
 
 /**
- * The bounded lookup (ADR-0020 §2.4): per account, its category list of the kind, at most
- * `maxCategoriesPerAccount` categories whose key equals one of the origin's categories' keys, and
- * for an episode the series' detail. Never `listAllItems`, never another category.
+ * The bounded lookup (ADR-0020 §2.4): per account, its category list of the kind; for a film, a series
+ * or an episode, one question to its index on the home server (CORE-21); without an answer from there,
+ * at most `maxCategoriesPerAccount` categories whose key equals one of the origin's categories' keys;
+ * and for an episode the series' detail. Never `listAllItems`, never another category.
  */
 export interface SourceFinder {
   find(origin: FindOrigin, o: FindOpts): FindRun;
@@ -263,6 +280,24 @@ export interface FinderLimits {
   readonly resultTtlMs: number;
 }
 
+/**
+ * The accounts' indexes on the home server, as the finder asks them (CORE-21; ADR-0011 §2):
+ * `createTitleIndex` of core/app/search. It never asks for a build (OD-23, OD-27).
+ */
+export interface TitleIndex {
+  /** The index it would ask for the account; null: none is known, or no companion searches. */
+  refOf(id: AccountId): Account['indexRef'] | null;
+  /**
+   * `no-index` and `unanswered`: the account's categories have to answer. Never rejects; what it says
+   * once `signal` has aborted means nothing.
+   */
+  search(
+    id: AccountId,
+    request: SearchRequest,
+    signal: AbortSignal,
+  ): Promise<SearchResults | 'no-index' | 'unanswered'>;
+}
+
 export interface SourceFinderDeps {
   readonly pool: Pick<SourceSessionPool, 'hold'>;
   readonly data: Pick<DataClient, 'catalogue'>;
@@ -272,9 +307,12 @@ export interface SourceFinderDeps {
   readonly account: (id: AccountId) => Account | undefined;
   /**
    * What a library shows (`LibraryLanguages.of`): a copy of a category it hides is no source (US-63;
-   * CORE-20). Absent, or null while the libraries' choices aren't loaded: nothing is left out.
+   * CORE-20). Absent, or null while the libraries' choices aren't loaded: nothing is left out of the
+   * categories, and no index is asked, because nobody could say what to leave out of it.
    */
   readonly choices?: (libraryKey: LibraryKey) => Pick<LibraryChoices, 'ready' | 'state'> | null;
+  /** Absent: the categories alone, as without a companion. */
+  readonly index?: TitleIndex;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;

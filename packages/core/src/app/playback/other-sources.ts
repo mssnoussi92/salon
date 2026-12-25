@@ -34,6 +34,7 @@
 import {
   AppFailure,
   appError,
+  splitItemKey,
   toAppError,
   type AccountId,
   type EpisodePlace,
@@ -188,7 +189,8 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  *   version", CORE-20), then best level first, at most `maxOffers`; a chosen offer that fails comes
  *   back without it. `looking`: the other accounts are still looked in;
  * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
- *   "Also tried: ‹nickname›, ‹nickname›", under the run's failure.
+ *   "Also tried: ‹nickname›, ‹nickname›", under the run's failure. `doubt`: with no try, it may be in
+ *   one of them all the same (`OtherSourcesDoubt`).
  */
 export type OtherSourcesState =
   | { readonly s: 'idle' }
@@ -206,15 +208,29 @@ export type OtherSourcesState =
       readonly offers: readonly SourceCandidate[];
       readonly looking?: true;
     }
-  | { readonly s: 'none'; readonly failure: FailedPlay; readonly tried: readonly AccountId[] };
+  | {
+      readonly s: 'none';
+      readonly failure: FailedPlay;
+      readonly tried: readonly AccountId[];
+      readonly doubt?: OtherSourcesDoubt;
+    };
+
+/**
+ * Why "Not in your other accounts" would be saying too much (CORE-21): `unsure`, copies were found
+ * that `auto` doesn't play by itself, because their year or language isn't known (the list has them);
+ * `partly`, an account couldn't be searched whole, or didn't answer.
+ */
+type OtherSourcesDoubt = 'unsure' | 'partly';
 
 /**
  * The panel's line under its actions (05 §4.11.7), as a key for US-65's words: `looking` "Looking
  * in your other accounts…", `trying` "Trying “‹nickname›”…" (`accounts`: the one tried), `offers`
- * the Play-from buttons, `not-found` "Not in your other accounts", `also-tried` "Also tried:
- * ‹nickname›, ‹nickname›" (`accounts`: those tried, in order).
+ * the Play-from buttons, `not-found` "Not in your other accounts", `partly` "Not found. Some accounts
+ * couldn't be searched entirely.", `unsure` "Perhaps in another account: see Other sources",
+ * `also-tried` "Also tried: ‹nickname›, ‹nickname›" (`accounts`: those tried, in order).
  */
-export type OtherSourcesLine = 'looking' | 'trying' | 'offers' | 'not-found' | 'also-tried';
+export type OtherSourcesLine =
+  'looking' | 'trying' | 'offers' | 'not-found' | 'also-tried' | OtherSourcesDoubt;
 
 /** The panel's line for a state; null for `idle`. Screens read the nicknames themselves (US-10). */
 export function lineOf(
@@ -234,7 +250,7 @@ export function lineOf(
       };
     case 'none':
       return state.tried.length === 0
-        ? { line: 'not-found', accounts: [] }
+        ? { line: state.doubt ?? 'not-found', accounts: [] }
         : { line: 'also-tried', accounts: state.tried };
   }
 }
@@ -258,11 +274,19 @@ export function listWith(
 
 /**
  * One account's word in the manual list when it lists no copy (05 §4.11.7's sheet): `looking`
- * "Looking…", `not-found` "Not found", `too-large` "Too big for this device", `no-answer` "Didn't
- * answer", `expired` "Expired", `disabled` "Disabled", `login-missing` "Login missing".
+ * "Looking…", `not-found` "Not found", `partly` "Not looked at entirely" (nothing found so far,
+ * CORE-21), `too-large` "Too big for this device", `no-answer` "Didn't answer", `expired` "Expired",
+ * `disabled` "Disabled", `login-missing` "Login missing".
  */
 export type SourceWord =
-  'looking' | 'not-found' | 'too-large' | 'no-answer' | 'expired' | 'disabled' | 'login-missing';
+  | 'looking'
+  | 'not-found'
+  | 'partly'
+  | 'too-large'
+  | 'no-answer'
+  | 'expired'
+  | 'disabled'
+  | 'login-missing';
 
 /** One other account in the manual list (ADR-0020 §3.7), in saved order. */
 export interface SourceAccountRow {
@@ -457,6 +481,10 @@ interface Run {
   finding: boolean;
   /** Tries made: the `trying` state's number. */
   attempts: number;
+  /** The copies whose stream or server failed in this run: the same server would give the same. */
+  readonly refused: CopyKey[];
+  /** What the finds of this run left open. */
+  doubt?: OtherSourcesDoubt;
 }
 
 /** A device `Setting` in `salon-library` (03 §5.2). */
@@ -520,6 +548,7 @@ function byLevel(candidates: readonly SourceCandidate[]): readonly SourceCandida
 }
 
 type CopyKey = Pick<SourceCandidate, 'accountId' | 'itemKey'>;
+const serverOf = ({ itemKey }: CopyKey) => splitItemKey(itemKey)?.libraryKey;
 const sameCopy = (a: CopyKey, b: CopyKey): boolean =>
   a.accountId === b.accountId && a.itemKey === b.itemKey;
 /** Two subscriptions on one server share their keys, so a copy's name says its account too. */
@@ -545,7 +574,7 @@ function rowOf(search: AccountSearch, busy: readonly AccountId[]): SourceAccount
     case 'looking':
       return { ...base, copies: [], word: 'looking' };
     case 'not-found':
-      return { ...base, copies: [], word: 'not-found' };
+      return { ...base, copies: [], word: search.partly === true ? 'partly' : 'not-found' };
     case 'too-large':
       return { ...base, copies: [], word: 'too-large' };
     case 'failed':
@@ -937,6 +966,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
         const none = others.map((view): AccountSearch => ({
           state: 'not-found',
           accountId: view.id,
+          partly: true,
         }));
         results.set(none);
         return none;
@@ -970,15 +1000,46 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   const baseExclude = (r: Run): AccountId[] =>
     r.failure.ctx.accountId === r.origin.accountId ? [] : [r.failure.ctx.accountId];
 
+  /** A copy failed in this run: whether another server is worth trying before its own (CORE-21). */
+  function noteRefusal(r: Run, { error, ctx }: Pick<Failed, 'error' | 'ctx'>): void {
+    const { code } = error;
+    if (NEXT_COPY_TRIGGERS.includes(code) || code === 'PROVIDER_UNREACHABLE') r.refused.push(ctx);
+  }
+
+  /** Those on the servers that haven't failed first, else in the order given. */
+  function otherServersFirst(
+    r: Run,
+    candidates: readonly SourceCandidate[],
+  ): readonly SourceCandidate[] {
+    const refused = new Set(r.refused.map(serverOf));
+    const isLast = (c: SourceCandidate): boolean => refused.has(serverOf(c));
+    return [...candidates.filter((c) => !isLast(c)), ...candidates.filter(isLast)];
+  }
+
+  /** An account that a find couldn't look at whole, or that didn't answer, may have a copy. */
+  function noteDoubt(r: Run, rows: readonly AccountSearch[]): void {
+    const isPartly = (row: AccountSearch): boolean =>
+      row.state === 'too-large' ||
+      row.state === 'failed' ||
+      (row.state === 'not-found' && row.partly === true);
+    if (rows.some(isPartly)) r.doubt ??= 'partly';
+  }
+
+  /** `none`, and what may still be true (CORE-21). */
+  function endWithNone(r: Run): void {
+    const { failure, tried, doubt } = r;
+    set({ s: 'none', failure, tried: [...tried], ...(doubt === undefined ? {} : { doubt }) });
+  }
+
   /** `ask`: what every other account has. */
   async function lookEverywhere(r: Run): Promise<readonly SourceCandidate[]> {
     const sources = rowSources(r.failure.ctx, r.origin);
     if (sources !== null) return sources;
     const { signal } = r.ac;
     const find = startFind(r.origin, { mode: 'all', signal, exclude: baseExclude(r) });
-    return (await find.done).flatMap((row) =>
-      row.state === 'found' ? inCardOrder(r, row.candidates) : [],
-    );
+    const rows = await find.done;
+    noteDoubt(r, rows);
+    return rows.flatMap((row) => (row.state === 'found' ? inCardOrder(r, row.candidates) : []));
   }
 
   /**
@@ -1002,7 +1063,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const candidates = await looking;
     if (run !== r) return;
     r.finding = false;
-    const theirs = byLevel(candidates.filter((c) => takingPart(c.accountId)));
+    const mayPlay = candidates.filter((c) => takingPart(c.accountId));
+    const theirs = byLevel(otherServersFirst(r, mayPlay));
     r.candidates = [...r.candidates, ...theirs];
     // One of its own account's may be starting: its end shows them.
     if (pending === null) showOffers(r);
@@ -1026,11 +1088,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       return;
     }
     log.info('other sources: offers', { offers: offers.length });
-    set(
-      offers.length > 0
-        ? { s: 'offers', failure, offers, ...(finding ? { looking: true } : {}) }
-        : { s: 'none', failure, tried: [...r.tried] },
-    );
+    if (offers.length === 0) endWithNone(r);
+    else set({ s: 'offers', failure, offers, ...(finding ? { looking: true } : {}) });
   }
 
   /** The next account's exact candidates in `auto` mode, or null when no account is left. */
@@ -1046,7 +1105,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const sources = rowSources(r.failure.ctx, r.origin);
     if (sources !== null) {
       await Promise.resolve();
-      const first = sources.find(usable);
+      const first = otherServersFirst(r, sources).find(usable);
       if (first === undefined) return null;
       return {
         accountId: first.accountId,
@@ -1057,17 +1116,21 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       mode: 'first',
       signal: r.ac.signal,
       exclude: [...skip],
+      refused: r.refused.map(({ accountId }) => accountId),
     }).done;
+    noteDoubt(r, rows);
     for (const row of rows) {
       if (row.state !== 'found' || skip.has(row.accountId)) continue;
       const exact = inCardOrder(r, row.candidates.filter(usable));
       if (exact.length > 0) return { accountId: row.accountId, exact };
+      r.doubt = 'unsure';
     }
     return null;
   }
 
   /**
-   * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. First the next
+   * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all, the accounts of
+   * a server that has just failed after the others (CORE-21). First the next
    * copy of the account that failed, whose second copy it is (OD-26). When it fails too, and the first
    * one had never shown a picture either, it is the one that the others take the place of: the failure
    * and the origin are its own. One that had played keeps its place. No copy that failed since the person
@@ -1111,7 +1174,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       done.add(accountId);
     }
     log.info('other sources: none played', { tried: r.tried.length });
-    set({ s: 'none', failure: r.failure, tried: [...r.tried] });
+    endWithNone(r);
   }
 
   /**
@@ -1147,6 +1210,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       return null;
     }
     log.info('other sources: try failed', { try: n, code: outcome.state.error.code });
+    noteRefusal(r, outcome.state);
     return outcome;
   }
 
@@ -1169,7 +1233,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       candidates: [],
       finding: how === 'ask',
       attempts: 0,
+      refused: [],
     };
+    noteRefusal(r, st);
     run = r;
     set({ s: 'looking', failure: r.failure });
     log.info('other sources: looking', { mode: how, kind: origin.item.kind, code });
