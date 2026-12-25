@@ -4,6 +4,7 @@
 // a category's code, of version 2, are in category-code.test.ts.
 import { describe, expect, it } from 'vitest';
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
+import { processorTime } from '../processor-time.test-support.ts';
 import { classifyCategory } from './classify.ts';
 import { readItemSignals } from './name-reader.ts';
 import { NO_CATEGORY_RULES } from './rules.test-support.ts';
@@ -317,10 +318,10 @@ describe('speed (loose bound: never flaky)', () => {
       'AR | Example English Sub',
     ];
     const names = Array.from({ length: 351 }, (_, i) => `${base[i % base.length] as string} ${i}`);
-    const start = Date.now();
+    const spent = processorTime();
     let tagged = 0;
     for (const name of names) if (!classify(name, 'live').notSure) tagged += 1;
-    const elapsed = Date.now() - start;
+    const elapsed = spent();
     expect(tagged).toBe(351 - Math.ceil((351 - 4) / 6));
     // About 4 ms on the laptop under load; 100× that still passes.
     expect(elapsed).toBeLessThan(400);

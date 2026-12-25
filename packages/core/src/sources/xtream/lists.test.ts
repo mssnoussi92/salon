@@ -336,6 +336,16 @@ describe('readItem: films', () => {
     expect(item).not.toHaveProperty('year');
   });
 
+  it.each([
+    ['↺ Larkhollow News', 'Larkhollow News'],
+    ['🔴 Larkhollow Sport ✅✅', 'Larkhollow Sport'],
+    ['##### SPORT #####', 'SPORT'],
+    ['#################', '#################'],
+  ])('a channel %j is titled %j, and keeps its raw name (CHORE-NAMES-20)', (name, title) => {
+    const item = readItem('live', { name, stream_id: 1, num: 7 }, '1', SECRETS);
+    expect(item).toMatchObject({ name, title, num: 7 });
+  });
+
   it('a formatted added date is read', () => {
     expect(
       readItem('movie', { name: 'A', stream_id: 1, added: '2025-12-01 10:00:00' }, '1', SECRETS)

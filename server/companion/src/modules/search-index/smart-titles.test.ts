@@ -76,6 +76,12 @@ describe('factOf: 5 bytes a title', () => {
     expect(cleanTitle(name).langTags).toEqual(['sub']);
     const { languages } = factFor(title(name, { categoryIds: ['1', '2'] }));
     expect(languages).toBe(bitsOf(LANG_TAGS, ['fr', 'ar', 'sub', 'dub-ar']));
+    // A channel's title keeps its codes: it says none of its own, marks or not.
+    const channel = title('🔴 FR - Larkhollow News', {
+      kind: 'live',
+      title: 'FR - Larkhollow News',
+    });
+    expect(factFor(channel).languages).toBe(0);
     // An ID is a category's of its kind alone.
     const { languages: ofSeries } = factFor(title('Moths', { kind: 'series' }));
     expect(ofSeries).toBe(bitsOf(LANG_TAGS, ['en']));

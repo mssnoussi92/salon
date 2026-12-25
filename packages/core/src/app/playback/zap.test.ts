@@ -1,5 +1,7 @@
 // Zap-list arithmetic and the banner (US-20 AC1, AC3; US-23 AC1; DESIGN.md §8).
 import { describe, expect, it } from 'vitest';
+import { channelTitleOf } from '../../domain/index.ts';
+import type { ZapEntry } from '../../ports/index.ts';
 import {
   ACCOUNT,
   channel,
@@ -79,6 +81,56 @@ describe('contextAt and zapTarget', () => {
     expect(zapTarget({ ...base, zapList: { listId: 'x', entries: [], index: 0 } }, 1)).toBeNull();
     expect(contextAt(base, 3)).toBeNull();
     expect(contextAt(vodContext(film()), 0)).toBeNull();
+  });
+});
+
+describe('zapTarget past the headings that a provider sells as channels (CHORE-NAMES-20)', () => {
+  /** A zap list of these raw names; the IDs are 101, 102, ... as `channel` gives them. */
+  const listOf = (...names: readonly string[]): readonly ZapEntry[] =>
+    names.map((name, i) => {
+      const item = { ...channel(i + 1), name, title: channelTitleOf(name) };
+      return { itemKey: keyOf(item), item };
+    });
+  const news = listOf(
+    '##### NEWS #####',
+    'Larkhollow News',
+    '=== SPORT ===',
+    '★☆★ HD ★☆★',
+    'Quill',
+  );
+  const goes = (entries: readonly ZapEntry[], from: number, step: 1 | -1) =>
+    zapTarget(liveContext(entries, from), step)?.zapList?.index;
+
+  it('CH+ and CH− pass over them, several in a row too, and wrap past one at either end', () => {
+    expect([goes(news, 1, 1), goes(news, 4, -1)]).toEqual([4, 1]);
+    expect([goes(news, 4, 1), goes(news, 1, -1)]).toEqual([1, 4]);
+  });
+
+  it('leave a heading that plays (OK still tries it) for the channel next to it', () => {
+    expect([goes(news, 0, 1), goes(news, 2, 1), goes(news, 2, -1)]).toEqual([1, 4, 1]);
+  });
+
+  it('stay on the only channel among headings, and walk a list of nothing else', () => {
+    expect(goes(listOf('=== SPORT ===', 'Quill', '=== NEWS ==='), 1, 1)).toBe(1);
+    const headings = listOf('=== SPORT ===', '=== NEWS ===', '=== KIDS ===');
+    expect([goes(headings, 0, 1), goes(headings, 0, -1)]).toEqual([1, 2]);
+  });
+
+  it('know them by the raw name: a channel with marks around its name is a channel', () => {
+    const entries = listOf('Quill', '🔴 Larkhollow Sport', '# SPORT #', '-- +1 --');
+    expect([goes(entries, 0, 1), goes(entries, 1, 1), goes(entries, 2, 1)]).toEqual([1, 2, 0]);
+  });
+
+  it('gives the target of the list as it stands: the same entries, its own place', () => {
+    const next = zapTarget(liveContext(news, 1, 'live:7'), 1);
+    expect(next?.zapList).toEqual({ listId: 'live:7', entries: news, index: 4 });
+    expect(next?.zapList?.entries).toBe(news);
+  });
+
+  it('a film whose name looks like one is not passed over', () => {
+    const one = { ...film(), name: '=== Quillsnout ===' };
+    const entries = [...listOf('Quill'), { itemKey: keyOf(one), item: one }];
+    expect(goes(entries, 0, 1)).toBe(1);
   });
 });
 

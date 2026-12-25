@@ -22,14 +22,14 @@ Films and series show the title a person would say: "Le Phare de Brumeval", not 
 
 ## 3. Contracts and types
 - **Frozen, used as is:** `LangTag`, `ItemSummary.name` / `title` / `year`, `MovieDetail.tags`.
-- **From `@salon/core/domain`:** `cleanTitle(raw, providerYear?, rules?): { title, year?, tags, langTags }`; `itemTitleOf(name, year?, shown?): { title, year? }`, what an item shows; `TITLE_RULES` (`dataVersion: 3`: a new number cleans the cached lists again).
+- **From `@salon/core/domain`:** `cleanTitle(raw, providerYear?, rules?): { title, year?, tags, langTags }`; `itemTitleOf(name, year?, shown?): { title, year? }`, what an item shows; `TITLE_RULES` (`dataVersion: 5` since `CHORE-NAMES-20`: a new number cleans the cached lists again).
 - **Contract change, made by `CORE-11d`:** `ItemSnapshot.name?: string` (`core/domain/library.ts`), the raw name of a film or a series when its clean title is another text. `savedNameOf(snapshot)` reads it, or the title when there is none.
 
 ## 4. Doc sections that apply
 PRD US-29, US-27 AC4, US-26 AC4; ADR-0019 §1, §5, §7; ADR-0020 §2.2; 03 §3.4.1, §3.4.2, §4.3, §5.2, §5.3; 05 §4.8, §4.9, §4.18 (updated by parts 2 and 3).
 
 ## 5. The rule
-A tag goes when it is (1) in brackets with nothing but tags, or a year; (2) alone between separators (`|`, `:` after it, a dash with a space beside it); (3) at the end with no separator (`… VOSTFR HD`), and for a few words that start no title, at the start (`4K …`). (4) The provider's own year goes at the end of the title or alone between separators (`Title 2021 4K`, `Title - 2018`, `Title | 2021 | FR`). Anywhere else the word is title. The words are the classifier's and the matching's own lists; `TITLE_RULES` says where each may go.
+A tag goes when it is (1) in brackets with nothing but tags, or a year; (2) alone between separators (`|`, `:` after it, a dash with a space beside it); (3) at the end with no separator (`… VOSTFR HD`), and for a few words that start no title, at the start (`4K …`). (4) The provider's own year goes at the end of the title or alone between separators (`Title 2021 4K`, `Title - 2018`, `Title | 2021 | FR`). **(5) A date that the provider added goes** (`Title 12/2025`, `Title [18-12]`), and the marks around the name go first (`🔴 Title ✅`): since `CHORE-NAMES-20`, whose brief has the table of what goes and what stays. Anywhere else the word is title. The words are the classifier's and the matching's own lists; `TITLE_RULES` says where each may go.
 
 **The provider's year stays in the title** before it (`2021 - Title`), alone (`2012`), after a word that calls for it (`Class of 2021`, `Summer of`, `Year`, `عام`), against other text (`2021!`), before a code that stays (`Title 2021 (US)`), and when a year stands in brackets too (`Gala 2021 (2021)` gives `Gala 2021`). One that comes twice goes once.
 
@@ -52,7 +52,7 @@ A tag goes when it is (1) in brackets with nothing but tags, or a year; (2) alon
 CORE-18a, CORE-19b (their word lists), CORE-07b (the cache), CORE-11b (the records), US-27, US-29a, US-33, US-69b, US-69c: merged.
 
 ## 7. Test plan and result
-**The test set** (`clean-title.names.ts`): 265 names, **every title invented for it**. "Clean" is the title and the year a reader wants, written before the rule; an untidy name counts as **not** clean and the test pins what it gives.
+**The test set** (`clean-title.names.ts`), as parts 1 and 2 left it (`CHORE-NAMES-20` added three groups, 69 names: 324 of 334 clean, 97.0 %): 265 names, **every title invented for it**. "Clean" is the title and the year a reader wants, written before the rule; an untidy name counts as **not** clean and the test pins what it gives.
 
 | Group | Names | Clean in #63 | Clean | |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ Pure functions: no ID, URL, credential, host or log. The raw name is the provide
 4. **`FR-Title`** (no space) and **`Title FR`** (no separator): stay, as `AR-27` or "Back to US" would.
 5. **`(US)`, `(UK)`** after a title stay, with or without tags beside them: they tell two series of one name apart. `[US]`, `US -`, `US |` and `Title | US` go.
 6. **`مترجم` without brackets** goes at the end after two title words or more; the same for `مترجم عربي` and `مدبلج عربي`.
-7. **Year ranges** (`(2010-2014)`), file names with dots, stars and other ornaments: stay.
+7. **Year ranges** (`(2010-2014)`) and file names with dots: stay. Stars and other ornaments around a name go since `CHORE-NAMES-20`.
 8. **PO:** AC4's judgment of the 265 names.
 9. **Known limits:** a title in capitals that is also a code loses it when it is the **first** code before a separator (`IT - …`, `US | …`) or has pipes right against it (`|IT|`). A title that is also a marker loses it even after a code: `EN | SUB | SEASON 2` and `EN - Sub | Season 2` give the season, `AR | مترجم | الموسم الأول` gives `الموسم الأول`.
 10. **Should a poster say `4K`** when a list has the same film twice (`Title 4K`, `Title FHD`)? *Default, as built:* no, as AC3 asks: the page says it.

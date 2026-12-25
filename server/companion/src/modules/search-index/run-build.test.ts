@@ -52,8 +52,9 @@ vi.mock(import('node:worker_threads'), async (original) => {
 const LOGIN = { username: 'USERNAME-ONE', password: 'PASS word/é&1' };
 const WORDS = ['127.0.0.1', LOGIN.username, LOGIN.password];
 
-vi.setConfig({ testTimeout: 60_000 });
-const SOON = { timeout: 20_000 };
+vi.setConfig({ testTimeout: 120_000 });
+/** Until it is so: the time only ends a hang. A worker from source took 20 s on a busy machine. */
+const SOON = { timeout: 50_000 };
 const undo: (() => unknown)[] = [];
 let folder: string;
 let partFile: string;

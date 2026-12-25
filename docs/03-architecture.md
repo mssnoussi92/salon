@@ -676,7 +676,7 @@ interface RequestScheduler extends HttpTransport {
 - An HTML page or a body that isn't JSON raises the typed error `NOT_XTREAM`. A broken item is skipped and counted (`DATA_PARTIAL` in the log). It never breaks a list.
 - `direct_source` and any field outside the domain model are **dropped**. An image URL that contains the account's username or password is dropped too.
 - Image URLs are accepted only with the `http:` or `https:` scheme.
-- `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name: `HD` and `FHD` tell two copies apart.
+- `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name without the marks around it (`channelTitleOf`, `CHORE-NAMES-20`); everything else stays: `HD` and `FHD` tell two copies apart. `isHeading(name)` says that a channel is a heading its provider sells as one (`##### SPORT #####`): CH+ and CH− pass over it.
 - **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2 (`CMP-05`) the repository then reads the category from the account's index on the companion (`listRefused`, `core/data/index-pages.ts`; ADR-0011 §7): right after the refusal, and on each visit while the marker lasts, without asking the provider. It asks for all pages at once, up to `maxCategoryBytes` / 340 titles, so sorting, the language filter and the focus work as in any category and no screen changes. Without an index, or above that bound, the message stays. The main thread tells the worker where the index is (`Account.indexRef`) with a message of its own before each `items` call.
 
 #### 3.4.3 Data layer (`core/data`): ADR-0007
@@ -1504,7 +1504,7 @@ sequenceDiagram
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
 - **Language tags** are computed when the category lists load (about 350 names, a few milliseconds; UNVERIFIED on the TV) and cached with them. When the rules' `dataVersion` changes, the next load re-classifies.
-- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
+- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists of every kind and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
 
 ### 4.4 Search: server index and on-device fallback (v0.2: SRCH-01, SRCH-02, SRCH-03 lite, SRCH-10, SRV-07 lite)
 
@@ -1837,7 +1837,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 | Store | keyPath | Indexes | Content |
 |---|---|---|---|
 | `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags and about), rulesVersion (one number for the languages' and the themes' rules), fetchedAt, hash, bytes }` |
-| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (films, series: the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
+| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
 | `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail, with the title rules' `rulesVersion` |
 | `epg` | [`accountId`,`channelId`] | — | Now/next, 5 min |
 | `oversize` | [`accountId`,`kind`,`categoryId`] | — | `{ approxBytes, seenAt }`: the category raised `CATEGORY_TOO_LARGE` on this device; expires with the category-list TTL |
@@ -1945,7 +1945,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.
-- The content-language rules carry their own `dataVersion`, and so do the themes of Salon's own categories (US-72). A change of either re-reads the stored names on the next category load, with no request; nothing is migrated, and user overrides are kept. The stored list has one `rulesVersion` for the two: the languages' in the thousands, the themes' in the rest (2002). The title rules (`TITLE_RULES`) do the same for cached films and series (§4.3).
+- The content-language rules carry their own `dataVersion`, and so do the themes of Salon's own categories (US-72). A change of either re-reads the stored names on the next category load, with no request; nothing is migrated, and user overrides are kept. The stored list has one `rulesVersion` for the two: the languages' in the thousands, the themes' in the rest (2002). The title rules (`TITLE_RULES`) do the same for cached films, series and channels (§4.3).
 
 ---
 

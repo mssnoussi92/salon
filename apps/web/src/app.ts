@@ -865,6 +865,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       homeFeature({
         account: session.active,
         player,
+        details: { movie: movieDetail, series: seriesDetail },
         ...(several === undefined
           ? {}
           : { accounts: { takingPart: several.view.takingPart, zap } }),

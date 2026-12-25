@@ -1,11 +1,13 @@
 // Home (US-16; 05 §4.5, screen S09): one FeatureModule with `/home`, the header's Home tab (UI-07,
-// a top-level section) and where a login lands. The screen is a lazy chunk (04 B7): this entry
-// stays in the first download, so it holds the route and Up next's memory alone. The root registers
-// it with the active account, the player's launcher and what "All accounts" needs; the library, the
-// catalogue and what the accounts have together come through AppServices (CORE-11b, CORE-10, US-69b).
+// a top-level section) and where a login lands. The screen is a lazy chunk (04 B7), and so is the look
+// its device draws (views.ts), loaded together: this entry stays in the first download, so it holds the
+// route and Home's memory alone. The root registers it with the active account, the player's launcher,
+// the detail pages and what "All accounts" needs; the library, the catalogue and what the accounts have
+// together come through AppServices (CORE-11b, CORE-10, US-69b).
 import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
-import type { HomeDeps, UpNextMemory } from './types.ts';
+import type { HomeDeps, HomeMemory } from './types.ts';
+import { viewOf } from './views.ts';
 
 export type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 
@@ -13,8 +15,9 @@ export type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 export const HOME_PATH = '/home';
 
 export function homeFeature(deps: HomeDeps): FeatureModule {
-  // Up next's series details, kept while the app runs: Home closes when covered (US-34).
-  const memory: UpNextMemory = { details: new Map() };
+  // Up next's series details and the channels' programmes, kept while the app runs: Home closes when
+  // covered (US-34).
+  const memory: HomeMemory = { details: new Map() };
   return {
     id: 'home',
     routes: [
@@ -22,8 +25,12 @@ export function homeFeature(deps: HomeDeps): FeatureModule {
         pattern: HOME_PATH,
         topLevel: true,
         section: 'home',
-        ...acrossAccounts(() =>
-          import('./home-screen.tsx').then((m) => m.homeScreen(deps, memory)),
+        stage: { tableTop: 678 },
+        touchLight: 'home',
+        ...acrossAccounts((ctx) =>
+          Promise.all([import('./home-screen.tsx'), viewOf(ctx.ui.mode.get()).load()]).then(
+            ([screen]) => screen.homeScreen(deps, memory),
+          ),
         ),
       },
     ],

@@ -369,10 +369,10 @@ const SCREENS = [
 type Place = readonly [number, number, number, number];
 const SIDEWAYS: Place = [888, 0, 340, 165];
 const PLACES: Record<TouchLight, readonly [Place, Place, Place]> = {
-  home: [[350, 190, 330, 390], [300, 176, 430, 440], SIDEWAYS],
+  home: [[350, 190, 330, 390], [300, 208, 430, 440], SIDEWAYS],
   section: [[400, 0, 340, 330], [870, 0, 380, 340], SIDEWAYS],
-  films: [[350, 190, 330, 390], [300, 176, 430, 440], SIDEWAYS],
-  series: [[350, 190, 330, 390], [300, 176, 430, 440], SIDEWAYS],
+  films: [[350, 190, 330, 390], [300, 208, 430, 440], SIDEWAYS],
+  series: [[350, 190, 330, 390], [300, 208, 430, 440], SIDEWAYS],
   player: [[350, 190, 330, 390], [424, 150, 520, 450], SIDEWAYS],
 };
 
