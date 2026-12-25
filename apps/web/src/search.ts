@@ -3,12 +3,11 @@
 // Search opens. With two or more saved accounts it comes with what they have together
 // (./grouped-live.ts), whose choices and turns the search shares.
 import type { SearchDeps } from '@salon/ui';
-import type { GroupedParts } from './grouped-live-parts.ts';
-import type { SearchParts, SearchPartsDeps } from './search-parts.ts';
+import type { SearchAcross, SearchParts, SearchPartsDeps } from './search-parts.ts';
 
 export interface SearchSlotDeps extends SearchPartsDeps {
   /** What the accounts have together: null with one saved account, or when it didn't load. */
-  readonly across: () => Promise<GroupedParts | null>;
+  readonly across: () => Promise<SearchAcross | null>;
 }
 
 export interface SearchSlot {
