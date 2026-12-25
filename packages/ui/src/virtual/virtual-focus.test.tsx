@@ -392,7 +392,13 @@ describe('§8 a second focus target per tile', () => {
     mount(starred(h, items));
     const list = specOf(h, 's/channels');
     const stars = specOf(h, 's/stars');
-    expect(stars).toMatchObject({ type: 'column', count: 200, order: 0.5, parent: list.parent });
+    expect(stars).toMatchObject({
+      type: 'column',
+      count: 200,
+      order: 0.5,
+      beside: 's/channels',
+      parent: list.parent,
+    });
     expect(stars.keys).toBe(list.keys);
     expect(list.next).toEqual({ prev: 's/rail', next: 's/stars' });
     expect(stars.next).toEqual({ prev: 's/channels' });
@@ -460,6 +466,25 @@ describe('§8 a second focus target per tile', () => {
     h.press('up');
     expect(at(h)).toEqual({ id: 's/stars', index: 11 });
     expect(shift(track(host)).y).toBe(-anchoredOffset(11, 200, L));
+  });
+
+  it('beside the rows, not under them: Down on the last row stays there, Up from the first star goes where its row’s does', () => {
+    const h = harness();
+    mount(starred(h, films(20)));
+    focus(h, 's/channels', 19);
+    h.press('down');
+    expect(at(h)).toEqual({ id: 's/channels', index: 19 });
+    h.press('right');
+    h.press('down');
+    expect(at(h)).toEqual({ id: 's/stars', index: 19 });
+    focus(h, 's/channels', 0);
+    h.press('up');
+    const above = at(h)?.id;
+    expect(['s/channels', 's/stars']).not.toContain(above);
+    focus(h, 's/channels', 0);
+    h.press('right');
+    h.press('up');
+    expect(at(h)?.id).toBe(above);
   });
 
   it('entry at the row’s index: row 10, Right, Down, Down, Left lands on row 12; then Down, Right lands on star 13, never the second node’s stale memory', () => {
