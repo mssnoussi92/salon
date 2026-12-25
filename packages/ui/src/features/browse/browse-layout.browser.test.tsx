@@ -6,9 +6,9 @@
 // says is browse.test.tsx's and grouped.test.tsx's. Placeholders only: made-up names, no provider.
 import type { GroupedRail } from '@salon/core/app';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { addGlobalStyles, placeOn, swipe, wheelOver } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import { languagesFr } from '../languages/messages.fr.ts';
 import frame from '../live/frame.module.css';
@@ -71,12 +71,13 @@ const LONG = [
   { ...BACKUP, nickname: 'Abonnement de secours de la chambre du fond' },
   { ...SPARE, nickname: 'Troisième abonnement' },
 ];
-const others = [group('Example Drama', { n: 2, in: [MONDAY] })];
 
 interface Opened {
   readonly font?: string;
   readonly accounts?: typeof LONG;
   readonly name?: string;
+  /** How many categories the account in use has beside that one. */
+  readonly categories?: number;
 }
 
 /** Movies with the first account's films, the others still to answer: `answer` gives them all. */
@@ -84,7 +85,7 @@ async function open(
   ui: 'tv' | 'desktop' | 'touch',
   width: number,
   height: number,
-  { font = '', accounts = LONG, name = NAME }: Opened = {},
+  { font = '', accounts = LONG, name = NAME, categories = 1 }: Opened = {},
 ) {
   await browser.viewport(width, height);
   document.documentElement.setAttribute('data-ui', ui);
@@ -94,6 +95,9 @@ async function open(
     wideFont.textContent = 'body, body button { letter-spacing: 0.15em; }';
     document.head.append(wideFont);
   }
+  const others = Array.from({ length: categories }, (_, i) =>
+    group(`Example Drama ${String(i + 1)}`, { n: i + 2, in: [MONDAY] }),
+  );
   const titles = fakeTitles('movie', accounts);
   const whenAll = deferred<GroupedRail>();
   titles.rail.mockReturnValue(whenAll.promise);
@@ -142,6 +146,10 @@ function firstLine({ b }: Screen): readonly DOMRect[] {
   return all.filter((each) => Math.abs(each.top - (all[0]?.top ?? 0)) <= 0.5);
 }
 
+/** As many as the width takes, once the grid has measured it. */
+const across = (screen: Screen, columns: number): Promise<void> =>
+  vi.waitFor(() => expect(firstLine(screen)).toHaveLength(columns));
+
 const sheet = (): Element => {
   const found = [...document.querySelectorAll('[role="dialog"]')].slice(-1)[0];
   if (found === undefined) throw new Error('no sheet');
@@ -162,9 +170,8 @@ describe('touch: three posters across a phone, more on its side or on the Fold o
       it(`${String(width)} × ${String(height)}${font}: long names, and nothing moves when the others answer`, async () => {
         const screen = await open('touch', width, height, { font, name: LONG_NAME });
         nothingWider();
-        const line = firstLine(screen);
-        expect(line).toHaveLength(columns);
-        for (const each of line) {
+        await across(screen, columns);
+        for (const each of firstLine(screen)) {
           expect(each.left).toBeGreaterThanOrEqual(0);
           expect(each.right).toBeLessThanOrEqual(width + 0.5);
           // A poster is a touch target (05 §3.1).
@@ -230,6 +237,45 @@ describe('touch: three posters across a phone, more on its side or on the Fold o
   });
 });
 
+// BUG-SHOW-1: a list keeps a gesture to itself, so a page that scrolls around it can't be brought back up.
+// Here nothing scrolls but the list under the hand: the page is as high as the screen, whatever its size.
+describe('a finger or a wheel that starts on the posters or the categories', () => {
+  it.each([
+    ['touch', 412, 915],
+    ['touch', 344, 640],
+    ['touch', 882, 344],
+    ['touch', 884, 1104],
+    ['desktop', 1366, 768],
+    ['desktop', 1280, 560],
+    ['desktop', 700, 500],
+  ] as const)('%s %i × %i: goes down, and all the way back up', async (ui, width, height) => {
+    const screen = await open(ui, width, height, { categories: 60 });
+    await screen.answer();
+    const page = document.scrollingElement as HTMLElement;
+    const lists = [...screen.main.querySelectorAll<HTMLElement>(`.${frame['scroller'] ?? 'none'}`)];
+    expect(lists).toHaveLength(ui === 'desktop' && width >= 800 ? 2 : 1);
+    const move = async (list: HTMLElement, by: number): Promise<void> => {
+      const at = placeOn(list, 0.3);
+      if (ui === 'touch') await swipe(at, { x: at.x, y: at.y - by });
+      else await wheelOver(at, by * 3);
+      await atRest();
+      await frames();
+    };
+    for (const list of lists) {
+      await move(list, 60);
+      expect(list.scrollTop).toBeGreaterThan(20);
+      // More than it takes: what is left over has no page to move.
+      for (let i = 0; i < 4 && list.scrollTop > 0; i++) await move(list, -60);
+      await move(list, -60);
+      expect(list.scrollTop).toBe(0);
+      expect(page.scrollTop).toBe(0);
+    }
+    expect(page.scrollHeight).toBeLessThanOrEqual(page.clientHeight);
+    // The first films whole on the screen, under the title or the wall.
+    expect(box(screen.b.posters()[0]).top).toBeGreaterThan(0);
+  });
+});
+
 /** A select's label ("Tri :") and value ("Ordre du fournisseur"): its first two children. */
 function parts(select: HTMLButtonElement): { readonly label: Element; readonly value: Element } {
   const [label, value] = [...select.children];
@@ -270,8 +316,8 @@ describe('the wall on the TV and the laptop: only names are cut', () => {
     for (const font of ['', ' in a wide font']) {
       it(`${ui} ${String(width)} × ${String(height)}${font}: long names, and nothing moves when the others answer`, async () => {
         const screen = await open(ui, width, height, { font });
+        await across(screen, columns);
         const { top } = box(screen.poster);
-        expect(firstLine(screen)).toHaveLength(columns);
         await screen.answer();
         nothingWider();
         expect(screen.b.posters()[0]).toBe(screen.poster);
@@ -296,13 +342,12 @@ describe('the wall on the TV and the laptop: only names are cut', () => {
         for (const [i, a] of all.entries()) {
           for (const other of all.slice(i + 1)) expect(apart(box(a), box(other))).toBe(true);
         }
+        // Over the posters, and nothing runs out of a key's own box.
         for (const key of keys) {
-          // Within its own box, and over the posters.
-          const last = key.lastElementChild;
-          if (key !== at.options) {
-            expect(last === null ? 1 : box(last).right - box(key).right).toBeLessThanOrEqual(0);
-          }
           expect(box(key).bottom).toBeLessThanOrEqual(box(screen.poster).top + 0.5);
+        }
+        for (const key of [at.from, at.sort]) {
+          expect(box(key.lastElementChild).right).toBeLessThanOrEqual(box(key).right);
         }
         const beside = box(at.from).top < box(at.count).bottom - 1;
         expect(beside).toBe(ui === 'tv' || width >= 1280);
