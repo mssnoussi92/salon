@@ -1,9 +1,11 @@
 // Movies and Series browse (S11; US-26, US-32; 05 §3.1–§3.3, §4.7, §4.14, §4.15, §5.4, §5.8). One
 // screen, two layout families (05 P1):
 // - TV and desktop: the category rail at the inline start; the toolbar ("Action · 1,240 films",
-//   Sort ▾), the TV focus info line and the poster grid beside it. The rail selects on focus after
-//   350 ms; Right or OK moves into the grid; toward the inline start from column 1 returns to the
-//   rail on the selected category; Up from the grid's first row reaches the toolbar, then the tabs.
+//   Sort ▾) and the poster grid beside it. The rail selects on focus after 350 ms; Right or OK moves
+//   into the grid; toward the inline start from column 1 returns to the rail on the selected category;
+//   Up from the grid's first row reaches the toolbar, then the tabs. The TV has a half of its own
+//   (./tv-browse.tsx; UI-21): its painted posters, its rail's rest, and the wall that says the title in
+//   focus.
 // - Touch, and desktop in a window too narrow for the rail: Category ▾ (the category sheet) and
 //   Sort ▾ above a grid of 3 columns on the phone (more on a tablet), two title lines per poster.
 // Lists are UI-04's VirtualList and VirtualGrid, posters the kit's PosterCard through US-30's
@@ -22,8 +24,7 @@ import type { ItemSummary, SortOrder } from '@salon/core/domain';
 import type { InputEvent, UiMode } from '@salon/core/ports';
 import { isArrow, type ActionResult } from '@salon/focus';
 import type { VNode } from 'preact';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LanguageChips, WatchedBadge } from '../../components/badges.tsx';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { PosterCard, PosterCardSkeleton } from '../../components/cards.tsx';
 import { cx } from '../../components/control.ts';
@@ -60,8 +61,9 @@ import { isFavourites } from '../live/lists.ts';
 import { createBrowseHost, type BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel, ListState } from './browse-view.ts';
 import styles from './browse.module.css';
-import { markerOf, progressFacts } from './markers.ts';
+import { markerOf } from './markers.ts';
 import { CATEGORY_ORDER, Source, useSource, useSourceLine } from './source.tsx';
+import { tvHalf } from './tv-half.ts';
 import type { BrowseKind, BrowseSection, BrowseShared } from './types.ts';
 
 const { visuallyHidden } = UTILITY_CLASSES;
@@ -182,7 +184,7 @@ function useBadge(model: BrowseModel, item: ItemSummary): LibraryBadge | undefin
  * (US-29a), and the library's watched tick or progress bar (US-31).
  */
 function posterTile(model: BrowseModel) {
-  return function PosterTile({ item, control, passing = false }: TileProps<ItemSummary>) {
+  return function PosterTile({ item, control }: TileProps<ItemSummary>) {
     const marker = markerOf(useBadge(model, item));
     const chips = useStore(model.chips);
     return (
@@ -191,7 +193,8 @@ function posterTile(model: BrowseModel) {
         title={item.title}
         {...(item.year === undefined ? {} : { year: String(item.year) })}
         {...(item.image === undefined ? {} : { art: item.image })}
-        {...(passing ? { passing } : { chips: chips.card(item), ...marker })}
+        chips={chips.card(item)}
+        {...marker}
         onSelect={() => model.open(item)}
       />
     );
@@ -220,7 +223,7 @@ function categoryTile(model: BrowseModel, then?: () => void) {
 
 /**
  * The focus rules that read the engine (05 §4.7, §5.4): the rail's focus selects its category
- * after 350 ms (on the TV's stage: shell/tv/rail.ts), and the grid's focus is remembered per category.
+ * after 350 ms (on the TV: shell/tv/rail.ts), and the grid's focus is remembered per category.
  */
 function useFocusFollow(model: BrowseModel, tv: TvBrowse | null): void {
   const { engine, scoped } = useFocusEngine();
@@ -333,68 +336,11 @@ function Title(props: {
 }
 
 /**
- * The focused poster's marker in words, where the info line has room (05 §2.3): "✓ Watched", or
- * "52 min left" ("In progress" without a duration). Its record is read for this one poster only.
- */
-function InfoMarker({ model, item }: { readonly model: BrowseModel; readonly item: ItemSummary }) {
-  const { t, format } = useTranslator();
-  const badge = useBadge(model, item);
-  if (badge === undefined || badge.progress === 'none') return null;
-  if (badge.progress === 'watched') return <WatchedBadge word class={styles.infoMeta} />;
-  const record = model.progressOf(item);
-  const left = record === undefined ? undefined : progressFacts(record).leftMs;
-  return (
-    <span class={styles.infoMeta}>
-      {left === undefined ? t('components.inprogress') : t('browse.left', format.duration(left))}
-    </span>
-  );
-}
-
-/**
- * The TV focus info line (05 §4.7): the focused poster's full title, its year and rating, all its
- * language chips (US-29a, the ones its card leaves off too), and its watched or progress marker in
- * words (US-31).
- */
-function InfoLine({ model }: { readonly model: BrowseModel }) {
-  const { t, format } = useTranslator();
-  const { engine, scoped } = useFocusEngine();
-  const focused = useStore(engine.focused);
-  const items = useStore(model.items);
-  const gridId = useStore(model.gridId);
-  const chips = useStore(model.chips);
-  const item =
-    focused?.id === scoped(gridId) && focused.index !== undefined
-      ? items[focused.index]
-      : undefined;
-  if (item === undefined) return <p class={styles.info} aria-hidden="true" />;
-  const rating = item.rating !== undefined && item.rating > 0 ? item.rating : undefined;
-  const languages = chips.all(item);
-  return (
-    <p class={styles.info} aria-hidden="true">
-      <ProviderText text={item.title} as="span" class={styles.infoTitle} />
-      {item.year !== undefined && <span class={styles.infoMeta}>{String(item.year)}</span>}
-      {rating !== undefined && (
-        <span class={styles.infoMeta}>
-          {t('browse.rating', format.number(Math.round(rating * 10) / 10))}
-        </span>
-      )}
-      {languages.length > 0 && (
-        <span class={styles.infoChips}>
-          <LanguageChips chips={languages} spoken={false} />
-        </span>
-      )}
-      <InfoMarker model={model} item={item} />
-    </p>
-  );
-}
-
-/**
  * The line above the grid: "Loading the categories…" or "Loading Action…" (the kit's line shows
- * itself after 500 ms), after 8 s "The provider is slow to answer." and Cancel (05 §4.15.1); on
- * TV, otherwise, the focus info line.
+ * itself after 500 ms), after 8 s "The provider is slow to answer." and Cancel (05 §4.15.1).
+ * Nothing otherwise.
  */
-function StatusLine(props: { readonly model: BrowseModel; readonly info: boolean }) {
-  const { model, info } = props;
+function StatusLine({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const list = useStore(model.list);
@@ -423,14 +369,12 @@ function StatusLine(props: { readonly model: BrowseModel; readonly info: boolean
           ? t('browse.loading.from', category.name, source.nickname)
           : t('browse.loading', category.name)
         : null;
-  if (loading !== null) {
-    return (
-      <div class={styles.status}>
-        <LoadingLine text={loading} />
-      </div>
-    );
-  }
-  return info ? <InfoLine model={model} /> : null;
+  if (loading === null) return null;
+  return (
+    <div class={styles.status}>
+      <LoadingLine text={loading} />
+    </div>
+  );
 }
 
 /** The panel in place of the grid (05 §4.14.1): the error table's words and actions, and Details. */
@@ -483,7 +427,7 @@ function Panel(props: {
   );
 }
 
-/** The TV's half of the screen (UI-21): its chunk, or null in the other modes and without it. */
+/** The TV's half of the screen (UI-21): its chunk, or null in the other modes. */
 type TvBrowse = typeof import('./tv-browse.tsx');
 
 /** The TV's painter of these posters (UI-21), once its half of the screen is there. */
@@ -562,7 +506,7 @@ function GridArea(props: {
           loading={loading}
           itemKey={model.keyOf}
           Tile={Tile}
-          Placeholder={PosterPlaceholder}
+          Placeholder={tv === null ? PosterPlaceholder : tv.WallPlaceholder}
           label={{ labelledBy: titleId }}
           layout={
             tv?.TV_WALL ?? (touchLayout === null ? POSTER_GRID[mode] : TOUCH_GRIDS[touchLayout])
@@ -731,7 +675,7 @@ function GridFoot({ model }: { readonly model: BrowseModel }) {
 interface ToolbarProps {
   readonly model: BrowseModel;
   readonly titleId: string;
-  /** The TV's stage (UI-21): the wall's words stand in the title's place, and end before the choices. */
+  /** On the TV (UI-21) the wall's words stand in the title's place, and end before the choices. */
   readonly tv?: TvBrowse | null;
 }
 
@@ -806,7 +750,7 @@ function TwoLineToolbar({ model, titleId }: ToolbarProps) {
   );
 }
 
-/** TV and desktop: the rail beside the toolbar, the info line (TV) and the grid. */
+/** TV and desktop: the rail beside the toolbar and the grid. */
 function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
@@ -814,6 +758,9 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
   const Bar = oneLine || model.across === undefined ? Toolbar : TwoLineToolbar;
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
+  const list = useStore(model.list);
+  // The slow line's Cancel, while it is all the column has to offer (05 §4.15.1).
+  const into = entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
   const toRail = (): void => engine.focus(scoped('rail'));
   useStage(tv === null || gone ? null : { tableTop: 270 });
   if (gone) {
@@ -843,12 +790,12 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
             id="main"
             layout="column"
             rememberLast={false}
-            {...(entry === undefined ? {} : { defaultChild: entry })}
+            {...(into === undefined ? {} : { defaultChild: into })}
             class={styles.mainZone}
           >
             <FromLine name={from} />
             <Bar model={model} titleId={titleId} tv={tv} />
-            <StatusLine model={model} info={mode === 'tv' && tv === null} />
+            <StatusLine model={model} />
             <GridArea
               model={model}
               mode={mode}
@@ -1002,7 +949,7 @@ function CompactBrowse({ model, mode, restore, from }: Omit<LayoutProps, 'tv'>) 
             </div>
           </FocusZone>
         )}
-        <StatusLine model={model} info={false} />
+        <StatusLine model={model} />
         <GridArea
           model={model}
           mode={mode}
@@ -1017,12 +964,8 @@ function CompactBrowse({ model, mode, restore, from }: Omit<LayoutProps, 'tv'>) 
 }
 
 /** One model's screen. */
-function BrowseBody(props: Pick<LayoutProps, 'model' | 'from' | 'tv'>): VNode {
-  const { model, from } = props;
-  // A switch (US-15) or a resize renders the other layout on the same model: the category, the
-  // order and the list stay.
-  const mode = useUiMode();
-  const tv = mode === 'tv' ? props.tv : null;
+function BrowseBody(props: Pick<LayoutProps, 'model' | 'mode' | 'from' | 'tv'>): VNode {
+  const { model, mode, tv, from } = props;
   const railFits = useMediaQuery(RAIL_QUERY, true);
   useFocusFollow(model, tv);
   const restore = useRef(model.start === 'grid');
@@ -1035,24 +978,30 @@ function BrowseBody(props: Pick<LayoutProps, 'model' | 'from' | 'tv'>): VNode {
 }
 
 /** The accounts together, or the account in use's: another model is another screen (US-69). */
-function BrowseView({
-  model,
-  tv,
-}: ScreenProps<BrowseHost> & { readonly tv: TvBrowse | null }): VNode {
+function BrowseView({ model }: ScreenProps<BrowseHost>): VNode | null {
   const browse = useStore(model.browse);
   const from = useStore(model.from);
+  // A switch (US-15) or a resize renders the other layout on the same model: the category, the
+  // order and the list stay.
+  const mode = useUiMode();
+  const half = useStore(tvHalf.views);
+  const waits = mode === 'tv' && half === null;
+  useEffect(() => {
+    // The TV's layout chosen while another one's screen was loaded; the route asks for it otherwise. One
+    // that doesn't come is asked for again when the section opens next (shell/lazy-part.ts).
+    if (waits) tvHalf.load().catch(() => undefined);
+  }, [waits]);
+  if (waits) return null;
   const key = browse.across === undefined ? 'one' : 'together';
-  return <BrowseBody key={key} model={browse} from={from} tv={tv} />;
+  return (
+    <BrowseBody key={key} model={browse} mode={mode} tv={mode === 'tv' ? half : null} from={from} />
+  );
 }
 
-/** S11 for one section of one feature instance. `tv`: the TV's half (./tv-screen.ts), where it was asked for. */
-export function browseScreen(
-  shared: BrowseShared,
-  section: BrowseSection,
-  tv: TvBrowse | null = null,
-): ScreenModule {
+/** S11 for one section of one feature instance. */
+export function browseScreen(shared: BrowseShared, section: BrowseSection): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
-    View: (props) => <BrowseView {...props} tv={tv} />,
+    View: BrowseView,
   });
 }

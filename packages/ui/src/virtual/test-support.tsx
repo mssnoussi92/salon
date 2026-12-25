@@ -524,6 +524,11 @@ export function ChannelRow(props: TileProps<Film>): VNode {
   );
 }
 
+/** What a painted twin is told besides (DESIGN.md §17, §18): a held key races past it. */
+export interface PaintedProps extends TileProps<Film> {
+  readonly passing?: boolean;
+}
+
 /** True: the lists of these tests draw painted tiles on the TV (painted-parity.test.tsx). */
 export const painting = { on: false };
 
@@ -536,7 +541,7 @@ export const twinsMade = { count: 0 };
  * The painted twin of a test's tile (DESIGN.md §18): the same nodes, made once and written to through a
  * root of their own, so the same test reads both. Nothing while `painting` is off.
  */
-export function twinOf(Tile: ComponentType<TileProps<Film>>): {
+export function twinOf(Tile: ComponentType<PaintedProps>): {
   readonly painted?: PaintedTiles<Film>;
 } {
   if (!painting.on) return {};

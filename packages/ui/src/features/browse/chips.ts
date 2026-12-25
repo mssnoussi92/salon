@@ -8,7 +8,7 @@
 // - In a category's own grid, the chips the whole category shares are left off its cards (every
 //   item of "FR | Action" is French): a card shows what differs. Favourites mixes categories, so its
 //   cards show every chip, from the tags each record saved (CORE-11b), as Home's rows do.
-// - The TV focus info line and the detail pages show every chip.
+// - The TV's wall and the detail pages show every chip.
 import type { AccountItem } from '@salon/core/app';
 import {
   languageChips,
@@ -26,7 +26,7 @@ export type TagIndex = ReadonlyMap<string, readonly LangTag[]>;
 /** What the chips read of an item. */
 type ChipItem = Pick<ItemSummary, 'id' | 'categoryIds' | 'name' | 'title' | 'year'>;
 
-/** An item's chips: on its card, and all of them (the TV focus info line). */
+/** An item's chips: on its card, and all of them (the TV's wall). */
 export interface ListChips {
   /** What the card draws (two at most, 05 §4.18): without the chips its category shares. */
   card(item: ChipItem): readonly LanguageChip[];

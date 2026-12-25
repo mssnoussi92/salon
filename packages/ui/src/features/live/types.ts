@@ -59,8 +59,6 @@ export interface LiveDeps {
   readonly player: LiveLauncher;
   /** Several saved accounts (US-67). Absent: one at most (the page session, a test's shell). */
   readonly accounts?: LiveAccounts;
-  /** On the TV layout, on its stage (UI-21), a chunk of its own (./tv-screen.ts). Absent: no. */
-  readonly tvStage?: boolean;
 }
 
 /**

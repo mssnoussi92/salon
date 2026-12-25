@@ -1,11 +1,11 @@
 // Live TV (S10; US-19; 05 §3.1–§3.3, §3.5, §4.6, §4.14, §4.15, §5.4, §5.8). One screen, two
 // layout families (05 P1):
 // - TV and desktop: the category rail at the inline start, then the toolbar ("Sports · 124
-//   channels") over the channel list; on TV the information column of the focused channel at the
-//   inline end (05 §3.2: 320 · 800 · 544 TV px). The focus starts in the list (05 §4.6); the rail
-//   selects on focus after 350 ms; Right or OK from the rail moves into the list; Left from the
-//   list returns to the rail on the selected category; Up from the list's first row reaches the
-//   tabs (05 §5.4).
+//   channels") over the channel list. The focus starts in the list (05 §4.6); the rail selects on
+//   focus after 350 ms; Right or OK from the rail moves into the list; Left from the list returns to
+//   the rail on the selected category; Up from the list's first row reaches the tabs (05 §5.4). The TV
+//   has a half of its own (./tv-live.tsx; UI-21): its painted rows, its rail's rest, and the wall that
+//   says the channel in focus.
 // - Touch, and desktop in a window too narrow for the rail: Category ▾ (the category sheet, with
 //   a filter field: providers can have hundreds) and the count over the channel list.
 // The lists are UI-04's VirtualList, the logos the kit's Artwork through US-30's pipeline with
@@ -13,15 +13,14 @@
 // the rail stays usable the whole time.
 // Favourites (US-25): each row's star is the list's second focus target (UI-04 DESIGN.md §8), so
 // Right then OK toggles it (2 presses, 05 §5.9); a click or a tap on it does too, and on touch a
-// long press opens the channel's menu (05 §5.8). Favourites heads the rail with a ★; on TV the
-// information column says "In Favourites" and, on the star, what OK does there.
+// long press opens the channel's menu (05 §5.8). Favourites heads the rail with a ★.
 // Category options (US-48 through US-63b; 05 §4.6, §4.16, §5.8): ⋯ in the toolbar (Up from the
 // list's first row reaches it) and in the phone's header row, a right click on a category of the
 // rail or the sheet, a long press there on touch: Hide this category.
 // Across the accounts (US-67; ADR-0020 §4): the same screen over either model of ./live-host.ts.
-// Grouped, the title counts the accounts, a row says how many sources it has, the information
-// column and the row's menu name them, and the list's foot names the accounts left out (./across.tsx);
-// one account's under All accounts, "From “‹nickname›”" stands above the toolbar.
+// Grouped, the title counts the accounts, a row says how many sources it has, the row's menu names
+// them, and the list's foot names the accounts left out (./across.tsx); one account's under All
+// accounts, "From “‹nickname›”" stands above the toolbar.
 import type { GroupNote } from '@salon/core/app';
 import {
   writable,
@@ -32,8 +31,7 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Artwork } from '../../components/artwork.tsx';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { Select } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -42,7 +40,6 @@ import { TextField } from '../../components/field.tsx';
 import { Sheet } from '../../components/overlays.tsx';
 import { CategoryRow, ChannelRow, RowSkeleton } from '../../components/rows.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
-import { Thread } from '../../components/thread.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
@@ -71,10 +68,11 @@ import { isFavourites, starIdOf } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
-import { leftAt, nowNextAt, progressAt } from './programmes.ts';
+import { nowNextAt } from './programmes.ts';
+import { tvHalf } from './tv-half.ts';
 import type { LiveShared } from './types.ts';
 
-const { visuallyHidden, tabularNums } = UTILITY_CLASSES;
+const { visuallyHidden } = UTILITY_CLASSES;
 
 const NONE: readonly never[] = [];
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable(NONE);
@@ -179,7 +177,7 @@ function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>, then?: () => 
 
 /**
  * The focus rules that read the engine (05 §4.6, §5.4): the rail's focus selects its category
- * after 350 ms (on the TV's stage: shell/tv/rail.ts), and the list's focus (on a row or its star) is remembered per category.
+ * after 350 ms (on the TV: shell/tv/rail.ts), and the list's focus (on a row or its star) is remembered per category.
  */
 function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>, tv: TvLive | null): void {
   const { engine, scoped } = useFocusEngine();
@@ -367,7 +365,7 @@ function usePaintedRows<E extends LiveEntry, R>(model: LiveTv<E, R>, tv: TvLive 
       tv?.channelRows(model, {
         images,
         translator,
-        also: (sources) => sourcesSaid(sources, nickname, translator.t)?.also ?? '',
+        said: (sources) => sourcesSaid(sources, nickname, translator.t),
       }),
     [model, tv, images, translator, nickname],
   );
@@ -752,89 +750,6 @@ function Rail<E extends LiveEntry, R>(
   );
 }
 
-/**
- * The information column (TV, 05 §4.6): not focusable, it mirrors the focused row: the logo, the
- * number and name, now/next with a progress bar when there is EPG data, and "Press OK to watch".
- * With the focus elsewhere, it shows the channel the list would land on, without the prompt.
- * Across the accounts, the row's sources too, in the order they play (US-67).
- */
-function InfoColumn<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
-  const { t, format } = useTranslator();
-  const { engine, scoped } = useFocusEngine();
-  const focused = useStore(engine.focused);
-  const channels = useStore(model.channels);
-  const listId = useStore(model.listId);
-  const programmes = useStore(model.programmes);
-  const now = useStore(model.now);
-  const starred = useStore(model.starred);
-  const at = focused?.index;
-  const onRow = focused?.id === scoped(listId) && at !== undefined;
-  const onStar = focused?.id === scoped(starIdOf(listId)) && at !== undefined;
-  const row = channels[onRow || onStar ? (at ?? 0) : model.entryIndex()];
-  if (row === undefined) return <aside class={styles.info} aria-hidden="true" />;
-  const channel = model.itemOf(row);
-  const { now: on, next } = nowNextAt(programmes.get(model.epgKeyOf(row)), now);
-  const favourite = starred(row);
-  return (
-    <aside class={styles.info} aria-hidden="true">
-      <div class={styles.infoLogo}>
-        <Artwork name={channel.title} src={channel.image} shape="logo" width={320} height={180} />
-      </div>
-      <p class={styles.infoName}>
-        {channel.num !== undefined && (
-          <span class={cx(styles.infoNumber, tabularNums)}>{String(channel.num)}</span>
-        )}
-        <ProviderText text={channel.title} as="span" class={styles.infoTitle} />
-      </p>
-      {on !== undefined && (
-        <div class={styles.infoNow}>
-          <p class={styles.infoLabel}>
-            <span class={styles.infoTag}>{t('live.now')}</span>
-            <span class={tabularNums}>
-              {t('live.span', format.time(on.start), format.time(on.end))}
-            </span>
-          </p>
-          <ProviderText text={on.title} as="p" class={styles.infoProgramme} />
-          <div class={styles.infoProgress}>
-            <Thread at={progressAt(on, now)} size="small" class={styles.infoBar} />
-            <span class={cx(styles.infoLeft, tabularNums)}>
-              {t('live.left', format.duration(leftAt(on, now)))}
-            </span>
-          </div>
-        </div>
-      )}
-      {next !== undefined && (
-        <p class={styles.infoNext}>
-          <span class={styles.infoTag}>{t('live.next')}</span>
-          <span class={cx(styles.infoNextTime, tabularNums)}>{format.time(next.start)}</span>
-          <ProviderText text={next.title} as="span" class={styles.infoNextTitle} />
-        </p>
-      )}
-      {model.across !== undefined && (
-        <Sources sources={model.across.sourcesOf(row)} class={styles.infoSources} />
-      )}
-      {favourite && (
-        <p class={styles.infoFavourite}>
-          <Icon name="star-filled" />
-          <span>{t('live.favourite.in')}</span>
-        </p>
-      )}
-      {onRow && (
-        <p class={styles.infoWatch}>
-          <Icon name="play" />
-          <span>{t('live.watch')}</span>
-        </p>
-      )}
-      {onStar && (
-        <p class={styles.infoWatch}>
-          <Icon name="star" />
-          <span>{t(favourite ? 'live.favourite.ok.remove' : 'live.favourite.ok.add')}</span>
-        </p>
-      )}
-    </aside>
-  );
-}
-
 /** The panel in place of the whole screen: the categories didn't load, or none is shown. */
 function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t } = useTranslator();
@@ -894,7 +809,7 @@ function useMainEntry<E extends LiveEntry, R>(model: LiveTv<E, R>): string | und
   return undefined;
 }
 
-/** The TV's half of the screen (UI-21): its chunk, or null in the other modes and without it. */
+/** The TV's half of the screen (UI-21): its chunk, or null in the other modes. */
 type TvLive = typeof import('./tv-live.tsx');
 
 /** What both layouts take. */
@@ -905,14 +820,16 @@ interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
   readonly from: string | null;
 }
 
-/** TV and desktop: the rail, the toolbar over the list, and on TV the information column. */
+/** TV and desktop: the rail, and the toolbar over the list. */
 function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProps<E, R>) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
   const category = useStore(model.selected);
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
-  const ready = useStore(model.list).s === 'ready';
+  const list = useStore(model.list);
+  // The slow line's Cancel, while it is all the column has to offer (05 §4.15.1).
+  const into = entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
   const toRail = (): void => engine.focus(scoped('rail'));
   // OK on the rail moves the focus once the new category is drawn, not on the old list: to the
   // first channel, or the panel if the category fails; it stays on the rail meanwhile (05
@@ -962,7 +879,7 @@ function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProp
             id="main"
             layout="column"
             rememberLast={false}
-            {...(entry === undefined ? {} : { defaultChild: entry })}
+            {...(into === undefined ? {} : { defaultChild: into })}
             class={styles.mainZone}
           >
             <FromLine name={from} />
@@ -977,10 +894,9 @@ function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProp
             </div>
             <StatusLine model={model} />
             <ChannelArea model={model} mode={mode} tv={tv} titleId={titleId} toRail={toRail} />
-            <Foot across={model.across} ready={ready} />
+            <Foot across={model.across} ready={list.s === 'ready'} />
           </FocusZone>
         </section>
-        {mode === 'tv' && tv === null && <InfoColumn model={model} />}
       </FocusZone>
       {tv !== null && <tv.LiveWall model={model} />}
     </div>
@@ -1211,15 +1127,12 @@ function CompactLive<E extends LiveEntry, R>({ model, mode, from }: Omit<LayoutP
 /** One model's screen, whichever it is. */
 function Live<E extends LiveEntry, R>(
   props: ModelProps<E, R> & {
+    readonly mode: UiMode;
     readonly tv: TvLive | null;
     readonly from: ReadableStore<string | null>;
   },
 ) {
-  const { model } = props;
-  // A switch (US-15) or a resize renders the other layout on the same model: the category and
-  // the list stay.
-  const mode = useUiMode();
-  const tv = mode === 'tv' ? props.tv : null;
+  const { model, mode, tv } = props;
   const railFits = useMediaQuery(RAIL_QUERY, true);
   useFocusFollow(model, tv);
   const own = useStore(props.from);
@@ -1234,19 +1147,31 @@ function Live<E extends LiveEntry, R>(
 }
 
 /** The accounts' Live TV together, or the account in use's: another one is another screen. */
-function LiveView({ model: host, tv }: ScreenProps<LiveHost> & { readonly tv: TvLive | null }) {
+function LiveView({ model: host }: ScreenProps<LiveHost>) {
   const live = useStore(host.live);
+  // A switch (US-15) or a resize renders the other layout on the same model: the category and
+  // the list stay.
+  const mode = useUiMode();
+  const half = useStore(tvHalf.views);
+  const waits = mode === 'tv' && half === null;
+  useEffect(() => {
+    // The TV's layout chosen while another one's screen was loaded; the route asks for it otherwise. One
+    // that doesn't come is asked for again when Live TV opens next (shell/lazy-part.ts).
+    if (waits) tvHalf.load().catch(() => undefined);
+  }, [waits]);
+  if (waits) return null;
+  const view = { mode, tv: mode === 'tv' ? half : null, from: host.from };
   return live.s === 'grouped' ? (
-    <Live key="grouped" model={live.model} tv={tv} from={host.from} />
+    <Live key="grouped" model={live.model} {...view} />
   ) : (
-    <Live key="one" model={live.model} tv={tv} from={host.from} />
+    <Live key="one" model={live.model} {...view} />
   );
 }
 
-/** S10 for one feature instance. `tv`: the TV's half (./tv-screen.ts), where its chunk was asked for. */
-export function liveScreen(shared: LiveShared, tv: TvLive | null = null): ScreenModule {
+/** S10 for one feature instance. */
+export function liveScreen(shared: LiveShared): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
-    View: (props) => <LiveView {...props} tv={tv} />,
+    View: LiveView,
   });
 }

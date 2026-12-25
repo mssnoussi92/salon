@@ -88,6 +88,24 @@
   font-size: 3.5rem;
 }
 
+/* A name too long for one line at that size: whole in two smaller ones, where the wall is the only place
+   that can say it all (05 §4.7), and in as much height. */
+.inTwo {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  line-height: var(--type-title-1-line);
+}
+
+.inTwo bdi {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
 .facts {
   overflow: hidden;
   color: var(--color-text-secondary);
@@ -106,7 +124,6 @@
 
   /* It gives way to the facts and the chips. */
   min-inline-size: 0;
-  max-inline-size: 48rem;
 }
 
 .oneLine .facts {
@@ -304,6 +321,17 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* "2 sources" (05 §4.6): of what is on, or of the name, it takes the end. */
+.sources {
+  display: none;
+  flex: none;
+  inline-size: 8.5rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  text-align: end;
+  white-space: nowrap;
+}
+
 .ends {
   flex: none;
   inline-size: 11.5rem;
@@ -390,6 +418,10 @@
   color: var(--color-text-inverse-soft);
 }
 
+.linen .sources {
+  color: inherit;
+}
+
 .linen .programme,
 .linen .star {
   color: var(--color-text-inverse);
@@ -402,6 +434,18 @@
 
 .channel[data-bare] .programme {
   display: none;
+}
+
+.channel[data-sources] .sources {
+  display: block;
+}
+
+.channel[data-sources] .programme {
+  inline-size: 25.5rem;
+}
+
+.channel[data-sources][data-bare] .name {
+  inline-size: 44.25rem;
 }
 
 /* On the star: the row under it is as it was. */
@@ -459,14 +503,22 @@
   right: var(--space-3);
 }
 
-.tick {
+/* The chips at the start, the tick at the end with or without them (UX §4.18). */
+.corners {
   position: absolute;
   top: var(--space-2);
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-start;
   box-sizing: border-box;
   inline-size: 100%;
+  padding-inline-start: var(--space-2);
   padding-inline-end: var(--space-2);
+}
+
+.tick {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
 }
 
 /* The focused poster (UX §2.8 sign 2): its own copy, at its size, in the layer that has the frame. */

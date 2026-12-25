@@ -6,7 +6,7 @@
 | Priority, size, lane | M; S; L5 with L6's `features/live` and `features/browse`, as `UI-21`. FE-1. Reviewer: a different agent. No design PR |
 | Written, status | FE-1 for the orchestrator, 2026-12-25, from its pictures of staging (three mock accounts, French, 960 × 540). In review (PR #171) |
 
-**Goal.** `UI-21`'s lists (the household's test app, or `?stage=on` on the TV layout) without what is plainly wrong at first sight, before the owner looks at them on their TV. Nothing changes elsewhere.
+**Goal.** `UI-21`'s lists (then only in the household's test app or with a switch in the address; on every TV since `UI-21c`) without what is plainly wrong at first sight, before the owner looks at them on their TV. Nothing changes elsewhere.
 
 1. **The wall's words end before the choices** (05 §3.6). Under All accounts "From" stands beside "Sort", and "2 series" and the language chip lay under it. The title gives way, never the facts nor the chips. Live TV's words already end before ⋯: a test holds it.
 2. **A list that fits stands still.** Under All accounts the list's box was as tall as the old rows, without the gaps of the new ones, so five channels moved up from the fourth.

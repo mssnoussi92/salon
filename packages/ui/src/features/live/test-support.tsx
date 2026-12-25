@@ -66,7 +66,11 @@ import type { GroupedZapLists } from './zap-rows.ts';
 export { settle };
 
 // Live TV's chunk, with the player's (registered by its support), before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./live-screen.tsx'), loadRace);
+warmUp(
+  () => import('./live-screen.tsx'),
+  () => import('./tv-live.tsx'),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -353,8 +357,8 @@ export interface Live {
   /** The focused element's local focus ID (without the screen's scope) and index. */
   focused(): string | undefined;
   index(): number | undefined;
-  /** The information column's words (TV). */
-  info(): string | undefined;
+  /** What the TV's wall says; undefined in the other layouts. */
+  wall(): string | undefined;
   stop(): void;
 }
 
@@ -380,8 +384,6 @@ export interface LiveOptions {
   readonly open?: string | null;
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
-  /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
-  readonly tvStage?: boolean;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
   readonly accounts?: {
     readonly live: LiveAccounts;
@@ -445,7 +447,6 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
-        tvStage: options.tvStage === true,
       }),
       player,
     ],
@@ -520,7 +521,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
       return id?.slice(id.indexOf('/') + 1);
     },
     index: () => engine.focused.get()?.index,
-    info: () => host.querySelector('main aside')?.textContent ?? undefined,
+    wall: () => host.querySelector('[data-stage="words"]')?.textContent ?? undefined,
     stop() {
       sync(() => shell.unmount());
       library?.dispose();

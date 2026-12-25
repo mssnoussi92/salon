@@ -710,7 +710,6 @@ interface SlotProps<T> {
   readonly y: number;
   readonly count: number;
   readonly secondId: FocusId | undefined;
-  readonly passing: boolean;
 }
 
 /** One pooled tile: patched in place when it is recycled, untouched when nothing it shows changed. */
@@ -737,13 +736,12 @@ class Slot<T> extends Component<SlotProps<T>> {
       next.x !== now.x ||
       next.y !== now.y ||
       next.count !== now.count ||
-      next.secondId !== now.secondId ||
-      next.passing !== now.passing
+      next.secondId !== now.secondId
     );
   }
 
   override render(): VNode {
-    const { index, item, Tile, x, y, count, secondId, passing } = this.props;
+    const { index, item, Tile, x, y, count, secondId } = this.props;
     const control: TileControl = { ref: this.own, tabIndex: -1, 'data-focus-index': index };
     const second: SecondTileControl | undefined =
       secondId === undefined
@@ -758,9 +756,9 @@ class Slot<T> extends Component<SlotProps<T>> {
         style={{ transform: `translate(${x}px, ${y}px)` }}
       >
         {second === undefined ? (
-          <Tile item={item} index={index} control={control} passing={passing} />
+          <Tile item={item} index={index} control={control} />
         ) : (
-          <Tile item={item} index={index} control={control} second={second} passing={passing} />
+          <Tile item={item} index={index} control={control} second={second} />
         )}
       </li>
     );
@@ -943,7 +941,6 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
             y={y}
             count={count}
             secondId={core.secondId}
-            passing={core.passes(index)}
           />,
         );
       });
