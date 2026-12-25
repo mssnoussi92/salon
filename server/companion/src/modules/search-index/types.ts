@@ -4,6 +4,7 @@ import type { BlockList } from 'node:net';
 import type { AppError, CatalogueKind, IndexId, SourceSecrets } from '@salon/core/domain';
 import type { IndexStatus, LogFields } from '@salon/core/ports';
 import type { XtreamConfig } from '@salon/core/sources/xtream';
+import type { EndSwitch } from './worker-end.ts';
 
 /**
  * The body of `POST /builds`: what a device gives `CompanionClient.index.ensure`, as it is. Its
@@ -49,6 +50,12 @@ export interface BuildInput extends BuildRequest {
    * a first build, and when that file is a week old (DESIGN.md §9).
    */
   readonly last?: TitleCounts;
+}
+
+/** As the worker gets it. */
+export interface WorkerInput extends BuildInput {
+  /** How it is ended without taking the process with it (worker-end.ts). */
+  readonly endSwitch: EndSwitch;
 }
 
 export type BuildEnd =
