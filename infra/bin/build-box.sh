@@ -5,10 +5,11 @@
 # Usage, from anywhere in a checkout or an agent's worktree:
 #   infra/bin/build-box.sh [--get <ignored folder>]... -- <command> [args...]
 #   infra/bin/build-box.sh --status
+#   infra/bin/build-box.sh --free           is a slot free? 0 = yes, 76 = all taken (starts nothing)
 #
 #   infra/bin/build-box.sh -- pnpm verify
 #   infra/bin/build-box.sh --get dist -- sh -c 'pnpm build && pnpm build:check'
-#   SALON_BUILD_BOX=1 git push …          the pre-push hook runs its checks there
+#   SALON_BUILD_BOX=1 git push …          the pre-push hook runs its checks there, if a slot is free
 #
 # What it sends: the commit (HEAD and origin/main, by git) and the uncommitted changes git would
 # list (changed, deleted and new files that no .gitignore covers). So infra/local.env, transcripts,
@@ -17,23 +18,25 @@
 #   folder named dist, coverage or .vitest, or one under out/ (screenshots). Links aren't copied:
 #   what runs on the container must not choose which files the laptop reads or writes.
 # Output streams as it comes and the exit code is the command's. 75 = the container isn't set up
-# or doesn't answer: run the command on the laptop instead.
+# or doesn't answer: run the command on the laptop instead. 76 (--free only) = every slot is taken:
+# a command would wait for one.
 set -euo pipefail
 
 INFRA=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 UNREACHABLE=75
+BUSY=76
 
 die() {
 	printf 'build-box: %s\n' "$*" >&2
 	exit 2
 }
 usage() {
-	sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '5,11p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 }
 
 get=()
-status=0
+status=0 free=0
 while [ $# -gt 0 ]; do
 	case $1 in
 	--get)
@@ -42,11 +45,12 @@ while [ $# -gt 0 ]; do
 		shift 2
 		;;
 	--status) status=1 && shift ;;
+	--free) free=1 && shift ;;
 	--) shift && break ;;
 	*) usage ;;
 	esac
 done
-[ "$status" = 1 ] || [ $# -gt 0 ] || usage
+[ "$status" = 1 ] || [ "$free" = 1 ] || [ $# -gt 0 ] || usage
 
 top=$(git rev-parse --show-toplevel) || die "not in a git checkout"
 main=$(dirname "$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)")
@@ -79,6 +83,24 @@ if [ "$status" = 1 ]; then
 	# shellcheck disable=SC2016 # expanded on the container
 	remote 'uptime; free -m | sed -n 2p; df -h / | tail -1; echo "slots: $(cat /etc/salon-build-slots)"; ls -1 work | wc -l | sed "s/$/ work trees/"'
 	exit 0
+fi
+if [ "$free" = 1 ]; then
+	# The locks of salon-build-run. One that doesn't exist yet is a free slot, and isn't created here.
+	# -s: two callers that ask at the same moment don't take each other for a command.
+	rc=0
+	# shellcheck disable=SC2016 # expanded on the container
+	remote 'n=$(cat /etc/salon-build-slots 2>/dev/null || echo 2); i=0
+		while [ "$i" -lt "$n" ]; do
+			i=$((i + 1)) lock=.salon-build/slot.$i
+			[ -e "$lock" ] || exit 0
+			flock -sn "$lock" true && exit 0
+		done
+		exit '"$BUSY" || rc=$?
+	case $rc in
+	0 | "$BUSY") exit "$rc" ;;
+	esac
+	echo "build-box: the build container didn't say if a slot is free: run this on the laptop" >&2
+	exit "$UNREACHABLE"
 fi
 
 for p in "${get[@]}"; do
