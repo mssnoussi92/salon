@@ -366,6 +366,9 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Build peak, five accounts asked both without a pause | 300 MB | 277, 276 | 282, 275 | 290, 267 | 255, 262 |
 | The file, in MB | | 3.9 | 3.9 | 4.6 | 4.6 |
 
+- **These build peaks are from before `CHORE-CMP-20`,** in both columns. The benchmark now asks for the entries of 12 and 22 accounts (below) before that build, and on CI's machine two runs with that stood at 296 and **308 MB**, above the 300. The build alone had not moved (236 MB, as on other branches).
+- **With `CHORE-CMP-20`** (`QA-04`, three runs of each on the build container) it is 251, 224 and 221 MB after those entries, and 223, 232 and 240 without them: they make no difference there any more. The build alone is at 194 to 213.
+
 **With 12 and 22 accounts a page is not within the 100 ms.** One request goes to each account at once, and the companion keeps 8 indexes of `QA-04`'s size, or 5 of account-5's. Asked in turn, the one that is needed next is always the one that has just gone, so nearly every request opens its file again, one after another:
 
 | An entry's first page in all accounts at once | `QA-04`, before | After | Account-5, before | After |
