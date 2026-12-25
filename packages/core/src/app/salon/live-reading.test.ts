@@ -723,7 +723,7 @@ describe('what changes meanwhile', () => {
     expect(namesOf(readyIn(again).rows)).toEqual(then);
     // Turned off, not one state has the titles that were there: it is loading until the rows are made.
     expect(seen[0]).toBe(before ? 'loading' : first.join());
-    if (before) expect(seen.join()).not.toContain('Example Night');
+    expect(seen.join().includes('Example Night')).toBe(!before);
     expect(asked(t)).toEqual([]);
   });
 

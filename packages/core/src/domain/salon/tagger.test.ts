@@ -114,6 +114,8 @@ function namesOfTheTable(): readonly Pick<Category, 'kind' | 'name'>[] {
 const STORED_BY: Readonly<Record<number, string>> = {
   2002: '67956f5a7f5eb275',
   3003: '6e6a3dc5d3b3c6d2',
+  // The words that version 4 of the languages reads anew aren't in the table: the same hash.
+  4003: '6e6a3dc5d3b3c6d2',
 };
 
 describe('the version of a stored list', () => {

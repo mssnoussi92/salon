@@ -377,21 +377,21 @@ describe('the words no rule consumed, and an item name read for matching (CORE-1
   });
 });
 
-describe('version 3 (US-72 PR 2c)', () => {
+describe('versions 3 and 4 (US-72 PR 2c, 2d)', () => {
   const read = (name: string, kind: CatalogueKind = 'movie') =>
     classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
   const tags = (name: string, kind?: CatalogueKind) => read(name, kind).tags.join(' ');
 
-  it.each(['MULTILINGUE', 'MULTILANGUE', 'MULTIAUDIO', 'MULTISUBS', 'Multilingue'])(
-    '%s says several languages: a code beside it hides nothing',
-    (word) => {
-      for (const name of [`DE | ${word}`, `${word} | TR`, `NL • EXAMPLE ${word}`]) {
-        expect(tags(name), name).toBe('');
-        expect(tags(name, 'live'), name).toBe('');
-      }
-      expect(tags(`FR | ${word}`)).toBe('fr');
-    },
-  );
+  it.each([
+    ...['MULTILINGUE', 'MULTILANGUE', 'MULTIAUDIO', 'MULTISUBS', 'Multilingue'],
+    ...['MULTISUB', 'MULTI-SUBS', 'Multi Subs'],
+  ])('%s says several languages: a code beside it hides nothing', (word) => {
+    for (const name of [`DE | ${word}`, `${word} | TR`, `NL • EXAMPLE ${word}`]) {
+      expect(tags(name), name).toBe('');
+      expect(tags(name, 'live'), name).toBe('');
+    }
+    expect(tags(`FR | ${word}`)).toBe('fr');
+  });
 
   it('a marker that is denied gives no tag, and its words are left', () => {
     for (const name of [
@@ -404,6 +404,15 @@ describe('version 3 (US-72 PR 2c)', () => {
     }
     expect(read('FR | غير مترجم')).toMatchObject({ tags: ['fr'], unclaimed: ['غير', 'مترجم'] });
     expect(tags('أفلام عربية غير مترجمة')).toBe('ar');
+  });
+
+  it('beside another language, a film’s or a series’ name in Arabic letters is Arabic all the same', () => {
+    // Without "not": by the same rule as `مسلسلات تركية`. Decided by the TL (AM-67).
+    for (const name of ['TR | غير مترجم', 'مسلسلات تركية غير مدبلجة', 'TR | أفلام غير مترجمة']) {
+      expect(tags(name), name).toBe('ar other');
+      expect(tags(name, 'series'), name).toBe('ar other');
+      expect(tags(name, 'live'), name).toBe('other');
+    }
   });
 
   it('only that marker is: another one of the name counts, and "not" of another part denies none', () => {

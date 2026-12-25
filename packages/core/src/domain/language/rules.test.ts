@@ -18,9 +18,9 @@ const entries = (phrases: LanguagePhrases<LangTag>): (readonly [LangTag, string]
 const key = (text: string): string => foldWords(text).join(' ');
 
 describe('CONTENT_LANGUAGE_RULES v3', () => {
-  it('is typed by ContentLanguageRules and is dataVersion 3', () => {
+  it('is typed by ContentLanguageRules and is dataVersion 4', () => {
     expectTypeOf(rules).toEqualTypeOf<ContentLanguageRules>();
-    expect(rules.dataVersion).toBe(3);
+    expect(rules.dataVersion).toBe(4);
   });
 
   it('uses the separators of ADR-0019 §1: | : - before a prefix, | between parts', () => {
