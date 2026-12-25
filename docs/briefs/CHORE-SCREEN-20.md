@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, round 20 |
 | Priority, size, lane | M; S; L6 Features, FE-2, with FE-1's page scroll and one base style (L5), listed in the PR. Reviewer: a different agent. No design PR |
-| Written, status | FE-2 for the orchestrator, 2026-12-25. In review |
+| Written, status | FE-2 for the orchestrator, 2026-12-25. In review (PR #159) |
 
 **Goal.** From the owner's test: their TV's own browser moves a cursor or sends touches, so no arrow reaches the page, and on the TV layout only the focus moved a page longer than the screen. Diagnostics stopped above **Test the keys**. No new dependency, no scroll container, no change of the arrows, the focus or the header.
 
