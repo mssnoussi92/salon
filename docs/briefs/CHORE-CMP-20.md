@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the end of the worker (ADR-0011 §1) |
 | Design PR first? | no |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-25 |
-| Status | In progress |
+| Status | In review (PR #167) |
 
 ## 1. Goal
 Opening Movies or Series will soon ask the home server to prepare catalogues every day, for a household with 22 accounts. A build that is stopped, because a film starts, must end alone: today it can end the companion's whole process, a phone's transfer to a TV included.
@@ -25,7 +25,7 @@ None changed. The worker's input gets a field of the companion's own, `endSwitch
 `server/companion/src/modules/search-index/DESIGN.md` §6 (the worker), §7 and §12 (the memory); ADR-0011 §1, §6.
 
 ## 5. Files and lane
-- **Writes:** `server/companion/src/modules/search-index/` (`worker-end.ts` is new), its tests, `DESIGN.md`.
+- **Writes:** `server/companion/src/modules/search-index/` (`worker-end.ts` is new), its tests, `DESIGN.md`; a row in ADR-0011's amendments.
 - **Must not touch:** the titles' route and contract (`CORE-21`, `CMP-06`), `core/domain`, `core/app`.
 
 ## 6. Dependencies
@@ -48,5 +48,11 @@ Rules 12 and 13. The switch is one number: no login, no address. A stopped worke
 ## 10. Out of scope
 A child process (AM-37), a streaming parser, the file's format, a newer Node.
 
-## 11. Open points
-See the pull request.
+## 11. What came out of it (`DESIGN.md` §6, §12)
+- **How often:** 1 abort in 10 ends of a worker that only makes gunzip streams; 5 of 12 processes, in 2,672 builds of the release's own code stopped as such a stream is made; none in 1,200 stopped at any moment. With the change: none in 3,600.
+- **A stop:** 8 ms at the median and 59 at P95, before and after.
+- **The peak,** five accounts searched, five runs each on the build container: 245 to 272 MB before, 220 to 247 after.
+
+## 12. Open points
+- **UNVERIFIED:** CT 110, and a real catalogue (`CMP-04`).
+- **For whoever updates Node:** B18's test fails without the switch today. If it passes without it one day, `worker-end.ts` can go.
