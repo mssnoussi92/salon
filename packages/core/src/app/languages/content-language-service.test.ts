@@ -752,6 +752,79 @@ describe('items in lists and library rows (US-16 AC5, US-49 AC1)', () => {
   });
 });
 
+describe('what the person chose with the star or has begun (US-16 AC5, ADR-0019 §2)', () => {
+  const FILMS = [
+    cat('movie', '1', 'FR | Example', ['fr']),
+    cat('movie', '2', 'DE | Example', ['other']),
+    cat('movie', '3', 'XX | Example', ['other']),
+    cat('movie', '4', 'Example XXX', [], true),
+  ];
+
+  it('a language read in the category’s name never hides it, seen here or not', async () => {
+    const { service } = await setup();
+    const rows = [
+      { categoryIds: ['2'] },
+      { categoryIds: ['2', '3'] },
+      { categoryIds: ['41'], langTags: ['other'] as const },
+      { langTags: ['other'] as const },
+    ];
+    service.visibleCategories('movie', FILMS);
+    expect(rows.map((row) => service.isItemVisible('movie', row))).toEqual(rows.map(() => false));
+    expect(rows.map((row) => service.isRecordVisible('movie', row))).toEqual(rows.map(() => true));
+  });
+
+  it('nor do the switches, all four of them off', async () => {
+    const { service } = await setup();
+    service.visibleCategories('movie', FILMS);
+    await service.setSelection(NONE_ON);
+    expect(service.isItemVisible('movie', { categoryIds: ['1'] })).toBe(false);
+    expect(service.isRecordVisible('movie', { categoryIds: ['1'] })).toBe(true);
+  });
+
+  it('a category hidden by hand does, unless another one shows the item', async () => {
+    const { service } = await setup();
+    service.visibleCategories('movie', FILMS);
+    await service.setOverride('movie', FILMS[1] as Category, 'hide');
+    expect(service.isRecordVisible('movie', { categoryIds: ['2'] })).toBe(false);
+    // Only a language hides the other one: that shows nothing.
+    expect(service.isRecordVisible('movie', { categoryIds: ['2', '3'] })).toBe(false);
+    expect(service.isRecordVisible('movie', { categoryIds: ['2', '1'] })).toBe(true);
+    await service.setOverride('movie', FILMS[1] as Category, null);
+    expect(service.isRecordVisible('movie', { categoryIds: ['2'] })).toBe(true);
+  });
+
+  it('hidden by hand in a list not seen here: by the ID that the row kept', async () => {
+    const { service } = await setup({
+      seed: async ({ repo }) => {
+        await repo.setCategoryPref(override('40', 'Example', 'hide', 'movie'));
+      },
+    });
+    expect(service.isRecordVisible('movie', { categoryIds: ['40'], langTags: ['fr'] })).toBe(false);
+  });
+
+  it('adult content does until it is shown, by the item or by its category', async () => {
+    const { service } = await setup();
+    service.visibleCategories('movie', FILMS);
+    const rows = [
+      { categoryIds: ['1'], adult: true },
+      { categoryIds: ['4'] },
+      { categoryIds: ['4', '2'] },
+    ];
+    expect(rows.map((row) => service.isRecordVisible('movie', row))).toEqual([false, false, false]);
+    await service.setShowAdult(true);
+    expect(rows.map((row) => service.isRecordVisible('movie', row))).toEqual([true, true, true]);
+  });
+
+  it('an episode follows its series’ categories', async () => {
+    const { service } = await setup();
+    const series = [cat('series', '7', 'DE | Example', ['other'])];
+    service.visibleCategories('series', series);
+    expect(service.isRecordVisible('episode', { categoryIds: ['7'] })).toBe(true);
+    await service.setOverride('series', series[0] as Category, 'hide');
+    expect(service.isRecordVisible('episode', { categoryIds: ['7'] })).toBe(false);
+  });
+});
+
 describe('the page session: no library (03 §6.4)', () => {
   it('is ready at once, and every choice lasts in memory', async () => {
     const { service } = await setup({ noLibrary: true });

@@ -7,7 +7,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fail } from '@salon/core/domain';
+import { createCategoryTagger, fail } from '@salon/core/domain';
 import type { HttpTransport } from '@salon/core/ports';
 import { serveDataWorker } from '@salon/core/worker';
 import { startMockAccounts, type MockProvider } from '@salon/test-fixtures/mock-provider';
@@ -63,6 +63,7 @@ afterEach(async () => {
 async function device(): Promise<SearchDevice> {
   const { port1, port2 } = new MessageChannel();
   serveDataWorker(port2, {
+    tagger: createCategoryTagger(),
     transport: http,
     clock: systemClock,
     storage: createMemoryStorage(),

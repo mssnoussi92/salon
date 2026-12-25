@@ -5,7 +5,7 @@
 import type { Category } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
 import { categoryKeyOf } from '../matching/category-key.ts';
-import { MATCHING_RULES } from '../matching/rules.ts';
+import { MATCHING_RULES } from '../matching/all-rules.ts';
 import type { MatchingRules } from '../matching/types.ts';
 
 /** The IDs to add to the hidden ones of a request, in the order of `categories`: all of one kind. */

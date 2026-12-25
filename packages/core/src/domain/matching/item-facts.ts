@@ -8,9 +8,9 @@
 // from a title and give no fact ("The French Film" keeps "french"): only a prefix and markers are
 // language facts on an item, as `VF` is a version word, not a language.
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
-import { readItemSignals } from '../language/classify.ts';
-import { MATCHING_RULES } from './rules.ts';
-import type { ItemFactsInput, ItemMatchFacts, MatchingRules, MatchRules } from './types.ts';
+import { readItemSignals } from '../language/name-reader.ts';
+import { ITEM_MATCHING_RULES } from './rules.ts';
+import type { ItemFactsInput, ItemMatchFacts, ItemMatchingRules, MatchRules } from './types.ts';
 
 /** A word that may be a year: four ASCII digits (the fold turns Arabic-Indic digits into these). */
 const FOUR_DIGITS = /^[0-9]{4}$/;
@@ -74,7 +74,7 @@ function takeYear(
 export function itemFactsOf(
   item: ItemFactsInput,
   categoryTags: readonly LangTag[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): ItemMatchFacts | null {
   if (item.kind === 'episode') return null;
   const drop = dropped(rules.match);
