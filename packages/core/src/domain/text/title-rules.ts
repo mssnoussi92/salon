@@ -56,6 +56,12 @@ export interface TitleRules {
   readonly beforeDate: readonly string[];
   /** The first year of an added date (`12/2025`): an earlier one is the title's (`[06/1944]`). */
   readonly addedFrom: number;
+  /**
+   * The last one, so also of a year of two digits (`[18.12.25]`). A list can't have added a film in
+   * a year to come, and a title may name one (`Quill 10/2077`, `Quill [11.22.63]`). Some years ahead,
+   * because changing it cleans every cached list again.
+   */
+  readonly addedUntil: number;
 }
 
 export const TITLE_RULES: TitleRules = {
@@ -216,4 +222,5 @@ export const TITLE_RULES: TitleRules = {
     'حتى',
   ],
   addedFrom: 2015,
+  addedUntil: 2035,
 };

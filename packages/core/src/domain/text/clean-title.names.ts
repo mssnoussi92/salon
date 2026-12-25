@@ -585,7 +585,15 @@ const MARKS: readonly NameCase[] = [
   name('✅ AR | خباز شارع النعناع', 'خباز شارع النعناع', undefined, 'ar'),
   name('Lucky ☆ Umbrella (2014)', 'Lucky ☆ Umbrella', 2014),
   name('Oxwick, I ♥ You', 'Oxwick, I ♥ You'),
+  name('Quillsnout 2 ✅ (2021)', 'Quillsnout 2', 2021),
+  name('Quillsnout ★★★★☆ (2019)', 'Quillsnout', 2019),
   untidy(name('EN - ★ (2016)', '★', 2016, 'en'), 'a title with no letter', 'EN - ★ (2016)'),
+  untidy(
+    name('Quillsnout 5★ (2019)', 'Quillsnout', 2019),
+    'five stars, or the fifth film: with its star, the number is not read as the title’s',
+    'Quillsnout 5★',
+    2019,
+  ),
 ];
 
 /** A date that somebody added to the list with the film (CHORE-NAMES-20): not its year. */
@@ -640,6 +648,9 @@ const DATE_IS_TITLE: readonly NameCase[] = [
   name('Brumeval [05/1968]', 'Brumeval [05/1968]'),
   // A whole date with no brackets: a day that a film is about.
   name('Brumeval 14/07/2016', 'Brumeval 14/07/2016'),
+  // A year to come: no list has added a film in it.
+  name('Quill 10/2077', 'Quill 10/2077'),
+  name('Quill [11.22.63]', 'Quill [11.22.63]'),
   name('Oxwick 24/7', 'Oxwick 24/7'),
   name('Oxwick [24/7]', 'Oxwick [24/7]'),
   name('Two Spoons North (1/2)', 'Two Spoons North (1/2)'),

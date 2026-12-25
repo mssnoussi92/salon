@@ -7,8 +7,10 @@
 // is part of a title (`Lucky ☆ Umbrella`). In doubt a sign stays, so these are no marks:
 // - what stands for a word or a number: hearts of every colour (`I ♥ …`, `🖤`), with what is joined
 //   to them (`❤️‍🔥`), ♯ and ♭, circled and squared letters and digits (`🆕`, `①`), crosses that may be
-//   a plus (`✚`), and everything in ASCII and Latin-1;
-// - what says something that no field says: flags (a country), 🔞.
+//   a plus (`✚`), and everything in ASCII and Latin-1. `∞` is a mark all the same;
+// - what says something that no field says: flags (a country), 🔞;
+// - a star beside a number, in the name of a film or a series: `Quill 5★` may be five stars, and
+//   `Quill 5` would be another film.
 // Engine floor (03 §1.3): code points in pairs of surrogates, no `u` flag, no lookbehind.
 
 /** `|` and what providers draw one with (│ ┃ ❘ ¦ ｜), for a character class. */
@@ -37,6 +39,12 @@ const RUN = new RegExp(`${MARK}[${JOINERS}]*(?:${SPACES}${MARK}[${JOINERS}]*)*`,
 /** What stands before a run, and after it, at an end of the name or beside a separator. */
 const BEFORE = new RegExp(`(?:^|[:)\\]}${PIPES}]|[${DASHES}]\\s)${SPACES}$`);
 const AFTER = new RegExp(`^${SPACES}(?:$|[([{${PIPES}]|[${DASHES}]+\\s)`);
+/** The signs that ratings are written with. */
+const STAR = /[\u22C6\u2605\u2606\u2729-\u2730\u2B50-\u2B52]|\uD83C\uDF1F/;
+const DIGITS = '0-9\\u0660-\\u0669\\u06F0-\\u06F9';
+/** `5`, `8.2`, `8/10` before a star, and after one: no year (four digits), no `4K`. */
+const RATED_BEFORE = new RegExp(`(?:^|[^${DIGITS}])[${DIGITS}]{1,3}${SPACES}$`);
+const RATED_AFTER = new RegExp(`^${SPACES}[${DIGITS}]{1,3}(?![${DIGITS}A-Za-z])`);
 /** A separator that divides nothing any more: `↺ | Larkhollow`, `Larkhollow - ✅`. */
 const LOOSE = new RegExp(`^[:${PIPES}${DASHES}]+\\s+|\\s+[:${PIPES}${DASHES}]+$`, 'g');
 const OUTSIDE = new RegExp(`^${SPACES}|${SPACES}$`, 'g');
@@ -48,16 +56,21 @@ const NOTHING = new RegExp(`^[\\s:()[\\]{}${PIPES}${DASHES}]*$`);
  *   withoutMarks('↺ Larkhollow News')     // 'Larkhollow News'
  *   withoutMarks('FR | 🔴 Larkhollow HD') // 'FR | Larkhollow HD'
  *   withoutMarks('Lucky ☆ Umbrella')      // 'Lucky ☆ Umbrella'
+ *   withoutMarks('Quill 5★')              // 'Quill 5★'
+ *
+ * `mayBeRated` is false for a channel: many end on a number of their own (`Larkhollow Sport 1 ★`).
  */
-export function withoutMarks(name: string): string {
+export function withoutMarks(name: string, mayBeRated = true): string {
   if (name.length > MAX_LENGTH || !HAS_MARK.test(name)) return name;
-  const left = name.replace(RUN, (run: string, at: number) =>
+  const left = name.replace(RUN, (run: string, at: number) => {
+    const before = name.slice(0, at);
+    const after = name.slice(at + run.length);
     // Joined to a sign that stays, it stays too: a heart on fire is a heart.
-    name.charAt(at - 1) !== '\u200D' &&
-    (BEFORE.test(name.slice(0, at)) || AFTER.test(name.slice(at + run.length)))
-      ? ' '
-      : run,
-  );
+    if (before.endsWith('\u200D') || !(BEFORE.test(before) || AFTER.test(after))) return run;
+    const isRating =
+      mayBeRated && STAR.test(run) && (RATED_BEFORE.test(before) || RATED_AFTER.test(after));
+    return isRating ? run : ' ';
+  });
   if (left === name) return name;
   const bare = left.replace(/\s+/g, ' ').replace(OUTSIDE, '').replace(LOOSE, '');
   return NOTHING.test(bare) ? name : bare;

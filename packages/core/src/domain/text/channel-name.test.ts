@@ -22,6 +22,7 @@ describe('the marks around a name', () => {
     ['👨\u200D🚀 Larkhollow News', NAME],
     ['★ Larkhollow News ★', NAME],
     ['• Larkhollow News', NAME],
+    ['Larkhollow News ∞', NAME],
     ['\u200E↺\u200E Larkhollow News', NAME],
     ['↺ أخبار لاركهولو', 'أخبار لاركهولو'],
     // Beside a separator: what is before it is a code, or nothing.
@@ -48,6 +49,7 @@ describe('the marks around a name', () => {
     'Lucky ☆ Umbrella',
     'Lucky☆Umbrella',
     'Umbrella → Court',
+    'Lucky ∞ Umbrella',
     // It stands for a word, a letter or a number.
     'I ♥ Umbrella',
     'Umbrella, I ♥',
@@ -93,9 +95,27 @@ describe('the marks around a name', () => {
     expect(channelTitleOf(raw)).toBe(raw);
   });
 
+  it('leave a channel its number: a star beside it is no rating, as it may be in a film’s name', () => {
+    expect(channelTitleOf('★ Larkhollow Sport 1 ★')).toBe('Larkhollow Sport 1');
+    expect(withoutMarks('★ Larkhollow Sport 1 ★')).toBe('Larkhollow Sport 1 ★');
+    expect(channelTitleOf('Larkhollow 5★ | FHD')).toBe('Larkhollow 5 | FHD');
+  });
+
   it('is not kept busy by a hostile name', () => {
     const start = Date.now();
-    for (const piece of ['★ ', '★', ' ★a', '# ', '#', '#★ ', '- ★ ', '★\uFE0F', '    ', '⚽ -']) {
+    for (const piece of [
+      '★ ',
+      '★',
+      ' ★a',
+      '# ',
+      '#',
+      '#★ ',
+      '- ★ ',
+      '★\uFE0F',
+      '    ',
+      '⚽ -',
+      '5★ ',
+    ]) {
       for (const end of ['', 'a', 'a★★', 'a##']) {
         channelTitleOf(piece.repeat(300).slice(0, 296) + end);
         channelTitleOf(piece.repeat(500_000) + end);

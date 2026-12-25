@@ -57,9 +57,9 @@ describe('the test set (US-29 AC4)', () => {
       'Title is a code': '12 of 13',
       'Country kept': '5 of 5',
       'Bare year': '19 of 19',
-      Marks: '9 of 10',
+      Marks: '11 of 13',
       'Added date': '15 of 17',
-      'Date is title': '36 of 36',
+      'Date is title': '38 of 38',
       'Nothing left': '8 of 8',
     });
     expect(NAME_CASES.filter(isClean).length / NAME_CASES.length).toBeGreaterThanOrEqual(0.95);
@@ -460,20 +460,33 @@ describe('a date added with the film (CHORE-NAMES-20)', () => {
   });
 
   it('goes only of a year when lists had such dates, and of a month and a day there are', () => {
-    const { addedFrom } = TITLE_RULES;
-    expect(titleOf(`${FILM} 01/${String(addedFrom)}`)).toBe(FILM);
-    expect(titleOf(`${FILM} (01/12/${String(addedFrom)})`)).toBe(FILM);
+    const { addedFrom, addedUntil } = TITLE_RULES;
+    expect([addedFrom, addedUntil]).toEqual([2015, 2035]);
+    // Every shape that holds a year.
+    const datedIn = (year: number): string[] => [
+      `${FILM} 12/${String(year)}`,
+      `${FILM} (12/${String(year)})`,
+      `${FILM} [12-${String(year)}]`,
+      `${FILM} (18/12/${String(year)})`,
+      `${FILM} [12.18.${String(year)}]`,
+      `${FILM} [${String(year)}-12-18]`,
+      `${FILM} [18.12.${String(year % 100)}]`,
+      `${FILM} {12/18/${String(year % 100)}}`,
+    ];
+    for (const raw of [...datedIn(addedFrom), ...datedIn(addedUntil)]) {
+      expect(titleOf(raw), raw).toBe(FILM);
+    }
     for (const kept of [
-      `${FILM} 01/${String(addedFrom - 1)}`,
-      `${FILM} (01/12/${String(addedFrom - 1)})`,
-      `${FILM} [01-12-14]`,
+      ...datedIn(addedFrom - 1),
+      ...datedIn(addedUntil + 1),
+      `${FILM} 10/2077`,
+      `${FILM} [11.22.63]`,
       `${FILM} 00/2025`,
       `${FILM} [32-12]`,
       `${FILM} (13/13/2025)`,
       `${FILM} [2025-13-01]`,
-      `${FILM} 12/2100`,
     ]) {
-      expect(titleOf(kept)).toBe(kept);
+      expect(titleOf(kept), kept).toBe(kept);
     }
   });
 
@@ -507,6 +520,34 @@ describe('the marks around a name (CHORE-NAMES-20; channel-name.test.ts has the 
 
   it('come back with the raw name when nothing else is left', () => {
     for (const raw of ['✅ 4K', '★ FR - HD', '★ (2019)', '✅']) expect(titleOf(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['Quill 5★ (2019)', 'Quill 5★'],
+    ['Quill 5 ★ (2019)', 'Quill 5 ★'],
+    ['Quill 8.2★ 4K', 'Quill 8.2★'],
+    ['FR | Quill 8/10 ⭐\uFE0F', 'Quill 8/10 ⭐\uFE0F'],
+    ['Quill ٥★', 'Quill ٥★'],
+    ['★ 7,5 | Quill', '★ 7,5 | Quill'],
+    ['EN - Quill | ⭐ 8', 'Quill | ⭐ 8'],
+    // The other marks go still.
+    ['🔴 Quill 5★', 'Quill 5★'],
+  ])('%s: a star beside a number stays, or the number would be the title’s', (raw, title) => {
+    expect(titleOf(raw)).toBe(title);
+  });
+
+  it.each([
+    ['Quill 5 ✅', 'Quill 5'],
+    ['★ Quill 5', 'Quill 5'],
+    ['Quill 5 [HD] ★', 'Quill 5'],
+    ['1917 ★', '1917'],
+    ['★ 3D Quill', '3D Quill'],
+    ['★ 4K Quill', 'Quill'],
+    ['Quill HDR10 ★ (2019)', 'Quill'],
+    ['Quill x265 ★', 'Quill'],
+    ['Quill 12/2025 ★', 'Quill'],
+  ])('%s: a mark that rates nothing goes', (raw, title) => {
+    expect(titleOf(raw)).toBe(title);
   });
 
   it('leave a film whose name looks like a heading: only channels have them', () => {
@@ -586,6 +627,7 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
       ' [18-12]',
       '★ 4K ',
       '- ★ ',
+      '| 5 ★ ',
     ]) {
       cleanTitle(piece.repeat(150).slice(0, 300), 2021);
     }

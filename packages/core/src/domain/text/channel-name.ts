@@ -74,4 +74,5 @@ export const isHeading = (name: string): boolean => headingOf(name) !== undefine
  *   channelTitleOf('★☆★ LARKHOLLOW ★☆★')   // 'LARKHOLLOW'
  *   channelTitleOf('############')         // the same: there is nothing else to show
  */
-export const channelTitleOf = (name: string): string => headingOf(name) || withoutMarks(name);
+export const channelTitleOf = (name: string): string =>
+  headingOf(name) || withoutMarks(name, false);

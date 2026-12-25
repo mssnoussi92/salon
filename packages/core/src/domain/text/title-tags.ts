@@ -43,6 +43,7 @@ export interface TagRules {
   readonly yearMin: number;
   readonly yearMax: number;
   readonly addedFrom: number;
+  readonly addedUntil: number;
 }
 
 export interface NameWord {
@@ -141,6 +142,7 @@ export function tagRulesOf(rules: TitleRules): TagRules {
     yearMin: rules.match.yearMin,
     yearMax: rules.match.yearMax,
     addedFrom: rules.addedFrom,
+    addedUntil: rules.addedUntil,
   };
   compiled.set(rules, made);
   return made;

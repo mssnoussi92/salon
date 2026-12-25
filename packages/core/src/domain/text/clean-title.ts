@@ -153,8 +153,8 @@ function replaceClosed(name: string, take: Take): string {
 
 const isDay = (word: string): boolean => /^(?:0[1-9]|[12][0-9]|3[01])$/.test(word);
 const isMonth = (word: string): boolean => /^(?:0[1-9]|1[0-2])$/.test(word);
-const isAddedYear = (word: string, { addedFrom, yearMax }: TagRules): boolean =>
-  YEAR.test(word) && Number(word) >= addedFrom && Number(word) <= yearMax;
+const isAddedYear = (word: string, { addedFrom, addedUntil }: TagRules): boolean =>
+  YEAR.test(word) && Number(word) >= addedFrom && Number(word) <= addedUntil;
 
 /** The tags brackets or tight pipes hold, and the year; undefined when they hold anything else. */
 function readClosed(
@@ -199,7 +199,8 @@ function jointOf(text: string, words: readonly NameWord[]): string | undefined {
 /**
  * Rule 5 in brackets: a day and a month, a month and a year, or all three, and nothing else. Never
  * one that may be the title's, or a part of it (`9/11`, `24/7`, `1/2`, `16/9`, `10-12`):
- * - each number has its two digits, and the year is of a time when lists had such dates;
+ * - each number has its two digits, and the year is one when a list may have added a film: not
+ *   1944, and not 2077 or `63`, which a title may name;
  * - without a year only in square brackets, where a list writes its own words, and only when the
  *   first number is the larger: `[10-12]` may be the parts or the ages 10 to 12, `[18-12]` can't;
  * - so are a year of two digits, and a month and a year without a slash.
