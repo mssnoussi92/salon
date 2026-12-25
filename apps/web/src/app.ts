@@ -828,6 +828,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     lifecycle,
     reload: () => browser.location.reload(),
   });
+  // What the home server says of itself, its film database's key with it (CMP-06): Diagnostics' line
+  // and About's notice.
+  const health = async () => {
+    const { readHealth } = await import('./device-report.ts');
+    return readHealth(companion, companionHttp, WEB_COMPANION_BASE_URL);
+  };
   const shell = createShell({
     env: { staging: isStagingOrigin(browser.location) },
     clock,
@@ -918,6 +924,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         autoplay: { on: autoplay.value, set: autoplay.set },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,
+        health,
         pages: {
           tracks: trackSettingsPage,
           // Content languages (US-63b): the step's screen in its Settings variant; with two or more
@@ -941,12 +948,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
               const { window, navigator } = browser;
               return readDeviceReport({ device, profile, clock, window, navigator });
             },
-            // What the home server says of its film database's key (CMP-06).
-            health: async () => {
-              const { readHealth } = await import('./device-report.ts');
-              const base = WEB_COMPANION_BASE_URL;
-              return readHealth(companion, companionHttp, base);
-            },
+            health,
           }),
         },
         data: dataPrivacy,

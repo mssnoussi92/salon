@@ -1,0 +1,180 @@
+// About → Film database (CMP-06; US-73 AC6; 05 §4.12): there with a key on the home server, and
+// nothing at all without one, in the three layouts; TMDB's notice word for word; the focus.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hasFilmDatabase } from './film-database.ts';
+import {
+  LICENCES_BODY,
+  settle,
+  startSettings,
+  stopSettings,
+  sync,
+  type SettingsHarness,
+  type SettingsOptions,
+} from './test-support.tsx';
+
+afterEach(stopSettings);
+
+/** As TMDB's terms have it (CMP-06 §9), written out again: a change of the code's must fail here. */
+const NOTICE =
+  'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+
+const saying = (tmdbKey: string) =>
+  vi.fn(() => Promise.resolve<unknown>({ status: 'ok', tmdbKey }));
+
+const about = (options: SettingsOptions = {}): Promise<SettingsHarness> =>
+  startSettings({
+    open: '/about',
+    licences: () => Promise.resolve(LICENCES_BODY),
+    health: saying('present'),
+    ...options,
+  });
+
+const card = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('[data-focus-id$="/about.films"]');
+const lines = (): string[] => [...(card()?.querySelectorAll('p') ?? [])].map((p) => p.textContent);
+
+describe('hasFilmDatabase', () => {
+  it.each([
+    ['present', true],
+    ['refused', true],
+    ['missing', false],
+    ['later', false],
+  ])('%s: %s', (tmdbKey, has) => {
+    expect(hasFilmDatabase({ tmdbKey })).toBe(has);
+  });
+
+  it.each([[null], [undefined], ['present'], [{}], [{ status: 'ok' }]])('%j: no', (body) => {
+    expect(hasFilmDatabase(body)).toBe(false);
+  });
+});
+
+describe('with a key on the home server', () => {
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    '%s: the last of About, the notice as it is',
+    async (uiMode) => {
+      await about({ uiMode });
+      expect(lines()).toEqual([
+        'Film database',
+        'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database at night. It sends only the title, its year or its TMDB number, and takes no picture and no text.',
+        NOTICE,
+        'www.themoviedb.org',
+      ]);
+      expect(card()?.parentElement?.lastElementChild).toBe(card());
+      // Text, not a link.
+      expect(document.querySelector('main a')).toBeNull();
+    },
+  );
+
+  it('in French, with the notice still in English and marked so', async () => {
+    await about({ uiMode: 'touch', locale: 'fr-FR' });
+    expect(lines()).toEqual([
+      'Base de films',
+      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base la nuit. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte.',
+      NOTICE,
+      'www.themoviedb.org',
+    ]);
+    expect(card()?.querySelector('[lang="en"]')?.textContent).toBe(NOTICE);
+  });
+
+  it('TV: Down from the licences reaches it, OK does nothing, and Back leaves the pane', async () => {
+    const s = await about({ uiMode: 'tv', open: '/settings' });
+    s.press('down');
+    s.press('down');
+    await settle();
+    s.press('right');
+    expect(s.focused()).toBe('about.licences');
+    s.press('down');
+    expect(s.focused()).toBe('about.films');
+    expect(s.active()).toBe(card());
+    s.press('ok');
+    await settle();
+    expect(s.heading()).toBe('Settings');
+    s.press('up');
+    expect(s.focused()).toBe('about.licences');
+    s.press('down');
+    s.press('back');
+    expect(s.focused()).toBe('section.about');
+  });
+
+  it('keeps a place for the focus when the layout changes', async () => {
+    const s = await about({ uiMode: 'tv', open: '/settings' });
+    s.press('down');
+    s.press('down');
+    await settle();
+    s.press('right');
+    s.press('down');
+    sync(() => void s.ui.choose('touch'));
+    expect(s.focused()).toBe('row.about');
+  });
+
+  it('asks once for a screen, and shows at once on the next one', async () => {
+    const health = saying('present');
+    const s = await about({ uiMode: 'tv', open: '/settings', health });
+    expect(health).not.toHaveBeenCalled();
+    for (const key of ['down', 'down', 'up', 'down'] as const) s.press(key);
+    await settle();
+    expect(health).toHaveBeenCalledOnce();
+    health.mockReturnValue(new Promise(() => undefined));
+    await s.open('/about');
+    expect(health).toHaveBeenCalledTimes(2);
+    expect(card()).not.toBeNull();
+  });
+
+  it('leaves the focus where it is when the answer comes', async () => {
+    let answer: (body: unknown) => void = () => undefined;
+    const s = await about({
+      uiMode: 'tv',
+      health: () => new Promise((resolve) => (answer = resolve)),
+    });
+    expect(card()).toBeNull();
+    expect(s.focused()).toBe('about.licences');
+    answer({ tmdbKey: 'present' });
+    await settle();
+    expect(card()).not.toBeNull();
+    expect(s.focused()).toBe('about.licences');
+  });
+});
+
+describe('without a key', () => {
+  /** About's whole content, as a build without any of this has it. */
+  const plain = async (uiMode: 'tv' | 'desktop' | 'touch'): Promise<string> => {
+    const s = await startSettings({
+      uiMode,
+      open: '/about',
+      licences: () => Promise.resolve(LICENCES_BODY),
+    });
+    const html = s.host.innerHTML;
+    stopSettings();
+    return html;
+  };
+
+  it.each(['tv', 'desktop', 'touch'] as const)('%s: nothing at all', async (uiMode) => {
+    const before = await plain(uiMode);
+    for (const health of [
+      saying('missing'),
+      () => Promise.resolve({ status: 'ok' }),
+      () => Promise.resolve(null),
+      () => Promise.reject(new Error('timeout')),
+    ]) {
+      const s = await about({ uiMode, health });
+      expect(s.host.innerHTML).toBe(before);
+      stopSettings();
+    }
+  });
+
+  it('asks again after no answer, and goes when the key was taken away', async () => {
+    const health = saying('present').mockRejectedValueOnce(new Error('timeout'));
+    const s = await about({ uiMode: 'tv', open: '/settings', health });
+    s.press('down');
+    s.press('down');
+    await settle();
+    expect(card()).toBeNull();
+    s.press('up');
+    s.press('down');
+    await settle();
+    expect(card()).not.toBeNull();
+    health.mockResolvedValue({ status: 'ok' });
+    await s.open('/about');
+    expect(card()).toBeNull();
+  });
+});

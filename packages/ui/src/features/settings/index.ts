@@ -12,7 +12,7 @@ export type { SettingsData, SettingsDeps, SettingsPages } from './types.ts';
 export { ABOUT_PATH, SETTINGS_PATH };
 
 export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule {
-  const shared: SettingsShared = { ...deps, known: null, knownLicences: null };
+  const shared: SettingsShared = { ...deps, known: null, knownLicences: null, knownFilms: false };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
   for (const id of ['tracks', 'languages', 'diagnostics'] as const) {
