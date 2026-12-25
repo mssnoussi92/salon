@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import header from '../../shell/header/header.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import {
   cached,
   categories,
@@ -115,6 +116,29 @@ describe('the rows and the wall', () => {
     l.press('left');
     expect(l.focused()).toBe('rail');
     expect(wall(l)).toEqual(['Category 1', '40 channels']);
+  });
+
+  it('an arrow held crosses a long rail as it crosses a long list, and says where it is', async () => {
+    await loadRace();
+    const many = (catalogue: FakeCatalogue): void => {
+      standard(catalogue);
+      catalogue.categories.mockResolvedValue(cached(categories(1_800)));
+    };
+    const l = await onTv({ setup: many });
+    l.press('left');
+    l.press('down');
+    for (let n = 0; n < 9; n += 1) l.press('down', 'repeat');
+    expect(l.index()).toBe(1);
+    // 6 s of a key held, a repeat every 50 ms.
+    for (let n = 0; n < 120; n += 1) {
+      sync(() => l.clock.advance(50));
+      sync(() => dom.frames());
+      l.press('down', 'repeat');
+    }
+    expect(l.focused()).toBe('rail');
+    expect(l.index()).toBeGreaterThan(400);
+    expect(l.host.querySelector('main nav')?.textContent).toContain('of 1,800');
+    l.press('down', 'up');
   });
 
   it('Right reaches the star, OK saves the channel, and the row says so', async () => {

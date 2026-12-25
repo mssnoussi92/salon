@@ -391,8 +391,6 @@ function ChannelArea<E extends LiveEntry, R>(
   },
 ) {
   const { model, mode, tv = null, titleId } = props;
-  const translator = useTranslator();
-  const { t, format } = translator;
   const { engine, scope, scoped } = useFocusEngine();
   const list = useStore(model.list);
   const channels = useStore(model.channels);
@@ -455,14 +453,7 @@ function ChannelArea<E extends LiveEntry, R>(
     () => (range: { start: number; end: number }) => model.visible(range),
     [model],
   );
-  const pillText = useMemo(
-    () =>
-      mode === 'tv'
-        ? (position: number, total: number) =>
-            t('live.position', format.number(position), format.number(total))
-        : undefined,
-    [mode, t, format],
-  );
+  const pillText = usePillText(mode === 'tv');
   const press = useLongPress(model);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) {
@@ -705,6 +696,18 @@ function useLongPress<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   };
 }
 
+/** "412 of 2,000" (05 §4.7), where a held arrow races: the race needs it (virtual/DESIGN.md §17). */
+function usePillText(wanted: boolean): ((position: number, total: number) => string) | undefined {
+  const { t, format } = useTranslator();
+  return useMemo(
+    () =>
+      wanted
+        ? (position, total) => t('live.position', format.number(position), format.number(total))
+        : undefined,
+    [wanted, t, format],
+  );
+}
+
 /** The rail (TV, desktop): the visible categories, the selected one marked (05 §4.6). */
 function Rail<E extends LiveEntry, R>(
   props: ModelProps<E, R> & {
@@ -720,6 +723,8 @@ function Rail<E extends LiveEntry, R>(
   const Tile = useMemo(() => categoryTile(model), [model]);
   const shown: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const label = t('live.categories');
+  // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
+  const pillText = usePillText(tv !== null);
   const options = useCategoryOptions<E>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
@@ -759,6 +764,7 @@ function Rail<E extends LiveEntry, R>(
           layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
+          {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
     </nav>
