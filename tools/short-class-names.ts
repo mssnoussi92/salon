@@ -106,7 +106,9 @@ export function shortClassNames(root: string, mapFile: string): Plugin[] {
           lightningcss: {
             // Grid area names stay as written: they only mean something inside their own grid, and
             // `<area>-start` has to go on matching its area.
-            cssModules: { pattern: `[hash]${MARK}[local]`, grid: false },
+            // A letter first: a hash can begin with a hyphen and a digit, which the stylesheet escapes
+            // (`-\39 x`) and MARKED then reads by half, so the styles of that file were nobody's.
+            cssModules: { pattern: `c[hash]${MARK}[local]`, grid: false },
           },
         },
       }),

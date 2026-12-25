@@ -118,6 +118,16 @@ describe('shortClassNames', () => {
     expect((await buildApp({ ...SOURCES, [main]: swapped })).map).toEqual(first.map);
   });
 
+  it('finds a name whose hash begins with a hyphen and a digit, as h127 has it', async () => {
+    const { css, js } = await buildApp({
+      ...SOURCES,
+      'packages/ui/src/h127.module.css': '.box { color: red; }',
+      'packages/ui/src/main.js': "import h from './h127.module.css'; document.title = h.box;",
+    });
+    expect(js).toMatch(/[`"]ca[`"]/);
+    expect(css).toContain('\n.ca{color:red}');
+  });
+
   it('refuses a module stylesheet from anywhere else, and a name it did not see', async () => {
     const elsewhere = { ...SOURCES, 'lib/c.module.css': '.box { color: red; }' };
     const main = 'packages/ui/src/main.js';
