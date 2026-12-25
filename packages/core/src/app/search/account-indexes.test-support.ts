@@ -49,6 +49,7 @@ const capabilitiesWith = (searchIndex: boolean): ServerCapabilities => ({
     handoff: true,
     searchIndex,
     titles: false,
+    salonTitles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
