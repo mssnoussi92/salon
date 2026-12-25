@@ -44,7 +44,8 @@ import { sourcesSaid, useNamedSources, useRowSources } from './across.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { FromLine, useFailing } from './from.tsx';
 import { isFavourites, starIdOf } from './lists.ts';
-import type { LiveHost, LiveLook } from './live-host.ts';
+import type { LiveHost } from './live-host.ts';
+import type { LiveParts } from './live-root.tsx';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
 import { leftAt, nowNextAt, progressAt } from './programmes.ts';
@@ -542,4 +543,6 @@ export function TvLiveView({ host, tv }: { readonly host: LiveHost; readonly tv:
 }
 
 /** Without the TV's stage. */
-export const TvPlain: LiveLook = ({ host }) => <TvLiveView host={host} tv={null} />;
+export const TvPlain: LiveParts['View'] = ({ host }) => <TvLiveView host={host} tv={null} />;
+
+export { liveScreen } from './live-root.tsx';

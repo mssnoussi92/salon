@@ -379,3 +379,5 @@ export function PageLive({ host }: { readonly host: LiveHost }) {
     <Page key="one" model={live.model} from={host.from} />
   );
 }
+
+export { liveScreen } from './live-root.tsx';
