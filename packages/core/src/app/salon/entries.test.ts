@@ -155,7 +155,7 @@ describe('the entries', () => {
     const lists = [...MANY, { name: 'FR | ACTION 2026', adult: true }, 'FR | ADULT 2026'];
     const shown = rail('movie', [{ lists, showAdult: true }]);
     expect(namesIn(shown, 'movie/all/adult')).toEqual(['FR | ACTION 2026', 'FR | ADULT 2026']);
-    expect(idsOn(shown).at(-1)).toBe('movie/all/adult');
+    expect([...idsOn(shown)].pop()).toBe('movie/all/adult');
     const elsewhere = entriesOn(shown).filter(({ category }) => category.about !== 'adult');
     const names = [...elsewhere, ...shown.yearsByLanguage].flatMap(({ lists: of }) =>
       (of?.members ?? []).map(({ category }) => category.name),
@@ -391,6 +391,32 @@ describe('a rail that is there already', () => {
     expect(entryOn(after, 'live/ar/news')).toBe(entryOn(before, 'live/ar/news'));
   });
 
+  it('E2 has nothing that was hidden since, also once it is settled', () => {
+    // French is switched off, the adult lists too; the account's others are as they were.
+    const lists = ['AR | SPORT', 'FR | SPORT', { name: 'EN | SPORT', adult: true }];
+    const before = arrangeRail([accountOf('live', 1, { lists, showAdult: true })], o);
+    expect(idsOn(before)).toEqual(['live/ar/sport', 'live/fr/sport', 'live/all/adult']);
+    const settled = { ...o, before, isSettled: true };
+    const less = accountOf('live', 1, { lists, shows: { fr: false } });
+    expect(idsOn(arrangeRail([less], settled))).toEqual(['live/ar/sport']);
+    // An adult list that left its account: nobody can say any more that it may show.
+    const gone = accountOf('live', 1, { lists: ['AR | SPORT', 'FR | SPORT'] });
+    expect(idsOn(arrangeRail([gone], settled))).toEqual(['live/ar/sport', 'live/fr/sport']);
+  });
+
+  it('keeps of an entry without a list of now what isn’t hidden', () => {
+    const names = ['FR | EXAMPLE PLUS', 'FR | EXAMPLE EXTRA'];
+    const before = arrangeRail([accountOf('live', 1, { lists: names })], o);
+    // The first is hidden by hand; the second has another name, so another entry, not here yet.
+    const lists = [{ name: 'FR | EXAMPLE PLUS', by: 'hide' } as const, 'FR | SPORT'];
+    const after = arrangeRail([accountOf('live', 1, { lists })], { ...o, before, isSettled: true });
+    expect(namesIn(after, 'live/fr/other')).toEqual(['FR | EXAMPLE EXTRA']);
+    expect(entryOn(after, 'live/fr/other').narrowBy.map(({ lists: of }) => of?.name)).toEqual([
+      'FR | EXAMPLE EXTRA',
+    ]);
+    expect(after.late).toEqual(['account-1']);
+  });
+
   it('takes off what the household hides, and it isn’t late', () => {
     const before = arrangeRail([first], o);
     const after = arrangeRail([first, last], {
@@ -474,11 +500,11 @@ const SAID = [['AR'], ['FR'], ['AR', 'FR'], ['']].map((codes) =>
   ),
 );
 
-function drawn(seed: number) {
+function draw(seed: number) {
   const { upTo, chance, one, some } = draws(seed);
   const kind = one(CATALOGUE_KINDS);
   const names = [...NAMES, ...NAMES_AFTER_CORE_18C].filter((each) => each.kind === kind);
-  const accounts = some(1 + upTo(4), () => {
+  const given = some(1 + upTo(4), (): TestAccount => {
     const lists = some(upTo(40), (): TestList => ({
       name: one(names).name,
       ...(chance(0.1) ? { adult: true } : {}),
@@ -490,7 +516,8 @@ function drawn(seed: number) {
       ...(chance(0.6) ? { [one(['ar', 'fr', 'en', 'sub'])]: false } : {}),
     };
     return { lists, shows, showAdult: chance(0.5) };
-  }).map((account, at): SalonAccount => {
+  });
+  const accounts = given.map((account, at): SalonAccount => {
     const items = new Map(
       account.lists.flatMap((_, index) =>
         chance(0.3) ? [[String(index + 1), one(SAID)] as const] : [],
@@ -515,7 +542,27 @@ function drawn(seed: number) {
     signals,
     open: chance(0.3) ? one(ids) : null,
   };
-  return { accounts, o, hidden: chance(0.8) ? some(upTo(20), () => one(ids)) : ids, upTo };
+  /** The same lists, once each household has changed its switches and hidden others by hand. */
+  const changed = given.map((account, at) =>
+    accountOf(kind, at + 1, {
+      showAdult: chance(0.5),
+      shows: { ...ALL_ON, [one(['ar', 'fr', 'en', 'sub'])]: false },
+      lists: account.lists.map((list) => ({
+        ...(typeof list === 'string' ? { name: list } : list),
+        ...(chance(0.2) ? { by: one(['show', 'hide'] as const) } : {}),
+      })),
+    }),
+  );
+  const hidden = chance(0.8) ? some(upTo(20), () => one(ids)) : ids;
+  return { accounts, changed, o, hidden, already: upTo(accounts.length) };
+}
+
+/** Each household is drawn once for all the tests below: to read its names is most of their time. */
+const households = new Map<number, ReturnType<typeof draw>>();
+function drawn(seed: number): ReturnType<typeof draw> {
+  const household = households.get(seed) ?? draw(seed);
+  households.set(seed, household);
+  return household;
 }
 
 describe('for any accounts and any choices', () => {
@@ -619,14 +666,32 @@ describe('for any accounts and any choices', () => {
 
   it('a settled rail keeps its entries, and has each list or names its account', () => {
     const wrong = wrongIn((seed) => {
-      const { accounts, o, upTo } = drawn(seed);
-      const before = arrangeRail(accounts.slice(0, upTo(accounts.length)), o);
+      const { accounts, o, already } = drawn(seed);
+      const before = arrangeRail(accounts.slice(0, already), o);
       const after = arrangeRail(accounts, { ...o, before, isSettled: true });
       const places = placesOf(after);
       return [
         ...(idsOn(after).join() === idsOn(before).join() ? [] : ['the entries']),
         ...listsOf(accounts).flatMap(({ list, accountId, visible }) =>
           visible === places.has(list) || (visible && after.late.includes(accountId)) ? [] : [list],
+        ),
+      ];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('E2 once it is settled too: what the household hides since is in no entry', () => {
+    const wrong = wrongIn((seed) => {
+      const { accounts, changed, o } = drawn(seed);
+      const before = arrangeRail(accounts, o);
+      const after = arrangeRail(changed, { ...o, before, isSettled: true });
+      const places = placesOf(after);
+      const under = new Set(entriesOn(after).flatMap(({ narrowBy }) => narrowBy.flatMap(listsIn)));
+      const isThere = new Set<string>(idsOn(before));
+      return [
+        ...idsOn(after).filter((id) => !isThere.has(id)),
+        ...listsOf(changed).flatMap(({ list, visible }) =>
+          !visible && (places.has(list) || under.has(list)) ? [list] : [],
         ),
       ];
     });

@@ -68,7 +68,7 @@ export function createAccountCategoryLists(
   function memoOf(id: AccountId, list: Cached<Category[]>): Memo {
     const memo = memos.get(id);
     const isSame = memo !== undefined && isSameList(memo.list, list);
-    return { list, keys: isSame ? memo.keys : new Map() };
+    return { list, keys: isSame ? memo.keys : new Map<string, CategoryMatchKey | null>() };
   }
 
   function keyIn({ keys }: Memo, category: Category): CategoryMatchKey | null {

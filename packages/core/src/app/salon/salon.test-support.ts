@@ -53,14 +53,8 @@ export function accountOf(kind: CatalogueKind, n: number, account: TestAccount):
     id: String(index + 1),
     ...(typeof one === 'string' ? { name: one } : one),
   }));
-  const categories = given.flatMap(({ id, name, adult, unread }): Category[] => {
-    const plain: Category = {
-      id,
-      kind,
-      name,
-      langTags: [],
-      ...(adult === undefined ? {} : { adult }),
-    };
+  const categories = given.flatMap(({ id, name, adult = false, unread }, order): Category[] => {
+    const plain: Category = { id, kind, name, order, adult, langTags: [] };
     return unread === true ? [plain] : [...read([plain])];
   });
   const overrides = given.flatMap(({ id, name, by }): CategoryPref[] =>

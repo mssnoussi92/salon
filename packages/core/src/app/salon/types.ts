@@ -106,8 +106,9 @@ export interface SalonRail {
   /** `movie/all/adult`: the last entry, only when the household shows adult lists. */
   readonly adult: SalonEntry | null;
   /**
-   * False only while accounts of which nothing is known yet answer for the first time, up to
-   * `railSettlesAfterMs`. Settled, no entry comes or goes until the section is opened again.
+   * False only while accounts of which nothing is known yet answer for the first time, or names wait
+   * for the rules that read them, up to `railSettlesAfterMs`. Settled, no entry comes or goes until the
+   * section is opened again, but for what the household itself takes away.
    */
   readonly settled: boolean;
   /** The accounts that failed, and of which nothing was kept. */
@@ -208,6 +209,16 @@ export interface ReadingLimits {
   readonly aheadCards: number;
   /** Cards of an entry that indexes answer. */
   readonly maxCards: number;
-  /** The very first opening: the rail waits no longer than this for accounts it knows nothing of. */
+  /**
+   * From the rail's first drawing: it waits no longer than this for accounts it knows nothing of.
+   * Before anything is drawn, nothing can move.
+   */
   readonly railSettlesAfterMs: number;
+  /**
+   * `LoadOpts.answerWithinMs` of the first question to each account. A list that the device kept
+   * answers at once; a silent account gives its turn back to one that may have its names here.
+   */
+  readonly firstAnswerMs: number;
+  /** The accounts that answer within this of each other are drawn together. */
+  readonly drawEveryMs: number;
 }

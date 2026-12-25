@@ -69,7 +69,8 @@ export interface RailOptions {
   readonly before?: RailEntries | undefined;
   /**
    * `before` is settled: its entries stay, but for those that the household has taken off since, and
-   * no other comes. One whose lists are all gone keeps those it had.
+   * no other comes. One whose lists are all gone keeps those it had, but for what the household has
+   * hidden since: that is in no entry, settled or not.
    */
   readonly isSettled?: boolean;
   readonly signals?: SignalRules;
@@ -273,7 +274,7 @@ const isSameEntry = (a: SalonEntry, b: SalonEntry): boolean =>
   a.narrowBy.every((row, at) => isSameGroup(row.lists, b.narrowBy[at]?.lists ?? null));
 
 /** Every entry: a language's first, then those of all together, and what isn't on the rail last. */
-function entriesOf({ blocks, yearsByLanguage, adult }: RailEntries): readonly SalonEntry[] {
+export function entriesOf({ blocks, yearsByLanguage, adult }: RailEntries): readonly SalonEntry[] {
   const isAll = ({ group }: SalonBlock): boolean => group === 'all';
   return [
     ...blocks.filter((block) => !isAll(block)).flatMap(({ entries }) => entries),
@@ -363,9 +364,40 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
     );
   }
 
+  /**
+   * Whether a list of before may stay in an entry that has none now: it left its account, or has
+   * another name. Not one that is hidden; nor an adult one that is gone, of which nobody can say it.
+   */
+  function mayStay({ accountId, category }: CategoryGroupMember): boolean {
+    const now = accounts
+      .find((account) => account.accountId === accountId)
+      ?.categories.find((one) => one.category.id === category.id);
+    return now?.visible ?? !isAdult(category);
+  }
+
   /** An entry of a settled rail, with the lists of now. */
-  const kept = (entry: SalonEntry): readonly SalonEntry[] =>
-    isOff(entry.category.id) ? [] : [entryOf(entry.category, entry.folded) ?? entry];
+  function kept(entry: SalonEntry): readonly SalonEntry[] {
+    const { category, folded, lists, narrowBy } = entry;
+    if (isOff(category.id)) return [];
+    const now = entryOf(category, folded);
+    if (now !== undefined) return [now];
+    if (lists === null || lists.members.every(mayStay)) return [entry];
+    const less = (group: CategoryGroup): CategoryGroup => ({
+      ...group,
+      members: group.members.filter(mayStay),
+    });
+    const left = less(lists);
+    const rows = narrowBy.map((row) => ({ ...row, lists: row.lists && less(row.lists) }));
+    return left.members.length === 0
+      ? []
+      : [
+          {
+            ...entry,
+            lists: left,
+            narrowBy: rows.filter((row) => row.lists?.members.length !== 0),
+          },
+        ];
+  }
 
   const settled = o.isSettled === true ? before : undefined;
   const blocks = orderOf(choices.languages).flatMap((group): SalonBlock[] => {
