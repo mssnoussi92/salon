@@ -107,9 +107,10 @@ function sibling(
     .ordered(parent)
     .filter((n) => n === child || (n.spec.beside !== child.id && child.spec.beside !== n.id));
   if (parent.spec.layout === 'free') {
+    const near = nearest(parent, child, arrow, (n) => ordered.indexOf(n));
     return first(
       ctx,
-      nearest(parent, child, arrow, (n) => ordered.indexOf(n)),
+      near.filter((n) => ordered.includes(n)),
     );
   }
   const [back, forward] = AXES[parent.spec.layout];
