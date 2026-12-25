@@ -1,6 +1,7 @@
-// What the tests of the touch stage share (UI-13c): a shell in touch mode over small screens that say
-// their title, their slot and their choices through the hooks, one account or several, and the
-// handles on what stands around the screen. Imported by tests only (happy-dom and the browser).
+// What the tests of the touch stage (UI-13c) and of the laptop's (UI-13b) share: a shell over small
+// screens that say their title, their slot, their choices and their wall through the hooks, one account
+// or several, and the handles on what stands around the screen. Imported by tests only (happy-dom and
+// the browser).
 import type { Countdown } from '@salon/core/app';
 import { writable, type Clock, type InputAction, type UiMode } from '@salon/core/ports';
 import { createFocusEngine } from '@salon/focus';
@@ -19,6 +20,7 @@ import type {
   StageSpec,
   TableSlot,
   TitleLine,
+  WallSays,
 } from '../stage/types.ts';
 import {
   useCategoryChoices,
@@ -26,6 +28,7 @@ import {
   useStage,
   useTableSlot,
   useTitleLine,
+  useWall,
 } from '../stage/use-stage.ts';
 import type {
   AccountSwitcher,
@@ -51,6 +54,7 @@ export interface Said {
   readonly choices?: CategoryChoices;
   readonly notice?: NoticeLine;
   readonly stage?: StageSpec;
+  readonly wall?: WallSays;
 }
 
 /** A screen with two keys, then what the test puts in it. */
@@ -64,6 +68,7 @@ function testScreen(says: ReturnType<typeof writable<Said>>, body?: ComponentChi
       useCategoryChoices(said.choices ?? null);
       useNoticeLine(said.notice ?? null);
       useStage(said.stage ?? null);
+      useWall(said.wall ?? null);
       return (
         <section>
           <FocusZone id="row" layout="row">
@@ -138,6 +143,8 @@ export interface TouchOptions {
   readonly several?: HeaderAccountsView;
   readonly staging?: boolean;
   readonly dir?: 'ltr' | 'rtl';
+  /** Defaults to one that stands still. */
+  readonly clock?: Clock;
   readonly overrides?: Partial<ShellOptions>;
 }
 
@@ -159,7 +166,7 @@ export function startTouch(options: TouchOptions) {
   const features: FeatureModule[] = [{ id: 'test', routes: options.routes }];
   const shell: Shell = createShell({
     env: { staging: options.staging ?? false },
-    clock,
+    clock: options.clock ?? clock,
     i18n: options.i18n,
     ui,
     features,
