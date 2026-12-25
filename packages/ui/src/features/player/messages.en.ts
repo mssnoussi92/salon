@@ -133,6 +133,9 @@ export const playerEn = {
   'player.sources.label.version': 'Other language version',
   'player.sources.more': 'Other sources…',
   'player.sources.none': 'Not in your other accounts',
+  /** CORE-21: the same would say too much: an account not searched whole, or a copy that isn't sure. */
+  'player.sources.partly': "Not found. Some accounts couldn't be searched entirely.",
+  'player.sources.unsure': 'Perhaps in another account: see Other sources',
   'player.sources.trying': (nickname: string) => `Trying “${isolate(nickname)}”…`,
   'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
   /** The notice once a copy plays, 4 s, passive (05 §4.11.7). */
@@ -149,6 +152,7 @@ export const playerEn = {
   /** The sheet: an account's one word when it lists no copy, and "In use elsewhere". */
   'player.sources.word.looking': 'Looking…',
   'player.sources.word.notfound': 'Not found',
+  'player.sources.word.partly': 'Not looked at entirely',
   'player.sources.word.toolarge': 'Too big for this device',
   'player.sources.word.noanswer': "Didn't answer",
   'player.sources.word.expired': 'Expired',

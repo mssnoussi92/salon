@@ -103,6 +103,7 @@ import {
 import {
   derived,
   type CompanionClient,
+  type DeviceInfo,
   type HttpTransport,
   type StorageFactory,
 } from '@salon/core/ports';
@@ -266,6 +267,16 @@ export interface App {
 /** `?lang=pseudo` (US-61 AC1; 04 §3.1). Only a test-mode build looks at it: see `startApp`. */
 function asksForPseudoLocale(search: string): boolean {
   return new URLSearchParams(search).get('lang') === 'pseudo';
+}
+
+/**
+ * The TV's Live TV, Movies and Series on their stage (UI-21), a trial: in the household's test app
+ * (`SalonLauncher/1`), and where `?stage=on` asks for it; `?stage=off` says no there too. Elsewhere they are
+ * as they were, and none of its code is loaded. Goes when the household's TV has decided.
+ */
+function asksForTvStage(search: string, family: DeviceInfo['family']): boolean {
+  const asked = new URLSearchParams(search).get('stage');
+  return asked === null ? family === 'android-launcher' : asked === 'on';
 }
 
 /**
@@ -576,6 +587,15 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     const reader = accountId === undefined ? undefined : several?.catalogues.of(accountId);
     return channelProgrammes({ catalogue: reader ?? catalogue, clock })(channel, signal);
   };
+  // The companion (CORE-12), asked at step 10: until it has answered, no part of it is there.
+  const companionHttp =
+    parts.companionHttp ??
+    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
+  const companion = createCompanionClient({
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    log,
+  });
   if (accounts !== undefined && stored !== undefined) {
     several = await startSeveralAccounts({
       services: accounts.services,
@@ -601,6 +621,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         loaded: () => groupedLive?.across.loaded() ?? null,
         takingPart: several.view.takingPart,
         languages: () => trackService.prefs.get().audio,
+      },
+      companion: {
+        capabilities: companion.capabilities,
+        http: companionHttp,
+        baseUrl: WEB_COMPANION_BASE_URL,
       },
       profile,
       engineMajor: device.engine.major,
@@ -734,6 +759,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
   const filePicker = subtitleFilesFor(profile.id, device);
+  const tvStage = ui.mode.get() === 'tv' && asksForTvStage(browser.location.search, device.family);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();
@@ -755,17 +781,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const movieDetail = movieDetailFeature({ session, player, links });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
   const seriesDetail = seriesDetailFeature({ session, player });
-  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a, TV) and Send to TV
-  // (US-05b, the other modes) show while it offers the handoff and accounts can be saved here, and
-  // their calls go through the same transport.
-  const companionHttp =
-    parts.companionHttp ??
-    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
-  const companion = createCompanionClient({
-    http: companionHttp,
-    baseUrl: WEB_COMPANION_BASE_URL,
-    log,
-  });
+  // Receive from my phone (US-05a, TV) and Send to TV (US-05b, the other modes) show while the
+  // companion offers the handoff and accounts can be saved here; their calls go through its transport.
   const handoff = handoffParts({
     companion,
     http: companionHttp,
@@ -856,11 +873,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       liveFeature({
         session,
         player,
+        tvStage,
         ...(groupedLive === undefined ? {} : { accounts: groupedLive.live }),
       }),
       moviesFeature({
         session,
         player,
+        tvStage,
         details: movieDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined
@@ -872,6 +891,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       seriesFeature({
         session,
         player,
+        tvStage,
         details: seriesDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined

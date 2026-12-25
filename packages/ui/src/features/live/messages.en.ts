@@ -47,6 +47,10 @@ export const liveEn = {
   'live.span': (from: string, to: string) => `${from}–${to}`,
   'live.left': (time: string) => `${time} left`,
   'live.watch': 'Press OK to watch',
+  /** The TV (UI-21; 05 §3.2, §4.6): a row's end, and the wall's line under what is on. */
+  'live.ends': (time: string) => `ends ${time}`,
+  'live.wall': (channel: string, time: string) => `${channel}, ends at ${time}.`,
+  'live.wall.next': (title: string) => `Next, ${title}`,
 
   /** Favourites (US-25; 05 §4.6): the first category while it has channels. */
   'live.favourites': 'Favourites',

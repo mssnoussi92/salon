@@ -18,7 +18,10 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null, lists: null };
   const { accounts } = deps;
   const load = () =>
-    Promise.all([import('./live-screen.tsx'), accounts?.lists()]).then(([m, lists]) => {
+    Promise.all([
+      deps.tvStage === true ? import('./tv-screen.ts') : import('./live-screen.tsx'),
+      accounts?.lists(),
+    ]).then(([m, lists]) => {
       shared.lists = lists ?? null;
       return m.liveScreen(shared);
     });

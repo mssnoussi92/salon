@@ -3,8 +3,9 @@
 // - PlayHolds (CORE-19a) around the data runtime's resolve: a copy's account session is held
 //   while it plays (the account in use keeps its own `active` hold), let go when playback leaves
 //   that account;
-// - the SourceFinder (CORE-19c): an item's copies in the other saved accounts, one category at a
-//   time (AGENTS.md rule 5), its results forgotten for an account removed or given another host;
+// - the SourceFinder (CORE-19c): an item's copies in the other saved accounts, by title in the index
+//   the home server has of an account (CORE-21), else one category at a time (AGENTS.md rule 5), its
+//   results forgotten for an account removed or given another host;
 // - PLY-28's policy over the controller (every try is `play()`, through the one lease). Its
 //   setting is Settings' (US-66, ./other-sources-setting.ts), which holds and writes the choice:
 //   the policy reads the same record at its load, then follows the store, so a choice made in
@@ -17,9 +18,11 @@
 //   screen asks for the next episode that only another account has. Without them, as before.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
+  createIndexCalls,
   createOtherSources,
   createPlayHolds,
   createSourceFinder,
+  createTitleIndex,
   episodePlaceIn,
   lineOf,
   listWith,
@@ -27,6 +30,7 @@ import {
   type AccountServices,
   type AccountView,
   type CopyChoice,
+  type IndexCallsDeps,
   type OtherSourcesDeps,
   type OtherSourcesHandle,
   type OtherSourcesMode,
@@ -38,14 +42,21 @@ import {
 import { ruledOut } from '@salon/core/capabilities';
 import type { DataClient } from '@salon/core/data';
 import type { AccountId, LangTag } from '@salon/core/domain';
-import type { CapabilityProfile, Clock, Db, Logger, ReadableStore } from '@salon/core/ports';
+import type {
+  CapabilityProfile,
+  Clock,
+  CompanionClient,
+  Db,
+  Logger,
+  ReadableStore,
+} from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
 import type { GroupedParts } from './grouped-live-parts.ts';
 
 export interface SourcesPartsDeps {
   readonly playback: Pick<PlaybackControllerHandle, 'state' | 'position' | 'play' | 'intents'>;
   readonly data: Pick<DataClient, 'resolvePlayback' | 'catalogue'>;
-  readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account'>;
+  readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account' | 'keepIndexRef'>;
   /** SessionService.accounts: the saved accounts in the user's order, as screens show them. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** Any saved account's catalogue (an episode's place, `episodePlaceIn`). */
@@ -70,6 +81,8 @@ export interface SourcesPartsDeps {
     /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
     readonly languages: () => readonly LangTag[];
   };
+  /** The home server, whose indexes the finder asks by title (CORE-21). Absent: categories alone. */
+  readonly companion?: IndexCallsDeps & Pick<CompanionClient, 'capabilities'>;
   /** This device's profile and engine: what it can't play is neither tried nor offered (CORE-20). */
   readonly profile: CapabilityProfile;
   readonly engineMajor: number;
@@ -91,14 +104,27 @@ export interface SourcesParts {
 
 export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
   const { playback, data, services, accounts, catalogues, household, mode, db, clock, log } = deps;
+  const { companion } = deps;
   const holds = createPlayHolds({ pool: services.pool, data, activeId: services.activeId, log });
   const unfollow = holds.follow(playback.state);
+  const index =
+    companion === undefined
+      ? undefined
+      : createTitleIndex({
+          index: createIndexCalls(companion),
+          capabilities: companion.capabilities,
+          account: services.account,
+          forget: (id) => void services.keepIndexRef(id, null, clock.monotonic()),
+          clock,
+          log,
+        });
   const finder = createSourceFinder({
     pool: services.pool,
     data,
     accounts,
     account: services.account,
     choices: (libraryKey) => household?.loaded()?.languages.of(libraryKey) ?? null,
+    ...(index === undefined ? {} : { index }),
     clock,
     log,
   });
@@ -174,6 +200,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       stopMode();
       stopAccounts();
       policy.dispose();
+      index?.dispose();
       unfollow();
       holds.dispose();
     },

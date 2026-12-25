@@ -33,6 +33,9 @@ export const liveFr = {
   'live.span': (from: string, to: string) => `${from}–${to}`,
   'live.left': (time: string) => `Il reste ${time}`,
   'live.watch': 'Appuyez sur OK pour regarder',
+  'live.ends': (time: string) => `fin à ${time}`,
+  'live.wall': (channel: string, time: string) => `${channel}, fin à ${time}.`,
+  'live.wall.next': (title: string) => `Ensuite, ${title}`,
 
   'live.favourites': 'Favoris',
   'live.favourite.in': 'Dans les favoris',

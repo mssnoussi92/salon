@@ -93,6 +93,8 @@ export interface BrowseDeps {
    * says whose films these are (05 §4.7), as Live TV does. Absent: no such line.
    */
   readonly view?: AccountsView['view'];
+  /** On the TV layout, on its stage (UI-21), a chunk of its own (./tv-screen.ts). Absent: no. */
+  readonly tvStage?: boolean;
 }
 
 /**

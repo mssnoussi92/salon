@@ -1,8 +1,8 @@
 // Other sources in the player (US-65; 05 §4.11.7; ADR-0020 §3), with two or more saved accounts:
 // - the failure panel's part (`SourceOffers`), under its actions, above the bottom row (US-51c):
 //   "Looking in your other accounts…", up to 3 "Play from “‹nickname›”" offers (sure matches
-//   first, the others labelled), "Trying “‹nickname›”…", "Not in your other accounts" or "Also
-//   tried: …", and **Other sources…** in every one of these states. The panel's first action keeps
+//   first, the others labelled), "Trying “‹nickname›”…", "Not in your other accounts" (or that some
+//   couldn't be searched whole, or have a copy that isn't sure, CORE-21) or "Also tried: …", and **Other sources…** in every one of these states. The panel's first action keeps
 //   the focus while they arrive: Down reaches the offers, then Other sources…, then the bottom row.
 //   A row of buttons on TV and the desktop; on touch, the phone's and the tablet's, full-width
 //   buttons one above the other, and on a phone held sideways one row of equal widths;
@@ -63,6 +63,8 @@ export function SourceOffers(props: {
         ? t('player.sources.version.next')
         : t('player.sources.trying', name(line.accounts[0]));
   } else if (line.line === 'not-found') words = t('player.sources.none');
+  else if (line.line === 'partly') words = t('player.sources.partly');
+  else if (line.line === 'unsure') words = t('player.sources.unsure');
   else if (line.line === 'also-tried') {
     words = t('player.sources.tried', line.accounts.map((id) => isolate(name(id))).join(', '));
   }

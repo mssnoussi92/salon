@@ -35,7 +35,7 @@ const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_C
 const { truncate, tabularNums, visuallyHidden } = UTILITY_CLASSES;
 
 /** Each layout's class on the header (05 §3.1): its lines. */
-const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
+const LAYOUT_CLASS: Readonly<Partial<Record<HeaderLayout, string | undefined>>> = {
   tv: undefined,
   desktop: styles.oneLine,
   narrow: styles.twoLines,
@@ -282,7 +282,7 @@ function HeaderBar({
   const collapsed = useStore(model.collapsed);
   const switcher = useSwitcher();
   // One line on a wide desktop: the tabs, then the chip; two lines elsewhere: the chip above the tabs.
-  const oneLine = layout === 'desktop';
+  const oneLine = layout === 'desktop' || layout === 'stage';
   // A desktop window of a phone's width (a phone switched to Desktop): the strip holds one line
   // only without the clock and with the chip as its icon, as on the phone (UI-06a). The shell
   // keeps the room of two lines, never three.
