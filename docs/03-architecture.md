@@ -1742,7 +1742,7 @@ Who reads what when two or more accounts are saved:
 | Movies and Series under All accounts | Each account's film or series category list; **one** category of **one** account in the grid | Non-negotiable 5 unchanged: the source switch loads one category at a time |
 | The same with `US-71` (OD-24, ADR-0020 §13) | The entry's category of every account that has it, one list after another, the account in use's first | One entry held, of Movies or of Series; 10,000 copies on a TV and an iPhone, 20,000 elsewhere; the byte guard per list; an account that doesn't fit keeps the line above |
 | A detail page, series page or player of another account | `AccountCatalogues.of(id)` under a `lookup` hold; the route's `?acc=` | One session per account; at most 4 lookup sessions |
-| A failure with other sources | `SourceFinder`: a category list, then one question to the account's index (not for a channel), else at most 2 categories per account | Never `listAllItems`, never a build; results in memory only (200, 12 h) |
+| A failure with other sources | `SourceFinder`: a category list, then one question to the account's index (not for a channel), else at most 2 categories per account; one that didn't answer rests 5 min | Never `listAllItems`, never a build; results in memory only (200, 12 h) |
 
 ```mermaid
 flowchart LR

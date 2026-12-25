@@ -104,6 +104,12 @@ describe('copyLabel: why a copy is not a sure match (05 §4.11.7 "The labels")',
     expect(copyLabel(noLanguage, origin)).toBe('language');
   });
 
+  it('likely though the two agree, because neither gives the one or the other (ADR-0020 §2.3)', () => {
+    const undated = yearless(copy(B, 'likely', { name: 'The Long Film Title' }));
+    expect(copyLabel(undated, { ...undated, langHint: ['fr'] })).toBe('year');
+    expect(copyLabel(copy(B, 'likely', {}, []), { item: FILM })).toBe('language');
+  });
+
   it('an episode\'s facts are its series\': "Language not stated"', () => {
     const episode = yearless(copy(B, 'likely', { kind: 'episode', name: 'Episode 1' }));
     expect(copyLabel(episode, { item: episode.item })).toBe('language');

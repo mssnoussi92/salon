@@ -22,6 +22,7 @@ import {
   type AccountId,
   type AccountStatus,
   type CatalogueKind,
+  type ErrorCode,
   type ItemSummary,
   type SourceSecrets,
 } from '../../domain/index.ts';
@@ -104,8 +105,9 @@ class PanelsTransport implements HttpTransport {
   readonly requests: PanelRequest[] = [];
   /** `<n>:<categoryId>`: past any device's limit. */
   readonly tooLarge = new Set<string>();
-  /** `<n>:<action>`: the panel answers PROVIDER_DOWN. */
+  /** `<n>:<action>`: the panel fails with `failWith`. */
   readonly failing = new Set<string>();
+  failWith: ErrorCode = 'PROVIDER_DOWN';
   /** Requests wait while it is set, until `release()`. */
   holding = false;
   private held: { readonly record: PanelRequest; readonly go: () => void }[] = [];
@@ -135,7 +137,7 @@ class PanelsTransport implements HttpTransport {
     const run = (): Promise<HttpResponse> => {
       if (request.signal?.aborted === true) return Promise.reject(fail('UNKNOWN', request.op));
       if (this.failing.has(`${String(n)}:${action}`)) {
-        return Promise.reject(fail('PROVIDER_DOWN', request.op));
+        return Promise.reject(fail(this.failWith, request.op));
       }
       const category = params['category_id'];
       if (request.maxBytes !== undefined && this.tooLarge.has(`${String(n)}:${category ?? ''}`)) {

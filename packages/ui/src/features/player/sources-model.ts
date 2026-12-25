@@ -84,8 +84,9 @@ export const COPY_LABEL_KEYS = {
 
 /**
  * Why a copy isn't a sure match (CORE-19b's levels, matching/compare.ts): `differs` is another
- * language version; `likely` is one year unknown ("Year unknown"), else one side's language facts
- * empty ("Language not stated"), worked out again from both names, years and category tags. An
+ * language version; `likely` is a year unknown on one side, or on both when each says the language
+ * ("Year unknown"), else the language facts of one side or both empty ("Language not stated"), worked
+ * out again from both names, years and category tags. An
  * episode's facts are its series' (not on the candidate): "Language not stated", the likelier
  * reason (UNVERIFIED with real catalogues). Null for a sure match.
  */
@@ -101,7 +102,9 @@ export function copyLabel(
   const mine = itemFactsOf(origin.item, origin.langHint ?? []);
   const theirs = itemFactsOf(candidate.item, candidate.langHint);
   if (mine === null || theirs === null) return 'language';
-  return (mine.year === undefined) === (theirs.year === undefined) ? 'language' : 'year';
+  const isSaid = mine.langFacts.length > 0 && theirs.langFacts.length > 0;
+  const isOneYear = (mine.year === undefined) !== (theirs.year === undefined);
+  return isSaid || isOneYear ? 'year' : 'language';
 }
 
 /** An account's nickname as screens show it (US-10); '' while the account is unknown here. */

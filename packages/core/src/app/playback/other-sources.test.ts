@@ -1626,12 +1626,16 @@ describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
     ...{ state: 'failed', accountId: B },
     error: appError('PROVIDER_DOWN', 'load-categories'),
   };
+  const noLogin: AccountSearch = { state: 'skipped', accountId: B, why: 'no-secrets' };
+  const expired = { state: 'expired', checkedAt: 0 } as const;
+  const disabled = { state: 'disabled', checkedAt: 0 } as const;
 
   describe.each(['ask', 'auto'] as const)('%s', (mode) => {
     it.each([
       ['looked at in part', partly],
       ['too big', tooLarge],
       ['no answer', failed],
+      ['login missing', noLogin],
     ])('one account couldn’t be searched whole (%s): it says so', async (_, row) => {
       const t = await setup({ mode });
       t.finder.answer(row);
@@ -1640,12 +1644,58 @@ describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
       expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
     });
 
+    it.each([
+      ['expired', expired],
+      ['disabled', disabled],
+    ])('one account is %s, so left out: it says so, for a channel too', async (why, status) => {
+      const left = [view(A, 1), view(B, 2, { status }), view(C, 3)];
+      const t = await setup({ mode, accounts: left });
+      // As the finder answers: `auto` leaves it out itself.
+      t.finder.answer({ state: 'skipped', accountId: B, why: why as 'expired' | 'disabled' });
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+
+      const grouped = await setup({ mode, accounts: left, deps: { sourcesOf: () => [] } });
+      await failsToStart(grouped, ch(0));
+      expect(stateOf(grouped)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+    });
+
     it('all of them searched whole: nothing is added', async () => {
       const t = await setup({ mode });
       await failsToStart(t, vodContext(film()));
       expect(stateOf(t)).not.toHaveProperty('doubt');
       expect(lineOf(stateOf(t))?.line).toBe('not-found');
     });
+  });
+
+  it.each(['ACCOUNT_BUSY', 'PROVIDER_UNREACHABLE'] as const)(
+    'auto: an account that answered %s for one film isn’t asked for the next one, and it says so',
+    async (code) => {
+      const t = await setup({ mode: 'auto' });
+      const [first, second] = [film('501'), film('502')];
+      t.finder.give(first, copyOf(first, B));
+      t.finder.give(second, copyOf(second, B));
+      t.answers.set(B, code);
+      await failsToStart(t, vodContext(first));
+      await copyFails(t, t.vod);
+      expect(lineOf(stateOf(t))).toEqual({ line: 'also-tried', accounts: [B] });
+      await failsToStart(t, vodContext(second));
+      expect(lastOf(t.finder.calls)?.opts.exclude).toEqual([B]);
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+    },
+  );
+
+  it('an account that doesn’t answer isn’t asked at each failure; the list asks it', async () => {
+    const t = await setup({ mode: 'auto' });
+    await failsToStart(t, vodContext(film()));
+    await t.policy.list(new AbortController().signal)?.done;
+    await t.policy.setMode('ask');
+    await failsToStart(t, vodContext(film()));
+    expect(t.finder.calls.map(({ opts }) => [opts.mode, opts.skipSilent])).toEqual([
+      ['first', true],
+      ['all', undefined],
+      ['all', true],
+    ]);
   });
 
   it('auto: a copy that isn’t sure isn’t played, and the words lead to the list', async () => {
@@ -1686,6 +1736,13 @@ describe('another server first (CORE-21)', () => {
     await failsToStart(t, mine);
     await copyFails(t, t.vod);
     expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[A], [A, B]]);
+  });
+
+  it('auto: a server that nobody reaches is one of them', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.answers.set(A, 'PROVIDER_UNREACHABLE');
+    await failsToStart(t, mine);
+    expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[A]]);
   });
 
   it.each(['ACCOUNT_BUSY', 'ACCOUNT_EXPIRED', 'AUTH_REFUSED'] as const)(

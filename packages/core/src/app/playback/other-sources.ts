@@ -218,7 +218,7 @@ export type OtherSourcesState =
 /**
  * Why "Not in your other accounts" would be saying too much (CORE-21): `unsure`, copies were found
  * that `auto` doesn't play by itself, because their year or language isn't known (the list has them);
- * `partly`, an account couldn't be searched whole, or didn't answer.
+ * `partly`, an account couldn't be searched whole, didn't answer, or was left out.
  */
 type OtherSourcesDoubt = 'unsure' | 'partly';
 
@@ -1016,13 +1016,26 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     return [...candidates.filter((c) => !isLast(c)), ...candidates.filter(isLast)];
   }
 
-  /** An account that a find couldn't look at whole, or that didn't answer, may have a copy. */
+  /** An account that a find couldn't look at whole, that didn't answer or was left out may have a copy. */
   function noteDoubt(r: Run, rows: readonly AccountSearch[]): void {
     const isPartly = (row: AccountSearch): boolean =>
-      row.state === 'too-large' ||
-      row.state === 'failed' ||
+      ['too-large', 'failed', 'skipped'].includes(row.state) ||
       (row.state === 'not-found' && row.partly === true);
     if (rows.some(isPartly)) r.doubt ??= 'partly';
+  }
+
+  /** The other accounts, but those `done`, that the run leaves out: they may have a copy too. */
+  function leftOut(
+    r: Run,
+    isOut: (view: AccountView) => boolean,
+    done?: ReadonlySet<AccountId>,
+  ): readonly AccountId[] {
+    const mine = [r.origin.accountId, r.failure.ctx.accountId];
+    const views = accounts
+      .get()
+      .filter((view) => !mine.includes(view.id) && done?.has(view.id) !== true && isOut(view));
+    if (views.length > 0) r.doubt ??= 'partly';
+    return views.map(({ id }) => id);
   }
 
   /** `none`, and what may still be true (CORE-21). */
@@ -1034,9 +1047,13 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   /** `ask`: what every other account has. */
   async function lookEverywhere(r: Run): Promise<readonly SourceCandidate[]> {
     const sources = rowSources(r.failure.ctx, r.origin);
-    if (sources !== null) return sources;
+    if (sources !== null) {
+      leftOut(r, (view) => !takesPart(view));
+      return sources;
+    }
     const { signal } = r.ac;
-    const find = startFind(r.origin, { mode: 'all', signal, exclude: baseExclude(r) });
+    const opts: FindOpts = { mode: 'all', exclude: baseExclude(r), skipSilent: true };
+    const find = startFind(r.origin, { ...opts, signal });
     const rows = await find.done;
     noteDoubt(r, rows);
     return rows.flatMap((row) => (row.state === 'found' ? inCardOrder(r, row.candidates) : []));
@@ -1097,10 +1114,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     r: Run,
     done: ReadonlySet<AccountId>,
   ): Promise<{ readonly accountId: AccountId; readonly exact: readonly SourceCandidate[] } | null> {
-    const skip = new Set<AccountId>([...baseExclude(r), ...done, ...busy.get()]);
-    for (const view of accounts.get()) {
-      if (!takesPart(view) || outMark(view.id) !== null) skip.add(view.id);
-    }
+    const isOut = (view: AccountView): boolean =>
+      !takesPart(view) || outMark(view.id) !== null || busy.get().includes(view.id);
+    const skip = new Set<AccountId>([...baseExclude(r), ...done, ...leftOut(r, isOut, done)]);
     const usable = (c: SourceCandidate): boolean => c.level === 'exact' && !skip.has(c.accountId);
     const sources = rowSources(r.failure.ctx, r.origin);
     if (sources !== null) {
@@ -1117,6 +1133,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       signal: r.ac.signal,
       exclude: [...skip],
       refused: r.refused.map(({ accountId }) => accountId),
+      skipSilent: true,
     }).done;
     noteDoubt(r, rows);
     for (const row of rows) {

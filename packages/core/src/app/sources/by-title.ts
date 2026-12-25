@@ -9,8 +9,12 @@
 // category's items. The request leaves out what the library hides, as Search does (US-37 AC6), and an
 // adult title is never a copy of one that isn't.
 //
+// Two things a category of the same name vouches for, and a whole account doesn't (ADR-0020 §2.3): that
+// two copies which say no language are in the same one, and that two of no year are the same film.
+//
 // Never logged: the words, the titles, whose index it is (rule 12).
 import {
+  isCategoryVisible,
   itemFactsOf,
   rankCandidates,
   titleFactsOf,
@@ -25,6 +29,7 @@ import {
   type MatchLevel,
   type RankedCandidate,
 } from '../../domain/index.ts';
+import type { SearchHit } from '../../ports/index.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
 import { foundItemOf } from '../search/found.ts';
 import { SEARCH_LIMITS } from '../search/limits.ts';
@@ -51,16 +56,31 @@ export interface Match {
   readonly langHint: readonly LangTag[];
 }
 
-/** The items that are the origin's, by their raw names, then as a card reads the others. */
+/** Equal facts say it is the same copy, whatever the category: they give a year and a language. */
+const isStated = ({ year, langFacts }: ItemMatchFacts): boolean =>
+  year !== undefined && langFacts.length > 0;
+
+/**
+ * The items that are the origin's, by their raw names, then as a card reads the others. `isAlike`: one
+ * of the item's categories is named as one of the origin's. Without that, two that are equal because
+ * neither says its language, or neither its year, are `likely` (ADR-0020 §2.3).
+ */
 export function ranked(
   { facts, title }: OriginFacts,
   items: readonly ItemSummary[],
   tagsOf: (item: ItemSummary) => readonly LangTag[],
   rules: MatchingRules,
+  isAlike: (item: ItemSummary) => boolean,
 ): readonly Match[] {
   if (facts === null) return [];
-  const matches = (list: readonly RankedCandidate<ItemSummary>[]): Match[] =>
-    list.map(({ candidate, level }) => ({ item: candidate, level, langHint: tagsOf(candidate) }));
+  const matches = (
+    origin: ItemMatchFacts,
+    list: readonly RankedCandidate<ItemSummary>[],
+  ): Match[] =>
+    list.map(({ candidate, level }) => {
+      const isSure = level !== 'exact' || isStated(origin) || isAlike(candidate);
+      return { item: candidate, level: isSure ? level : 'likely', langHint: tagsOf(candidate) };
+    });
   // The second reading costs as much again: for the names that hold the title's first word.
   const word = title?.key.split(' ')[0];
   const others: ItemSummary[] = [];
@@ -71,11 +91,11 @@ export function ranked(
     }
     return raw;
   });
-  if (title === null || others.length === 0) return matches(byName);
+  if (title === null || others.length === 0) return matches(facts, byName);
   const byTitle = rankCandidates(title, others, (item) => titleFactsOf(item, tagsOf(item), rules));
   // In the order they came again, as the finder sorts them by their level alone.
-  return matches(
-    [...byName, ...byTitle].sort((a, b) => items.indexOf(a.candidate) - items.indexOf(b.candidate)),
+  return [...matches(facts, byName), ...matches(title, byTitle)].sort(
+    (a, b) => items.indexOf(a.item) - items.indexOf(b.item),
   );
 }
 
@@ -88,17 +108,37 @@ interface TitleQuestion {
   readonly categories: readonly Category[];
   readonly choices: ContentLanguageState;
   readonly rules: MatchingRules;
+  /** One of the item's categories is named as one of the origin's. */
+  readonly isAlike: (item: ItemSummary) => boolean;
   readonly signal: AbortSignal;
 }
 
+interface TitleAnswer {
+  /** In the order the index gives. */
+  readonly matches: readonly Match[];
+  /**
+   * The index has no other copy: its answer wasn't cut, and it left out none whose category isn't on the
+   * account's list yet (nobody can say whether the library hides it).
+   */
+  readonly isAll: boolean;
+}
+
 /**
- * The account's titles that match, best first within what the index gives; null: it gave no answer,
- * so its categories have to. What it says once `signal` has aborted means nothing.
+ * The home server stops at 50 titles, or at 50 KB (ADR-0011 §2), and doesn't say so. 50 KB are at least
+ * 24,000 letters, Arabic ones taking two bytes; 50 titles of usual length have some 14,000.
  */
-export async function matchesByTitle(question: TitleQuestion): Promise<readonly Match[] | null> {
-  const { index, account, kind, wanted, categories, choices, rules, signal } = question;
+const CUT_AT_LETTERS = 24_000;
+const isCut = (hits: readonly SearchHit[]): boolean =>
+  hits.length >= SEARCH_LIMITS.perKind || JSON.stringify(hits).length >= CUT_AT_LETTERS;
+
+/**
+ * The account's titles that match; null: its index gave no answer, so its categories have to. What it
+ * says once `signal` has aborted means nothing.
+ */
+export async function matchesByTitle(question: TitleQuestion): Promise<TitleAnswer | null> {
+  const { index, account, kind, wanted, categories, choices, rules, isAlike, signal } = question;
   const words = (wanted.title ?? wanted.facts)?.key;
-  if (words === undefined) return [];
+  if (words === undefined) return { matches: [], isAll: true };
   const showAdult = choices.showAdult && wanted.adult;
   const isShown = categoriesShown({ ...choices, showAdult }, kind, categories);
   const shown = new Set<string>();
@@ -107,7 +147,7 @@ export async function matchesByTitle(question: TitleQuestion): Promise<readonly 
     if (isShown(category)) shown.add(category.id);
     else hidden.push(category.id);
   }
-  if (shown.size === 0) return [];
+  if (shown.size === 0) return { matches: [], isAll: true };
 
   const answer = await index.search(
     account.id,
@@ -127,12 +167,23 @@ export async function matchesByTitle(question: TitleQuestion): Promise<readonly 
     ...{ accountId: account.id, libraryKey: account.libraryKey, sourceKey: account.sourceKey },
     adultCategoryIds,
   };
+  const isListed = (id: string): boolean => categories.some((category) => category.id === id);
+  const hits = answer.groups[kind] ?? [];
   const tags = new Map<ItemSummary, readonly LangTag[]>();
-  for (const hit of answer.groups[kind] ?? []) {
-    // The index is older than the list: a title of no category that is shown now stays out.
-    if (!hit.categoryIds.some((id) => shown.has(id))) continue;
+  const [mayPlay, unlisted]: [ItemSummary[], ItemSummary[]] = [[], []];
+  for (const hit of hits) {
+    const { categoryIds, langTags } = hit;
+    // One of no category at all shows by its own languages, as in Search (`isItemVisible`).
+    const isIn =
+      categoryIds.length === 0
+        ? isCategoryVisible({ adult: false, langTags }, choices.selection, undefined, showAdult)
+        : categoryIds.some((id) => shown.has(id));
+    if (!isIn && categoryIds.every(isListed)) continue;
     const { item, langHint } = foundItemOf(from, hit).source;
     tags.set(item, langHint);
+    (isIn ? mayPlay : unlisted).push(item);
   }
-  return ranked(wanted, [...tags.keys()], (item) => tags.get(item) ?? [], rules);
+  const matching = (items: readonly ItemSummary[]): readonly Match[] =>
+    ranked(wanted, items, (item) => tags.get(item) ?? [], rules, isAlike);
+  return { matches: matching(mayPlay), isAll: !isCut(hits) && matching(unlisted).length === 0 };
 }

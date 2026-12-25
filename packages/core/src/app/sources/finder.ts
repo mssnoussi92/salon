@@ -13,8 +13,8 @@
 //   key equals one of the origin's categories' keys, one at a time, through the byte guard. For an
 //   episode, then the best matched series' detail and the episode at the same season and number,
 //   never by its title. Never another category, never `listAllItems`, never a build (OD-23, OD-27).
-// - Nothing found, and no index that is up to date has said so: `partly`, because the account may have
-//   a copy under a category named in another way. A channel's lookup says nothing of the kind.
+// - Nothing found, and no index that is up to date has said so with a whole answer: `partly`, because
+//   the account may have a copy all the same. A channel's lookup says nothing of the kind.
 // - What the account's library hides (US-63; its adult switch, US-49) is no source: a category it
 //   hides isn't read, whatever the view (CORE-20).
 // - A film or a series that its raw name doesn't match is read as the cards read it, by the title
@@ -30,9 +30,12 @@
 // - The memory (§2.5): found, not found and too large, per account and origin, in memory only (never
 //   IndexedDB): at most `maxResults`, the oldest dropped first, for `resultTtlMs`, unless a
 //   `changed` revalidation of that account's lists of the kind comes first, its library's choices
-//   change, or (nothing found) it has another index now. Nothing found although it had an index: not
-//   kept, so the next lookup asks it again. `forget` drops an account's. Category keys are memoised
-//   per account, kind and `fetchedAt`.
+//   change, or (no sure copy found) it has another index now. Nothing found although it had an index,
+//   and not for sure: not kept, so the next lookup asks it again. `forget` drops an account's.
+//   Category keys are memoised per account, kind and `fetchedAt`.
+// - An account that didn't answer, or refused (`SILENT_CODES`), isn't asked again for `silentMs` by a
+//   lookup that nobody asked for (`skipSilent`): its row is that failure. An answer, or a newer check
+//   that says Active, ends it.
 // - The signal (a zap, Back, a newer play) aborts every request of the run and nothing is asked
 //   after it; the rows still looking go back to `waiting`; `done` never rejects.
 // - Logs carry kinds, modes, counts and codes: never an AccountId, a nickname, a host or a name.
@@ -46,6 +49,7 @@ import {
   titleFactsOf,
   toAppError,
   type AccountId,
+  type AppError,
   type CatalogueKind,
   type Category,
   type CategoryMatchKey,
@@ -59,7 +63,7 @@ import type { ContentLanguageState } from '../languages/types.ts';
 import { SEARCH_LIMITS } from '../search/limits.ts';
 import { matchesByTitle, ranked, type Match, type OriginFacts } from './by-title.ts';
 import { episodeItem } from './episode-item.ts';
-import { FINDER_LIMITS } from './limits.ts';
+import { FINDER_LIMITS, SILENT_CODES } from './limits.ts';
 import { linked } from './linked.ts';
 import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import { outOf } from './taking-part.ts';
@@ -94,6 +98,15 @@ interface Remembered {
   readonly at: number;
 }
 
+/** An account that didn't answer, or refused. */
+interface Silence {
+  readonly error: AppError;
+  /** Monotonic ms. */
+  readonly until: number;
+  /** The account's last answered check then: a newer one that says Active ends it. */
+  readonly checkedAt: number;
+}
+
 /** One account's category keys of one kind, as last read. */
 interface KeyMemo {
   readonly fetchedAt: number;
@@ -117,6 +130,10 @@ function originKeyOf({ accountId, item, episode }: FindOrigin): string {
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);
 
+/** The best copy of the account is the origin's for sure: another index finds no better one. */
+const isSure = (answer: Answer): boolean =>
+  answer.state === 'found' && answer.candidates[0]?.level === 'exact';
+
 export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   const { pool, data, accounts, clock, log } = deps;
   const limits = { ...FINDER_LIMITS, ...deps.limits };
@@ -126,6 +143,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   /** By account and kind. */
   const keyMemo = new Map<string, KeyMemo>();
   const watching = new Map<AccountId, Unsubscribe>();
+  const silences = new Map<AccountId, Silence>();
   /** Accounts whose missing secrets were logged in this page. */
   const noSecretsLogged = new Set<AccountId>();
 
@@ -148,11 +166,22 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     if (
       clock.monotonic() - at < limits.resultTtlMs &&
       choices === (choicesOf(target)?.state.get() ?? null) &&
-      (answer.state === 'found' || index === indexOf(target, kind))
+      (isSure(answer) || index === indexOf(target, kind))
     ) {
       return entry;
     }
     memory.delete(key);
+    return undefined;
+  }
+
+  /** The failure of an account that is left alone for now, else undefined. */
+  function silenceOf(id: AccountId): AppError | undefined {
+    const silence = silences.get(id);
+    if (silence === undefined) return undefined;
+    const status = accounts.get().find((view) => view.id === id)?.status;
+    const isBack = status?.state === 'active' && status.checkedAt > silence.checkedAt;
+    if (!isBack && clock.monotonic() < silence.until) return silence.error;
+    silences.delete(id);
     return undefined;
   }
 
@@ -193,12 +222,14 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
 
   function forget(accountId?: AccountId): void {
     if (accountId === undefined) {
+      silences.clear();
       memory.clear();
       keyMemo.clear();
       for (const stop of watching.values()) stop();
       watching.clear();
       return;
     }
+    silences.delete(accountId);
     dropWhere((entry) => entry.target === accountId || entry.origin === accountId);
     for (const at of [...keyMemo.keys()]) if (at.startsWith(`${accountId}|`)) keyMemo.delete(at);
     watching.get(accountId)?.();
@@ -328,7 +359,8 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           break;
         }
         const shown = choices === null ? items.data : itemsShown(choices, category, items.data);
-        for (const match of ranked(wanted, shown, () => category.langTags, rules)) {
+        const tagsOf = (): Category['langTags'] => category.langTags;
+        for (const match of ranked(wanted, shown, tagsOf, rules, () => true)) {
           if (!found.some(({ item }) => item.id === match.item.id)) found.push(match);
         }
       }
@@ -352,12 +384,24 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       const ref = kind === 'live' ? null : (deps.index?.refOf(id) ?? null);
       // Nobody can say what to leave out before the library's choices are read: its index isn't asked.
       if (deps.index !== undefined && ref !== null && choices !== null) {
-        const question = { index: deps.index, account, kind, wanted, choices, rules };
-        found = await matchesByTitle({ ...question, categories: list.data, signal: within });
+        const isAlike = ({ categoryIds }: ItemSummary): boolean =>
+          categoryIds.some((categoryId) => {
+            const key = keysOf(id, kind, list).get(categoryId);
+            return key !== undefined && key !== null && wanted.keys.has(key);
+          });
+        const question = { index: deps.index, account, kind, wanted, choices, rules, isAlike };
+        const answer = await matchesByTitle({
+          ...question,
+          categories: list.data,
+          signal: within,
+        });
         if (within.aborted) throw fail('UNKNOWN', 'search');
-        if (found !== null) byIndex += 1;
-        isWhole =
-          found !== null && Math.abs(clock.now() - ref.builtAt) <= SEARCH_LIMITS.indexMaxAgeMs;
+        if (answer !== null) {
+          byIndex += 1;
+          found = answer.matches;
+          const age = Math.abs(clock.now() - ref.builtAt);
+          isWhole = answer.isAll && age <= SEARCH_LIMITS.indexMaxAgeMs;
+        }
       }
       if (found === null || (found.length === 0 && !isWhole)) {
         const read = await byCategories(id, wanted, list, choices, opts);
@@ -453,7 +497,11 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         return show(known.answer);
       }
       if (aborted()) return waiting(id);
+      const silence = o.skipSilent === true ? silenceOf(id) : undefined;
+      if (silence !== undefined) return show({ state: 'failed', accountId: id, error: silence });
       show({ state: 'looking', accountId: id });
+      /** The account itself is asked: until then a failure is the origin's. */
+      let isAsked = false;
       try {
         originRead ??= readOrigin(origin, kind, load);
         const wanted = await originRead;
@@ -465,8 +513,10 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         const library = choicesOf(id);
         if (library !== null) await library.ready();
         const choices = library?.state.get() ?? null;
+        isAsked = true;
         const answer = await lookIn(id, wanted, choices);
         if (aborted()) return show(waiting(id));
+        silences.delete(id);
         // It has an index that didn't answer, or that is old: worth asking again the next time.
         const isUnsure = index !== '' && answer.state === 'not-found' && answer.partly === true;
         if (answer.state !== 'skipped' && !isUnsure) {
@@ -485,6 +535,11 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         if (aborted()) return show(waiting(id));
         const error = toAppError(caught, 'load-categories');
         log.warn('finder: lookup failed', { kind, code: error.code, op: error.op });
+        if (isAsked && SILENT_CODES.includes(error.code)) {
+          const view = accounts.get().find((one) => one.id === id);
+          const until = clock.monotonic() + limits.silentMs;
+          silences.set(id, { error, until, checkedAt: view?.status.checkedAt ?? 0 });
+        }
         return show({ state: 'failed', accountId: id, error });
       }
     }

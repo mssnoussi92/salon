@@ -93,8 +93,7 @@ export const playerFr = {
   'player.sources.label.version': 'Autre version linguistique',
   'player.sources.more': 'Autres sources…',
   'player.sources.none': 'Introuvable dans vos autres comptes',
-  'player.sources.partly':
-    'Introuvable pour l’instant\u202f: certains comptes n’ont pas été parcourus en entier.',
+  'player.sources.partly': 'Introuvable. Certains comptes n’ont pas pu être parcourus en entier.',
   'player.sources.unsure': 'Peut-être dans un autre compte\u202f: voir Autres sources',
   'player.sources.trying': (nickname: string) => `Essai de «\u00a0${isolate(nickname)}\u00a0»…`,
   'player.sources.tried': (nicknames: string) => `Essayé aussi\u00a0: ${nicknames}`,

@@ -13,6 +13,7 @@ import {
   type AccountId,
   type CatalogueKind,
   type Category,
+  type ErrorCode,
   type ItemSummary,
 } from '../../domain/index.ts';
 import type { SearchRequest, SearchResults } from '../../ports/index.ts';
@@ -64,15 +65,23 @@ const shelf = <T>(name: string, ...items: readonly T[]): Shelf<T> => ({
 });
 const panel = (o: Partial<Panel>): Panel => ({ live: [], vod: [], series: [], ...o });
 
+/** The shelf of an index whose titles are in no category. */
+const NOWHERE = 0;
+
 /** The film that fails, as account 1's provider writes it. */
 const LARKHOLLOW = film('FR: Larkhollow (2021)');
 const SUBTITLED = film('Larkhollow [VOSTFR]');
+/** The same film where its provider says no language, and an older one that gives no year. */
+const UNSTATED = film('Larkhollow (2021)');
+const CLASSIC = film('FR: Larkhollow');
+const OX = film('Ox (2009)');
 const SANDS = film('AR | مدينة الرمال', 2023);
 const PALMS = show('FR: Example Palms (2022)', [3]);
 const MINE = panel({
   live: [shelf('FR • SPORT', { id: 71, name: 'FR: Channel A HD' })],
   vod: [
-    shelf('FR • CINEMA', LARKHOLLOW, SUBTITLED),
+    shelf('FR • CINEMA', LARKHOLLOW, SUBTITLED, UNSTATED, OX),
+    shelf('FR | CLASSICS', CLASSIC),
     shelf('AR • CINEMA', SANDS),
     shelf('EN • XXX', film('Late Larkhollow (2021)')),
   ],
@@ -125,9 +134,12 @@ function answerOf(source: Panel, request: SearchRequest): SearchResults {
   const [kind] = request.kinds as [CatalogueKind];
   const shelves: readonly Shelf<Titled>[] = source[kind === 'movie' ? 'vod' : kind];
   const titles = shelves.flatMap(({ id, name, items }) => {
-    const langTags = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES).tags;
     return items.map((one) => {
-      const item = { kind, id: String(one.id), name: one.name, categoryIds: [String(id)] };
+      // A title in no category has its own languages.
+      const says = id === NOWHERE ? one.name : name;
+      const langTags = classifyCategory(says, kind, CONTENT_LANGUAGE_RULES).tags;
+      const categoryIds = id === NOWHERE ? [] : [String(id)];
+      const item = { kind, id: String(one.id), name: one.name, categoryIds };
       return { ...item, ...itemTitleOf(one.name, one.year), langTags };
     });
   });
@@ -139,6 +151,8 @@ function answerOf(source: Panel, request: SearchRequest): SearchResults {
 }
 
 interface Options extends Omit<FinderSetup, 'answer' | 'index' | 'choices'> {
+  /** The libraries' choices are read once it resolves. */
+  readonly choicesRead?: Promise<void>;
   readonly panels?: Readonly<Record<number, Panel>>;
   /** What an account's index was built from, when its panel has changed since. */
   readonly built?: Readonly<Record<number, Panel>>;
@@ -147,7 +161,8 @@ interface Options extends Omit<FinderSetup, 'answer' | 'index' | 'choices'> {
 }
 
 async function setup(o: Options = {}) {
-  const { panels = PANELS, built = {}, accounts = [1, 2, 3, 4], indexed = accounts, ...rest } = o;
+  const { panels = PANELS, built = {}, accounts = [1, 2, 3, 4], indexed = accounts, ...more } = o;
+  const { choicesRead = Promise.resolve(), ...rest } = more;
   const refs = new Map<AccountId, NonNullable<Account['indexRef']>>();
   const build = (n: number, builtAt = NOW): void => {
     refs.set(accountOf(n).id, { indexId: indexOf(n), builtAt });
@@ -158,7 +173,11 @@ async function setup(o: Options = {}) {
   const forgotten: string[] = [];
   const library = openLibraryChoices({ clock: testClock(), log: new RecordingLogger() });
   const t = await setupFinder({
-    ...{ ...rest, accounts, choices: (libraryKey) => library.of(libraryKey) },
+    ...{ ...rest, accounts },
+    choices(libraryKey) {
+      const own = library.of(libraryKey);
+      return { state: own.state, ready: () => choicesRead.then(() => own.ready()) };
+    },
     answer: (n, action, params, now) =>
       fixtures.accountAnswer(panels[n] ?? panel({}), action, params, now),
     index: ({ clock, log }) =>
@@ -275,6 +294,39 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     expect(t.sent(2)).toEqual(['get_vod_categories']);
   });
 
+  describe('two copies that agree only because neither says (ADR-0020 §2.3)', () => {
+    /** What account 2 has, asked by its index for a film of account 1. */
+    const inAccount2 = async (name: string, ...vod: readonly Shelf<Film>[]) => {
+      const t = await setup({ accounts: [1, 2], panels: { ...PANELS, 2: panel({ vod }) } });
+      const [row] = await t.t.finder.find(await t.originOf('movie', name), { mode: 'all' }).done;
+      return row?.state === 'found' ? row.candidates.map(({ level }) => level) : row?.state;
+    };
+
+    it('a language: the Arabic copy isn’t sure, nor the French one, in categories of other names', async () => {
+      const arabic = shelf('VOD | AR - ACTION', film('Larkhollow (2021)'));
+      const french = shelf('VOD | FR - ACTION', film('Larkhollow 2021 HD'));
+      expect(await inAccount2(UNSTATED.name, arabic, french)).toEqual(['likely', 'likely']);
+    });
+
+    it('a year: it may be the remake', async () => {
+      const films = shelf('FR | FILMS 2015', film('FR: Larkhollow'));
+      expect(await inAccount2(CLASSIC.name, films)).toEqual(['likely']);
+    });
+
+    it('a category named as the film’s own vouches for it, as before', async () => {
+      const cinema = shelf('FR • CINEMA', film('Larkhollow (2021)'));
+      expect(await inAccount2(UNSTATED.name, cinema)).toEqual(['exact']);
+      current?.close();
+      const classics = shelf('FR | CLASSICS', film('FR: Larkhollow'));
+      expect(await inAccount2(CLASSIC.name, classics)).toEqual(['exact']);
+    });
+
+    it('both said, and the same: sure, whatever the category', async () => {
+      const latest = shelf('Latest Movies', film('FR: Larkhollow (2021)'));
+      expect(await inAccount2(LARKHOLLOW.name, latest)).toEqual(['exact']);
+    });
+  });
+
   it('an Arabic title is found whatever its spelling and its digits', async () => {
     const { find, originOf } = await setup({ accounts: [1, 4] });
     expect(await find(await originOf('movie', SANDS.name))).toEqual([`4: ${SANDS_4.name} (exact)`]);
@@ -305,6 +357,20 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     expect(t.sent(2)).toEqual(['get_series_categories', `get_series_info:${String(PALMS_2.id)}`]);
     const beyond = { ...origin, episode: { ...place, number: 9 } };
     expect(await find(beyond)).toEqual(['2: not-found']);
+  });
+
+  it('an episode that the best of two matching series doesn’t have: the other one may, so "in part"', async () => {
+    const twice = shelf('VOD | FR - TV SHOWS', PALMS_2, show('FR: Example Palms 2022 4K', [3, 9]));
+    const { t, find } = await setup({
+      ...{ accounts: [1, 2], panels: { ...PANELS, 2: panel({ series: [twice] }) } },
+    });
+    const item: ItemSummary = {
+      ...{ kind: 'episode', id: 'e8', name: 'Episode 8', title: 'Episode 8' },
+      categoryIds: [String(MINE.series[0]?.id)],
+    };
+    const episode = { seriesId: String(PALMS.id), season: 2, number: 8 };
+    expect(await find({ accountId: t.id(1), item, episode })).toEqual(['2: not-found, partly']);
+    expect(t.sent(2)).toHaveLength(2);
   });
 
   it('a channel is looked for in the categories alone, and never says "in part"', async () => {
@@ -348,12 +414,47 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     expect(t.sent(2)).toEqual(['get_vod_categories']);
   });
 
-  it('a title that the index has in a category the account no longer lists is no copy: nobody can say whether it is hidden', async () => {
+  it('a title that the index has in a category the account doesn’t list is no copy, as nobody can say whether it is hidden; but the account may have it', async () => {
     const { find, originOf } = await setup({
-      accounts: [1, 2],
-      built: { 2: panel({ vod: [shelf('VOD | FR', COPY_2)] }) },
+      accounts: [1, 2, 3],
+      built: {
+        2: panel({ vod: [shelf('VOD | FR', COPY_2)] }),
+        // Another film there says nothing.
+        3: panel({ vod: [shelf('VOD | FR', REMAKE, NEXT)] }),
+      },
     });
-    expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found']);
+    expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual([
+      '2: not-found, partly',
+      '3: not-found',
+    ]);
+  });
+
+  it('one in no category at all shows by its own languages, as in Search', async () => {
+    const nowhere = { ...shelf('', film('Larkhollow (2021)'), COPY_3), id: NOWHERE };
+    const { languagesOf, find, originOf } = await setup({
+      accounts: [1, 3],
+      panels: { ...PANELS, 3: panel({ vod: [shelf('Latest Movies')] }) },
+      built: { 3: panel({ vod: [nowhere] }) },
+    });
+    const origin = await originOf('movie', LARKHOLLOW.name);
+    expect(await find(origin)).toEqual([
+      expect.stringMatching(/^3: FR - Larkhollow 2021 \(exact\) \+ \d+ \(likely\)$/),
+    ]);
+    await languagesOf(3).setSelection({ fr: false, ar: true, en: true, sub: true });
+    expect(await find(origin)).toEqual([expect.stringMatching(/^3: \d+ \(likely\)$/)]);
+  });
+
+  it('the choices are read before the question', async () => {
+    let read = (): void => undefined;
+    const choicesRead = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const { home, find, originOf } = await setup({ accounts: [1, 2], choicesRead });
+    const found = find(await originOf('movie', LARKHOLLOW.name));
+    await flush(200);
+    expect(home.asked).toEqual([]);
+    read();
+    expect(await found).toEqual(['2: ✅ Larkhollow (2021) FR HD (exact)']);
   });
 
   it('an adult title is no copy of a film that isn’t one, even where the library shows them', async () => {
@@ -419,6 +520,59 @@ describe('an index that is missing, old or silent', () => {
     expect(home.asked).toHaveLength(3);
   });
 
+  describe('an answer that is full isn’t the whole account', () => {
+    const others = (count: number, end = ''): Film[] =>
+      Array.from({ length: count }, (_, n) => film(`Oxbow ${String(n + 1)}${end} (2020)`));
+    const wide = (...films: readonly Film[]) => ({
+      ...{ accounts: [1, 2] },
+      panels: { ...PANELS, 2: panel({ vod: [shelf('VOD | FR - ACTION', ...films)] }) },
+    });
+
+    it('50 titles: "in part"; under that the account was looked at whole', async () => {
+      const full = await setup(wide(...others(60)));
+      expect(await full.find(await full.originOf('movie', OX.name))).toEqual([
+        '2: not-found, partly',
+      ]);
+      full.t.close();
+      const { find, originOf } = await setup(wide(...others(49)));
+      expect(await find(await originOf('movie', OX.name))).toEqual(['2: not-found']);
+    });
+
+    it('so are 50 KB', async () => {
+      const { find, originOf } = await setup(wide(...others(30, ` ${'of the river '.repeat(40)}`)));
+      expect(await find(await originOf('movie', OX.name))).toEqual(['2: not-found, partly']);
+    });
+
+    it('the categories follow, and may have what it left out', async () => {
+      const copy = film('Ox 2009 VF');
+      const options = wide(...others(60));
+      const { find, originOf } = await setup({
+        ...options,
+        built: options.panels,
+        panels: { ...PANELS, 2: panel({ vod: [shelf('FR • CINEMA', copy)] }) },
+      });
+      expect(await find(await originOf('movie', OX.name))).toEqual([
+        `2: ${String(copy.id)} (exact)`,
+      ]);
+    });
+  });
+
+  it('a copy that isn’t sure is looked for again once there is another index', async () => {
+    const { build, find, originOf } = await setup({
+      ...{ accounts: [1, 2], indexed: [] },
+      panels: {
+        ...PANELS,
+        2: panel({ vod: [shelf('FR • CINEMA', UNDATED), shelf('VOD | FR', COPY_2)] }),
+      },
+    });
+    const origin = await originOf('movie', LARKHOLLOW.name);
+    expect(await find(origin)).toEqual(['2: Larkhollow (likely)']);
+    build(2);
+    expect(await find(origin)).toEqual([
+      '2: ✅ Larkhollow (2021) FR HD (exact) + Larkhollow (likely)',
+    ]);
+  });
+
   it('nothing found without an index is looked for again once there is one', async () => {
     const { home, build, find, originOf } = await setup({ accounts: [1, 2], indexed: [] });
     const origin = await originOf('movie', LARKHOLLOW.name);
@@ -460,6 +614,76 @@ describe('an index that is missing, old or silent', () => {
       '3: waiting',
       '4: waiting',
     ]);
+  });
+});
+
+describe('an account that doesn’t answer', () => {
+  /** Automatic, as after a failure: nobody opened the lookup. */
+  const AFTER_A_FAILURE: FindOpts = { mode: 'first', skipSilent: true };
+  const MINUTE = 60_000;
+
+  /** Account 2's provider fails with `code`, and it was looked in once. */
+  async function silent(code: ErrorCode = 'PROVIDER_DOWN') {
+    const household = await setup({ accounts: [1, 2, 3], panels: { ...PANELS, 3: panel({}) } });
+    const { t, find, originOf } = household;
+    const origin = await originOf('movie', LARKHOLLOW.name);
+    t.transport.failWith = code;
+    t.transport.failing.add('2:get_vod_categories');
+    expect(await find(origin, AFTER_A_FAILURE)).toEqual(['2: failed', '3: not-found']);
+    /** How it answers now, and whether it was asked. */
+    const again = async (opts = AFTER_A_FAILURE): Promise<string> => {
+      t.clear();
+      const [row = ''] = await find(origin, opts);
+      return `${row}, ${t.sent(2).length === 0 ? 'not asked' : 'asked'}`;
+    };
+    return { ...household, origin, again };
+  }
+
+  it('isn’t asked again for five minutes: its row is that failure', async () => {
+    const { t, again } = await silent();
+    expect(await again()).toBe('2: failed, not asked');
+    t.clock.advance(5 * MINUTE - 1);
+    expect(await again()).toBe('2: failed, not asked');
+    t.clock.advance(1);
+    expect(await again()).toBe('2: failed, asked');
+    expect(await again()).toBe('2: failed, not asked');
+  });
+
+  it('a list that a person opens asks it, and its answer ends the five minutes', async () => {
+    const { t, again, find, origin } = await silent();
+    expect(await again({ mode: 'all' })).toBe('2: failed, asked');
+    t.transport.failing.clear();
+    // Another film, so that nothing is remembered.
+    await find({ ...origin, item: { ...origin.item, id: 'other' } });
+    expect((await find(origin, AFTER_A_FAILURE))[0]).toBe('2: ✅ Larkhollow (2021) FR HD (exact)');
+  });
+
+  it('nor does a newer check that says it is active leave it out', async () => {
+    const { t, again } = await silent();
+    t.views.update((views) =>
+      views.map((view) => ({ ...view, status: { ...view.status, checkedAt: t.clock.now() + 1 } })),
+    );
+    expect(await again()).toBe('2: failed, asked');
+  });
+
+  it('the device’s own network says nothing of the account', async () => {
+    const { again } = await silent('DEVICE_OFFLINE');
+    expect(await again()).toBe('2: failed, asked');
+  });
+
+  it('nor does the account of the film that fails', async () => {
+    const { t, find } = await setup({ accounts: [1, 2] });
+    const item: ItemSummary = {
+      ...{ kind: 'episode', id: 'e2', name: 'Episode 2', title: 'Episode 2' },
+      categoryIds: [String(MINE.series[0]?.id)],
+    };
+    const episode = { seriesId: String(PALMS.id), season: 1, number: 2 };
+    const origin = { accountId: t.id(1), item, episode };
+    t.transport.failing.add('1:get_series_info');
+    expect(await find(origin, AFTER_A_FAILURE)).toEqual(['2: failed']);
+    t.transport.failing.clear();
+    const [row] = await t.finder.find(origin, AFTER_A_FAILURE).done;
+    expect(row?.state).toBe('found');
   });
 });
 

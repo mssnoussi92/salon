@@ -209,7 +209,7 @@ export type AccountSearch =
   | {
       readonly state: 'found';
       readonly accountId: AccountId;
-      /** Best level first, then the provider's order; never empty. */
+      /** Best level first, then the order its category or its index gives; never empty. */
       readonly candidates: readonly SourceCandidate[];
     }
   | {
@@ -217,8 +217,9 @@ export type AccountSearch =
       readonly accountId: AccountId;
       /**
        * A film, a series or an episode: only a part of the account was looked at, so it may have a copy
-       * all the same (CORE-21). It has no index, its index is old or didn't answer; or it has several
-       * series of this title, and only the best was looked in for the episode.
+       * all the same (CORE-21). It has no index; its index is old, didn't answer, gave as many titles as
+       * an answer holds, or has the title in a category that isn't on the account's list; or it has
+       * several series of this title, and only the best was looked in for the episode.
        */
       readonly partly?: true;
     }
@@ -247,6 +248,11 @@ export interface FindOpts {
    * last, because they would play the same stream (CORE-21). The rows keep the saved order.
    */
   readonly refused?: readonly AccountId[];
+  /**
+   * Nobody opened this lookup: an account that didn't answer, or refused, in the last `silentMs` isn't
+   * asked again, and its row is that failure (CORE-21). A list that a person opens asks everyone.
+   */
+  readonly skipSilent?: true;
 }
 
 /** One find, as it goes. */
@@ -278,6 +284,8 @@ export interface FinderLimits {
   readonly maxResults: number;
   /** How long a result is kept: the contents TTL, unless the account's categories change first. */
   readonly resultTtlMs: number;
+  /** How long an account that didn't answer is left alone (`FindOpts.skipSilent`). */
+  readonly silentMs: number;
 }
 
 /**

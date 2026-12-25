@@ -21,34 +21,40 @@ A film that fails on one account must be found in the household's other accounts
 | 3, `\|FR\| FILMS 2024` | `FR - Larkhollow 2021` | not found | exact | not looked at entirely |
 | 4, `Latest Fr Movies` | `Larkhollow` | not found | likely (year unknown) | not looked at entirely |
 
+The same film written `Larkhollow (2021)`, without `FR:`, in `FR • CINEMA`: a `Larkhollow (2021)` in `VOD | AR - ACTION` or `VOD | FR - ACTION` is likely, never exact, because nobody says the language (§4, 7).
+
 **When it acts.** No screen of the app builds an index yet: `createAccountIndexes` comes with Search (`US-37`) and the smart categories' screens (`US-64`). Until one of them ships, the household gets the honest words and the order of the servers (§2, 5 and 6); the lookup by title begins with the first index.
 
 ## 2. Acceptance criteria
 From the owner's report of 2026-12-24 and the TL's request; each is a check.
 1. A film, a series, or an episode (its series, then its season and number) is looked for in an account's index by title. The hits go through `core/domain/matching`'s levels: a remake of another year or `Larkhollow 2` is never a copy.
 2. Without an index, or an answer from it, the categories of the same key are read as before. No build is asked for (OD-23, OD-27).
-3. What the account's library hides, adult categories included, is neither asked for nor offered; an adult title is no copy of one that isn't.
+3. What the account's library hides, adult categories included, is neither asked for nor offered. An index is asked for adult titles only when the film is one; in a category of the same name the library's own switch decides, as since `CORE-20`.
 4. A zap, Back or a newer play stops the question; nothing is asked after it.
-5. "Not in your other accounts" is said only when each account was looked at whole.
+5. "Not in your other accounts" is said only when each account was looked at whole, none being left out (a channel: until `CORE-21b`, when each was looked in).
 6. After a refusal, the accounts of another server are tried before those of the same one.
 7. No title, query, account, index or address in a log (rule 12).
+8. Nothing starts by itself in another language, or as another film of that name, because neither side said.
+9. An account that didn't answer isn't asked again for 5 minutes by what follows a failure.
 
 ## 3. Contracts and types
 None of `core/ports` changes: `CompanionClient.index.search`, `Account.indexRef` and `ServerCapabilities.features.searchIndex` are consumed as they are (frozen). Added in L3 and L7, proposed here:
 - `TitleIndex { refOf(id); search(id, request, signal): Promise<SearchResults | 'no-index' | 'unanswered'> }`, `SourceFinderDeps.index?`, made by `createTitleIndex` (`core/app/search`);
-- `AccountSearch`'s `not-found` has `partly?: true`; `FindOpts.refused?: readonly AccountId[]`;
+- `AccountSearch`'s `not-found` has `partly?: true`; `FindOpts.refused?: readonly AccountId[]` and `skipSilent?: true`; `FinderLimits.silentMs`;
 - `OtherSourcesState`'s `none` has `doubt?: 'unsure' | 'partly'`; two lines of `lineOf`; the word `partly` in the list.
 
 ## 4. Decisions, each with its reason
 1. **The index first, the categories after.** One question answers for the whole account in milliseconds and downloads no list; two categories cost up to two big downloads and see a part. The categories follow when there is no index or no answer, or when an index of more than 24 h (US-37 AC3) knows no copy, because new films are the ones it lacks.
 2. **The question** is the title's folded words, without the year: a copy that gives none would be missed. The match rules read the year. The account's own category list (cached 6 h) is still read, for what to leave out.
-3. **"Not looked at entirely".** An account without an up-to-date answer that shows no copy is `partly`. The panel then says "Not found. Some accounts couldn't be searched entirely." Under Switch automatically, a copy that isn't sure is still not played, and the panel says where it is: "Perhaps in another account: see Other sources".
+3. **"Not looked at entirely".** An account without an up-to-date answer that shows no copy is `partly`. So is one whose answer is full (50 titles or 50 KB; the home server doesn't say so, the device counts), or whose index has the title in a category that isn't on the account's list; the categories then follow. A title in no category shows by its own languages, as in Search. An account that is left out (busy, out, expired, disabled, login missing) counts the same for the panel. The panel then says "Not found. Some accounts couldn't be searched entirely." Under Switch automatically, a copy that isn't sure is still not played, and the panel says where it is: "Perhaps in another account: see Other sources".
 4. **Accounts with no index** need no note: `planOf` already asks for every one of them at the next opening of Search or of a smart category. Only an index the home server has lost (404) is forgotten from the account's record.
-5. **Memory:** still 200 results for 12 h. Nothing found is looked for again once the account has another index, and isn't kept when its index was old or didn't answer. The home server is left alone for 30 s after a silence, for all accounts.
+5. **Memory:** still 200 results for 12 h. An account without a sure copy is looked in again once it has another index; nothing found isn't kept when its index was old or didn't answer. The home server is left alone for 30 s after a silence, for all accounts.
 6. **Another server first.** The policy tells the finder whose stream or server failed (`NEXT_COPY_TRIGGERS`, `PROVIDER_UNREACHABLE`); the other accounts there go last. In Ask me the three offers follow it too, within a level. Not after "in use elsewhere", "expired" or "refused": those say nothing of the server. `failedHere` and `CORE-20`'s order inside one account don't change; `CHORE-CARDS-19` (#146) touches other lines.
-7. **A film's page and the player's list** have the same blind spot: their other accounts come from this finder (`card-copies.ts`). The same lookup serves them, with no change there.
+7. **What nobody says is not a match** (ADR-0020 §2.3, after the review of #151). `exact` also meant "neither says its language" or "neither says its year". A category of the same name vouched for that; a whole account doesn't. The index gives such a title as `likely`, unless its category has the film's own category's key. A person can still choose it.
+8. **An account that doesn't answer** (or refuses) rests 5 minutes, as one in use elsewhere: each new try asked it again, up to 47 s each time. Its answer, a newer check that says Active, or a list that a person opens end that.
+9. **A film's page and the player's list** have the same blind spot: their other accounts come from this finder (`card-copies.ts`). The same lookup serves them, with no change there.
 
-**How long a failure waits** (computed from the timeouts; UNVERIFIED on a device). With an index and the category lists cached: milliseconds an account, 3 s once if the home server is silent. Without: a category list of 10 s and 4 tries is up to 47 s for a provider that is down, and each category up to 127 s. `first` looks at accounts one after another, so each dead provider before the right one adds its 47 s; `all` looks at two at a time. See §11, 2.
+**How long a failure waits** (computed from the timeouts; UNVERIFIED on a device). With an index and the category lists cached: milliseconds an account, 3 s once if the home server is silent. Without: a category list of 10 s and 4 tries is up to 47 s for a provider that is down, and each category up to 127 s. `first` looks at accounts one after another, so each dead provider before the right one adds its 47 s, once in 5 minutes; `all` looks at two at a time. See §11, 2.
 
 ## 5. Files and lane
 - `core/app/sources`: `by-title.ts` (new), `finder.ts`, `types.ts`; `core/app/search`: `title-index.ts` (new), `index-search.ts` (its type only).
