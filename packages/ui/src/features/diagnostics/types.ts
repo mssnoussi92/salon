@@ -51,11 +51,20 @@ export interface DiagnosticsPageDeps {
    */
   readonly version?: () => Promise<unknown>;
   /**
+   * What the home server says of itself, `GET /api/v1/health`'s body (CMP-06), asked as the page
+   * opens; null without a companion, or when it doesn't answer.
+   */
+  readonly health?: () => Promise<unknown>;
+  /**
    * The provider hosts the app knows now (every account's this page has known, US-10): masked
    * wherever one would show, on top of every URL, `host:port` and IP address (scrub.ts).
    */
   readonly hosts?: () => readonly string[];
 }
+
+/** The film database's key on the home server (CMP-06), in the words of `health`'s `tmdbKey`. */
+export const FILM_DATABASE_KEYS = ['present', 'missing', 'refused'] as const;
+export type FilmDatabaseKey = (typeof FILM_DATABASE_KEYS)[number];
 
 /** One line of a list: the facts, the formats (US-52b), the tested keys. */
 export interface Fact {

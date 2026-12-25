@@ -191,6 +191,7 @@ describe('what Salon’s own categories ask (US-72)', () => {
       ...FILTER,
       where: null,
       alsoIn: Array.from({ length: 1_000 }, (_, at) => String(1_000_000 + at)),
+      alsoMarkedAdult: true,
       unsaid: true,
       countGenres: true,
     };

@@ -1,9 +1,10 @@
 // The companion's settings, from the environment (CMP-01; docs/06 §3.5, §4.2). systemd reads them
 // from /etc/salon/<instance>.env, which infra/render.sh writes; README.md lists the variables. None
-// is a secret: one names the file that holds one. A wrong value stops the start: the error names the
+// is a secret: two name the file that holds one. A wrong value stops the start: the error names the
 // variable, never its value (it holds the household's addresses and tailnet name).
 import { accessSync, constants, existsSync, mkdirSync, opendirSync, readFileSync } from 'node:fs';
 import { BlockList, isIP } from 'node:net';
+import { isAbsolute } from 'node:path';
 
 /** `dev` is the laptop (`pnpm companion:dev`); the server has the other two (ADR-0010 §1). */
 const INSTANCES = ['prod', 'staging', 'dev'] as const;
@@ -27,6 +28,8 @@ export interface CompanionConfig {
     readonly budgetBytes: number;
     readonly hmacKey: Buffer;
   };
+  /** The film database (CMP-06): only with SALON_TMDB=1. Its key may still be missing. */
+  readonly tmdb?: { readonly tokenFile: string };
 }
 
 export class ConfigError extends Error {
@@ -126,6 +129,18 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       return entries.length > 0 && entries.every(valid) ? entries : undefined;
     });
   }
+  /** Absent, empty or 0: off, and the name of the key's file isn't read either. */
+  function readTmdb(): Pick<CompanionConfig, 'tmdb'> {
+    if ((env['SALON_TMDB']?.trim() ?? '') === '') return {};
+    const on = read('SALON_TMDB', false, '0 or 1', (text) =>
+      text === '1' ? true : text === '0' ? false : undefined,
+    );
+    if (!on) return {};
+    const tokenFile = read('SALON_TMDB_TOKEN_FILE', '', 'the whole path of a file', (text) =>
+      isAbsolute(text) ? text : undefined,
+    );
+    return { tmdb: { tokenFile } };
+  }
   const readNetworks = (name: string) =>
     read(name, new BlockList(), 'a list of networks (a.b.c.d/len)', (text) =>
       parseNetworks(text.split(',').map((entry) => entry.trim())),
@@ -167,6 +182,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
         readKey,
       ),
     },
+    ...readTmdb(),
   };
   if (problems.length > 0) throw new ConfigError(problems);
   return config;

@@ -10,7 +10,7 @@ import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { VersionState } from '../settings/types.ts';
 import { fetchVersionJson, parseVersionInfo } from '../settings/version.ts';
 import type { FactsInput } from './facts.ts';
-import { factsOf } from './facts.ts';
+import { factsOf, filmDatabaseOf } from './facts.ts';
 import { buildReport } from './report.ts';
 import { createScrubber } from './scrub.ts';
 import type {
@@ -18,6 +18,7 @@ import type {
   DiagnosticsPageDeps,
   DiagnosticsView,
   ErrorRow,
+  FilmDatabaseKey,
   KeyRow,
   LogTab,
   TimingRow,
@@ -42,6 +43,8 @@ export interface DiagnosticsModel extends ScreenModel {
   readonly version: ReadableStore<VersionState>;
   /** What the browser answers; null until it has. */
   readonly device: ReadableStore<DeviceReport | null>;
+  /** The film database's key on the home server (CMP-06); null: nothing to say. */
+  readonly filmDatabase: ReadableStore<FilmDatabaseKey | null>;
   /** The log the list shows. */
   readonly tab: ReadableStore<LogTab>;
   selectTab(tab: LogTab): void;
@@ -135,6 +138,7 @@ export function createDiagnosticsModel(
   const view = writable<DiagnosticsView>(read());
   const version = writable<VersionState>({ s: 'loading' });
   const device = writable<DeviceReport | null>(null);
+  const filmDatabase = writable<FilmDatabaseKey | null>(null);
   const tab = writable<LogTab>('timings');
   let disposed = false;
   let pending: Unsubscribe | undefined;
@@ -171,6 +175,14 @@ export function createDiagnosticsModel(
       if (!disposed) device.set(report);
     });
 
+  // Without an answer the page has no line for it, as without a film database.
+  void deps.health?.().then(
+    (body) => {
+      if (!disposed) filmDatabase.set(filmDatabaseOf(body) ?? null);
+    },
+    () => undefined,
+  );
+
   /** The test's one timer: its limit while it runs, then the wait for Back's second way. */
   let testTimer: Unsubscribe | undefined;
   const testWait = (ms: number, then: () => void): void => {
@@ -191,6 +203,7 @@ export function createDiagnosticsModel(
 
   const factsInput = (): FactsInput => {
     const touch = device.get()?.touch;
+    const films = filmDatabase.get();
     const translator = ctx.i18n.translator.get();
     return {
       version: version.get(),
@@ -207,6 +220,7 @@ export function createDiagnosticsModel(
       ...(touch === undefined ? {} : { touch }),
       viewport: deps.viewport(),
       snapshot: view.get().snapshot,
+      ...(films === null ? {} : { filmDatabase: films }),
     };
   };
 
@@ -214,6 +228,7 @@ export function createDiagnosticsModel(
     view,
     version,
     device,
+    filmDatabase,
     tab,
     selectTab(next) {
       tab.set(next);

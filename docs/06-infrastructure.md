@@ -423,14 +423,17 @@ One user per companion instance means the staging process can't read production'
 ├── staging.env                        root:salon-staging 0640, the only file with SALON_QA_SINK=1
 └── secrets/                           root:root 0711
     ├── prod/index-hmac.key            dir root:salon-prod 0750; key 0640, 32 random bytes (architecture A4)
-    └── staging/index-hmac.key         dir root:salon-staging 0750; key 0640, its own key
+    ├── prod/tmdb.token                root:salon-prod 0640, once the owner has typed it (E3, §8.5)
+    └── staging/                       dir root:salon-staging 0750; its own index-hmac.key, and the same tmdb.token
 
 /var/lib/salon/                        (v0.2) StateDirectory parent
-├── prod/                              salon-prod 0700: index/<indexId>.rows, later sync/ and catalogue/
-└── staging/                           salon-staging 0700: index/ (QA account only)
+├── prod/                              salon-prod 0700: index/<indexId>.rows, tmdb/ (CMP-06), later sync/ and catalogue/
+├── staging/                           salon-staging 0700: index/ (QA account only), tmdb/
+└── backup-check/tmdb/passed           root: the archive in which step E3a found neither the key nor the two folders
 
 /usr/local/bin/salon-activate          root:root 0755 (deploy, promote, roll back, list; §5.2)
 /usr/local/bin/salon-healthcheck       root:root 0755 (§6.3)
+/usr/local/sbin/salon-tmdb-key         root:root 0755, the owner's own command (E3, §8.1)
 ```
 **URL mapping (both sites):**
 - `/r/<buildId>/…` → `/srv/salon/web/releases/<buildId>/…`, cached for a year (ADR-0009). Every retained release's assets stay reachable from both channels, so open apps never get a 404 for a lazy chunk. **Production hides each release's own pages** (`*.html`, `version.json`, and directory requests) under `/r/`, because its `index.html` and `/version.json` always come from `web/current`; so a staging-only test-mode build can't be opened at `http://<lan-address>/r/<test-buildId>/index.html` (ADR-0009 §4). Staging serves them.
@@ -760,10 +763,13 @@ SALON_STATE_DIR=/var/lib/salon/prod                          # /var/lib/salon/st
 SALON_INDEX_DIR=/var/lib/salon/prod/index                    # /var/lib/salon/staging/index
 SALON_INDEX_DISK_BUDGET_MB=500                               # 200
 SALON_INDEX_HMAC_KEY_FILE=/etc/salon/secrets/prod/index-hmac.key   # …/secrets/staging/index-hmac.key
+SALON_TMDB=0                                                 # 1 from step E3 on; both the same
+SALON_TMDB_TOKEN_FILE=/etc/salon/secrets/prod/tmdb.token     # …/secrets/staging/tmdb.token
 #                                                              staging.env only: SALON_QA_SINK=1
 ```
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
 - **The companion refuses to start** when one that it reads is missing or wrong, and names it. Since `CMP-03a` these are also `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE`. It makes the index folder itself, inside the unit's `StateDirectory`; the key must have 32 bytes or more, as step E2 makes it. It doesn't read `SALON_STATE_DIR` and `SALON_QA_SINK`.
+- **`SALON_TMDB`** (`CMP-06`): absent, empty or 0, the film database is off, and the name of its key's file isn't read either. With 1, **a missing key doesn't stop the companion**: it warns at each start, and `/api/v1/health` has `tmdbKey`: `present` or `missing`. It looks whether the file is there, and never reads it for that.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
 **Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.
@@ -788,8 +794,8 @@ infra/
 ├── README.md                      how to render and run a step; the step order
 ├── .gitignore                     local.env, out/, transcripts/
 ├── local.env.example              PVE_HOST, CTID=110, CT_IP, LAN_CIDR, GW, CT_MEM=1536, CT_CORES=2,
-│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, NODE_MAJOR,
-│                                  BUILD_IP (CT 112, optional)
+│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, SALON_TMDB,
+│                                  NODE_MAJOR, BUILD_IP (CT 112, optional)
 ├── lib/env.sh                     loads and validates local.env (CT_IP and GW inside LAN_CIDR, FQDN shape, …)
 ├── render.sh                      renders ct/, proxmox/, tailscale/ into out/; packs out/bundle.tgz (deterministic)
 ├── bin/
@@ -801,6 +807,7 @@ infra/
 │   ├── lib.sh                     helpers prepended to every step: say, ok, warn, fail, stop, check, put_file, …
 │   ├── 01-preflight.sh … 12b-finish.sh   one script per step (§8.2)
 │   ├── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
+│   ├── v0.2/E3a-tmdb-backup.sh, E3b-tmdb.sh   the place of the film database's key (§8.5)
 │   └── build/B1-build-ct.sh       CT 112 (§8.4)
 ├── proxmox/
 │   ├── lxc-110.conf.reference     expected `pct config 110` (§1.2)
@@ -821,7 +828,8 @@ infra/
 │   ├── etc/sudoers.d/salon-deploy                                   v0.2
 │   ├── srv/salon/web/releases/bootstrap/{index.html,version.json}
 │   ├── srv/salon/probe/index.html                                   placeholder until the real probe is deployed
-│   └── usr/local/bin/{salon-activate,salon-healthcheck}
+│   ├── usr/local/bin/{salon-activate,salon-healthcheck}
+│   └── usr/local/sbin/salon-tmdb-key                                v0.2 (E3)
 ├── ct/salon-build/                CT 112: etc/ssh/sshd_config.d/10-salon-build.conf, usr/local/bin/salon-build-run
 ├── transcripts/                   step transcripts, raw/ and reviewed: git-ignored, kept on the laptop (OD-12)
 └── out/                           rendered files and the bundle (git-ignored, rebuilt on every push)
@@ -840,6 +848,7 @@ infra/
 | Secret | Where | Owner and mode | In `vzdump`? | Rotation and loss |
 |---|---|---|---|---|
 | Index HMAC keys (v0.2), one per instance | `/etc/salon/secrets/{prod,staging}/index-hmac.key` | root:salon-`<instance>` 0640, in a 0750 directory | Yes (low value) | New key = new `indexId`s; devices rebuild their indexes. Harmless. Created only if missing (E2). |
+| **TMDB's key** (`CMP-06`), the same for both instances | `/etc/salon/secrets/{prod,staging}/tmdb.token` | root:salon-`<instance>` 0640 | **No** (excluded, step E3a), nor what comes from TMDB | Only the owner types it, with `salon-tmdb-key` (§8.1). A new one: the same command again. Lost, as after a restore: E3a, E3b, then the command; TMDB's account settings show it again (UNVERIFIED). Taken away: `salon-tmdb-key --remove`, which also deletes all that came from TMDB. **Once shown anywhere, it is replaced at TMDB.** |
 | Tailscale node state | `/var/lib/tailscale/` | root 0600 | Yes, so a restore keeps the same node and name | If compromised: remove the node in the admin console and re-run step 12 |
 | SSH host keys | `/etc/ssh/ssh_host_*` | root | Yes | Regenerate, then update `known_hosts` on the laptop |
 | **Deploy key** (private) | Laptop `~/.ssh/salon_deploy` | Owner, 0600. A passphrase plus `ssh-agent` is recommended. | No | Replace `authorized_keys` in the CT (re-run step 8 with the new public key). **Whoever holds this key can ship JavaScript to every device**, so treat it like a password. |
@@ -1429,8 +1438,8 @@ laptop$ adb -s <chiq-ip>:5555 shell monkey -p <android-package> -c android.inten
 | Target | Storage `local` (`/var/lib/vz`). It accepts the `backup` content type (step 1 checks it). |
 | **Risk (OD-05)** | `local` is **on the same disk** as the CT and Proxmox itself. These backups protect against mistakes (a bad change, a deleted CT), **not against a disk failure**. Accepted for now because nothing irreplaceable lives on the server. **An external target (USB disk or NAS) is a Later item**, needed before sync exists (owner question §10.3). |
 | Retention | `keep-daily=7,keep-weekly=4,keep-monthly=3`. About 14 archives of about 250 MB each, under 4 GB in total. |
-| Not backed up | The vault key (`--exclude-path`, Later) |
-| Before risky changes | `pct snapshot 110 pre-<change>-<date>`; delete it after a week (`pct delsnapshot`). Step 12b leaves the snapshot `bootstrap-done`. |
+| Not backed up | From step E3a on (`CMP-06`): TMDB's key, `/var/lib/salon/*/tmdb` and `/var/lib/salon/*/index`, by one `--exclude-path` each on the job, and on the archive that step 11 makes by hand: a monthly copy would keep TMDB's facts past their six months, and all three can be typed or made again. **A restored container has none of them:** the devices' indexes are built again when they ask, and E3 is run again (§8.5). Later: the vault key |
+| Before risky changes | `pct snapshot 110 pre-<change>-<date>`; delete it after a week (`pct delsnapshot`). A snapshot has everything, TMDB's key too, so the week is a rule since E3. Step 12b leaves the snapshot `bootstrap-done`, from before any key. |
 | Later consistency | A nightly SQLite online backup at 02:45 (§3.6), so every `vzdump` contains a clean copy |
 | **Off-box copy** (Later) | Either the owner's USB disk added as a second Proxmox storage with a weekly job, or a weekly pull to the laptop (`scp` of the newest `vzdump-lxc-110-*.tar.zst`). A Proxmox Backup Server is overkill for one household. |
 | Notifications | Backup jobs report failures through Proxmox's notification system. Its default target mails root@pam, which reaches nobody unless the owner set an address. Optional: the owner adds an email or webhook target (Datacenter → Notifications). |
@@ -1559,7 +1568,7 @@ MaxRetentionSec=7day
 | D1 | Bad app release on production | `salon-activate` health checks, the smoke test, or a household report | `ssh salon salon-activate --channel prod --rollback` | ≤ 1 min | None |
 | D2 | Companion crash loop (v0.2) | `systemctl --failed`, the health check, "Search is limited" in the app | Read the journal → roll the channel back → fix forward | Minutes | None (memory only) |
 | D3 | A bad package or infra change in the CT | The health check; the app down | `pct rollback 110 <snapshot>` (after `--protection 0`), or restore last night's `vzdump` | 10 min | Nothing meaningful before Later sync |
-| D4 | CT deleted or corrupted | The app down | `pct restore 110 <archive> --storage local-zfs` (same IP, same MAC, same Tailscale identity) | 15 min | As D3 |
+| D4 | CT deleted or corrupted | The app down | `pct restore 110 <archive> --storage local-zfs` (same IP, same MAC, same Tailscale identity); once TMDB's key is in use, step E3 again (§8.5) | 15 min | As D3; the search indexes, built again |
 | D5 | Tailscale node removed or broken | The iPhone can't connect; `tailscale status` | Re-run step 12 (§4.3); rename it back to `salon`; delete the stale node | 10 min | None. **The iPhone's origin survives** if the name is the same. |
 | D6 | M920q disk or host failure | Everything down | The owner reinstalls Proxmox VE 9. **The `local` backups are lost with the disk (OD-05)**, so: **rebuild with the runbook** (steps 1–12, about 1 h), then re-upload the newest release to staging and promote it. | Hours | Nothing before Later sync (data lives on the devices). With sync: since the last off-box copy. |
 | D7 | Laptop lost or dead | — | Clone the repo from GitHub (`salon`). Restore the keystore from its offline copy. Create a **new** deploy key and re-run step 8 with it. | Hours | Uncommitted work only |
@@ -1641,7 +1650,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 ### 8.1 How every step runs
 **The rules (OD-02 D-6, CTO m-13):**
 - **Only through `infra/bin/infra-push.sh`.** No hand-typed commands on pve1 or in the CT. If something has to happen that no script covers, write or fix the script first, review it, then run it.
-- **One exception, the owner's own (2026-12-25, `CMP-06`, [ADR-0024](adr/0024-salon-categories.md) §9): `salon-tmdb-key`.** The owner types the film database's key themselves, as root, by the one command written in the brief of `CMP-06` §5. It can't go through `infra-push.sh`, which gives a step no input and keeps a transcript. No agent runs it. The command comes with step `E3`; nothing else is typed by hand.
+- **One exception, the owner's own (2026-12-25, `CMP-06`, [ADR-0024](adr/0024-salon-categories.md) §9): `salon-tmdb-key`.** The owner types the film database's key themselves, as root, by the one command written in the brief of `CMP-06` §5. It can't go through `infra-push.sh`, which gives a step no input and keeps a transcript. No agent runs it to type a key or to take one away; step `E3b` runs only its `--check`, which says "accepted", "refused" or "missing". The command comes with step `E3` (§8.5); nothing else is typed by hand.
 - **Only in an owner-approved window.** The owner's "go" on 2026-12-07 covers **steps 1–12** below. The v0.2 extension (§8.5), host updates and anything else that needs root ask the owner again (OD-02 D-16).
 - **The existing root SSH, nothing new.** `infra-push.sh` connects as `root@<pve1-address>` with the laptop's existing key (`BatchMode=yes`, so it never prompts). **No new keys are added on pve1.** The deploy key made in step 0 is for the CT's unprivileged `deploy` user only.
 - **A transcript of every step.** `infra-push.sh` tees everything to `infra/transcripts/raw/<YYYYMMDD-HHMMSS>-<step>.log` (git-ignored), with a header: the step, where it ran, the SHA-256 of the script and of the bundle, the repo revision (and whether `infra/` had uncommitted changes), the start time. After each step, `infra/bin/review-transcript.sh` makes the redacted copy in `infra/transcripts/`, which the orchestrator reads once. **Transcripts are never committed** (OD-12: the repository is public): the whole folder is git-ignored and the orchestrator keeps it on the laptop. A milestone report quotes only lines of a reviewed copy, none with a LAN address or a home folder. The reviewed copies committed before OD-12 are in the private `salon-archive` repository.
@@ -1656,7 +1665,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 
 `--dry-run` builds the payload under `infra/out/` and connects to nothing.
 
-Each step script is **idempotent where practical** (re-running a finished step only re-checks it), declares its target, refuses to run outside `infra-push.sh`, and **ends with its own verification**: every check prints `PASS` or `FAIL`, and any `FAIL` fails the step. The Undo line in each script's header says how to reverse it.
+Each step script is **idempotent where practical** (re-running a finished step only re-checks it), declares its target, refuses to run outside `infra-push.sh`, and **ends with its own verification**: every check prints `OK` or `FAIL`, and any `FAIL` fails the step. The Undo line in each script's header says how to reverse it.
 
 **Step 12 waits for the owner.** `tailscale up` prints a login link and waits up to 15 minutes. The orchestrator runs that step in the background, reads the link from the newest `infra/transcripts/raw/*-12a-tailscale.log`, and sends it to the owner. The link is redacted from the reviewed copy.
 
@@ -1862,6 +1871,26 @@ The steps, for a rebuild:
 5. **First companion deploy:** a staging release with a `companion/` part starts `salon-companion@staging`; QA checks `/api/v1/health` on the staging site; promoting it starts `salon-companion@prod`.
 6. `CMP-04`: measure a real index build on staging against the ADR-0011 table (GI-7).
 
+#### Step E3: the place of the film database's key (`CMP-06`, [ADR-0024](adr/0024-salon-categories.md) §9)
+**Not run yet.** It needs a window of its own (root on pve1 and in the CT). Two halves, in this order, because the key can't be typed before a backup was seen to leave it out. Until then nothing changes: `SALON_TMDB=0`, or no line at all, is the companion as it was.
+
+1. **Laptop:** `SALON_TMDB=1` in `infra/local.env`.
+2. **`E3a-tmdb-backup.sh`** (host): the job "Salon daily" gets three `--exclude-path`, and keeps the rest as it is. Then the proof, since `--exclude-path` in a scheduled job is known from Proxmox's documentation and source only: the job is read back, a marked file is put in each of the three places, one backup is made with the paths that the job gave back, and the archive is read.
+   - **To go on:** two `OK` under "Verification", the line `GO ON  with E3b`, `exit=0`.
+   - **STOP if:** the job isn't there exactly once, or another job may save CT 110 too; the paths don't come back as written, or something else of the job changed; the archive has one of the marks, or lacks the file that should be in it. After each of these the key can't be typed: `E3b` and `salon-tmdb-key` refuse.
+   - **Once more after the next night:** it makes no backup then, and looks into the newest archive, the job's own. With something in it: STOP, the owner takes the key away, and only a later archive of the job's without them opens the way again (not one made by hand).
+3. **`E3b-tmdb.sh`** (`--ct 110`): both env files, the command `/usr/local/sbin/salon-tmdb-key`, a restart of the instances whose settings changed. **The first time it ends with STOP (`exit=3`), as expected,** after `OK    the switch is on for both`, `production: missing`, `staging: missing` and the line for the owner:
+   ```
+   ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
+   ```
+   - **Another STOP:** `SALON_TMDB` isn't 1, E2 hasn't run, E3a hasn't passed, or TMDB doesn't answer the container (its firewall, §4.8).
+4. **The owner** runs that line in their own terminal, pastes the "API Read Access Token", of which nothing shows, and reads **"accepted"**. "Refused", "no answer" and "that isn't the API Read Access Token" change nothing. Nobody asks the owner for the key, and nobody reads the file.
+5. **`E3b` again. To go on:** `production: accepted`, `staging: accepted`, the line `GO ON  E3 is finished`, `exit=0`. With a release that has `CMP-06`, also `the staging companion says: present`, and Diagnostics shows "Film database: The home server has its key".
+
+**After a restore or a rebuild of the container:** E3a, E3b, the owner's line, E3b. In between, the companion's log and Diagnostics say that the key is missing, and nothing is deleted.
+
+**Undo:** the owner's line with ` --remove` after it: it deletes both key files, all that came from TMDB and the indexes, and turns the switch off on the server. Then `SALON_TMDB=0` in `infra/local.env`, or the next E2 turns it on again. The job may keep its three paths: they do no harm.
+
 ---
 
 ## 9. Infrastructure checks and the UNVERIFIED register
@@ -1881,6 +1910,7 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 | **GI-10** (Later) | `adb install -r -d` downgrade of a release APK | When a launcher rollback is first needed | Roll forward with a higher `versionCode` (already the plan) |
 | **GI-11** (new) | Caddy's beacon logging: `log_name` sends `/probe/r` and `/qa/r` to their own files **only** (not also to the main log), `no_hostname` keeps other requests out of those files, `mode 0644` applies | Step 7 (self-test beacon, then checks both logs) | If beacon lines **also** reach the journal: harmless, because the main log strips queries; relax step 7's check and record it. If they **don't** reach their own file: in Step A only, log the whole production site to `probe-report.log` with queries (nothing on it carries credentials in a query before v0.2), and the decoder keeps only `/probe/r` lines |
 | **GI-12** (new) | `infra-push.sh` mechanics on the real hosts: `pct push` then `pct exec 110 -- bash` returns the script's exit code; stdin closed; the done marker arrives; the temporary files are removed | Step 2 (host) and step 4 (first CT step) | Fall back to `pct exec 110 -- bash -s < payload` over the same SSH session; fix `infra-push.sh` before going on |
+| **GI-13** (`CMP-06`) | `--exclude-path` in the nightly job leaves out the three places of step E3. Read in Proxmox's documentation and in the source of its scheduler, which gives a job's settings to the same `vzdump`; not tried on the installed version | Step E3a: an archive made by hand with the job's paths, then the night's own (run it again the next day) | STOP before a key can be typed. Then a `/etc/vzdump.conf` with the same paths, which holds for every container, or the key's folder on a mount point with `backup=0`: the orchestrator chooses with the owner |
 
 **Other UNVERIFIED items** (each is checked the first time it matters):
 - the Caddyfile as a whole: it couldn't be validated on the laptop (running a downloaded Caddy binary there wasn't allowed). Step 7 runs `caddy validate` before the file goes live, so a mistake fails the step without touching the running Caddy.
@@ -1893,6 +1923,7 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - FRITZ!OS menu names (§1.4, §4.5)
 - `autogroup:self` in grants (§4.4)
 - `LoadCredential=` in an unprivileged CT (§3.8)
+- that `ssh -t … pct exec` gives `salon-tmdb-key` a terminal (§8.5, step E3). Without one it refuses, and asks for nothing
 - whether `keyctl` is ever needed by tailscaled (§1.5)
 - the JDK, `apksigner` and `zipalign` on the laptop (§5.1; not installed yet)
 - the render GID in CT 111 (looked up, never assumed)

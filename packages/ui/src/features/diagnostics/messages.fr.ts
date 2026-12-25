@@ -18,6 +18,10 @@ export const diagnosticsFr = {
   'diagnostics.fact.player': 'Dernier lecteur',
   'diagnostics.fact.plays': 'Lectures',
   'diagnostics.fact.storage': 'Journaux gardés',
+  'diagnostics.fact.films': 'Base de films',
+  'diagnostics.films.present': 'Le serveur de la maison a sa clé',
+  'diagnostics.films.missing': 'Sa clé manque sur le serveur de la maison',
+  'diagnostics.films.refused': 'Elle refuse la clé du serveur de la maison',
   'diagnostics.app': (version: string, date: string, time: string) =>
     `Salon ${version} · créée le ${date} à ${time}`,
   'diagnostics.app.test': 'Build de test',

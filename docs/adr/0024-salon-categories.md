@@ -28,7 +28,7 @@ What limits us: a device never holds a whole catalogue (rule 5); the TV has 1.35
 - **Groups:** every language together (`all`), Arabic, French, English, subtitled (`sub`), language not said (`unsaid`), other languages (`other`).
 - **Themes of Live TV:** general, news, sport, films and series, children, documentaries, music, religion, events, others.
 - **Themes of films and series:** new arrivals, all genres, action, comedy, drama, crime, horror, science fiction, children and family, documentaries, religion, dubbed into Arabic, others. Films also have collections, 4K, concerts and shows, sport. Series also have Ramadan and TV programmes. Religion, music, sport, shows, Ramadan and dubbed are our additions to the list OD-29 started from: the count (§8) says whether each is worth an entry.
-- **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category.
+- **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category. **A title that the provider marks as adult in an ordinary list** is in that category too when an index answers (`alsoMarkedAdult`), and in no other. Read by lists, it is where its list is, as today.
 - **It is an entry like those there are:** a `CategoryGroup` (ADR-0020 §4) whose members are the accounts' categories that say it. Grouped Live TV, the zap lists and the cards take it as it is.
 
 **One rule holds everything: each category that the household sees is in at least one Salon category, and one that it hides is in none.** An unknown name goes to "Others" of its language. A category of two languages or two themes is in both; when one of its languages is switched off, only in the other. When all are off and the household showed the list by hand, it is in "Other languages".
@@ -172,3 +172,4 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 | 2026-12-25 | §3: a list whose name says no language keeps its country; the reader's time, measured on the laptop. §8: the tool's name. | `US-72` PR 1 |
 | 2026-12-25 | §9: the language that a title is asked for in; the size of what is kept, now measured. | `CMP-06` PR 2 |
 | 2026-12-25 | §6: `unsaid` made exact, from the contract of the pages. | `US-72` PR 4; AM-52 |
+| 2026-12-25 | §1: where a title is that a provider marks as adult in an ordinary list. | `US-72` PR 5a; AM-57 |

@@ -1196,7 +1196,7 @@ interface SearchHit extends ItemSummary { langTags: LangTag[];    // ADR-0019 §
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
 interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
-  alsoIn?: string[];                                 // US-72, with null: titles of these categories too (≤ 1,000)
+  alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
@@ -1211,7 +1211,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 
 **`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
 
-**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. A companion that can't answer them refuses such a request (400, with the names of the parts), whether it is from before the contract or, until `US-72`'s PR 5, today's: an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
+**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. A companion that can't answer them refuses such a request (400, with the names of the parts), whether it is from before the contract or, until `US-72`'s PR 5, today's: an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
@@ -2081,7 +2081,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Step A and v0.1:** Caddy's access log and journald only. The G0a probe beacon writes its own JSON log, `/var/log/caddy/probe-report.log` (ADR-0010 §1). The rest of this section applies from v0.2.
 - **Format:** JSON lines on stdout go to journald, kept for 7 days (`MaxRetentionSec=7day`). Fields: time, level, module, **route template** (`/api/v1/handoff/sessions/:code`, never the raw path), status, duration. **No bodies and no query strings.**
 - **Caddy access log:** kept for static files only; `/api/*` is logged without query strings.
-- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots. No secrets. It can be opened in a browser (PRD §5.10).
+- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots; with the film database on, whether its key is there (`tmdbKey`, `CMP-06`), which Diagnostics shows. No secrets. It can be opened in a browser (PRD §5.10).
 - Later adds an optional, redacted "send diagnostics report to the server" (`DIAG-07`).
 
 ---
