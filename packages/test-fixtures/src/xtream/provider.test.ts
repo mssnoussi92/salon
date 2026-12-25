@@ -432,6 +432,31 @@ describe('every list fixture: kept IDs in panel order, broken entries skipped an
   });
 });
 
+describe('the TMDB number of the lists (CMP-06)', () => {
+  const numbersFor = async (role: 'server' | 'device', kind: CatalogueKind, id: string) => {
+    const [items = []] = await collect(setupProvider({ role }).provider.listItems(kind, id));
+    expect(items.length).toBeGreaterThan(0);
+    return items.flatMap((item) => ('tmdbId' in item ? [[item.id, item.tmdbId]] : []));
+  };
+
+  it('is read on the home server, where the provider gives one', async () => {
+    // 92002, 92003 and 92006 to 92009 say 0, nothing, "0", IMDb's and null.
+    expect(await numbersFor('server', 'movie', FIXTURE_IDS.vodCategory)).toStrictEqual([
+      ['92001', 2_000_092_001],
+      ['92005', 2_000_092_005],
+    ]);
+    expect(await numbersFor('server', 'series', FIXTURE_IDS.seriesCategory)).toStrictEqual([
+      ['93001', 2_000_093_001],
+      ['93006', 2_000_093_006],
+    ]);
+  });
+
+  it('never is on a device', async () => {
+    expect(await numbersFor('device', 'movie', FIXTURE_IDS.vodCategory)).toStrictEqual([]);
+    expect(await numbersFor('device', 'series', FIXTURE_IDS.seriesCategory)).toStrictEqual([]);
+  });
+});
+
 describe('one test per quirk (US-55 AC6)', () => {
   const carried = new Set(
     XTREAM_FIXTURES.filter((f) => f.expect.kind !== 'movie' && f.expect.kind !== 'series')

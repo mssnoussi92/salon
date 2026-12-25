@@ -16,7 +16,7 @@
     "container_extension": "mkv",
     "custom_sid": "",
     "direct_source": "",
-    "tmdb": ""
+    "tmdb": "2000092001"
   },
   {
     "num": 2,
@@ -74,7 +74,7 @@
     "container_extension": "mkv",
     "custom_sid": "",
     "direct_source": "http://edge.provider.example:8080/direct/92005.mkv",
-    "tmdb": "",
+    "tmdb": 2000092005,
     "genre": "Drama",
     "plot": "An example plot.",
     "cast": "Example Person, Other Example Person",
@@ -92,7 +92,8 @@
     "stream_id": 92006,
     "is_adult": 1,
     "category_id": "9201",
-    "container_extension": "mp4"
+    "container_extension": "mp4",
+    "tmdb": "0"
   },
   ["Example", "entry", "that is an array"],
   {
@@ -100,7 +101,8 @@
     "name": "Example Film Eight",
     "stream_type": "movie",
     "stream_id": 92008,
-    "category_id": "9201"
+    "category_id": "9201",
+    "tmdb": "tt2000092008"
   },
   {
     "num": 9,
@@ -113,6 +115,7 @@
     "rating": "5.0",
     "added": "1764547200",
     "category_id": "9201",
-    "container_extension": "mkv"
+    "container_extension": "mkv",
+    "tmdb": null
   }
 ]
