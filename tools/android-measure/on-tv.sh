@@ -379,19 +379,11 @@ rail() { # look
   floor_step "rail-$1" "$((MOVES + 30))" 300 "" focus --es kind "$1" --es screen rail \
     --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$((HOLDS < 3 ? HOLDS : 3))"
 }
-# Part 6: what parts 4 and 5 left open (UI-21b). The film alone, and the page over it on its rows, both
-# without a reading of this script; the same page with all of them: do the readings lose the frames?
-# Meanwhile the page, a worker of it and the app say when they stood still (`beat`). Then the rail with
-# full categories, at the plan's pace and at one that lets each category open; then what pictures cost.
-over() { # name, look, watch
-  floor_step "over-$1" "$((RUN + 20))" "$((RUN + 200))" "$3" steady --es kind "$2" --ei seconds "$RUN" --ez beat true
-}
+# Part 6: what part 4 left open (UI-21b). The rail with full categories, at the plan's pace and at one
+# that lets each category open; then what the pictures cost.
 open_questions() {
   END="$((PART_START + LIMIT))"
   do_step signin 180 "" signin
-  over quiet next ""
-  over read next frames
-  over none none ""
   floor_step rail-fast "$((MOVES + 30))" 300 "" focus --es kind next --es screen rail \
     --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$((HOLDS < 3 ? HOLDS : 3))"
   floor_step rail-slow "$((MOVES + 20))" 300 "" focus --es kind next --es screen rail \

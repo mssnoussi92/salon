@@ -385,15 +385,10 @@ const partSix = Date.now();
 await alone('6', 2_100);
 log(`part 6 took ${String(Math.round((Date.now() - partSix) / 60_000))} min`);
 check(adb.part('6') === 'done', 'part 6 is complete');
-const open = ['signin', 'over-quiet', 'over-read', 'over-none'].concat([
-  'rail-fast',
-  'rail-slow',
-  'pictures-next',
-  'pictures-nopics',
-]);
+const open = ['signin', 'rail-fast', 'rail-slow', 'pictures-next', 'pictures-nopics'];
 check(
   steps('6').split('\n').sort().join() === open.sort().join(),
-  'each of its eight steps is done, once',
+  'each of its five steps is done, once',
 );
 
 log('== The end');

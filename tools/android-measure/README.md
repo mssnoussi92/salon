@@ -25,12 +25,10 @@ Everything it shows is made up: test patterns, plain shapes, a fixture catalogue
   rows or more; 1 dropped frame per 1,000 more than the film alone, by the decoder's count.
 - **Part 5** (`--part 5`, 2 hours, nobody needed): the same page over the film, list and wall in turn.
   Limits: 350 MB on the highest reading, 98 % of the film played, no failure.
-- **Part 6** (`--part 6 --apk <file>`, 30 minutes at most, nobody needed; app 5): what parts 4 and 5 left
-  open (UI-21b). Five minutes over the film three times: the page with no reading of `on-tv.sh`, the
-  same with all of them, the film alone; the page, a worker of it and the app say when they stood still
-  for more than 200 ms. The rail of 1,800 categories, full ones now, at a press every 400 ms and every
-  1,500. The list and the wall with their pictures and with none. How the web view hands over the repeats
-  of a held key. No limit is new.
+- **Part 6** (`--part 6 --apk <file>`, 10 minutes, nobody needed; app 5): what part 4 left open
+  (`UI-21b`). The rail of 1,800 categories, full ones now, at a press every 400 ms and every 1,500. The
+  list and the wall over the video, with their pictures and with none. How the web view hands over the
+  repeats of a held key. No limit is new.
 - `measure.test.ts` plays the command against a fake TV (`fake-adb.sh`).
 - Never written anywhere: the TV's address. The full table, with the exact versions, stays on the
   owner's computer; `public/resultat.txt` has major versions only.

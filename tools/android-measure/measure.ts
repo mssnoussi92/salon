@@ -8,7 +8,7 @@
 //        build on the TV is replaced by this one; the results of parts 1 and 2 are kept, on both
 //   … --part 4 [--apk <file>]   the lists and walls drawn again for the TV (UI-21), as part 3
 //   … --part 5 [--apk <file>]   the same page for 2 hours over the video, as part 2
-//   … --part 6 [--apk <file>]   what 4 and 5 left open (UI-21b), as part 3
+//   … --part 6 [--apk <file>]   what 4 left open (UI-21b), as part 3
 //   … --collect           fetches the files and prints the table
 //   … --remove            the same, then uninstalls the app and disconnects
 //   --out <folder>        in place of ~/salon-mesure; never inside a git repository
@@ -512,7 +512,7 @@ if (values.collect || values.remove) {
     3: 'La partie 3 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
     4: 'La partie 4 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
     5: 'La partie 5 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
-    6: 'La partie 6 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
+    6: 'La partie 6 tourne : 10 minutes environ, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
   };
   say(started[part] ?? '');
 } else {

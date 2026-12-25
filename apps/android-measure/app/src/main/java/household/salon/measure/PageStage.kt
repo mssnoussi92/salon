@@ -136,9 +136,6 @@ class PageStage(
             "done" -> waiting.remove(json.getString("id"))?.complete(json.opt("value"))
             "failed" -> waiting.remove(json.getString("id"))
                 ?.completeExceptionally(IllegalStateException(json.optString("value")))
-            "late" -> report.line(
-                "late", "where" to json.get("where"), "ms" to json.get("ms"), "at" to json.get("at"),
-            )
             else -> report.line("page-says", "value" to json)
         }
     }

@@ -488,46 +488,11 @@ describe('parts 4 and 5', () => {
 });
 
 describe('part 6', () => {
-  const over = (name: string, dropped: number, more: readonly object[] = []): string => {
-    const token = `6-over-${name}-1`;
-    const at = { token, step: 'steady' };
-    return [
-      line({ ...at, what: 'page', look: name === 'none' ? 'page' : 'next' }),
-      ...more.map((one) => line({ ...at, ...one })),
-      line({ ...at, what: 'frames', seconds: 300, dropped, shown: 15_000 - dropped }),
-      line({ ...at, what: 'state', value: 'done' }),
-    ].join('');
-  };
   const rowOf = (rows: readonly Row[], what: string): Row | undefined =>
     rows.find((row) => row.what.includes(what));
 
   test('nothing of it: no table', () => {
     expect(new Results('', '').open()).toEqual([]);
-  });
-
-  test('the frames against the film alone, and who stood still at the same moment', () => {
-    const late = (where: string, ms: number, at: number) => ({ what: 'late', where, ms, at });
-    const rows = new Results(
-      over('none', 0) +
-        over('quiet', 3, [
-          late('page', 2_100, 10_000),
-          late('worker', 2_000, 10_020),
-          late('task', 250, 20_000),
-          { what: 'trim', level: 10, at: 9_000 },
-        ]) +
-        over('read', 45),
-      '',
-    ).open();
-    expect(rowOf(rows, 'film alone, nothing')?.ok).toBeNull();
-    expect(rowOf(rows, 'over it, nothing read')?.ok).toBe(true);
-    expect(rowOf(rows, 'with every reading')?.ok).toBe(false);
-    const still = rows.filter((row) => row.what.startsWith('Stood still'));
-    expect(still.map((row) => row.value)).toEqual([
-      'none',
-      '2: page 2100 + worker 2000; task 250; memory asked back: 10',
-      'none',
-    ]);
-    expect(printOpen(rows)).toContain('One run of each');
   });
 
   test('how the web view hands a held key over', () => {
@@ -538,5 +503,29 @@ describe('part 6', () => {
     expect(rowOf(new Results(report, '').open(), 'web view')?.value).toBe(
       '400 presses, 0 flagged as repeats, 103 key-ups',
     );
+  });
+
+  test('the rail at its two paces, and the wall without its pictures', () => {
+    const step = (name: string, look: string, screen: string, ms: number): string => {
+      const at = { token: `6-${name}-1`, step: 'focus' };
+      const move = { ...at, what: 'move', kind: look, screen, video: true, told: 7, ready: 40, ms };
+      return (
+        line({ ...at, what: 'page', look }) +
+        Array.from({ length: 100 }, () => line(move)).join('') +
+        line({ ...at, what: 'state', value: 'done' })
+      );
+    };
+    const rows = new Results(
+      step('rail-fast', 'next', 'rail', 80) +
+        step('rail-slow', 'next', 'rail', 90) +
+        step('pictures-next', 'next', 'wall', 129) +
+        step('pictures-nopics', 'nopics', 'wall', 85),
+      '',
+    ).open();
+    expect(rowOf(rows, 'every 400 ms')?.ok).toBe(true);
+    expect(rowOf(rows, 'every 1,500 ms')?.value).toContain('P50 90 ms');
+    expect(rowOf(rows, 'with its pictures, 5,000 films')?.ok).toBe(false);
+    expect(rowOf(rows, 'whose pictures never come, 5,000 films')?.ok).toBe(true);
+    expect(printOpen(rows)).toContain('Limits:');
   });
 });
