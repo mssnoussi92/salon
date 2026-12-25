@@ -23,7 +23,6 @@ import { writable, type PlaybackState, type PlayContext } from '@salon/core/port
 import { afterEach, describe, expect, it } from 'vitest';
 import { device, savedSession, SERVER, signIn, startOn } from './accounts.test-support.ts';
 import { createGroupedLiveSlot } from './grouped-live.ts';
-import type { GroupedParts } from './grouped-live-parts.ts';
 import { startSeveralAccounts } from './several-accounts.ts';
 
 const SECOND = 'http://second.example:8080';
@@ -256,7 +255,7 @@ describe('the libraries by title (CORE-20)', () => {
     const lists = await t.across.load();
     if (lists === null) throw new Error('not loaded');
     // The slot's own: no screen has them before US-71.
-    const { cards, cardMemory } = lists as GroupedParts;
+    const { cards, cardMemory } = lists;
     // Made with nothing read.
     expect(new Set(t.reads).size).toBe(2);
     const copyOf = ({ accountId, libraryKey }: Saved, id: string): AccountItem => ({

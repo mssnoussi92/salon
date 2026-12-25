@@ -407,7 +407,7 @@
   display: flex;
 }
 
-/* A quarter of the phone's width each, 64 px high: the whole of it is the tab's target. */
+/* An equal part of the phone's width each, 64 px high: the whole of it is the tab's target. */
 .tab {
   position: relative;
   display: flex;
@@ -419,6 +419,19 @@
 .tab > * {
   flex: 1 1 auto;
   min-inline-size: 0;
+}
+
+/* Five on a phone under 400 px wide, the Fold closed, or under half of a tablet of less than 800 (US-37):
+   "TV en direct" and "Recherche", the second and the last, take half as much again, and every word keeps
+   its size and its one line. */
+/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 400px)` to `not (min-width: 400px)`, which Chromium before 104 doesn't parse */
+@media (max-width: 399.98px), (min-width: 744px) and (max-width: 799.98px) {
+  .stacked .tab:nth-child(5),
+  .beside .tab:nth-child(5),
+  .stacked .tab:nth-child(2):nth-last-child(4),
+  .beside .tab:nth-child(2):nth-last-child(4) {
+    flex-grow: 1.5;
+  }
 }
 
 .tab svg {

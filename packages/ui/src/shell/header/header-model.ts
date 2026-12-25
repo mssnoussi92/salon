@@ -14,7 +14,7 @@ import type {
   HeaderOptions,
   TopSection,
 } from '../types.ts';
-import { sectionDef, TOP_SECTIONS } from './sections.ts';
+import { SEARCH_SECTION, sectionDef, TOP_SECTIONS } from './sections.ts';
 
 /** The header's focus scope: its IDs are `header/…`, apart from every screen's (`s<n>/…`). On touch, the title's line. */
 export const HEADER_SCOPE = 'header';
@@ -41,7 +41,7 @@ export const tabId = (section: TopSection): string => `tab.${section}`;
 export function tabOf(id: string | undefined): TopSection | undefined {
   const [scope, name] = id?.split('/tab.') ?? [];
   if (scope !== HEADER_SCOPE && scope !== TABLE_SCOPE) return undefined;
-  return TOP_SECTIONS.find((section) => section.id === name)?.id;
+  return [...TOP_SECTIONS, SEARCH_SECTION].find((section) => section.id === name)?.id;
 }
 
 const inScope = (id: string, scope: string): boolean => id === scope || id.startsWith(`${scope}/`);
@@ -51,6 +51,8 @@ const inHeader = (id: string | undefined): boolean =>
   id !== undefined && (inScope(id, HEADER_SCOPE) || inScope(id, BANNER_SCOPE));
 
 export interface HeaderModelOptions extends HeaderOptions {
+  /** Search has a screen (`hasSearch`, US-37): the laptop's line and the table show its tab. */
+  readonly search?: boolean;
   readonly clock: Clock;
   readonly engine: Pick<FocusEngine, 'focused'>;
   readonly navigation: Pick<
@@ -62,6 +64,8 @@ export interface HeaderModelOptions extends HeaderOptions {
 export interface HeaderModel extends HeaderControl {
   /** The selected tab: the top screen's section; null hides the header (Welcome, a detail page, the player). */
   readonly section: ReadableStore<TopSection | null>;
+  /** Search has a tab, on the laptop and on touch (US-37). */
+  readonly search: boolean;
   /** The clock's time, epoch ms, renewed as each minute starts. */
   readonly now: ReadableStore<number>;
   readonly account: ReadableStore<HeaderAccountView | null>;
@@ -132,6 +136,7 @@ export function createHeaderModel(options: HeaderModelOptions): HeaderModel {
 
   return {
     section: navigation.section,
+    search: options.search === true,
     now,
     account: options.account.active,
     several: options.account.several ?? writable(null),
