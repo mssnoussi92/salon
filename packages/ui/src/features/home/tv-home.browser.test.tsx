@@ -11,6 +11,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { useNoticeLine } from '../../shell/stage/use-stage.ts';
 import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
 import {
@@ -46,6 +47,7 @@ afterEach(stopHome);
 const ARABIC = 'فيلم المثال وعنوانه الطويل الذي لا ينتهي أبدا في الليل';
 const LONG = 'An example film with a long title that goes on and on';
 const MINUTE = 60_000;
+const onOpen = (): void => undefined;
 /** The device's own hour, whatever its zone. */
 const EVENING = new Date(2026, 0, 5, 21, 14).getTime();
 const film = (id: string, updatedAt: number, title = `Film ${id}`) =>
@@ -203,6 +205,20 @@ describe.each(SIZES)('at %i × %i', (width, height) => {
     near(first?.button, { left: 96, right: 302, top: 474, bottom: 783 });
     near(second?.button, { left: 332 });
     await picture(`films-${String(width)}`);
+  });
+
+  it('the line of an account that ends: between the top line and the words', async () => {
+    const expiry = {
+      view: () => () => {
+        useNoticeLine({ icon: 'warning', text: 'Ce compte se termine dans 5 h 12 min', onOpen });
+        return null;
+      },
+    };
+    const s = await open(width, height, { ...FULL, expiry });
+    await rest(s);
+    near(one(s, '[data-focus-id="banner/notice"]'), { left: 96, top: 128, bottom: 192 });
+    await picture(`notice-${String(width)}`);
+    expect(box(one(s, 'h1')).top).toBeGreaterThanOrEqual(192);
   });
 
   it('nothing yet: five tiles of 400 × 225, the fifth whole when the remote is on it', async () => {

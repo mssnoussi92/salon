@@ -538,7 +538,7 @@ function useTable(rows: readonly RowId[]) {
 const HAND_PX = 60;
 const HAND_REST_MS = 250;
 
-function Content({ model }: { readonly model: HomeModel }) {
+function Content({ model, onFirstRow }: TvHomeProps) {
   const words = useWords(model);
   const { t, now } = words;
   const app = useApp();
@@ -576,6 +576,7 @@ function Content({ model }: { readonly model: HomeModel }) {
   }, [cards.length > 0, shown.length > 0, plates, movies.length > 0, series.length > 0]);
   const table = useTable(rows);
   const { on } = table;
+  useLayoutEffect(() => onFirstRow(on === rows[0]), [on, rows, onFirstRow]);
   useStage({ tableTop: EDGE[on ?? 'tiles'] });
 
   // The grid gives way to the plates, under the remote as a rule: it stays on its channel.
@@ -794,10 +795,17 @@ function Loading() {
   );
 }
 
+interface TvHomeProps {
+  readonly model: HomeModel;
+  /** Whether the table has the first row: the expiry line stands with it alone. */
+  readonly onFirstRow: (first: boolean) => void;
+}
+
 const HIGH = { tableTop: 678 } as const;
 
 /** The TV's Home, from the model every device shares. */
-export function TvHome({ model }: { readonly model: HomeModel }) {
+export function TvHome(props: TvHomeProps) {
+  const { model } = props;
   const { t } = useTranslator();
   const loaded = useStore(model.loaded);
   const slow = useStore(model.slow);
@@ -808,7 +816,7 @@ export function TvHome({ model }: { readonly model: HomeModel }) {
       {/* One h1 a screen (05 §7.3): the wall's title, once there is one. */}
       {!loaded && <h1 class={UTILITY_CLASSES.visuallyHidden}>{t('home.title')}</h1>}
       {/* Nothing focusable until the library is read: the focus waits for the first row. */}
-      {loaded ? <Content model={model} /> : slow && <Loading />}
+      {loaded ? <Content {...props} /> : slow && <Loading />}
     </div>
   );
 }
