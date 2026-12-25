@@ -245,8 +245,8 @@
 }
 
 /* A phone sideways, the Fold turned or in full screen: from the inline end, like every panel there. */
-.guide[data-place='end'] {
-  --guide-channels: calc(22.5rem + var(--safe-area-end, 0px));
+:root[data-ui] .guide[data-place='end'] {
+  --guide-channels: calc(clamp(22.5rem, 40vw, 30rem) + var(--safe-area-end, 0px));
   --sheet-corners: var(--radius-table) 0 0 var(--radius-table);
   --sheet-edge: 0 0;
 
@@ -254,7 +254,7 @@
 }
 
 /* A phone upright (J15): over the table, from under the picture, which stays in sight and in its place. */
-.guide[data-place='foot'] {
+:root[data-ui] .guide[data-place='foot'] {
   --guide-channels: 100%;
   --sheet-corners: var(--radius-table) var(--radius-table) 0 0;
 
@@ -262,7 +262,7 @@
 }
 
 /* The upright Fold's second page (J17): on the player's own table. */
-.guide[data-place='page'] {
+:root[data-ui] .guide[data-place='page'] {
   --guide-channels: 100%;
   --sheet-corners: 0;
 
@@ -271,12 +271,12 @@
   min-inline-size: 0;
 }
 
-[dir='rtl'] .guide[data-place='start'] {
+:root[data-ui][dir='rtl'] .guide[data-place='start'] {
   --sheet-corners: var(--radius-table) 0 0 var(--radius-table);
   --sheet-edge: 0 0;
 }
 
-[dir='rtl'] .guide[data-place='end'] {
+:root[data-ui][dir='rtl'] .guide[data-place='end'] {
   --sheet-corners: 0 var(--radius-table) var(--radius-table) 0;
   --sheet-edge: 100% 0;
 }
