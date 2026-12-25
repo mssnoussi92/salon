@@ -7,6 +7,18 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
 setFlagsFromString('--expose-gc');
-/** Collects what nothing holds any more, now. Everything in its thread waits for it. */
-export const collectGarbage = runInNewContext('gc') as () => void;
+const gc = runInNewContext('gc') as (options?: { readonly flavor: 'last-resort' }) => void;
 setFlagsFromString('--no-expose-gc');
+
+/** Collects what nothing holds any more, now. Everything in its thread waits for it. */
+export const collectGarbage = (): void => {
+  gc();
+};
+
+/**
+ * The same, and the system gets the memory back: the engine would keep up to 50 MB of it at hand,
+ * beside what the thread needs next that isn't in its heap. It takes two passes.
+ */
+export const giveMemoryBack = (): void => {
+  gc({ flavor: 'last-resort' });
+};

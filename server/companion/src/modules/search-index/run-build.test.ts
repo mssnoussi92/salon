@@ -305,7 +305,7 @@ describe('its end', () => {
         `import { writeFileSync } from 'node:fs';
         import { parentPort, workerData } from 'node:worker_threads';
         import { createUnbroken } from ${module};
-        const unbroken = createUnbroken(workerData.endSwitch, () => process.exit());
+        const unbroken = createUnbroken(workerData.endSwitch, { end: () => process.exit(), checkRoom() {} });
         unbroken(() => {
           ${say('movie')}
           for (const from = Date.now(); Date.now() < from + 300; );

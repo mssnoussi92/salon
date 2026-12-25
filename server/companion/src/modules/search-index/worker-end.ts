@@ -6,6 +6,9 @@
 // that it is done after. Whoever ends the worker writes that it is over. In the middle of a stream
 // the worker reads that as soon as the stream is made, and ends itself; at any other moment it is
 // terminated, whatever it does, and no stream can begin meanwhile.
+//
+// The engine ends a worker too, when its memory runs out, and asks nobody. So no stream begins without
+// room for it.
 import type { Worker } from 'node:worker_threads';
 
 const FREE = 0;
@@ -25,14 +28,22 @@ export function endWorker(worker: Pick<Worker, 'terminate'>, endSwitch: EndSwitc
 /** Runs `make` to its end, whoever ends the worker meanwhile. It holds that up, so keep it short. */
 export type Unbroken = <T>(make: () => T) => T;
 
-/** In the worker. `end` ends the thread from the inside, where Node cuts nothing in two. */
-export function createUnbroken(endSwitch: EndSwitch, end: () => never): Unbroken {
+export interface UnbrokenDeps {
+  /** Ends the thread from the inside, where Node cuts nothing in two. */
+  readonly end: () => never;
+  /** Throws when there is too little memory for a stream. */
+  readonly checkRoom: () => void;
+}
+
+/** In the worker. */
+export function createUnbroken(endSwitch: EndSwitch, { end, checkRoom }: UnbrokenDeps): Unbroken {
   const state = new Int32Array(endSwitch);
   /** Unless the worker is over: then the number stays, and this doesn't return. */
   const go = (from: number, to: number): void => {
     if (Atomics.compareExchange(state, 0, from, to) === OVER) end();
   };
   return (make) => {
+    checkRoom();
     go(FREE, MAKING);
     try {
       return make();

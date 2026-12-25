@@ -583,6 +583,24 @@ describe('G8 reads gzip and plain answers, and characters cut between two chunks
     expect((await read(guard().transport, api('provider.example', port))).text).toBe(text);
   });
 
+  it.each([
+    ['of one byte a letter', 'Phare 12, '],
+    ['of more', 'منارة é 🎬, '],
+  ])('a list of 3 MB %s, plain and gzip, is whole', async (_what, words) => {
+    const long = JSON.stringify([words.repeat(3_200_000 / Buffer.byteLength(words))]);
+    const bytes = Buffer.from(long);
+    const { port } = await panel((req, res) => {
+      if (req.url?.includes('zipped') !== true) return res.end(bytes);
+      return res.writeHead(200, { 'Content-Encoding': 'gzip' }).end(gzipSync(bytes));
+    });
+    const { transport } = guard();
+    for (const how of ['plain', 'zipped']) {
+      const { text: got } = await read(transport, `${api('provider.example', port)}&how=${how}`);
+      // Not `toBe`: a failure would print all of it.
+      expect(got === long, how).toBe(true);
+    }
+  });
+
   it.each([200, 503])(
     'nothing at all, though it says gzip: a bare %s is an answer',
     async (status) => {

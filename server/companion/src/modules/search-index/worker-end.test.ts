@@ -12,10 +12,12 @@ function sides() {
   const end = vi.fn((): never => {
     throw new Error('ended itself');
   });
+  const checkRoom = vi.fn();
   return {
     terminate,
     end,
-    unbroken: createUnbroken(endSwitch, end),
+    checkRoom,
+    unbroken: createUnbroken(endSwitch, { end, checkRoom }),
     stop: () => {
       endWorker({ terminate }, endSwitch);
     },
@@ -71,6 +73,20 @@ describe('the end of a worker', () => {
   });
 });
 
+it('makes no stream when there is no room for it, and can be ended all the same', () => {
+  const { terminate, checkRoom, stop, unbroken } = sides();
+  checkRoom.mockImplementationOnce(() => {
+    throw new Error('no room');
+  });
+  const make = vi.fn();
+  expect(() => {
+    unbroken(make);
+  }).toThrow('no room');
+  expect(make).not.toHaveBeenCalled();
+  stop();
+  expect(terminate).toHaveBeenCalledTimes(1);
+});
+
 describe('B18 with Node’s own streams', () => {
   it('60 workers, each ended while it does nothing but make them, and the process goes on', async () => {
     // A process of its own: without the switch it aborts, after 9 workers on average.
@@ -79,7 +95,7 @@ describe('B18 with Node’s own streams', () => {
       import { parentPort, workerData } from 'node:worker_threads';
       import { createGunzip } from 'node:zlib';
       import { createUnbroken } from ${module};
-      const unbroken = createUnbroken(workerData, () => process.exit());
+      const unbroken = createUnbroken(workerData, { end: () => process.exit(), checkRoom() {} });
       parentPort.postMessage('here');
       for (;;) unbroken(() => createGunzip());`;
     const companion = `

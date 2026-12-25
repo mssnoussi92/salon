@@ -123,9 +123,14 @@ function retryAfterMs(value: string | undefined, now: number): number | undefine
   return ms > 0 ? ms : undefined;
 }
 
+/** How much more memory an answer gets each time it has none left. */
+const GROWTH_BYTES = MB;
+
 /**
- * Decoded while it is read, so the bytes are never held beside the text (docs/briefs/QA-15.md §8),
- * and weighed: the source parses what this gives, whatever it is.
+ * Weighed while it is read: the source parses what this gives, whatever it is. Its bytes gather
+ * outside the engine's heap, in one piece that grows where it is, become the text in one step, and
+ * are gone before anything is parsed. A text put together from pieces would be there twice, in one
+ * piece and in pieces that nobody has collected yet: 48 MB more for the longest list (DESIGN.md §7).
  */
 async function textOf(
   response: IncomingMessage,
@@ -146,17 +151,23 @@ async function textOf(
           nothing,
         )
       : response;
-  const decoder = new TextDecoder();
   const scales = new Scales();
-  let bytes = 0;
-  let text = '';
-  for await (const chunk of body as AsyncIterable<Buffer>) {
-    bytes += chunk.length;
-    if (bytes > limit) throw fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: bytes });
-    if (scales.add(chunk) > room) throw tooHeavy(request.op, bytes);
-    text += decoder.decode(chunk, { stream: true });
+  // The limit is only an address range: what isn't written takes no memory.
+  const held = new ArrayBuffer(0, { maxByteLength: limit });
+  let size = 0;
+  try {
+    for await (const chunk of body as AsyncIterable<Buffer>) {
+      const end = size + chunk.length;
+      if (end > limit) throw fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: end });
+      if (scales.add(chunk) > room) throw tooHeavy(request.op, end);
+      if (end > held.byteLength) held.resize(Math.min(limit, end + GROWTH_BYTES));
+      new Uint8Array(held, size).set(chunk);
+      size = end;
+    }
+    return new TextDecoder().decode(new Uint8Array(held, 0, size));
+  } finally {
+    held.transferToFixedLength(0);
   }
-  return text + decoder.decode();
 }
 
 /** One request on a connection of its own, closed by the end: the answer, or where it points to. */

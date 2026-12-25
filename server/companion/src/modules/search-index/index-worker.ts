@@ -6,7 +6,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { appError } from '@salon/core/domain';
 import { buildIndex } from './build.ts';
 import { systemClock as clock } from './clock.ts';
-import { collectGarbage } from './collect-garbage.ts';
+import { giveMemoryBack } from './collect-garbage.ts';
 import { createOutboundTransport } from './outbound.ts';
 import {
   HEAP_LIMIT_BYTES,
@@ -15,25 +15,39 @@ import {
   type WorkerInput,
   type WorkerMessage,
 } from './types.ts';
+import { tooHeavy } from './weigh.ts';
 import { createUnbroken } from './worker-end.ts';
 
+const MB = 1024 * 1024;
 const say = (message: WorkerMessage): void => {
   parentPort?.postMessage(message);
 };
 
 /**
  * What the heap has left for the next answer. The list before is garbage by now, and as large as
- * this one: the engine would leave it there until it needs the place, so it is collected first.
+ * this one: the engine would leave it there until it needs the place, so it is collected first. And
+ * given back: the longest list makes the whole process its largest, with whatever is kept beside it.
  */
 function room(): number {
-  collectGarbage();
-  return HEAP_MB.old * 1024 * 1024 - getHeapStatistics().used_heap_size;
+  giveMemoryBack();
+  return left();
+}
+const left = (): number => HEAP_MB.old * MB - getHeapStatistics().used_heap_size;
+
+/** A stream takes less than 1 MB: with this much left, to make one is never what fills the heap. */
+const STREAM_ROOM_BYTES = 8 * MB;
+/**
+ * Titles that are light in their list can be heavy in the build. It would end when the memory does,
+ * and with a stream half made, the whole companion with it (worker-end.ts): so it ends just before.
+ */
+function checkRoom(): void {
+  if (left() < STREAM_ROOM_BYTES && room() < STREAM_ROOM_BYTES) throw tooHeavy('load-category');
 }
 
 function build(): Promise<BuildEnd> {
   const { ownNetworks, allowLoopback, endSwitch, ...order } = workerData as WorkerInput;
   const rule = { ownNetworks, allowLoopback };
-  const unbroken = createUnbroken(endSwitch, () => process.exit());
+  const unbroken = createUnbroken(endSwitch, { end: () => process.exit(), checkRoom });
   const transport = createOutboundTransport({ rule, clock, room, unbroken });
   return buildIndex(order, { transport, clock, say, room, unbroken });
 }

@@ -292,7 +292,8 @@ export class Scales {
       ...{ letters, isWideText, values, depth, digits, expectsKey },
       ...{ isInString, isKey, isEscaped, isWide, following, length, hash },
     };
-    // The text is there twice for a moment, in pieces and as one; then once, beside its values.
+    // The text is there beside its bytes for a moment, then beside its values. Neither text nor bytes
+    // count for the heap's own limit when they are long; for the memory of the process, all of it does.
     const text = isWideText ? letters * 2 : letters;
     return text + Math.max(text, values);
   }
