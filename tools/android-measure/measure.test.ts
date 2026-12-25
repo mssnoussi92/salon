@@ -301,7 +301,7 @@ describe('parts 4 and 5', () => {
   test.each([
     ['4', '30 minutes au plus'],
     ['5', '2 heures'],
-    ['6', '30 minutes au plus'],
+    ['6', '10 minutes environ'],
   ])('part %s: the new app takes the place of the one that is there', (part, words) => {
     const { code, text, calls, files } = run4(part, { files: READY, app: true });
     expect(text).toContain(`La partie ${part} tourne : ${words}`);
