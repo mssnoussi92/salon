@@ -203,7 +203,7 @@ describe('the keys, situation by situation (05 §4.8)', () => {
     expect(d.focused()).toBe('options');
   });
 
-  it('it won’t play here: the badge on the wall, and Try here anyway plays it', async () => {
+  it('a film that won’t play here: the badge on the wall, and Try here anyway plays it', async () => {
     const d = await start({ playability: routeSelector() });
     await d.choose(chosenFilm('42', { container: 'avi' }));
     expect(d.wall()).toContain(`AVI · ${movieEn['movie.badge.unsupported']}`);

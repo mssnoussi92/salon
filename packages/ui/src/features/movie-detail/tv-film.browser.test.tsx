@@ -11,6 +11,7 @@ import { page } from 'vitest/browser';
 import { fakeShowLibrary } from '../series-detail/test-support.tsx';
 import {
   ACCOUNT,
+  cached,
   chosenFilm,
   detail,
   detailCatalogue,
@@ -52,23 +53,23 @@ async function open(options: Page = {}): Promise<Detail> {
   films[2] = film;
   const catalogue = detailCatalogue();
   catalogue.movieDetail.mockImplementation((id) =>
-    Promise.resolve({
-      data: detail(id, { plot: PLOT, backdrop: drawn(1280, 720, 210), ...options.detail }),
-      fetchedAt: 0,
-      stale: false,
-    }),
+    Promise.resolve(
+      cached(detail(id, { plot: PLOT, backdrop: drawn(1280, 720, 210), ...options.detail })),
+    ),
   );
   const key = itemKeyOf(ACCOUNT.libraryKey, 'movie', film.id);
   const library = fakeShowLibrary(
     options.at === undefined
       ? new Map()
-      : new Map([[key, { positionSec: options.at, durationSec: 6120, updatedAt: 1 }]]),
+      : new Map([
+          [key, { positionSec: options.at, durationSec: 6120, watched: false, updatedAt: 1 }],
+        ]),
   );
   const d = await startDetail({
     uiMode: 'tv',
     locale: 'fr-FR',
     catalogue,
-    library: { ...library.service, continueWatching: writable([]) } as LibraryService,
+    library: { ...library.service, continueWatching: writable([]) },
   });
   await d.choose(film, options.alone === true ? undefined : listOf(films, 2));
   await settle();
@@ -91,9 +92,8 @@ describe('the film’s page on the TV (05 §4.8)', () => {
         expect(key.bottom - key.top).toBeCloseTo(104, 0);
       }
       expect(keys[0]?.left).toBeCloseTo(96, 0);
-      for (const [i, key] of keys.entries()) {
-        const next = keys[i + 1];
-        if (next !== undefined) expect(next.left - key.right).toBeCloseTo(24, 0);
+      for (const [i, next] of keys.slice(1).entries()) {
+        expect(next.left - (keys[i]?.right ?? 0)).toBeCloseTo(24, 0);
       }
       const plot = box(control('wall/plot'));
       expect(plot.bottom).toBeLessThan(768);
@@ -154,5 +154,7 @@ describe('the film’s page on the TV (05 §4.8)', () => {
       detail: { plot: '', genre: '', durationSec: 0, backdrop: '', director: '', cast: '' },
     });
     await picture('film-bare');
+    expect(table()).toBeCloseTo(768, 0);
+    expect(box(control('wall/plot')).bottom).toBeLessThan(768);
   });
 });

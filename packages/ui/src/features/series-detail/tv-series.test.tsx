@@ -56,18 +56,17 @@ function answering(of: SeriesDetail = showDetail('42', EPISODES)): ShowCatalogue
   return catalogue;
 }
 
-const keyOf = (each: Episode): ItemKey =>
-  itemKeyOf(ACCOUNT.libraryKey, 'episode', each.id, each.seriesId);
+const keyOf = (each: Episode): ItemKey => itemKeyOf(ACCOUNT.libraryKey, 'episode', each.id);
 
 /** A library that knows these episodes: how far each was seen, of 2,400 s. */
 function library(...seen: readonly (readonly [Episode, number])[]): LibraryService {
   const records = new Map<ItemKey, Played>(
     seen.map(([each, positionSec], i) => [
       keyOf(each),
-      { positionSec, durationSec: 2400, updatedAt: i + 1 },
+      { positionSec, durationSec: 2400, watched: positionSec === 2400, updatedAt: i + 1 },
     ]),
   );
-  return { ...fakeShowLibrary(records).service, continueWatching: writable([]) } as LibraryService;
+  return { ...fakeShowLibrary(records).service, continueWatching: writable([]) };
 }
 
 async function start(options: ShowOptions = {}): Promise<Show> {
@@ -137,6 +136,17 @@ describe('the arrival (J8)', () => {
 });
 
 describe('the paths (05 §5.4)', () => {
+  it('a card has its number and its thread, without a picture too', async () => {
+    const bare = [episode(1, 1), episode(1, 2)].map(({ image: _none, ...rest }) => rest);
+    const s = await start({
+      catalogue: answering(showDetail('42', bare)),
+      library: library([episode(1, 2), 750]),
+    });
+    const cards = [...s.host.querySelectorAll('[data-focus-id$="/episodes-1"] button')];
+    expect(cards.map((card) => /E\d/.exec(card.textContent ?? '')?.[0])).toEqual(['E1', 'E2']);
+    expect(cards[1]?.textContent).toContain('in progress');
+  });
+
   it('along the episodes the wall follows; Down, the seasons, which show theirs at once', async () => {
     const s = await start();
     s.press('right');

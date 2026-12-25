@@ -15,6 +15,7 @@ import {
 } from '../movie-detail/tv-page.test-support.ts';
 import {
   ACCOUNT,
+  cached,
   chosenShow,
   episode,
   fakeShowLibrary,
@@ -49,19 +50,17 @@ async function open(options: Page = {}): Promise<Show> {
   await page.viewport(width, height);
   const catalogue = showCatalogue();
   const episodes = options.episodes ?? [...season(1, 8), ...season(2, 9), ...season(3, 6)];
-  catalogue.seriesDetail.mockResolvedValue({
-    data: showDetail('42', episodes, { plot: PLOT, backdrop: drawn(1280, 720, 160) }),
-    fetchedAt: 0,
-    stale: false,
-  });
+  catalogue.seriesDetail.mockResolvedValue(
+    cached(showDetail('42', episodes, { plot: PLOT, backdrop: drawn(1280, 720, 160) })),
+  );
   const key = (id: string) => itemKeyOf(ACCOUNT.libraryKey, 'episode', id);
-  const watched = { positionSec: 2400, durationSec: 2400, updatedAt: 1 };
+  const watched = { positionSec: 2400, durationSec: 2400, watched: true, updatedAt: 1 };
   const library = fakeShowLibrary(
     new Map([
       [key('201'), watched],
       [key('202'), watched],
       [key('203'), watched],
-      [key('204'), { positionSec: 1500, durationSec: 2400, updatedAt: 2 }],
+      [key('204'), { positionSec: 1500, durationSec: 2400, watched: false, updatedAt: 2 }],
     ]),
   );
   const s = await startShow({

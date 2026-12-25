@@ -378,8 +378,9 @@ function Film({ model }: { readonly model: MovieDetailModel }) {
 
 /** Over a list's table there is room for the title and its line alone. */
 function withoutPlot(says: WallSays): WallSays {
-  const { plot: _plot, ...rest } = says;
-  return rest;
+  const short = { ...says };
+  delete short.plot;
+  return short;
 }
 
 /** Nothing to show (05 §4.14): the page didn't load, or the provider has no such film. */
