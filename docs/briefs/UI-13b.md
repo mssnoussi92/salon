@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews §3 |
 | Design PR first? | **yes:** §3's types with tests, no view |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | **Merged: the design pull request (#84)**, which froze the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **Merged (#160): the laptop's half of the first pull request** (b1, b2, b3, b4 and b5 for the laptop). **In review (PR #189): the TV's half of the first pull request** (b1, b2, b3 and b5 for the TV, the held OK, the measure of b6). `UI-21` passes on the owner's TV (2026-12-25, [ADR-0021](../adr/0021-android-app.md) §1.5), so the TV's types are frozen too. **A TV screen says its table's edge itself** (`useStage`), not its route: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §3. Then the second pull request (b7, b8) |
+| Status | **Merged: the design pull request (#84)**, which froze the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **Merged (#160): the laptop's half of the first pull request** (b1, b2, b3, b4 and b5 for the laptop). **Merged (#189): the TV's half of the first pull request** (b1, b2, b3 and b5 for the TV, the held OK, the measure of b6). `UI-21` passes on the owner's TV (2026-12-25, [ADR-0021](../adr/0021-android-app.md) §1.5), so the TV's types are frozen too. **A TV screen says its table's edge itself** (`useStage`), not its route: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §3. **In review (PR #NNN): the second pull request** (b7, b8) |
 
 ## 1. Goal
 The TV and the laptop get the frame every screen of the new look stands in (OD-22): one line at the top, a wall that says what the remote is on, a table that holds what one chooses from, and one kind of sheet for the rest. `UI-14`, `UI-17` and `UI-18` start on the first pull request.
@@ -112,7 +112,9 @@ Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-
 The light, the window, the halo and the slide change no result on the owner's TV (`UI-21`, 2026-12-25: 1 ms at P50 and 4 to 11 at P90, over a video). UNVERIFIED: the same on the LG, and Home's evening grid on either.
 
 ## Found since this brief was written (2026-12-23)
-- The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
+- The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344): done with b7, one list.
 - `UI-13c` was merged first (#96), and its `touchLight` is a step of the default light already. The step above it, the route's own `stage`, comes with the laptop's pull request (`UI-13c` §3; DESIGN.md §3, §9).
 - The laptop's places of the light in 05 §2.12 were for a page 1440 wide, not 1280: corrected with the laptop's pull request, which wrote its measures in §3.6.
 - **Back in a section on the laptop** (b5) goes Home at once, as 05 §5.2 row 7b and `back-climbs.ts` say: "the top of the page with the top line focused, then Home" is the TV's.
+- **The household has 22 accounts** (b7): the list scrolls and the category's group stays under it, one press to the right of any row (05 §4.4).
+- **The TV's Home stands on the plain stage until `UI-14`'s TV half,** so its line is on the table at y 156 for now; at y 128 as soon as the route has its wall.
