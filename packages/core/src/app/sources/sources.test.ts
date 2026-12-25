@@ -86,6 +86,7 @@ describe('limits and settings (ADR-0020 §1.4, §2.4, §2.5, §4.1)', () => {
       parallelAccounts: 2,
       maxResults: 200,
       resultTtlMs: 43_200_000,
+      silentMs: 300_000,
     });
   });
 

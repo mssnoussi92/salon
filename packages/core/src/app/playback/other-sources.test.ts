@@ -1318,8 +1318,10 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
       s: 'none',
       failure: { ctx: ch(0), error: appError('STREAM_FAILED', 'play'), external: ['copy-link'] },
       tried: [],
+      // A channel is never said to be nowhere (CORE-21).
+      doubt: 'partly',
     });
-    expect(lineOf(stateOf(t))).toEqual({ line: 'not-found', accounts: [] });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
   });
 
   it('B3: ask: choose(offer) plays it like an automatic try (lease, origin, position)', async () => {
@@ -1577,15 +1579,15 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     await playing(t, ch(0));
     const list = t.policy.list(new AbortController().signal);
     await expect(list?.done).resolves.toEqual([
-      { accountId: B, copies: [], word: 'not-found', busy: false },
+      { accountId: B, copies: [], word: 'partly', busy: false },
       { accountId: C, copies: [fromC], word: null, busy: false },
-      { accountId: D, copies: [], word: 'not-found', busy: false },
+      { accountId: D, copies: [], word: 'partly', busy: false },
       { accountId: E, copies: [], word: 'expired', busy: false },
     ]);
     expect(t.finder.calls).toEqual([]);
   });
 
-  it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is found nowhere, with no find", async () => {
+  it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is looked for nowhere, with no find", async () => {
     const t = await setup({
       accounts: ABCD(),
       deps: { episodePlace: () => Promise.resolve(null) },
@@ -1602,8 +1604,189 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     expect(words?.map((row) => row.word)).toEqual(['no-answer', 'disabled', 'login-missing']);
     await playing(t, { ...vodContext(episode('301')), seriesId: '50' });
     const none = await t.policy.list(new AbortController().signal)?.done;
-    expect(none?.map((row) => row.word)).toEqual(['not-found', 'not-found', 'not-found']);
+    expect(none?.map((row) => row.word)).toEqual(['partly', 'partly', 'partly']);
     expect(t.finder.calls).toHaveLength(1);
+  });
+
+  it('an account that was looked at in part says so, not "Not found" (CORE-21)', async () => {
+    const t = await setup();
+    t.finder.answer({ state: 'not-found', accountId: B, partly: true });
+    await playing(t, vodContext(film()));
+    const rows = await t.policy.list(new AbortController().signal)?.done;
+    expect(rows?.map((row) => row.word)).toEqual(['partly', 'not-found']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Several providers (CORE-21)
+// ---------------------------------------------------------------------------------------------
+
+describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
+  const partly: AccountSearch = { state: 'not-found', accountId: B, partly: true };
+  const tooLarge: AccountSearch = { state: 'too-large', accountId: B };
+  const failed: AccountSearch = {
+    ...{ state: 'failed', accountId: B },
+    error: appError('PROVIDER_DOWN', 'load-categories'),
+  };
+  const noLogin: AccountSearch = { state: 'skipped', accountId: B, why: 'no-secrets' };
+  const expired = { state: 'expired', checkedAt: 0 } as const;
+  const disabled = { state: 'disabled', checkedAt: 0 } as const;
+
+  describe.each(['ask', 'auto'] as const)('%s', (mode) => {
+    it.each([
+      ['looked at in part', partly],
+      ['too big', tooLarge],
+      ['no answer', failed],
+      ['login missing', noLogin],
+    ])('one account couldn’t be searched whole (%s): it says so', async (_, row) => {
+      const t = await setup({ mode });
+      t.finder.answer(row);
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+      expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
+    });
+
+    it.each([
+      ['expired', expired],
+      ['disabled', disabled],
+    ])('one account is %s, so left out: it says so, for a channel too', async (why, status) => {
+      const left = [view(A, 1), view(B, 2, { status }), view(C, 3)];
+      const t = await setup({ mode, accounts: left });
+      // As the finder answers: `auto` leaves it out itself.
+      t.finder.answer({ state: 'skipped', accountId: B, why: why as 'expired' | 'disabled' });
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+
+      const grouped = await setup({ mode, accounts: left, deps: { sourcesOf: () => [] } });
+      await failsToStart(grouped, ch(0));
+      expect(stateOf(grouped)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+    });
+
+    it('all of them searched whole: nothing is added', async () => {
+      const t = await setup({ mode });
+      await failsToStart(t, vodContext(film()));
+      expect(stateOf(t)).not.toHaveProperty('doubt');
+      expect(lineOf(stateOf(t))?.line).toBe('not-found');
+    });
+
+    it.each([
+      ['by the finder', {}],
+      ['by the row of Live TV', { deps: { sourcesOf: () => [] } }],
+    ])('a channel is never said to be nowhere, looked for %s', async (_, more) => {
+      const t = await setup({ mode, ...more });
+      await failsToStart(t, ch(0));
+      expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
+    });
+  });
+
+  it.each(['ACCOUNT_BUSY', 'PROVIDER_UNREACHABLE'] as const)(
+    'auto: an account that answered %s for one film isn’t asked for the next one, and it says so',
+    async (code) => {
+      const t = await setup({ mode: 'auto' });
+      const [first, second] = [film('501'), film('502')];
+      t.finder.give(first, copyOf(first, B));
+      t.finder.give(second, copyOf(second, B));
+      t.answers.set(B, code);
+      await failsToStart(t, vodContext(first));
+      await copyFails(t, t.vod);
+      expect(lineOf(stateOf(t))).toEqual({ line: 'also-tried', accounts: [B] });
+      await failsToStart(t, vodContext(second));
+      expect(lastOf(t.finder.calls)?.opts.exclude).toEqual([B]);
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
+    },
+  );
+
+  it('an account that doesn’t answer isn’t asked at each failure; the list asks it', async () => {
+    const t = await setup({ mode: 'auto' });
+    await failsToStart(t, vodContext(film()));
+    await t.policy.list(new AbortController().signal)?.done;
+    await t.policy.setMode('ask');
+    await failsToStart(t, vodContext(film()));
+    expect(t.finder.calls.map(({ opts }) => [opts.mode, opts.skipSilent])).toEqual([
+      ['first', true],
+      ['all', undefined],
+      ['all', true],
+    ]);
+  });
+
+  it('auto: a copy that isn’t sure isn’t played, and the words lead to the list', async () => {
+    const t = await setup({ mode: 'auto' });
+    const item = film();
+    t.finder.answer(partly);
+    t.finder.give(item, copyOf(item, C, { level: 'likely' }));
+    await failsToStart(t, vodContext(item));
+    expect(resolvedAccounts(t)).toEqual([A]);
+    expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'unsure' });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'unsure', accounts: [] });
+  });
+
+  it('auto: after a try, the words are those of the tries', async () => {
+    const t = await setup({ mode: 'auto' });
+    const item = film();
+    t.finder.answer({ ...partly, accountId: C });
+    t.finder.give(item, copyOf(item, B));
+    await failsToStart(t, vodContext(item));
+    await copyFails(t, t.vod);
+    expect(lineOf(stateOf(t))).toEqual({ line: 'also-tried', accounts: [B] });
+  });
+});
+
+describe('another server first (CORE-21)', () => {
+  const item = film();
+  const mine = vodContext(item);
+  /** Account `id`'s copy, on account A's own server. */
+  const besideMine = (id: AccountId, of: ItemSummary = item): SourceCandidate => {
+    const copy = copyOf(of, id);
+    const library = splitItemKey(mine.itemKey)?.libraryKey as LibraryKey;
+    return { ...copy, itemKey: itemKeyOf(library, of.kind, copy.item.id) };
+  };
+
+  it('auto: each find is told whose stream or server has failed so far', async () => {
+    const t = await setup({ mode: 'auto', accounts: ABCD() });
+    t.finder.give(item, copyOf(item, B), copyOf(item, C));
+    await failsToStart(t, mine);
+    await copyFails(t, t.vod);
+    expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[A], [A, B]]);
+  });
+
+  it('auto: a server that nobody reaches is one of them', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.answers.set(A, 'PROVIDER_UNREACHABLE');
+    await failsToStart(t, mine);
+    expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[A]]);
+  });
+
+  it.each(['ACCOUNT_BUSY', 'ACCOUNT_EXPIRED', 'AUTH_REFUSED'] as const)(
+    'auto: %s says nothing of the server: its other accounts keep their place',
+    async (code) => {
+      const t = await setup({ mode: 'auto' });
+      t.answers.set(A, code);
+      await failsToStart(t, mine);
+      if (code === 'ACCOUNT_BUSY') {
+        // The busy retry.
+        await t.spec.h.time.run(3_000);
+        await copyFails(t, t.vod);
+      }
+      expect(t.finder.calls.map(({ opts }) => opts.refused)).toEqual([[]]);
+    },
+  );
+
+  it('ask: the three offers begin with the other servers’, within a level', async () => {
+    const t = await setup({ accounts: [...ABCD(), view(E, 5)] });
+    const [inB, inC, inD, inE] = [besideMine(B), besideMine(C), copyOf(item, D), copyOf(item, E)];
+    t.finder.give(item, inB, inC, inD, { ...inE, level: 'likely' });
+    await failsToStart(t, mine);
+    expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [inD, inB, inC] });
+  });
+
+  it('auto, a grouped channel: its row’s source on another server is tried first', async () => {
+    const [near, far] = [besideMine(B, channel(1)), copyOf(channel(1), C)];
+    const t = await setup({ mode: 'auto', deps: { sourcesOf: () => [near, far] } });
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C, attempt: 1 });
+    await copyFails(t);
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 2 });
+    await copyPlays(t);
   });
 });
 

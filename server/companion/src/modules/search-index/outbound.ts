@@ -32,6 +32,7 @@ import {
   type HttpResponse,
   type HttpTransport,
 } from '@salon/core/ports';
+import { retryAfterMs } from '../../retry-after.ts';
 import { mayConnect, type AddressRule } from './address.ts';
 import { Scales, tooHeavy } from './weigh.ts';
 import type { Unbroken } from './worker-end.ts';
@@ -114,13 +115,6 @@ function guardedLookup(
       },
     );
   };
-}
-
-/** `Retry-After` is seconds or a date; undefined for one that is over, or neither. */
-function retryAfterMs(value: string | undefined, now: number): number | undefined {
-  if (value === undefined) return undefined;
-  const ms = /^\d+$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - now;
-  return ms > 0 ? ms : undefined;
 }
 
 /** How much more memory an answer gets each time it has none left. */
