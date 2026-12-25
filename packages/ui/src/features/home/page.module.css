@@ -242,10 +242,22 @@
   block-size: 0.5rem;
 }
 
-.strip:hover::-webkit-scrollbar-thumb,
-.railViewport:hover::-webkit-scrollbar-thumb {
+/* The colour is the row's own property: Chromium draws a bar again only when its box's style changes, not
+   when `:hover` stands before the bar alone. */
+:root[data-ui='desktop'] .strip,
+:root[data-ui='desktop'] .railViewport {
+  --bar: transparent;
+}
+
+:root[data-ui='desktop'] .strip:hover,
+:root[data-ui='desktop'] .railViewport:hover {
+  --bar: var(--color-bg-surface-3);
+}
+
+:root[data-ui='desktop'] .strip::-webkit-scrollbar-thumb,
+:root[data-ui='desktop'] .railViewport::-webkit-scrollbar-thumb {
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-surface-3);
+  background-color: var(--bar);
 }
 
 /* ---- A 16:9 card: the picture, then the name with its ⋯, then one line (05 §2.16) ---- */
@@ -1003,12 +1015,16 @@
   line-height: var(--type-title-2-line);
 }
 
-/* The narrowest phones (the Fold 4 folded) and the narrowest two pages: "Accounts" and "Réglages" keep
+/* The narrower phones (the Fold 4 folded) and the narrowest two pages: "Accounts" and "Réglages" keep
    the tile's own room after them. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
-@media (width < 375px), (width >= 744px) and (width < 800px) {
+@media (width < 380px), (width >= 744px) and (width < 820px) {
+  :root[data-ui='touch'] .page .tile {
+    --icon-size-feature: 1.75rem;
+  }
+
   :root[data-ui='touch'] .page .tiles .tile > button {
-    padding-inline-start: var(--space-4);
+    padding-inline-start: var(--space-3);
   }
 
   :root[data-ui='touch'] .page .tiles .tile > button > span {

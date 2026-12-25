@@ -6,8 +6,9 @@
 import type { Programme } from '@salon/core/domain';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
 import styles from './page.module.css';
 import {
@@ -24,7 +25,14 @@ import {
   type HomeOptions,
 } from './test-support.tsx';
 
-beforeAll(addGlobalStyles);
+beforeAll(async () => {
+  addGlobalStyles();
+  // The app's own font: a word is as wide here as on the device, whatever this machine has.
+  const fonts = document.createElement('style');
+  fonts.textContent = appFontCss();
+  document.head.prepend(fonts);
+  await latinFontLoaded();
+});
 afterEach(stopHome);
 
 /** "The film of the example, and its long title that never ends in the night". */
@@ -71,8 +79,10 @@ const FULL: HomeOptions = {
 const SIZES = {
   phone: [412, 915],
   middle: [360, 800],
+  usual: [375, 812],
   small: [344, 882],
   narrowPages: [744, 1000],
+  pages: [800, 1000],
   fold: [884, 1104],
   laptop: [1366, 768],
 } as const;
@@ -158,25 +168,29 @@ describe.each(['phone', 'small', 'fold', 'laptop'] as const)('on the %s, in Fren
   });
 });
 
-describe.each(['phone', 'middle', 'small', 'narrowPages', 'fold'] as const)(
+describe.each(['phone', 'usual', 'middle', 'small', 'narrowPages', 'pages', 'fold'] as const)(
   'an empty Home on touch, on the %s',
   (size) => {
     it.each([
       ['fr-FR', 'Ce que vous commencez vous attendra ici'],
       ['en-GB', 'What you start watching will wait for you here'],
-    ] as const)(
-      'its sentence is whole, in the window, and each word has room in its tile (%s)',
-      async (locale, words) => {
+    ] as const)('its sentence is whole, in the window (%s)', async (locale, words) => {
+      const s = await open(size, { ...EMPTY, locale });
+      const sentence = [...s.host.querySelectorAll('p')].find((p) => p.textContent === words);
+      const line = parseFloat(getComputedStyle(sentence as HTMLElement).lineHeight);
+      // The letters go a pixel or two below the last line's box; a line that is cut is a whole one.
+      const hidden = (sentence?.scrollHeight ?? 999) - (sentence?.clientHeight ?? 0);
+      expect(hidden).toBeLessThan(line / 2);
+      expect(box(sentence).height).toBeLessThanOrEqual(3 * line + 1);
+      // On the window's straight sides, under the arch's rise.
+      const window_ = box(all(s, 'lead')[0]);
+      expect(box(sentence).top).toBeGreaterThan(window_.top + window_.height / 2);
+    });
+
+    it.each(['fr-FR', 'en-GB'] as const)(
+      'each word has the tile’s own room after it (%s)',
+      async (locale) => {
         const s = await open(size, { ...EMPTY, locale });
-        const sentence = [...s.host.querySelectorAll('p')].find((p) => p.textContent === words);
-        const line = parseFloat(getComputedStyle(sentence as HTMLElement).lineHeight);
-        // The letters go a pixel or two below the last line's box; a line that is cut is a whole one.
-        const hidden = (sentence?.scrollHeight ?? 999) - (sentence?.clientHeight ?? 0);
-        expect(hidden).toBeLessThan(line / 2);
-        expect(box(sentence).height).toBeLessThanOrEqual(3 * line + 1);
-        // On the window's straight sides, under the arch's rise.
-        const window_ = box(all(s, 'lead')[0]);
-        expect(box(sentence).top).toBeGreaterThan(window_.top + window_.height / 2);
         const tiles = all(s, 'tile');
         expect(tiles).toHaveLength(5);
         for (const tile of tiles) {
@@ -253,6 +267,11 @@ describe('a row under the mouse (05 §4.5)', () => {
       const bar = getComputedStyle(row, '::-webkit-scrollbar');
       expect(bar.display).not.toBe('none');
       expect(bar.height).toBe('8px');
+      // Its colour comes with the mouse, from the row's own style: else Chromium doesn't draw it again.
+      const colour = (): string => getComputedStyle(row).getPropertyValue('--bar').trim();
+      expect(colour()).toBe('transparent');
+      await userEvent.hover(row);
+      expect(colour()).not.toBe('transparent');
     }
   });
 
