@@ -59,11 +59,9 @@ async function watchedTwo(options: PlayerOptions = { uiMode: 'tv' }): Promise<Pl
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 const tunedTitles = (p: Player): string[] => p.playback.tuned.map((ctx) => ctx.item.title);
 
-/** The Last channel button, or null. */
-const lastButton = (p: Player, words: { 'player.channel.last': string } = playerEn) =>
-  [...p.host.querySelectorAll('button')].find(
-    (button) => button.textContent === words['player.channel.last'],
-  ) ?? null;
+/** The Last channel button, or null: "◄ Last channel" on TV, the channel's plate and name elsewhere. */
+const lastButton = (p: Player): HTMLButtonElement | null =>
+  p.host.querySelector<HTMLButtonElement>('button[data-focus-id$="/last-channel"]');
 
 /** The key hint under the banner, or null. */
 const hint = (p: Player): string | null =>
@@ -128,31 +126,32 @@ describe('by keys (TV, desktop): Left on the live picture', () => {
   });
 });
 
-describe('its icon (OD-19; 05 §2.10)', () => {
-  it.each([
-    ['touch', '#last-channel'],
-    ['desktop', '#chevron-start'],
-    ['tv', '#chevron-start'],
-  ] as const)('%s: %s, and its word', async (uiMode, icon) => {
-    const p = await watchedTwo({ uiMode });
-    if (!p.shown()) p.act(() => p.picture().click());
+describe('what it shows (OD-19; UI-18; 05 §2.10, §4.11.4)', () => {
+  it('tv: #chevron-start, and its word', async () => {
+    const p = await watchedTwo({ uiMode: 'tv' });
     const button = lastButton(p);
-    expect(button?.querySelector('use')?.getAttribute('href')).toContain(icon);
+    expect(button?.querySelector('use')?.getAttribute('href')).toContain('#chevron-start');
+    expect(button?.textContent).toBe(playerEn['player.channel.last']);
     expect(button?.getAttribute('aria-label')).toBe(
       playerEn['player.channel.last.to']('Channel 14'),
     );
   });
+
+  it.each(['touch', 'desktop'] as const)('%s: the channel’s plate and its name', async (uiMode) => {
+    const p = await watchedTwo({ uiMode });
+    const button = lastButton(p);
+    expect(button?.textContent).toContain('Channel 14');
+    expect(button?.getAttribute('aria-label')).toBe(playerEn['player.table.back.to']('Channel 14'));
+  });
 });
 
 describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
-  it('desktop: "◄ Last channel" names the channel it goes to; a click goes back, the controls stay', async () => {
+  it('desktop: it names the channel it goes to; a click goes back, the controls stay', async () => {
     const p = await watchedTwo({ uiMode: 'desktop' });
     p.act(() => p.picture().click());
     const button = lastButton(p);
     if (button === null) throw new Error('no Last channel button');
-    expect(button.getAttribute('aria-label')).toBe(
-      playerEn['player.channel.last.to']('Channel 14'),
-    );
+    expect(button.getAttribute('aria-label')).toBe(playerEn['player.table.back.to']('Channel 14'));
     p.act(() => button.click());
     expect(p.banner()).toContain('Channel 14');
     expect(p.shown()).toBe(true);
@@ -160,7 +159,7 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     expect(tunedTitles(p)).toEqual(['Channel 15', 'Channel 14']);
     p.act(() => p.playback.playing());
     expect(lastButton(p)?.getAttribute('aria-label')).toBe(
-      playerEn['player.channel.last.to']('Channel 15'),
+      playerEn['player.table.back.to']('Channel 15'),
     );
   });
 
@@ -195,24 +194,22 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     expect(p.focused()).toBe('picture');
   });
 
-  it('AC2: a channel from another list (or none) shows the row with the button, the banner above it', async () => {
+  it('AC2: a channel from another list (or none) shows the button', async () => {
     const p = await startPlayer({ uiMode: 'desktop' });
     const [lone, other] = LIST;
     if (lone === undefined || other === undefined) throw new Error('no channels');
     await p.open(lone);
     p.act(() => p.playback.playing());
     p.act(() => p.picture().click());
-    // A channel opened alone has no live row at all.
-    expect(p.host.querySelector(`.${styles.liveRow ?? 'none'}`)).toBeNull();
+    // A channel opened alone has nowhere to go back to.
+    expect(lastButton(p)).toBeNull();
     // Another channel played here (the list over the video plays one at once, US-21).
     p.act(() => void p.playback.play(contextOf(other)));
     p.act(() => p.playback.playing());
     expect(p.shown()).toBe(true);
-    expect(p.host.querySelector(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
     expect(lastButton(p)?.getAttribute('aria-label')).toBe(
-      playerEn['player.channel.last.to'](lone.title),
+      playerEn['player.table.back.to'](lone.title),
     );
-    expect(p.host.querySelector(`.${styles.bannerBar ?? 'none'}[data-raised]`)).not.toBeNull();
     p.act(() => lastButton(p)?.click());
     p.clock.advance(400);
     expect(tunedTitles(p)).toEqual([lone.title]);
@@ -220,7 +217,7 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
 
   it('in French: "Dernière chaîne", and the hint', async () => {
     const p = await watchedTwo({ uiMode: 'tv', locale: 'fr-FR' });
-    const button = lastButton(p, playerFr);
+    const button = lastButton(p);
     expect(button?.getAttribute('aria-label')).toBe(
       playerFr['player.channel.last.to']('Channel 14'),
     );

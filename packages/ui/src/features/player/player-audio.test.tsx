@@ -114,7 +114,8 @@ describe('one audio track or none: no Audio menu (US-44 AC1, AC3)', () => {
       const film = await playing(mode, FILM, ONE);
       expect(triggers(film)).toEqual(['Subtitles:Off']);
       film.stop();
-      const live = await playing(mode, CHANNEL, ONE);
+      // The laptop's live table has them in its options sheet: live-table.browser.test.tsx (UI-18).
+      const live = await playing('tv', CHANNEL, ONE);
       expect(triggers(live)).toEqual(['Subtitles:Off']);
       live.stop();
       const none = await playing(mode, FILM, NO_TRACKS);
@@ -251,7 +252,7 @@ describe('a live channel (TV and desktop)', () => {
   });
 
   it('two sounds and no subtitles: the row holds Audio alone', async () => {
-    const p = await playing('desktop', CHANNEL, { ...TWO, text: [] });
+    const p = await playing('tv', CHANNEL, { ...TWO, text: [] });
     expect(triggers(p)).toEqual(['Audio:Français']);
     p.press('right');
     expect(p.focused()).toBe('audio');

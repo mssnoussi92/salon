@@ -1,17 +1,11 @@
-/* Live TV (S10; US-19; 05 §3.1–§3.3, §4.6) on the design tokens (UI-02a). Logical longhands only,
-   no flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top, bottom, left and right,
-   the same in both writing directions. The kit's components keep their own look (05 §8.3). The
-   virtualiser's viewport takes its parent's size, so each list sits in an absolutely placed box
-   (.fill) inside a box of a set size.
-
-   Each list's box adds its ring room (05 §2.8; UI-04's layouts: 8 on the desktop, 0 on touch) on both
-   sides; the toolbar takes the same room back, so its text lines up with the rows. Where the TV has
-   its lists is shell/tv's (UI-21); of this file it has what stands in and over them. */
+/* Live TV on the TV (S10; US-19; 05 §3.2, §4.6) on the design tokens (UI-02a). Where its lists stand is
+   shell/tv's (UI-21); here is what stands in and over them, and the page of a rail that can't be shown.
+   Logical longhands only, no flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top,
+   bottom, left and right, the same in both writing directions. The virtualiser's viewport takes its
+   parent's size, so each list sits in an absolutely placed box (.fill) inside a box of a set size. */
 
 .page {
-  --ring-room: 0.5rem;
-  --rail-inline-size: 15rem;
-  --pane-gap: var(--space-6);
+  --ring-room: 1rem;
 
   display: flex;
   flex-direction: column;
@@ -20,28 +14,6 @@
   padding-block-end: var(--page-margin-block);
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
-}
-
-:root[data-ui='tv'] .page {
-  --ring-room: 1rem;
-}
-
-:root[data-ui='touch'] .page {
-  --ring-room: 0rem;
-}
-
-/* The rail beside the list's column (desktop). */
-.panes {
-  display: flex;
-  flex: 1 1 auto;
-  min-block-size: 0;
-}
-
-.rail {
-  position: relative;
-  flex: none;
-  inline-size: calc(var(--rail-inline-size) + 2 * var(--ring-room));
-  margin-inline-start: calc(-1 * var(--ring-room));
 }
 
 .fill {
@@ -54,16 +26,6 @@
   right: 0;
 }
 
-/* The gap counts both boxes' ring room; the list's box runs into the end margin by its own. */
-.main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-inline-size: 0;
-  margin-inline-start: calc(var(--pane-gap) - 2 * var(--ring-room));
-  margin-inline-end: calc(-1 * var(--ring-room));
-}
-
 .mainZone {
   display: flex;
   flex: 1 1 auto;
@@ -71,52 +33,7 @@
   min-block-size: 0;
 }
 
-/* "Sports · 124 channels" (05 §4.6); room after it for ⋯ Category options (US-63b). */
-.toolbar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-block-size: var(--control-height);
-  margin-block-end: var(--space-3);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-/* The count stays whole; a long name is cut before it. */
-.title {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: baseline;
-  min-inline-size: 0;
-  margin-block-start: 0;
-  margin-block-end: 0;
-  font-size: var(--type-title-2-size);
-  font-weight: var(--type-title-2-weight);
-  line-height: var(--type-title-2-line);
-  white-space: nowrap;
-}
-
-.name {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  color: var(--color-text-primary);
-  text-overflow: ellipsis;
-}
-
-.count {
-  flex: none;
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-regular);
-  white-space: pre;
-}
-
-/* "· 124 channels · 2 accounts" (US-67) is long beside a name: a size smaller, so both fit. */
-.countAcross {
-  font-size: var(--type-body-size);
-}
-
-/* The toolbar's end: ⋯ Category options (US-63b; 05 §4.6 "Sports · 124 channels [ ⋯ ]"). */
+/* ⋯ Category options (US-63b; 05 §4.6). */
 .tools {
   display: flex;
   flex: none;
@@ -124,186 +41,10 @@
   margin-inline-start: var(--space-5);
 }
 
-/* One line over the list while it loads (05 §4.15.1). */
-.status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-block-size: var(--type-body-line);
-  margin-block-start: 0;
-  margin-block-end: var(--space-2);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.status > * {
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-
-/* "The provider is slow to answer." and Cancel (05 §4.15.1). */
-.slow {
-  min-block-size: var(--control-height);
-}
-
-.slowText {
-  flex: 0 1 auto;
-  margin-inline-end: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-/* The list fills what is left of the column. A long press on a row is the channel's menu (05
-   §5.8), so the browser's own (a logo's "Save image", a word selected) stays shut. */
+/* The list fills what is left of the column. */
 .listArea {
   position: relative;
   flex: 1 1 auto;
   min-block-size: 0;
   user-select: none;
-  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS Safari only; the others ignore it */
-  -webkit-touch-callout: none;
-}
-
-/* A panel in place of the list, or of the whole screen (05 §4.14). */
-.panelArea {
-  flex: 1 1 auto;
-  min-block-size: 0;
-  overflow-y: auto;
-  padding-block-start: var(--space-5);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-/* Across the accounts (US-67; 05 §4.6): "Sources", then the accounts in the order they play, in a
-   channel's menu. */
-.sources {
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-.menuSources {
-  margin-block-end: var(--space-3);
-}
-
-.sourcesTitle,
-.source {
-  overflow: hidden;
-  margin-block-start: 0;
-  margin-block-end: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.sourcesTitle {
-  font-weight: var(--font-weight-semibold);
-}
-
-.sourceNote {
-  color: var(--color-text-secondary);
-}
-
-/* ---- A channel's menu (touch, a long press; 05 §5.8): a menu's options with their icon ---- */
-.actions {
-  display: flex;
-  flex-direction: column;
-  padding-block-end: var(--space-2);
-}
-
-.action {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--control-height);
-  padding-inline-start: var(--space-4);
-  padding-inline-end: var(--space-4);
-  border: 0;
-  border-radius: var(--radius-md);
-  background-color: transparent;
-  color: var(--color-text-primary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-  text-align: start;
-  cursor: pointer;
-}
-
-.action > svg {
-  flex: none;
-  margin-inline-end: var(--space-4);
-}
-
-.actionLabel {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
-/* ---- The category sheet (touch, narrow desktop windows): the filter, then the list ---- */
-.filter {
-  margin-block-end: var(--space-3);
-}
-
-/* The rows, or "No category matches": a box of a set size (the virtualiser needs one), all the
-   full-height sheet has left under the filter field (05 §4.6), whatever the filter keeps. */
-.sheetList {
-  position: relative;
-}
-
-/* Inside the list's box: padding, not a margin, which would run out through the box's top. */
-.noMatch {
-  margin-block-start: 0;
-  margin-block-end: 0;
-  padding-block-start: var(--space-4);
-  color: var(--color-text-secondary);
-}
-
-/* Touch and narrow desktop windows (05 §4.6 phone): the column takes the list's ring room, as
-   .main does, and Category ▾ and the count give it back, so they line up with the rows. */
-.compact {
-  margin-inline-start: calc(-1 * var(--ring-room));
-  margin-inline-end: calc(-1 * var(--ring-room));
-}
-
-/* Category ▾ and the count on one line, the count going under it when the name is long. */
-.compactBar {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-block-end: var(--space-3);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.categorySlot {
-  display: flex;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  margin-inline-end: var(--space-4);
-}
-
-.categorySlot > * {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.countLine {
-  flex: none;
-  margin-block-start: var(--space-1);
-  margin-block-end: var(--space-1);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-  white-space: nowrap;
-}
-
-/* The count and ⋯ go under a long name together, never ⋯ alone. */
-.compactEnd {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-}
-
-/* ⋯ Category options at the line's end (05 §4.6 phone: "[ Sports ▾ ]   124 channels    ⋯"). */
-.moreSlot {
-  flex: none;
-  margin-inline-start: auto;
 }

@@ -150,6 +150,12 @@
   touch-action: none;
 }
 
+/* A channel's plate before the title (UX §4.6): as much air over it as beside it. */
+.withArt {
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-4);
+}
+
 .sheetTitle {
   flex: 1 1 auto;
   min-inline-size: 0;

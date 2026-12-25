@@ -33,6 +33,9 @@
 //   when it opens too), behind the rows and the categories on screen. When an entry's accounts all
 //   fail, or the categories', the failure is about the first one asked (`failing`): its panel then
 //   offers that account's details, not the ones of the account in use.
+// - Docked (UI-18; J17): on the upright Fold the channel list is always there, on the player's second
+//   page. No panel is open then: the rows, their programmes and the minute go on, a channel chosen
+//   leaves the list where it is, and only the categories open in its place, and close after 10 s.
 // It holds items and keys only, never a stream URL (AGENTS.md rule 12), and logs nothing.
 import {
   contextAt,
@@ -174,6 +177,11 @@ export interface ChannelGuide {
   choose(entry: ZapEntry): void;
   /** The star (US-25 AC1): a toast says which, or that it couldn't be saved. */
   toggleFavourite(entry: ZapEntry): void;
+  /** The channel on screen, whatever the list shows: whether it is a favourite, and its star (J6). */
+  readonly onAir: ReadableStore<boolean>;
+  toggleOnAir(): void;
+  /** The list is on the page itself, with no panel open (J17), or no longer. */
+  dock(on: boolean): void;
   /**
    * Loads again what failed or was cancelled, or a category that came empty without an account:
    * the categories, or the category shown.
@@ -334,6 +342,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   let all: readonly Category[] = [];
   let loaded = false;
   let disposed = false;
+  let docked = false;
 
   const panel = writable<GuidePanel>('closed');
   const channels = writable<GuideChannels>(
@@ -406,6 +415,21 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
           return row !== undefined && isStarred(row);
         });
 
+  /** The row and the entry of the channel on screen, in the list it plays from. */
+  const onAirNow = () => {
+    const key = playing.get();
+    const entries = home?.entries ?? NO_ROWS;
+    const index = entries.findIndex((entry) => entry.itemKey === key);
+    return { entry: entries[index], row: grouped?.zap.rowsOf(entries)?.[index] };
+  };
+  const onAir: ReadableStore<boolean> =
+    grouped === null
+      ? derived([badges, playing], ([index, key]) => key !== null && index?.get(key).fav === true)
+      : derived([grouped.lists.starred, playing], ([isStarred]) => {
+          const { row } = onAirNow();
+          return row !== undefined && isStarred(row);
+        });
+
   const across: ChannelGuide['across'] =
     grouped === null
       ? undefined
@@ -434,6 +458,9 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
           }),
         };
 
+  /** No list on screen: no panel is open, and none is docked. */
+  const away = (): boolean => panel.get() === 'closed' && !docked;
+
   /** Grouped: the entries' rows give them their keys, once: one that goes on keeps its own. */
   function keepKeys(entries: readonly ZapEntry[]): void {
     const kept = grouped?.zap.rowsOf(entries);
@@ -458,12 +485,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
    */
   function showRows(): void {
     const state = channels.get();
-    if (
-      panel.get() === 'closed' ||
-      onScreen === null ||
-      state.s !== 'ready' ||
-      state.list.entries !== rangeOf
-    ) {
+    if (away() || onScreen === null || state.s !== 'ready' || state.list.entries !== rangeOf) {
       rows.show(NO_ROWS);
       return;
     }
@@ -648,9 +670,13 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
 
   function close(): void {
     stopIdle();
+    panel.set('closed');
+    if (docked) {
+      walkOn();
+      return;
+    }
     stopOthers();
     stopTick();
-    panel.set('closed');
     onScreen = null;
     showRows();
     walkOn();
@@ -671,8 +697,8 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
 
   function closeCategories(): void {
     if (panel.get() !== 'categories') return;
-    // A channel opened without a list has nothing behind the categories.
-    if (channels.get().s === 'none') {
+    // A channel opened without a list has nothing behind the categories; a docked list needs no panel.
+    if (docked || channels.get().s === 'none') {
       close();
       return;
     }
@@ -833,7 +859,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
    * first time its entry is known; any, when the rail brought it another member.
    */
   function follow(): void {
-    if (grouped === null || panel.get() === 'closed') return;
+    if (grouped === null || away()) return;
     const state = channels.get();
     const group = groupsByKey.get(categoryIdOf(state) ?? FAVOURITES_ID);
     if (group === undefined || (state.s !== 'ready' && state.s !== 'loading')) return;
@@ -892,6 +918,43 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     }
   }
 
+  /** A star pressed, on `entry`'s row (`row`: a grouped one's, whose sources it is about). */
+  function star(entry: ZapEntry, row: GroupedChannel | undefined): void {
+    const told = (on: boolean) => toast(on ? 'live.favourite.added' : 'live.favourite.removed');
+    // The library has put the star back; nothing else changed.
+    const unsaved = () => toast('live.favourite.unsaved');
+    if (grouped !== null) {
+      // The row's star (ADR-0020 §4.7): on, its first source's; off, every source's.
+      if (row === undefined) return;
+      const on = !grouped.lists.starred.get()(row);
+      grouped.lists.setFavourite(row, on).then(() => told(on), unsaved);
+      return;
+    }
+    const parts = splitItemKey(entry.itemKey);
+    if (library === undefined || parts === null) return;
+    // What the library keeps of the channel: its details and its list's tags; an adult
+    // category's channels are marked adult already (browse/visible-items.ts).
+    const tags = entry.langHint;
+    const snapshot = librarySnapshotOf(
+      parts.libraryKey,
+      entry.item,
+      tags === undefined ? {} : { langTags: tags },
+    );
+    library.toggleFavourite(snapshot).then(told, unsaved);
+  }
+
+  /** The list the playing channel came from, on it, with its programmes and its minute. */
+  function atHome(): void {
+    if (minuteTimer === undefined) tick();
+    if (home === null) {
+      channels.set({ s: 'none' });
+      return;
+    }
+    // 05 §5.5: reopened, the list shows the playing channel again.
+    channels.set({ s: 'ready', list: home });
+    askMissing();
+  }
+
   const stops: Unsubscribe[] = [];
   // Another list (a category chosen here, the handed one again): its rows report their own range.
   stops.push(channels.subscribe(showRows));
@@ -939,26 +1002,33 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     },
 
     open() {
-      if (disposed) return;
+      // Docked, it is on the page already.
+      if (disposed || docked) return;
       wantRail();
       stopOthers();
       stopIdle();
-      if (minuteTimer === undefined) tick();
-      if (home === null) {
-        channels.set({ s: 'none' });
-        panel.set('categories');
-      } else {
-        // 05 §5.5: reopened, the list shows the playing channel again.
-        channels.set({ s: 'ready', list: home });
-        panel.set('channels');
-        askMissing();
-        follow();
-      }
+      atHome();
+      panel.set(home === null ? 'categories' : 'channels');
+      follow();
       input();
     },
 
+    dock(on) {
+      if (disposed || docked === on) return;
+      docked = on;
+      if (!on) {
+        // An open panel stays: it is a panel of its own again.
+        if (panel.get() === 'closed') close();
+        return;
+      }
+      wantRail();
+      atHome();
+      panel.set('closed');
+      follow();
+    },
+
     openCategories() {
-      if (panel.get() === 'closed') return;
+      if (away()) return;
       wantRail();
       panel.set('categories');
       input();
@@ -974,20 +1044,21 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     close,
 
     select(categoryId) {
-      if (panel.get() === 'closed') return;
+      if (away()) return;
       const chosen = categoryById(categoryId);
       if (chosen === undefined) return;
       const now = channels.get();
       // The list already shown, or loading: nothing to load again.
       const same = categoryIdOf(now) === categoryId && (now.s === 'ready' || now.s === 'loading');
       if (!same) show(chosen);
-      panel.set('channels');
+      if (docked) close();
+      else panel.set('channels');
       input();
     },
 
     choose(entry) {
       const now = channels.get();
-      if (panel.get() === 'closed' || now.s !== 'ready') return;
+      if (away() || now.s !== 'ready') return;
       const { list } = now;
       const index = list.entries.indexOf(entry);
       if (index < 0) return;
@@ -1007,32 +1078,16 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
 
     toggleFavourite(entry) {
       input();
-      if (grouped !== null) {
-        // The row's star (ADR-0020 §4.7): on, its first source's; off, every source's.
-        const row = rowOf(entry.itemKey);
-        if (row === undefined) return;
-        const on = !grouped.lists.starred.get()(row);
-        grouped.lists.setFavourite(row, on).then(
-          () => toast(on ? 'live.favourite.added' : 'live.favourite.removed'),
-          () => toast('live.favourite.unsaved'),
-        );
-        return;
-      }
-      const parts = splitItemKey(entry.itemKey);
-      if (library === undefined || parts === null) return;
-      // What the library keeps of the channel: its details and its list's tags; an adult
-      // category's channels are marked adult already (browse/visible-items.ts).
-      const tags = entry.langHint;
-      const snapshot = librarySnapshotOf(
-        parts.libraryKey,
-        entry.item,
-        tags === undefined ? {} : { langTags: tags },
-      );
-      library.toggleFavourite(snapshot).then(
-        (on) => toast(on ? 'live.favourite.added' : 'live.favourite.removed'),
-        // The library has put the star back; nothing else changed.
-        () => toast('live.favourite.unsaved'),
-      );
+      star(entry, rowOf(entry.itemKey));
+    },
+
+    onAir,
+    toggleOnAir() {
+      const { entry, row } = onAirNow();
+      // A channel opened without a list has the item handed over.
+      const own = item.itemKey === playing.get() ? item : undefined;
+      const it = entry ?? own;
+      if (it !== undefined) star(it, row);
     },
 
     retry() {

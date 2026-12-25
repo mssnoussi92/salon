@@ -174,7 +174,7 @@ export function SideSheet(props: SideSheetProps) {
   const startId = `${id}.${start?.id ?? 'close'}`;
   if (mode === 'touch') {
     return (
-      <Sheet {...{ id, titleId, title }} defaultChild={startId} onClose={props.onClose}>
+      <Sheet {...{ id, titleId, title, art }} defaultChild={startId} onClose={props.onClose}>
         {drawn(groups)}
       </Sheet>
     );

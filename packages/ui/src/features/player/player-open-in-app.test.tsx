@@ -211,10 +211,7 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('picture');
   });
 
-  it.each([
-    ['tv', 'android-intent'],
-    ['desktop', 'copy-link'],
-  ] as const)(
+  it.each([['tv', 'android-intent']] as const)(
     '%s: a live channel whose tracks come after ⋯: ⋯ stays at the end of the row, after Audio and Subtitles',
     async (uiMode, kind) => {
       const p = await playing({ uiMode, item: CHANNEL, external: [kind] });
@@ -373,7 +370,7 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
 
   it.each(devices)('%s (%s): ▲ and Last channel in the row too', async (uiMode, kind) => {
     const up = await handedOver(uiMode, kind);
-    up.act(() => up.button(playerEn['player.channel.up']).click());
+    up.act(() => up.host.querySelector<HTMLElement>('[data-focus-id$="channel-up"]')?.click());
     expectZapped(up, 'Channel 15');
     stopPlayers();
     const last = await handedOver(uiMode, kind);

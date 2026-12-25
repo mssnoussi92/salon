@@ -48,27 +48,9 @@ describe('the bounds', () => {
   });
 });
 
-describe('PR 3a and 3b, the reading (ADR-0024 §5)', () => {
-  it.todo('R1 two accounts with the same lists are asked once, of the account in use first');
-  it.todo('R1a one category more, or another name: each account is read on its own');
-  it.todo('R1b equal categories and a first list with other streams: each is read on its own');
-  it.todo('R1c two servers behind one kept library are two servers; one server behind two is one');
-  it.todo(
-    'R2 the other account’s copy is a source of the row, and is asked for when it plays only',
-  );
-  it.todo('R3 the same ID under another name, or on another server, is another list');
-  it.todo('R4 the rows are in the order of the plan, whichever server answers first');
-  it.todo(
-    'R5 one list at a time a server, two servers at once; nothing before the entry stays open',
-  );
-  it.todo('R6 it stops when the entry is left or a channel starts, and goes on where it was');
-  it.todo('R6a opened while something plays: the first list of each server, no more by itself');
-  it.todo('R7 a row that is on screen never moves: a later list adds rows at the end, or a source');
-  it.todo('R8 the zap list is the rows there were when the channel was chosen');
-  it.todo('R9 a row of ornaments (`#### NAME ####`) is no channel: not shown, not in the zap list');
-  it.todo('R10 past the bound nothing more is asked, and the state says `over`');
+// R1 to R10 and R12 are tests since PR 3a, in ./live-reading.test.ts.
+describe('PR 3b, the reading of films and series (ADR-0024 §5)', () => {
   it.todo('R11 films without an index: the next list is asked 40 cards before the end, not before');
-  it.todo('R12 a country chosen: only its lists are asked');
 });
 
 describe('PR 6, the films and series of the indexes (ADR-0024 §6)', () => {

@@ -6,7 +6,7 @@
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { LONG_PRESS_MS } from './live-screen.tsx';
+import { LONG_PRESS_MS } from '../home/long-press.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
 import {
@@ -45,13 +45,14 @@ const FAVOURITES_LIST = 'channels-%3Afavourites';
 const railRows = (l: Live): HTMLElement[] => [
   ...l.host.querySelectorAll<HTMLElement>('main nav [data-focus-index]'),
 ];
-/** The channel rows' stars, in row order. */
-const stars = (l: Live): HTMLButtonElement[] =>
-  [...l.host.querySelectorAll<HTMLButtonElement>('main button[aria-pressed]')].sort(
-    (a, b) => Number(a.dataset['focusIndex']) - Number(b.dataset['focusIndex']),
-  );
+/** The channel rows' stars. */
+const stars = (l: Live): HTMLButtonElement[] => [
+  ...l.host.querySelectorAll<HTMLButtonElement>('main button[aria-pressed]'),
+];
 const starOf = (l: Live, index: number): HTMLButtonElement => {
-  const found = stars(l).find((star) => star.dataset['focusIndex'] === String(index));
+  const found = stars(l).find(
+    (star) => star.closest('li')?.querySelector(`[data-focus-index="${String(index)}"]`) != null,
+  );
   if (found === undefined) throw new Error(`no star ${String(index)}`);
   return found;
 };
@@ -165,8 +166,6 @@ describe('desktop: a click on the star', () => {
     await settle();
     expect(starOf(l, 1).getAttribute('aria-pressed')).toBe('true');
     expect(played(l)).toBe(false);
-    expect(l.focused()).toBe('channels-100-star');
-    expect(l.index()).toBe(1);
     const first = railRows(l)[0];
     expect(first?.textContent).toBe(liveEn['live.favourites']);
     sync(() => first?.click());
@@ -200,6 +199,15 @@ describe('desktop: a click on the star', () => {
     expect(stars(l)).toHaveLength(0);
     expect(l.row('Channel 1')).toBeDefined();
   });
+
+  it('a right click opens the channel’s sheet, not the browser’s menu', async () => {
+    const l = await startLive({ setup: standard });
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    sync(() => l.row('Channel 1').dispatchEvent(menu));
+    await settle();
+    expect(menu.defaultPrevented).toBe(true);
+    expect(dialog()?.textContent).toContain(liveEn['live.sheet.add']);
+  });
 });
 
 describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
@@ -214,7 +222,7 @@ describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
     expect(l.writes[l.writes.length - 1]).toBe('#/play/live/3');
   });
 
-  it('a long press opens the channel’s menu; its own click is swallowed; Add to Favourites', async () => {
+  it('a long press opens the channel’s sheet; its own click is swallowed; Add to Favourites', async () => {
     const l = await startLive({ uiMode: 'touch', setup: standard });
     const row = l.row('Channel 2');
     touch('pointerdown', row);
@@ -223,31 +231,30 @@ describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
     l.clock.advance(1);
     await settle();
     expect(dialog()?.textContent).toContain('Channel 2');
-    expect(dialog()?.textContent).toContain(liveEn['live.menu.watch']);
-    expect(dialog()?.textContent).toContain(liveEn['live.menu.add']);
-    // The finger lifts: the press's click doesn't play the row or close the menu.
+    expect(dialog()?.textContent).toContain(liveEn['live.sheet.add']);
+    // The finger lifts: the press's click doesn't play the row or close the sheet.
     touch('pointerup', row);
     sync(() => row.click());
     await settle();
     expect(played(l)).toBe(false);
     expect(dialog()).not.toBeNull();
 
-    sync(() => l.button(liveEn['live.menu.add']).click());
+    sync(() => l.button(liveEn['live.sheet.add']).click());
     await settle();
     expect(dialog()).toBeNull();
     expect(starOf(l, 1).getAttribute('aria-pressed')).toBe('true');
     expect(l.host.textContent).toContain(liveEn['live.favourite.added']);
 
-    // Again: the menu now offers Remove; Watch plays.
+    // Again: the sheet now offers Remove.
     touch('pointerdown', row);
     l.clock.advance(LONG_PRESS_MS);
     await settle();
-    expect(dialog()?.textContent).toContain(liveEn['live.menu.remove']);
     touch('pointerup', row);
     touch('pointerdown', dialog() ?? row);
-    sync(() => l.button(liveEn['live.menu.watch']).click());
+    sync(() => l.button(liveEn['live.sheet.remove']).click());
     await settle();
-    expect(l.writes[l.writes.length - 1]).toBe('#/play/live/2');
+    expect(starOf(l, 1).getAttribute('aria-pressed')).toBe('false');
+    expect(played(l)).toBe(false);
   });
 
   it('a finger that moves (a scroll), a mouse, or a quick tap opens nothing', async () => {
@@ -273,7 +280,7 @@ describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('Android’s own long press (contextmenu) opens the menu at once, never the browser’s', async () => {
+  it('Android’s own long press (contextmenu) opens the sheet at once, never the browser’s', async () => {
     const l = await startLive({ uiMode: 'touch', setup: standard });
     const row = l.row('Channel 4');
     touch('pointerdown', row);
@@ -288,29 +295,18 @@ describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
     l.press('back');
     await settle();
     expect(dialog()).toBeNull();
-    // A later click goes through; a right click (no touch press) keeps the browser's own menu.
+    // A later click goes through.
     sync(() => l.row('Channel 4').click());
     await settle();
     expect(l.writes[l.writes.length - 1]).toBe('#/play/live/4');
   });
 
-  it('a right click keeps the browser’s own menu', async () => {
-    const l = await startLive({ setup: standard });
-    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-    sync(() => l.row('Channel 1').dispatchEvent(menu));
-    expect(menu.defaultPrevented).toBe(false);
-    expect(dialog()).toBeNull();
-  });
-
-  it('Category ▾ reads Favourites; the sheet lists it first, and its filter finds it', async () => {
+  it('Favourites is the first chip, open; the sheet lists it first, and its filter finds it', async () => {
     const library = fakeLibraryStore([favourite(LIST[3]!, 1)]);
     const l = await startLive({ uiMode: 'touch', setup: standard, library });
-    const select = l.host.querySelector<HTMLButtonElement>('main button[aria-haspopup="menu"]');
-    expect(select?.textContent).toContain(liveEn['live.favourites']);
-    expect(l.host.querySelector('main h1')?.textContent).toBe(
-      `${liveEn['live.favourites']} · 1 channel`,
-    );
-    sync(() => select?.click());
+    expect(l.button(liveEn['live.favourites']).getAttribute('aria-current')).toBe('true');
+    expect(l.heading()).toBe(`${liveEn['live.favourites']} · 1 channel`);
+    sync(() => l.button(liveEn['live.category.all']).click());
     await settle();
     const rows = (): string[] =>
       [...(dialog()?.querySelectorAll('[data-focus-index]') ?? [])].map((r) => r.textContent ?? '');

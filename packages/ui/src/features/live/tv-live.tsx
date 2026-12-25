@@ -1,6 +1,6 @@
 // Live TV on the TV (UI-21; 05 §3.2, §4.6 "The look"): the painter of its channel rows, and what the
 // wall says of the channel the remote is on, with its plate in the arch window. In the chunk that only a
-// TV asks for (./tv-half.ts). The screen around it, its rail, its panels and its rules, is
+// TV asks for (./views.ts). The screen around it, its rail, its panels and its rules, is
 // ./live-screen.tsx's.
 import type { ChannelSource } from '@salon/core/app';
 import type { ReadableStore, Unsubscribe } from '@salon/core/ports';

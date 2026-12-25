@@ -85,48 +85,95 @@ interface Row {
   readonly key: string;
   readonly sources: [ChannelSource, ...ChannelSource[]];
   readonly facts: ItemMatchFacts[];
+  /** As it was last given; undefined: it has a source more since. */
+  given: GroupedChannel | undefined;
 }
 
+/** Rows that lists are added to, one after the other: none is joined twice (US-72, ADR-0024 §5). */
+export interface RowJoin {
+  /**
+   * A channel joins the first row it is an `exact` match of (§2.3), else it starts one at the end. The
+   * same stream given twice for one account is one source.
+   */
+  add(source: ChannelSource): void;
+  /**
+   * The same stream under another login, beside `of`, whatever its name. False: `of` was never added.
+   */
+  addTwin(source: ChannelSource, of: ChannelRef): boolean;
+  /** So far, in order. A row without a new source is the same object as the last time. */
+  rows(): GroupedChannel[];
+}
+
+/** One account's channel, by its ID there. */
+type ChannelRef = Pick<ChannelSource, 'accountId'> & { readonly item: Pick<ItemSummary, 'id'> };
+
 /**
- * Sources merged into rows (§4.6, §4.7), in the order given: a channel joins the first row it is an
- * `exact` match of (§2.3), else it starts one. Exact against every source of the row, not only its
- * first, so a row never holds two language versions, and a row that fails can go to any other
- * source by itself (§3.3, §4.9): a `likely` pair (one side's language unknown) stays two rows. The
- * same stream given twice for one account is one source; a name with no title word is a row of its
- * own.
+ * Sources merged into rows (§4.6, §4.7), in the order given. Exact against every source of the row, not
+ * only its first, so a row never holds two language versions, and a row that fails can go to any other
+ * source by itself (§3.3, §4.9): a `likely` pair (one side's language unknown) stays two rows. A name
+ * with no title word is a row of its own.
  */
-export function mergeSources(
-  sources: readonly ChannelSource[],
-  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
-): GroupedChannel[] {
+export function createRowJoin(rules: ItemMatchingRules = ITEM_MATCHING_RULES): RowJoin {
   const rows: Row[] = [];
   const byKey = new Map<string, Row[]>();
-  const seen = new Set<string>();
-  for (const source of sources) {
-    const own = ownKey(source.accountId, source.item.id);
-    if (seen.has(own)) continue;
-    seen.add(own);
+  const holding = new Map<string, Row>();
+  const keyOf = ({ accountId, item }: ChannelRef): string => ownKey(accountId, item.id);
+
+  function start(key: string, source: ChannelSource, facts: ItemMatchFacts[]): Row {
+    const row: Row = { key, sources: [source], facts, given: undefined };
+    rows.push(row);
+    return row;
+  }
+
+  function put(row: Row, source: ChannelSource): void {
+    row.sources.push(source);
+    row.given = undefined;
+  }
+
+  function rowOf(source: ChannelSource, own: string): Row {
     const facts = itemFactsOf(source.item, source.langHint, rules);
-    if (facts === null) {
-      rows.push({ key: own, sources: [source], facts: [] });
-      continue;
-    }
+    if (facts === null) return start(own, source, []);
     const alike = byKey.get(facts.key) ?? [];
     const row = alike.find((one) =>
       one.facts.every((other) => compareItems(other, facts) === 'exact'),
     );
     if (row !== undefined) {
-      row.sources.push(source);
+      put(row, source);
       row.facts.push(facts);
-      continue;
+      return row;
     }
     const year = facts.year === undefined ? '' : String(facts.year);
-    const key = [facts.key, year, facts.langFacts.join(',')].join('|');
-    const started: Row = { key, sources: [source], facts: [facts] };
-    rows.push(started);
+    const started = start([facts.key, year, facts.langFacts.join(',')].join('|'), source, [facts]);
     byKey.set(facts.key, [...alike, started]);
+    return started;
   }
-  return rows.map((row) => ({ key: row.key, sources: row.sources }));
+
+  return {
+    add(source) {
+      const own = keyOf(source);
+      if (!holding.has(own)) holding.set(own, rowOf(source, own));
+    },
+    addTwin(source, of) {
+      const row = holding.get(keyOf(of));
+      if (row === undefined) return false;
+      const own = keyOf(source);
+      if (holding.has(own)) return true;
+      holding.set(own, row);
+      put(row, source);
+      return true;
+    },
+    rows: () => rows.map((row) => (row.given ??= { key: row.key, sources: [...row.sources] })),
+  };
+}
+
+/** Every source at once, as {@link createRowJoin} joins them. */
+export function mergeSources(
+  sources: readonly ChannelSource[],
+  rules?: ItemMatchingRules,
+): GroupedChannel[] {
+  const join = createRowJoin(rules);
+  for (const source of sources) join.add(source);
+  return join.rows();
 }
 
 /** An entry's rows (§4.6): its members' channels, member by member, each with its category's tags. */

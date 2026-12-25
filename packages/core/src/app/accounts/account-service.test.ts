@@ -268,8 +268,11 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
     t.data.answer = () => Promise.resolve(fresh);
     await t.accounts.validate(draft);
     t.clock.advance(1_000);
+    const since = t.clock.monotonic();
     await t.accounts.replace(a, draft, { keepLibrary: false });
     await flush();
+    // Another password alone: its lists are the same.
+    expect(t.replacedSince(a, since)).toBe(false);
     // One check (the card's), then the stream released and the session opened again.
     expect(t.events).toEqual(['check:draft', 'stop:account-switch', `close:${a}`, `open:${a}`]);
     expect(t.data.open.get(a)?.secrets).toEqual({ username: 'USER', password: 'PASS2' });
@@ -341,8 +344,11 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
     await t.session.start();
     await flush();
     t.events.length = 0;
+    const since = t.clock.monotonic();
     await t.accounts.replace(a, draftOf(t.accounts, OTHER_SERVER), { keepLibrary: false });
     await flush();
+    expect(t.replacedSince(a, since)).toBe(true);
+    expect(t.replacedSince(a, t.clock.monotonic() + 1)).toBe(false);
     expect(t.events).toEqual([
       'check:draft',
       'stop:account-switch',
