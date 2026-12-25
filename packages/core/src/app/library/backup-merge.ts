@@ -64,16 +64,17 @@ export function mergeFavourite(
 }
 
 /**
- * `file` with what only this device knows: the pictures (an export may have left them out) and the
- * year (a file made before CORE-20 has none for an episode).
+ * `file` with what only this device knows: the pictures (an export may have left them out), the year
+ * (a file made before CORE-20 has none for an episode) and the adult mark, as at any other write.
  */
 function keepKnown(file: ItemSnapshot, here: ItemSnapshot): ItemSnapshot {
-  const { image, backdrop, year } = here;
+  const { image, backdrop, year, adult } = here;
   return {
     ...(image === undefined ? {} : { image }),
     ...(backdrop === undefined ? {} : { backdrop }),
     ...(year === undefined ? {} : { year }),
     ...file,
+    ...(adult === true ? { adult } : {}),
   };
 }
 
