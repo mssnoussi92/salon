@@ -361,12 +361,14 @@ check(adb.part('4') === 'done', 'part 4 is complete');
 const rebuilt = ['signin', 'idle-next', 'film-next', 'film-none', 'film-flat'].concat([
   'film-bare',
   'film-page',
+  'rail-next',
+  'rail-page',
   'idle-bare',
   'idle-page',
 ]);
 check(
   steps('4').split('\n').sort().join() === rebuilt.sort().join(),
-  'each of its nine steps is done, once',
+  'each of its eleven steps is done, once',
 );
 
 log('== Part 5: the rebuilt page for the long run');

@@ -417,9 +417,10 @@ describe('parts 4 and 5', () => {
       run('4-film-next-1', 'next', [
         ...moves('list', 80),
         ...moves('wall', 120),
-        { what: 'hold', screen: 'list', ms: 60, rows: 380, soon: 380 },
+        { what: 'hold', screen: 'list', ms: 60, rows: 380, soon: 380, pictures: 40, gap: 130 },
         film(300, 20),
       ]) +
+      run('4-rail-next-1', 'next', moves('rail', 90)) +
       run('4-film-flat-1', 'flat', moves('list', 70)) +
       run('4-film-bare-1', 'bare', moves('wall', 50)) +
       run('4-film-page-1', 'page', moves('wall', 350)) +
@@ -427,7 +428,10 @@ describe('parts 4 and 5', () => {
     const rows = new Results(report, memory('4-film-next-1', [200, 340])).rebuilt();
     expect(find(rows, 'Focus: rebuilt page, 2,000 channels, over the video')?.ok).toBe(true);
     expect(find(rows, 'Focus: rebuilt page, 5,000 films, over the video')?.ok).toBe(false);
-    expect(find(rows, 'Arrow held: rebuilt page, 2,000 channels, over the video')?.ok).toBe(true);
+    const held = find(rows, 'Arrow held: rebuilt page, 2,000 channels, over the video');
+    expect(held?.ok).toBe(true);
+    expect(held?.value).toContain('8.1 pictures a second, 130 ms at most between two');
+    expect(find(rows, 'Focus: rebuilt page, 1,800 categories, over the video')?.ok).toBe(true);
     for (const label of ['rebuilt page, flat, 2,000 channels', 'bare page, 5,000 films']) {
       expect(find(rows, `Focus: ${label}, over the video`)?.value).toContain('100 moves');
     }

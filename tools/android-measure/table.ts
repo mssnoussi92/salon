@@ -219,6 +219,16 @@ function focusRow(label: string, moves: readonly ReportLine[]): Row {
   };
 }
 
+/** How smooth a held arrow is: its pictures a second, and the longest wait for one (parts 4 and 5). */
+function smooth(holds: readonly ReportLine[]): string {
+  const all = holds.map((line) => number(line.pictures)).filter((count) => count !== null);
+  const waits = holds.map((line) => number(line.gap)).filter((ms) => ms !== null);
+  if (all.length === 0) return '';
+  // 100 keys, one every 50 ms.
+  const each = (percentile(all, 0.5) ?? 0) / 4.95;
+  return `; ${each.toFixed(1)} pictures a second, ${String(Math.max(0, ...waits))} ms at most between two`;
+}
+
 /** Row 1b. `soon`: the rows moved 100 ms after the last repeat (from the app of part 3 on). */
 function heldRow(label: string, holds: readonly ReportLine[], late = ''): Row {
   const ms = percentile(
@@ -234,7 +244,7 @@ function heldRow(label: string, holds: readonly ReportLine[], late = ''): Row {
     value:
       ms === null
         ? 'not measured'
-        : `${String(ms)} ms after the last repeat (median); rows moved: ${moved.join(', ')}${then}${late}`,
+        : `${String(ms)} ms after the last repeat (median); rows moved: ${moved.join(', ')}${then}${smooth(holds)}${late}`,
     limit: '≤ 100 ms, 100 rows each time',
     ok: ms === null ? null : ms <= 100 && late === '' && moved.every((count) => count >= 100),
   };
@@ -573,6 +583,17 @@ export class Results {
     const alone = this.of('4-film-none', 'frames').at(-1);
     const own = lostOf(alone);
     const rows = this.arrows('4', PART4);
+    for (const [kind, label] of [
+      ['next', 'rebuilt page'],
+      ['page', 'page of before'],
+    ] as const) {
+      const name = `${label}, 1,800 categories, over the video`;
+      const step = `4-rail-${kind}`;
+      rows.push(
+        focusRow(name, this.seen(step, kind, 'move')),
+        heldRow(name, this.seen(step, kind, 'hold')),
+      );
+    }
     for (const [step, label] of [
       ['4-film-next', '5 minutes'],
       ['5-long', '2 hours'],

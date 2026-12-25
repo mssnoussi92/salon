@@ -369,8 +369,15 @@ rebuilt() {
     --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$HOLDS"
   reference bare "$HOLDS"
   reference page "$((HOLDS < 3 ? HOLDS : 3))"
+  rail next
+  rail page
   idle bare "$MOVES" wall
   idle page "$MOVES" wall "$((HOLDS < 3 ? HOLDS : 3))"
+}
+# The 1,800 categories of several accounts together, beside the channels, over the video.
+rail() { # look
+  floor_step "rail-$1" "$((MOVES + 30))" 300 "" focus --es kind "$1" --es screen rail \
+    --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$((HOLDS < 3 ? HOLDS : 3))"
 }
 steady() { do_step "steady-$1" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN"; }
 

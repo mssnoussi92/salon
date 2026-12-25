@@ -53,6 +53,9 @@ class MeasureActivity : ComponentActivity() {
     private var pending: Pending? = null
     private var lastShown = 0L
 
+    /** The frames that showed a new place of the focus, since the arrow was held down. */
+    private val pictures = ArrayList<Long>()
+
     /** Changes of the focus that are told, and not on the screen yet. */
     private var drawing = 0
 
@@ -264,6 +267,7 @@ class MeasureActivity : ComponentActivity() {
             drawing += 1
             next.whenShown { ready, at ->
                 if (next === stage) drawing -= 1
+                if (at != lastShown) pictures += at
                 lastShown = at
                 waiting?.run { shown.complete(Shown(told - from, ready - from, at - from)) }
             }
@@ -377,6 +381,7 @@ class MeasureActivity : ComponentActivity() {
         val from = stage.index
         val down = SystemClock.uptimeMillis()
         lastShown = down
+        pictures.clear()
         repeat(HELD) { at ->
             val due = down + at * REPEAT_MS
             delay((due - SystemClock.uptimeMillis()).coerceAtLeast(0))
@@ -401,6 +406,10 @@ class MeasureActivity : ComponentActivity() {
             "ms" to (lastShown - last).coerceAtLeast(0),
             "rows" to (stage.index - from) / stage.columns,
             "soon" to (soon - from) / stage.columns,
+            // How smooth it is: the pictures while the arrow is held, and the longest wait for the next
+            // one after the first second (a page may wait before it starts to run).
+            "pictures" to pictures.count { it <= last },
+            "gap" to (pictures.filter { it in (down + 1_000)..last } + last).zipWithNext { a, b -> b - a }.maxOrNull(),
         )
     }
 

@@ -17,7 +17,10 @@ interface Stage {
     /** Told at every change of the focus, right after it and before it is drawn. */
     var onFocus: () -> Unit
 
-    /** Opens the 2,000 channels (`list`) or the 5,000 films (`wall`), the focus on the first. */
+    /**
+     * Opens the 2,000 channels (`list`) or the 5,000 films (`wall`), the focus on the first; or, in
+     * a page, the 1,800 categories beside the channels (`rail`).
+     */
     suspend fun open(screen: String)
 
     fun press(event: KeyEvent)

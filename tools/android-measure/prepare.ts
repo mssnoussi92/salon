@@ -22,6 +22,20 @@ export const MOCK_ORIGIN = 'http://127.0.0.1:8899';
 const SMALL_CATEGORIES = 12;
 const SMALL_ITEMS = 60;
 
+/** What several accounts together have (UI-21): the rail beside the channels is as long as theirs. */
+const LIVE_CATEGORIES = 1_800;
+const LANGUAGES = ['FR', 'EN', 'AR', 'DE', 'IT', 'ES', 'TR', 'NL', 'PT', 'PL'];
+const KINDS = ['News', 'Sports', 'Kids', 'Cinema', 'Music', 'Regional', 'Series', 'Culture'];
+/** The catalogue's own first, then made-up ones, all empty: they are there for the rail. */
+function manyCategories<T extends object>(own: readonly T[]): readonly object[] {
+  const more = Array.from({ length: LIVE_CATEGORIES - own.length }, (_, at) => ({
+    category_id: String(100_001 + at),
+    category_name: `${String(LANGUAGES[at % 10])} | Example ${String(KINDS[at % 8])} ${String(at + 1)}`,
+    parent_id: 0,
+  }));
+  return [...own, ...more];
+}
+
 const { values } = parseArgs({ options: { out: { type: 'string' } } });
 const out = resolve(values.out ?? join(ROOT, 'out/android-measure/assets'));
 const web = join(ROOT, 'dist/web');
@@ -62,7 +76,7 @@ await provider.close();
 
 const catalogue = createCatalogue(FULL_SPEC);
 const { largeLiveCategoryId, largeVodCategoryId } = catalogue.special;
-save('get_live_categories.json', catalogue.liveCategories());
+save('get_live_categories.json', manyCategories(catalogue.liveCategories()));
 save('get_vod_categories.json', catalogue.vodCategories());
 save('get_series_categories.json', catalogue.seriesCategories());
 const small = <T>(items: readonly T[]): readonly T[] => items.slice(0, SMALL_ITEMS);

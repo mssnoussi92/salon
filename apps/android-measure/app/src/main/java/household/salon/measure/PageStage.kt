@@ -154,11 +154,11 @@ class PageStage(
     }
 
     override suspend fun open(screen: String) {
-        val large = Catalogue.large(activity, screen)
-        columns = if (screen == "list") 1 else 6
+        val large = Catalogue.large(activity, if (screen == "wall") "wall" else "list")
+        columns = if (screen == "wall") 6 else 1
         list = ask(
             "open",
-            "tab" to if (screen == "list") "live" else "movies",
+            "tab" to if (screen == "wall") "movies" else "live",
             "category" to large.id,
             "name" to large.name,
         ) as String
@@ -169,11 +169,15 @@ class PageStage(
         var path = id
         repeat(8) {
             if (id.contains(list) && !id.endsWith("-star")) {
-                index = tile
-                return
+                if (screen != "rail" || id.endsWith("/rail")) {
+                    index = tile
+                    return
+                }
+                // The 1,800 categories beside the channels: one arrow back from their list.
+                list = "/rail"
             }
             val code = when {
-                id.endsWith("-star") -> KeyEvent.KEYCODE_DPAD_LEFT
+                id.endsWith("-star") || list == "/rail" -> KeyEvent.KEYCODE_DPAD_LEFT
                 id.isEmpty() || id.startsWith("header/") -> KeyEvent.KEYCODE_DPAD_DOWN
                 else -> KeyEvent.KEYCODE_DPAD_RIGHT
             }
