@@ -16,7 +16,7 @@ import {
  * one in the language it is asked in. The match compares these two, so a French or an Arabic title of
  * an American film is recognised only when the question says so.
  */
-export type TmdbLanguage = 'ar-SA' | 'fr-FR' | 'en-US';
+type TmdbLanguage = 'ar-SA' | 'fr-FR' | 'en-US';
 
 export interface TmdbQuestion {
   readonly kind: SmartKind;

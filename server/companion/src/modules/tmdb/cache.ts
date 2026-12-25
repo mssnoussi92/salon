@@ -38,7 +38,7 @@ export const KEEP_DAYS = 180;
 const FOUND = 1;
 const NOTHING = 2;
 
-export interface CachedAnswer {
+interface CachedAnswer {
   /** Whole days since TMDB was asked. */
   readonly ageDays: number;
   /** Null: there was nothing sure. */
