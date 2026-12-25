@@ -294,10 +294,11 @@ describe('the count (ADR-0024 §8)', () => {
     const id = new RegExp(
       `^(${CATALOGUE_KINDS.join('|')})/(${SALON_GROUPS.join('|')})/(${THEME_IDS.join('|')}|20\\d\\d)$`,
     );
-    for (const [path, leaf] of leaves(report)) {
-      if (/^\/entries\/\d+\/id$/.test(path)) expect(leaf).toMatch(id);
-      else expect(leaf, path).toEqual(expect.any(Number));
-    }
+    const isId = (path: string): boolean => /^\/entries\/\d+\/id$/.test(path);
+    const all = leaves(report);
+    for (const [, leaf] of all.filter(([path]) => isId(path))) expect(leaf).toMatch(id);
+    const others = all.filter(([path]) => !isId(path));
+    expect(others.filter(([, leaf]) => typeof leaf !== 'number')).toEqual([]);
   });
 
   it('M3 the four outcomes of a kind and its adult lists add up to its lists', () => {

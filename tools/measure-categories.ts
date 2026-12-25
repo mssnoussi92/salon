@@ -107,7 +107,7 @@ function signalLine(name: string, needs: string, count: SignalCount): string {
 }
 
 /** What the tool prints: numbers and our own words. `ms`: the time to read each kind's names. */
-export function reportLines(
+function reportLines(
   { rules, kinds, entries, phrases }: ReadingReport,
   ms: Readonly<Record<CatalogueKind, number>>,
 ): readonly string[] {

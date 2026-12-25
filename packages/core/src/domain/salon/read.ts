@@ -58,8 +58,6 @@ function tableOf<T>(phrases: readonly (readonly [texts: readonly string[], says:
   return table;
 }
 
-const COUNTRY_WORDS = Object.values(THEME_RULES.countries).flatMap(({ words }) => words);
-
 /** Made when a kind's first name is read, not when the module loads. */
 const themeTables = new Map<CatalogueKind, PhraseTable<ThemeId | undefined>>();
 
@@ -71,9 +69,10 @@ function themeTable(kind: CatalogueKind): PhraseTable<ThemeId | undefined> {
       return [[...rule.en, ...rule.fr, ...rule.ar, ...genres], id as ThemeId] as const;
     });
     const { qualityWords, versionWords } = MATCH_RULES;
-    const silent = [...THEME_RULES.neutral[kind], ...qualityWords, ...versionWords];
+    const countries = Object.values(THEME_RULES.countries).flatMap(({ words }) => words);
+    const silent = [...THEME_RULES.neutral[kind], ...qualityWords, ...versionWords, ...countries];
     // The themes first: "4K" is one for films, and a quality elsewhere.
-    table = tableOf<ThemeId | undefined>([...themes, [[...silent, ...COUNTRY_WORDS], undefined]]);
+    table = tableOf<ThemeId | undefined>([...themes, [silent, undefined]]);
     themeTables.set(kind, table);
   }
   return table;
