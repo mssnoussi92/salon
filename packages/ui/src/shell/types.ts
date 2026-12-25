@@ -106,10 +106,11 @@ export interface RouteDef {
 export type TouchLight = 'home' | 'section' | 'player' | Extract<StageLight, 'films' | 'series'>;
 
 /**
- * The top-level sections, in the order of the header's tabs (05 UX-5; v0.2 adds Search first).
- * Each has one path (03 §3.6): `/home`, `/live`, `/movies`, `/series`, `/settings`.
+ * The top-level sections, in the order of the header's tabs (05 UX-5). Each has one path (03 §3.6):
+ * `/home`, `/live`, `/movies`, `/series`, `/settings`; and `/search` (US-37), which has a tab only
+ * where a feature registered it, and none on the TV yet.
  */
-export type TopSection = 'home' | 'live' | 'movies' | 'series' | 'settings';
+export type TopSection = 'home' | 'live' | 'movies' | 'series' | 'settings' | 'search';
 
 /**
  * One area of the app, registered by the composition root (03 §3.4.9; adding one is a one-line

@@ -1,4 +1,5 @@
-// The laptop's one line at the top (UI-13b; 05 §3.2, §4.4): the mark, the five sections, the accounts
+// The laptop's one line at the top (UI-13b; 05 §3.2, §4.4): the mark, Search as a magnifier where it has
+// a screen (US-37), the five sections, the accounts
 // with their words, and the clock at the far end; one level down the clock alone. It lies on the wall
 // and stays where it is while the page scrolls under it. Its scope sits above every screen's in the
 // engine's root column: Up from a screen's first line reaches the open section, Right past the last one
@@ -15,7 +16,7 @@ import { FocusScope, FocusZone } from '../focus/index.ts';
 import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, tabId, type HeaderModel } from '../header/header-model.ts';
 import { useSwitcher, useTabKeys } from '../header/header.tsx';
-import { TOP_SECTIONS } from '../header/sections.ts';
+import { SEARCH_SECTION, TOP_SECTIONS } from '../header/sections.ts';
 import { toTop } from '../stage/wall.tsx';
 import { useMediaQuery } from '../touch-layout.ts';
 import type { HeaderAccountsView, HeaderAccountView, TopSection } from '../types.ts';
@@ -50,14 +51,14 @@ function Sections({
         onAction={keys.onAction}
         class={styles.sections}
       >
-        {TOP_SECTIONS.map((def) => (
+        {(model.search ? [SEARCH_SECTION, ...TOP_SECTIONS] : TOP_SECTIONS).map((def) => (
           <Tab
             key={def.id}
             id={tabId(def.id)}
             label={t(def.label)}
             selected={def.id === section}
             onSelect={() => model.choose(def.id)}
-            {...(icons ? { icon: def.icon, labelHidden: true } : {})}
+            {...(icons || def.id === 'search' ? { icon: def.icon, labelHidden: true } : {})}
           />
         ))}
       </FocusZone>

@@ -14,6 +14,7 @@ import { liveFr } from '../features/live/messages.fr.ts';
 import { movieFr } from '../features/movie-detail/messages.fr.ts';
 import { onboardingFr } from '../features/onboarding/messages.fr.ts';
 import { playerFr } from '../features/player/messages.fr.ts';
+import { searchFr } from '../features/search/messages.fr.ts';
 import { showFr } from '../features/series-detail/messages.fr.ts';
 import { settingsFr } from '../features/settings/messages.fr.ts';
 import { streamLinkFr } from '../features/stream-link/messages.fr.ts';
@@ -45,4 +46,5 @@ export const fr = combine(
   accountsFr,
   receiveFr,
   handoffSendFr,
+  searchFr,
 ) satisfies Messages;
