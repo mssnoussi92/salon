@@ -8,9 +8,11 @@ import {
   parseAccountId,
   TITLE_RULES,
   type AccountId,
+  type Category,
   type CategoryTagger,
   type ContentLanguageRules,
   type ItemSummary,
+  type TagCategories,
 } from '../domain/index.ts';
 import { MB, type Db } from '../ports/index.ts';
 import type { Revalidated } from './api.ts';
@@ -44,6 +46,7 @@ import {
   type TestClock,
 } from './catalogue.test-support.ts';
 import { createMemoryStorage, type MemoryStorage } from './memory-storage.test-support.ts';
+import { createTagRules, RETRY_MS, WAIT_MS } from './tag-rules.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -82,7 +85,7 @@ async function setup(o: Options = {}) {
     db,
     clock,
     log,
-    tagger: o.tagger ?? createCategoryTagger(),
+    tagRules: createTagRules({ tagger: o.tagger ?? createCategoryTagger(), clock, log }),
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
     ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
@@ -192,71 +195,213 @@ describe('categories', () => {
   });
 
   describe('the rules load with the first list that needs them (CORE-18c)', () => {
-    /** Rules that can't be loaded until `works` is true. */
-    function lateTagger(version = CONTENT_LANGUAGE_RULES.dataVersion) {
+    const TODAY = CONTENT_LANGUAGE_RULES.dataVersion;
+
+    /** Rules whose load the test answers: refused, given, or left without an answer. */
+    function lateTagger(version = TODAY) {
       const rules = createCategoryTagger();
+      const open = new Set<{ readonly give: () => void; readonly refuse: () => void }>();
+      const settle = (how: 'give' | 'refuse'): void => {
+        for (const load of [...open]) load[how]();
+        open.clear();
+      };
       const late = {
         version,
-        works: false,
         loads: 0,
+        give: () => {
+          settle('give');
+        },
+        refuse: () => {
+          settle('refuse');
+        },
         load: () => {
           late.loads += 1;
-          return late.works ? rules.load() : Promise.reject(new Error('http://secret.example/x'));
+          return new Promise<TagCategories>((resolve, reject) => {
+            open.add({
+              give: () => {
+                resolve(rules.load());
+              },
+              refuse: () => {
+                reject(new Error('http://secret.example/x'));
+              },
+            });
+          });
         },
       };
       return late;
     }
+    const tagsOf = ({ data }: { readonly data: readonly Category[] }) =>
+      data.map(({ langTags }) => langTags.join(' '));
+    const stored = (storage: MemoryStorage) =>
+      storage.rows('salon-cache', CACHE_STORES.categories) as PayloadRecord<Category[]>[];
 
     it('once for every list, and not for a list whose tags are up to date', async () => {
       const storage = createMemoryStorage();
-      const tagger = { ...lateTagger(), works: true };
-      const late = Object.assign(lateTagger(), { works: true });
-      const first = await setup({ storage, tagger: late });
-      expect(late.loads).toBe(0);
-      first.source.categories.set('movie', [category('movie', '1', 'FR | Example')]);
-      await Promise.all([first.repo.categories('movie'), first.repo.categories('series')]);
-      expect(late.loads).toBe(1);
-      await flush();
-
-      const second = await setup({ storage, tagger });
-      expect((await second.repo.categories('movie')).data[0]?.langTags).toEqual(['fr']);
-      expect(tagger.loads).toBe(0);
-    });
-
-    it('while they can’t, a new list has no tags, and the next read gives them, with no request', async () => {
       const tagger = lateTagger();
-      const { repo, source, storage, log } = await setup({ tagger });
-      source.categories.set('live', [category('live', '1', 'DE | Example')]);
-      expect((await repo.categories('live')).data[0]?.langTags).toEqual([]);
+      const first = await setup({ storage, tagger });
+      expect(tagger.loads).toBe(0);
+      first.source.categories.set('movie', [category('movie', '1', 'FR | Example')]);
+      const reads = [first.repo.categories('movie'), first.repo.categories('series')];
       await flush();
-      const [row] = storage.rows('salon-cache', CACHE_STORES.categories);
-      expect(row).not.toHaveProperty('rulesVersion');
-      expect(JSON.stringify(log.lines)).toContain('language rules not loaded');
-      expect(JSON.stringify(log.lines)).not.toContain('secret');
+      tagger.give();
+      await Promise.all(reads);
+      expect(tagger.loads).toBe(1);
+      await flush();
 
-      tagger.works = true;
-      expect((await repo.categories('live')).data[0]?.langTags).toEqual(['other']);
-      await flush();
-      expect(source.count('listCategories')).toBe(1);
-      expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
-        { rulesVersion: tagger.version, data: [{ langTags: ['other'] }] },
-      ]);
+      const next = lateTagger();
+      const second = await setup({ storage, tagger: next });
+      expect(tagsOf(await second.repo.categories('movie'))).toEqual(['fr']);
+      expect(next.loads).toBe(0);
     });
 
-    it('while they can’t, a list stored by other rules keeps the tags it has', async () => {
+    it('that never answer: a new list comes after three seconds, a second one at once', async () => {
+      const { repo, source, clock } = await setup({ tagger: lateTagger() });
+      source.categories.set('live', [category('live', '1', 'DE | Example')]);
+      const read = repo.categories('live');
+      let isHere = false;
+      void read.then(() => {
+        isHere = true;
+      });
+      await flush();
+      clock.advance(WAIT_MS - 1);
+      await flush();
+      expect(isHere).toBe(false);
+      clock.advance(1);
+      expect(tagsOf(await read)).toEqual(['']);
+      expect(await repo.categories('movie')).toMatchObject({ origin: 'network' });
+    });
+
+    it('that never answer: a stored list comes after three seconds, with the tags it has', async () => {
       const storage = createMemoryStorage();
       const first = await setup({ storage });
       first.source.categories.set('live', [category('live', '1', 'FR | Example')]);
       await first.repo.categories('live');
       await flush();
-      const tagger = lateTagger(CONTENT_LANGUAGE_RULES.dataVersion + 1);
-      const second = await setup({ storage, tagger });
-      const read = await second.repo.categories('live');
-      expect(read).toMatchObject({ origin: 'cache', data: [{ langTags: ['fr'] }] });
+      const second = await setup({ storage, tagger: lateTagger(TODAY + 1) });
+      const read = second.repo.categories('live');
       await flush();
-      expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
-        { rulesVersion: CONTENT_LANGUAGE_RULES.dataVersion },
+      second.clock.advance(WAIT_MS);
+      expect(await read).toMatchObject({ origin: 'cache', data: [{ langTags: ['fr'] }] });
+      await flush();
+      expect(stored(storage)).toMatchObject([{ rulesVersion: TODAY }]);
+    });
+
+    it('refused: a new list has no tags; they are asked for again, and the screens are told', async () => {
+      const tagger = lateTagger();
+      const { repo, source, storage, log, clock, events } = await setup({ tagger });
+      source.categories.set('live', [category('live', '1', 'DE | Example')]);
+      const read = repo.categories('live');
+      await flush();
+      tagger.refuse();
+      const before = await read;
+      expect(tagsOf(before)).toEqual(['']);
+      await flush();
+      expect(stored(storage)[0]).not.toHaveProperty('rulesVersion');
+      expect(JSON.stringify(log.lines)).not.toContain('secret');
+      expect(events).toEqual([]);
+
+      clock.advance(RETRY_MS.first);
+      tagger.give();
+      await flush();
+      expect(events).toEqual([{ ref: { store: 'categories', kind: 'live' }, changed: true }]);
+      const after = await repo.categories('live');
+      expect(tagsOf(after)).toEqual(['other']);
+      // The provider's answer is the same one.
+      expect(after.fetchedAt).toBe(before.fetchedAt);
+      await flush();
+      expect(source.count('listCategories')).toBe(1);
+      expect(stored(storage)).toMatchObject([
+        { rulesVersion: tagger.version, data: [{ langTags: ['other'] }] },
       ]);
+    });
+
+    it('late by more than the wait: the lists of both kinds are tagged, one says nothing', async () => {
+      const tagger = lateTagger();
+      const { repo, source, clock, events } = await setup({ tagger });
+      source.categories.set('live', [category('live', '1', 'DE | Example')]);
+      source.categories.set('movie', [category('movie', '1', 'Example')]);
+      const reads = [repo.categories('live'), repo.categories('movie')];
+      await flush();
+      clock.advance(WAIT_MS);
+      await Promise.all(reads);
+      tagger.give();
+      await flush();
+      // "Example" is not sure with the rules too.
+      expect(events).toEqual([{ ref: { store: 'categories', kind: 'live' }, changed: true }]);
+    });
+
+    it('here before the list is stored: its tags come all the same', async () => {
+      const tagger = lateTagger();
+      const storage = createMemoryStorage();
+      const { repo, source, clock, events } = await setup({ tagger, storage });
+      source.categories.set('live', [category('live', '1', 'DE | Example')]);
+      const read = repo.categories('live');
+      await flush();
+      clock.advance(WAIT_MS);
+      // Together: the rules are here while the list is on its way to the cache.
+      tagger.give();
+      expect(tagsOf(await read)).toEqual(['']);
+      await flush();
+      expect(events).toHaveLength(1);
+      expect(tagsOf(await repo.categories('live'))).toEqual(['other']);
+    });
+
+    it('refused while a stored list is fetched again: what has the same name keeps its tags', async () => {
+      const storage = createMemoryStorage();
+      const first = await setup({ storage });
+      const names = [category('live', '1', 'DE | Example'), category('live', '2', 'FR | Example')];
+      first.source.categories.set('live', names);
+      await first.repo.categories('live');
+      await flush();
+
+      const tagger = lateTagger();
+      const { repo, source, events, clock } = await setup({ storage, tagger });
+      source.categories.set('live', names);
+      const refresh = async () => {
+        const read = repo.categories('live', { forceRefresh: true });
+        await flush();
+        tagger.refuse();
+        return read;
+      };
+      // The same names: the same list, so nobody is told of a change, and nothing is left to do.
+      expect(tagsOf(await refresh())).toEqual(['other', 'fr']);
+      await flush();
+      expect(events).toEqual([]);
+      expect(stored(storage)).toMatchObject([{ rulesVersion: TODAY }]);
+      clock.advance(RETRY_MS.last);
+      expect(tagger.loads).toBe(1);
+
+      source.categories.set('live', [
+        category('live', '9', 'DE | Example'),
+        category('live', '2', 'TR | Example'),
+      ]);
+      expect(tagsOf(await refresh())).toEqual(['other', '']);
+      await flush();
+      expect(stored(storage)[0]).not.toHaveProperty('rulesVersion');
+      clock.advance(RETRY_MS.first);
+      tagger.give();
+      await flush();
+      expect(tagsOf(await repo.categories('live'))).toEqual(['other', 'other']);
+      expect(stored(storage)).toMatchObject([{ rulesVersion: TODAY }]);
+    });
+
+    it('nothing is asked for, or said, once the session is closed or the cache cleared', async () => {
+      for (const end of ['dispose', 'clear'] as const) {
+        const tagger = lateTagger();
+        const { repo, source, clock, events } = await setup({ tagger });
+        source.categories.set('live', [category('live', '1', 'DE | Example')]);
+        const read = repo.categories('live');
+        await flush();
+        tagger.refuse();
+        await read;
+        await flush();
+        if (end === 'clear') await repo.clear('all');
+        else repo.dispose();
+        clock.advance(RETRY_MS.last);
+        tagger.give();
+        await flush();
+        expect([tagger.loads, events]).toEqual([1, []]);
+      }
     });
   });
 });

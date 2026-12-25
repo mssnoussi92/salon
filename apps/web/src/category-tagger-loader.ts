@@ -8,7 +8,7 @@ interface PartScope {
   readonly salonCategoryTagger?: CategoryTagger;
 }
 
-async function loadPart(): Promise<void> {
+async function loadPart(signal: AbortSignal | undefined): Promise<void> {
   if (import.meta.env.DEV) {
     // The dev server and the browser tests run module workers, which have no `importScripts`.
     await import('./category-tagger.ts');
@@ -16,7 +16,7 @@ async function loadPart(): Promise<void> {
   }
   // Asked for first without blocking: `importScripts` stops the whole worker, its other requests
   // included, for as long as the server takes. It then finds the file in the cache.
-  const answer = await fetch(partUrl);
+  const answer = await fetch(partUrl, signal === undefined ? {} : { signal });
   if (!answer.ok) throw new Error(`category tagger: HTTP ${String(answer.status)}`);
   await answer.arrayBuffer();
   (self as unknown as PartScope).importScripts(partUrl);
@@ -24,8 +24,8 @@ async function loadPart(): Promise<void> {
 
 export const categoryTagger: CategoryTagger = {
   version: LANGUAGE_RULES_VERSION,
-  async load() {
-    await loadPart();
+  async load(signal) {
+    await loadPart(signal);
     const tagger = (self as unknown as PartScope).salonCategoryTagger;
     if (tagger === undefined) throw new Error('category tagger: nothing loaded');
     return tagger.load();

@@ -18,6 +18,7 @@ import {
 } from './catalogue.test-support.ts';
 import { createMemoryStorage } from './memory-storage.test-support.ts';
 import { createRequestScheduler } from './request-scheduler.ts';
+import { createTagRules } from './tag-rules.ts';
 
 // Placeholders only (AGENTS.md rule 2).
 const BASE = 'http://provider.example:8080';
@@ -70,7 +71,7 @@ async function compose() {
   const db = await openCatalogueCache({ storage, log });
   // The same limit as the provider's guard, as the data runtime gives both (OD-13 item 3).
   const repo = createCatalogueRepository({
-    tagger: createCategoryTagger(),
+    tagRules: createTagRules({ tagger: createCategoryTagger(), clock, log }),
     accountId: ACCOUNT,
     source,
     db,

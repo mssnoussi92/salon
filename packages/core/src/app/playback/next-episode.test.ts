@@ -14,7 +14,7 @@ import {
   flush as settleData,
   testClock,
 } from '../../data/catalogue.test-support.ts';
-import type { Cached, LoadOpts } from '../../data/index.ts';
+import { createTagRules, type Cached, type LoadOpts } from '../../data/index.ts';
 import { createMemoryStorage } from '../../data/memory-storage.test-support.ts';
 import {
   createCategoryTagger,
@@ -220,7 +220,7 @@ describe('end to end: the repository, the controller and its lease', () => {
       db,
       clock,
       log,
-      tagger: createCategoryTagger(),
+      tagRules: createTagRules({ tagger: createCategoryTagger(), clock, log }),
     });
     const spec = specs.open();
     const finder = createNextEpisodes({ catalogue: repo, itemOf });

@@ -51,6 +51,7 @@ import {
   createCatalogueRepository,
   createIndexPages,
   createRequestScheduler,
+  createTagRules,
   openCatalogueCache,
   type SessionCatalogue,
 } from '../data/index.ts';
@@ -128,6 +129,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   const budget =
     limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
   const search = createCachedSearch({ clock, log });
+  const tagRules = createTagRules({ tagger: deps.tagger, clock, log });
   const sessions = new Map<AccountId, Session>();
   /** The open of each account still waiting for the cache; a close or a newer open replaces it. */
   const opening = new Map<AccountId, object>();
@@ -213,7 +215,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         db,
         clock,
         log,
-        tagger: deps.tagger,
+        tagRules,
         maxCategoryBytes: limits.maxCategoryBytes,
         listRefused: createIndexPages({
           http: deps.transport,
