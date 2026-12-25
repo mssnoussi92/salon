@@ -17,7 +17,12 @@ const channel = (id: string): EveningChannel => {
   return asked;
 };
 const keyOf = (id: string) => itemKeyOf(LIBRARY_KEY, 'live', id);
-const NEWS: Programme = { title: 'The news', start: 0, end: 3_600_000 };
+const NEWS: Programme = {
+  channelId: 'guide',
+  title: 'The news',
+  start: 0,
+  end: 3_600_000,
+};
 
 function setUp(answers: Readonly<Record<string, readonly Programme[] | Error>>) {
   const clock = manualClock();

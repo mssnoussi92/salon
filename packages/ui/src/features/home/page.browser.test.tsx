@@ -37,6 +37,7 @@ const EVENING = new Date(2026, 0, 5, 21, 14).getTime();
 const film = (id: string, updatedAt: number, title = `Film ${id}`) =>
   inProgress('movie', id, { updatedAt, snapshot: { title } });
 const programme = (title: string, from: number, minutes: number): Programme => ({
+  channelId: 'guide',
   title,
   start: EVENING + from * MINUTE,
   end: EVENING + (from + minutes) * MINUTE,
@@ -129,11 +130,11 @@ describe.each(['phone', 'small', 'fold', 'laptop'] as const)('on the %s, in Fren
     const s = await open(size);
     const mores = [...s.host.querySelectorAll<HTMLElement>('main [aria-haspopup="menu"]')];
     expect(mores.length).toBeGreaterThan(3);
+    // A mouse's may be smaller (05 §2.16).
+    const least = size === 'laptop' ? 32 : 48;
     for (const more of mores) {
-      if (size !== 'laptop') {
-        expect(box(more).width).toBeGreaterThanOrEqual(48);
-        expect(box(more).height).toBeGreaterThanOrEqual(48);
-      }
+      expect(box(more).width).toBeGreaterThanOrEqual(least);
+      expect(box(more).height).toBeGreaterThanOrEqual(least);
       expect(more.parentElement?.closest('button')).toBeNull();
     }
   });

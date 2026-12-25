@@ -36,6 +36,7 @@ const EVENING = new Date(2026, 0, 5, 21, 14).getTime();
 const MORNING = new Date(2026, 0, 5, 9, 30).getTime();
 
 const programme = (title: string, start: number, minutes: number): Programme => ({
+  channelId: 'guide',
   title,
   start,
   end: start + minutes * MINUTE,
