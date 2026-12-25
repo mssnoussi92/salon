@@ -1062,12 +1062,16 @@ function BrowseView({
   return <BrowseBody key={key} model={browse} from={from} tv={tv} />;
 }
 
-/** S11 for one section of one feature instance. `tv`: the TV's half (UI-21), when it was asked for. */
-export function browseScreen(
+/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
+const tvHalf = async () => await import('./tv-browse.tsx');
+
+/** S11 for one section of one feature instance. */
+export async function browseScreen(
   shared: BrowseShared,
   section: BrowseSection,
-  tv: TvBrowse | null = null,
-): ScreenModule {
+): Promise<ScreenModule> {
+  // Without its half, or once switched to TV, the screen draws its wall as the others do.
+  const tv = shared.tvStage?.() === true ? await tvHalf().catch(() => null) : null;
   return defineScreen({
     createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
     View: (props) => <BrowseView {...props} tv={tv} />,

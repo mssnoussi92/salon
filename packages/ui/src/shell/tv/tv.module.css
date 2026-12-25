@@ -168,6 +168,52 @@
   margin-inline-start: 1.5rem;
 }
 
+/* ---- The header as the wall's top line (05 §3.2): 48 → 112, the sections, the accounts, the clock alone
+   at the far end. It lies on the still layer, so it paints no wall of its own and hides nothing. Its parts
+   are known by their place in it: their classes are header.module.css's, in everyone's first download. ---- */
+:root[data-tv-stage] header {
+  background-color: transparent;
+  background-image: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header::after {
+  content: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header > div {
+  flex-wrap: nowrap;
+  block-size: 7rem;
+  padding-block-start: 3rem;
+}
+
+:root[data-ui='tv'][data-tv-stage] header p:first-child {
+  flex: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header nav {
+  flex: none;
+  order: 1;
+  margin-block-start: 0;
+  margin-inline-start: var(--space-6);
+  margin-inline-end: var(--space-6);
+}
+
+/* Settings, beside the other sections. */
+:root[data-ui='tv'][data-tv-stage] header nav > div > div:last-child {
+  margin-inline-start: var(--space-2);
+}
+
+:root[data-ui='tv'][data-tv-stage] header p + div {
+  flex: 1 1 auto;
+  order: 2;
+}
+
+:root[data-ui='tv'][data-tv-stage] header p + div > p:first-child {
+  order: 1;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+
 /* ---- The columns on the table (05 §3.2): the categories 96 → 396, what one chooses from 430 → 1824,
    each box with the 16 TV px of room its list keeps around its tiles. ---- */
 .rail {

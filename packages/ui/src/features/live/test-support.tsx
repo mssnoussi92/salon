@@ -443,7 +443,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
-        ...(options.tvStage === undefined ? {} : { tvStage: options.tvStage }),
+        tvStage: () => options.tvStage === true,
       }),
       player,
     ],

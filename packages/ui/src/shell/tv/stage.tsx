@@ -31,8 +31,10 @@ export function TvStage({ light, tableTop }: TvStageProps) {
   useLayoutEffect(() => {
     const { dataset } = document.documentElement;
     dataset['light'] = light;
+    dataset['tvStage'] = '';
     return () => {
       delete dataset['light'];
+      delete dataset['tvStage'];
     };
   }, [light]);
   return (

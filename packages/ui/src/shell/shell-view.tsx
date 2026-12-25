@@ -83,6 +83,7 @@ const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
   tv: undefined,
   desktop: undefined,
   narrow: styles.narrow,
+  stage: undefined,
 };
 
 /** Nothing of touch in the other modes. */
@@ -124,7 +125,7 @@ function HeaderFrame(props: {
   const mode = useUiMode();
   const layout = useHeaderLayout(mode, frame);
   const touch = mode === 'touch';
-  // The TV's screens on the stage (UI-21): the header is the wall's top line (05 §3.2).
+  // The TV's rebuilt screens stand on the stage (UI-21): the header is the wall's top line (05 §3.2).
   const staged = useStore(stage.now).tableTop !== 134 && mode === 'tv';
   // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
   useEffect(() => {
@@ -153,7 +154,7 @@ function HeaderFrame(props: {
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
       {!touch ? (
-        <Header model={header} layout={layout} staged={staged} />
+        <Header model={header} layout={staged ? 'stage' : layout} />
       ) : (
         shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />
       )}

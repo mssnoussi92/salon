@@ -1263,8 +1263,13 @@ function LiveView({ model: host, tv }: ScreenProps<LiveHost> & { readonly tv: Tv
   );
 }
 
-/** S10 for one feature instance. `tv`: the TV's half (UI-21), when it was asked for. */
-export function liveScreen(shared: LiveShared, tv: TvLive | null = null): ScreenModule {
+/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
+const tvHalf = async () => await import('./tv-live.tsx');
+
+/** S10 for one feature instance. */
+export async function liveScreen(shared: LiveShared): Promise<ScreenModule> {
+  // Without its half, or once switched to TV, the screen draws its list as the others do.
+  const tv = shared.tvStage?.() === true ? await tvHalf().catch(() => null) : null;
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
     View: (props) => <LiveView {...props} tv={tv} />,

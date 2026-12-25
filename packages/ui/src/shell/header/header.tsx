@@ -39,6 +39,7 @@ const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
   tv: undefined,
   desktop: styles.oneLine,
   narrow: styles.twoLines,
+  stage: undefined,
 };
 
 /** The clock, hours and minutes in the interface language's form ("21:40", 05 §7.6). */
@@ -237,16 +238,12 @@ export interface HeaderProps {
   readonly model: HeaderModel;
   /** The layout for the mode and the window's size; the shell's frame keeps its room. */
   readonly layout: HeaderLayout;
-  /** The TV's one line on the wall (05 §3.2; UI-21), over a screen that stands on the stage. */
-  readonly staged?: boolean;
 }
 
 /** The header of the top screen's section; nothing when the screen has none (03 §3.6). */
-export function Header({ model, layout, staged = false }: HeaderProps) {
+export function Header({ model, layout }: HeaderProps) {
   const section = useStore(model.section);
-  return section === null ? null : (
-    <HeaderBar model={model} section={section} layout={layout} staged={staged} />
-  );
+  return section === null ? null : <HeaderBar model={model} section={section} layout={layout} />;
 }
 
 /**
@@ -271,8 +268,11 @@ function HeaderBar({
   model,
   section,
   layout,
-  staged,
-}: Required<HeaderProps> & { readonly section: TopSection }) {
+}: {
+  readonly model: HeaderModel;
+  readonly section: TopSection;
+  readonly layout: HeaderLayout;
+}) {
   const translator = useTranslator();
   const { t } = translator;
   const app = useApp();
@@ -283,7 +283,7 @@ function HeaderBar({
   const collapsed = useStore(model.collapsed);
   const switcher = useSwitcher();
   // One line on a wide desktop: the tabs, then the chip; two lines elsewhere: the chip above the tabs.
-  const oneLine = layout === 'desktop' || staged;
+  const oneLine = layout === 'desktop' || layout === 'stage';
   // A desktop window of a phone's width (a phone switched to Desktop): the strip holds one line
   // only without the clock and with the chip as its icon, as on the phone (UI-06a). The shell
   // keeps the room of two lines, never three.
@@ -301,7 +301,7 @@ function HeaderBar({
       <header
         class={cx(
           styles.header,
-          staged ? cx(styles.oneLine, styles.staged) : LAYOUT_CLASS[layout],
+          LAYOUT_CLASS[layout],
           small && styles.small,
           several !== null && styles.several,
           collapsed && mode === 'tv' && styles.collapsed,

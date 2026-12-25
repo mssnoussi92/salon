@@ -442,7 +442,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     player,
     ...(options.prefs === undefined ? {} : { prefs: options.prefs }),
     ...(options.details === undefined ? {} : { details: options.details }),
-    ...(options.tvStage === undefined ? {} : { tvStage: options.tvStage }),
+    tvStage: () => options.tvStage === true,
     ...(options.accounts === undefined
       ? {}
       : { takingPart: options.accounts.takingPart, view: options.accounts.view }),
