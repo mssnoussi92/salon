@@ -37,6 +37,7 @@ import {
 } from './rows.ts';
 import type { FileProblem, IndexFile } from './types.ts';
 import { bytesToPack, tooHeavy } from './weigh.ts';
+import type { Unbroken } from './worker-end.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -97,13 +98,13 @@ function zipped(bytes: Uint8Array): Buffer {
 }
 
 /** The matcher's rows as members. `packedOf` reads them back in the same order. */
-function membersOf(packed: PackedRows): Buffer[] {
+function membersOf(packed: PackedRows, zip: typeof zipped): Buffer[] {
   const { words, places, ranges, bareAt } = packed;
   const { titleEnds, rowEnds, placeOf, positions, cells } = packed;
   return [
-    zipped(Buffer.from(JSON.stringify({ words, places, ranges }))),
-    zipped(bareAt),
-    ...[titleEnds, rowEnds, placeOf, positions, cells].map((list) => zipped(bytesOf(list))),
+    zip(Buffer.from(JSON.stringify({ words, places, ranges }))),
+    zip(bareAt),
+    ...[titleEnds, rowEnds, placeOf, positions, cells].map((list) => zip(bytesOf(list))),
   ];
 }
 const MATCHER_MEMBERS = 7;
@@ -141,12 +142,14 @@ export interface IndexFileMaker {
 
 /**
  * `categories`: of the titles to come, with their language tags. `room`: how much memory there is, in
- * bytes, when it is asked.
+ * bytes, when it is asked. `unbroken`: in the build's worker, for each member (worker-end.ts).
  */
 export function createIndexFileMaker(
   categories: readonly Category[],
   room: () => number = () => Infinity,
+  unbroken: Unbroken = (make) => make(),
 ): IndexFileMaker {
+  const zip = (bytes: Uint8Array): Buffer => unbroken(() => zipped(bytes));
   const counts: Record<CatalogueKind, number> = { live: 0, movie: 0, series: 0 };
   const titlesIn = new Map<string, number>();
   const categoryKey = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
@@ -157,7 +160,7 @@ export function createIndexFileMaker(
   let lines: string[] = [];
   let letters = 0;
   const closeBlock = (): void => {
-    blocks.push(zipped(Buffer.from(lines.join(''))));
+    blocks.push(zip(Buffer.from(lines.join(''))));
     lines = [];
     letters = 0;
   };
@@ -187,9 +190,9 @@ export function createIndexFileMaker(
       if (lines.length > 0) closeBlock();
       if (bytesToPack(rows) > room()) throw tooHeavy('load-category');
       const packed = packRows(rows);
-      const matcher = membersOf(packed);
+      const matcher = membersOf(packed, zip);
       const lists = packFacts(facts, packed.positions);
-      const factMembers = FACT_LISTS.map((list) => [list, zipped(bytesOf(lists[list]))] as const);
+      const factMembers = FACT_LISTS.map((list) => [list, zip(bytesOf(lists[list]))] as const);
       const header: FileHeader = {
         format: FILE_FORMAT,
         builtAt,
