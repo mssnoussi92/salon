@@ -30,7 +30,7 @@ import {
   type TouchShell,
 } from '../../shell/touch/test-support.tsx';
 import type { AccountPages, Navigation } from '../../shell/types.ts';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom } from '../../virtual/test-support.tsx';
 import type { ItemOpener } from '../browse/types.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import { searchFeature } from './index.ts';
@@ -156,7 +156,6 @@ export interface SearchHarness extends TouchShell {
   readonly search: FakeSearch;
   readonly deps: ReturnType<typeof fakeDeps>;
   readonly clock: ManualClock;
-  readonly dom: Dom;
   input(): HTMLInputElement;
   /** The person types: the field shows it, and the model hears it. */
   write(text: string): void;
@@ -200,11 +199,13 @@ export interface SearchOptions {
   readonly service?: SearchDeps['service'];
   /** Stays on Home. */
   readonly closed?: boolean;
+  /** In a real browser, whose boxes have their own sizes. */
+  readonly laidOut?: boolean;
 }
 
 /** The shell with Home, Search and the pages it opens, on Search. */
 export async function startSearch(options: SearchOptions): Promise<SearchHarness> {
-  const dom = installDom(1200, 600);
+  const dom = options.laidOut === true ? undefined : installDom(1200, 600);
   const clock = manualClock();
   const search = fakeSearch();
   const deps = fakeDeps();
@@ -238,7 +239,6 @@ export async function startSearch(options: SearchOptions): Promise<SearchHarness
     search,
     deps,
     clock,
-    dom,
     input() {
       const found = shell.element.querySelector<HTMLInputElement>('input[role="searchbox"]');
       if (found === null) throw new Error('no field');
@@ -262,7 +262,7 @@ export async function startSearch(options: SearchOptions): Promise<SearchHarness
     titles: () => [...shell.element.querySelectorAll('h2')].map((h) => plain(h.textContent)),
     end() {
       shell.stop();
-      dom.restore();
+      dom?.restore();
     },
   };
   running.push(harness);
