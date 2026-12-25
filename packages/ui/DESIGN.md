@@ -4,38 +4,47 @@ The notes a feature needs about the shell that aren't in a type's comment. Compo
 kit's own files. Virtualiser: [`src/virtual/DESIGN.md`](src/virtual/DESIGN.md). Focus engine:
 [`packages/focus/DESIGN.md`](../focus/DESIGN.md).
 
-## 1. The header (UI-07)
-Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6). It lives in
-`src/shell/header/` and is the shell's, not a feature's:
+## 1. The frame: the TV's header, the laptop's stage (UI-07, UI-13b)
+Every top-level screen shares one line at the top (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6). It is the
+shell's, not a feature's. **The TV** has today's header (`src/shell/header/`) until its half of
+`UI-13b`; **the laptop** has the stage (`src/shell/desktop/`, `src/shell/stage/`); **touch** has the
+title's line and the table (§5).
 
-- **The account strip** (TV, desktop): the clock, the expiry chip from the session's status
-  and countdown (by the provider's clock, US-09 AC3), and the account chip. The chip opens a small
-  menu: the account's name, masked host and status, and Sign out (WSK-02's, behind a confirm
-  whose safe action is Cancel). A popover under the chip on TV and desktop, a sheet on touch.
-  The popover closes as Back does on a click or tap outside it (its scrim), the focus back on the
-  chip; the sheet closes the same way, or with ✕ or a drag down. A press on any scrim leaves
-  the focus in the dialog. The account switcher and the Accounts manager take this menu over
-  with US-07 and US-06.
+**The laptop's stage** (05 §2.12 to §2.14, §3.6; why it is so: [`shell/stage/DESIGN.md`](src/shell/stage/DESIGN.md)):
+- **What a screen does:** its route names the kind of screen (`RouteDef.stage`), and the screen says its
+  words with `useWall(…)`. A screen that does neither gets the plain stage: the line, then its page on
+  the table. Nothing else: a screen draws no background, no title over the table and no light.
+- **The screen is the table:** `<main>` has the table's matter, its two round corners and its lit edge,
+  and starts at the table's edge. `--screen-block-size` is what is left of the window under it. The
+  document scrolls; the line stays, with the wall behind it.
+- **The keys and the page:** the engine never scrolls. A list has its own reveal; a page of controls
+  gives its zone `reveal={pageReveal}` (`shell/page-reveal.ts`). The wall's keys and the line bring the
+  page back to its top, and a new screen starts there.
+- **The line:** the mark, the sections in words, the accounts with their words (the nickname is cut first),
+  the clock. One line at every width: under 960 px the accounts are their icon, under 800 the sections
+  too. One level down the clock alone.
+- **The chunk:** `desktop/entry.ts` asks for it on a laptop only, with the first screen's; the window's
+  view is another (`stage/window.tsx`), which nothing waits for.
+- **One more choice:** the kit's `SideSheet` (groups, values, a tick), from the inline-end edge, or beside
+  its key when it has six lines at most. On touch it is the kit's `Sheet`.
+
+**The TV's header:**
+
+- **The account strip:** the clock, the expiry chip from the session's status
+  and countdown (by the provider's clock, US-09 AC3), and the account chip, which opens the switcher in
+  a popover under it. On every device the popover closes as Back does on a click or tap outside it (its
+  scrim), the focus back on its key; a sheet closes the same way, or with ✕ or a drag down. A press on
+  any scrim leaves the focus in the dialog.
 - **The tabs:** Home, Live TV, Movies, Series, and Settings apart at the far end
   (`TOP_SECTIONS` in `sections.ts`). A tab is selected **on focus**, 350 ms after the focus lands
   on it, so a fast walk across them loads nothing; the focus stays on the tab, and the next arrow
   still moves across the tabs. OK, Down, a click or a tap selects at once and moves into the
   content.
-- **The layouts** (UI-06a; `src/shell/touch-layout.ts`, `useHeaderLayout`): the mode picks the
-  family, the window's size the layout inside it.
+- **The layouts** (UI-06a; `src/shell/touch-layout.ts`): the mode picks the family, the window's
+  size the layout inside it.
   - TV: two lines down to y = 198 TV px; both slide up out of view while the screen's list is
     past its first line and the focus isn't in the header.
-  - Desktop: one line, the tabs between the wordmark and the strip, from 1,024 px and while it
-    holds (its tabs never wrap; the tabs' slots are measured against the nav, so French, a long
-    nickname or the expiry chip get two lines too; never the nav's `scrollWidth`, which also
-    counts the focus ring drawn outside Settings once the keyboard is in use, CHORE-UI-8).
-    Otherwise two lines, as on TV: the strip, then the five tabs as a
-    row of equal stacked tabs (`narrow`). The shell keeps room for two lines only, so the strip
-    never wraps: the nickname is cut to the room left, and under 600 px (a phone switched to
-    Desktop) the clock goes and the account chip is its icon, as on the phone; the chips then
-    keep their width and the Staging badge is the first thing to go, whole, in the narrowest
-    window. A real Chromium checks the boxes, in a wide font too (`header-layout.browser.test.tsx`,
-    the `ui-layout` Vitest project).
+  - The laptop: the stage, above.
   - Touch: the title's line and the table instead, §5.
   - A screen picks its own touch layout with `useTouchLayout(mode)` (`'phone' | 'landscape' |
     'tablet'`, `null` off touch; the header's queries), UI-06b: browse's grid has 3 columns on
@@ -45,8 +54,8 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
     arrow) puts its arrow on the content edge on touch.
 - **Where it shows:** above any screen whose route names a `section`. Welcome, detail pages, the
   player and the forms name none: no header.
-- **The Staging tag** (FND-07, on the `:8080` origins): beside the wordmark while the header
-  shows; without it, a small tab at the top in the middle, inside the band above every screen's
+- **The Staging tag** (FND-07, on the `:8080` origins): beside the wordmark while the TV's header
+  shows; everywhere else a small tab at the top in the middle, inside the band above every screen's
   first control, clicks going through it (CHORE-UI-8: in the top end corner it sat on the
   player's Full screen and crowded ‹ Back). It hangs from the edge on the phone and the desktop,
   16 px high; on TV it sits 16 TV px down, out of the strip a TV that crops its edges would hide,
@@ -63,8 +72,7 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
 - **A screen's own layout:** `useMediaQuery(query, fallback)` follows a query (a resize, a
   rotation, the Fold opening); `TABLET_QUERY` is the touch tablet's.
 - **Two or more saved accounts** (US-69; ADR-0020 §9; `HeaderAccount.several`, null with one): the
-  chip names the view, "All accounts" (`◫`) or the nickname; in a window under 600 px wide "All" is
-  the word and a nickname drops the account icon. Under All accounts the expiry chip is the
+  chip names the view, "All accounts" (`◫`) or the nickname. Under All accounts the expiry chip is the
   account's that expires soonest, named for a screen reader and in the banner. The strip's rules
   sit under `.several` in `header.module.css`, so a single account's header is untouched.
 - **Focus:** the header is its own `FocusScope` (`header`, order -1), above the screen's. Up from

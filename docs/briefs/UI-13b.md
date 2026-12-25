@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews §3 |
 | Design PR first? | **yes:** §3's types with tests, no view |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | **In review (PR #84), the design pull request.** Its merge freezes the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **The TV's side stays provisional until `UI-21` is measured on the owner's TV** (OD-28): `tableTop`'s values, `useWall` on the TV, the window's rhythm there. If `UI-21` changes one of them, a pull request changes the type and the laptop follows. **Next: the laptop's pull request;** which steps it takes and which wait: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9 |
+| Status | **Merged: the design pull request (#84)**, which froze the types and stores **for the laptop and for touch**, and the logic that draws nothing (the stores, the window's model, Back in a section, the held OK). **In review: the laptop's half of the first pull request** (b1, b2, b3, b4 and b5 for the laptop). **The TV's side stays provisional until `UI-21` is measured on the owner's TV** (OD-28): `tableTop`'s values, `useWall` on the TV, the window's rhythm there. If `UI-21` changes one of them, a pull request changes the type and the laptop follows. What waits: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9. Then the second pull request (b7, b8) |
 
 ## 1. Goal
 The TV and the laptop get the frame every screen of the new look stands in (OD-22): one line at the top, a wall that says what the remote is on, a table that holds what one chooses from, and one kind of sheet for the rest. `UI-14`, `UI-17` and `UI-18` start on the first pull request.
@@ -114,4 +114,5 @@ Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-
 ## Found since this brief was written (2026-12-23)
 - The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
 - `UI-13c` was merged first (#96), and its `touchLight` is a step of the default light already. The step above it, the route's own `stage`, comes with the laptop's pull request (`UI-13c` §3; DESIGN.md §3, §9).
-- The laptop's places of the light in 05 §2.12 are for a page 1440 wide, not 1280: the laptop's pull request corrects the line, and writes its widths in §3.6.
+- The laptop's places of the light in 05 §2.12 were for a page 1440 wide, not 1280: corrected with the laptop's pull request, which wrote its measures in §3.6.
+- **Back in a section on the laptop** (b5) goes Home at once, as 05 §5.2 row 7b and `back-climbs.ts` say: "the top of the page with the top line focused, then Home" is the TV's.

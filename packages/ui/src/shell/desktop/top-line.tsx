@@ -16,6 +16,7 @@ import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, tabId, type HeaderModel } from '../header/header-model.ts';
 import { useSwitcher, useTabKeys } from '../header/header.tsx';
 import { TOP_SECTIONS } from '../header/sections.ts';
+import { toTop } from '../stage/wall.tsx';
 import { useMediaQuery } from '../touch-layout.ts';
 import type { HeaderAccountsView, HeaderAccountView, TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
@@ -162,6 +163,7 @@ export function TopLine({ model }: { readonly model: HeaderModel }) {
             layout="row"
             rememberLast={false}
             defaultChild="tabs"
+            reveal={toTop}
             class={styles.bar}
           >
             <Sections model={model} section={section} />

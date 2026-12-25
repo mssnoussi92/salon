@@ -1,6 +1,7 @@
 /* The words on the wall (UI-13b; 05 §2.4, §3.6), at the laptop's sizes; the TV's come with its frame.
    The frame gives where they start (`--words-top`) and how far a line goes: `--title-w` in the first
-   colour of words, `--line-w` in the second, which needs a darker wall (05 §2.12). Logical longhands
+   colour of words, `--line-w` in the second, which needs a darker wall (05 §2.12), `--keys-w` the keys,
+   up to the window. Logical longhands
    only, no flexbox gap, no inset-* (04 §1.6). */
 .words {
   --control-height: 2.75rem;
@@ -101,6 +102,7 @@
 .chips {
   display: flex;
   flex: none;
+  align-items: center;
   margin-block-start: var(--space-3);
 }
 
@@ -132,8 +134,12 @@
   -webkit-line-clamp: 2;
 }
 
-.three {
-  -webkit-line-clamp: 3;
+/* Two in a window under 1,280 px, where the keys take a second line. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 1280px) {
+  .three {
+    -webkit-line-clamp: 3;
+  }
 }
 
 /* Over the wall's keys. With words the line is as wide as the plot over it, and the thread gives way. */
@@ -160,13 +166,22 @@
   white-space: nowrap;
 }
 
-/* Keys may lie on the light: they have a ground of their own. */
-.keys {
-  display: flex;
-  margin-block-start: var(--space-5);
+.chips > * + * {
+  margin-inline-start: var(--space-2);
 }
 
-.keys > * + * {
+/* Keys may lie on the light: they have a ground of their own. In a narrow window they take two lines
+   rather than reach the picture. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: var(--keys-w);
+  margin-block-start: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
+.keys > * {
+  margin-block-start: var(--space-2);
   margin-inline-start: var(--space-3);
 }
 
@@ -202,7 +217,6 @@
 .inline .keys {
   flex: 1 0 100%;
   justify-content: flex-end;
-  margin-block-start: var(--space-2);
 }
 
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
@@ -213,8 +227,8 @@
 
   .inline .keys {
     flex: none;
-    margin-block-start: 0;
+    margin-block-start: calc(-1 * var(--space-2));
     margin-inline-start: auto;
-    padding-inline-start: var(--space-6);
+    padding-inline-start: var(--space-4);
   }
 }

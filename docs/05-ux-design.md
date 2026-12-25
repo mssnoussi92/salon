@@ -425,7 +425,7 @@ Rules:
 ### 2.12 The wall and its light (new)
 - **The wall is every screen's ground,** the player's excepted (§3.7). It is painted once: a gradient from `wall-top` to `wall-low` on `body`, and `wall-light` on one fixed layer over it. Nothing scrolls it: content moves over it, and on touch the wall stays fixed behind the page.
 - **One lamp.** The light is one ellipse with a warm heart, behind the window's inner edge, and it cools to the wall's colour before it reaches the screen's edge. There is never a second light source, and never a glow around a control that isn't focused.
-- **Its place follows the kind of screen** (centre x, y, then its two radii). **TV:** Home at 1060, 340 (860 × 700, TV px), a film's and a series' page close to it, always behind the window's left side; 1390, 210 (900 × 460) behind the small window; at the top, 1330, 30 (840 × 500), on a screen without a window (Settings, the languages, the accounts received). `UI-13b` settles one place per table edge from these, with §3.6's widths. **Laptop,** at 1280 wide: 868, 224 (520 × 400) with a window; 1000, 40 (560 × 330) without. **On touch,** where a screen's route names its line (`touchLight`, `UI-13c` §3) and one that names none isn't redrawn yet and has no light:
+- **Its place follows the kind of screen** (centre x, y, then its two radii). **TV:** Home at 1060, 340 (860 × 700, TV px), a film's and a series' page close to it, always behind the window's left side; 1390, 210 (900 × 460) behind the small window; at the top, 1330, 30 (840 × 500), on a screen without a window (Settings, the languages, the accounts received). `UI-13b` settles one place per table edge from these, with §3.6's widths. **Laptop,** in px of a page 1440 wide (the two pictures are such pages, saved at 1280): behind the window's inner edge, 12 px outside it, so 868, 224 (520 × 400) with Home's window and 218 above the table's edge with the others, 176 with a radius of 216 behind the small one (376); without a window 1124, 40 (480 × 330), between the accounts and the clock, and 96 above the line under 1366 px, where that gap is too small for a light. Its horizontal radius is 36.1 % of the page's width at most (33.4 % without a window). **On touch,** where a screen's route names its line (`touchLight`, `UI-13c` §3) and one that names none isn't redrawn yet and has no light:
 
   | Kind of screen | `touchLight` | Phone, 412 wide | Fold, 884 wide |
   |---|---|---|---|
@@ -676,6 +676,20 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 | 678, 768 | 664 | 592 |
 
 The plot keeps §4.8's 720: it stands lower than the lamp's heart. The words keep these widths whatever the window shows.
+
+**The laptop's stage** (`UI-13b`), in px. A route names the kind of screen with the TV's number; the laptop has its own edge for it. The top line is 80 high, and the page scrolls under it.
+
+| `--table-top` on TV | The table's edge | The window | Words start at y | Title and sentence, at 1280 · 1366 · 1920 | Facts, at 1280 · 1366 · 1920 |
+|---|---|---|---|---|---|
+| 134 (the plain stage) | 80 | none | — | — | — |
+| 270 (a poster grid) | 168; 224 under 1280, the keys on a second line | none | 92 | one line: title, facts, chips, then the keys at its end | in it |
+| 376 | 272 | 280 × 202 | 112 | 797 · 873 · 1,419 | 762 · 836 · 1,380 |
+| 658 | 442 | 400 × 410 | 128 | 677 · 753 · 1,299 | 642 · 716 · 1,260 |
+| 660 | 480 | 528 × 410 | 104 | 549 · 625 · 1,171 | 514 · 588 · 1,132 |
+| 678 | 442 | 560 × 410 | 128 | 517 · 593 · 1,139 | 482 · 556 · 1,100 |
+| 768 | 528 | 560 × 410 (a code: 428 wide) | 104 | 517 · 593 · 1,139 | 482 · 556 · 1,100 |
+
+Under 1366 px the windows of 658 and 678 are 370 high and their words start at 112; under 1280 the windows get narrower with the page. The words stop 31 % of the lamp's radius before its centre in the first colour, 38.5 % in the second: 4.5:1 there, read from the pixels in Chromium at 1024, 1280, 1366, 1440 and 1920. The plot is 600 wide at most and has two lines under 1280 px. The keys may go as far as the window, on a second line if they must: they have a ground of their own.
 
 ### 3.7 The Android app's surfaces (new)
 Salon ships as **one Android app for the phone, the tablet and Android TV**, made of these same web screens with Android's own player under them (OD-22 item 4). [ADR-0021](adr/0021-android-app.md) holds the technique. Where this document still names the `DIST-07` launcher, read this app: those words change with `AND-01`, once the TV is measured. This section says what the design asks of each surface. The screens themselves are those of §4; they keep working in a browser, for the iPhone, the laptop and the LG.

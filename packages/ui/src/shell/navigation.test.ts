@@ -668,6 +668,28 @@ describe('focus and dialogs', () => {
     expect(s.nav.section.get()).toBe('series');
   });
 
+  it('gives the top route’s stage from the navigation on, before its chunk is there; on Back, a redirect and a reload too (UI-13b)', () => {
+    const film = deferred<ScreenModule>();
+    const extra: readonly RouteDef[] = [
+      { pattern: '/film', stage: { tableTop: 768, light: 'films' }, load: () => film.promise },
+      { pattern: '/old', load: loaded('old') },
+    ];
+    const redirect = (match: RouteMatch): string | null => (match.path === '/old' ? '/film' : null);
+    const s = setup('', extra, redirect);
+    s.nav.start();
+    expect(s.nav.stage.get()).toBeNull();
+    s.nav.navigate('/film');
+    expect(s.nav.screen.get().status).toBe('loading');
+    expect(s.nav.stage.get()).toEqual({ tableTop: 768, light: 'films' });
+    s.nav.back();
+    expect(s.nav.stage.get()).toBeNull();
+    s.nav.navigate('/old');
+    expect(s.nav.stage.get()).toMatchObject({ tableTop: 768 });
+    const reloaded = setup('#/film', extra);
+    reloaded.nav.start();
+    expect(reloaded.nav.stage.get()).toMatchObject({ tableTop: 768 });
+  });
+
   it('mirror writes the top entry again', () => {
     const s = setup();
     s.nav.start();

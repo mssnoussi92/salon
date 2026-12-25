@@ -2,6 +2,7 @@
 // and the wall's own keys, from what the screen says with `useWall`. The laptop's frame draws it
 // (shell/desktop); the TV's will. How far each line goes is the frame's (`--title-w`, `--line-w`): the
 // words stop where the lamp's light begins.
+import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
 import { Thread } from '../../components/thread.tsx';
@@ -13,6 +14,14 @@ import styles from './wall.module.css';
 
 /** Between the notice (-0.5) and the screen (0) in the engine's root column (DESIGN.md §5). */
 const WALL_ORDER = -0.25;
+
+/**
+ * A `reveal` for what stands over the table (05 §5.3 rule 4): reached by the keys it shows the page from
+ * its top, the whole wall and not the one key. A TV's page never scrolls.
+ */
+export function toTop(_at: FocusTarget, source: FocusSource): void {
+  if (source === 'keys') window.scrollTo(0, 0);
+}
 
 /** The title's sizes, the largest first (05 §2.4): the first it holds in is its own (DESIGN.md §7). */
 const STEPS = [styles.wall1, styles.wall2, styles.display];
@@ -117,6 +126,7 @@ export function Wall({ says, top, scope, covered }: WallProps) {
           layout="column"
           rememberLast={false}
           defaultChild={keys === undefined ? 'plot' : 'keys'}
+          reveal={toTop}
           class={styles.column}
         >
           <Title says={says} series={top === 660} />

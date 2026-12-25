@@ -5,6 +5,7 @@
 // window and the table with it; the lamp and the top line stay. A lazy chunk (entry.ts). In the player
 // (`light: 'off'`) there is no frame, until its screen says that nothing plays.
 import { useEffect, useLayoutEffect, useMemo } from 'preact/hooks';
+import { cx } from '../../components/control.ts';
 import { useApp } from '../context.ts';
 import { lazyPart } from '../lazy-part.ts';
 import { screenScope, type NavigationController } from '../navigation.ts';
@@ -70,12 +71,20 @@ export function DesktopStage({ model, stage, navigation }: DesktopStageProps) {
   const now = useStore(stage.now);
   const says = useStore(stage.parts.wall);
   const { key } = useStore(navigation.screen);
+  const deep = useStore(model.section) === null && now.tableTop === 134;
   const covered = useStore(useApp().overlays.dialogOpen);
   const lit = now.light !== 'off';
   useLight(lit, now);
+  // The page is the browser's: a new screen starts at its top. Before the screen's own effects, so that
+  // Back's focus then brings its card into view.
+  useLayoutEffect(() => window.scrollTo(0, 0), [key]);
   if (!lit) return null;
   return (
-    <div class={styles.wall} data-top={now.tableTop} data-window={says?.window?.kind}>
+    <div
+      class={cx(styles.wall, deep && styles.deep)}
+      data-top={now.tableTop}
+      data-window={says?.window?.kind}
+    >
       <div class={styles.lamp} />
       <TopLine model={model} />
       <ArchWindow stage={stage} says={says} />

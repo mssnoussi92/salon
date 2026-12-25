@@ -36,7 +36,7 @@ import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout, type Padding } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { measurePage, shiftFor, type PagePlaces } from '../tracks/page-scroll.ts';
+import { layoutTop, measurePage, shiftFor, type PagePlaces } from '../tracks/page-scroll.ts';
 import { DeviceFormats, FactLine, FORMATS_ZONE, KEY_TEST_BUTTON } from './device-report.tsx';
 import { createDiagnosticsModel, type DiagnosticsModel } from './diagnostics-model.ts';
 import styles from './diagnostics.module.css';
@@ -143,7 +143,7 @@ function usePageReveal(mode: UiMode, zones: { readonly formats: string; readonly
   const measure = (): void => {
     const element = page.current;
     if (element === null) return;
-    const known = measurePlaces(element, list.current, window.innerHeight);
+    const known = measurePlaces(element, list.current, window.innerHeight - layoutTop(element));
     places.current = known;
     if (mode === 'tv') write(Math.max(0, Math.min(shift.current, known.end - known.view)));
   };

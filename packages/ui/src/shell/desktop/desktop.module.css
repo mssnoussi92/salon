@@ -22,11 +22,12 @@
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
   --color-bg-surface-1: var(--color-key-low);
-  --screen-block-size: calc(var(--viewport-block-size) - var(--table-top) - var(--space-6));
+  --table-lead: var(--space-6);
+  --screen-block-size: calc(var(--viewport-block-size) - var(--table-top) - var(--table-lead));
 
   position: relative;
   min-block-size: calc(var(--viewport-block-size) - var(--table-top));
-  padding-block-start: var(--space-6);
+  padding-block-start: var(--table-lead);
   border-radius: var(--radius-table) var(--radius-table) 0 0;
   background-color: var(--color-table-low);
   background-image: var(--table-edge), var(--matter-table);
@@ -34,6 +35,11 @@
   background-size:
     100% 2px,
     100% var(--viewport-block-size);
+}
+
+/* A page one level down on the plain stage has its own room over its first line. */
+.deep ~ main {
+  --table-lead: 0rem;
 }
 
 /* ---- The wall's block: as high as the wall is over the table. One block per kind of screen, by the name
@@ -48,7 +54,7 @@
      window it stands between the accounts and the clock; in a window too narrow for both, above the line,
      so that every word on it stays readable. */
   --lamp-in: 19.75rem;
-  --lamp-y: -4.5rem;
+  --lamp-y: -6rem;
   --lamp-size: min(30rem, 33.4vw) 20.625rem;
   --lamp-x: calc(100% - var(--lamp-in));
 
@@ -58,6 +64,7 @@
   --lamp-radius: min(32.5rem, 36.1vw);
   --title-w: calc(100% - var(--window-inline) - 0.31 * var(--lamp-radius) + 2.25rem);
   --line-w: calc(100% - var(--window-inline) - 0.385 * var(--lamp-radius) + 2.25rem);
+  --keys-w: calc(100% - var(--window-inline) - var(--space-5));
 
   position: relative;
   block-size: var(--table-top);
@@ -70,6 +77,7 @@
 .wall:not([data-window]) {
   --title-w: calc(100% - 27.5rem);
   --line-w: calc(100% - 27.5rem);
+  --keys-w: 100%;
 }
 
 .wall[data-top='270'],

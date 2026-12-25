@@ -4,7 +4,7 @@
 // are the French of docs/05, because French is the longer of the two languages. What would come from a
 // provider or the user goes through `isolate()`, as types.ts asks. Tests only.
 import type { ComponentChildren } from 'preact';
-import { cx, useControl } from '../../../components/control.ts';
+import { useControl } from '../../../components/control.ts';
 import { isolate } from '../../../i18n/bidi.ts';
 import { Icon, type IconName } from '../../../icons/index.ts';
 import { FocusZone } from '../../focus/index.ts';
@@ -21,8 +21,6 @@ const WORDS = {
   sort: 'Tri : récents',
   more: 'Plus',
   resume: 'Reprendre',
-  resumeFrom: 'Reprendre à 56:00',
-  startOver: 'Depuis le début',
   favourite: 'Favori',
   typeInstead: 'Saisir les informations à la place',
   receive: 'Recevoir depuis mon téléphone',
@@ -49,23 +47,11 @@ const LIGHTHOUSE: WindowPicture = {
   seed: 'Le Phare de Brumeval',
 };
 
-/** A key of the kit's kind: an icon, a word. `desk`: at the laptop's size. */
-function Key(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly icon?: IconName;
-  /** Its accessible name, when it says more than its word. */
-  readonly name?: string;
-  readonly desk?: boolean;
-}) {
+/** A key of the kit's kind: an icon, a word. */
+function Key(props: { readonly id: string; readonly label: string; readonly icon?: IconName }) {
   const ref = useControl(props.id, {});
   return (
-    <button
-      ref={ref}
-      type="button"
-      class={cx(styles.key, props.desk === true && styles.isDesk)}
-      aria-label={props.name}
-    >
+    <button ref={ref} type="button" class={styles.key}>
       {props.icon !== undefined && <Icon name={props.icon} />}
       <span>{props.label}</span>
     </button>
@@ -110,24 +96,6 @@ export function Home(props: { readonly account?: string }) {
     size: 1,
     facts: 'Saison 2, épisode 4, fin à 21:32',
     window: POLAR,
-  });
-  return <Cards />;
-}
-
-/** The laptop's Home, at the TV's sizes: the latest film, its thread, two keys of its own (05 §4.5). */
-function HomeLaptop() {
-  useWall({
-    title: isolate('Le Phare de Brumeval'),
-    size: 1,
-    facts: '2019, 1 h 48, fin à 22:06',
-    progress: { at: 0.52 },
-    keys: (
-      <>
-        <Key id="resume" label={WORDS.resume} name={WORDS.resumeFrom} icon="play" desk />
-        <Key id="more" label={WORDS.more} icon="more" desk />
-      </>
-    ),
-    window: LIGHTHOUSE,
   });
   return <Cards />;
 }
@@ -192,7 +160,7 @@ export const ARABIC: FilmWords = {
   plot: 'تعثر حارسة المنارة في دفتر سلفها على آثار سفينة غارقة لا يريد أحد في القرية أن يتحدث عنها. وفي ليلة العاصفة يجيب ضوء بعيد ضوءها من عرض البحر، حيث لم يعد هناك شيء منذ أربعين سنة، ثم يطرق أحد الباب، ولا أثر لقدم على الرمل حول المنارة، ولا قارب عند الرصيف القديم.',
 };
 
-/** What a film's wall says on the TV and on the laptop alike. */
+/** What a film's wall says. */
 const filmWall = (words: FilmWords, window: WindowPicture) =>
   ({
     title: isolate(words.title),
@@ -227,26 +195,6 @@ export function Film(props: { readonly picture?: WindowPicture; readonly words?:
       <Key id="more" label={WORDS.more} icon="more" />
     </Keys>
   );
-}
-
-/**
- * The laptop's film page, begun, at the TV's sizes: the TV's wall, with the thread, its words and the
- * keys on it, under the plot (05 §4.8). The fullest wall a film has.
- */
-function FilmLaptop() {
-  useWall({
-    ...filmWall(BRUMEVAL, LIGHTHOUSE),
-    progress: { at: 0.52, words: '52 min restantes, fin à 22:06' },
-    keys: (
-      <>
-        <Key id="resume" label={WORDS.resume} name={WORDS.resumeFrom} icon="play" desk />
-        <Key id="favourite" label={WORDS.favourite} icon="star" desk />
-        <Key id="start" label={WORDS.startOver} icon="refresh" desk />
-        <Key id="more" label={WORDS.more} icon="more" desk />
-      </>
-    ),
-  });
-  return <Cards />;
 }
 
 function Series(props: { readonly title?: string }) {
@@ -393,10 +341,8 @@ const PLAYER: StageSpec = { tableTop: 744, light: 'off' };
 
 export const SCENES = {
   home: scene('home', { tableTop: 678 }, 'home', 'home', () => <Home />),
-  homeLaptop: scene('home-laptop', { tableTop: 678 }, 'home', 'home', () => <HomeLaptop />),
   live: scene('live', { tableTop: 376 }, 'live', 'live', () => <LiveTv />),
   film: scene('film', FILM_PAGE, null, null, () => <Film />),
-  filmLaptop: scene('film-laptop', FILM_PAGE, null, null, () => <FilmLaptop />),
   filmArabic: scene('film-arabic', FILM_PAGE, null, null, () => <Film words={ARABIC} />),
   series: scene('series', SERIES_PAGE, null, null, () => <Series />),
   // Everything a wall can hold at once, its title on two lines.
