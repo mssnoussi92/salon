@@ -77,6 +77,11 @@
   scroll-padding-block: var(--space-8) var(--space-4);
 }
 
+/* The desktop's ring stands farther out than the rows' small padding there. */
+:root[data-ui='desktop'] .body {
+  padding-block-start: var(--space-2);
+}
+
 .group {
   display: flex;
   flex-direction: column;

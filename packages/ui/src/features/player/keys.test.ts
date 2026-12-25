@@ -41,6 +41,7 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     keyHint: writable(false),
     canZap,
     lastWatched: writable<ChannelBanner | null>(null),
+    beside: writable({ up: null, down: null }),
     guide: null,
     uiMode: 'tv',
     view: writable<PlayerView>({ s: 'playing', muted: false, paused: false }),

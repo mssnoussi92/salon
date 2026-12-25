@@ -133,7 +133,7 @@ import {
 import type { PlayerTouch } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
-import { createZapping } from './zapping.ts';
+import { createZapping, type Beside } from './zapping.ts';
 
 /** What the screen shows, from the controller's state as this screen's item sees it. */
 export type PlayerView =
@@ -231,6 +231,8 @@ export interface PlayerModel extends ScreenModel {
    * whatever its list; null for a film and until a second channel was tuned here.
    */
   readonly lastWatched: ReadableStore<ChannelBanner | null>;
+  /** The channels Up and Down lead to (UI-18; ./zapping.ts); none for a film. */
+  readonly beside: ReadableStore<Beside>;
   /**
    * The channel list and the categories over a live channel (US-21), when the app has a
    * catalogue; null for a film.
@@ -574,6 +576,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     keyHint: writable(false),
     canZap: false,
     lastWatched: writable<ChannelBanner | null>(null),
+    beside: writable<Beside>({ up: null, down: null }),
     guide: null,
     uiMode,
     view: writable<PlayerView>({ s: 'failed', error: appError('UNKNOWN', 'play') }),
@@ -1419,6 +1422,7 @@ export function createPlayerModel(
     keyHint: zapping.keyHint,
     canZap: zapping.canZap,
     lastWatched: zapping.last,
+    beside: zapping.beside,
     guide,
     uiMode,
     view,
