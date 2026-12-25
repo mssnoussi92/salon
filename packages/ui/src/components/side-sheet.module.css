@@ -55,11 +55,6 @@
   padding-inline-end: var(--space-3);
 }
 
-/* No ✕ at its end. */
-:root[data-ui] .popover > .head {
-  padding-inline-end: var(--space-6);
-}
-
 .head > :not(:last-child) {
   margin-inline-end: var(--space-3);
 }
@@ -167,6 +162,11 @@
   padding-block-end: var(--space-4);
   padding-inline-start: 4.5rem;
   padding-inline-end: 6rem;
+}
+
+/* No ✕ at its end. */
+:root[data-ui] .popover > .head {
+  padding-inline-end: var(--space-6);
 }
 
 :root[data-ui='tv'] .body {

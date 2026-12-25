@@ -205,10 +205,11 @@ describe('a few accounts', () => {
         const { left, right } = button.getBoundingClientRect();
         expect(left).toBeGreaterThanOrEqual(sheet?.left ?? 0);
         expect(right).toBeLessThanOrEqual(sheet?.right ?? 0);
-        for (const words of button.querySelectorAll('span')) {
-          const inner = words.getBoundingClientRect();
-          if (inner.width > 1) expect(inner.right).toBeLessThanOrEqual(right);
-        }
+        // A width of 1 is a word for a screen reader only.
+        const words = [...button.querySelectorAll('span')]
+          .map((span) => span.getBoundingClientRect())
+          .filter(({ width }) => width > 1);
+        expect(Math.max(left, ...words.map((word) => word.right))).toBeLessThanOrEqual(right);
       }
     });
   }
