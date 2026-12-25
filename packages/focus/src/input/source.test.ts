@@ -259,7 +259,7 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
       expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'down']);
     });
 
-    it('a page that was busy reads them late: it is when they were pressed that counts', () => {
+    it('to a page that was busy, it is when they were pressed that counts', () => {
       const { seen, advance } = setUp();
       key('ArrowDown');
       up('ArrowDown');
@@ -271,7 +271,7 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
     });
   });
 
-  describe('a page that was busy reads a key late', () => {
+  describe('a key read late, by a page that was busy', () => {
     it('it came when the browser says, and was held for as long as the hand held it', () => {
       const { seen, log, advance } = setUp();
       advance(1_000);

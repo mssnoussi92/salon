@@ -30,7 +30,9 @@ function page(busyMs: number) {
     clock: { monotonic: () => now, after: () => () => undefined },
     mode: 'keys',
   });
-  dispose = input.dispose;
+  dispose = () => {
+    input.dispose();
+  };
   input.subscribe((event: InputEvent) => {
     if (event.phase !== 'up') {
       at += 1;
