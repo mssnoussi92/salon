@@ -15,7 +15,8 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { AppContextProvider, useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { made, part, TilePicture, TV_WINDOW } from '../../shell/tv/draw.tsx';
-import { TvStage, tvStyles, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import { TV_PLACES, TvStage, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import tvStyles from '../../shell/tv/tv.module.css';
 import type { AppContext } from '../../shell/types.ts';
 import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
@@ -23,7 +24,7 @@ import { isFavourites } from '../live/lists.ts';
 import type { BrowseModel } from './browse-view.ts';
 import { markerOf, type Marker } from './markers.ts';
 
-export { tvStyles };
+export { TV_PLACES };
 
 /** 05 §3.2: 6 × 206, 30 apart; no words under them, 32 from row to row. */
 export const TV_WALL: GridLayout = {

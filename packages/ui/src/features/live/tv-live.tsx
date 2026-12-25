@@ -16,7 +16,8 @@ import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { made, part, TilePicture, TV_WINDOW, words } from '../../shell/tv/draw.tsx';
-import { TvStage, tvStyles, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import { TV_PLACES, TvStage, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
@@ -52,7 +53,7 @@ export const TV_CATEGORIES: ListLayout = {
 /** The channel's plate comes into the window once the focus has rested (05 §2.9). */
 const WINDOW_REST_MS = 300;
 
-export { tvStyles };
+export { TV_PLACES };
 
 /** What the painter takes of the screen around it. */
 export interface RowTools {

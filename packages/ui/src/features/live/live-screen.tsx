@@ -747,7 +747,7 @@ function Rail<E extends LiveEntry, R>(
   };
   return (
     <nav
-      class={tv === null ? styles.rail : cx(tv.tvStyles.rail, tv.tvStyles.inList)}
+      class={tv === null ? styles.rail : cx(tv.TV_PLACES.rail, tv.TV_PLACES.inList)}
       aria-label={label}
       {...press}
     >
@@ -963,7 +963,7 @@ function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProp
       </div>
     );
   }
-  const place = tv?.tvStyles;
+  const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
       {tv !== null && <tv.LiveStage />}

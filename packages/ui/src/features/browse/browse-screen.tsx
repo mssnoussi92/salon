@@ -647,7 +647,7 @@ function Rail(props: {
   };
   return (
     <nav
-      class={tv === null ? styles.rail : cx(tv.tvStyles.rail, tv.tvStyles.inGrid)}
+      class={tv === null ? styles.rail : cx(tv.TV_PLACES.rail, tv.TV_PLACES.inGrid)}
       aria-label={label}
       {...press}
     >
@@ -835,7 +835,7 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
       </div>
     );
   }
-  const place = tv?.tvStyles;
+  const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
       {tv !== null && <tv.BrowseStage model={model} />}

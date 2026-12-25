@@ -38,7 +38,7 @@ export interface PaintedTile<T> {
  * The focused tile as the focus shows it (05 §2.8): on layers of their own over and under the tiles, their
  * corner on its tile's. One for the whole list; the real tile keeps the DOM focus and the name.
  */
-export interface PaintedFocus<T, Tile> {
+interface PaintedFocus<T, Tile> {
   /** Over the tiles: the tile again, with its frame or on its linen. */
   readonly over: HTMLElement;
   /** Under them: a picture's halo. */
