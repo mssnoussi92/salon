@@ -76,14 +76,22 @@ function held(l: Live, ms: number): void {
 const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
 
 describe('who gets it', () => {
-  it('a TV whose root asks for it: the stage, a header of one line, rows painted', async () => {
+  it('a TV whose root asks for it: its words and its window on the frame, rows painted', async () => {
     const l = await onTv();
-    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'words')).not.toBeNull();
     expect(stage(l, 'window')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('live');
     expect(l.info()).toBeUndefined();
-    expect(document.documentElement.dataset['tvStage']).toBe('');
     expect(l.rows()).toBeGreaterThan(6);
+  });
+
+  it('on the frame every TV has: one still layer, the table where the list says', async () => {
+    const l = await onTv();
+    expect(l.host.querySelectorAll('[data-stage="behind"]')).toHaveLength(1);
+    expect(l.host.querySelector<HTMLElement>('[data-top]')?.dataset['top']).toBe('376');
+    const today = await startLive({ setup: standard, uiMode: 'tv', tvStage: false });
+    expect(stage(today, 'behind')).not.toBeNull();
+    expect(today.host.querySelector<HTMLElement>('[data-top]')?.dataset['top']).toBe('134');
   });
 
   it.each([
@@ -92,7 +100,7 @@ describe('who gets it', () => {
     ['a phone', { uiMode: 'touch', tvStage: true }],
   ] satisfies [string, LiveOptions][])('not %s', async (_who, options) => {
     const l = await startLive({ setup: standard, ...options });
-    expect(stage(l, 'behind')).toBeNull();
+    expect(stage(l, 'words')).toBeNull();
     expect(l.rows()).toBeGreaterThan(0);
   });
 });
@@ -475,6 +483,7 @@ describe('the rows and the wall', () => {
   it('leaving takes the light with it', async () => {
     const l = await onTv();
     await l.open('/settings');
-    expect(document.documentElement.dataset['light']).toBeUndefined();
+    expect(document.documentElement.dataset['light']).not.toBe('live');
+    expect(stage(l, 'words')).toBeNull();
   });
 });

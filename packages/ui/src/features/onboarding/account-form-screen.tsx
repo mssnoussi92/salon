@@ -365,6 +365,21 @@ function withText<K extends string>(
   return text === undefined ? {} : ({ [name]: text } as Readonly<Record<K, string>>);
 }
 
+/** How far the form goes up for `at`: to the page's end when no control is under it, else not. */
+function endLift(from: HTMLElement, moved: HTMLElement, at: HTMLElement): number {
+  const { bottom } = at.getBoundingClientRect();
+  const controls = moved.querySelectorAll('button, input');
+  for (let i = 0; i < controls.length; i += 1) {
+    const top = controls[i]?.getBoundingClientRect().top;
+    if (top !== undefined && top >= bottom) return 0;
+  }
+  // The page's own room at its end is the TV's safe area; the outer box never moves.
+  const page = from.parentElement;
+  const margin = page === null ? 0 : Number.parseFloat(getComputedStyle(page).paddingBottom) || 0;
+  const { innerHeight } = window;
+  return Math.max(0, Math.ceil(from.getBoundingClientRect().bottom + margin - innerHeight));
+}
+
 /**
  * TV: while a field is edited, the form shifts up so the field sits in the top third of the screen,
  * above the system keyboard (05 §4.2). One layout read when editing starts, none on a key press;
@@ -373,18 +388,27 @@ function withText<K extends string>(
  *
  * The form never moves under a press (CHORE-FORM-16; `pointerPress`): it takes its new place after
  * the click, read once the lines that waited for it too are on the page (CHORE-FORM-17).
+ *
+ * The last button (Check account; the card's) brings up the page's end with it: under the frame's
+ * edge (UI-13b) a refused value's line is enough to push the last words out of the screen.
  */
 function useTvLift(tv: boolean) {
   const [lift, setLift] = useState(0);
   /** The box of the field being edited. */
   const [edited, setEdited] = useState<HTMLElement | null>(null);
+  /** The button that has the focus. */
+  const [pressed, setPressed] = useState<HTMLElement | null>(null);
   const pressing = useStore(pointerPress);
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (pressing) return;
-    const view = edited?.ownerDocument.defaultView ?? null;
     const [from, moved] = [outer.current, inner.current];
+    if (edited === null && pressed !== null && from !== null && moved !== null) {
+      setLift(endLift(from, moved, pressed));
+      return;
+    }
+    const view = edited?.ownerDocument.defaultView ?? null;
     if (edited === null || view === null || from === null || moved === null) {
       setLift(0);
       return;
@@ -395,7 +419,7 @@ function useTvLift(tv: boolean) {
       edited.getBoundingClientRect().bottom -
       moved.getBoundingClientRect().top;
     setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
-  }, [edited, pressing]);
+  }, [edited, pressed, pressing]);
   return {
     outer,
     inner,
@@ -403,10 +427,14 @@ function useTvLift(tv: boolean) {
     onFocusIn: (event: FocusEvent): void => {
       const target = event.target;
       setEdited(tv && target instanceof HTMLInputElement ? target.parentElement : null);
+      setPressed(tv && target instanceof HTMLButtonElement ? target : null);
     },
     onFocusOut: (event: FocusEvent): void => {
       const next = event.relatedTarget;
-      if (!(next instanceof Node) || outer.current?.contains(next) !== true) setEdited(null);
+      if (!(next instanceof Node) || outer.current?.contains(next) !== true) {
+        setEdited(null);
+        setPressed(null);
+      }
     },
   };
 }

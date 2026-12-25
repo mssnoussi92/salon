@@ -21,7 +21,7 @@ interface Harness {
   readonly queued: () => number;
   /** Runs the deferred callbacks (one batch of free-zone measures). */
   readonly flush: () => void;
-  readonly press: (action: InputAction, phase?: InputEvent['phase']) => boolean;
+  readonly press: (action: InputAction, phase?: InputEvent['phase'], heldMs?: number) => boolean;
   readonly at: () => FocusTarget | null;
 }
 
@@ -46,8 +46,8 @@ export function harness(start: WritingDirection = 'ltr'): Harness {
     flush: () => {
       for (let fn = queue.shift(); fn !== undefined; fn = queue.shift()) fn();
     },
-    press: (action, phase = 'down') =>
-      engine.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' }),
+    press: (action, phase = 'down', heldMs = 0) =>
+      engine.handle({ action, phase, heldMs, at: 0, source: 'keys' }),
     at: () => engine.focused.get(),
   };
 }

@@ -3,7 +3,6 @@ export { useApp, useUiMode } from './context.ts';
 export { createShell, type Shell, type ShellOptions } from './create-shell.ts';
 export * from './focus/index.ts';
 export { engineFocusKeeper } from './focus-keeper.ts';
-export { useHeaderSlide } from './header/header.tsx';
 export { browserAddressBar, buildPath } from './router.ts';
 export { defineScreen } from './screen.ts';
 export type {
@@ -44,7 +43,6 @@ export type {
   HeaderAccount,
   HeaderAccountsView,
   HeaderAccountView,
-  HeaderControl,
   HeaderOptions,
   NavigateOptions,
   Navigation,

@@ -46,6 +46,7 @@ const LIVE_FIELDS = [
   'next',
   'beside',
   'onBack',
+  'onHold',
   'onAction',
   'reveal',
   'defaultChild',

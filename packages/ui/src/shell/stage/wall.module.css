@@ -1,7 +1,7 @@
-/* The words on the wall (UI-13b; 05 §2.4, §3.6), at the laptop's sizes; the TV's come with its frame.
-   The frame gives where they start (`--words-top`) and how far a line goes: `--title-w` in the first
-   colour of words, `--line-w` in the second, which needs a darker wall (05 §2.12), `--keys-w` the keys,
-   up to the window. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). */
+/* The words on the wall (UI-13b; 05 §2.4, §3.6), at the laptop's sizes, and at the end what is the TV's
+   own. The frame gives where they start (`--words-top`; the TV's words fill its box) and how far a line
+   goes: `--title-w` in the first colour of words, `--line-w` in the second, which needs a darker wall
+   (05 §2.12), `--keys-w` the keys, up to the window. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). */
 .words {
   --control-height: 2.75rem;
 
@@ -230,4 +230,73 @@
     margin-inline-start: auto;
     padding-inline-start: var(--space-4);
   }
+}
+
+/* ---- The TV (05 §2.4, §3.6): the words stand in the middle between the line and the table; with a plot
+   the wall is full, and they start at its top. Its sizes, 16 TV px to a rem; and no media query says how
+   wide it is: a TV of 960 CSS px has the same canvas. ---- */
+:root[data-ui='tv'] .words {
+  --control-height: 4rem;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  block-size: 100%;
+}
+
+:root[data-ui='tv'] .full {
+  justify-content: flex-start;
+}
+
+:root[data-ui='tv'] .small {
+  max-inline-size: 36rem;
+  font-size: 2.5rem;
+  line-height: 3.5rem;
+}
+
+:root[data-ui='tv'] .code {
+  font-size: 11rem;
+  line-height: 12.25rem;
+}
+
+:root[data-ui='tv'] .smallPrint {
+  max-inline-size: var(--title-w);
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+}
+
+:root[data-ui='tv'] .plot {
+  max-inline-size: 46rem;
+}
+
+:root[data-ui='tv'] .three {
+  -webkit-line-clamp: 3;
+}
+
+:root[data-ui='tv'] .keys {
+  max-inline-size: none;
+}
+
+:root[data-ui='tv'] .inline .column {
+  flex-wrap: nowrap;
+}
+
+/* The name gives way before the light does, and before the keys at the end of its line. */
+:root[data-ui='tv'] .inline .title {
+  max-inline-size: 48rem;
+}
+
+:root[data-ui='tv'] .inline .facts {
+  margin-inline-start: 2.25rem;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+:root[data-ui='tv'] .inline .keys {
+  flex: none;
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-inline-start: auto;
+  padding-inline-start: 1.5rem;
 }

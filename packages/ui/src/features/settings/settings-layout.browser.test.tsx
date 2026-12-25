@@ -177,16 +177,18 @@ describe('TV: About’s Open-source licences row in Settings’ pane stays on sc
     });
   }
 
-  it('the header slides away for the row and comes back with the list (05 §3.2)', async () => {
+  it('the top line stays where it is, for the row and for the list (05 §3.2)', async () => {
     const s = await start('tv', 'fr-FR', 1366, 650);
     await pressTo(s, 'down', 'section.about');
-    expect(headerBottom()).toBeGreaterThan(0);
+    const line = headerBottom();
+    expect(line).toBeGreaterThan(0);
     s.press('right');
     await atRest();
-    expect(headerBottom()).toBeLessThanOrEqual(0.5);
+    expect(pageShift()).not.toBe('');
+    expect(headerBottom()).toBe(line);
     s.press('back');
     await atRest();
-    expect(headerBottom()).toBeGreaterThan(0);
+    expect(headerBottom()).toBe(line);
     expectTitleShown();
     expect(pageShift()).toBe('');
   });
@@ -385,7 +387,7 @@ describe('When a stream fails (US-66; 05 §4.12.4): each choice whole, its help 
 // From the owner's test (CHORE-SCREEN-20): their TV's browser moves a cursor or sends touches, no
 // arrow reaches the page, and a pane longer than the screen couldn't be moved.
 describe('TV: a pane longer than the screen moves without an arrow', () => {
-  /** How far the pane has gone up, whatever moved it: the header's slide, then its transform. */
+  /** Where the page's title is: how far the pane has gone up. */
   const paneTop = (): number =>
     document.querySelector('main h1')?.getBoundingClientRect().top ?? Number.NaN;
 
@@ -393,7 +395,7 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
     [1920, 960],
     [960, 440],
   ] as const) {
-    /** The page at its top, the header over it, About's pane beside the section list. */
+    /** The page at its top, under the top line, About's pane beside the section list. */
     const about = async (): Promise<SettingsHarness> => {
       const s = await start('tv', 'fr-FR', width, height);
       await pressTo(s, 'down', 'section.about');
@@ -402,7 +404,7 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
       return s;
     };
 
-    it(`${String(width)}×${String(height)}: by a finger, the header away with it and back`, async () => {
+    it(`${String(width)}×${String(height)}: by a finger, and back; the top line stays`, async () => {
       const s = await about();
       const top = paneTop();
       const header = headerBottom();
@@ -412,23 +414,22 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
       const from = placeOn(section);
       await swipe(from, onScreen(0.1, 0.02));
       await swipe(onScreen(0.95, 0.9), onScreen(0.95, 0.1));
-      expect(headerBottom()).toBeLessThanOrEqual(0);
+      expect(headerBottom()).toBe(header);
       expectShown(hintBox('fr-FR'), 'tv');
       expect(s.focused()).toBe('section.about');
       for (let i = 0; i < 2; i += 1) await swipe(onScreen(0.95, 0.1), onScreen(0.95, 0.9));
       expect(paneTop()).toBeCloseTo(top, 0);
-      expect(headerBottom()).toBeCloseTo(header, 0);
+      expect(headerBottom()).toBe(header);
     });
 
-    it(`${String(width)}×${String(height)}: by the wheel, with the focus in the header`, async () => {
+    it(`${String(width)}×${String(height)}: by the wheel, with the focus in the top line`, async () => {
       const s = await about();
       s.engine.focus('header/tab.settings', { source: 'pointer' });
       expect(s.focused()).toBe('tab.settings');
       await wheelOver(onScreen(0.95, 0.6), 400);
       await atRest();
-      // The focus left the header, which stays over the page as long as it has it.
+      // The focus left the line for the page that moves: the next arrow starts from there.
       expect(s.focused()).toBe('section.about');
-      expect(headerBottom()).toBeLessThanOrEqual(0);
       expectShown(hintBox('fr-FR'), 'tv');
       // The next arrow shows where it goes.
       s.press('up');

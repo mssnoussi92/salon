@@ -276,17 +276,21 @@ describe('the rail and the grid', () => {
     expect(at).toBeGreaterThan(100);
     expect(b.text()).toContain(`${String(at + 1)} of 5,000`);
     expect(pageElements()).toBeLessThanOrEqual(1500);
-    // Back from deep in the grid: to its first row (US-12 AC5), the screen stays.
+    // Back from deep in the grid: to the open section in the top line, the screen stays, its view at its
+    // top; Down leads back to the place (05 §5.2 row 7).
     b.press('back');
+    expect(b.engine.focused.get()?.id).toBe('header/tab.movies');
+    expect(b.host.querySelectorAll('[data-scrolled]')).toHaveLength(0);
+    b.press('down');
     expect(b.focused()).toBe('grid-100-provider');
-    expect(b.index()).toBe(0);
-    // Up to Sort, whose key-up the grid never sees, then Down held from there: it races again.
-    b.press('up');
+    expect(b.index()).toBe(at);
+    // Sort, whose key-up the grid never sees, then Down held from there: it races again.
+    sync(() => b.engine.focus(b.engine.focused.get()?.id.replace(/[^/]+$/, 'sort') ?? ''));
     expect(b.focused()).toBe('sort');
     b.press('up', 'up');
     b.press('down');
     pass(b, dom, 3_000, 'down');
-    expect(b.index() ?? 0).toBeGreaterThan(100);
+    expect(b.index() ?? 0).toBeGreaterThan(at);
   });
 });
 

@@ -15,13 +15,14 @@ import type { ImagePipeline } from '../components/image-pipeline.ts';
 import type { I18n } from '../i18n/types.ts';
 import { accountRedirect } from './account-routes.ts';
 import { loadAround } from './around.ts';
-import { createHeaderModel, type HeaderModel } from './header/header-model.ts';
+import { createHeaderModel, HEADER_SCOPE, type HeaderModel } from './header/header-model.ts';
 import { hasSearch, sectionFallbacks } from './header/sections.ts';
 import { openLeaveDialog } from './leave-dialog.tsx';
 import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
-import { createStage } from './stage/stage-store.ts';
+import { backClimbs } from './stage/back-climbs.ts';
+import { createStage, PLAIN_STAGE } from './stage/stage-store.ts';
 import { stageOfTouch } from './touch/entry.ts';
 import type {
   AccountPages,
@@ -127,8 +128,8 @@ export interface Shell {
   handle(event: InputEvent): boolean;
   /**
    * Back, steps 2 to 4 of 03 §3.6, for a `back` the focused node didn't consume (step 1): closes
-   * the top dialog (`'overlay'`), else pops the screen and gives its focus back (`'screen'`), else
-   * opens "Leave Salon?" with Stay focused (`'root'`, US-12 AC3). The address bar is written again.
+   * the top dialog (`'overlay'`), else goes to the top line of a section (`'top-line'`, the TV's Live TV,
+   * Movies and Series), else pops the screen and gives its focus back (`'screen'`), else opens "Leave Salon?" with Stay focused (`'root'`, US-12 AC3). The address bar is written again.
    */
   back(): BackOutcome;
   /** Renders the shell into `element` and opens the first screen. */
@@ -180,15 +181,26 @@ export function createShell(options: ShellOptions): Shell {
         });
   const ui = options.ui ?? createUiMode({ detected: 'desktop' });
   const stage = createStage({
-    // The laptop alone reads the route's `stage` yet, over the light its `touchLight` names
-    // (stage/DESIGN.md §3, §9).
+    // The laptop reads the route's `stage`, over the light its `touchLight` names. The TV has its light
+    // and its lamp, and the table's edge from the screen alone (`useStage`): a route names the edge for the
+    // laptop before the TV's own part of that screen is drawn (stage/DESIGN.md §3).
     route: derived(
       [stageOfTouch(navigation.touchLight), navigation.stage, ui.mode],
-      ([light, spec, mode]) =>
-        mode === 'desktop' && spec !== null ? { ...light, ...spec } : light,
+      ([light, spec, mode]) => {
+        if (mode === 'touch' || spec === null) return light;
+        return { ...light, ...spec, ...(mode === 'tv' ? PLAIN_STAGE : {}) };
+      },
     ),
     section: navigation.section,
   });
+  const climbs = (): boolean =>
+    header !== undefined &&
+    backClimbs({
+      mode: ui.mode.get(),
+      section: navigation.section.get(),
+      focused: options.engine.focused.get()?.id,
+      topLine: HEADER_SCOPE,
+    });
   const context: AppContext = {
     env: options.env,
     clock: options.clock,
@@ -198,8 +210,8 @@ export function createShell(options: ShellOptions): Shell {
     ui,
     video: options.video ?? { element: null },
     navigation,
+    climbs,
     overlays,
-    ...(header === undefined ? {} : { header }),
     stage,
     ...(options.switcher === undefined ? {} : { switcher: options.switcher }),
     ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
@@ -211,7 +223,11 @@ export function createShell(options: ShellOptions): Shell {
   const back = (): BackOutcome => {
     let outcome: BackOutcome = 'root';
     if (overlays.closeTopDialog()) outcome = 'overlay';
-    else if (navigation.back()) outcome = 'screen';
+    else if (climbs()) {
+      // From a section: its top, with the top line focused; the next Back goes to Home (05 §5.2 row 7).
+      options.engine.focus(HEADER_SCOPE);
+      outcome = 'top-line';
+    } else if (navigation.back()) outcome = 'screen';
     else openLeaveDialog(overlays, options.i18n, options.exit);
     navigation.mirror();
     return outcome;
