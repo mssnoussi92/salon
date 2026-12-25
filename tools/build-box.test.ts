@@ -31,18 +31,24 @@ beforeEach(() => {
   mkdirSync(join(base, 'bin'));
   writeFileSync(join(base, 'slots'), '2\n');
   writeEnv(BUILD_IP);
-  // The command is the last argument. STUB_SSH: "down" never answers, "breaks" answers once.
+  // The command is the last argument. STUB_SSH: "down" never answers, "stuck" never ends.
   writeFileSync(
     join(base, 'bin/ssh'),
     `#!/usr/bin/env bash
 cmd="\${!#}"
 [ "$STUB_SSH" != down ] || exit 255
-[ "$cmd" != true ] || exit 0
-[ "$STUB_SSH" != breaks ] || exit 255
+[ "$STUB_SSH" != stuck ] || exec sleep 60
 cd "$STUB_HOME" && exec sh -c "\${cmd//\\/etc\\/salon-build-slots/$STUB_SLOTS}"
 `,
   );
   chmodSync(join(base, 'bin/ssh'), 0o755);
+  // The script's 20 s, in 1 s.
+  const timeout = spawnSync('sh', ['-c', 'command -v timeout'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(
+    join(base, 'bin/timeout'),
+    `#!/bin/sh\n[ "$1" = 20 ] || exit 99\nshift\nexec "${timeout}" 1 "$@"\n`,
+  );
+  chmodSync(join(base, 'bin/timeout'), 0o755);
 });
 
 afterEach(() => {
@@ -116,7 +122,7 @@ describe('build-box.sh --free', () => {
     expect(free()).toBe(0);
   });
 
-  it.each(['down', 'breaks'])('answers 75 when the connection is %s', (ssh) => {
+  it.each(['down', 'stuck'])('answers 75 when the container is %s', (ssh) => {
     expect(free(ssh)).toBe(75);
   });
 

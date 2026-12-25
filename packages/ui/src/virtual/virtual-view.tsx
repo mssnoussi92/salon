@@ -775,6 +775,7 @@ function SecondNode<T>(props: {
       keys: props.keys,
       order: (order ?? 0) + 0.5,
       next: links,
+      beside: id,
       entryIndex: core.entrySecond,
       onBack: core.back,
       onAction: core.action,
