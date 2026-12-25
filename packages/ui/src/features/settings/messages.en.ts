@@ -238,6 +238,10 @@ export const settingsEn = {
   'settings.about.privacy':
     'Salon sends nothing to anyone except your provider and your home server.',
 
+  /** About → Film database (CMP-06, US-73 AC1, AC2); its title is Diagnostics' word for it. */
+  'settings.films.use':
+    'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text.',
+
   /** About → Open-source licences (US-54 AC1; 04 §8): the build's packages, listed when it was built. */
   'settings.licences': 'Open-source licences',
   'settings.licences.hint': 'The open-source packages inside Salon, and their licences.',

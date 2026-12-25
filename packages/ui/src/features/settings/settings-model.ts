@@ -23,6 +23,7 @@ import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
 import { createBackupModel, type BackupModel } from './backup-model.ts';
 import { createDataModel, type DataModel } from './data-model.ts';
+import { hasFilmDatabase } from './film-database.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS } from './paths.ts';
 import { visibleSections } from './sections.ts';
@@ -74,6 +75,10 @@ export interface SettingsBaseModel extends ScreenModel {
   readonly version: ReadableStore<VersionState>;
   /** Reads `/version.json` unless it is known; again after a failure. */
   loadVersion(): void;
+  /** About shows Film database: the home server has a key (CMP-06, US-73 AC6). */
+  readonly films: ReadableStore<boolean>;
+  /** Asks the home server, once for this screen; again after no answer. */
+  loadFilms(): void;
   /** About shows the Open-source licences row: the root gives the build's list (US-54). */
   readonly licences: boolean;
   /** Opens the Open-source licences page (US-54). */
@@ -127,8 +132,10 @@ function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel 
   const version = writable<VersionState>(
     known === null ? { s: 'loading' } : { s: 'ready', info: known },
   );
+  const films = writable(shared.knownFilms);
   let disposed = false;
   let reading = false;
+  let asked = false;
   return {
     version,
     loadVersion() {
@@ -148,6 +155,20 @@ function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel 
           done(info === null ? { s: 'unavailable', retrying: false } : { s: 'ready', info });
         },
         () => done({ s: 'unavailable', retrying: false }),
+      );
+    },
+    films,
+    loadFilms() {
+      if (asked || shared.health === undefined) return;
+      asked = true;
+      shared.health().then(
+        (body) => {
+          shared.knownFilms = hasFilmDatabase(body);
+          if (!disposed) films.set(shared.knownFilms);
+        },
+        () => {
+          asked = false;
+        },
       );
     },
     licences: shared.licences !== undefined,
