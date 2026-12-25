@@ -18,7 +18,11 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { build } from 'rolldown';
-import { createCatalogue, FULL_SPEC } from '@salon/test-fixtures/generate-catalogue';
+import {
+  containsArabic,
+  createCatalogue,
+  FULL_SPEC,
+} from '@salon/test-fixtures/generate-catalogue';
 import { serverConfig, stretchConfig } from '../rolldown.config.ts';
 import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
@@ -35,10 +39,13 @@ const LEFT = 300;
 const GIVE_UP_MS = 400_000;
 /** What the baseline takes, without the film database. */
 const ALONE_MS = 15_000;
+const SETTLE_MS = 3_000;
 
-/** A word of its own for each title, or several would be one question. */
-const ownWord = (at: number): string =>
-  [...String(at)].map((digit) => 'abcdefghij'[Number(digit)] ?? '').join('');
+/** A word of its own for each title, or several would be one question; in the title's own letters. */
+const ownWord = (name: string, at: number): string => {
+  const letters = containsArabic(name) ? 'بتثجحخدذرز' : 'abcdefghij';
+  return [...String(at)].map((digit) => letters[Number(digit)] ?? '').join('');
+};
 
 function inventedTitles(): ItemSummary[] {
   // One catalogue has 79,807: the second one gives the rest.
@@ -52,7 +59,7 @@ function inventedTitles(): ItemSummary[] {
     );
   });
   return named.slice(0, TITLES).map(({ name, kind }, at) => {
-    const own = `${name} ${ownWord(at)}`;
+    const own = `${name} ${ownWord(name, at)}`;
     const { year = 2020, ...title } = itemTitleOf(own);
     return {
       kind,
@@ -124,6 +131,8 @@ const percentile = (values: readonly number[], share: number): number =>
 
 interface Used {
   readonly peakMb: number;
+  /** Once it is over, with the same indexes in memory: a build would start from here. */
+  readonly afterMb: number;
   readonly searches: number[];
   readonly pages: number[];
   /** Of the companion's own line for each index that it opened. */
@@ -179,7 +188,9 @@ async function useIt(
       for (let at = 0; at < 2 * ids.length; at += 1) await turn(at);
     };
     const peakMb = await peakDuring(companion, work());
-    return { peakMb, searches, pages, openings, stretch };
+    await pause(SETTLE_MS);
+    const afterMb = await peakDuring(companion, pause(1_000));
+    return { peakMb, afterMb, searches, pages, openings, stretch };
   } finally {
     await stop(companion.process);
   }
@@ -188,8 +199,8 @@ async function useIt(
 const inMs = (values: readonly number[]): string =>
   `P95 ${percentile(values, 0.95).toFixed(0)}, longest ${Math.max(...values).toFixed(0)} ms ` +
   `(${String(values.length)})`;
-const lineOf = (name: string, { peakMb, searches, pages, openings }: Used): string =>
-  `${name}: ${peakMb.toFixed(0)} MB at the peak; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
+const lineOf = (name: string, { peakMb, afterMb, searches, pages, openings }: Used): string =>
+  `${name}: ${peakMb.toFixed(0)} MB at the peak, ${afterMb.toFixed(0)} after it; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
   `indexes opened ${inMs(openings)}\n`;
 
 async function main(): Promise<number> {

@@ -37,6 +37,7 @@
    | `health`, `capabilities` | v0.2 | Nothing |
    | `handoff` (ADR-0012) | v0.2 (first item) | Memory only, 10 min TTL |
    | `index` (ADR-0011): search plus the paged category endpoint | v0.2 lite | Index rows files without credentials; credentials in memory only while a build runs |
+   | `tmdb` (`CMP-06`, ADR-0024 §9; no route: it works beside `index`) | v0.2 | TMDB's answers about titles, numbers only, 180 days at most; its key is read from a file |
    | `qa` (QA sink for test runs) | v0.2, **staging instance only** | Test reports in its state directory |
    | `sync` (SQLite, Server-Sent Events for presence) | Later | Library records, devices, presence. **No credentials** unless the vault is approved. |
    | `relay` control | Later | Session table in memory |
@@ -49,7 +50,7 @@
    - The `Host` header must be one of the **four origins** (`SALON_ALLOWED_HOSTS`; protects against DNS rebinding). Each instance accepts only its own channel's two hosts.
    - State-changing requests must be JSON, with an `Origin` that is absent or on the same allowlist (CSRF).
    - Body size limits; per-address rate limits.
-   - An **outbound guard** for anything fetched on a user's behalf: public addresses only, redirects checked, size and time limits (SSRF).
+   - An **outbound guard** for anything fetched on a user's behalf: public addresses only, redirects checked, size and time limits (SSRF). The film database (AM-56) isn't fetched on a user's behalf: its one address is fixed in the code.
    - **The staging instance never receives household credentials.** Only the dedicated QA account is used on staging origins (OD-02 D-8).
 4. **Logging:**
    - JSON lines on stdout go to journald, kept for 7 days.
@@ -91,3 +92,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Caddy listens on all addresses; exposure by the guest firewall, nftables, the tailnet policy and the `Host` allowlist (C-4). gzip only (C-2). Production (`:80`) and staging (`:8080`) sites from Step A; `/probe/` and its beacon on the production site. v0.1 = Caddy only (`/api/*` → 404); companion from v0.2 as `salon-companion@prod` (8787) and `@staging` (8788), QA sink in staging only. Four-origin `Host` allowlist; staging never sees household credentials. Memory numbers moved to the ADR-0011 table. Relay uses VAAPI (C-14) in CT 111 `salon-media`. CT 110 is 2 cores / 1536 MB. Names per OD-04. | OD-02 D-4, D-5, D-8, D-16; OD-03; OD-04; OD-05; CTO B-1, C-1, C-2, C-4, C-11, C-12, C-14, M-2 |
+| 2026-12-25 | **The companion asks a third party, TMDB; no decision is reversed.** Until now it only asked the providers' servers that a device named. With the owner's key and TMDB's notice in About it now asks `api.themoviedb.org`, over HTTPS, one request at a time and 4 a second at most, about films and series that lack a genre, a year or a rating. **What leaves the house is titles only:** a title, its year or its TMDB number, and the key; no account, no provider, nobody's habits, and nothing about a title for adults. The answers are numbers, kept 180 days at most in the instance's state folder and in no backup. The work is a worker's, like a build's, and never beside one. Drafted by BE-1; accepted when the pull request is approved | `CMP-06` PR 4; OD-29 item 3, OD-31; ADR-0024 §9; AM-49, AM-56 |

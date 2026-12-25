@@ -79,7 +79,7 @@ function setup({ hasKey = true, hasCache = true, indexes = [A] } = {}) {
     isRunning: () => running !== undefined,
     isStopped: () => running?.isStopped,
     /** The one that runs ends like this. */
-    async end(end: StretchEnd | BrokenOff = endOf()) {
+    end: async (end: StretchEnd | BrokenOff = endOf()) => {
       const { end: tell } = running ?? {};
       running = undefined;
       tell?.(end);
