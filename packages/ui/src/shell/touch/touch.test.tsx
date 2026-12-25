@@ -3,7 +3,9 @@
 // accounts' sheets, the notice, Back, the keys, the light. happy-dom: what it looks like and where it
 // stands is touch-layout.browser.test.tsx's. Placeholders only.
 import { writable } from '@salon/core/ports';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { playerEn } from '../../features/player/messages.en.ts';
+import { playerFr } from '../../features/player/messages.fr.ts';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -181,6 +183,71 @@ describe('the title’s line (05 §3.6, §4.4)', () => {
     sync(() => s.item('choices.hide')?.click());
     expect(hide).toHaveBeenCalledTimes(1);
     expect(s.dialogs()).toHaveLength(0);
+  });
+
+  describe('⋯, and the choices’ part comes late or not at all (CHORE-CARDS-19)', () => {
+    const CHOICES = {
+      heading: 'Drama',
+      rows: [{ id: 'hide', label: 'Hide this category', onChoose: () => undefined }],
+    };
+    let asked = 0;
+    beforeEach(() => {
+      asked = 0;
+      vi.doMock('./choices-sheet.tsx', () => {
+        asked += 1;
+        throw new Error('not loaded');
+      });
+    });
+    afterEach(() => vi.doUnmock('./choices-sheet.tsx'));
+
+    /** An import takes its time on a busy machine; under the test's own 5 s. */
+    const soon = (check: () => void): Promise<void> => vi.waitFor(check, { timeout: 4_000 });
+    const toasts = (): string => s.element.querySelector('[role="status"]')?.textContent ?? '';
+
+    it.each([
+      ['en-GB', 'More options', playerEn],
+      ['fr-FR', 'Plus d’options', playerFr],
+    ] as const)(
+      '%s: says so once, as the player does; the next tap asks again',
+      async (at, name, words) => {
+        viewport(344, 882);
+        const says = await start({ i18n: at === 'fr-FR' ? fr : en });
+        sync(() => says.home.set({ choices: CHOICES }));
+        const more = (): void => sync(() => s.button(name)?.click());
+        more();
+        more();
+        await soon(() => expect(toasts()).not.toBe(''));
+        await settle();
+        expect(toasts()).toBe(words['player.sheets.unloaded']);
+        expect(s.dialogs()).toHaveLength(0);
+        vi.doUnmock('./choices-sheet.tsx');
+        more();
+        await soon(() => expect(s.dialogs()).toHaveLength(1));
+      },
+    );
+
+    it('two taps before it comes: one sheet', async () => {
+      vi.doUnmock('./choices-sheet.tsx');
+      viewport(344, 882);
+      const says = await start();
+      sync(() => says.home.set({ choices: CHOICES }));
+      sync(() => s.button('More options')?.click());
+      sync(() => s.button('More options')?.click());
+      await soon(() => expect(s.dialogs()).not.toHaveLength(0));
+      await settle();
+      expect(s.dialogs()).toHaveLength(1);
+    });
+
+    it('the screen that offered them is gone: nothing is said', async () => {
+      viewport(344, 882);
+      const says = await start();
+      sync(() => says.home.set({ choices: CHOICES }));
+      sync(() => s.button('More options')?.click());
+      sync(() => s.button('Live TV')?.click());
+      await soon(() => expect(asked).toBe(1));
+      await settle();
+      expect(toasts()).toBe('');
+    });
   });
 });
 
