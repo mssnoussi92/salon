@@ -11,6 +11,7 @@ import {
   cached,
   categories,
   channels,
+  deferred,
   programme,
   settle,
   startLive,
@@ -20,6 +21,7 @@ import {
   type Live,
   type LiveOptions,
 } from './test-support.tsx';
+import { SLOW_MS } from './live-view.ts';
 import './tv-screen.ts';
 
 let dom: Dom;
@@ -171,6 +173,37 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     l.press('right');
     expect(l.focused()).toBe('channels-101');
     expect(opened(l)).toEqual([]);
+  });
+
+  it('Right while it is still loading: into its list when it comes, held or not', async () => {
+    const l = await onRail();
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    l.catalogue.items.mockReturnValue(wait.promise);
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    expect(opened(l)).toEqual(['101']);
+    l.press('right');
+    l.press('right', 'repeat');
+    l.press('right', 'up');
+    expect(l.focused()).toBe('rail');
+    wait.resolve(cached(channels(40)));
+    await settle();
+    expect(l.focused()).toBe('channels-101');
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('Right once it is slow: to its Cancel, as before', async () => {
+    const l = await onRail();
+    l.catalogue.items.mockReturnValue(deferred<never>().promise);
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    sync(() => l.clock.advance(SLOW_MS));
+    l.press('right');
+    expect(l.focused()).not.toBe('rail');
+    l.press('down');
+    expect(l.focused()).toBe('cancel');
   });
 
   it('today’s lists on a TV: 350 ms after the press, as before', async () => {

@@ -10,6 +10,7 @@ import {
   ACCOUNT,
   cached,
   categories,
+  deferred,
   fakeCatalogue,
   fakeLibrary,
   film,
@@ -119,6 +120,22 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     b.press('right');
     b.press('right', 'up');
     expect(opened(b)).toEqual(['101']);
+    await settle();
+    expect(b.focused()).toContain('101');
+    expect(b.index()).toBe(0);
+  });
+
+  it('Right while it is still loading: into its wall when it comes', async () => {
+    const b = await onTv();
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    b.catalogue.items.mockReturnValue(wait.promise);
+    b.press('down');
+    b.press('down', 'up');
+    sync(() => b.clock.advance(300));
+    b.press('right');
+    b.press('right', 'repeat');
+    expect(b.focused()).toBe('rail');
+    wait.resolve(cached(films(40)));
     await settle();
     expect(b.focused()).toContain('101');
     expect(b.index()).toBe(0);

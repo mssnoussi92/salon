@@ -12,12 +12,14 @@ export const RAIL_STEP_MS = 1_000;
 /** What the rail does with a category, of either model. */
 interface Rail {
   readonly selected: { get(): { readonly id: string } | null };
+  readonly list: { get(): { readonly s: string; readonly slow?: boolean } };
   focusCategory(entryId: string, waitMs: number): void;
 }
 
 /**
- * A key in the rail, on `category`. True: a press toward the list on one that isn't open yet. It opens at
- * once and is entered, as OK does it: the list beside it is still the one before.
+ * A key in the rail, on `category`. True: a press toward the list on one that isn't open yet, or whose
+ * list isn't there yet. It opens at once and is entered when it comes, as OK does it. Not once it is slow:
+ * its Cancel stands there (05 §4.15.1).
  */
 export function railKey(
   rail: Rail,
@@ -28,5 +30,7 @@ export function railKey(
   if (!isArrow(action)) return false;
   const way = toLogicalDir(action, dir);
   if (phase === 'up' && (way === 'up' || way === 'down')) rail.focusCategory(category.id, UP_MS);
-  return phase === 'down' && way === 'next' && rail.selected.get()?.id !== category.id;
+  if (phase === 'up' || way !== 'next') return false;
+  const list = rail.list.get();
+  return rail.selected.get()?.id !== category.id || (list.s === 'loading' && list.slow !== true);
 }
