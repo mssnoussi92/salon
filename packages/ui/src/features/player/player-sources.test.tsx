@@ -314,9 +314,9 @@ async function setup(
 const FAILED = appError('STREAM_FAILED', 'play');
 
 /** The controller gives up on `ctx`: the release, then `failed`; the policy's turn settles. */
-async function fail(p: Player, ctx: PlayContext): Promise<void> {
+async function fail(p: Player, ctx: PlayContext, error = FAILED): Promise<void> {
   p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
-  p.act(() => p.playback.state.set({ s: 'failed', ctx, error: FAILED, external: [] }));
+  p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
   await settle();
 }
 
@@ -1048,12 +1048,8 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     p.act(() => p.playback.state.set({ s: 'idle' }));
   }
   /** `ctx` fails because its account has expired. */
-  async function expired(p: Player, ctx: PlayContext): Promise<void> {
-    const error = appError('ACCOUNT_EXPIRED', 'play');
-    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
-    p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
-    await settle();
-  }
+  const expired = (p: Player, ctx: PlayContext): Promise<void> =>
+    fail(p, ctx, appError('ACCOUNT_EXPIRED', 'play'));
   /** The same; then the panel's Replace details. */
   async function expires(p: Player, ctx: PlayContext): Promise<void> {
     await expired(p, ctx);
@@ -1188,6 +1184,34 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
+
+    it.each(OTHER_SOURCES_MODES)(
+      'its file’s format, not that of the film on screen (%s, CHORE-CARDS-20)',
+      async (mode) => {
+        const inMkv = { ...theirs, item: { ...theirs.item, container: 'mkv' } };
+        const [film] = CARD.sources;
+        const opened = filmContextOf(FILMS, 1);
+        const s = await start(
+          { ...CARD, sources: [film, inMkv] },
+          {
+            ...opened,
+            item: { ...opened.item, container: 'mp4' },
+          },
+        );
+        const { p } = s;
+        await s.policy().setMode(mode);
+        const unsupported = appError('FORMAT_UNSUPPORTED', 'play');
+        const says = (format: string): string => `This video is ${format}, which this TV`;
+        await choose(p, 'Example Film 2');
+        await fail(p, last(p), unsupported);
+        expect(p.text()).toContain(says('MKV'));
+        // Try again plays the film from before the choice: its own words then.
+        p.act(() => p.button('Try here anyway').click());
+        expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey });
+        await fail(p, last(p), unsupported);
+        expect(p.text()).toContain(says('MP4'));
+      },
+    );
 
     it('a channel of that account in a grouped list, zapped to', async () => {
       const [one, two] = liveChannels(2) as [ItemSummary, ItemSummary];
