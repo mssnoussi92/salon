@@ -503,9 +503,12 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     expect(lastOf(home.requests)?.includeAdultItems).toBe(true);
   });
 
-  it('an account whose list of categories comes back empty wasn’t looked at, though its index is asked', async () => {
+  it.each([
+    ['has the film', PANELS],
+    ['doesn’t know it', { ...PANELS, 2: panel({ vod: [shelf('VOD', NEXT)] }) }],
+  ])('an account whose list comes back empty wasn’t looked at: its index %s', async (_, built) => {
     const { home, find, originOf } = await setup({
-      ...{ accounts: [1, 2], built: PANELS },
+      ...{ accounts: [1, 2], built },
       panels: { ...PANELS, 2: panel({}) },
     });
     expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found, partly']);
