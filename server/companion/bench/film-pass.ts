@@ -1,6 +1,7 @@
 // `pnpm companion:films` (CMP-06; ADR-0011 §6; docs/briefs/CMP-06.md §5, §8): a pass of the film
 // database beside a household that searches, in the real companion process: its memory, and the limits
-// of a search, of a page of titles and of an index opened again. Exit 1 above any limit.
+// of a search, of a page of titles and of an index opened again; then the memory of a build that comes
+// after it. Exit 1 above any limit.
 //
 //   pnpm build && pnpm companion:films
 //
@@ -12,20 +13,44 @@
 // stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
 // machine. Linux only (/proc).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { build } from 'rolldown';
-import { serverConfig, stretchConfig } from '../rolldown.config.ts';
+import { serverConfig, stretchConfig, workerConfig } from '../rolldown.config.ts';
 import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { questionOf } from '../src/modules/tmdb/question.ts';
 import { BUDGET } from './budget.ts';
-import { askTitles, FILTERS, PAGE, queriesFrom, searchIndex, titlesOf } from './index-driver.ts';
-import { peakDuring, startCompanion, startUntil, stop } from './processes.ts';
+import {
+  askTitles,
+  buildIndex,
+  FILTERS,
+  PAGE,
+  queriesFrom,
+  searchIndex,
+  titlesOf,
+} from './index-driver.ts';
+import {
+  peakDuring,
+  startCompanion,
+  startPanel,
+  startUntil,
+  stop,
+  type Account,
+  type Companion,
+} from './processes.ts';
 
 const TITLES = 133_647;
 /** Of all titles: one large account, as measured, and four smaller ones. */
@@ -103,6 +128,7 @@ await workStretch(new Agent({ keepAlive: true, maxSockets: 1, ...to }));
   const into = (config: typeof stretchConfig, file: string) =>
     build({ ...config, output: { format: 'esm', file: join(out, file) } });
   await into(serverConfig(true), 'server.mjs');
+  await into(workerConfig, 'index-worker.mjs');
   await into({ ...stretchConfig, input: entry }, 'tmdb-worker.mjs');
   const dist = fileURLToPath(new URL('../../../dist/companion', import.meta.url));
   symlinkSync(join(dist, 'node_modules'), join(out, 'node_modules'));
@@ -115,8 +141,10 @@ const percentile = (values: readonly number[], share: number): number =>
 
 interface Used {
   readonly peakMb: number;
-  /** Once it is over, with the same indexes in memory: a build would start from here. */
+  /** Once it is over, with the same indexes in memory. */
   readonly afterMb: number;
+  /** Of a build that starts then, as large as the largest account measured, with searches beside it. */
+  readonly buildMb: number;
   readonly searches: number[];
   readonly pages: number[];
   /** Of the companion's own line for each index that it opened. */
@@ -125,22 +153,28 @@ interface Used {
   readonly stretch: Readonly<Record<string, unknown>> | undefined;
 }
 
+/** The one that runs, for whoever ends the benchmark before its time. */
+let companion: Companion | undefined;
+
 /** A person searches in each account and opens a category, until the stretch or the time is over. */
 async function useIt(
   bundle: string,
   state: string,
   ids: readonly IndexId[],
+  account: Account,
   more: Readonly<Record<string, string>>,
   ms: number,
 ): Promise<Used> {
-  const companion = await startCompanion(state, bundle, more);
+  const running = await startCompanion(state, bundle, more);
+  companion = running;
   try {
     const searches: number[] = [];
     const pages: number[] = [];
     const openings: number[] = [];
     let stretch: Used['stretch'];
+    let turns: (at: number) => Promise<void> = () => Promise.resolve();
     let rest = '';
-    companion.process.stdout?.on('data', (chunk: Buffer) => {
+    running.process.stdout?.on('data', (chunk: Buffer) => {
       const lines = `${rest}${chunk.toString('utf8')}`.split('\n');
       rest = lines.pop() ?? '';
       for (const line of lines) {
@@ -154,37 +188,48 @@ async function useIt(
       const first = ids[0] as IndexId;
       const found: string[] = [];
       for (const word of ['a', 'l', 'm', 'the', 'ا', 'ال']) {
-        found.push(...titlesOf((await searchIndex(companion, first, word, {})).results));
+        found.push(...titlesOf((await searchIndex(running, first, word, {})).results));
       }
       const queries = queriesFrom(found, 100);
       const turn = async (at: number): Promise<void> => {
         const id = ids[at % ids.length] as IndexId;
         const query = queries[at % queries.length] as string;
-        searches.push((await searchIndex(companion, id, query, {})).ms);
+        searches.push((await searchIndex(running, id, query, {})).ms);
         const asked = FILTERS[FILTERS.length - 1] as (typeof FILTERS)[number];
-        const { total, ms } = await askTitles(companion, id, asked, 0, {});
-        const last = await askTitles(companion, id, asked, Math.max(0, total - PAGE), {});
+        const { total, ms } = await askTitles(running, id, asked, 0, {});
+        const last = await askTitles(running, id, asked, Math.max(0, total - PAGE), {});
         pages.push(ms, last.ms);
         await pause(50);
       };
+      turns = turn;
       for (let at = 0; stretch === undefined && performance.now() < until; at += 1) await turn(at);
       // Each file was written again a moment ago: they are opened again now.
       for (let at = 0; at < 2 * ids.length; at += 1) await turn(at);
     };
-    const peakMb = await peakDuring(companion, work());
+    const peakMb = await peakDuring(running, work());
     await pause(SETTLE_MS);
-    const afterMb = await peakDuring(companion, pause(1_000));
-    return { peakMb, afterMb, searches, pages, openings, stretch };
+    const afterMb = await peakDuring(running, pause(1_000));
+    let isBuilding = true;
+    const building = buildIndex(running, account).finally(() => (isBuilding = false));
+    const beside = async (): Promise<void> => {
+      for (let at = 0; isBuilding; at += 1) await turns(at);
+    };
+    const measured = { searches: [...searches], pages: [...pages], openings: [...openings] };
+    const buildMb = await peakDuring(running, Promise.all([building, beside()]));
+    return { peakMb, afterMb, buildMb, ...measured, stretch };
   } finally {
-    await stop(companion.process);
+    await stop(running.process);
   }
 }
 
 const inMs = (values: readonly number[]): string =>
   `P95 ${percentile(values, 0.95).toFixed(0)}, longest ${Math.max(...values).toFixed(0)} ms ` +
   `(${String(values.length)})`;
-const lineOf = (name: string, { peakMb, afterMb, searches, pages, openings }: Used): string =>
-  `${name}: ${peakMb.toFixed(0)} MB at the peak, ${afterMb.toFixed(0)} after it; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
+const lineOf = (
+  name: string,
+  { peakMb, afterMb, buildMb, searches, pages, openings }: Used,
+): string =>
+  `${name}: ${peakMb.toFixed(0)} MB at the peak, ${afterMb.toFixed(0)} after it, ${buildMb.toFixed(0)} in a build that follows; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
   `indexes opened ${inMs(openings)}\n`;
 
 async function main(): Promise<number> {
@@ -194,8 +239,11 @@ async function main(): Promise<number> {
     [fileURLToPath(new URL('./film-server.ts', import.meta.url))],
     {},
   );
+  const panel = await startPanel('large-account');
   const cleanUp = async (): Promise<void> => {
+    if (companion !== undefined) await stop(companion.process);
     await stop(films);
+    await stop(panel.child);
     rmSync(base, { recursive: true, force: true });
   };
   const giveUp = setTimeout(() => {
@@ -210,22 +258,26 @@ async function main(): Promise<number> {
     for (const folder of ['index', 'tmdb']) mkdirSync(join(base, folder));
     const titles = inventedTitles();
     const ids = await putIndexes(join(base, 'index'), titles);
-    const alone = await useIt(bundle, base, ids, {}, ALONE_MS);
+    const alone = await useIt(bundle, base, ids, panel.account, {}, ALONE_MS);
 
+    // The build's own: with it there, the next one would have nothing to do.
+    for (const name of readdirSync(join(base, 'index'))) {
+      if (!ids.some((id) => name.startsWith(id))) rmSync(join(base, 'index', name));
+    }
     const cacheFile = join(base, 'tmdb', 'answers.bin');
     mkdirSync(join(base, 'tmdb'), { recursive: true });
     await putAnswers(cacheFile, titles);
     const keyFile = join(base, 'tmdb.token');
     writeFileSync(keyFile, 'KEY-PART-1.KEY-PART-2.KEY-PART-3\n');
     const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: keyFile };
-    const during = await useIt(bundle, base, ids, settings, GIVE_UP_MS);
+    const during = await useIt(bundle, base, ids, panel.account, settings, GIVE_UP_MS);
 
     const { asked, matched, written, why } = during.stretch ?? {};
     // A stretch that did less than it should would measure nothing.
     const isWhole = why === 'done' && Number(asked) >= LEFT && matched !== 0 && Number(written) > 0;
     const isOk =
       isWhole &&
-      during.peakMb <= BUDGET.buildPeakMb &&
+      Math.max(during.peakMb, during.buildMb) <= BUDGET.buildPeakMb &&
       percentile(during.searches, 0.95) <= BUDGET.searchP95Ms &&
       percentile(during.pages, 0.95) <= BUDGET.titlesP95Ms &&
       Math.max(...during.openings) <= BUDGET.reloadMs;
