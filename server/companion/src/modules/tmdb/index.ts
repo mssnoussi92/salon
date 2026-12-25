@@ -4,6 +4,7 @@ import type { Clock, Logger } from '@salon/core/ports';
 import type { CompanionConfig } from '../../config.ts';
 import type { TmdbKey } from '../../tmdb-key.ts';
 import type { IndexFiles, RunningBuild, StartBuild } from '../search-index/types.ts';
+import { dropOldAnswers } from './cache.ts';
 import { tmdbFolder } from './folder.ts';
 import { createPasses, type Passes } from './passes.ts';
 import { createStartStretch, type StartStretch } from './run-stretch.ts';
@@ -47,7 +48,10 @@ export function createFilmDatabase(deps: FilmDatabaseDeps): FilmDatabase {
   const key = hasNotice ? deps.key : { ...deps.key, read: () => undefined };
   const { cacheFile, hasCache } = folder;
   const { dir } = config.index;
-  const passes = createPasses({ clock, key, dir, cacheFile, hasCache, files, startStretch, log });
+  const passes = createPasses({
+    ...{ clock, key, dir, cacheFile, hasCache, files, startStretch, log },
+    dropOldAnswers: () => dropOldAnswers(cacheFile, () => clock.now()),
+  });
   return {
     ...passes,
     open() {
