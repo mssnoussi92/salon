@@ -59,6 +59,18 @@ export interface LoadOpts {
   /** Leaving a screen aborts its `user` and `visible` requests; background ones finish (03 §4.3). */
   readonly signal?: AbortSignal;
   readonly forceRefresh?: boolean;
+  /**
+   * For a look through many accounts, some of which may be dead (CORE-21b). The network is asked once
+   * and has this many ms to begin to answer, else PROVIDER_UNREACHABLE; a saved answer past its TTL is
+   * returned as it is, with nothing refreshed behind. Absent: the retries of 03 §6.2.
+   * - It counts from when the request is sent, never in the scheduler's queue, to the headers; then the
+   *   list has its usual time and the byte guard.
+   * - It is this caller's own. A read that is on its way for another one is joined, and goes on without
+   *   this caller when its time is up. Another one that joins this caller's has neither its limit nor
+   *   its "once": should that read fail, it asks again, with the retries.
+   * - 0, negative or not finite: ignored, as if absent.
+   */
+  readonly answerWithinMs?: number;
 }
 
 /**

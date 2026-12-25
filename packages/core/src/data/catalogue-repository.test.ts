@@ -70,6 +70,7 @@ interface Options {
   /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
   readonly maxCategoryBytes?: number | null;
   readonly listRefused?: ListRefused;
+  readonly sourceOnce?: FakeSource;
 }
 
 async function setup(o: Options = {}) {
@@ -90,6 +91,7 @@ async function setup(o: Options = {}) {
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
     ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
+    ...(o.sourceOnce === undefined ? {} : { sourceOnce: () => o.sourceOnce ?? fake }),
   });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
@@ -694,6 +696,50 @@ describe('time to live and revalidation', () => {
     await repo.categories('movie');
     await flush();
     expect(usageRows(storage)[0]?.lastUsedAt).toBe(NOW + MINUTE);
+  });
+});
+
+describe('answerWithinMs (CORE-21b; its times are in worker/answer-within.test.ts)', () => {
+  it('asks the source that never retries, and gives an old entry with nothing refreshed behind', async () => {
+    const sourceOnce = new FakeSource();
+    const { clock, source, repo } = await setup({ sourceOnce });
+    const answerWithinMs = 6_000;
+    await repo.categories('movie', { answerWithinMs, priority: 'visible' });
+    await flush();
+    clock.advance(CATALOGUE_TTL_MS.categories + 1);
+    const old = await repo.categories('movie', { answerWithinMs });
+    expect(old).toMatchObject({ stale: true, origin: 'cache', fetchedAt: NOW });
+    await flush();
+    expect(sourceOnce.calls.map((c) => [c.method, c.opts?.priority])).toEqual([
+      ['listCategories', 'visible'],
+    ]);
+    const fresh = await repo.categories('movie', { answerWithinMs, forceRefresh: true });
+    expect(fresh).toMatchObject({ stale: false, origin: 'network' });
+    expect(sourceOnce.count('listCategories')).toBe(2);
+    expect(source.calls).toEqual([]);
+  });
+
+  it('a page that joined its read asks again when it fails, but not past the byte guard', async () => {
+    for (const [code, asked] of [
+      ['PROVIDER_UNREACHABLE', 1],
+      ['CATEGORY_TOO_LARGE', 0],
+    ] as const) {
+      const sourceOnce = new FakeSource();
+      const { source, repo } = await setup({ sourceOnce });
+      sourceOnce.holding = true;
+      sourceOnce.failures.set('listItems', fail(code, 'load-category'));
+      source.items.set('7', films(2));
+      const look = failureOf(repo.items('movie', '7', { answerWithinMs: 6_000 }));
+      await flush();
+      const page = repo.items('movie', '7').then(
+        ({ data }) => data.length,
+        () => 'failed',
+      );
+      await flush();
+      sourceOnce.release();
+      expect(await look).toMatchObject({ code });
+      expect([await page, source.count('listItems')]).toEqual([asked === 1 ? 2 : 'failed', asked]);
+    }
   });
 });
 
