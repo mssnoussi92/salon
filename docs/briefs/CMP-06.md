@@ -55,7 +55,7 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 |---|---|---|---|
 | 1 | The contract field, and the lists' number read on the server. **Merged (#154)** | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year. **Merged (#165).** In `server/companion/src/modules/tmdb/`; nothing imports it yet, so the companion's bundle is the same | L4, BE-1 | 1 |
-| 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **In review (PR #163)**; then a window |
+| 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **Merged (#163)**; then a window |
 | 4 | The night: the queue, 01:00 to 07:00 in the server's time zone, the facts written into the index files at its end, the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days | L4, BE-1 | 2, 5; on staging 3 |
 | 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first night, as the terms ask |
 
