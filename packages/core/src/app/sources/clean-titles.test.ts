@@ -17,8 +17,7 @@ import {
 import { NAME_CASES } from '../../domain/text/clean-title.names.ts';
 import { readItem } from '../../sources/xtream/lists.ts';
 import { cleanSnapshot } from '../library/records.ts';
-import { itemOfRecord } from '../library/record-item.ts';
-import { librarySnapshotOf } from '../library/snapshot.ts';
+import { itemOfRecord, librarySnapshotOf } from '../library/snapshot.ts';
 
 const LIBRARY = libraryKeyOf(
   sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),

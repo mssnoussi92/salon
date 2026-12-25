@@ -40,7 +40,7 @@ import {
 import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
 import type { Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
-import { itemOfRecord } from '../library/record-item.ts';
+import { itemOfRecord } from '../library/snapshot.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
 import { lookUp } from './lookup.ts';

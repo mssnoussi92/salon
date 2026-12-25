@@ -14,7 +14,7 @@ import {
 } from '../../domain/index.ts';
 import type { PlayContext } from '../../ports/index.ts';
 import type { RecordOptions } from '../library/service-types.ts';
-import { itemOfRecord } from '../library/record-item.ts';
+import { itemOfRecord } from '../library/snapshot.ts';
 import { episodePlaceIn } from './episode-place.ts';
 import { createResumeSaver, progressInputOf } from './resume.ts';
 import { flush } from './testing/fake-clock.ts';

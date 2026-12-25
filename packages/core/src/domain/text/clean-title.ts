@@ -26,9 +26,8 @@
 // over the marks.
 // Engine floor (03 §1.3): explicit code points, no Unicode property escapes, no lookbehind.
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
-import { withoutMarks } from './marks.ts';
+import { DASHES, MAX_LENGTH, PIPES, withoutMarks } from './marks.ts';
 import { foldWords } from './normalise.ts';
-import { DASHES, MAX_LENGTH, PIPES } from './signs.ts';
 import { TITLE_RULES, type TitleRules } from './title-rules.ts';
 import {
   isOpenWord,
