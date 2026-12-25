@@ -14,7 +14,7 @@ import type { StageControl } from '../stage/types.ts';
 import { useLight } from '../stage/use-light.ts';
 import { Wall } from '../stage/wall.tsx';
 import { useStore } from '../use-store.ts';
-import styles from './tv.module.css';
+import styles from './frame.module.css';
 
 const WINDOW = { window: styles.arch, pane: styles.archPane, veil: styles.veil };
 

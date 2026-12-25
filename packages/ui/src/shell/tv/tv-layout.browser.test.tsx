@@ -34,7 +34,7 @@ import {
   type TouchShell,
 } from '../touch/test-support.tsx';
 import type { HomeBanner, RouteDef } from '../types.ts';
-import styles from './tv.module.css';
+import styles from './frame.module.css';
 
 warmUp(() => import('../stage/window.tsx'));
 

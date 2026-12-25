@@ -1,0 +1,385 @@
+/* The TV's frame around every screen (UI-13b): the line, the wall with its words, light and window, the
+   table. A file apart from the lists' (tv.module.css), so that a screen with a list doesn't count it again
+   in its chunk (04 B6). TV px, 16 to a rem. Logical longhands, no inset-* (04 §1.6). */
+
+/* Boxes as large as what holds them. */
+.wall,
+.light,
+.veil {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, the same in both directions */
+  left: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* ---- The frame (UI-13b; UX §2.12 to §2.14, §3.2, §3.6). What stands still is one layer (.stage); the
+   words and the window are small layers of their own, so that nothing under them is drawn again when they
+   change. ---- */
+
+/* As high as the wall is over the table. Without a key of its own it lets the pointer through. Its values
+   are the plain stage's; then one block per kind of screen, by the name its route gives (UX §3.2): the
+   table's edge, the window's width, how far words go in the first colour and in the second (UX §2.12,
+   §3.6), the lamp. */
+.tvFrame {
+  --window-inline: 54rem;
+  --title-w: 41.5rem;
+  --line-w: 37rem;
+  --lamp-at: 83.125rem 1.875rem;
+  --lamp-size: 52.5rem 31.25rem;
+
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: var(--table-top);
+}
+
+/* The screen itself is on the table: a box under its edge, whose end is the TV's. */
+.tvFrame ~ main {
+  /* From the edge to the screen's first line. The screen still pads its own top by the page's margin, so
+     it starts that much higher. */
+  --tv-lead: 1.375rem;
+  --screen-block-size: calc(
+    var(--viewport-block-size) - var(--table-top) - var(--banner-block-size, 0rem) -
+      var(--tv-lead) + var(--page-margin-block)
+  );
+  --page-block-size: var(--screen-block-size);
+
+  position: absolute;
+  top: calc(var(--table-top) + var(--banner-block-size, 0rem));
+  bottom: 0;
+  overflow: hidden;
+  inline-size: 100%;
+}
+
+/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
+   slides, where a rounded cut costs a TV its frames. */
+.deep ~ main {
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+}
+
+.tvFrame,
+.tvFrame ~ main {
+  --table-top: 8.375rem;
+}
+
+.tvFrame[data-top='270'],
+.tvFrame[data-top='270'] ~ main {
+  --table-top: 16.875rem;
+}
+
+.tvFrame[data-top='270'] {
+  --title-w: 67.375rem;
+  --line-w: 67.375rem;
+}
+
+.tvFrame[data-top='376'],
+.tvFrame[data-top='376'] ~ main {
+  --table-top: 23.5rem;
+}
+
+.tvFrame[data-top='376'] {
+  --window-inline: 26.25rem;
+  --title-w: 64rem;
+  --line-w: 59.5rem;
+  --lamp-at: 86.875rem 13.125rem;
+  --lamp-size: 56.25rem 28.75rem;
+}
+
+.tvFrame[data-top='658'],
+.tvFrame[data-top='658'] ~ main {
+  --table-top: 41.125rem;
+}
+
+.tvFrame[data-top='658'] {
+  --window-inline: 38.625rem;
+  --title-w: 64rem;
+  --line-w: 58rem;
+  --lamp-at: 81.625rem 21.25rem;
+}
+
+.tvFrame[data-top='660'],
+.tvFrame[data-top='660'] ~ main {
+  --table-top: 41.25rem;
+}
+
+.tvFrame[data-top='660'] {
+  --window-inline: 50.75rem;
+  --title-w: 52.125rem;
+  --line-w: 43.5rem;
+  --lamp-at: 69.5rem 21.25rem;
+}
+
+.tvFrame[data-top='678'],
+.tvFrame[data-top='678'] ~ main {
+  --table-top: 42.375rem;
+}
+
+.tvFrame[data-top='768'],
+.tvFrame[data-top='768'] ~ main {
+  --table-top: 48rem;
+}
+
+.tvFrame[data-top='678'],
+.tvFrame[data-top='768'] {
+  --lamp-at: 66.25rem 21.25rem;
+}
+
+.tvFrame[data-top='658'],
+.tvFrame[data-top='660'],
+.tvFrame[data-top='678'],
+.tvFrame[data-top='768'] {
+  --lamp-size: 53.75rem 43.75rem;
+}
+
+/* Words with no window beside them: the lamp over the end of the wall, and the words as far as that. */
+.tvFrame[data-window='none'] {
+  --title-w: 67.375rem;
+  --line-w: 67.375rem;
+  --lamp-at: 83.125rem 1.875rem;
+  --lamp-size: 52.5rem 31.25rem;
+}
+
+/* A code's window is narrower: the lamp stays behind its inner edge (UX §2.12). */
+.tvFrame[data-window='qr'] {
+  --window-inline: 41.25rem;
+  --lamp-at: 79rem 21.25rem;
+}
+
+/* On the table the wall's soft words and its pieces turn to the table's. Not in all of a screen with a
+   list (270, 376): it writes the wall's words itself, in the wall's colour, and its rail turns by itself
+   (tv.module.css). */
+.tvFrame[data-top='134'] ~ main,
+.tvFrame[data-top='658'] ~ main,
+.tvFrame[data-top='660'] ~ main,
+.tvFrame[data-top='678'] ~ main,
+.tvFrame[data-top='768'] ~ main {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
+}
+
+.tvFrame[data-top='134'] ~ main > :first-child {
+  margin-block-start: calc(var(--tv-lead) - var(--page-margin-block));
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: var(--viewport-block-size);
+
+  /* Opaque, so that the browser draws nothing of the page's own wall under it. */
+  background-color: var(--color-wall-mid);
+  will-change: transform;
+}
+
+.wall {
+  background-image: var(--matter-wall);
+}
+
+.light {
+  background-image: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--wall-light));
+  opacity: var(--wall-light-level);
+}
+
+[dir='rtl'] .light {
+  transform: scaleX(-1);
+}
+
+.table {
+  position: absolute;
+  top: var(--table-top);
+  bottom: 0;
+  inline-size: 100%;
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
+}
+
+/* ---- The words a screen gives (../stage/wall.module.css): between the line and the table ---- */
+.over {
+  position: absolute;
+  top: 7rem;
+  bottom: 0;
+  contain: strict;
+  inline-size: calc(var(--title-w) + 12rem);
+  will-change: transform;
+}
+
+/* On the one line over a wall of posters the keys stand at its end (UX §3.6). */
+.tvFrame[data-top='270'] .over {
+  inline-size: 100%;
+}
+
+/* ---- The window they come with (UX §2.14): a rim of the lamp's light behind the picture ---- */
+.arch {
+  /* On the table: 2 TV px over its lit edge. */
+  --window-block: calc(var(--table-top) - 2.875rem);
+
+  position: absolute;
+  top: 3rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: 6rem;
+  contain: strict;
+  box-sizing: border-box;
+  inline-size: var(--window-inline);
+  block-size: var(--window-block);
+  padding-block-start: 0.1875rem;
+  padding-inline-start: 0.1875rem;
+  padding-inline-end: 0.1875rem;
+  border-radius: calc(var(--window-inline) / 2) calc(var(--window-inline) / 2) 0 0;
+  background-image: var(--window-rim);
+  will-change: transform;
+}
+
+[dir='rtl'] .arch {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: 6rem;
+}
+
+.archPane {
+  position: relative;
+  overflow: hidden;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-bg-surface-1);
+}
+
+.veil {
+  background-color: var(--color-veil-sheet);
+}
+
+/* ---- The top line (UX §3.2, §4.4): 48 → 112, and the clock at the far end. It lies on the still layer:
+   no ground of its own. ---- */
+.topLine {
+  position: absolute;
+  top: 3rem;
+  z-index: var(--z-header);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 4rem;
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  font-size: 2.875rem;
+  line-height: 1;
+}
+
+.bar {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: 1.25rem;
+  margin-inline-end: 1.5rem;
+}
+
+.sections {
+  display: flex;
+  white-space: nowrap;
+}
+
+.sections > * + * {
+  margin-inline-start: var(--space-4);
+}
+
+/* Words on the wall until the remote is on it: then the linen (UX §2.8). */
+.accounts {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-inline-start: var(--space-3);
+  padding-inline-start: 1.25rem;
+  padding-inline-end: 1.25rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+}
+
+/* One account chosen of several (UX §4.4): its name stays, a key on the light of the lamp. */
+.named:not(:focus) {
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+}
+
+.accountsIcon {
+  position: relative;
+  display: flex;
+  flex: none;
+  font-size: 2rem;
+}
+
+.accountsWords {
+  max-inline-size: 15rem;
+  margin-inline-start: 0.75rem;
+  white-space: nowrap;
+}
+
+.accounts:not(:focus) .onFocus {
+  display: none;
+}
+
+/* On the icon's corner, on the dark of its own (UX §2.3, §4.4). */
+.mark {
+  position: absolute;
+  top: -0.625rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: -0.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-warning);
+  font-size: 1.125rem;
+}
+
+[dir='rtl'] .mark {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: -0.625rem;
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+/* In the focus the marks are ink (UX §2.3): so is their ground the linen. */
+.accounts:focus .mark {
+  background-color: var(--color-focus);
+}
+
+.clock {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--color-text-primary);
+}

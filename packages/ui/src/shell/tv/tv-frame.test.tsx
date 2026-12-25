@@ -17,7 +17,7 @@ import {
   type TouchOptions,
   type TouchShell,
 } from '../touch/test-support.tsx';
-import styles from './tv.module.css';
+import styles from './frame.module.css';
 
 let en: I18n;
 beforeAll(async () => {
