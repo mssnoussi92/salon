@@ -66,7 +66,11 @@ import type { GroupedZapLists } from './zap-rows.ts';
 export { settle };
 
 // Live TV's chunk, with the player's (registered by its support), before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./live-screen.tsx'), () => import('./tv-live.tsx'), loadRace);
+warmUp(
+  () => import('./live-screen.tsx'),
+  () => import('./tv-live.tsx'),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);

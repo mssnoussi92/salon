@@ -136,16 +136,17 @@ describe('TV and desktop', () => {
     expect(l.row('Channel 2').textContent).toContain('2 sources');
   });
 
-  it('the TV column names the sources in the order they play; OK plays the first (AC3)', async () => {
+  it('a row of the TV says how many sources it has, and on which accounts; OK plays the first (AC3)', async () => {
     const l = await start(answering(), { uiMode: 'tv' });
-    expect(plain(l.wall() ?? '')).toContain('SourcesTrial Monday (plays first)Backup');
+    expect(l.row('Channel 1').textContent).toContain('2 sources');
+    expect(plain(spokenText(l.row('Channel 1')))).toBe('1001 Channel 1 , also on Backup');
+    expect(l.row('Channel 2').hasAttribute('data-sources')).toBe(false);
+    expect(l.row('Channel 3').textContent).toContain('3 sources');
+    l.press('left');
+    expect(l.wall()).toBe('News' + '3 channels, 3 accounts');
+    l.press('right');
     l.press('down');
-    expect(plain(l.wall() ?? '')).toContain('SourceTrial Monday');
-    expect(l.wall()).not.toContain(liveEn['live.sources.first']);
     l.press('down');
-    expect(plain(l.wall() ?? '')).toContain(
-      'SourcesBackup (plays first)Spare · Channel 3Spare · Channel 3 HD',
-    );
     l.press('ok');
     await settle();
     // Another account's channel: the player's route names it (§12.2).
@@ -160,7 +161,8 @@ describe('TV and desktop', () => {
     const l = await start(accounts, { uiMode: 'tv' });
     l.press('left');
     l.press('down');
-    l.clock.advance(350);
+    l.press('down', 'up');
+    l.clock.advance(300);
     await settle();
     expect(heading(l)).toContain('Sports');
     expect(accounts.lists.channels.mock.lastCall?.[0].name).toBe('Sports');
@@ -169,7 +171,7 @@ describe('TV and desktop', () => {
     expect(l.focused()).toBe('channels-en%20sports');
   });
 
-  it('on the TV’s stage: 300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
+  it('300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
     const accounts = answering();
     const l = await start(accounts, { uiMode: 'tv' });
     const { channels } = accounts.lists;
@@ -215,6 +217,7 @@ describe('TV and desktop', () => {
     const l = await start(accounts, { uiMode: 'tv' });
     l.clock.advance(EPG_DELAY_MS);
     await settle();
+    sync(() => dom.frames());
     expect(l.row('Channel 1').textContent).toContain('Monday show');
     expect(l.row('Channel 3').textContent).toContain('Backup show');
     expect(l.wall()).toContain('Monday show');
@@ -244,7 +247,8 @@ describe('TV and desktop', () => {
     l.press('ok');
     await settle();
     expect(accounts.lists.setFavourite).toHaveBeenCalledWith(ROWS.rows[0], true);
-    expect(l.wall()).toContain(liveEn['live.favourite.in']);
+    sync(() => dom.frames());
+    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -646,12 +650,13 @@ describe('one account’s Live TV (AC7)', () => {
 });
 
 describe('French', () => {
-  it('the count, the row, the column, the foot and the line', async () => {
+  it('the count, the row, the wall, the foot and the line', async () => {
     const accounts = answering({ ...RAIL, notes: [note(SPARE)] });
     const l = await start(accounts, { uiMode: 'tv', locale: 'fr-FR', setup: own });
     expect(heading(l)).toBe('News · 3 chaînes · 3 comptes');
     expect(plain(spokenText(l.row('Channel 1')))).toBe('1001 Channel 1 , aussi sur Backup');
-    expect(plain(l.wall() ?? '')).toContain('SourcesTrial Monday (lue en premier)Backup');
+    l.press('left');
+    expect(l.wall()).toBe('News' + '3 chaînes, 3 comptes');
     expect(statuses(l)).toEqual(['«\u00a0Spare\u00a0» n’a pas répondu.']);
     sync(() => accounts.grouped.set(false));
     await settle();

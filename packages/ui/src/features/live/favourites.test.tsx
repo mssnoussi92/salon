@@ -1,8 +1,8 @@
 // Favourite channels on the Live TV screen (US-25) in the real shell, focus engine and
 // virtualiser, over the real LibraryService (CORE-11b): the star in 2 presses on TV (Right, OK)
-// with the focus staying on it, the information column's favourite state and what OK does, a click
-// on the star (desktop), a tap and a long press (touch), Favourites first in the rail and in the
-// phone's sheet, Live opening on it, and French. Placeholders only: made-up IDs and names.
+// with the focus staying on it, a click on the star (desktop), a tap and a long press (touch),
+// Favourites first in the rail and in the phone's sheet, Live opening on it, and French.
+// Placeholders only: made-up IDs and names.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
@@ -76,29 +76,26 @@ function touch(type: string, target: Element, x = 20, y = 20): void {
 }
 
 describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
-  it('Right focuses the star, OK toggles it; the focus stays; the column says so; a toast confirms', async () => {
+  it('Right focuses the star, OK toggles it; the focus stays; a toast confirms', async () => {
     const l = await startLive({ uiMode: 'tv', setup: standard });
     expect(l.focused()).toBe('channels-100');
-    expect(l.wall()).toContain(liveEn['live.watch']);
-    expect(l.wall()).not.toContain(liveEn['live.favourite.in']);
 
     l.press('right');
     expect(l.focused()).toBe('channels-100-star');
     expect(l.index()).toBe(0);
     expect(l.wall()).toContain('Channel 1');
-    expect(l.wall()).toContain(liveEn['live.favourite.ok.add']);
-    expect(l.wall()).not.toContain(liveEn['live.watch']);
+    expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('false');
 
     l.press('ok');
     l.press('ok', 'up');
     await settle();
+    // What the rows show changed: they are written in the next frame, all together.
+    sync(() => dom.frames());
     expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('true');
     expect(starOf(l, 0).getAttribute('aria-label')).toBe('Favourite');
     expect(l.focused()).toBe('channels-100-star');
     expect(l.index()).toBe(0);
     expect(played(l)).toBe(false);
-    expect(l.wall()).toContain(liveEn['live.favourite.in']);
-    expect(l.wall()).toContain(liveEn['live.favourite.ok.remove']);
     expect(l.host.textContent).toContain(liveEn['live.favourite.added']);
     expect(l.library?.isFavourite(itemKeyOf(ACCOUNT.libraryKey, 'live', '1'))).toBe(true);
     // Favourites now heads the rail, with its ★; the selection stays.
@@ -114,7 +111,6 @@ describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
     l.press('left');
     expect(l.focused()).toBe('channels-100');
     expect(l.index()).toBe(1);
-    expect(l.wall()).toContain(liveEn['live.watch']);
   });
 
   it('Live opens on Favourites, its rows from the saved details; OK plays within Favourites', async () => {
@@ -127,7 +123,8 @@ describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
     expect(l.focused()).toBe(FAVOURITES_LIST);
     expect(l.index()).toBe(0);
     expect(l.wall()).toContain('Channel 3');
-    expect(l.wall()).toContain(liveEn['live.favourite.in']);
+    expect(l.wall()).toContain(liveEn['live.favourites']);
+    expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('true');
     expect(l.catalogue.items).not.toHaveBeenCalled();
     l.press('down');
     l.press('ok');
@@ -329,15 +326,13 @@ describe('touch: a tap on the star, or a long press (05 §5.8)', () => {
 });
 
 describe('French', () => {
-  it('Favoris in the rail, the column and the toast', async () => {
+  it('Favoris in the rail and the toast', async () => {
     const l = await startLive({ uiMode: 'tv', locale: 'fr-FR', setup: standard });
     l.press('right');
-    expect(l.wall()).toContain(liveFr['live.favourite.ok.add']);
     l.press('ok');
     l.press('ok', 'up');
     await settle();
     expect(railRows(l)[0]?.textContent).toBe(liveFr['live.favourites']);
-    expect(l.wall()).toContain(liveFr['live.favourite.in']);
     expect(l.host.textContent).toContain(liveFr['live.favourite.added']);
   });
 });

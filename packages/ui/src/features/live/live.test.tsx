@@ -1,5 +1,5 @@
 // Live TV (S10; US-19) in the real shell, header, focus engine and virtualiser: the rail and the
-// channel rows, the focus map (05 §4.6, §5.4), the TV information column, the loading, empty and
+// channel rows, the focus map (05 §4.6, §5.4), what the TV's wall says, the loading, empty and
 // error states (05 §4.14, §4.15), the element budget with 2,000 channels, the phone's category
 // sheet, keys, clicks and taps, and French. Placeholders only: made-up IDs and names.
 import type { Cached } from '@salon/core/app';
@@ -14,6 +14,7 @@ import {
 import { FOCUS_CLASS } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byClass } from '../../components/test-support.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import { installDom, pageElements, pass, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
@@ -272,8 +273,8 @@ describe('keys (05 §5.4)', () => {
   });
 });
 
-describe('the information column (TV)', () => {
-  it('mirrors the focused row: logo, number, name, now/next, time left, Press OK to watch', async () => {
+describe('the wall (TV)', () => {
+  it('mirrors the focused row: what is on, the channel, when it ends, what comes next', async () => {
     const l = await startLive({
       uiMode: 'tv',
       setup: (catalogue) => {
@@ -284,32 +285,25 @@ describe('the information column (TV)', () => {
     expect(l.wall()).toContain('Channel 1');
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    const info = l.wall() ?? '';
-    expect(info).toContain(liveEn['live.now']);
-    expect(info).toContain('Show 1');
-    expect(info).toContain(liveEn['live.next']);
-    expect(info).toContain('Later 1');
-    expect(info).toMatch(/30\smin left/);
-    expect(info).toContain(liveEn['live.watch']);
-    expect(l.host.querySelector('main aside')?.getAttribute('aria-hidden')).toBe('true');
-    // The rows show the programme on now too.
+    expect(l.wall()).toMatch(/^Show 1.*Channel 1.*, ends at .*Later 1/);
+    expect(l.host.querySelector('[data-stage="words"]')?.getAttribute('aria-hidden')).toBe('true');
+    // The rows show the programme on now too, all written in the next frame.
+    sync(() => dom.frames());
     expect(channelRows(l)[1]?.textContent).toContain('Show 2');
 
     l.press('down');
-    expect(l.wall()).toContain('Show 2');
-    l.clock.advance(10 * MINUTE);
-    expect(l.wall()).toMatch(/20\smin left/);
+    expect(l.wall()).toMatch(/^Show 2.*Channel 2/);
+    l.clock.advance(30 * MINUTE);
+    expect(l.wall()).toMatch(/^Later 2.*Channel 2/);
     l.press('left');
-    expect(l.wall()).toContain('Channel 2');
-    expect(l.wall()).not.toContain(liveEn['live.watch']);
+    expect(l.wall()).toBe('Category 1' + '5 channels');
   });
 
-  it('a channel without guide data shows no programme lines', async () => {
+  it('a channel without guide data: its name and its category', async () => {
     const l = await startLive({ uiMode: 'tv', setup: standard });
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    expect(l.wall()).toContain('Channel 1');
-    expect(l.wall()).not.toContain(liveEn['live.now']);
+    expect(l.wall()).toBe(`Channel 1${isolate('Category 1')}`);
   });
 });
 
@@ -697,7 +691,7 @@ describe('mouse and touch', () => {
 });
 
 describe('French', () => {
-  it('the count, the rail’s name and the TV column in French', async () => {
+  it('the count, the rail’s name and the TV’s wall in French', async () => {
     const l = await startLive({
       uiMode: 'tv',
       locale: 'fr-FR',
@@ -712,7 +706,6 @@ describe('French', () => {
     );
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    expect(l.wall()).toContain(liveFr['live.now']);
-    expect(l.wall()).toContain(liveFr['live.watch']);
+    expect(l.wall()).toMatch(/^Show 1.*, fin à .*Ensuite, .*Later 1/);
   });
 });

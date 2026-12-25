@@ -1,7 +1,7 @@
 // Watched and progress markers on the posters (US-31; PRD MOV-10; 05 §2.3, §4.7) in the real shell,
 // focus engine, kit and virtualiser, over CORE-11b's real LibraryService and fixture progress
 // records: CORE-09a's edges (60 s, 61 s, 94 %, 95 %, the end, no duration), a position saved while
-// the grid is open (PLY-01b's seam), the TV focus info line's words, French. Placeholders only.
+// the grid is open (PLY-01b's seam), the words on the TV's wall, French. Placeholders only.
 import {
   itemKeyOf,
   type Category,
@@ -81,9 +81,8 @@ function poster(b: Browse, index: number): HTMLElement {
   return found;
 }
 
-/** The info line's words, its no-break spaces (the duration format's) as plain ones. */
-const info = (b: Browse): string =>
-  (b.host.querySelector('main p[aria-hidden="true"]')?.textContent ?? '').replace(/\s/g, ' ');
+/** The words of the TV's wall, its no-break spaces (the duration format's) as plain ones. */
+const wall = (b: Browse): string => (b.wall()?.textContent ?? '').replace(/\s/g, ' ');
 
 async function start(o: { readonly uiMode?: 'tv' | 'desktop' | 'touch'; readonly fr?: boolean }) {
   const library = testLibrary({ progress: EDGES });
@@ -139,24 +138,40 @@ describe('CORE-09a’s rule on the posters (US-31 AC1)', () => {
   });
 });
 
-describe('the TV focus info line (05 §2.3: the words where there is room)', () => {
+describe('the TV’s wall (05 §2.3: the words where there is room)', () => {
   it('says "6 min left", "Watched", "In progress", or nothing, for the focused poster', async () => {
     const { b } = await start({ uiMode: 'tv' });
     b.press('ok');
     await settle();
     expect(b.focused()).toMatch(/^grid-/);
     // Film 1, 60 s: no marker words.
-    expect(info(b)).toBe('Film 1');
+    expect(wall(b)).toBe('Film 1');
     b.press('right');
-    expect(info(b)).toMatch(/^Film 2.*1 h 38 min left$/);
+    expect(wall(b)).toMatch(/^Film 2.*1 h 38 min left$/);
     b.press('right');
-    expect(info(b)).toMatch(/^Film 3.*6 min left$/);
+    expect(wall(b)).toMatch(/^Film 3.*6 min left$/);
     b.press('right');
-    expect(info(b)).toMatch(/^Film 4.*Watched$/);
-    expect(b.host.querySelector('main p[aria-hidden="true"] svg')).not.toBeNull();
+    expect(wall(b)).toMatch(/^Film 4.*Watched$/);
     b.press('right');
     b.press('right');
-    expect(info(b)).toMatch(/^Film 6.*In progress$/);
+    expect(wall(b)).toMatch(/^Film 6.*In progress$/);
+  });
+
+  it('follows a position saved meanwhile', async () => {
+    const { b, library } = await start({ uiMode: 'tv' });
+    b.press('ok');
+    await settle();
+    sync(() =>
+      library.service.recordProgress({
+        itemKey: key('1'),
+        libraryKey: ACCOUNT.libraryKey,
+        kind: 'movie',
+        positionSec: 1200,
+        durationSec: 6000,
+        snapshot: { title: 'Film 1' },
+      }),
+    );
+    expect(wall(b)).toMatch(/^Film 1.*1 h 20 min left$/);
   });
 
   it('in French: « Il reste 6 min », « Vu », « En cours »', async () => {
@@ -165,9 +180,9 @@ describe('the TV focus info line (05 §2.3: the words where there is room)', () 
     await settle();
     b.press('right');
     b.press('right');
-    expect(info(b)).toMatch(/Il reste 6 min$/);
+    expect(wall(b)).toMatch(/Il reste 6 min$/);
     b.press('right');
-    expect(info(b)).toMatch(/Vu$/);
+    expect(wall(b)).toMatch(/Vu$/);
     expect(poster(b, 1).textContent).toContain('En cours');
     expect(poster(b, 3).querySelector('[aria-label="Vu"]')).not.toBeNull();
   });

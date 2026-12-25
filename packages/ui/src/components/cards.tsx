@@ -9,7 +9,7 @@ import { ProviderText } from '../i18n/provider-text.tsx';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import { FlatSlot, Slot } from './artwork.tsx';
+import { Slot } from './artwork.tsx';
 import {
   LanguageChipNames,
   LanguageChips,
@@ -66,8 +66,6 @@ export interface PosterCardProps extends CardAccountProps {
   readonly next?: boolean;
   /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
   readonly menuRoom?: boolean;
-  /** A held key races past (virtual DESIGN.md §17): the flat slot and the title's line, no more. */
-  readonly passing?: boolean;
   readonly onSelect?: () => void;
 }
 
@@ -86,7 +84,7 @@ const From = ({ from }: { readonly from: string | undefined }) =>
 /** A poster in a grid or a rail (05 §8.1 PosterCard). */
 export function PosterCard(props: PosterCardProps) {
   const { t } = useTranslator();
-  const { title, chips = [], badge, watched = false, progress, passing = false } = props;
+  const { title, chips = [], badge, watched = false, progress } = props;
   const picture = usePicture(props.art, 'poster');
   return (
     <button
@@ -97,9 +95,7 @@ export function PosterCard(props: PosterCardProps) {
     >
       <span class={styles.words}>
         {/* Without a picture the title stands on the ornament's plate: here for screen readers only. */}
-        <span
-          class={picture.missing && !passing ? UTILITY_CLASSES.visuallyHidden : styles.titleLine}
-        >
+        <span class={picture.missing ? UTILITY_CLASSES.visuallyHidden : styles.titleLine}>
           <ProviderText text={title} as="span" class={styles.title} />
           {props.year !== undefined && <span class={styles.year}>{props.year}</span>}
         </span>
@@ -112,36 +108,30 @@ export function PosterCard(props: PosterCardProps) {
         )}
       </span>
       <span class={styles.artBox}>
-        {passing ? (
-          <FlatSlot shape="poster" />
-        ) : (
-          <>
-            <Slot
-              name={title}
-              shape="poster"
-              {...POSTER}
-              picture={picture}
-              titled
-              year={props.year}
-              next={props.next}
-            >
-              {progress !== undefined && (
-                <span class={styles.thread}>
-                  <Thread at={progress} size="card" />
-                </span>
-              )}
-            </Slot>
-            <span class={styles.overlay}>
-              <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
-                <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
-                <span class={styles.overlayEnd}>
-                  {badge !== undefined && <PlayabilityBadge text={badge} />}
-                  {watched && <WatchedBadge />}
-                </span>
-              </span>
+        <Slot
+          name={title}
+          shape="poster"
+          {...POSTER}
+          picture={picture}
+          titled
+          year={props.year}
+          next={props.next}
+        >
+          {progress !== undefined && (
+            <span class={styles.thread}>
+              <Thread at={progress} size="card" />
             </span>
-          </>
-        )}
+          )}
+        </Slot>
+        <span class={styles.overlay}>
+          <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
+            <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
+            <span class={styles.overlayEnd}>
+              {badge !== undefined && <PlayabilityBadge text={badge} />}
+              {watched && <WatchedBadge />}
+            </span>
+          </span>
+        </span>
         <From from={props.from} />
       </span>
     </button>

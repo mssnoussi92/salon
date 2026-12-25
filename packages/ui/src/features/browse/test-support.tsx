@@ -64,7 +64,11 @@ export { settle };
 
 // The grid's chunk (Movies and Series), with the player's (registered by its support), before the
 // tests of every file that imports this support (CHORE-FLAKE-9).
-warmUp(() => import('./browse-screen.tsx'), () => import('./tv-browse.tsx'), loadRace);
+warmUp(
+  () => import('./browse-screen.tsx'),
+  () => import('./tv-browse.tsx'),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -358,6 +362,8 @@ export interface Browse {
   focused(): string | undefined;
   index(): number | undefined;
   text(): string;
+  /** What the TV's wall says; null in the other layouts. */
+  wall(): HTMLElement | null;
   stop(): void;
 }
 
@@ -532,6 +538,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     },
     index: () => engine.focused.get()?.index,
     text: () => document.body.textContent ?? '',
+    wall: () => host.querySelector<HTMLElement>('[data-stage="words"]'),
     stop() {
       sync(() => shell.unmount());
       host.remove();
