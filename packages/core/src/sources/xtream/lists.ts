@@ -4,6 +4,7 @@
 // (`DATA_PARTIAL` in the log); it never breaks a list. Fields outside the domain model
 // (`direct_source`, `custom_sid`, …) are never read, and on a device neither are `genre` and `tmdb`.
 import {
+  channelTitleOf,
   itemTitleOf,
   type CatalogueKind,
   type Category,
@@ -195,9 +196,9 @@ function addTitleFields(item: MutableItem, fields: Fields, role: SourceDeps['rol
  * undefined for a detail's own item and for the server's whole list (`listAllItems`).
  * `secrets` are the account's credentials: an image URL holding one is dropped (03 §3.4.2).
  *
- * `name` is the raw name. `title` is it for a channel; for a film or a series it is the clean title
- * (US-29b) of the provider's own `title`, else of the name, and `year` is the provider's, else the
- * one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
+ * `name` is the raw name. `title` is it for a channel, without the marks around it (CHORE-NAMES-20);
+ * for a film or a series it is the clean title (US-29b) of the provider's own `title`, else of the
+ * name, and `year` is the provider's, else the one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
  * episode). A film's or a series' `genre`, as the list writes it, and its TMDB number are for the home
  * server alone (US-64, CMP-06): no device's list or cache grows by them.
  */
@@ -216,7 +217,7 @@ export function readItem(
     kind,
     id,
     name,
-    title: name,
+    title: kind === 'live' ? channelTitleOf(name) : name,
     categoryIds: readCategoryIds(fields, categoryId),
   };
   const image = readImageUrl(fields[IMAGE_FIELD[kind]], secrets);

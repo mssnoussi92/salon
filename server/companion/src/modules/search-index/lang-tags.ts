@@ -15,8 +15,9 @@ type Categories = readonly Pick<FileHeader['categories'][number], 'kind' | 'id' 
 
 const keyOf = (kind: CatalogueKind, categoryId: string): string => `${kind}:${categoryId}`;
 
-const ownTagsOf = ({ name, title, year }: ItemSummary): readonly LangTag[] =>
-  name === title ? [] : cleanTitle(name, year).langTags;
+/** A channel's title keeps its codes: it says no language of its own. */
+const ownTagsOf = ({ kind, name, title, year }: ItemSummary): readonly LangTag[] =>
+  kind === 'live' || name === title ? [] : cleanTitle(name, year).langTags;
 
 /** Gives the tags of a title among these categories, each once, in the order of `LANG_TAGS`. */
 export function langTagsAmong(

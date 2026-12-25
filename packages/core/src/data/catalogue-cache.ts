@@ -53,8 +53,8 @@ export interface PayloadRecord<T> {
   readonly data: T;
   /**
    * The `dataVersion` of the rules the data was made with: the content-language rules' for
-   * `categories`, the clean-title rules' for films and series (`items`, `details`). Absent for live
-   * items, and for films and series stored before clean titles.
+   * `categories`, the clean-title rules' for `items` and `details`. Absent for what was stored before
+   * clean titles: before US-29b for films and series, before CHORE-NAMES-20 for channels.
    */
   readonly rulesVersion?: number;
 }

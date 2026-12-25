@@ -57,6 +57,9 @@ describe('the test set (US-29 AC4)', () => {
       'Title is a code': '12 of 13',
       'Country kept': '5 of 5',
       'Bare year': '19 of 19',
+      Marks: '9 of 10',
+      'Added date': '15 of 17',
+      'Date is title': '36 of 36',
       'Nothing left': '8 of 8',
     });
     expect(NAME_CASES.filter(isClean).length / NAME_CASES.length).toBeGreaterThanOrEqual(0.95);
@@ -83,6 +86,8 @@ describe('what never happens', () => {
     ].flatMap(foldWords),
   );
 
+  const dated = NAME_GROUPS['Added date'].map(({ raw }) => raw);
+
   it.each(NAME_CASES)('$raw, $given, loses only tags and its year', ({ raw, given }) => {
     const { title, year } = cleanTitle(raw, given);
     const left = foldWords(title);
@@ -95,6 +100,7 @@ describe('what never happens', () => {
     expect(left).toStrictEqual([]);
     for (const word of gone) {
       const isTag = known.has(word) || known.has(word.replace(/\u0647$/, ''));
+      if (dated.includes(raw) && /^(?:[0-3][0-9]|20[0-9]{2})$/.test(word)) continue;
       expect(isTag || word === String(year), `${word} went from ${raw}`).toBe(true);
     }
   });
@@ -429,6 +435,85 @@ describe('the year', () => {
   });
 });
 
+describe('a date added with the film (CHORE-NAMES-20)', () => {
+  it('goes at the end, or in brackets anywhere, and is no year of the film', () => {
+    for (const raw of [
+      `${FILM} 12/2025`,
+      `${FILM} - 12/2025`,
+      `${FILM}: 12/2025`,
+      `${FILM} | 12/2025 | HD`,
+      `${FILM} 12/2025 [FR] VOSTFR`,
+      `${FILM} HD 12/2025`,
+      `[12-2025] ${FILM}`,
+      `${FILM} [31.12]`,
+      `[FR] [18-12] ${FILM}`,
+      `${FILM} (12/18/2025)`,
+    ]) {
+      const { title, year, tags } = cleanTitle(raw);
+      expect([title, year], raw).toEqual([FILM, undefined]);
+      expect(tags.join(), raw).not.toMatch(/\d/);
+    }
+    // The provider's own year goes too, on either side of it.
+    expect(cleanTitle(`${FILM} 2024 12/2025`, 2024)).toMatchObject({ title: FILM, year: 2024 });
+    expect(cleanTitle(`${FILM} 12/2025 (2024)`)).toMatchObject({ title: FILM, year: 2024 });
+    expect(cleanTitle(`${FILM} 12/2025`, 2025)).toMatchObject({ title: FILM, tags: [] });
+  });
+
+  it('goes only of a year when lists had such dates, and of a month and a day there are', () => {
+    const { addedFrom } = TITLE_RULES;
+    expect(titleOf(`${FILM} 01/${String(addedFrom)}`)).toBe(FILM);
+    expect(titleOf(`${FILM} (01/12/${String(addedFrom)})`)).toBe(FILM);
+    for (const kept of [
+      `${FILM} 01/${String(addedFrom - 1)}`,
+      `${FILM} (01/12/${String(addedFrom - 1)})`,
+      `${FILM} [01-12-14]`,
+      `${FILM} 00/2025`,
+      `${FILM} [32-12]`,
+      `${FILM} (13/13/2025)`,
+      `${FILM} [2025-13-01]`,
+      `${FILM} 12/2100`,
+    ]) {
+      expect(titleOf(kept)).toBe(kept);
+    }
+  });
+
+  it('in round brackets only with its year: a title may stand there', () => {
+    for (const date of ['18-12', '18/12', '18-12-25', '12-2025', '05.2019']) {
+      expect(titleOf(`${FILM} (${date})`)).toBe(`${FILM} (${date})`);
+      expect(titleOf(`${FILM} [${date}]`)).toBe(FILM);
+    }
+  });
+
+  it('stays after a word that wants one after it', () => {
+    const { leadingWords, beforeYear, beforeDate } = TITLE_RULES;
+    for (const word of [...leadingWords, ...beforeYear, ...beforeDate]) {
+      expect(titleOf(`Umbrella ${word} 12/2025`)).toBe(`Umbrella ${word} 12/2025`);
+    }
+    // A year is another matter: `The Day After 2021` is a film of 2021.
+    for (const word of beforeDate) expect(titleIn(2021, `Day ${word} 2021`)).toBe(`Day ${word}`);
+  });
+});
+
+describe('the marks around a name (CHORE-NAMES-20; channel-name.test.ts has the signs)', () => {
+  it('go first, so a tag or a year beside them goes as if they weren’t there', () => {
+    expect(cleanTitle(`✅ FR | ${FILM} ★ 4K ✅`)).toStrictEqual({
+      title: FILM,
+      tags: ['4K'],
+      langTags: ['fr'],
+    });
+    expect(cleanTitle(`${FILM} 2021 ✅`, 2021)).toMatchObject({ title: FILM, year: 2021 });
+    expect(cleanTitle(`★☆★ ${FILM} ★☆★`)).toStrictEqual({ title: FILM, tags: [], langTags: [] });
+  });
+
+  it('come back with the raw name when nothing else is left', () => {
+    for (const raw of ['✅ 4K', '★ FR - HD', '★ (2019)', '✅']) expect(titleOf(raw)).toBe(raw);
+  });
+
+  it('leave a film whose name looks like a heading: only channels have them', () => {
+    expect(titleOf(`##### ${FILM} #####`)).toBe(`##### ${FILM} #####`);
+  });
+});
+
 describe('the languages and the tags', () => {
   it('gives a marker’s language to the subtitles or the dubbing, never to the sound', () => {
     expect(cleanTitle(`${FILM} [FR Subs]`).langTags).toStrictEqual(['sub']);
@@ -451,10 +536,10 @@ describe('the languages and the tags', () => {
 });
 
 describe('the rules are data', () => {
-  it('is typed, and is dataVersion 4', () => {
+  it('is typed, and is dataVersion 5', () => {
     expectTypeOf(TITLE_RULES).toEqualTypeOf<TitleRules>();
     expectTypeOf(cleanTitle).returns.toEqualTypeOf<CleanTitle>();
-    expect(TITLE_RULES.dataVersion).toBe(4);
+    expect(TITLE_RULES.dataVersion).toBe(5);
   });
 
   it('takes a new word where the rules let it, and only there', () => {
@@ -497,6 +582,10 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
       ' HD|',
       ' 2021',
       '2021|',
+      '12/2025 ',
+      ' [18-12]',
+      '★ 4K ',
+      '- ★ ',
     ]) {
       cleanTitle(piece.repeat(150).slice(0, 300), 2021);
     }

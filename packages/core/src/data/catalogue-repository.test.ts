@@ -8,6 +8,7 @@ import {
   parseAccountId,
   TITLE_RULES,
   type AccountId,
+  type CatalogueKind,
   type Category,
   type CategoryTagger,
   type ContentLanguageRules,
@@ -408,7 +409,7 @@ describe('categories', () => {
 
 describe('clean titles of what is stored (US-29b)', () => {
   /** A film or a series as `readItem` gives it. */
-  const titled = (kind: 'movie' | 'series', name: string, title: string, year?: number) => ({
+  const titled = (kind: CatalogueKind, name: string, title: string, year?: number) => ({
     ...item(kind, '1', name),
     title,
     ...(year === undefined ? {} : { year }),
@@ -433,7 +434,7 @@ describe('clean titles of what is stored (US-29b)', () => {
     }
   }
 
-  it('stores films and series with the rules’ version, and channels with none', async () => {
+  it('stores the lists of every kind and the details with the rules’ version', async () => {
     const { storage, repo } = await setup();
     await repo.items('movie', '1');
     await repo.items('series', '1');
@@ -449,7 +450,7 @@ describe('clean titles of what is stored (US-29b)', () => {
     const { dataVersion } = TITLE_RULES;
     expect(new Map(versions('items') as [string, unknown][])).toEqual(
       new Map([
-        ['live', undefined],
+        ['live', dataVersion],
         ['movie', dataVersion],
         ['series', dataVersion],
       ]),
@@ -509,12 +510,30 @@ describe('clean titles of what is stored (US-29b)', () => {
     expect(source.count('listItems')).toBe(1);
   });
 
-  it('leaves a channel as it is stored', async () => {
-    const { source, repo } = await setup();
-    source.items.set('1', [item('live', '1', 'FR - Example News HD')]);
+  it('cleans the channels stored before too, with no request and no event: marks and headings only', async () => {
+    const { storage, db, source, repo, events } = await setup();
+    const names = ['FR - Example News HD', '↺ Larkhollow News', '##### SPORT #####'];
+    source.items.set(
+      '1',
+      names.map((name) => titled('live', name, name)),
+    );
     await repo.items('live', '1');
     await flush();
-    expect((await repo.items('live', '1')).data[0]?.title).toBe('FR - Example News HD');
+    await storeAs(storage, db, 'items', beforeRules);
+
+    const read = await repo.items('live', '1');
+    expect(read).toMatchObject({ origin: 'cache', stale: false, fetchedAt: NOW });
+    expect(read.data.map(({ name, title }) => [name, title])).toEqual([
+      ['FR - Example News HD', 'FR - Example News HD'],
+      ['↺ Larkhollow News', 'Larkhollow News'],
+      ['##### SPORT #####', 'SPORT'],
+    ]);
+    await flush();
+    expect(storage.rows('salon-cache', CACHE_STORES.items)).toMatchObject([
+      { rulesVersion: TITLE_RULES.dataVersion, data: read.data },
+    ]);
+    expect(source.count('listItems')).toBe(1);
+    expect(events).toEqual([]);
   });
 
   it('cleans stored details too: a film’s with its tags, and one with no item as it is', async () => {

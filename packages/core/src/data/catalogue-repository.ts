@@ -30,7 +30,7 @@
 //   Meanwhile a stored list keeps its tags, and a new one has those of the stored list for the names
 //   that are the same; the other names have none: "not sure", which shows them. When the rules come,
 //   the lists handed out so are tagged, and `{ ref, changed: true }` says so.
-// - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
+// - Clean titles (US-29b, CHORE-NAMES-20): items come from the provider with theirs, and are stored with
 //   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
 //   read, from the raw names and with no request, so an update shows at once.
 // - The search among what is cached (CORE-16) reads through `cached`: no request, no mark of use.
@@ -40,6 +40,7 @@
 // kinds, store names, provider IDs and counts.
 import {
   AppFailure,
+  channelTitleOf,
   cleanTitle,
   fail,
   itemTitleOf,
@@ -264,11 +265,12 @@ async function removeEntry(t: DbTx, r: UsageRecord): Promise<void> {
 }
 
 /**
- * A stored film or series with the title and the year today's rules give. Stored before clean titles,
- * its `title` is still the provider's own; since, it is clean, and a clean title is never cleaned
- * again: the raw name is.
+ * A stored item with the title and the year today's rules give. A film or a series stored before clean
+ * titles still has the provider's own as its `title`; since, it is clean, and a clean title is never
+ * cleaned again: the raw name is.
  */
 function titled(item: ItemSummary, storedBy: number | undefined): ItemSummary {
+  if (item.kind === 'live') return { ...item, title: channelTitleOf(item.name) };
   const shown = storedBy === undefined ? item.title : item.name;
   return { ...item, ...itemTitleOf(item.name, item.year, shown) };
 }
@@ -873,15 +875,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ...(listRefused === undefined
       ? {}
       : { fetchRefused: (call: SourceCallOpts) => listRefused(kind, categoryId, call) }),
-    // A channel's title is its name.
-    ...(kind === 'live'
-      ? {}
-      : {
-          rules: {
-            version: TITLE_RULES.dataVersion,
-            apply: (items, storedBy) => items.map((item) => titled(item, storedBy)),
-          },
-        }),
+    rules: {
+      version: TITLE_RULES.dataVersion,
+      apply: (items, storedBy) => items.map((item) => titled(item, storedBy)),
+    },
   });
 
   function throwIfClosed(op: OperationId): void {
