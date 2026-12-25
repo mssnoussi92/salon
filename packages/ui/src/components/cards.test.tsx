@@ -5,7 +5,6 @@ import type { VNode } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useFocusItem } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import artworkStyles from './artwork.module.css';
 import { Artwork } from './artwork.tsx';
 import badgeStyles from './badges.module.css';
 import {
@@ -303,36 +302,6 @@ describe('PosterCard and ContinueCard', () => {
     sync(() => failed.dispatchEvent(new Event('error')));
     expect(plate()?.textContent).toBe('Zorvane 2019');
     expect(words?.firstElementChild?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(true);
-  });
-
-  it('a held key races past: the title’s line under a flat slot, with or without a poster, and nothing asked for (US-14b)', () => {
-    k = kit();
-    const view = (passing: boolean, art?: string) => (
-      <Bound
-        id="card"
-        tile={(control) => (
-          <PosterCard
-            control={control}
-            title="Zorvane"
-            year="2019"
-            {...(art === undefined ? {} : { art })}
-            passing={passing}
-          />
-        )}
-      />
-    );
-    for (const art of [undefined, '/art/1.jpg']) {
-      k.show(view(true, art));
-      const card = k.item('card');
-      expect(byClass(card, styles, 'titleLine')?.textContent).toBe('Zorvane2019');
-      expect(card.querySelector('img')).toBeNull();
-      expect(byClass(card, ornamentStyles, 'ornament')).toBeNull();
-      // The slot keeps its place, so the frame around it does too.
-      expect(byClass(card, artworkStyles, 'poster')).not.toBeNull();
-      k.show(view(false, art));
-      expect(k.item('card')).toBe(card);
-      expect(card.querySelector('img') === null).toBe(art === undefined);
-    }
   });
 
   it('a neighbour draws the same: `next` takes the arrangement after its own', () => {

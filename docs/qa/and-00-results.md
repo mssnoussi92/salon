@@ -111,11 +111,11 @@ All processes of the app, in MB. Google's limit is 280 for a TV of **1 GB**; thi
 | Films, over the video | **129 / 171** | **128 / 167** | **414 / 506** | 55 / 141 |
 | 1,800 categories, over the video | **164 / 236** | – | **167 / 242** | – |
 
-| An arrow held for 5 s | Rows, or lines of films | It stops after the last repeat |
+| An arrow held for 5 s | Rows, or lines of films | It stops after the last repeat: median (each hold) |
 |---|---|---|
-| Channels; over the video | 419 to 434; 403 to 415 | 63 to 100 ms; 64 to 112 |
-| Films; over the video | 187 to 192; 189 to 194 | 27 to 57 ms; 40 to 73 |
-| Categories | 391 to 402 | 52 to 86 ms |
+| Channels; over the video | 419 to 434; 403 to 415 | 66 ms (63 to 100); 82 (64 to 112) |
+| Films; over the video | 187 to 192; 189 to 194 | 27 ms (27 to 57); 40 (40 to 73) |
+| Categories | 391 to 402 | 63 ms (52 to 86) |
 
 - **The lists pass, the effects cost nothing** (flat is as slow). The wall is just over the limit over a video, where no wall stands today. The rail's figure is the category that opened under the next press: `UI-21`'s brief, §5d.
 - **The video,** five minutes, by the decoder's count: **41 frames dropped, 2.7 per 1,000; alone, none.** Fails (limit: 1 more). Two freezes of the page, 2.2 s and 0.3. Every web page of these measures has some (the bare one 1.3 and 2.3 s, the first page 4.4), Compose and the film alone none. Probably the tool's own readings over a web page: part 5.

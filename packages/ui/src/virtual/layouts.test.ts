@@ -44,7 +44,7 @@ describe('the element budget in TV mode (US-56 AC1)', () => {
   const POSTER_TILE = 11;
   const CHANNEL_TILE = 10;
   const CATEGORY_TILE = 3;
-  /** The shell, header, toolbar, focus info line, pill and overlays layer, generously. */
+  /** The shell, header, toolbar, wall, pill and overlays layer, generously. */
   const SCREEN_REST = 250;
 
   const capacity = (layout: VirtualLayout, inline: number): number =>

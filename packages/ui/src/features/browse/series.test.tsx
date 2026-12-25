@@ -160,7 +160,7 @@ describe('the Series tab (US-32 AC1)', () => {
     expect(b.posters()[1]?.querySelector(watched)).toBeNull();
   });
 
-  it('TV: the focus info line names the series, its year and rating; 5,000 series within 1,500 elements', async () => {
+  it('TV: the wall names the series, its year and rating; 5,000 series within 1,500 elements', async () => {
     const list = [
       show('1', { title: 'A Long Series Title', year: 2021, rating: 8.14 }),
       ...seriesList(4999, 2),
@@ -172,14 +172,11 @@ describe('the Series tab (US-32 AC1)', () => {
     });
     b.press('ok');
     await settle();
-    const info = b.host.querySelector('main p[aria-hidden="true"]')?.textContent ?? '';
-    expect(info).toContain('A Long Series Title');
-    expect(info).toContain('2021');
-    expect(info).toContain('★ 8.1');
-    // The line follows the focus: a row down (6 columns on TV) is the seventh series.
+    expect(b.wall()?.textContent).toBe('A Long Series Title2021, rated 8.1');
+    // It follows the focus: a row down (6 columns on TV) is the seventh series.
     b.press('down');
     expect(b.index()).toBe(6);
-    expect(b.host.querySelector('main p[aria-hidden="true"]')?.textContent).toBe('Series 7');
+    expect(b.wall()?.textContent).toBe('Series 7');
     expect(pageElements()).toBeLessThanOrEqual(1500);
   });
 });

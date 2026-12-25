@@ -213,9 +213,10 @@ describe('Favourites first in the rail (05 §4.7)', () => {
     expect(b.text()).toContain(browseEn['browse.movie.favourites.empty']);
     expect(b.focused()).toBe('rail');
     expect(b.index()).toBe(0);
-    // Down: the next category, selected after 350 ms; the focus stays on it in the rail.
+    // Down: the next category, selected 300 ms after the key is up; the focus stays on it in the rail.
     b.press('down');
-    b.clock.advance(350);
+    b.press('down', 'up');
+    b.clock.advance(300);
     await settle();
     expect(heading(b)).toBe('Category 1 · 4 films');
     expect(b.focused()).toBe('rail');
@@ -257,7 +258,8 @@ describe('Favourites first in the rail (05 §4.7)', () => {
     expect(b.focused()).toBe('rail');
     expect(b.index()).toBe(1);
     b.press('up');
-    b.clock.advance(350);
+    b.press('up', 'up');
+    b.clock.advance(300);
     await settle();
     expect(heading(b)).toBe('Category 1 · 4 films');
     expect(b.focused()).toBe('rail');

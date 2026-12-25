@@ -1095,20 +1095,22 @@ describe('Live TV across the accounts (US-67)', () => {
   }, 20_000);
 });
 
-describe('the TV’s rebuilt lists (UI-21): on in the household’s test app only', () => {
+describe('the TV’s own lists (UI-21): on every TV', () => {
   const ON_ANDROID = 'Mozilla/5.0 (Linux; Android 11; TV) AppleWebKit/537.36 (KHTML, like Gecko)';
   const TEST_APP = `${ON_ANDROID} Version/4.0 Chrome/120.0.0.0 Safari/537.36 SalonLauncher/1`;
   const TV_BROWSER = `${ON_ANDROID} Chrome/120.0.0.0 Safari/537.36`;
+  const LG_BROWSER =
+    'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager';
 
   it.each([
-    ['the test app at the plain address', TEST_APP, '', true],
-    ['the test app told off', TEST_APP, '?stage=off', false],
-    ['the browser of the TV', TV_BROWSER, '?ui=tv', false],
-    ['the browser of the TV told on', TV_BROWSER, '?ui=tv&stage=on', true],
-    ['a desktop told on: the TV’s layout only', DESKTOP_CHROME, '?stage=on', false],
+    ['the household’s app', TEST_APP, '', true],
+    ['the browser of an Android TV', TV_BROWSER, '', true],
+    ['the browser of an LG', LG_BROWSER, '', true],
+    ['a laptop asked for the TV’s layout', DESKTOP_CHROME, '?ui=tv', true],
+    ['not a laptop otherwise', DESKTOP_CHROME, '', false],
   ])(
     '%s',
-    async (_name, userAgent, search, rebuilt) => {
+    async (_name, userAgent, search, tv) => {
       const cached = (data: unknown) => ({ data, fetchedAt: 0, stale: false, origin: 'cache' });
       const answers = {
         ...SESSION_ANSWERS,
@@ -1138,7 +1140,7 @@ describe('the TV’s rebuilt lists (UI-21): on in the household’s test app onl
       );
       started.shell.context.navigation.navigate('/live');
       await vi.waitFor(() => expect(heading()).toMatch(/^Example News/), FIRST_CHUNK);
-      expect(document.querySelector("[data-stage='words']") !== null).toBe(rebuilt);
+      expect(document.querySelector("[data-stage='words']") !== null).toBe(tv);
     },
     15_000,
   );

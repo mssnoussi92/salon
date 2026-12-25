@@ -103,7 +103,6 @@ import {
 import {
   derived,
   type CompanionClient,
-  type DeviceInfo,
   type HttpTransport,
   type StorageFactory,
 } from '@salon/core/ports';
@@ -269,16 +268,6 @@ export interface App {
 /** `?lang=pseudo` (US-61 AC1; 04 §3.1). Only a test-mode build looks at it: see `startApp`. */
 function asksForPseudoLocale(search: string): boolean {
   return new URLSearchParams(search).get('lang') === 'pseudo';
-}
-
-/**
- * The TV's Live TV, Movies and Series on their stage (UI-21), a trial: in the household's test app
- * (`SalonLauncher/1`), and where `?stage=on` asks for it; `?stage=off` says no there too. Elsewhere they are
- * as they were, and none of its code is loaded. Goes when the household's TV has decided.
- */
-function asksForTvStage(search: string, family: DeviceInfo['family']): boolean {
-  const asked = new URLSearchParams(search).get('stage');
-  return asked === null ? family === 'android-launcher' : asked === 'on';
 }
 
 /**
@@ -789,7 +778,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
   const filePicker = subtitleFilesFor(profile.id, device);
-  const tvStage = ui.mode.get() === 'tv' && asksForTvStage(browser.location.search, device.family);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();
@@ -907,13 +895,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       liveFeature({
         session,
         player,
-        tvStage,
         ...(groupedLive === undefined ? {} : { accounts: groupedLive.live }),
       }),
       moviesFeature({
         session,
         player,
-        tvStage,
         details: movieDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined
@@ -925,7 +911,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       seriesFeature({
         session,
         player,
-        tvStage,
         details: seriesDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined

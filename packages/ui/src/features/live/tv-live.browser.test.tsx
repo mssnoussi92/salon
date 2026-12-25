@@ -3,20 +3,29 @@
 // room is cut at its own end, no letter's tail is cut, and the star is drawn in ink on the focus's linen.
 // happy-dom lays nothing out, so tv-live.test.tsx checks what is written and this file where it stands.
 // Placeholders only: made-up names, no provider.
-import type { ItemSummary } from '@salon/core/domain';
+import { accountIdFromBytes, type ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
-import { mouse, onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
+import { mouse, onScreen, placeOn, swipe, wheelOver } from '../../components/press.test-support.ts';
 import { EDGE_WAIT_MS } from '../../shell/pointer-scroll.ts';
 import { atRest } from '../../shell/test-support.tsx';
-import { BACKUP, fakeAccounts, group, MONDAY, row, source, SPARE } from './grouped.test-support.ts';
+import {
+  BACKUP,
+  fakeAccounts,
+  group,
+  MONDAY,
+  note,
+  row,
+  source,
+  SPARE,
+  type SavedAccount,
+} from './grouped.test-support.ts';
 import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
 import type { Live } from './test-support.tsx';
-import './tv-screen.ts';
 
 const LATIN = 'Example channel';
 /** "Example channel", with letters that go below the line. */
@@ -44,7 +53,6 @@ async function onTv(names: readonly string[], dir: 'ltr' | 'rtl' = 'ltr'): Promi
   });
   const l = await startLive({
     uiMode: 'tv',
-    tvStage: true,
     setup: (catalogue) => {
       catalogue.categories.mockResolvedValue(cached(categories(1)));
       catalogue.items.mockResolvedValue(cached(items));
@@ -60,10 +68,12 @@ async function together(
   count: number,
   dir: 'ltr' | 'rtl' = 'ltr',
   named = (n: number): string => `Channel ${String(n)}`,
+  sources = 1,
+  leftOut: readonly SavedAccount[] = [],
 ): Promise<Live> {
   await page.viewport(1920, 1080);
   document.documentElement.dir = dir;
-  const accounts = fakeAccounts();
+  const accounts = fakeAccounts([MONDAY, BACKUP, SPARE, ...leftOut]);
   accounts.lists.rail.mockResolvedValue({
     groups: Array.from({ length: 20 }, (_, i) =>
       group(`Example ${String(i + 1)}`, i + 1, [MONDAY, BACKUP, SPARE]),
@@ -72,11 +82,16 @@ async function together(
   });
   accounts.lists.channels.mockResolvedValue({
     rows: Array.from({ length: count }, (_, i) =>
-      row(source(i + 1, MONDAY, { title: named(i + 1) })),
+      row(
+        source(i + 1, MONDAY, { title: named(i + 1) }),
+        ...Array.from({ length: sources - 1 }, (_other, at) =>
+          source((i + 1) * 1000 + at, BACKUP, { title: named(i + 1) }),
+        ),
+      ),
     ),
-    notes: [],
+    notes: leftOut.map((account) => note(account)),
   });
-  const l = await startLive({ uiMode: 'tv', tvStage: true, accounts });
+  const l = await startLive({ uiMode: 'tv', accounts });
   await settle();
   for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   return l;
@@ -120,13 +135,29 @@ describe('names of two scripts in one list (05 §7.6)', () => {
 
   it('a name longer than its room keeps its beginning, which is on the right in Arabic', async () => {
     const l = await onTv([LONG, LATIN]);
-    for (const name of [...names(l, LONG), title(l).name]) {
+    for (const name of names(l, LONG)) {
       const box = name.getBoundingClientRect();
       const all = letters(name);
       expect(all.width).toBeGreaterThan(box.width);
       expect(Math.abs(all.right - box.right)).toBeLessThanOrEqual(1);
     }
+    // On the wall it has two lines.
+    const { name } = title(l);
+    expect(Math.abs(letters(name).right - name.getBoundingClientRect().right)).toBeLessThan(1);
   });
+});
+
+it('a channel with as many sources as 22 accounts give says so on one line', async () => {
+  const l = await together(3, 'ltr', undefined, 129);
+  const said = [...l.host.querySelectorAll('main button span')].filter(
+    (each) => each.childElementCount === 0 && each.textContent === '129 sources',
+  );
+  expect(said.length).toBeGreaterThanOrEqual(3);
+  for (const each of said) {
+    const { lineHeight } = getComputedStyle(each);
+    expect(letters(each).height).toBeLessThan(1.5 * px(lineHeight));
+    expect(letters(each).width).toBeLessThanOrEqual(each.getBoundingClientRect().width);
+  }
 });
 
 describe("the wall's words in Arabic (05 §7.8)", () => {
@@ -159,7 +190,9 @@ describe("the wall's words and ⋯ (05 §3.6)", () => {
       const l = await together(5, dir, () => long);
       const { line, name } = title(l);
       expect(name.textContent).toBe(long);
-      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      // Its two lines, and there was a third (05 §2.4).
+      expect(name.getBoundingClientRect().height).toBe(96);
+      expect(name.scrollHeight).toBeGreaterThan(96 + 40);
       const more = l.host.querySelector('main [aria-haspopup="menu"]');
       if (more === null || line.parentElement === null) throw new Error('no ⋯ or no words');
       const [words, key] = [line.parentElement, more].map((each) => each.getBoundingClientRect());
@@ -260,6 +293,32 @@ describe('by hand: the list under the finger alone moves (CHORE-SCREEN-20)', () 
     l.clock.advance(EDGE_WAIT_MS);
     await atRest();
     expect(tops(l)).toEqual([rail - 81, list - 81]);
+  });
+
+  it('the foot, with more accounts left out than it shows: a finger on it scrolls it, then the list', async () => {
+    const left = Array.from({ length: 9 }, (_, i) => ({
+      ...BACKUP,
+      id: accountIdFromBytes(new Array<number>(16).fill(20 + i)),
+      nickname: `Example ${String(i + 1)}`,
+    }));
+    const l = await together(20, 'ltr', undefined, 1, left);
+    const foot = l.host.querySelector('main [role="status"]')?.parentElement;
+    if (foot === null || foot === undefined) throw new Error('no foot');
+    const more = foot.scrollHeight - foot.clientHeight;
+    expect(more).toBeGreaterThan(20);
+    const before = tops(l);
+    const from = placeOn(foot);
+    const { length } = l.writes;
+    await swipe(from, { ...from, y: from.y - 160 });
+    expect(foot.scrollTop).toBeCloseTo(more, 0);
+    expect(tops(l)).toEqual(before);
+    // It has no more to show that way: the list moves; the other way it is the foot's again.
+    await swipe(from, { ...from, y: from.y - 160 });
+    expect(tops(l)).toEqual([before[0], (before[1] ?? 0) - 160]);
+    await swipe(from, { ...from, y: from.y + 160 });
+    expect(foot.scrollTop).toBeCloseTo(0, 0);
+    expect(tops(l)).toEqual([before[0], (before[1] ?? 0) - 160]);
+    expect(l.writes).toHaveLength(length);
   });
 
   it('five channels fit: a finger and the wheel move nothing', async () => {
