@@ -2,6 +2,7 @@
 // what a household of 22 accounts waits is measured in ../playback/other-sources.wait.test.ts.
 import { afterEach, describe, expect, it } from 'vitest';
 import { appError } from '../../domain/index.ts';
+import { writable, type PlaybackState } from '../../ports/index.ts';
 import type { AccountSearch, FindOpts, FindOrigin } from './types.ts';
 import { setupWaits, type Waits } from './waits.test-support.ts';
 
@@ -68,7 +69,7 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
     expect(sent().slice(4)).toEqual(['2 7.1']);
   });
 
-  it('two silent accounts, nobody else on their server answered: its other accounts aren’t asked', async () => {
+  it('two silent accounts, nobody else on their server answered: its other accounts aren’t asked again', async () => {
     const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [], serverOf: TOGETHER });
     t.t.transport.pace = () => 'never';
     const { run, states, sent } = t.look();
@@ -92,13 +93,13 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
   it('three servers at once, one account at a time on each; two beside a picture that plays', async () => {
     const serverOf = (n: number): number => (n % 5) + 1;
     const accounts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    for (const [playing, count] of [
-      [false, 3],
-      [true, 2],
+    for (const [s, count] of [
+      ['failed', 3],
+      ['playing', 2],
     ] as const) {
-      const t = await setup({ accounts, having: [], serverOf });
+      const t = await setup({ accounts, having: [], serverOf, playback: writable({ s }) });
       t.t.transport.pace = () => 300;
-      const { run, sent } = t.look({ ...all, playing });
+      const { run, sent } = t.look();
       expect(sent()).toEqual([]);
       await t.pass(0);
       expect(sent()).toHaveLength(count);
@@ -177,6 +178,180 @@ describe('SourceFinder, accounts that don’t answer (CORE-21b)', () => {
   });
 });
 
+/** Two accounts a server, the first one's failed: 2 and 3, 4 and 5, and so on. */
+const IN_PAIRS = (n: number): number => Math.floor(n / 2) + 1;
+const TEN_OTHERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+/** The most requests at once, in all and to one server. */
+function atOnce(
+  requests: Waits['t']['transport']['requests'],
+  serverOf: (n: number) => number,
+): readonly [all: number, toOne: number] {
+  let [all, toOne] = [0, 0];
+  for (const { from, n } of requests) {
+    const open = requests.filter((one) => one.from <= from && (one.to ?? Infinity) > from);
+    all = Math.max(all, open.length);
+    toOne = Math.max(toOne, open.filter((one) => serverOf(one.n) === serverOf(n)).length);
+  }
+  return [all, toOne];
+}
+
+describe('SourceFinder, one look for whoever asks (CORE-21b)', () => {
+  // Three servers of five don't answer, the others take 600 ms; account 10 alone has the film.
+  it.each([400, 800, 1_500, 2_500])(
+    'the list opened %d ms into a failure’s look joins it: never a request more at once, nobody healthy is said not to answer',
+    async (openedAt) => {
+      const t = await setup({ accounts: TEN_OTHERS, having: [10], serverOf: IN_PAIRS });
+      t.t.transport.pace = (n) => (n <= 7 ? 'never' : 600);
+      const { run } = t.look({ ...auto, failure: {} });
+      await t.pass(openedAt);
+      const list = t.t.finder.find(t.origin, all);
+      const foundAt: (number | null)[] = [null, null];
+      const zero = t.t.clock.monotonic() - openedAt;
+      for (const [at, { results }] of [run, list].entries()) {
+        results.subscribe((rows) => {
+          if (rows[8]?.state === 'found') foundAt[at] ??= t.t.clock.monotonic() - zero;
+        });
+      }
+      await t.pass(40_000);
+      await Promise.all([run.done, list.done]);
+      expect(t.states(list.results.get())).toEqual([
+        ...Array<string>(6).fill('failed'),
+        ...['partly', 'partly', 'found', 'partly'],
+      ]);
+      expect(foundAt).toEqual([2_700, 2_700]);
+      expect(atOnce(t.t.transport.requests, IN_PAIRS)).toEqual([3, 1]);
+      // Nobody is asked again for the list: at most its two lists, or its two turns.
+      for (const n of TEN_OTHERS) expect(t.t.sent(n).length).toBeLessThanOrEqual(2);
+    },
+  );
+
+  it('the list asks those that the failure’s look left alone, and what only it waits for goes on without that look', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4], having: [3, 4], serverOf: IN_PAIRS });
+    t.t.transport.pace = (n) => (n === 2 ? 'refused' : 600);
+    t.look({ ...all, exclude: [t.t.id(3), t.t.id(4)] });
+    await t.pass(100);
+    t.t.transport.pace = () => 600;
+    const { run } = t.look({ ...auto, failure: {} });
+    await t.pass(300);
+    const list = t.t.finder.find(t.origin, all);
+    await t.pass(200);
+    expect(t.states(run.results.get())).toEqual(['failed', 'looking', 'looking']);
+    expect(t.states(list.results.get())).toEqual(['waiting', 'looking', 'looking']);
+    await t.pass(5_000);
+    await Promise.all([run.done, list.done]);
+    expect(t.states(list.results.get())).toEqual(['partly', 'found', 'found']);
+    expect(atOnce(t.t.transport.requests, IN_PAIRS)).toEqual([2, 1]);
+  });
+
+  it('an account that nobody had asked has its turn, whatever the others on its server do', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4], having: [4], serverOf: TOGETHER });
+    t.t.transport.pace = (n) => (n === 4 ? 300 : 'never');
+    const { run } = t.look({ ...auto, failure: {}, exclude: [t.t.id(4)] });
+    await t.pass(7_000);
+    const list = t.t.finder.find(t.origin, all);
+    await t.pass(8_000);
+    await Promise.all([run.done, list.done]);
+    expect(t.states(list.results.get())).toEqual(['failed', 'failed', 'found']);
+  });
+
+  it('nothing is asked beside a start, whoever asked before it; two servers at once when it plays, three when it fails', async () => {
+    for (const [then, count] of [
+      ['playing', 2],
+      ['failed', 3],
+    ] as const) {
+      const playback = writable<{ readonly s: PlaybackState['s'] }>({ s: 'failed' });
+      const t = await setup({ accounts: TEN_OTHERS, having: [11], serverOf: IN_PAIRS, playback });
+      t.t.transport.pace = () => 600;
+      const { run, sent } = t.look({ ...auto, failure: {} });
+      const list = t.t.finder.find(t.origin, all);
+      await t.pass(500);
+      expect(sent()).toEqual(['2 0', '4 0', '6 0']);
+      playback.set({ s: 'starting' });
+      await t.pass(5_000);
+      expect(sent()).toHaveLength(3);
+      expect(t.t.transport.requests.every(({ aborted }) => aborted)).toBe(true);
+      t.t.transport.requests.length = 0;
+      playback.set({ s: then });
+      await t.pass(10_000);
+      await Promise.all([run.done, list.done]);
+      expect(atOnce(t.t.transport.requests, IN_PAIRS)).toEqual([count, 1]);
+      expect(t.states(list.results.get())).toEqual([...Array<string>(9).fill('partly'), 'found']);
+    }
+  });
+
+  it('a list opened during a start goes on beside it, two servers at once', async () => {
+    const playback = writable<{ readonly s: PlaybackState['s'] }>({ s: 'starting' });
+    const t = await setup({ accounts: TEN_OTHERS, having: [11], serverOf: IN_PAIRS, playback });
+    t.t.transport.pace = () => 600;
+    const { run, states } = t.look();
+    await t.pass(10_000);
+    await run.done;
+    expect(states()[9]).toBe('found');
+    expect(atOnce(t.t.transport.requests, IN_PAIRS)).toEqual([2, 1]);
+  });
+});
+
+describe('SourceFinder, the wait for an answer (CORE-21b)', () => {
+  it('starts when the request is sent: what a person opened may fill the queue, nobody is said not to answer', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4], having: [4], serverOf: TOGETHER });
+    t.t.transport.pace = (n) => (n === 1 ? 9_000 : 300);
+    const { client } = t.t;
+    const opened = [1, 2, 3, 4].map((id) =>
+      client.catalogue(t.t.id(1)).movieDetail(String(id), { priority: 'user' }),
+    );
+    await t.pass(0);
+    const { run, states, sent } = t.look();
+    await t.pass(8_900);
+    expect([states(), sent()]).toEqual([['looking', 'waiting', 'waiting'], []]);
+    await t.pass(5_000);
+    await run.done;
+    expect(states()).toEqual(['partly', 'partly', 'found']);
+    await Promise.allSettled(opened);
+  });
+
+  it.each([7_000, 12_000, 28_000])(
+    'ends when the answer begins: a category that takes %d ms to come is a late copy, not a silence',
+    async (bodyMs) => {
+      const t = await setup({ accounts: [1, 2, 3], having: [2, 3] });
+      const { transport } = t.t;
+      transport.pace = () => 500;
+      transport.bodyPace = (n, call) => (n === 2 && call.startsWith('get_vod_str') ? bodyMs : 0);
+      // Whoever wants the first sure copy doesn't wait for it.
+      const first = t.look(auto);
+      await t.pass(3_000);
+      await first.run.done;
+      expect(first.states()).toEqual(['waiting', 'found']);
+      const { run, states, sent } = t.look();
+      await t.pass(bodyMs + 450);
+      expect(states()).toEqual(['looking', 'found']);
+      await t.pass(100);
+      await run.done;
+      expect(states()).toEqual(['found', 'found']);
+      expect(sent()).toEqual(['2 0']);
+    },
+  );
+});
+
+describe('SourceFinder, accounts that answer slowly (CORE-21b)', () => {
+  it('three whose categories take 20 s keep the others waiting for 6 s, no more, and their copies come after', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [2, 3, 4, 5] });
+    t.t.transport.pace = () => 300;
+    t.t.transport.bodyPace = (n, call) => (n < 5 && call.startsWith('get_vod_str') ? 20_000 : 0);
+    const { run, states, sent } = t.look();
+    await t.pass(6_900);
+    expect(states()).toEqual(['looking', 'looking', 'looking', 'found']);
+    await t.pass(41_000);
+    await run.done;
+    expect(states()).toEqual(['found', 'found', 'found', 'found']);
+    // The lists of their categories are there: one request more for each of those that stepped aside.
+    expect(sent().filter((one) => one.startsWith('2 '))).toEqual(['2 0', '2 0.3', '2 6.3']);
+    const again = t.look(auto);
+    await again.run.done;
+    expect(again.states()).toEqual(['found', 'found', 'found', 'found']);
+  });
+});
+
 describe('SourceFinder, what it remembers of the accounts (CORE-21b)', () => {
   it('an account that refused is left alone for 5 min from the end of the look', async () => {
     const t = await setup({ accounts: [1, 2, 3], having: [] });
@@ -248,5 +423,27 @@ describe('SourceFinder, what it remembers of the accounts (CORE-21b)', () => {
     await run.done;
     expect(states()).toEqual(['found']);
     expect(sent()).toEqual(['2 0', '2 0.3']);
+  });
+
+  it('in one failure an account that doesn’t answer has two turns at most, whatever is tried; the list opened by hand asks it again', async () => {
+    const accounts = [1, 2, 3, 4, 5, 6, 7, 8];
+    const t = await setup({ accounts, having: [6, 7, 8] });
+    t.t.transport.pace = (n) => (n <= 5 ? 'never' : 300);
+    const failure = {};
+    const counts = (): number[] => [2, 3, 4, 5].map((n) => t.t.sent(n).length);
+    t.t.clear();
+    // Three copies are found and tried in turn: none of them plays.
+    for (const failed of [[], [6], [6, 7], [6, 7, 8]]) {
+      const exclude = failed.map((n) => t.t.id(n));
+      const run = t.t.finder.find(t.origin, { ...auto, failure, exclude });
+      await t.pass(10_000);
+      await run.done;
+    }
+    for (const count of counts()) expect([1, 2]).toContain(count);
+    const before = counts();
+    const list = t.t.finder.find(t.origin, all);
+    await t.pass(20_000);
+    await list.done;
+    for (const [at, count] of counts().entries()) expect(count).toBeGreaterThan(before[at] ?? 0);
   });
 });

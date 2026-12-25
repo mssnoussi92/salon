@@ -14,6 +14,7 @@ import {
   type CategoryTagger,
   type ItemSummary,
 } from '../../domain/index.ts';
+import { writable } from '../../ports/index.ts';
 import { ACTIVE, HOUR } from '../accounts/accounts.test-support.ts';
 import {
   BANNED,
@@ -26,7 +27,13 @@ import {
   lateTagger,
 } from './finder.test-support.ts';
 import { FINDER_LIMITS } from './limits.ts';
-import type { AccountSearch, FinderLimits, FindOrigin, FindRun } from './types.ts';
+import type {
+  AccountSearch,
+  FinderLimits,
+  FindOrigin,
+  FindRun,
+  SourceFinderDeps,
+} from './types.ts';
 
 /** What these specs read of the fixtures (packages/test-fixtures/accounts). */
 interface FixtureItem {
@@ -79,6 +86,7 @@ interface Setup {
   readonly statuses?: Readonly<Record<number, AccountStatus>>;
   readonly limits?: Partial<FinderLimits>;
   readonly tagger?: CategoryTagger;
+  readonly playback?: SourceFinderDeps['playback'];
 }
 
 async function setup(o: Setup = {}): Promise<TestFinder> {
@@ -387,12 +395,15 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       '3:not-found',
     ]);
 
-    for (const playing of [false, true]) {
-      t = await setup({ accounts, catalogues: more });
+    for (const [s, servers] of [
+      ['failed', 3],
+      ['playing', 2],
+    ] as const) {
+      t = await setup({ accounts, catalogues: more, playback: writable({ s }) });
       origin = await originOf(t, ...INFO);
       let looking = 0;
       t.transport.holding = true;
-      const run = t.finder.find(origin, { mode: 'all', playing });
+      const run = t.finder.find(origin, { mode: 'all' });
       run.results.subscribe((rows) => {
         looking = Math.max(looking, rows.filter((row) => row.state === 'looking').length);
       });
@@ -400,7 +411,7 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       expect(await drain(t, run)).toEqual([
         ...[INFO_B, INFO_C, '4:found 631001/exact', '5:found 631001/exact'],
       ]);
-      expect(looking).toBe(playing ? 2 : 3);
+      expect(looking).toBe(servers);
     }
   });
 

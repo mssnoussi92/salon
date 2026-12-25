@@ -1082,6 +1082,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       exclude: baseExclude(r),
       refused: r.refused.map(({ accountId }) => accountId),
       skipSilent: true,
+      failure: r,
     });
     const seen = new Set<AccountId>();
     const take = (rows: readonly AccountSearch[], isLast: boolean): void => {
@@ -1209,6 +1210,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       exclude: [...skip],
       refused: r.refused.map(({ accountId }) => accountId),
       skipSilent: true,
+      failure: r,
     }).done;
     noteDoubt(r, rows);
     const refused = new Set(r.refused.map(serverOf));
@@ -1560,13 +1562,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       let found: FindRun;
       if (card !== undefined && deps.cards !== undefined) {
         const { choice } = deps.cards;
-        const beside: OtherSourcesDeps['finder'] = {
-          find: (what, opts) => finder.find(what, { ...opts, playing: playing !== null }),
-        };
-        const copies = createCardCopies({ accounts, finder: beside }, card, origin, choice(card));
+        const copies = createCardCopies({ accounts, finder }, card, origin, choice(card));
         found = copies.list(signal);
       } else if (sources === null) {
-        found = startFind(origin, { mode: 'all', signal, playing: playing !== null });
+        found = startFind(origin, { mode: 'all', signal });
       } else {
         const searches = others.map((view): AccountSearch => {
           const copies = byLevel(sources.filter((source) => source.accountId === view.id));

@@ -115,6 +115,8 @@ class PanelsTransport implements HttpTransport {
   failWith: ErrorCode = 'PROVIDER_DOWN';
   /** How long account `n`'s panel takes; `never`: silent, `refused`: nobody is there. Default: at once. */
   pace: (n: number) => number | 'never' | 'refused' = () => 0;
+  /** Then how long an answer takes to come whole, by account and call. Default: at once. */
+  bodyPace: (n: number, call: string) => number = () => 0;
   /** Requests wait while it is set, until `release()`. */
   holding = false;
   private held: { readonly record: PanelRequest; readonly go: () => void }[] = [];
@@ -155,17 +157,37 @@ class PanelsTransport implements HttpTransport {
         );
       }
       const body = JSON.stringify(this.answer(n, action, params, this.clock.now()) ?? []);
+      const bodyMs = this.bodyPace(n, record.call);
+      const left = record.from + (request.timeoutMs ?? 10_000) - this.clock.monotonic();
+      const end = (): string => {
+        record.to = this.clock.monotonic();
+        return body;
+      };
       return Promise.resolve({
         status: 200,
         finalUrl: request.url,
-        text: () => Promise.resolve(body),
+        text: () =>
+          bodyMs === 0
+            ? Promise.resolve(end())
+            : this.after(Math.min(bodyMs, left), request, record).then(() => {
+                if (bodyMs > left) throw fail('PROVIDER_UNREACHABLE', request.op);
+                return end();
+              }),
       });
     };
-    const end = (): void => {
-      record.to = this.clock.monotonic();
-    };
-    if (pace !== 0) return this.atPace(pace, request, record, run).finally(end);
-    if (!this.holding) return run().finally(end);
+    const gone = (): Promise<never> => Promise.reject(fail('PROVIDER_UNREACHABLE', request.op));
+    const ended = (answer: Promise<HttpResponse>): Promise<HttpResponse> =>
+      answer.catch((caught: unknown) => {
+        record.to = this.clock.monotonic();
+        throw caught;
+      });
+    if (pace === 'refused') return ended(gone());
+    if (pace === 'never') {
+      // As the web transport ends a request nobody answers: at its time limit.
+      return ended(this.after(request.timeoutMs ?? 10_000, request, record).then(gone));
+    }
+    if (pace !== 0) return ended(this.after(pace, request, record).then(run));
+    if (!this.holding) return ended(run());
     return new Promise<HttpResponse>((resolve, reject) => {
       const signal = request.signal;
       const onAbort = (): void => {
@@ -182,26 +204,19 @@ class PanelsTransport implements HttpTransport {
     });
   }
 
-  /** As the web transport ends a request nobody answers: at its time limit, or when it is aborted. */
-  private atPace(
-    pace: number | 'never' | 'refused',
-    { op, signal, timeoutMs = 10_000 }: HttpRequest,
-    record: PanelRequest,
-    run: () => Promise<HttpResponse>,
-  ): Promise<HttpResponse> {
-    const gone = fail('PROVIDER_UNREACHABLE', op);
-    if (pace === 'refused') return Promise.reject(gone);
+  /** `ms` later; an aborted request rejects at once. */
+  private after(ms: number, { op, signal }: HttpRequest, record: PanelRequest): Promise<void> {
     return new Promise((resolve, reject) => {
-      const cancel = this.clock.after(pace === 'never' ? timeoutMs : pace, () => {
-        signal?.removeEventListener('abort', onAbort);
-        if (pace === 'never') reject(gone);
-        else run().then(resolve, reject);
-      });
       const onAbort = (): void => {
         cancel();
         record.aborted = true;
+        record.to = this.clock.monotonic();
         reject(fail('UNKNOWN', op));
       };
+      const cancel = this.clock.after(ms, () => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      });
       signal?.addEventListener('abort', onAbort, { once: true });
     });
   }
@@ -235,6 +250,8 @@ export interface FinderSetup {
   readonly choices?: SourceFinderDeps['choices'];
   /** The accounts' indexes on the home server (CORE-21). Default: none. */
   readonly index?: (parts: { readonly clock: Clock; readonly log: Logger }) => TitleIndex;
+  /** What plays or starts (CORE-21b). Default: nothing does. */
+  readonly playback?: SourceFinderDeps['playback'];
   /** Accounts on another one's server, by number: `{ 3: 2 }`. Default: each on its own. */
   readonly servers?: Readonly<Record<number, number>>;
   /** What tags the categories. Default: the rules of the app. */
@@ -380,6 +397,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
     ...(setup.limits === undefined ? {} : { limits: setup.limits }),
     ...(setup.choices === undefined ? {} : { choices: setup.choices }),
     ...(setup.index === undefined ? {} : { index: setup.index({ clock, log }) }),
+    ...(setup.playback === undefined ? {} : { playback: setup.playback }),
   });
 
   await pool.hold(id(1), 'active', 'start');

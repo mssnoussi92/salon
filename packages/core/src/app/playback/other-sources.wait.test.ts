@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, RecordingLogger } from '../../data/catalogue.test-support.ts';
 import { appError, itemKeyOf } from '../../domain/index.ts';
 import { writable, type Db, type PlaybackState, type PlayContext } from '../../ports/index.ts';
+import { FINDER_LIMITS } from '../sources/limits.ts';
 import { setupWaits, STEP_MS } from '../sources/waits.test-support.ts';
-import { createOtherSources } from './other-sources.ts';
+import { createOtherSources, type OtherSourcesState } from './other-sources.ts';
 
 const ACCOUNTS = Array.from({ length: 22 }, (_, at) => at + 1);
 /** Accounts 1, 9 and 17 are on the first server, and so on. */
@@ -18,31 +19,43 @@ afterEach(() => {
   for (const end of ends.splice(0)) end();
 });
 
-/** What the first film's failure brings, and when, in seconds. */
-async function failure(o: {
-  readonly mode: 'ask' | 'auto';
+interface Household {
   readonly having: readonly number[];
-  readonly isIndexed: boolean;
+  readonly isIndexed?: boolean;
   /** The first ones of the saved order after the account that fails: each on another server. */
   readonly dead: number;
-  readonly how: 'never' | 'refused';
-}) {
-  const { t, origin } = await setupWaits({
-    ...{ accounts: ACCOUNTS, having: o.having, serverOf },
-    indexed: o.isIndexed ? ACCOUNTS : [],
-  });
-  const { clock, transport } = t;
-  transport.pace = (n) => (n > 1 && n <= o.dead + 1 ? o.how : 300);
+  readonly how?: 'never' | 'refused';
+  /** How each start ends, a second later. Default: it is on its way when the test ends. */
+  readonly starts?: 'playing' | 'failed';
+}
+
+/** The first film of the household fails, in a player that does what `mode` says. */
+async function setup(mode: 'ask' | 'auto', o: Household) {
   const state = writable<PlaybackState>({ s: 'idle' });
+  const waits = await setupWaits({
+    ...{ accounts: ACCOUNTS, having: o.having, serverOf, playback: state },
+    indexed: o.isIndexed === true ? ACCOUNTS : [],
+  });
+  const { t, origin } = waits;
+  const { clock, transport } = t;
+  transport.pace = (n) => (n > 1 && n <= o.dead + 1 ? (o.how ?? 'never') : 300);
   const intents = writable(0);
+  const starts: { readonly from: number; to: number }[] = [];
+  const error = appError('STREAM_FAILED', 'play');
   const policy = createOtherSources({
     playback: {
       state,
       position: writable({ current: 0 }),
-      // It is on its way when the test ends.
       play(ctx) {
         intents.update((count) => count + 1);
+        const start = { from: clock.monotonic(), to: Infinity };
+        starts.push(start);
         state.set({ s: 'starting', ctx, route: {} as never, since: 0 });
+        clock.after(1_000, () => {
+          start.to = clock.monotonic();
+          if (o.starts === 'failed') state.set({ s: 'failed', ctx, error, external: [] });
+          if (o.starts === 'playing') state.set({ s: 'playing', ctx } as PlaybackState);
+        });
         return Promise.resolve();
       },
     },
@@ -57,22 +70,31 @@ async function failure(o: {
     policy.dispose();
     t.close();
   });
-  await policy.setMode(o.mode);
+  await policy.setMode(mode);
   const { accountId, item } = origin;
   const itemKey = itemKeyOf(t.record(1).libraryKey, 'movie', item.id);
   const ctx: PlayContext = { accountId, item, itemKey, langHint: ['fr'] };
   const zero = clock.monotonic();
-  state.set({ s: 'failed', ctx, error: appError('STREAM_FAILED', 'play'), external: [] });
+  state.set({ s: 'failed', ctx, error, external: [] });
+  return {
+    ...{ ...waits, policy, state, starts },
+    seconds: () => (clock.monotonic() - zero) / 1_000,
+  };
+}
+
+const isLooking = (now: OtherSourcesState): boolean =>
+  now.s === 'looking' || (now.s === 'offers' && now.looking === true);
+
+/** What the failure brings, and when, in seconds. */
+async function failure(o: Household & { readonly mode: 'ask' | 'auto' }) {
+  const { t, policy, seconds } = await setup(o.mode, o);
   let first: number | null = null;
   for (;;) {
     await flush(150);
     const now = policy.state.get();
-    const passed = (clock.monotonic() - zero) / 1_000;
-    if (now.s === 'offers' || now.s === 'trying') first ??= passed;
-    if (now.s !== 'looking' && !(now.s === 'offers' && now.looking === true)) {
-      return { first, end: passed, requests: transport.requests };
-    }
-    clock.advance(STEP_MS);
+    if (now.s === 'offers' || now.s === 'trying') first ??= seconds();
+    if (!isLooking(now)) return { first, end: seconds(), requests: t.transport.requests };
+    t.clock.advance(STEP_MS);
   }
 }
 
@@ -85,20 +107,22 @@ const together = (requests: Requests): number =>
     ),
   );
 
+function expectBounded(requests: Requests): void {
+  expect(together(requests)).toBeLessThanOrEqual(3);
+  for (let server = 1; server <= 8; server += 1) {
+    const its = requests.filter(({ n }) => serverOf(n) === server);
+    if (its.length > 0) expect(together(its)).toBe(1);
+  }
+}
+
 /**
  * Ask me: the first offer, the end of the look, how many requests it sent; Switch automatically: the
  * start. Whatever the household: three servers at once, one request at a time to each.
  */
-async function waits(of: Omit<Parameters<typeof failure>[0], 'mode'>) {
+async function waits(of: Household) {
   const ask = await failure({ ...of, mode: 'ask' });
   const auto = await failure({ ...of, mode: 'auto' });
-  for (const { requests } of [ask, auto]) {
-    expect(together(requests)).toBeLessThanOrEqual(3);
-    for (let server = 1; server <= 8; server += 1) {
-      const its = requests.filter(({ n }) => serverOf(n) === server);
-      if (its.length > 0) expect(together(its)).toBe(1);
-    }
-  }
+  for (const { requests } of [ask, auto]) expectBounded(requests);
   return [ask.first, ask.end, ask.requests.length, auto.first];
 }
 
@@ -135,4 +159,61 @@ describe('22 accounts on 8 servers', () => {
     expect(await waits({ ...of, having: [dead + 2] })).toEqual(next);
     expect(await waits({ ...of, having: [22] })).toEqual(last);
   });
+
+  it.each([0.4, 0.8, 1.5, 2.5])(
+    'the list opened %d s into the look changes nothing for the start, asks nothing beside it, and goes on when it plays',
+    async (openedAt) => {
+      const o: Household = { having: [11, 14], dead: 8, starts: 'playing' };
+      const alone = await failure({ ...o, mode: 'auto' });
+      const h = await setup('auto', o);
+      const { requests } = h.t.transport;
+      await h.pass(openedAt * 1_000);
+      const list = h.policy.list(new AbortController().signal);
+      while (h.policy.state.get().s === 'looking') await h.pass(STEP_MS);
+      expect(h.seconds()).toBe(alone.first);
+      const before = requests.length;
+      await h.pass(950);
+      expect([h.state.get().s, requests.length]).toEqual(['starting', before]);
+      await h.pass(40_000);
+      const rows = (await list?.done) ?? [];
+      // Those that answered are never said not to have.
+      expect(rows.map(({ word }) => word === 'no-answer')).toEqual(
+        ACCOUNTS.slice(1).map((n) => n <= 9),
+      );
+      expectBounded(requests);
+      expect(together(requests.slice(before))).toBe(2);
+    },
+  );
+
+  it.each(['ask', 'auto'] as const)(
+    '%s: whatever is tried in one failure, an account that doesn’t answer is waited for 1.5 s, then once more',
+    async (mode) => {
+      const h = await setup(mode, { having: [12, 15, 18, 21], dead: 8, starts: 'failed' });
+      const { policy, starts } = h;
+      for (;;) {
+        // How long a person takes to choose; nobody chooses under Switch automatically.
+        await h.pass(300);
+        const now = policy.state.get();
+        if (now.s === 'offers' && starts.length < 3) void policy.choose(now.offers[0] as never);
+        else if (now.s !== 'trying' && !isLooking(now)) break;
+      }
+      expect(starts).toHaveLength(3);
+      const { requests } = h.t.transport;
+      for (const dead of ACCOUNTS.slice(1, 9)) {
+        const turns = requests
+          .filter(({ n }) => n === dead)
+          .map((r) => (r.to ?? Infinity) - r.from);
+        const whole = turns.filter((ms) => ms >= FINDER_LIMITS.lateMs);
+        expect(whole.length).toBeLessThanOrEqual(2);
+        // A choice cuts the turns: those that were too short to say anything come again.
+        const { lateMs, answerMs } = FINDER_LIMITS;
+        expect(turns.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(2 * lateMs + answerMs);
+      }
+      expectBounded(requests);
+      const beside = requests.filter((one) =>
+        starts.some(({ from, to }) => (one.to ?? Infinity) > from && one.from < to),
+      );
+      expect(beside).toEqual([]);
+    },
+  );
 });

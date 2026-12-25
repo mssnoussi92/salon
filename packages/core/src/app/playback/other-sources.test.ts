@@ -1482,7 +1482,7 @@ describe('the manual list (ADR-0020 §3.7)', () => {
       { accountId: C, copies: [], word: 'too-large', busy: false },
     ]);
     expect(t.finder.calls[0]?.origin).toEqual({ accountId: A, item: channel(1) });
-    expect(t.finder.calls[0]?.opts).toEqual({ mode: 'all', signal: sheet.signal, playing: true });
+    expect(t.finder.calls[0]?.opts).toEqual({ mode: 'all', signal: sheet.signal });
     sheet.abort();
     expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
 

@@ -15,7 +15,9 @@ export const POOL_LIMITS: PoolLimits = { maxLookupSessions: 4, idleCloseMs: 10 *
  * contents TTL (12 h, ADR-0007 §3); an account that didn't answer left alone for as long as one in use
  * elsewhere (§3.3 item 1). Three servers side by side leave one of the data runtime's four requests to
  * the lists that a person opens. The times are CORE-21b's (its brief, §4): one healthy account that has
- * the film is to be found in under 3 s, and to start in under 6 s, whatever the others do.
+ * the film is to be found in under 3 s, and to start in under 6 s, whatever the others do. How long an
+ * account has to begin to answer stands here alone, `lateMs` while others wait and `answerMs` else:
+ * what the owner's TV shows may change them.
  */
 export const FINDER_LIMITS: FinderLimits = {
   maxCategoriesPerAccount: 2,

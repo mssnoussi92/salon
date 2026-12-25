@@ -9,7 +9,7 @@ import { indexOf, SEARCHES } from '../search/account-indexes.test-support.ts';
 import { openLibraryChoices } from '../search/search-service.test-support.ts';
 import { createTitleIndex } from '../search/title-index.ts';
 import { nameOf, setupFinder, type TestFinder } from './finder.test-support.ts';
-import type { FindOrigin } from './types.ts';
+import type { FindOrigin, SourceFinderDeps } from './types.ts';
 
 const FILM = 'FR: Larkhollow (2021)';
 const OTHER_FILM = 'FR: Brumeval (2019)';
@@ -23,6 +23,8 @@ interface WaitsSetup {
   readonly indexed?: readonly number[];
   /** The server of an account. Default: each its own. */
   readonly serverOf?: (n: number) => number;
+  /** What plays or starts. Default: nothing does. */
+  readonly playback?: SourceFinderDeps['playback'];
 }
 
 export interface Waits {
@@ -47,6 +49,7 @@ export async function setupWaits(o: WaitsSetup): Promise<Waits> {
     accounts,
     servers: Object.fromEntries(accounts.map((n) => [n, serverOf(n)])),
     choices: (libraryKey) => library.of(libraryKey),
+    ...(o.playback === undefined ? {} : { playback: o.playback }),
     answer: (n, action) => {
       if (action === 'get_vod_categories') {
         return [{ category_id: CATEGORY, category_name: 'FR | CINEMA', parent_id: 0 }];

@@ -14,12 +14,21 @@
 //   origin's categories' keys, one at a time, through the byte guard. For an episode, then the best
 //   matched series' detail and the episode at the same season and number, never by its title. Never
 //   another category, never `listAllItems`, never a build (OD-23, OD-27).
-// - Who answers, and when (CORE-21b): `servers` servers side by side, one account at a time on each
-//   (server-lanes.ts), those whose index has the film first, the ones on a server that has just refused
-//   it (`refused`), or that didn't answer the last time, last. Every request is sent once and waits
-//   `answerMs`; a saved list that is old is asked for again first. An account that keeps others waiting
-//   for `lateMs` is left, and asked once more after them. Two silent accounts, and nobody else on their
-//   server answered: the server is down, its other accounts aren't asked.
+// - One look for an origin, whoever asks for it (CORE-21b): the list that a person opens while a
+//   failure's look goes on shows what that one has found and what comes, and the other way round. An
+//   account is asked for all who wait for it, and given up when nobody does any more.
+// - Who answers, and when (CORE-21b): `servers` servers side by side for the whole finder, one account
+//   at a time on each (server-lanes.ts), those whose index has the film first, the ones on a server
+//   that has just refused it (`refused`), or that didn't answer the last time, last. Every request is
+//   sent once and has `answerMs` to begin to be answered, from when it is really sent (the data
+//   runtime counts); then it has a list's usual time, so a slow account comes late, not never. A saved
+//   list that is old is asked for again first. An account that keeps others waiting has `lateMs`, and
+//   `answerMs` for the rest once it has answered, then is asked once more after them, unless its server
+//   is down: two silent accounts, and nobody else on it answered.
+// - Beside a picture, `serversBesidePicture`. When something starts, what goes on is given up, and
+//   asked again once it plays or has failed; a list opened during a start goes on beside it.
+// - In one failure (`FindOpts.failure`) an account that didn't answer isn't asked again: it has its
+//   `lateMs`, in one turn or in several that were cut, then one turn after the others.
 // - An index and saved lists know the films of an account that is dead too. So in a lookup that nobody
 //   asked for (`skipSilent`), a copy counts once its account has answered within `freshMs`.
 // - Nothing found, and no index that is up to date has said so with a whole answer: `partly`, because
@@ -66,14 +75,19 @@ import {
   type OperationId,
   type SourceKey,
 } from '../../domain/index.ts';
-import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
-import { writable, type Unsubscribe } from '../../ports/index.ts';
+import { NO_ANSWER, type Cached, type LoadOpts, type Revalidated } from '../../data/index.ts';
+import {
+  writable,
+  type PlaybackState,
+  type RequestPriority,
+  type Unsubscribe,
+} from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
 import type { AccountView } from '../accounts/types.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
 import { SEARCH_LIMITS } from '../search/limits.ts';
 import {
-  askIndex,
+  askIndex as askTitles,
   matchesIn,
   ranked,
   type Match,
@@ -84,7 +98,7 @@ import { episodeItem } from './episode-item.ts';
 import { FINDER_LIMITS, SILENT_CODES } from './limits.ts';
 import { linked } from './linked.ts';
 import { isSameList } from './same-list.ts';
-import { inServerLanes } from './server-lanes.ts';
+import { createServerLanes, type LaneJob } from './server-lanes.ts';
 import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import { outOf } from './taking-part.ts';
 import type {
@@ -96,6 +110,7 @@ import type {
   SourceCandidate,
   SourceFinder,
   SourceFinderDeps,
+  TitleIndex,
 } from './types.ts';
 
 /** An answer the memory keeps: what the account holds, as far as the bound lets it see. */
@@ -148,10 +163,61 @@ function originKeyOf({ accountId, item, episode }: FindOrigin): string {
   return `${accountId}|${item.kind}|${item.id}${place}`;
 }
 
-/** What a run looks in an account with, read before anything is asked of it. */
+/** What a look looks in an account with, read before anything is asked of it. */
 interface Terms {
   readonly choices: ContentLanguageState | null;
   readonly index: string;
+}
+
+/**
+ * What a failure remembers of an account that was asked and hasn't answered (`FindOpts.failure`).
+ * `waitedMs`: how long it was waited for; from `lateMs` on it has one turn left, after the others.
+ * `error`: that one is over, it isn't asked again; `at` in monotonic ms.
+ */
+type Note = { readonly waitedMs: number } | { readonly error: AppError; readonly at: number };
+
+/** One lookup as it was asked for: its accounts and its rows. Several may wait for the same look. */
+interface Caller {
+  readonly o: FindOpts;
+  /** A copy counts once its account has answered (`FindOpts.skipSilent`). */
+  readonly needsProof: boolean;
+  /** The accounts it waits for. */
+  readonly open: Set<AccountId>;
+  /** Copies that are known, whose accounts have to answer before they count. */
+  readonly unproven: Map<AccountId, Answer>;
+  readonly notes: Map<AccountId, Note>;
+  /** Something else starts, since it came. */
+  isHeldBack: boolean;
+  show(row: AccountSearch): void;
+}
+
+/** One account of a look, in the queue or in its turn. */
+interface Job extends LaneJob {
+  readonly id: AccountId;
+  /** What is known of it already: it only has to answer. */
+  known: Answer | undefined;
+  /** Ends its turn; null: it waits for one. */
+  stop: AbortController | null;
+  /** How long it has to begin to answer. */
+  waitMs: number;
+  /** Its turn's start, monotonic ms. */
+  since: number;
+  /** Stops the time that its turn has left, once it has answered. */
+  letGo: Unsubscribe | null;
+}
+
+/** What goes on for one origin, for all who wait for it. */
+interface Look {
+  /** Starts, or joins, the lookup of the accounts it waits for. */
+  join(caller: Caller): Promise<void>;
+  /** What only this one waited for is given up. */
+  leave(caller: Caller): void;
+  /** What was said here of an account that has had its turn. */
+  answerOf(id: AccountId): AccountSearch | undefined;
+  /** Something starts: nothing is asked for those who came before; false: it plays, or failed. */
+  holdBack(isHeldBack: boolean): void;
+  /** The indexes that have answered. */
+  indexes(): number;
 }
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);
@@ -176,6 +242,15 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   const late = new Set<AccountId>();
   /** Accounts whose missing secrets were logged in this page. */
   const noSecretsLogged = new Set<AccountId>();
+  /** By origin (`originKeyOf`): those that go on. */
+  const looks = new Map<string, Look>();
+  const failures = new WeakMap<object, Map<AccountId, Note>>();
+  /** What the looks go on beside, followed while there is one. */
+  let beside: 'start' | 'picture' | null = null;
+  let unfollow: Unsubscribe | null = null;
+  const lanes = createServerLanes(() =>
+    beside === null ? limits.servers : limits.serversBesidePicture,
+  );
 
   const serverOf = (id: AccountId): SourceKey | undefined => deps.account(id)?.sourceKey;
   const viewOf = (id: AccountId): AccountView | undefined =>
@@ -356,59 +431,46 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     }
   }
 
-  function find(origin: FindOrigin, o: FindOpts): FindRun {
-    const { mode, signal } = o;
-    const startedAt = clock.monotonic();
-    const load: LoadOpts = { priority: o.priority ?? 'visible', answerWithinMs: limits.answerMs };
+  /** The one look for an origin, whoever asks for it: a failure, and the list that a person opens. */
+  function openLook(origin: FindOrigin, originKey: string, priority: RequestPriority): Look {
     const kind = kindOf(origin);
-    const originKey = originKeyOf(origin);
-    const exclude = o.exclude ?? [];
-    const rows = [...accounts.get()]
-      .sort((a, b) => a.order - b.order)
-      .filter((view) => view.id !== origin.accountId && !exclude.includes(view.id))
-      .map((view): AccountSearch => {
-        const why = outOf(view);
-        return why === null ? waiting(view.id) : { state: 'skipped', accountId: view.id, why };
-      });
-    const results = writable<readonly AccountSearch[]>(rows);
-
-    /** `first`: what it found is good enough. */
-    const enough = new AbortController();
-    const over = linked([signal, enough.signal]);
+    const callers = new Set<Caller>();
+    /** Nobody looks any more. */
+    const over = new AbortController();
     const isOver = (): boolean => over.signal.aborted;
-    let stopTimer = (): void => undefined;
-    let isTimed = false;
-
-    const refused = new Set((o.refused ?? []).map(serverOf));
+    const jobs = new Map<AccountId, Job>();
+    /** What was said of each account, once. */
+    const answers = new Map<AccountId, AccountSearch>();
     const terms = new Map<AccountId, Terms>();
+    let facts: Promise<OriginFacts> | null = null;
+    const indexAsked = new Map<AccountId, Promise<void>>();
     /** What the indexes answered, and whether they are up to date. */
     const titles = new Map<AccountId, TitleHits & { readonly isNew: boolean }>();
-    /** Copies from the memory, whose accounts have to answer before they count. */
-    const unproven = new Map<AccountId, Answer>();
+    let byIndex = 0;
     /** Accounts that have answered here, from the network. */
     const answered = new Set<AccountId>();
-    /** Accounts whose turn came here. */
-    const taken = new Set<AccountId>();
-    /** Accounts whose index has said, before their turn, that they have no copy. */
-    const settled = new Set<AccountId>();
     const silent = new Map<AccountId, Silence>();
     /** By server: who was silent here, and whether one of them was given all its time. */
     const quiet = new Map<
       SourceKey | undefined,
       { readonly ids: ReadonlySet<AccountId>; readonly isSure: boolean }
     >();
-    let fromMemory = 0;
-    let byIndex = 0;
+
+    const waitingFor = (id: AccountId): readonly Caller[] =>
+      [...callers].filter(({ open }) => open.has(id));
 
     /** `isWhole`: the whole account was looked at. */
     const missing = (accountId: AccountId, isWhole: boolean): Answer =>
       isWhole ? { state: 'not-found', accountId } : { state: 'not-found', accountId, partly: true };
 
-    function show(row: AccountSearch): void {
-      results.update((list) => list.map((old) => (old.accountId === row.accountId ? row : old)));
-      if (mode !== 'first' || isTimed || row.state !== 'found' || !isSure(row)) return;
-      isTimed = true;
-      stopTimer = clock.after(limits.betterMs, () => enough.abort());
+    /** To those that wait for the account; to all but `except`. */
+    function tell(row: AccountSearch, except: (caller: Caller) => boolean = () => false): void {
+      for (const caller of waitingFor(row.accountId)) if (!except(caller)) caller.show(row);
+    }
+
+    function settle(row: AccountSearch): void {
+      answers.set(row.accountId, row);
+      tell(row);
     }
 
     function keep(id: AccountId, answer: Answer): void {
@@ -436,33 +498,59 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       return ![...answered].some((id) => serverOf(id) === server);
     };
 
+    /** How long the caller's failure has waited for the account, in vain. */
+    function waitedOf({ notes }: Caller, id: AccountId): number {
+      const it = notes.get(id);
+      return it !== undefined && 'waitedMs' in it ? it.waitedMs : 0;
+    }
+
+    /** For the failures that this look is for. */
+    function note(id: AccountId, what: Note): void {
+      for (const { notes } of waitingFor(id)) notes.set(id, what);
+    }
+
     function failed(id: AccountId, error: AppError): void {
       if (SILENT_CODES.includes(error.code)) {
-        if (error.code === 'PROVIDER_UNREACHABLE') goneQuiet(id, true);
-        const until = clock.monotonic() + limits.silentMs;
-        const silence = { error, until, checkedAt: viewOf(id)?.status.checkedAt ?? 0 };
-        silent.set(id, silence);
-        silences.set(id, silence);
+        note(id, { error, at: clock.monotonic() });
+        const isGone = error.code === 'PROVIDER_UNREACHABLE';
+        // One that has answered here isn't silent: one of its lists is.
+        if (!isGone || !answered.has(id)) {
+          if (isGone) goneQuiet(id, true);
+          const until = clock.monotonic() + limits.silentMs;
+          const silence = { error, until, checkedAt: viewOf(id)?.status.checkedAt ?? 0 };
+          silent.set(id, silence);
+          silences.set(id, silence);
+        }
       }
-      show({ state: 'failed', accountId: id, error });
+      settle({ state: 'failed', accountId: id, error });
     }
 
     /** One answer of an account, once, and what it says of the account. */
     async function ask<T>(
-      id: AccountId,
-      op: OperationId,
+      job: Job,
       within: AbortSignal,
       read: (o: LoadOpts) => Promise<Cached<T>>,
       forceRefresh: boolean,
     ): Promise<Cached<T>> {
-      const answer = await inTime(limits.answerMs, op, within, (limited) =>
-        read({ ...load, signal: limited, ...(forceRefresh ? { forceRefresh } : {}) }),
-      );
+      const { id } = job;
+      const answer = await read({
+        priority,
+        signal: within,
+        answerWithinMs: answered.has(id) ? limits.answerMs : job.waitMs,
+        ...(forceRefresh ? { forceRefresh } : {}),
+      });
       const age = Math.abs(clock.now() - answer.fetchedAt);
       if (answer.origin === 'network') {
         answered.add(id);
+        silences.delete(id);
         late.delete(id);
         heard.set(id, clock.monotonic());
+        // It answers, but the rest may take its time: the others go first then too.
+        job.letGo ??= clock.after(limits.answerMs, () => {
+          if (job.isLater || !lanes.isAwaited(job)) return;
+          job.isLater = true;
+          putBack(job);
+        });
       } else if (age < limits.freshMs && !silences.has(id)) {
         heard.set(id, clock.monotonic() - age);
       }
@@ -471,35 +559,30 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
 
     /** A list of the account. An old one is asked for again: nothing is refreshed behind a look. */
     async function listOf<T>(
-      id: AccountId,
+      job: Job,
       op: OperationId,
       within: AbortSignal,
       read: (o: LoadOpts) => Promise<Cached<T>>,
     ): Promise<Cached<T>> {
-      const saved = await ask(id, op, within, read, false);
+      const saved = await ask(job, within, read, false);
       if (!saved.stale) return saved;
       try {
-        return await ask(id, op, within, read, true);
+        return await ask(job, within, read, true);
       } catch (caught) {
         if (toAppError(caught, op).code === 'CATEGORY_TOO_LARGE') return saved;
         throw caught;
       }
     }
 
-    /** What is known of the account says nothing of today: it has to have answered. */
-    async function prove(id: AccountId, within: AbortSignal): Promise<void> {
-      if (o.skipSilent !== true || isAlive(id)) return;
-      await ask(id, 'load-categories', within, (q) => data.catalogue(id).categories(kind, q), true);
-    }
-
     /** The categories named as the origin's are, under the bound. */
     async function byCategories(
-      id: AccountId,
+      job: Job,
       wanted: OriginFacts,
       list: Cached<Category[]>,
       choices: ContentLanguageState | null,
       within: AbortSignal,
     ): Promise<readonly Match[] | 'too-large'> {
+      const { id } = job;
       if (wanted.keys.size === 0) return [];
       const keyOf = keysOf(id, kind, list);
       const isShown = choices === null ? null : categoriesShown(choices, kind, list.data);
@@ -515,7 +598,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       for (const category of matching) {
         let items: Cached<ItemSummary[]>;
         try {
-          items = await listOf(id, 'load-category', within, (q) =>
+          items = await listOf(job, 'load-category', within, (q) =>
             data.catalogue(id).items(kind, category.id, q),
           );
         } catch (caught) {
@@ -536,12 +619,9 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     }
 
     /** What the index said, else its categories, under the bound; throws an account's failure. */
-    async function search(
-      id: AccountId,
-      wanted: OriginFacts,
-      within: AbortSignal,
-    ): Promise<Answer> {
-      const list = await listOf(id, 'load-categories', within, (q) =>
+    async function search(job: Job, wanted: OriginFacts, within: AbortSignal): Promise<Answer> {
+      const { id } = job;
+      const list = await listOf(job, 'load-categories', within, (q) =>
         data.catalogue(id).categories(kind, q),
       );
       const account = deps.account(id);
@@ -563,7 +643,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         isWhole = answer.isAll && known.isNew;
       }
       if (found === null || (found.length === 0 && !isWhole)) {
-        const read = await byCategories(id, wanted, list, choices, within);
+        const read = await byCategories(job, wanted, list, choices, within);
         if (read === 'too-large') return { state: 'too-large', accountId: id };
         found = read;
       }
@@ -580,23 +660,23 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
               level: match.level,
               langHint: match.langHint,
             }))
-          : await episodeCandidates(id, best[0], origin.episode, libraryKey, within);
+          : await episodeCandidates(job, best[0], origin.episode, libraryKey, within);
       // An episode is looked for in the best series only: another one that matches may have it.
       if (candidates.length === 0) return missing(id, isWhole && best.length < 2);
-      await prove(id, within);
       return { state: 'found', accountId: id, candidates };
     }
 
     /** The best matched series' detail (one request, cached 24 h), and the episode at its place. */
     async function episodeCandidates(
-      id: AccountId,
+      job: Job,
       series: Match | undefined,
       place: NonNullable<FindOrigin['episode']>,
       libraryKey: LibraryKey,
       within: AbortSignal,
     ): Promise<SourceCandidate[]> {
       if (series === undefined) return [];
-      const detail = await listOf(id, 'load-detail', within, (q) =>
+      const { id } = job;
+      const detail = await listOf(job, 'load-detail', within, (q) =>
         data.catalogue(id).seriesDetail(series.item.id, q),
       );
       const episode = detail.data.episodes.find(
@@ -615,12 +695,26 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       ];
     }
 
+    /**
+     * What is known of the account says nothing of today: for a lookup that nobody asked for, it has to
+     * have answered. The others see its copies at once.
+     */
+    async function prove(job: Job, known: Answer, within: AbortSignal): Promise<void> {
+      const { id } = job;
+      if (known.state !== 'found' || isAlive(id)) return;
+      job.known = known;
+      tell(known, ({ needsProof }) => needsProof);
+      if (waitingFor(id).length === 0) return;
+      await ask(job, within, (q) => data.catalogue(id).categories(kind, q), true);
+    }
+
     /** One account, under its own `lookup` hold; a session dropped under it is held again once. */
     async function lookIn(
-      id: AccountId,
+      job: Job,
       wanted: OriginFacts,
-      aside: AbortSignal,
+      stop: AbortSignal,
     ): Promise<Answer | NoSecrets> {
+      const { id } = job;
       for (let tries = 0; ; tries += 1) {
         let hold: SessionHold;
         try {
@@ -634,19 +728,22 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           }
           return { state: 'skipped', accountId: id, why: 'no-secrets' };
         }
-        const within = linked([over.signal, aside, hold.ended]);
+        const within = linked([stop, hold.ended]);
         try {
           if (within.signal.aborted) throw fail('UNKNOWN', 'load-categories');
           watch(id);
-          const known = unproven.get(id);
-          if (known === undefined) return await search(id, wanted, within.signal);
-          await prove(id, within.signal);
-          return known;
+          let answer = job.known;
+          if (answer === undefined) {
+            answer = await search(job, wanted, within.signal);
+            keep(id, answer);
+          }
+          await prove(job, answer, within.signal);
+          return answer;
         } catch (caught) {
-          if (isOver() || aside.aborted || !hold.ended.aborted || tries > 0) throw caught;
+          if (stop.aborted || !hold.ended.aborted || tries > 0) throw caught;
           // Removed or replaced under the lookup: its results go; a removed one then fails UNKNOWN.
           forget(id);
-          unproven.delete(id);
+          job.known = undefined;
         } finally {
           within.unlink();
           hold.release();
@@ -654,79 +751,80 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       }
     }
 
-    async function look(
-      id: AccountId,
-      wanted: OriginFacts,
-      isAwaited: () => boolean,
-    ): Promise<'done' | 'later'> {
-      if (settled.has(id)) return 'done';
-      taken.add(id);
-      if (isDown(serverOf(id))) {
-        failed(id, fail('PROVIDER_UNREACHABLE', 'load-categories').error);
-        return 'done';
-      }
-      const level = titles.get(id)?.level ?? null;
-      if (level === null && wanted.keys.size === 0 && !unproven.has(id)) {
-        // Nothing to look for in its categories.
-        show(missing(id, false));
-        return 'done';
-      }
-      show({ state: 'looking', accountId: id });
-      const aside = new AbortController();
-      const cancel = clock.after(limits.lateMs, () => {
-        if (!answered.has(id) && isAwaited()) aside.abort();
-      });
-      try {
-        const answer = await lookIn(id, wanted, aside.signal);
-        if (isOver()) {
-          show(waiting(id));
-          return 'done';
-        }
-        silences.delete(id);
-        if (answer.state !== 'skipped') keep(id, answer);
-        show(answer);
-      } catch (caught) {
-        const error = toAppError(caught, 'load-categories');
-        if (isOver() || aside.signal.aborted) {
-          show(waiting(id));
-          if (isOver()) return 'done';
-          goneQuiet(id, false);
-          return 'later';
-        }
-        log.warn('finder: lookup failed', { kind, code: error.code, op: error.op });
-        failed(id, error);
-      } finally {
-        cancel();
-      }
-      return 'done';
+    /** Its turn ends here, answered or not. */
+    function stopJob(job: Job): void {
+      lanes.drop(job);
+      job.stop?.abort();
+      job.stop = null;
     }
 
-    /** What the memory says of the account, or its silence; false: it has to be looked in. */
-    function isKnown(id: AccountId): boolean {
-      const silence = o.skipSilent === true ? silenceOf(id) : undefined;
-      if (silence !== undefined) {
-        show({ state: 'failed', accountId: id, error: silence });
-        return true;
+    /** Its turn ends here, and it gets another one. */
+    function putBack(job: Job): void {
+      stopJob(job);
+      tell(waiting(job.id));
+      lanes.add(job);
+    }
+
+    /** An account's turn. Whoever stops it says what becomes of it. */
+    async function look(job: Job, wanted: OriginFacts): Promise<void> {
+      const { id } = job;
+      const end = (row: AccountSearch): void => {
+        jobs.delete(id);
+        settle(row);
+      };
+      // Only one that was asked: nothing is said of an account that wasn't.
+      if (job.isLater && isDown(serverOf(id))) {
+        jobs.delete(id);
+        failed(id, fail('PROVIDER_UNREACHABLE', 'load-categories').error);
+        return;
       }
-      const entry = recall(`${id}|${originKey}`);
-      if (entry === undefined) return false;
-      const { answer } = entry;
-      if (answer.state === 'found' && o.skipSilent === true && !isAlive(id)) {
-        unproven.set(id, answer);
-        return false;
+      const level = titles.get(id)?.level ?? null;
+      if (level === null && wanted.keys.size === 0 && job.known === undefined) {
+        // Nothing to look for in its categories.
+        end(missing(id, false));
+        return;
       }
-      fromMemory += 1;
-      show(answer);
-      return true;
+      const stop = new AbortController();
+      job.stop = stop;
+      job.waitMs = !job.isLater && lanes.isAwaited(job) ? limits.lateMs : limits.answerMs;
+      job.since = clock.monotonic();
+      tell({ state: 'looking', accountId: id });
+      try {
+        const answer = await lookIn(job, wanted, stop.signal);
+        if (!stop.signal.aborted) end(answer);
+      } catch (caught) {
+        if (stop.signal.aborted) return;
+        job.stop = null;
+        const error = toAppError(caught, 'load-categories');
+        const isLeft = job.waitMs === limits.lateMs && error.details === NO_ANSWER;
+        if (isLeft && !answered.has(id)) {
+          job.isLater = true;
+          goneQuiet(id, false);
+          note(id, { waitedMs: limits.lateMs });
+          tell(waiting(id));
+          lanes.add(job);
+          return;
+        }
+        log.warn('finder: lookup failed', { kind, code: error.code, op: error.op });
+        jobs.delete(id);
+        failed(id, error);
+      } finally {
+        job.letGo?.();
+        job.letGo = null;
+      }
     }
 
     /** What to look for. Without its account's lists, what the film's own name says. */
     async function wantedOf(isIndexed: boolean): Promise<OriginFacts> {
       const ms = isIndexed ? limits.lateMs : limits.answerMs;
+      const isNamed = kind !== 'live' && origin.episode === undefined;
       try {
-        return await inTime(ms, 'load-categories', over.signal, (limited) =>
-          readOrigin(origin, kind, { ...load, signal: limited }),
-        );
+        const read = (signal: AbortSignal): Promise<OriginFacts> =>
+          readOrigin(origin, kind, { priority, signal, answerWithinMs: ms });
+        // Its own name does as well: its list isn't waited for, whatever keeps it.
+        return await (isNamed
+          ? inTime(ms, 'load-categories', over.signal, read)
+          : read(over.signal));
       } catch (caught) {
         const { item, episode } = origin;
         if (isOver() || episode !== undefined) throw caught;
@@ -742,99 +840,265 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       }
     }
 
-    /** Every account's index, together; the providers don't wait for a home server that hangs. */
+    async function askIndex(id: AccountId, index: TitleIndex, wanted: OriginFacts): Promise<void> {
+      const [ref, account, choices] = [index.refOf(id), deps.account(id), terms.get(id)?.choices];
+      // Nobody can say what to leave out before the library's choices are read.
+      if (ref === null || ref === undefined || account === undefined || !choices) return;
+      const question = { account, kind, wanted, choices, rules };
+      const hits = await askTitles(question, index, over.signal);
+      if (hits === null || isOver()) return;
+      byIndex += 1;
+      const isNew = Math.abs(clock.now() - ref.builtAt) <= SEARCH_LIMITS.indexMaxAgeMs;
+      titles.set(id, { ...hits, isNew });
+      const job = jobs.get(id);
+      if (answers.has(id) || (job?.stop ?? null) !== null) return;
+      if (!isNew || hits.isCut || hits.level !== null) return;
+      // It has answered for its account, whose provider isn't asked.
+      if (job !== undefined) lanes.drop(job);
+      jobs.delete(id);
+      const none = missing(id, true);
+      keep(id, none);
+      settle(none);
+    }
+
+    /** The accounts' indexes, together; the providers don't wait for a home server that hangs. */
     async function askIndexes(ids: readonly AccountId[], wanted: OriginFacts): Promise<void> {
       const { index } = deps;
       if (index === undefined || kind === 'live') return;
-      const answers = ids.map(async (id) => {
-        const [ref, account, choices] = [index.refOf(id), deps.account(id), terms.get(id)?.choices];
-        // Nobody can say what to leave out before the library's choices are read.
-        if (ref === null || ref === undefined || account === undefined || !choices) return;
-        const question = { account, kind, wanted, choices, rules };
-        const hits = await askIndex(question, index, over.signal);
-        if (hits === null || isOver()) return;
-        byIndex += 1;
-        const isNew = Math.abs(clock.now() - ref.builtAt) <= SEARCH_LIMITS.indexMaxAgeMs;
-        titles.set(id, { ...hits, isNew });
-        if (taken.has(id) || !isNew || hits.isCut || hits.level !== null) return;
-        settled.add(id);
-        const none = missing(id, true);
-        keep(id, none);
-        show(none);
+      const asked = ids.map((id) => {
+        const its = indexAsked.get(id) ?? askIndex(id, index, wanted);
+        indexAsked.set(id, its);
+        return its;
       });
       let stop = (): void => undefined;
       const patience = new Promise<void>((resolve) => {
         stop = clock.after(limits.indexMs, resolve);
       });
-      await Promise.race([Promise.all(answers), patience]);
+      await Promise.race([Promise.all(asked), patience]);
       stop();
     }
 
     /** The smaller goes first: another server, one that answers, then what its index says. */
-    function rankOf(id: AccountId): number {
+    function rankOf({ id, known }: Job): number {
       const server = serverOf(id);
+      const isRefused = [...callers].some(({ o }) =>
+        (o.refused ?? []).some((one) => serverOf(one) === server),
+      );
       const isDoubtful =
         late.has(id) || quiet.has(server) || (viewOf(id)?.checkError ?? null) !== null;
-      const level = unproven.has(id) ? 'exact' : titles.get(id)?.level;
+      const level = known === undefined ? titles.get(id)?.level : 'exact';
       const byName =
         level === undefined ? 1 : level === null ? 4 : [0, 2, 3][MATCH_LEVELS.indexOf(level)];
-      return (refused.has(server) ? 20 : 0) + (isDoubtful ? 10 : 0) + (byName ?? 4);
+      return (isRefused ? 20 : 0) + (isDoubtful ? 10 : 0) + (byName ?? 4);
     }
 
-    async function run(): Promise<void> {
-      const waitingIds = rows.filter((row) => row.state === 'waiting').map((row) => row.accountId);
-      const ids = waitingIds.filter((id) => !isKnown(id));
-      // A sure copy that is known, on another server than the one that failed: nothing to wait for.
-      const isGood = (row: AccountSearch): boolean =>
-        row.state === 'found' && isSure(row) && !refused.has(serverOf(row.accountId));
-      if (mode === 'first' && results.get().some(isGood)) return;
-      if (ids.length === 0 || isOver()) return;
-
-      await Promise.all(
-        ids.map(async (id) => {
-          const library = choicesOf(id);
-          if (library !== null) await library.ready();
-          terms.set(id, { choices: library?.state.get() ?? null, index: indexOf(id, kind) });
-        }),
-      );
-      let wanted: OriginFacts;
-      try {
-        wanted = await wantedOf([...terms.values()].some(({ index }) => index !== ''));
-      } catch (caught) {
-        if (isOver()) return;
-        const error = toAppError(caught, 'load-categories');
-        log.warn('finder: lookup failed', { kind, code: error.code, op: error.op });
-        for (const accountId of ids) show({ state: 'failed', accountId, error });
+    /** The account gets a turn, or has one already. */
+    function want(id: AccountId, caller: Caller, wanted: OriginFacts): void {
+      const before = jobs.get(id);
+      if (before !== undefined) {
+        if ((before.stop ?? null) !== null) caller.show({ state: 'looking', accountId: id });
         return;
       }
-      if (wanted.facts === null) {
-        for (const id of ids) show(missing(id, false));
-        return;
-      }
-      await askIndexes(
-        ids.filter((id) => !unproven.has(id)),
-        wanted,
-      );
-      const lanes = o.playing === true ? limits.serversBesidePicture : limits.servers;
-      const lookAt = (id: AccountId, isAwaited: () => boolean) => look(id, wanted, isAwaited);
-      await inServerLanes({ ids, lanes, serverOf, rank: rankOf, isOver, look: lookAt });
+      const job: Job = {
+        id,
+        server: serverOf(id),
+        known: caller.unproven.get(id),
+        // It let a request of this failure go unanswered: it has one turn left, after the others.
+        isLater: waitedOf(caller, id) >= limits.lateMs,
+        stop: null,
+        waitMs: limits.answerMs,
+        since: 0,
+        letGo: null,
+        rank: () => rankOf(job),
+        isHeldBack: () => waitingFor(id).every(({ isHeldBack }) => isHeldBack),
+        run: () => look(job, wanted),
+      };
+      jobs.set(id, job);
+      lanes.add(job);
     }
 
-    function finish(): readonly AccountSearch[] {
-      stopTimer();
-      over.unlink();
-      const final = results.get();
-      if (signal?.aborted === true) {
-        log.debug('finder: lookup aborted', { mode, kind });
-        return final;
+    function close(): void {
+      over.abort();
+      looks.delete(originKey);
+      if (looks.size === 0) {
+        unfollow?.();
+        unfollow = null;
       }
       // What was learnt of the accounts lasts from the end of the look: it may have been a long one.
       const now = clock.monotonic();
-      for (const id of answered) if (heard.has(id)) heard.set(id, now);
-      for (const [id, silence] of silent) {
-        if (silences.get(id) === silence)
-          silences.set(id, { ...silence, until: now + limits.silentMs });
+      for (const id of answered) {
+        if (heard.has(id) && answers.get(id)?.state !== 'failed') heard.set(id, now);
       }
+      for (const [id, silence] of silent) {
+        if (silences.get(id) === silence) {
+          silences.set(id, { ...silence, until: now + limits.silentMs });
+        }
+      }
+    }
+
+    return {
+      answerOf: (id) => answers.get(id),
+      indexes: () => byIndex,
+
+      async join(caller) {
+        callers.add(caller);
+        const ids = [...caller.open];
+        await Promise.all(
+          ids.map(async (id) => {
+            if (terms.has(id)) return;
+            const library = choicesOf(id);
+            if (library !== null) await library.ready();
+            terms.set(id, { choices: library?.state.get() ?? null, index: indexOf(id, kind) });
+          }),
+        );
+        if (caller.open.size === 0) return;
+        let wanted: OriginFacts;
+        try {
+          facts ??= wantedOf([...terms.values()].some(({ index }) => index !== ''));
+          wanted = await facts;
+        } catch (caught) {
+          if (caller.open.size === 0) return;
+          const error = toAppError(caught, 'load-categories');
+          log.warn('finder: lookup failed', { kind, code: error.code, op: error.op });
+          for (const accountId of ids) caller.show({ state: 'failed', accountId, error });
+          return;
+        }
+        if (wanted.facts === null) {
+          for (const id of ids) caller.show(missing(id, false));
+          return;
+        }
+        await askIndexes(
+          ids.filter((id) => !caller.unproven.has(id)),
+          wanted,
+        );
+        for (const id of ids) if (caller.open.has(id)) want(id, caller, wanted);
+        lanes.pump();
+      },
+
+      leave(caller) {
+        for (const id of caller.open) {
+          const job = jobs.get(id);
+          if (job === undefined || job.stop === null) continue;
+          caller.show(waiting(id));
+          if (answered.has(id)) continue;
+          // A turn that is cut counts for as long as it was; the last one is over.
+          const at = clock.monotonic();
+          const waitedMs = waitedOf(caller, id);
+          const { error } = fail('PROVIDER_UNREACHABLE', 'load-categories');
+          caller.notes.set(
+            id,
+            waitedMs < limits.lateMs ? { waitedMs: waitedMs + at - job.since } : { error, at },
+          );
+        }
+        callers.delete(caller);
+        for (const job of [...jobs.values()]) {
+          if (waitingFor(job.id).length > 0) continue;
+          jobs.delete(job.id);
+          stopJob(job);
+        }
+        if (callers.size === 0) close();
+      },
+
+      holdBack(isHeldBack) {
+        for (const caller of callers) caller.isHeldBack = isHeldBack;
+        if (!isHeldBack) return;
+        for (const job of jobs.values()) {
+          if (job.stop !== null) putBack(job);
+        }
+      },
+    };
+  }
+
+  /** A start has the line for itself: what was being asked is given up, and asked again after it. */
+  function follow(s: PlaybackState['s']): void {
+    const next = s === 'starting' ? 'start' : s === 'idle' || s === 'failed' ? null : 'picture';
+    if (next === beside) return;
+    const isStart = next === 'start';
+    const wasStart = beside === 'start';
+    beside = next;
+    if (isStart || wasStart) for (const look of looks.values()) look.holdBack(isStart);
+    lanes.pump();
+  }
+
+  /** The look for this origin: the one that goes on, or a new one. */
+  function lookFor(origin: FindOrigin, originKey: string, priority: RequestPriority): Look {
+    const running = looks.get(originKey);
+    if (running !== undefined) return running;
+    const look = openLook(origin, originKey, priority);
+    if (looks.size === 0 && deps.playback !== undefined) {
+      beside = null;
+      follow(deps.playback.get().s);
+      unfollow = deps.playback.subscribe(({ s }) => follow(s));
+    }
+    looks.set(originKey, look);
+    return look;
+  }
+
+  function find(origin: FindOrigin, o: FindOpts): FindRun {
+    const { mode, signal, failure } = o;
+    const startedAt = clock.monotonic();
+    const kind = kindOf(origin);
+    const originKey = originKeyOf(origin);
+    const exclude = o.exclude ?? [];
+    const rows = [...accounts.get()]
+      .sort((a, b) => a.order - b.order)
+      .filter((view) => view.id !== origin.accountId && !exclude.includes(view.id))
+      .map((view): AccountSearch => {
+        const why = outOf(view);
+        return why === null ? waiting(view.id) : { state: 'skipped', accountId: view.id, why };
+      });
+    const results = writable<readonly AccountSearch[]>(rows);
+    const refused = new Set((o.refused ?? []).map(serverOf));
+    const notes = (failure && failures.get(failure)) ?? new Map<AccountId, Note>();
+    if (failure !== undefined) failures.set(failure, notes);
+
+    let look: Look | null = null;
+    let fromMemory = 0;
+    let stopTimer = (): void => undefined;
+    let isTimed = false;
+    let isEnded = false;
+    let resolve: (rows: readonly AccountSearch[]) => void = () => undefined;
+    const done = new Promise<readonly AccountSearch[]>((end) => {
+      resolve = end;
+    });
+
+    const caller: Caller = {
+      o,
+      needsProof: o.skipSilent === true,
+      open: new Set(rows.filter((row) => row.state === 'waiting').map((row) => row.accountId)),
+      unproven: new Map(),
+      notes,
+      isHeldBack: false,
+      show(row) {
+        results.update((list) => list.map((old) => (old.accountId === row.accountId ? row : old)));
+        if (isEnded || row.state === 'waiting' || row.state === 'looking') return;
+        caller.open.delete(row.accountId);
+        if (caller.open.size === 0) end();
+        else if (mode === 'first' && !isTimed && row.state === 'found' && isSure(row)) {
+          isTimed = true;
+          stopTimer = clock.after(limits.betterMs, end);
+        }
+      },
+    };
+
+    /** Everybody has answered, or this caller has enough. */
+    function end(): void {
+      if (isEnded) return;
+      isEnded = true;
+      stopTimer();
+      signal?.removeEventListener('abort', end);
+      look?.leave(caller);
+      caller.open.clear();
+      report();
+      resolve(results.get());
+    }
+
+    function report(): void {
+      if (signal?.aborted === true) {
+        log.debug('finder: lookup aborted', { mode, kind });
+        return;
+      }
+      const final = results.get();
       const count = (state: AccountSearch['state']): number =>
         final.filter((row) => row.state === state).length;
       log.info('finder: lookup done', {
@@ -847,13 +1111,51 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         failed: count('failed'),
         skipped: count('skipped'),
         remembered: fromMemory,
-        byIndex,
-        tookMs: Math.round(now - startedAt),
+        byIndex: look?.indexes() ?? 0,
+        tookMs: Math.round(clock.monotonic() - startedAt),
       });
-      return final;
     }
 
-    return { results, done: run().then(finish, finish) };
+    /** What is known of the account, or its silence: it isn't looked in. */
+    function knownOf(id: AccountId): AccountSearch | undefined {
+      const error = caller.needsProof ? (silenceOf(id) ?? noteOf(id)) : undefined;
+      if (error !== undefined) return { state: 'failed', accountId: id, error };
+      const here = looks.get(originKey)?.answerOf(id);
+      const entry = here === undefined ? recall(`${id}|${originKey}`) : undefined;
+      const row = here ?? entry?.answer;
+      if (row?.state === 'found' && caller.needsProof && !isAlive(id)) {
+        caller.unproven.set(id, row);
+        return undefined;
+      }
+      if (entry !== undefined) fromMemory += 1;
+      return row;
+    }
+
+    /** It didn't answer earlier in this failure, nor since. */
+    function noteOf(id: AccountId): AppError | undefined {
+      const note = notes.get(id);
+      if (note === undefined || 'waitedMs' in note) return undefined;
+      return (heard.get(id) ?? -1) > note.at ? undefined : note.error;
+    }
+
+    function start(): void {
+      const known = [...caller.open].map(knownOf);
+      for (const row of known) if (row !== undefined) caller.show(row);
+      // A sure copy that is known, on another server than the one that failed: nothing to wait for.
+      const isGood = (row: AccountSearch): boolean =>
+        row.state === 'found' && isSure(row) && !refused.has(serverOf(row.accountId));
+      if (caller.open.size === 0 || (mode === 'first' && results.get().some(isGood))) end();
+      if (isEnded) return;
+      look = lookFor(origin, originKey, o.priority ?? 'visible');
+      void look.join(caller);
+    }
+
+    if (signal?.aborted === true) end();
+    else {
+      signal?.addEventListener('abort', end, { once: true });
+      start();
+    }
+    return { results, done };
   }
 
   return { find, forget };

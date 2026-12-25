@@ -242,8 +242,11 @@ export interface FindOpts {
   readonly signal?: AbortSignal;
   /** Default `visible`: what a person opens meanwhile goes first. */
   readonly priority?: RequestPriority;
-  /** Something plays: fewer servers side by side (CORE-21b). */
-  readonly playing?: boolean;
+  /**
+   * What this lookup is for, the same object in each one of the same failure: an account that didn't
+   * answer one of them isn't asked by the next ones (CORE-21b).
+   */
+  readonly failure?: object;
   /** Left out besides the origin's account: already tried, or busy (the policy decides). */
   readonly exclude?: readonly AccountId[];
   /**
@@ -284,14 +287,17 @@ export interface SourceFinder {
 /** ADR-0020 §2.4, §2.5. */
 export interface FinderLimits {
   readonly maxCategoriesPerAccount: number;
-  /** Servers asked side by side, one account at a time on each; fewer while something plays. */
+  /** Servers asked side by side by all its lookups, one account at a time on each; fewer beside a picture. */
   readonly servers: number;
   readonly serversBesidePicture: number;
   /** How long the providers wait for what the indexes say. */
   readonly indexMs: number;
-  /** An account that hasn't answered by then lets the others go first, and is asked again last. */
+  /**
+   * `LoadOpts.answerWithinMs` while others wait for a turn: one that hasn't begun to answer by then lets
+   * them go first, and is asked again last.
+   */
   readonly lateMs: number;
-  /** An account that hasn't given an answer by then doesn't answer. */
+  /** `LoadOpts.answerWithinMs` otherwise: one that hasn't begun to answer by then doesn't answer. */
   readonly answerMs: number;
   /** `first`: the time that a sure copy leaves for a better one. */
   readonly betterMs: number;
@@ -338,6 +344,8 @@ export interface SourceFinderDeps {
   readonly choices?: (libraryKey: LibraryKey) => Pick<LibraryChoices, 'ready' | 'state'> | null;
   /** Absent: the categories alone, as without a companion. */
   readonly index?: TitleIndex;
+  /** What plays or starts on this screen (CORE-21b). Absent: nothing does. */
+  readonly playback?: ReadableStore<Pick<PlaybackState, 's'>>;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;
