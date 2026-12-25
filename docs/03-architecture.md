@@ -1241,7 +1241,8 @@ const app = createApp({
   platform,
   sources: [xtreamSourceFactory],                   // Later: + m3uSourceFactory
   features: [welcome, accounts, languages, home, live, movies, series, search, player, handoff, settings, diagnostics],
-                                                    // search (v0.2) and handoff (round 14) require the companion
+                                                    // handoff (round 14) requires the companion; search (v0.2) works
+                                                    // without one, over the categories opened (US-37 AC5)
   capabilityTable, keyMaps, languageRules,          // data
 });
 await app.start();
@@ -1290,7 +1291,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/live`, `#/live/c/:catId` | Live categories and channels |
 | `#/movies`, `#/movies/c/:catId`, `#/movie/:id` | Films (each `:id` route may carry `?acc=`, below) |
 | `#/series`, `#/series/c/:catId`, `#/show/:id` | Series (the same) |
-| `#/search` | Search (v0.2) |
+| `#/search` | Search (v0.2; `US-37`): where accounts are saved. The text is never in it |
 | `#/play/:kind/:id` | Player. **After a reload this opens the detail page instead**, because playback never restarts by itself (PRD §5.5). May carry `?acc=` |
 | `#/settings/...` (including `#/settings/languages`), `#/diagnostics` | Settings (with Content languages and "Reset to automatic") and Diagnostics |
 
