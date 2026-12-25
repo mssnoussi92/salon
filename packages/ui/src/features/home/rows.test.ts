@@ -196,29 +196,6 @@ describe('continueFacts', () => {
   it('no known duration: no bar and no "left"', () => {
     expect(continueFacts(untimed(inProgress('movie', '1')))).toEqual({});
   });
-
-  it("an episode: its place, and what's left of it", () => {
-    expect(
-      continueFacts(
-        inProgress('episode', '5', { season: 2, episode: 4, positionSec: 0, durationSec: 720 }),
-      ),
-    ).toEqual({ share: 0, leftMs: 720_000, episode: { season: 2, episode: 4 } });
-    // A film never has an episode code, even with the fields set.
-    expect(
-      continueFacts(inProgress('movie', '1', { season: 1, episode: 1 })).episode,
-    ).toBeUndefined();
-  });
-});
-
-describe('the place of an episode whose title ends in it (CORE-20)', () => {
-  it('isn’t said twice: the card is as it was before the record had fields for it', () => {
-    const at = { season: 2, episode: 4, positionSec: 0, durationSec: 720 };
-    const of = (title: string) =>
-      continueFacts(inProgress('episode', '5', { ...at, snapshot: { title } }));
-    expect(of('Example Series · S02E04')).toEqual({ share: 0, leftMs: 720_000 });
-    // Another way of writing it, or none: the place is said.
-    expect(of('Example Series · S2 E4').episode).toEqual({ season: 2, episode: 4 });
-  });
 });
 
 describe('episodeCode', () => {

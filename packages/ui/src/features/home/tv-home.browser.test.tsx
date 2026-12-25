@@ -135,11 +135,17 @@ describe.each(SIZES)('at %i × %i', (width, height) => {
     near(first?.button, { left: 96, right: 496, top: 776, bottom: 1001 });
     near(channel?.button, { left: 540, right: 940 });
     near(second?.button, { left: 984 });
+    // The thread stands 12 from the picture's edges (05 §2.15).
+    const thread = second?.button.querySelector('[data-part="ornament"] [dir="ltr"]');
+    near(thread, { left: 996, right: 1372 });
     s.press('right');
     await rest(s);
     // The card it goes to comes to the first place.
     near(s.painted('continue')[1]?.button, { left: 96, right: 496 });
     await picture(`channel-${String(width)}`);
+    // Its letters in the middle of the plate over the foot, 63 high.
+    const letters = box(s.painted('continue')[1]?.button.querySelector('bdi'));
+    expect(Math.abs((letters.top + letters.bottom) / 2 - 857)).toBeLessThanOrEqual(2);
     const ends = one(s, `.${String(styles.footEnds)}`);
     expect(ends.scrollWidth).toBeLessThanOrEqual(ends.clientWidth);
     s.press('left');
@@ -205,6 +211,7 @@ describe.each(SIZES)('at %i × %i', (width, height) => {
     const tile = (id: string): Element => one(s, `[data-focus-id$="/tile.${id}"]`);
     near(tile('live'), { left: 96, right: 496, top: 768, bottom: 993 });
     near(tile('movies'), { left: 540 });
+    expect(s.tiles()).toHaveLength(5);
     await picture(`empty-${String(width)}`);
     for (let i = 0; i < 4; i += 1) s.press('right');
     await frames();

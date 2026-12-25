@@ -45,7 +45,7 @@ const rail = (tileSize: number, tileCross: number, gap: number): ListLayout => (
   tileSize,
   tileCross,
   gap,
-  // The first card at the safe area, which is where the row.s box starts; the last one ends at the other.
+  // The first card at the safe area, which is where the row's box starts; the last one ends at the other.
   padding: { start: 0, end: 96, cross: 0 },
   anchor: RAIL_ANCHOR,
 });
@@ -76,9 +76,9 @@ export function paintedCards<T>(tools: CardTools<T>): PaintedTiles<T> {
   // The looks say their URLs at the size they need already: a row can hold backdrops and posters.
   const images: ImagePipeline = {
     urlFor: (url) => url,
-    failed: tools.images.failed,
-    load: tools.images.load,
-    hold: tools.images.hold,
+    failed: (url) => tools.images.failed(url),
+    load: (img, url, failed) => tools.images.load(img, url, failed),
+    hold: () => tools.images.hold(),
   };
   const draw = (what: ComponentChildren, host: HTMLElement): void =>
     render(
@@ -111,7 +111,9 @@ export function paintedCards<T>(tools: CardTools<T>): PaintedTiles<T> {
       draw(
         say === null ? null : (
           <Ornament title={say.title} next={say.next}>
-            {say.share !== undefined && <Thread at={say.share} size="card" />}
+            {say.share !== undefined && (
+              <Thread at={say.share} size="card" class={styles.standing} />
+            )}
           </Ornament>
         ),
         ornament,
@@ -130,7 +132,13 @@ export function paintedCards<T>(tools: CardTools<T>): PaintedTiles<T> {
       if (plate !== undefined) {
         draw(
           <>
-            {awake.get() && <Plate name={title} logo={plate.logo} class={styles.plate} />}
+            {awake.get() && (
+              <Plate
+                name={title}
+                logo={plate.logo}
+                class={thread === undefined ? styles.plate : styles.footed}
+              />
+            )}
             {thread !== undefined && (
               <span class={styles.foot}>
                 <Thread at={thread} size="card" class={styles.footThread} />

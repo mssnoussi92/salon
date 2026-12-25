@@ -14,7 +14,7 @@
 //   have one title, the wall names it too.
 import type { Favourite, ItemKey } from '@salon/core/domain';
 import { writable, type WritableStore } from '@salon/core/ports';
-import type { FocusSource, FocusTarget } from '@salon/focus';
+import type { FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { chipNames } from '../../components/badges.tsx';
@@ -65,7 +65,7 @@ import {
 } from './tv-evening.tsx';
 import styles from './tv-home.module.css';
 import { createTvRow, isChannel, tvKey, type TvCard } from './tv-row.ts';
-import type { ContinueItem, HomeChannel, HomeLastChannel, HomeRecord } from './types.ts';
+import type { ContinueItem, HomeChannel, HomeRecord } from './types.ts';
 
 /** A row on the table, by the end of its focus node's ID. */
 type RowId = 'continue' | 'evening' | 'channels' | 'movies' | 'series' | 'tiles';
@@ -88,7 +88,7 @@ const EDGE = {
   series: 376,
 } as const;
 
-/** The favourites in a row, as many as anyone walks along with a remote. */
+/** The same empty list each time: what is worded from it isn't worded again. */
 const NOTHING: readonly never[] = [];
 
 // ---- What the cards and the wall say ----

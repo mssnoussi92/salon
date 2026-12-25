@@ -52,7 +52,7 @@ export function useCardAccount(item: HomeItem): CardAccountProps {
 }
 
 /** A record's poster, when its snapshot has one (the ornament otherwise). */
-export function artOf(record: Favourite | Progress): { readonly art?: string } {
+function artOf(record: Favourite | Progress): { readonly art?: string } {
   return record.snapshot.image === undefined ? {} : { art: record.snapshot.image };
 }
 

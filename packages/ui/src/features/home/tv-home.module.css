@@ -95,8 +95,9 @@
   block-size: 19.3125rem;
 }
 
-/* A plate fills its place, whatever its shape. */
-.plate {
+/* A plate fills its place, whatever its shape; over a foot, the letters and the logo stand in what is left. */
+.plate,
+.footed {
   position: absolute;
   top: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, the same in both directions */
@@ -106,8 +107,22 @@
   border-radius: inherit;
 }
 
-.wideRail .plate {
+/* Over the plate's own rule, whichever stylesheet comes last. */
+.wideRail .plate,
+.wideRail .footed {
+  padding-block-start: 0;
   border-radius: 0;
+}
+
+.wideRail .footed {
+  block-size: calc(100% - 3.9375rem);
+}
+
+.wideRail .footed > img {
+  padding-block-start: 1.5rem;
+  padding-block-end: 1.5rem;
+  padding-inline-start: 4.5rem;
+  padding-inline-end: 4.5rem;
 }
 
 .wideRail .plate > img {
@@ -115,6 +130,13 @@
   padding-block-end: 3rem;
   padding-inline-start: 4.5rem;
   padding-inline-end: 4.5rem;
+}
+
+/* On an ornament, over the title's plate: never to the picture's edges (UX §2.15). */
+.page .standing {
+  inline-size: calc(100% - 2 * var(--space-3));
+  margin-block-end: var(--space-3);
+  margin-inline-start: var(--space-3);
 }
 
 /* Under a card's thread (UX §2.15): the last 70 TV px. */

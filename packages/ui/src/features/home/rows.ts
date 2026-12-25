@@ -163,14 +163,12 @@ export function chipsOf(record: LibrarySnapshot): readonly LanguageChip[] {
   return languageChips([...(record.snapshot.langTags ?? []), ...marks]);
 }
 
-/** What a Continue watching card shows besides its poster and title (05 §4.5): facts, worded by the tile. */
+/** How far something begun has got (05 §4.5): facts, worded by the card. */
 export interface ContinueFacts {
   /** The progress bar's width, 0–1, when the duration is known. */
   readonly share?: number;
   /** What is left to watch, in ms, when the duration is known: "32 min left". */
   readonly leftMs?: number;
-  /** An episode's place, "S02E04", when its title doesn't end in it: the player's does. */
-  readonly episode?: { readonly season: number; readonly episode: number };
 }
 
 export function continueFacts(record: Progress): ContinueFacts {
@@ -180,10 +178,6 @@ export function continueFacts(record: Progress): ContinueFacts {
   if (share !== undefined && duration !== undefined) {
     facts.share = share;
     facts.leftMs = Math.max(0, duration - record.positionSec) * 1000;
-  }
-  if (record.kind === 'episode' && record.season !== undefined && record.episode !== undefined) {
-    const place = { season: record.season, episode: record.episode };
-    if (!record.snapshot.title.endsWith(episodeCode(place))) facts.episode = place;
   }
   return facts;
 }
