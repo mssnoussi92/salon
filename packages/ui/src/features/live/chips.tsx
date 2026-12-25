@@ -1,4 +1,4 @@
-// The categories as chips in the table's slot (UI-17; 05 §2.16, §4.6): the open one is a key, in view when
+// The categories as chips in the table's slot (UI-17, UI-15; 05 §2.16, §4.6, §4.7): the open one is a key, in view when
 // the screen opens; the others are their word. One line that a finger flings from end to end, over a
 // thousand of them with a household's accounts together, so only those on the screen are there
 // (./chip-places.ts says where each stands). The round key at the end opens the whole list.
@@ -10,11 +10,12 @@ import { Icon } from '../../icons/index.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import type { CategoryModel } from './categories.tsx';
 import { chipPlaces, chipsIn, viewOn, type ChipPlaces } from './chip-places.ts';
+import styles from './frame.module.css';
 import { isFavourites } from './lists.ts';
 import type { LiveEntry } from './live-view.ts';
-import styles from './page.module.css';
-import { useCategoryName, type ModelProps } from './rules.tsx';
+import { useCategoryName } from './rules.tsx';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
@@ -61,9 +62,10 @@ function Chip<E extends LiveEntry>(props: {
   );
 }
 
-export function CategoryChips<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly onAll: () => void },
-) {
+export function CategoryChips<E extends LiveEntry>(props: {
+  readonly model: CategoryModel<E>;
+  readonly onAll: () => void;
+}) {
   const { model, onAll } = props;
   const { t, dir } = useTranslator();
   const rail = useStore(model.rail);
@@ -167,6 +169,27 @@ function AllKey(props: { readonly label: string; readonly onPress: () => void })
       onClick={props.onPress}
     >
       <Icon name="list" />
+    </button>
+  );
+}
+
+/** The open category's name as a key that opens the list: in the Fold's slot (05 §4.7). */
+export function OpenKey(props: { readonly name: string; readonly onPress: () => void }) {
+  const ref = useControl('categories', { order: 0 });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx(styles.all, styles.openKey, ...KEY)}
+      aria-haspopup="dialog"
+      onClick={props.onPress}
+    >
+      <Icon name="list" />
+      <ProviderText
+        as="span"
+        text={props.name}
+        class={cx(styles.openName, UTILITY_CLASSES.truncate)}
+      />
     </button>
   );
 }

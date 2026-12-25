@@ -1,0 +1,31 @@
+/* The posters of Movies and Series on the phone, the Fold and the laptop (UI-15; 05 §4.7). The page around
+   them, its categories and its line are Live TV's (../live/frame.module.css). */
+
+/* On touch the grid keeps the page's margins; on the laptop its box has them. */
+.posters {
+  margin-inline-start: var(--row-start, 0);
+  margin-inline-end: var(--row-start, 0);
+}
+
+/* What loads lies over the shapes of the posters, on a piece of its own: it moves nothing. */
+.loading {
+  position: absolute;
+  top: var(--space-6);
+  display: flex;
+  justify-content: center;
+  inline-size: 100%;
+  pointer-events: none;
+}
+
+.loadingWords {
+  --ring-room: 0rem;
+
+  max-inline-size: 100%;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-5);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-table-low);
+  pointer-events: auto;
+}
