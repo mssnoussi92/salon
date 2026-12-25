@@ -6,7 +6,6 @@
 // UI-04's viewport stubs; placeholders only.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HeaderModel } from '../../shell/header/header-model.ts';
 import { HOME_SLOW_MS } from './home-model.ts';
 import {
   ACCOUNT,
@@ -48,9 +47,6 @@ function layOut(s: HomeHarness, tops: readonly number[]): void {
 
 /** A card's words, its no-break spaces as spaces ("40 min" keeps its number with its unit). */
 const words = (card: Element): string => (card.textContent ?? '').replace(/\s/g, ' ');
-
-const collapsed = (s: HomeHarness): boolean =>
-  (s.shell.context.header as HeaderModel).collapsed.get();
 
 describe('a first-time household', () => {
   it('sees the browse tiles first, under "Start here", and what will appear', async () => {
@@ -280,20 +276,16 @@ describe('the mouse on the TV', () => {
 });
 
 describe('anchored scrolling (05 §5.3 rule 4)', () => {
-  it('TV: the focused row moves to the top and the header slides away below the first row', async () => {
+  it('TV: the focused row moves to the top of the table', async () => {
     const s = await startHome(ALL);
     layOut(s, [0, 400, 800, 1200, 1600]);
-    expect(collapsed(s)).toBe(false);
     s.press('down');
-    // 400 px down, less the 2rem the slid header leaves above the safe area.
-    expect(s.track().style.transform).toBe('translateY(-368px)');
-    expect(collapsed(s)).toBe(true);
+    expect(s.track().style.transform).toBe('translateY(-400px)');
     s.press('down');
-    expect(s.track().style.transform).toBe('translateY(-768px)');
+    expect(s.track().style.transform).toBe('translateY(-800px)');
     s.press('up');
     s.press('up');
     expect(s.track().style.transform).toBe('');
-    expect(collapsed(s)).toBe(false);
   });
 
   it('TV: a key press reads no layout (04 §7.3)', async () => {
@@ -315,30 +307,25 @@ describe('anchored scrolling (05 §5.3 rule 4)', () => {
       sync(() => void s.track().dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY })));
     const transform = (): string => s.track().style.transform;
     const focus = s.focused();
-    // The header's slide, 176 px, is the first of them.
-    wheel(100);
-    expect(collapsed(s)).toBe(true);
-    expect(transform()).toBe('');
-    wheel(600);
-    expect(transform()).toBe('translateY(-524px)');
+    wheel(700);
+    expect(transform()).toBe('translateY(-700px)');
     // The end: 54 px over the bottom of the 768 px window.
     wheel(5000);
-    expect(transform()).toBe('translateY(-1110px)');
+    expect(transform()).toBe('translateY(-1286px)');
     // What loads meanwhile doesn't pull it back to the focus, which stayed where it was.
     s.dom.resize();
     s.dom.frames();
-    expect(transform()).toBe('translateY(-1110px)');
+    expect(transform()).toBe('translateY(-1286px)');
     expect(s.focused()).toBe(focus);
     s.press('down');
-    expect(transform()).toBe('translateY(-368px)');
+    expect(transform()).toBe('translateY(-400px)');
     wheel(-5000);
     expect(transform()).toBe('');
-    expect(collapsed(s)).toBe(false);
     // An arrow with nowhere to go shows the focus again all the same.
     wheel(5000);
     s.press('left');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-    expect(transform()).toBe('translateY(-368px)');
+    expect(transform()).toBe('translateY(-400px)');
   });
 });
 

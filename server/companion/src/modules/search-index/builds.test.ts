@@ -73,6 +73,9 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
       return isDiskGood ? Promise.resolve(parts) : Promise.reject(new Error('EIO: a path'));
     },
     count: () => kept.size,
+    all: () => [...kept],
+    fill: () => Promise.resolve(),
+    forgetFilled: () => Promise.resolve(),
   };
   const started: Started[] = [];
   const lines: { message: string; fields: LogFields | undefined }[] = [];

@@ -1,5 +1,5 @@
-// The companion's build gate against small builds: the files, then a stand-in index-worker.mjs and a
-// stand-in server.mjs that start, answer and stop as each case asks. The real bundles are checked by
+// The companion's build gate against small builds: the files, then stand-ins for its two workers and for
+// server.mjs that start, answer and stop as each case asks. The real bundles are checked by
 // `pnpm build:check` itself.
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,10 @@ const WORKER = `
 import { parentPort } from 'node:worker_threads';
 parentPort.postMessage({ type: 'end', end: { ok: false, error: { details: 'heap-limit' } } });
 `;
+const STRETCH = `
+import { parentPort } from 'node:worker_threads';
+parentPort.postMessage({ type: 'unbounded' });
+`;
 
 let base: string;
 let dir: string;
@@ -43,6 +47,7 @@ beforeEach(() => {
   write(join(dir, 'version.json'), version);
   write(join(dir, 'server.mjs'), GOOD);
   write(join(dir, 'index-worker.mjs'), WORKER);
+  write(join(dir, 'tmdb-worker.mjs'), STRETCH);
   write(join(dir, 'node_modules/fastify/package.json'), '{}');
 });
 afterEach(() => {
@@ -51,7 +56,7 @@ afterEach(() => {
 });
 
 describe('checkFiles', () => {
-  it('accepts the four parts', () => {
+  it('accepts the five parts', () => {
     expect(checkFiles(dir, web)).toEqual([]);
   });
 
@@ -60,6 +65,7 @@ describe('checkFiles', () => {
       'index-worker.mjs is missing (run pnpm build)',
       'node_modules is missing (run pnpm build)',
       'server.mjs is missing (run pnpm build)',
+      'tmdb-worker.mjs is missing (run pnpm build)',
       'version.json is missing (run pnpm build)',
     ]);
   });
@@ -87,18 +93,18 @@ describe('checkFiles', () => {
   });
 });
 
-describe('checkWorker', () => {
+describe.each(['index-worker.mjs', 'tmdb-worker.mjs'] as const)('checkWorker, %s', (name) => {
   it('runs it, and hears that it refuses a heap without a limit', async () => {
-    expect(await checkWorker(dir)).toEqual([]);
+    expect(await checkWorker(dir, name)).toEqual([]);
   });
 
   it.each([
     ['starts a build', `import 'node:fs';`, 'it says nothing'],
     ['needs a file that is not there', `import './chunk-1.mjs';`, 'Error'],
-  ])('says when it %s', async (_name, code, said) => {
-    write(join(dir, 'index-worker.mjs'), code);
-    const [problem, ...others] = await checkWorker(dir);
-    expect(problem).toMatch(/^index-worker\.mjs does not refuse a heap without a limit: /);
+  ])('says when it %s', async (_case, code, said) => {
+    write(join(dir, name), code);
+    const [problem, ...others] = await checkWorker(dir, name);
+    expect(problem).toContain(`${name} does not refuse a heap without a limit: `);
     expect(problem).toContain(said);
     expect(others).toEqual([]);
   });

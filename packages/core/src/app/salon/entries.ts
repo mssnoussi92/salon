@@ -18,6 +18,7 @@ import {
   groupsOf,
   MAX_ENTRIES_PER_LANGUAGE,
   NO_VOICE,
+  placeByLetters,
   placeOf,
   PLATFORM_IDS,
   SALON_GROUPS,
@@ -134,9 +135,11 @@ function placed(account: SalonAccount, signals: SignalRules): readonly Placed[] 
   const byAccount = saidByAccount(account, signals);
   const isOn = (group: SalonGroup): boolean => !(group in shows) || shows[group as TrackLang];
 
-  function guess({ id }: Category): SalonGroup | undefined {
+  function guess(category: Category): SalonGroup | undefined {
+    const { id } = category;
+    const byLetters = signals.letters.isOn ? placeByLetters(category) : undefined;
     const voices = signals.items.isOn ? items?.get(id) : undefined;
-    const said = (voices && placeOf(voices, signals.items)) ?? byAccount;
+    const said = byLetters ?? (voices && placeOf(voices, signals.items)) ?? byAccount;
     // A guess hides nothing: in a language that is off, nobody would find the list.
     return said !== undefined && isOn(said) ? said : undefined;
   }

@@ -1,4 +1,4 @@
-// The words that providers write a list's theme in, v2 (US-72; ADR-0024 §3, AM-53). DATA, tuned as the
+// The words that providers write a list's theme in, v3 (US-72; ADR-0024 §3, AM-53). DATA, tuned as the
 // other rules are: in a data pull request with tests, bumping `dataVersion`. Words in English, French
 // and Arabic, never a real category. The real names say what is missing: the orchestrator counts it on
 // the owner's computer (OD-29 item 4), and v2 has the words that the first count asked for.
@@ -146,13 +146,14 @@ const LINKS = [
   'كل',
 ];
 /**
- * They say nothing of any list: its packaging, its quality, its sound, that it isn't from here. `HEVC`,
- * `Multi` and the like are `MATCH_RULES`'.
+ * They say nothing of any list: its packaging, its quality, its sound, that it isn't from here; and "not"
+ * in Arabic. `HEVC`, `Multi` and the like are `MATCH_RULES`'.
  */
 const PACKAGING = [
   ...['VIP', 'RAW', 'LQ', 'FPS', 'Dolby', 'Dolby Vision', 'Audio', 'Multilanguage', 'Multilingue'],
+  ...['Multilangue', 'Multiaudio', 'Multisubs'],
   ...['Network', 'Package', 'Bouquet', 'باقة', 'باقات', 'Sat', 'Cable', 'Delay', 'Web', 'SRS'],
-  ...['Foreign', 'Étranger', 'Étrangers', 'Étrangères', 'أجنبي'],
+  ...['Foreign', 'Étranger', 'Étrangers', 'Étrangères', 'أجنبي', 'غير'],
 ];
 /** The marks of 4K that `MATCH_RULES` hasn't: a theme for films, and nothing elsewhere. */
 const ULTRA_HD = ['Ultra HD', '3840p'];
@@ -261,7 +262,6 @@ export const THEME_RULES: ThemeRules = {
   },
   links: LINKS,
   neutralBeside: ['Box', 'Play', 'Plus', 'Office'],
-  not: ['غير'],
   readsPlatforms: true,
   platforms: PLATFORMS,
   ordinary: [

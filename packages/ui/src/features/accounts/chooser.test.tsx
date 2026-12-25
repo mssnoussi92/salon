@@ -112,11 +112,11 @@ async function byKeys(s: SwitcherHarness): Promise<void> {
 const current = (s: SwitcherHarness): (string | null)[] =>
   s.rows().map((row) => row.getAttribute('aria-current'));
 
-describe('the header’s chip names the view (AC1, AC8)', () => {
+describe('the accounts in the line name the view (AC1, AC8)', () => {
   it('one saved account: its nickname, and the switcher as it was, with no All accounts', async () => {
     const s = await start([main()]);
     expect(plain(s.chip().textContent)).toBe('Main');
-    expect(s.chip().getAttribute('aria-label')).toBeNull();
+    expect(plain(s.chip().getAttribute('aria-label'))).toBe('Account: Main');
     sync(() => s.chip().click());
     await opened(s);
     expect(s.rows().map(said)).toEqual(['Main http://pro•••:8080 Active No expiry In use']);
@@ -127,14 +127,14 @@ describe('the header’s chip names the view (AC1, AC8)', () => {
   it('two: All accounts, or the one shown, named "Showing: …" in every mode', async () => {
     const s = await start([main(), backup()]);
     expect(plain(s.chip().textContent)).toBe('All accounts');
-    expect(plain(s.chip().getAttribute('aria-label'))).toBe('Showing: All accounts');
+    expect(plain(s.chip().getAttribute('aria-label'))).toBe('All accounts');
     expect(s.chip().querySelector('use')?.getAttribute('href')).toMatch(/#all-accounts$/);
     sync(() => s.view.view.set('one'));
     expect(plain(s.chip().textContent)).toBe('Main');
     expect(plain(s.chip().getAttribute('aria-label'))).toBe('Showing: Main');
-    // A second account deleted: the chip as with one.
+    // A second account deleted: as with one.
     sync(() => s.accounts.list.set([main()]));
-    expect(s.chip().getAttribute('aria-label')).toBeNull();
+    expect(plain(s.chip().getAttribute('aria-label'))).toBe('Account: Main');
   });
 
   it('the phone and the Fold: the view’s icon alone, a pill with the nickname on one account; the name in full', async () => {
@@ -365,7 +365,7 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
       plain(banner.textContent),
     );
 
-  it('the chip is the soonest-ending account’s, by its name; one account shown: its own', async () => {
+  it('the time left is the soonest-ending account’s, by its name; one account shown: its own', async () => {
     const soon = ending(23 * HOUR + 41 * MINUTE);
     const s = await start([main(ending(3 * DAY)), backup(soon)]);
     sync(() =>
@@ -374,17 +374,18 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
         banners: [],
       }),
     );
-    const strip = () => said(s.host.querySelector('header'));
-    expect(strip()).toContain('“Backup” expires in 23 h 41 min');
+    const strip = () => plain(s.chip().getAttribute('aria-label'));
+    expect(strip()).toContain('“Backup” ends in 23 h 41 min');
+    expect(plain(s.chip().textContent)).toContain('23 h 41 min');
     sync(() => s.view.view.set('one'));
-    expect(strip()).toContain('Expires in 3 d');
+    expect(strip()).toContain('ends in 3 d');
     expect(strip()).not.toContain('Backup');
-    // Under All accounts with nothing ending: no chip, whatever the account in use's says.
+    // Under All accounts with nothing ending: no time, whatever the account in use's says.
     sync(() => {
       s.view.view.set('all');
       s.view.expiry.set({ chip: null, banners: [] });
     });
-    expect(strip()).not.toContain('xpires in');
+    expect(strip()).not.toContain('ends in');
   });
 
   it('two banners at most, each naming its account, with Replace and ✕ only; the update waits', async () => {

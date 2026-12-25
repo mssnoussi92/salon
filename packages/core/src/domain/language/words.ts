@@ -14,7 +14,7 @@ import type { LanguageWords, NameRules } from './types.ts';
  * The version of every rule a category's tags come from: these lists and category-rules.ts. Each
  * change of either raises it, and the next category load classifies every category again.
  */
-export const LANGUAGE_RULES_VERSION = 2;
+export const LANGUAGE_RULES_VERSION = 3;
 
 export const LANGUAGE_WORDS: LanguageWords = {
   markers: {

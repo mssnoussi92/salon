@@ -3,6 +3,7 @@
 // ends with the build. Then it searches, a request for each account, asks for a smart category's
 // titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
 // query nor a filter nor a title is logged.
+import { rm } from 'node:fs/promises';
 import { CATALOGUE_KINDS, parseIndexId, type Result } from '@salon/core/domain';
 import type { LogFields, SearchRequest, TitlesRequest } from '@salon/core/ports';
 import {
@@ -14,6 +15,7 @@ import {
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
 import { ApiError } from '../../errors.ts';
 import type { CompanionModule } from '../module.ts';
+import { createFilmDatabase, startAfterPause } from '../tmdb/index.ts';
 import { addressRuleOf } from './address.ts';
 import { createIndexBuilds } from './builds.ts';
 import { systemClock } from './clock.ts';
@@ -64,12 +66,15 @@ interface OfCategory {
 export const index: CompanionModule = {
   name: 'index',
   features: ['searchIndex', 'titles', 'salonTitles'],
-  routes(app, { config, now, counts }) {
+  routes(app, { config, build, now, counts, tmdbKey }) {
     const { dir, budgetBytes, hmacKey } = config.index;
-    const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
-      app.log[level]({ module: 'index', ...fields }, message);
+    const logOf = (module: string) => {
+      const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
+        app.log[level]({ module, ...fields }, message);
+      };
+      return { info: lineOf('info'), warn: lineOf('warn') };
     };
-    const log = { info: lineOf('info'), warn: lineOf('warn') };
+    const log = logOf('index');
     const files = createIndexFiles({ dir, budgetBytes, now });
     // Production alone has the memory for a build beside the indexes that stay (ADR-0011 §6).
     const isRoomy = config.instance === 'prod';
@@ -79,7 +84,20 @@ export const index: CompanionModule = {
       isOnlyOneAllowed: () => !isRoomy && builds.count() > 0,
       log,
     });
-    const startBuild = createStartBuild({ clock: systemClock, log });
+    const films = createFilmDatabase({
+      config,
+      key: tmdbKey,
+      hasNotice: build.hasTmdbNotice === true,
+      files,
+      clock: { ...systemClock, now },
+      log: logOf('tmdb'),
+    });
+    // A build and a stretch of the film database are never in memory together.
+    const startBuild = startAfterPause(
+      createStartBuild({ clock: systemClock, log }),
+      () => films.pause(),
+      (part) => rm(part, { force: true }),
+    );
     const builds = createIndexBuilds({
       key: hmacKey,
       rule: addressRuleOf(config),
@@ -88,6 +106,9 @@ export const index: CompanionModule = {
         if (!isRoomy) residents.clear();
         return startBuild(input, onStep);
       },
+      onOver: (built) => {
+        films.resume(built);
+      },
       now,
       log,
     });
@@ -95,9 +116,14 @@ export const index: CompanionModule = {
     counts.set('indexBuilds', () => builds.count());
     counts.set('residentIndexes', () => residents.count());
     counts.set('residentIndexMb', () => Math.round(residents.bytes() / MB));
-    app.addHook('onReady', () => builds.open());
-    // Not `onClose`: that one waits for the open requests first, and the build for nobody.
-    app.addHook('preClose', () => builds.close());
+    app.addHook('onReady', async () => {
+      await builds.open();
+      await films.open();
+    });
+    // Not `onClose`: that one waits for the open requests first, and these two for nobody.
+    app.addHook('preClose', async () => {
+      await Promise.all([builds.close(), films.close()]);
+    });
 
     /**
      * What `read` makes of the index, whatever its state says: a refresh, a failure and a stop all
