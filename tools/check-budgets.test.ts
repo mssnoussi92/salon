@@ -93,7 +93,7 @@ describe('measureBudgets', () => {
     writeBuild({
       'assets/index.js': 150_001,
       'assets/index.css': 15_001,
-      'assets/settings.css': 41_000,
+      'assets/settings.css': 55_000,
       'assets/logo.svg': 50_001,
       'assets/forms.js': 60_001,
     });
@@ -101,7 +101,7 @@ describe('measureBudgets', () => {
     expect(problems).toEqual([
       expect.stringMatching(/^first-download JS: .* over the 150\.0 KB budget/),
       expect.stringMatching(/^entry CSS: 15\.3 KB is over the 15\.0 KB budget/),
-      expect.stringMatching(/^CSS, all files: 56\.3 KB is over the 56\.0 KB budget/),
+      expect.stringMatching(/^CSS, all files: 70\.3 KB is over the 70\.0 KB budget/),
       expect.stringMatching(/^images: .* over the 50\.0 KB budget/),
       expect.stringMatching(/^lazy settings: .* over the 60\.0 KB budget/),
     ]);
@@ -110,21 +110,21 @@ describe('measureBudgets', () => {
   it('holds the entry CSS and all the CSS to their own budgets (CHORE-BUDGET-1)', () => {
     expect(BUDGETS.entryCss).toBe(15_000);
     // 45,000 again when the TV's old styles are deleted (UI-20 at the latest).
-    expect(BUDGETS.css).toBe(56_000);
+    expect(BUDGETS.css).toBe(70_000);
     const problems = (sizes: Partial<Record<string, number>>) => {
       writeBuild(sizes);
       return measured().problems;
     };
-    // At the limits: entry 14,700 + 300; all 15,000 + 41,000.
-    expect(problems({ 'assets/index.css': 14_700, 'assets/settings.css': 41_000 })).toEqual([]);
+    // At the limits: entry 14,700 + 300; all 15,000 + 55,000.
+    expect(problems({ 'assets/index.css': 14_700, 'assets/settings.css': 55_000 })).toEqual([]);
     // One byte more in the entry breaks both lines.
-    expect(problems({ 'assets/index.css': 14_701, 'assets/settings.css': 41_000 })).toEqual([
+    expect(problems({ 'assets/index.css': 14_701, 'assets/settings.css': 55_000 })).toEqual([
       expect.stringMatching(/^entry CSS: 15\.0 KB is over the 15\.0 KB budget/),
-      expect.stringMatching(/^CSS, all files: 56\.0 KB is over the 56\.0 KB budget/),
+      expect.stringMatching(/^CSS, all files: 70\.0 KB is over the 70\.0 KB budget/),
     ]);
     // A lazy screen's CSS counts toward all the CSS only, not toward the entry or its chunk.
-    expect(problems({ 'assets/settings.css': 55_301 })).toEqual([
-      expect.stringMatching(/^CSS, all files: 56\.0 KB is over the 56\.0 KB budget/),
+    expect(problems({ 'assets/settings.css': 69_301 })).toEqual([
+      expect.stringMatching(/^CSS, all files: 70\.0 KB is over the 70\.0 KB budget/),
     ]);
     // An entry CSS file over today's whole-CSS ceiling fails the entry line only.
     expect(problems({ 'assets/vendor.css': 30_000 })).toEqual([
@@ -358,7 +358,7 @@ describe('main', () => {
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 
     expect(out).toHaveBeenCalledWith(expect.stringMatching(/entry CSS +0\.7 KB \/ 15\.0 KB/));
-    expect(out).toHaveBeenCalledWith(expect.stringMatching(/CSS, all files +0\.9 KB \/ 56\.0 KB/));
+    expect(out).toHaveBeenCalledWith(expect.stringMatching(/CSS, all files +0\.9 KB \/ 70\.0 KB/));
 
     writeBuild({ 'assets/index.css': 15_001 });
     expect(main([dir])).toBe(1);
