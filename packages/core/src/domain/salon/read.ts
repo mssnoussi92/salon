@@ -272,6 +272,8 @@ function saysSubtitled(name: string, { not }: ThemeRules): boolean {
   });
 }
 
+const NOTHING_LEFT = { matched: [], unclaimed: [] };
+
 /** What one part of a name says: the phrases that count, and the words that no rule knows. */
 function readPart(words: readonly string[], table: PhraseTable<ThemeWord>) {
   const steps = scan(words, table).filter(
@@ -306,7 +308,6 @@ function readPart(words: readonly string[], table: PhraseTable<ThemeWord>) {
     unread: [...unread, ...found.filter(isName).flatMap((step) => step.words)],
   };
 }
-const NOTHING_LEFT = { matched: [], unclaimed: [] };
 
 /** A reading, and whether a word or a mark of the name gave its theme. */
 export interface NameReading {

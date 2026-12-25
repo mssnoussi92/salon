@@ -420,18 +420,14 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
   it('W3 one value takes the theme away, and its lists go where they were', () => {
     const without: ThemeRules = { ...THEME_RULES, readsPlatforms: false };
     for (const { name, kind } of NAMES) {
-      const read = readCategory(name, kind);
+      const { groups, themes: said } = readCategory(name, kind);
       const now = readCategory(name, kind, without);
-      if (read.themes.includes('platform')) {
-        const rest = read.themes.filter((theme) => theme !== 'platform');
-        expect(now.themes, name).toEqual(rest.length > 0 ? rest : ['other']);
-        expect(now.platforms, name).toEqual([]);
-      } else {
-        expect({ groups: now.groups, themes: now.themes }, name).toEqual({
-          groups: read.groups,
-          themes: read.themes,
-        });
-      }
+      const rest = said.filter((theme) => theme !== 'platform');
+      expect({ groups: now.groups, themes: now.themes, platforms: now.platforms }, name).toEqual({
+        groups,
+        themes: rest.length > 0 ? rest : ['other'],
+        platforms: [],
+      });
     }
     expect(readCategory('FR | Netflix', 'movie', without).unread).toEqual(['netflix']);
   });

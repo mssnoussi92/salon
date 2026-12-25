@@ -27,7 +27,7 @@ What limits us: a device never holds a whole catalogue (rule 5); the TV has 1.35
 
 - **Groups:** every language together (`all`), Arabic, French, English, subtitled (`sub`), language not said (`unsaid`), other languages (`other`).
 - **Themes of Live TV:** general, news, sport, films and series, children, documentaries, music, religion, events, others.
-- **Themes of films and series:** new arrivals, all genres, action, comedy, drama, crime, horror, science fiction, children and family, documentaries, religion, dubbed into Arabic, others. Films also have collections, 4K, concerts and shows, sport. Series also have Ramadan and TV programmes. Religion, music, sport, shows, Ramadan and dubbed are our additions to the list OD-29 started from: the count (§8) says whether each is worth an entry.
+- **Themes of films and series:** new arrivals, all genres, action, comedy, drama, crime, horror, science fiction, children and family, documentaries, platforms (§3, AM-53), religion, dubbed into Arabic, others. Films also have collections, 4K, concerts and shows, sport. Series also have Ramadan and TV programmes. Religion, music, sport, shows, Ramadan and dubbed are our additions to the list OD-29 started from: the count (§8) says whether each is worth an entry.
 - **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category.
 - **It is an entry like those there are:** a `CategoryGroup` (ADR-0020 §4) whose members are the accounts' categories that say it. Grouped Live TV, the zap lists and the cards take it as it is.
 
@@ -44,27 +44,34 @@ ENGLISH                 the same
 SUBTITLED, LANGUAGE NOT SAID, OTHER LANGUAGES
 Adult (only when the household shows it) · Provider's categories
 ```
-- **Twelve entries a language at most.** Past that, themes join "Others", where they stand one after the other, in a fixed order kept as data: for films sport first, then concerts, religion, 4K and collections. What the household took off the rail goes first and isn't folded. An entry without a list isn't there.
+- **Twelve entries a language at most.** Past that, themes join "Others", where they stand one after the other, in a fixed order kept as data: for films sport first, then concerts, religion, 4K, collections and horror; for series religion, horror, science fiction and documentaries (the last of each since AM-53). What the household took off the rail goes first and isn't folded. An entry without a list isn't there.
 - **Nothing moves while the accounts answer.** The order is the table's, whoever answers first.
   - The rail is drawn at once from what the device kept of each account's names the last time, also of one that is down.
   - The very first time, entries come in their places as the accounts answer, and the row in focus stays where it is on the screen. When all have answered, or after 5 s (a proposal), the rail is settled: no entry comes or goes until the section is opened again, and the open one is never folded away.
   - An account that answers later adds its lists to the entries there are. An entry that it alone would bring comes at the next opening; until then the foot names the account, and its lists are in the provider's categories.
 - **From one language to the next: Left.** Left on the rail does nothing today. It now opens the short list of the groups in the same column (8 rows at most); Down chooses, Right or OK opens. **Arabic to French: Left, Down, Right; to English one Down more.** One lands on the same theme when that language has it: Arabic sport, then French sport. Down past the last Arabic entry also goes on into French. In the player's list the same key does the same.
 - **The order of the languages is a new setting,** starting as Arabic, French, English. It isn't the order of the sound (`playback.trackPrefs`, French first by default): that one decides which copy of a film opens (US-71 AC5), and to read Arabic lists first isn't to want Arabic sound first. The two stay apart.
-- **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more, **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
+- **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more, the platforms under "Platforms" (§3), **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
 - **The years are for all languages together,** films only: this year and the two before it, by the home server's clock, else the device's. An entry that no account can fill leaves the rail.
 - **A year in one language: Left on it, as everywhere.** The list then has "All languages" and those of the household that have that year; French gives the French films of 2025 (`movie/fr/2025`) in the place of that row, with its own genres under it. So French comedies of 2025 are Left, French, Comedy, and the rail keeps three years.
 - **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
 ### 3. How a name is read
-1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use.
-2. **The theme,** in those words: a year; then the longest phrase of the table; then words that say nothing here ("films", "channels", a quality, a country). Nothing left: "all genres" or "general". Unknown words left: "others".
+1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use. One word turns a marker round: a list called `غير مترجم`, "not subtitled", isn't under "Subtitled" (AM-53). Its tag stays what the language rules say, so for the chip and for US-63 it is subtitled until they read that word too.
+2. **The theme,** in those words: a year; then the longest phrase of the table; then words that say nothing here ("films", "channels", a quality, a country, `VIP`, `Network`, `Foreign`). "Play", "plus", "box" and "office" say nothing only next to such a word: else they are part of a name. Nothing left: "all genres" or "general". Unknown words left: "others".
 3. **The country,** for Arabic lists: a code or a name. A list that says no language keeps its country too, for the day a signal places it (§4).
 
-The table is data in English, French and Arabic, with a `dataVersion`: plain words, no service, no channel, no real category. Genres' words come from US-64's table and quality marks from the matching rules, so no word is kept twice. A test refuses a word that has two themes in one kind.
+The table is data in English, French and Arabic, with a `dataVersion`: plain words, and since AM-53 the public names that some lists are called by and no other word: leagues, sports broadcasters, streaming services, a few series of films. **They are there to be read, and that is all there is of them:** Salon ships no logo, no picture, no link and no content of theirs, and still no real category (ADR-0001). A broadcaster of more than sport gives way to the word beside it: `beIN Movies` is films. Genres' words come from US-64's table and quality marks from the matching rules, so no word is kept twice. A test refuses a word that has two themes in one kind. Lists named after an actor, and channels grouped under a general broadcaster's name, are in no table: they stay in "Others", by their providers' names.
 
-**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included. On the TV: UNVERIFIED.
+**Platforms** (AM-53): of the lists that the first version left unread, 9 to 28 % are sorted by streaming service. Films and series have one entry a language for them, "Platforms" ("Plateformes", "منصات").
+- **Its rows are the services,** as the genres are a year's. A row is known by an ID of its own (`PLATFORM_IDS`: `netflix`, `shahid`…), whatever word the provider used. They are there from two services on, in the table's order. A service with one list has its row like the others, since one looks for it by its name. A list that doesn't say which service ("Originals") is in the whole entry only.
+- **A genre goes first:** a service's action films are under Action and not here, because one looks for action before one looks for a service. The same for children, documentaries, religion, concerts, sport, Ramadan and TV programmes. A year keeps its own entry. New arrivals, collections, 4K and the dubbing say when a list came or how it is, so it is there and here.
+- **Some of these names are ordinary words** (Prime, Max, Apple, Peacock, شاهد). They count when the rules know every other word of their part: `PRIME HD` is a platform, `Prime Minister` isn't.
+- **In Live TV they say nothing.**
+- **The household sees the entry once and may say no.** `readsPlatforms` in the table then takes it away, and its lists are in Others, by their providers' names, as they were.
+
+**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included, about a fifth more than with version 1 beside it. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
 About four names in ten. Two signals may still place such a list, in this order:
@@ -122,7 +129,11 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 - **One account chosen, or one account alone:** the same list from its own categories. No copies are joined (US-71 AC12).
 
 ### 8. Counting on real names
-Nobody writes these rules from memory alone, and no agent reads a real name. `measureReading` reads names and gives **numbers and our own rules' phrases, never a word of a name**; a test holds that. The orchestrator runs it on the owner's computer over a private file (`node tools/measure-categories.ts`). The words that no rule knew go to a second file, outside any repository. From these the orchestrator gives the words to add, in plain words. The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
+Nobody writes these rules from memory alone, and no agent reads a real name. `measureReading` reads names and gives **numbers and our own rules' phrases, never a word of a name**; a test holds that. The orchestrator runs it on the owner's computer over a private file (`node tools/measure-categories.ts`). The words that no rule knew go to a second file, outside any repository. From these the orchestrator gives the words to add, in plain words.
+
+**The first count** (2026-12-25, 3,737 names) found nothing read wrongly, and too much unread: a theme in 53 % of the lists of Live TV, 57 % of films, 63 % of series. Version 2 of the table has the words it asked for. The orchestrator expects about 76, 70 and 81 % (UNVERIFIED until the next count).
+
+The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
 
 ### 9. TMDB (`CMP-06`)
 **The home server asks TMDB, never a device.** It fills the genre, the year and the rating that the provider leaves empty; it changes none that is there. Read on 2026-12-24 in TMDB's documents:
@@ -170,3 +181,4 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 | 2026-12-25 | New ADR, proposed. | OD-29; `US-72`, `CMP-06` |
 | 2026-12-25 | Accepted, with the owner's two answers: the Arab countries are rows under the open entry (§2); opening Movies or Series may start the preparation of a catalogue, once a day a server at most (§6). | OD-30 |
 | 2026-12-25 | §3: a list whose name says no language keeps its country; the reader's time, measured on the laptop. §8: the tool's name. | `US-72` PR 1 |
+| 2026-12-25 | §1, §3: a theme more for films and series, platforms, with the services as its rows; it can be taken away by one value. §3: the table may hold public names, to read a list by and for nothing else; no logo, picture, link or content comes with them, so ADR-0001 stays as it is. `غير مترجم` isn't subtitled. §2: one theme more folds, for films and for series. §8: the first count. | `US-72` PR 1b; AM-53 |

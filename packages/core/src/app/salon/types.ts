@@ -13,6 +13,7 @@ import type {
   SmartWhere,
   SourceKey,
   ThemeId,
+  PlatformId,
 } from '../../domain/index.ts';
 import type { TitlesPage, TitlesRequest } from '../../ports/index.ts';
 import type { CategoryGroup, CategoryGroupMember, GroupNote } from '../sources/types.ts';
@@ -23,6 +24,12 @@ export type Narrowing =
   | { readonly by: 'country'; readonly id: CountryId }
   /** The years, when an index answers: the genres of one theme. */
   | { readonly by: 'theme'; readonly id: ThemeId }
+  /**
+   * The theme `platform`, from two of them on, in the order of `PLATFORM_IDS`. One that has a single list
+   * has its row like the others: it is looked for by its name. A list that doesn't say which is in the
+   * whole entry only.
+   */
+  | { readonly by: 'platform'; readonly id: PlatformId }
   /**
    * "Others": its lists by their providers' names, equal names joined as on today's rail, whose key
    * this is. So it is never a pile without a name.

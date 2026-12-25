@@ -76,6 +76,7 @@ describe('PR 2b, the entries (ADR-0024 §2 to §4, §7)', () => {
   it.todo('E9 `smart.categories` of today’s Salon is read as it is; an entry hidden stays hidden');
   it.todo('E10 view `provider`: the rail is today’s, entry for entry');
   it.todo('E11 `other` offers its lists by their names, equal names joined as on today’s rail');
+  it.todo('E11a `platform` offers a row for each platform from two on, also for one with one list');
   it.todo('E12 hiding an entry writes its ID, and no `hide` on any category of any account');
 });
 
