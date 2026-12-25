@@ -52,7 +52,9 @@ export const bitsOf = <T>(all: readonly T[], some: readonly T[]): number =>
 /** A panel writes a few words there. A million commas would be a list of a million, made in one call. */
 const MOST_GENRE_LETTERS = 500;
 
-/** `langTags`: the title's, as a hit of the search has them (lang-tags.ts). */
+/**
+ * What the title itself says. `langTags`: its own, as a hit of the search has them (lang-tags.ts).
+ */
 export const factOf = (
   { year, rating, genre }: ItemSummary,
   langTags: readonly LangTag[],
@@ -62,6 +64,27 @@ export const factOf = (
   languages: bitsOf(LANG_TAGS, langTags),
   genres: bitsOf(GENRE_IDS, genresOf(genre?.slice(0, MOST_GENRE_LETTERS))),
 });
+
+/**
+ * The one place where a fact comes from elsewhere than the title: it fills what is 0, and changes
+ * nothing that is there. In this order, each after the one before: the title itself (`factOf`), the
+ * names of its lists (list-facts.ts), and TMDB (`CMP-06` PR 4, on a finished file).
+ */
+export const filledFrom = (
+  own: TitleFact,
+  { ratings = 0, years = 0, genres = 0 }: Partial<TitleFact>,
+): TitleFact => ({
+  ...own,
+  ratings: own.ratings || ratings,
+  years: own.years || years,
+  genres: own.genres || genres,
+});
+
+/** A title as it was added to a file: what it says itself, and what the file has of it. */
+export interface AddedTitle {
+  readonly own: TitleFact;
+  readonly kept: TitleFact;
+}
 
 /**
  * How many titles of a kind say something of themselves: what the build's log tells of a provider's
@@ -78,7 +101,10 @@ export type FactCounts = Record<
   | 'year'
   /** With one of `GENRE_IDS`; then with words that name none of them. */
   | 'genre'
-  | 'genreUnknown',
+  | 'genreUnknown'
+  /** Not of themselves: only the names of their lists say it (US-72). */
+  | 'yearOfList'
+  | 'genreOfList',
   number
 >;
 
@@ -91,21 +117,25 @@ export const noFactCounts = (): FactCounts => ({
   year: 0,
   genre: 0,
   genreUnknown: 0,
+  yearOfList: 0,
+  genreOfList: 0,
 });
 
-/** Adds a title, with the fact made of it. */
-export function countFact(counts: FactCounts, item: ItemSummary, fact: TitleFact): void {
+/** Adds a title, with the facts made of it. */
+export function countFact(counts: FactCounts, item: ItemSummary, { own, kept }: AddedTitle): void {
   const isRated = item.rating !== undefined;
-  const hasGenre = fact.genres !== 0;
+  const hasGenre = own.genres !== 0;
   const says: Readonly<Record<keyof FactCounts, boolean>> = {
     titles: true,
     rating: isRated,
-    ratingNotBelieved: isRated && fact.ratings === 0,
-    rating7: fact.ratings >= 70,
-    rating8: fact.ratings >= 80,
-    year: fact.years !== 0,
+    ratingNotBelieved: isRated && own.ratings === 0,
+    rating7: own.ratings >= 70,
+    rating8: own.ratings >= 80,
+    year: own.years !== 0,
     genre: hasGenre,
     genreUnknown: item.genre !== undefined && !hasGenre,
+    yearOfList: kept.years !== own.years,
+    genreOfList: kept.genres !== own.genres,
   };
   for (const name of Object.keys(says) as (keyof FactCounts)[]) {
     if (says[name]) counts[name] += 1;
