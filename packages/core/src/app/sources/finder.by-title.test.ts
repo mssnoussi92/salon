@@ -365,6 +365,20 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
       expect(await inAccount2(ORCHARD.name, shelf(on, film('Last Orchard')))).toEqual([level]);
     });
 
+    it.each([
+      ['EN-AR | FILMS', 'it may be the English one with Arabic subtitles'],
+      ['مسلسلات تركية', 'a Turkish one, in a list named in Arabic'],
+    ])('a second language that the other doesn’t say, by its list (%s): %s', async (on) => {
+      expect(await inAccount2(SANDS.name, shelf(on, film('مدينة الرمال', 2023)))).toEqual([
+        'likely',
+      ]);
+      current?.close();
+      // One that says its own language is sure, whatever its list.
+      expect(await inAccount2(SANDS.name, shelf(on, film('AR | مدينة الرمال', 2023)))).toEqual([
+        'exact',
+      ]);
+    });
+
     it('both said, and the same: sure, whatever the category', async () => {
       const latest = shelf('Latest Movies', film('FR: Larkhollow (2021)'));
       expect(await inAccount2(LARKHOLLOW.name, latest)).toEqual(['exact']);

@@ -35,7 +35,8 @@ From the TL's request of 2026-12-25; each is a check.
 5. **Old lists** (past their 6, 12 or 24 h) are asked for again, once, before they are used: nothing is refreshed behind a look any more.
 6. **Which sure copy starts:** another server than the one that failed, then the one named 4K (OD-26), then the accounts' order. After a try that failed, a copy already known starts at once.
 7. **Offers:** in the order found, at most three. While it looks, the third place is kept for a sure copy; when the look ends the free places are filled best first. Three sure copies end it; it goes on if a chosen one fails.
-8. **The origin's own lists** get 1.5 s when an index can be asked, else 6 s; then the film is looked for by what its name says.
+8. **A second language isn't sure** (the TL's decision of 2026-12-25, after `CORE-18c`): without a category of the same key, a copy that says a second language, or `other`, that the other doesn't is `likely`: an Arabic film, and an English one with Arabic subtitles in a list `EN-AR`. The same languages on both sides stay `exact`.
+9. **The origin's own lists** get 1.5 s when an index can be asked, else 6 s; then the film is looked for by what its name says.
 
 **Not held** (test clock; a provider answers in 300 ms): the first offer comes at 3.6 s instead of 3 when 8 accounts on 8 different servers are silent and stand first, the first time only (they go last afterwards); and without any index, when the only account that has the film is the last of 22, the offer comes at 4.2 s with nobody dead and at 6 s (start 8 s) with 8 silent.
 

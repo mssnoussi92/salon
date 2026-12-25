@@ -19,7 +19,7 @@ import {
   itemFactsOf,
   MATCH_LEVELS,
   rankCandidates,
-  shareLanguage,
+  sayTheSame,
   titleFactsOf,
   type Account,
   type CatalogueKind,
@@ -62,7 +62,7 @@ export interface Match {
 /**
  * The items that are the origin's, by their raw names, then as a card reads the others. `isAlike`: one
  * of the item's categories is named as one of the origin's. Without that, two are `exact` only when both
- * give the year and name the same language, else `likely` (ADR-0020 §2.3).
+ * give the year and name the same languages, else `likely` (ADR-0020 §2.3).
  */
 export function ranked(
   { facts, title }: OriginFacts,
@@ -84,7 +84,7 @@ export function ranked(
     list.map(({ candidate, level }) => {
       const isStated = (): boolean => {
         const theirs = factsOf(candidate);
-        return origin.year !== undefined && theirs !== null && shareLanguage(origin, theirs);
+        return origin.year !== undefined && theirs !== null && sayTheSame(origin, theirs);
       };
       const isSure = level !== 'exact' || isAlike(candidate) || isStated();
       return { item: candidate, level: isSure ? level : 'likely', langHint: tagsOf(candidate) };
