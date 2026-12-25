@@ -363,7 +363,7 @@ export interface Browse {
   index(): number | undefined;
   text(): string;
   /** The page's own heading, "Action · 1,240 films": what the grid is named after. */
-  heading(): string | undefined;
+  heading(): string;
   /** From ▾ or Sort ▾ on the TV and the laptop, by its label. */
   select(label: string): HTMLButtonElement;
   /** Touch: opens the title line's ⋯; the row of its sheet that starts with `label` is pressed when given. */
