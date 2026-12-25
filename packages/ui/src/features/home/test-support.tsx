@@ -23,6 +23,9 @@ import {
   type ItemKey,
   type ItemKind,
   type ItemSnapshot,
+  type ItemSummary,
+  type LastChannel,
+  type Programme,
   type Progress,
   type SeriesDetail,
 } from '@salon/core/domain';
@@ -54,14 +57,16 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
-import styles from './home.module.css';
 import { homeFeature } from './index.ts';
-import type { HomeAccount, HomeAccounts } from './types.ts';
+import styles from './tv-home.module.css';
+import type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
 // tests (CHORE-FLAKE-9). Its first test loaded Home cold, past settle()'s wait under load.
 warmUp(
   () => import('./home-screen.tsx'),
+  () => import('./tv-home.tsx'),
+  () => import('./page-home.tsx'),
   () => import('../../shell/header/coming-soon.tsx'),
 );
 
@@ -127,6 +132,8 @@ export interface FakeLibrary {
   readonly service: LibraryService;
   readonly state: WritableStore<LibraryState>;
   readonly continueWatching: WritableStore<readonly Progress[]>;
+  /** The channel watched last on the device (CORE-11e). */
+  readonly lastChannel: WritableStore<LastChannel | null>;
   /** Up next's source (US-34): per series, its episode played last. */
   readonly lastEpisodes: WritableStore<readonly Progress[]>;
   /** Every record by key: what `progressOf` answers (the series' other episodes). */
@@ -151,6 +158,7 @@ export interface LibraryContent {
   readonly live?: readonly Favourite[];
   readonly movie?: readonly Favourite[];
   readonly series?: readonly Favourite[];
+  readonly lastChannel?: LastChannel;
   /** The items with a star or a marker, by key; the rest have none. */
   readonly badges?: ReadonlyMap<ItemKey, LibraryBadge>;
 }
@@ -180,6 +188,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
   const movie = writable<readonly Favourite[]>(content.movie ?? []);
   const series = writable<readonly Favourite[]>(content.series ?? []);
   const badges = writable(badgeIndex(content.badges));
+  const lastChannel = writable<LastChannel | null>(content.lastChannel ?? null);
   const resumeAt = vi.fn(
     (itemKey: string) =>
       continueWatching.get().find((record) => record.itemKey === itemKey)?.positionSec,
@@ -192,6 +201,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
   const service = {
     state,
     continueWatching,
+    lastChannel,
     lastEpisodes,
     favourites: { live, movie, series },
     badges,
@@ -203,6 +213,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     service,
     state,
     continueWatching,
+    lastChannel,
     lastEpisodes,
     records,
     live,
@@ -211,6 +222,17 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     badges,
     resumeAt,
     removeProgress,
+  };
+}
+
+/** The channel watched last, as CORE-11e keeps it. */
+export function lastChannel(id: string, snapshot: Partial<ItemSnapshot> = {}): LastChannel {
+  return {
+    itemKey: itemKeyOf(LIBRARY_KEY, 'live', id),
+    libraryKey: LIBRARY_KEY,
+    kind: 'live',
+    snapshot: { title: `Channel ${id}`, ...snapshot },
+    watchedAt: 1,
   };
 }
 
@@ -295,6 +317,11 @@ export interface FakeCatalogue {
   /** Answers from `details` at once; a series it doesn't hold fails, as a removed title does. */
   readonly seriesDetail: Mock<(id: string, o?: LoadOpts) => Promise<Cached<SeriesDetail>>>;
   readonly details: Map<string, SeriesDetail>;
+  /** What a channel shows, by its ID; the rest have no programme (US-23). */
+  readonly programmes: Map<string, readonly Programme[]>;
+  readonly nowNext: Mock<
+    (items: readonly ItemSummary[]) => Promise<ReadonlyMap<string, readonly Programme[]>>
+  >;
   /** Tells the listeners, as the repository does after a revalidation. */
   revalidated(event: Revalidated): void;
 }
@@ -310,16 +337,26 @@ export function fakeCatalogue(details: readonly SeriesDetail[] = []): FakeCatalo
       ? Promise.reject(fail('TITLE_REMOVED', 'load-detail'))
       : Promise.resolve({ data: found, fetchedAt: 1, stale: false, origin: 'cache' as const });
   });
+  const programmes = new Map<string, readonly Programme[]>();
+  const nowNext = vi.fn((items: readonly ItemSummary[]) =>
+    Promise.resolve(
+      new Map(
+        items.map(({ id }): [string, readonly Programme[]] => [id, programmes.get(id) ?? []]),
+      ),
+    ),
+  );
   const listeners = new Set<(event: Revalidated) => void>();
   const onRevalidated = (listener: (event: Revalidated) => void) => {
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
   return {
-    service: { categories, seriesDetail, onRevalidated } as unknown as CatalogueService,
+    service: { categories, seriesDetail, nowNext, onRevalidated } as unknown as CatalogueService,
     categories,
     seriesDetail,
     details: known,
+    programmes,
+    nowNext,
     revalidated(event) {
       for (const listener of [...listeners]) listener(event);
     },
@@ -331,6 +368,18 @@ export function fakePlayer(): {
   readonly play: Mock<(nav: Navigation, ctx: PlayContext) => boolean>;
 } {
   return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
+}
+
+/** The pages of a film and of a series: each opens its route, as US-27's and US-33's do. */
+export function fakeDetails(): HomeDeps['details'] {
+  const opener = (path: string) => ({
+    open: vi.fn<HomeDeps['details']['movie']['open']>((navigation, { id }, account) => {
+      const own = account === undefined || account === ACCOUNT.id;
+      navigation.navigate(`${path}/${id}${own ? '' : `?acc=${account}`}`);
+      return true;
+    }),
+  });
+  return { movie: opener('/movie'), series: opener('/show') };
 }
 
 const HEADER_ACCOUNT: HeaderAccountView = {
@@ -362,8 +411,6 @@ export interface HomeOptions extends LibraryContent {
   readonly locale?: 'en-GB' | 'fr-FR';
   /** No LibraryService in the app's services (it failed to open). */
   readonly noLibrary?: boolean;
-  /** Registers `/movie/:id` and `/show/:id`, as US-27 and US-33 will. */
-  readonly details?: boolean;
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
@@ -382,6 +429,8 @@ export interface HomeHarness {
   readonly library: FakeLibrary;
   readonly catalogue: FakeCatalogue;
   readonly player: ReturnType<typeof fakePlayer>;
+  /** What a favourite film or series was opened with. */
+  readonly details: HomeDeps['details'];
   readonly host: HTMLElement;
   press(action: InputAction): void;
   /** The focused node's ID, the screen's scope written `s/`. */
@@ -426,17 +475,14 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   const library = household?.first.library ?? fakeLibrary(options);
   const catalogue = household?.first.catalogue ?? fakeCatalogue(options.seriesDetails);
   const player = fakePlayer();
+  const details = fakeDetails();
   const account = writable<HomeAccount | null>(ACCOUNT);
   const routes: FeatureModule = {
     id: 'stand-ins',
     routes: [
       { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
-      ...(options.details === true
-        ? [
-            { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
-            { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
-          ]
-        : []),
+      { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
+      { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
     ],
   };
   const host = document.createElement('div');
@@ -451,6 +497,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
       homeFeature({
         account,
         player,
+        details,
         ...(household === undefined ? {} : { accounts: household.home }),
         ...(options.banner === undefined ? {} : { banner: options.banner }),
       }),
@@ -485,6 +532,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     library,
     catalogue,
     player,
+    details,
     host,
     press(action) {
       sync(() => {

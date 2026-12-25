@@ -23,6 +23,7 @@ import { accountOf, cardKey } from './rows.ts';
 import {
   ACCOUNT,
   episode,
+  fakeDetails,
   fakePlayer,
   favourite,
   inProgress,
@@ -65,7 +66,7 @@ function start(home: Household, memory: UpNextMemory = { details: new Map() }) {
       across: home.across,
     },
   } as unknown as AppContext;
-  const model = createHomeModel(ctx, { account, player, accounts: home.home }, memory);
+  const model = createHomeModel(ctx, { account, player, details, accounts: home.home }, memory);
   live.push(model);
   const row = <Id extends HomeRowId>(id: Id) =>
     (model.rows.get().find((each) => each.id === id)?.items ?? []) as ItemsOf<HomeRow, Id>;

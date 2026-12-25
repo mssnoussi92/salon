@@ -11,6 +11,7 @@ import {
   ACCOUNT,
   fakeCatalogue,
   fakeLibrary,
+  fakeDetails,
   fakePlayer,
   favourite,
   inProgress,
@@ -50,7 +51,7 @@ function setUp(
   const account = writable<HomeAccount | null>(
     content.account === undefined ? ACCOUNT : content.account,
   );
-  const model = createHomeModel(ctx, { account, player });
+  const model = createHomeModel(ctx, { account, player, details: fakeDetails() });
   return { model, clock, library, catalogue, player, navigate, navigation, account };
 }
 
@@ -136,7 +137,11 @@ describe('the catalogue', () => {
       navigation: { navigate: vi.fn() },
       services: { catalogue: { categories } },
     } as unknown as AppContext;
-    const model = createHomeModel(ctx, { account: writable(ACCOUNT), player: fakePlayer() });
+    const model = createHomeModel(ctx, {
+      account: writable(ACCOUNT),
+      player: fakePlayer(),
+      details: fakeDetails(),
+    });
     await expect(failed).rejects.toThrow('offline');
     expect(model.rows.get()).toEqual([]);
     model.dispose();

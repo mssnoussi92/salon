@@ -273,7 +273,7 @@ describe('OK', () => {
   });
 
   it('on a favourite film opens its page when it exists', async () => {
-    const s = await startHome({ ...ALL, details: true });
+    const s = await startHome({ ...ALL });
     s.press('down');
     s.press('down');
     s.press('ok');

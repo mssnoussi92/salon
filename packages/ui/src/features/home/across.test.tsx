@@ -16,7 +16,7 @@ import {
   type Household,
   type MemberContent,
 } from './household.test-support.ts';
-import { railLayout } from './layouts.ts';
+import { railLayout } from './tv-layouts.ts';
 import { LONG_PRESS_MS } from './long-press.ts';
 import {
   episode,
@@ -162,7 +162,7 @@ describe('three accounts together', () => {
   });
 
   it('OK on a card plays, or opens, in its account', async () => {
-    const s = await startHome({ household: three(), details: true });
+    const s = await startHome({ household: three() });
     sync(() => rowOf(s, 'continue')[1]?.button.click());
     expect(s.player.play.mock.lastCall?.[1]).toMatchObject({
       accountId: BACKUP.id,
@@ -335,7 +335,7 @@ describe('the view changed in the chooser (US-69 AC10)', () => {
   });
 
   it('Back to Home comes back to the card that was left, another account’s included', async () => {
-    const s = await startHome({ household: three(), details: true });
+    const s = await startHome({ household: three() });
     for (let i = 0; i < 3; i += 1) s.press('down');
     s.press('right');
     s.press('right');

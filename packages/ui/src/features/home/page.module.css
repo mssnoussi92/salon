@@ -1,0 +1,998 @@
+/* Home on the phone, the Fold and the laptop (UI-14; 05 §3.3, §4.5), under the title's line or on the
+   laptop's table. Logical longhands only, no flexbox gap, no inset-* (04 §1.6); where time runs from left
+   to right the sides are physical in both writing directions, elsewhere a [dir='rtl'] rule stands beside
+   them. A row reaches both edges of the screen and keeps the page's margin inside itself
+   (`--section-margin`), so its cards scroll out under the edge. */
+.page {
+  --section-margin: var(--page-margin-inline);
+  --section-gap: var(--space-5);
+  --heading-gap: 0.625rem;
+
+  /* A 16:9 card, and the space after it. */
+  --card: 10.75rem;
+  --card-gap: 0.875rem;
+
+  /* The room a row's frame of light needs around its cards, inside what scrolls. */
+  --ring-room: 0.5rem;
+
+  padding-block-end: var(--space-6);
+}
+
+:root:not([data-ui='touch']) .page {
+  --section-gap: 2.25rem;
+  --heading-gap: 0.875rem;
+  --card: 16rem;
+  --card-gap: 1rem;
+
+  padding-block-end: var(--space-8);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 600px) and (height >= 500px) {
+  :root[data-ui='touch'] .page {
+    --section-gap: 2rem;
+    --heading-gap: 0.75rem;
+    --card: 12.125rem;
+  }
+}
+
+/* ---- A row: its heading, then what it holds ---- */
+.section {
+  margin-block-start: var(--section-gap);
+}
+
+.section:first-child {
+  margin-block-start: 0;
+}
+
+.heading {
+  padding-inline-start: var(--section-margin);
+  padding-inline-end: var(--section-margin);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.headingLine {
+  position: relative;
+}
+
+/* The next four cards on the Fold: its key keeps to the heading's line, its target larger than it. */
+.turn {
+  position: absolute;
+  top: -0.6875rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: -0.75rem;
+}
+
+[dir='rtl'] .turn {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: -0.75rem;
+}
+
+.waiting {
+  margin-block-start: var(--heading-gap);
+  padding-inline-start: var(--section-margin);
+  padding-inline-end: var(--section-margin);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+/* A long press must not select the names nor call the browser's own menu. */
+.pressable,
+.lead {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.strip,
+.quarters {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-block-start: calc(var(--heading-gap) - var(--ring-room));
+  margin-block-end: calc(-1 * var(--ring-room));
+  padding-block-start: var(--ring-room);
+  padding-block-end: var(--ring-room);
+  overscroll-behavior-x: contain;
+}
+
+.strip {
+  padding-inline-start: var(--section-margin);
+  scroll-padding-inline-start: var(--section-margin);
+  scroll-padding-inline-end: var(--section-margin);
+  scroll-snap-type: x proximity;
+}
+
+.strip > * {
+  flex: none;
+  margin-inline-end: var(--card-gap);
+  scroll-snap-align: start;
+}
+
+.strip > :last-child {
+  margin-inline-end: 0;
+}
+
+/* What scrolls drops its end padding in some engines: the last card's space is a box of its own. */
+.strip::after {
+  flex: none;
+  inline-size: var(--section-margin);
+  content: '';
+}
+
+/* The rows scroll under a finger or two; the laptop shows the bar while the mouse is over the row, and
+   keeps its place, so that nothing moves. */
+.strip,
+.quarters,
+.railViewport {
+  scrollbar-width: none;
+}
+
+.strip::-webkit-scrollbar,
+.quarters::-webkit-scrollbar,
+.railViewport::-webkit-scrollbar {
+  display: none;
+}
+
+:root:not([data-ui='touch']) .strip::-webkit-scrollbar,
+:root:not([data-ui='touch']) .railViewport::-webkit-scrollbar {
+  display: block;
+  block-size: 0.5rem;
+}
+
+.strip:hover::-webkit-scrollbar-thumb,
+.railViewport:hover::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-3);
+}
+
+/* A rail of posters or plates: as tall as its cards and their ring room, its first card at the margin. */
+.rail {
+  block-size: var(--rail-block);
+  margin-block-start: calc(var(--heading-gap) - var(--rail-cross));
+  margin-block-end: calc(-1 * var(--rail-cross));
+  margin-inline-start: calc(var(--section-margin) - var(--rail-start));
+}
+
+:root:not([data-ui='touch']) .rail {
+  block-size: calc(var(--rail-block) + 0.5rem);
+}
+
+/* ---- The Fold opened: two pages of equal width, 40 px apart (05 §3.5) ---- */
+.pages {
+  display: flex;
+  align-items: flex-start;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+.first {
+  flex: none;
+  inline-size: calc(50% - var(--space-5));
+}
+
+.secondPage {
+  --section-margin: 0rem;
+  --section-gap: var(--space-5);
+  --card: calc((50vw - var(--page-margin-inline) - var(--space-5) - var(--card-gap)) / 2);
+
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin-inline-start: 2.5rem;
+}
+
+.second {
+  padding-block-start: var(--space-1);
+}
+
+.secondPage .rail {
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+}
+
+.quarters {
+  margin-inline-start: calc(-1 * var(--ring-room));
+  margin-inline-end: -0.75rem;
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: 0.75rem;
+  scroll-padding-inline-start: var(--ring-room);
+  scroll-snap-type: x mandatory;
+}
+
+.quarter {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  inline-size: 100%;
+  margin-inline-end: var(--space-6);
+  scroll-snap-align: start;
+}
+
+.quarter:last-child {
+  margin-inline-end: 0;
+}
+
+.quarter > :nth-child(odd) {
+  margin-inline-end: var(--card-gap);
+}
+
+/* The four keep their places whatever their names take: two lines and the line under them. */
+.quarter > * {
+  min-block-size: calc(var(--card) * 9 / 16 + 4.5rem);
+}
+
+.quarter > :nth-child(n + 3) {
+  margin-block-start: var(--space-4);
+}
+
+/* ---- A 16:9 card: the picture, then the name with its ⋯, then one line (05 §2.16) ---- */
+.card {
+  --art-block: calc(var(--card) * 9 / 16);
+
+  position: relative;
+  display: block;
+  inline-size: var(--card);
+}
+
+.cardKey {
+  --focus-ring-radius: var(--radius-picture);
+
+  /* The words come first in the document, so that the name is said first; the picture stands on top. */
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  inline-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The frame of light goes around the picture, not the words. */
+.cardKey::after {
+  bottom: auto;
+  padding-block-start: calc(56.25% + 2 * var(--focus-frame-gap));
+}
+
+.cardArt {
+  position: relative;
+  display: block;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.cardKey:active .cardArt {
+  transform: scale(var(--pressed-scale));
+}
+
+/* A poster cut to 16:9: above its middle, where the faces are (05 §2.14). */
+.poster img {
+  object-position: 50% 25%;
+}
+
+.cardChips {
+  position: absolute;
+  top: var(--space-2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  left: var(--space-2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  right: var(--space-2);
+  display: flex;
+}
+
+.cardWords {
+  display: block;
+  padding-block-start: 0.625rem;
+}
+
+.cardName {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3125rem;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+:root:not([data-ui='touch']) .cardName {
+  line-height: var(--type-body-line);
+  -webkit-line-clamp: 1;
+}
+
+.hasMore .cardName {
+  margin-inline-end: 2rem;
+}
+
+.cardAccount,
+.cardLine {
+  display: flex;
+  align-items: center;
+  margin-block-start: 0.125rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.lineThread {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin-inline-end: var(--space-3);
+}
+
+.lineEnd {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The ⋯: its dots stand at the card's end, on the name's first line; its target goes past both. */
+.more {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.cardMore {
+  position: absolute;
+  top: calc(var(--art-block) + 0.625rem + 0.65625rem - 1.5rem);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: -0.75rem;
+}
+
+[dir='rtl'] .cardMore {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: -0.75rem;
+}
+
+/* The laptop: 32 px, there under the mouse and with the keyboard's focus on the card or on itself. */
+:root:not([data-ui='touch']) .cardMore {
+  top: calc(var(--art-block) + 0.375rem);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
+  right: -0.25rem;
+  inline-size: 2rem;
+  block-size: 2rem;
+  opacity: 0;
+}
+
+:root[dir='rtl']:not([data-ui='touch']) .cardMore {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
+  left: -0.25rem;
+}
+
+:root:not([data-ui='touch']) .card:hover .cardMore,
+:root:not([data-ui='touch']) .card:focus-within .cardMore {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  :root:not([data-ui='touch']) .cardArt::after {
+    position: absolute;
+    top: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: var(--radius-picture);
+    box-shadow: inset 0 0 0 2px var(--color-key-edge);
+    content: '';
+    opacity: 0;
+    transition: opacity var(--motion-fade) var(--ease-out);
+  }
+
+  :root:not([data-ui='touch']) .card:hover .cardArt::after {
+    opacity: 1;
+  }
+}
+
+/* ---- The window and its words (05 §2.14, §4.5) ---- */
+.lead {
+  position: relative;
+  margin-inline-start: var(--section-margin);
+  margin-inline-end: var(--section-margin);
+}
+
+.first .lead {
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+}
+
+/* The whole window is the key: the picture and the words lie over it and let the taps through. */
+.leadKey {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box: the same in both directions */
+  left: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+/* The frame of light follows the arch. */
+.leadKey::after {
+  border-radius: 50vw 50vw 2rem 2rem;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 744px) and (height >= 500px) {
+  .leadKey::after {
+    border-radius: 25vw 25vw 2rem 2rem;
+  }
+}
+
+.leadWindow {
+  position: relative;
+  pointer-events: none;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.leadKey:active + .leadWindow {
+  transform: scale(0.985);
+}
+
+.leadHead {
+  display: flex;
+  align-items: flex-start;
+}
+
+.leadTitle {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
+  display: -webkit-box;
+  flex: 1 1 auto;
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-wall-2-size);
+  font-weight: var(--type-wall-2-weight);
+  letter-spacing: var(--type-wall-tracking);
+  line-height: var(--type-wall-2-line);
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A long one is smaller rather than cut (05 §2.4). */
+.leadLong {
+  font-size: var(--type-title-1-size);
+  letter-spacing: 0;
+  line-height: var(--type-title-1-line);
+}
+
+.leadMore {
+  margin-block-start: calc((var(--type-wall-2-line) - 3rem) / 2);
+  margin-block-end: calc((var(--type-wall-2-line) - 3rem) / 2);
+  margin-inline-end: -0.75rem;
+  color: var(--color-text-primary);
+  pointer-events: auto;
+}
+
+.leadLine,
+.leadPlace {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.leadLine {
+  display: flex;
+  align-items: center;
+}
+
+.leadLine > .lineThread {
+  margin-inline-end: var(--space-4);
+}
+
+.leadPlace {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- The channel watched last, in the slot (05 §2.13, §4.5): its plate, the name when it has no logo ---- */
+.slotChannel {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  inline-size: 5.5rem;
+  min-block-size: 3.75rem;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-plate-2);
+  background-image: var(--matter-plate);
+  box-shadow: var(--plate-edge);
+  color: var(--color-text-inverse);
+  cursor: pointer;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 744px) and (height >= 500px) {
+  .slotChannel {
+    inline-size: 5.8125rem;
+    min-block-size: 3.875rem;
+  }
+}
+
+/* A frame around it would be cut by its own round box: it stands inside. */
+.slotChannel::after {
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  right: 0;
+}
+
+.slotLogo {
+  padding-block-start: 0.75rem;
+  padding-block-end: 0.75rem;
+  padding-inline-start: 0.875rem;
+  padding-inline-end: 0.875rem;
+  object-fit: contain;
+}
+
+.slotName {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+  overflow-wrap: break-word;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---- "On now" (05 §4.5): the favourite channels as pieces of 262 × 66 ---- */
+.nowPiece {
+  inline-size: 16.375rem;
+}
+
+.nowKey {
+  --focus-ring-radius: 1.25rem;
+
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  block-size: 4.125rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0.5625rem;
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: 1.25rem;
+  background-color: var(--color-bg-surface-1);
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-line-subtle) -80%,
+    var(--color-bg-surface-1)
+  );
+  box-shadow: inset 0 1px 0 var(--color-line-subtle);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nowKey .nowPlate {
+  --plate-radius: 0.875rem;
+
+  flex: none;
+  inline-size: 4rem;
+  block-size: 3rem;
+  padding-block-start: 0;
+  font-size: var(--type-secondary-size);
+}
+
+.nowWords {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+}
+
+.nowTitle {
+  display: block;
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3125rem;
+}
+
+.nowEnd {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* All Home has, on the Fold's second page: one under the other. */
+.stack {
+  margin-block-start: var(--heading-gap);
+}
+
+.stack > .nowPiece {
+  inline-size: 100%;
+}
+
+.stack > .nowPiece + .nowPiece {
+  margin-block-start: 0.6875rem;
+}
+
+/* ---- The evening grid (05 §2.17): plates of 88 × 66, 11 apart, and one line of time for all. Times run
+   from left to right, so what stands on the line has physical sides. ---- */
+.eveningHead,
+.lines {
+  --line-from: 6.5625rem;
+
+  position: relative;
+  margin-inline-start: var(--section-margin);
+  margin-inline-end: var(--section-margin);
+}
+
+.eveningHead > .heading {
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+.hours,
+.lineBox {
+  position: absolute;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: var(--line-from);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: 0;
+}
+
+.hours {
+  top: 0;
+  block-size: 100%;
+}
+
+.hour {
+  position: absolute;
+  top: calc(50% - 0.625rem);
+  color: var(--color-text-on-table);
+  font-size: var(--type-secondary-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-secondary-line);
+  transform: translateX(-50%);
+}
+
+/* The hour it is, clear of "En ce moment" at the head of the line. */
+.nowHour {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: max(3.5rem, var(--now));
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lines {
+  margin-block-start: 0.9375rem;
+}
+
+/* As long as the rows, whatever stands under them. */
+.lineBox {
+  top: -0.75rem;
+  block-size: calc(var(--rows, 5) * 4.8125rem + 0.4375rem);
+}
+
+.nowLine {
+  position: absolute;
+  top: 0;
+  inline-size: 0.1875rem;
+  block-size: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  transform: translateX(-50%);
+}
+
+/* The dot the line starts from, and its soft light behind the rows. */
+.nowLine::after {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred on the line */
+  left: -0.1875rem;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  content: '';
+}
+
+.nowLine::before {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred on the line */
+  left: -2.90625rem;
+  inline-size: 6rem;
+  block-size: 100%;
+  background-image: radial-gradient(
+    ellipse closest-side,
+    var(--color-glow),
+    var(--color-scrim-clear)
+  );
+  content: '';
+  opacity: 0.5;
+}
+
+.channelRow + .channelRow {
+  margin-block-start: 0.6875rem;
+}
+
+.channelKey {
+  --focus-ring-radius: 1.25rem;
+
+  display: flex;
+  inline-size: 100%;
+  block-size: 4.125rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.channelKey .rowPlate {
+  --plate-radius: 1.25rem;
+
+  flex: none;
+  inline-size: 5.5rem;
+  block-size: 100%;
+  padding-block-start: 0;
+}
+
+.rowLine {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  margin-left: 1.0625rem;
+}
+
+[dir='rtl'] .rowLine {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  margin-left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  margin-right: 1.0625rem;
+}
+
+[dir='rtl'] .hours,
+[dir='rtl'] .lineBox {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: var(--line-from);
+}
+
+.piece {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  inline-size: var(--piece);
+  block-size: 100%;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-3);
+  border-radius: 1.25rem;
+  background-color: var(--color-bg-surface-3);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+}
+
+/* Tinted from its start up to the hour it is: the lamp's light on what has gone by. */
+.piece::before {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: 0;
+  inline-size: var(--past);
+  block-size: 100%;
+  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  content: '';
+  opacity: 0.5;
+}
+
+/* It ends later than the line: off the screen's end, without an end of its own. */
+.runsOff {
+  inline-size: calc(var(--piece) + var(--section-margin));
+  border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.pieceTitle {
+  position: relative;
+  min-inline-size: 0;
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-body-line);
+}
+
+.nextWords {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: 0;
+  display: flex;
+  align-items: center;
+  block-size: 100%;
+  padding-inline-start: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.nextTime {
+  flex: none;
+  margin-inline-end: var(--space-2);
+  color: var(--color-text-on-table);
+  font-variant-numeric: tabular-nums;
+}
+
+.nextTitle {
+  min-inline-size: 0;
+}
+
+.channelName {
+  position: absolute;
+  top: calc(50% - var(--type-body-line) / 2);
+  max-inline-size: 100%;
+  color: var(--color-text-on-table);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+@media (hover: hover) {
+  :root:not([data-ui='touch']) .channelKey:hover .piece {
+    box-shadow: var(--key-edge-hover);
+  }
+
+  :root:not([data-ui='touch']) .channelKey:hover .channelName {
+    color: var(--color-text-primary);
+  }
+}
+
+.channelKey:active .piece,
+.channelKey:active .rowPlate {
+  opacity: 0.85;
+}
+
+.allChannels {
+  margin-block-start: var(--space-4);
+}
+
+/* ---- The browse tiles, while Home has no row (05 §3.3): Live TV on the full width, then two by two ---- */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-block-start: var(--section-gap);
+  margin-inline-start: var(--section-margin);
+  margin-inline-end: var(--section-margin);
+}
+
+.tiles:first-child {
+  margin-block-start: 0;
+}
+
+.tile {
+  --tile-block: 5.5rem;
+
+  inline-size: calc(50% - 0.375rem);
+  margin-block-end: var(--space-3);
+}
+
+.tile:first-child {
+  inline-size: 100%;
+}
+
+.secondPage .tile {
+  --tile-block: 7rem;
+}
+
+.page .tiles .tile > button {
+  --focus-ring-radius: 1.5rem;
+
+  min-block-size: var(--tile-block);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-3);
+  border-radius: 1.5rem;
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-line-subtle) -80%,
+    var(--color-bg-surface-1)
+  );
+  box-shadow: inset 0 1px 0 var(--color-line-subtle);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.page .tiles .tile > button > svg {
+  flex: none;
+  font-size: 2rem;
+}
+
+/* The laptop: the five in one line, each icon over its word. */
+:root:not([data-ui='touch']) .tiles {
+  flex-wrap: nowrap;
+}
+
+:root:not([data-ui='touch']) .tile {
+  --tile-block: 9rem;
+
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin-inline-end: var(--space-4);
+}
+
+:root:not([data-ui='touch']) .tile:last-child {
+  margin-inline-end: 0;
+}
+
+:root:not([data-ui='touch']) .page .tiles .tile > button {
+  padding-inline-start: var(--space-3);
+}
+
+/* ---- The library still reading after 500 ms (05 §4.15.1) ---- */
+.windowSkeleton {
+  block-size: calc((min(100vw, 30rem) - 2 * var(--page-margin-inline)) * 338 / 372);
+  margin-inline-start: var(--section-margin);
+  margin-inline-end: var(--section-margin);
+  border-radius: 50vw 50vw var(--radius-window-foot) var(--radius-window-foot);
+}
+
+:root:not([data-ui='touch']) .windowSkeleton {
+  display: none;
+}
+
+.cardSkeleton {
+  block-size: calc(var(--card) * 9 / 16);
+  border-radius: var(--radius-picture);
+}
+
+.wordsSkeleton {
+  margin-block-start: 0.625rem;
+}
