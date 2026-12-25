@@ -43,8 +43,6 @@
 }
 
 :root[data-ui='touch'] .guide {
-  --guide-channels: 24rem;
-  --guide-categories: 24rem;
   --ring-room: 0rem;
 }
 

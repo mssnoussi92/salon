@@ -2,7 +2,8 @@
    the player's foot. Its height is set by its layout, never by what it holds, so nothing moves from one
    channel or state to the next. Upright 356 px and sideways 112 px, plus the inset. The plate of a key or
    of the channel is never cut; a name is, with an ellipsis. Logical longhands, no flexbox gap (04 §1.6);
-   where it fills a line, left and right are equal, the same in both directions. */
+   where it fills a line, left and right are equal, the same in both directions.
+   `.tall`: the phone upright and the Fold's page; `.low`: a phone sideways and a turned tablet. */
 .table {
   --color-text-secondary: var(--color-text-on-table);
 
@@ -88,8 +89,7 @@
 }
 
 /* The account is cut only when it is longer than most of its line (UX §4.11.4). */
-.side .source,
-.turned .source {
+.low .source {
   max-inline-size: 70%;
 }
 
@@ -219,49 +219,42 @@
   block-size: calc(22.25rem + var(--safe-area-bottom, 0px));
 }
 
-.upright,
-.fold {
+.tall {
   --key-size: 4.0625rem;
   --last-plate: 3.75rem;
 }
 
-.upright .page,
-.fold .page {
+.tall .page {
   display: flex;
   flex-direction: column;
   padding-block-start: var(--space-6);
   padding-block-end: var(--space-6);
 }
 
-.upright .words,
-.fold .words {
+.tall .words {
   display: grid;
   grid-template-columns: 5.25rem minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-4);
 }
 
-.upright .art,
-.fold .art {
+.tall .art {
   inline-size: 5.25rem;
 }
 
-.upright .what,
-.fold .what {
+.tall .what {
   grid-column: 2 / -1;
   font-size: var(--type-title-1-size);
   line-height: var(--type-title-1-line);
 }
 
-.upright .threadBox,
-.fold .threadBox {
+.tall .threadBox {
   grid-column: 1 / -1;
   margin-block-start: var(--space-4);
   margin-block-end: var(--space-2);
 }
 
-.upright .channel,
-.fold .channel {
+.tall .channel {
   grid-column: 1 / 3;
 }
 
@@ -269,8 +262,7 @@
   align-self: start;
 }
 
-.upright .keys,
-.fold .keys {
+.tall .keys {
   display: flex;
   align-items: stretch;
   margin-block-start: auto;
@@ -300,28 +292,23 @@
   margin-inline-start: var(--space-3);
 }
 
-.upright .last,
-.fold .last {
+.tall .last {
   justify-content: flex-start;
   padding-inline-start: var(--space-2);
 }
 
-.upright .backTo,
-.upright .lastName,
-.fold .backTo,
-.fold .lastName {
+.tall .backTo,
+.tall .lastName {
   display: block;
   font-size: var(--type-secondary-size);
   line-height: 1.25rem;
 }
 
-.upright .lastWords,
-.fold .lastWords {
+.tall .lastWords {
   margin-inline-start: var(--space-3);
 }
 
-.upright .rocker,
-.fold .rocker {
+.tall .rocker {
   flex-direction: column;
   inline-size: 6.5rem;
   block-size: calc(2 * var(--key-size) + var(--space-3));
@@ -329,14 +316,12 @@
   border-radius: 2.75rem;
 }
 
-.upright .half:first-of-type,
-.fold .half:first-of-type {
+.tall .half:first-of-type {
   align-items: flex-start;
   padding-block-start: var(--space-5);
 }
 
-.upright .half:last-of-type,
-.fold .half:last-of-type {
+.tall .half:last-of-type {
   align-items: flex-end;
   padding-block-end: var(--space-5);
 }
@@ -356,8 +341,7 @@
 
 /* --- sideways: over the picture on a phone, under it on a tablet ---------------------------- */
 
-.side,
-.turned {
+.low {
   --key-size: 3rem;
   --last-plate: 2.75rem;
 }
@@ -366,8 +350,7 @@
   block-size: calc(7.75rem + var(--safe-area-bottom, 0px));
 }
 
-.side .page,
-.turned .page {
+.low .page {
   padding-block-start: var(--space-3);
 }
 
@@ -381,65 +364,55 @@
   margin-inline-end: auto;
 }
 
-.side .words,
-.turned .words {
+.low .words {
   display: grid;
   grid-template-columns: fit-content(45%) minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-3);
 }
 
-.side .what,
-.turned .what {
+.low .what {
   order: 1;
   block-size: var(--type-title-2-line);
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
 }
 
-.side .channel,
-.turned .channel {
+.low .channel {
   order: 2;
 }
 
-.side .ends,
-.turned .ends {
+.low .ends {
   order: 3;
 }
 
-.side .threadBox,
-.turned .threadBox {
+.low .threadBox {
   order: 4;
   grid-column: 1 / -1;
   margin-block-start: var(--space-1);
 }
 
-.side .keys,
-.turned .keys {
+.low .keys {
   display: flex;
   align-items: center;
   margin-block-start: var(--space-2);
 }
 
-.side .keys > * + *,
-.turned .keys > * + * {
+.low .keys > * + * {
   margin-inline-start: var(--space-3);
 }
 
 /* Only the last channel's name gives way. */
-.side .key,
-.turned .key {
+.low .key {
   flex: none;
 }
 
-.side .last,
-.turned .last {
+.low .last {
   flex: 0 1 auto;
   padding-inline-start: var(--space-1);
 }
 
-.side .lastWords,
-.turned .lastWords {
+.low .lastWords {
   display: flex;
   margin-inline-start: var(--space-2);
   white-space: pre;
@@ -449,22 +422,19 @@
   flex: 1 1 0;
 }
 
-.side .rocker,
-.turned .rocker {
+.low .rocker {
   inline-size: 11rem;
   block-size: var(--key-size);
   border-radius: var(--radius-pill);
 }
 
-.side .half:first-of-type,
-.turned .half:first-of-type {
+.low .half:first-of-type {
   align-items: center;
   justify-content: flex-start;
   padding-inline-start: var(--space-4);
 }
 
-.side .half:last-of-type,
-.turned .half:last-of-type {
+.low .half:last-of-type {
   align-items: center;
   justify-content: flex-end;
   padding-inline-end: var(--space-4);

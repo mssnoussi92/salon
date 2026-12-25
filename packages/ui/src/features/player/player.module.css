@@ -604,15 +604,14 @@
   bottom: calc(var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6));
 }
 
-/* The card and the key hint under it, start-aligned. A wide desktop window keeps the card to a
-   reading width; TV and touch fill the safe area. */
+/* The card and the key hint under it, start-aligned, over the safe area of the TV's 1920 canvas: only
+   the TV has this banner since UI-18 (the others have the live table). */
 .bannerStack {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
   min-inline-size: 0;
-  max-inline-size: 80rem;
 }
 
 /* As the wireframe draws it: the number, the logo, then the name with "Starting…" beside it and the
@@ -647,7 +646,7 @@
 .bannerLogo {
   flex-shrink: 0;
   align-self: center;
-  inline-size: 6rem;
+  inline-size: 8rem;
   margin-inline-start: var(--space-4);
 }
 
@@ -675,8 +674,7 @@
   line-height: var(--type-title-2-line);
 }
 
-/* The source line in the banner (US-65): the name's size, in secondary words. On touch it is never
-   cut for the name (below, BUG-PLY-14). */
+/* The source line in the banner (US-65): the name's size, in secondary words. */
 .bannerSource {
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
@@ -754,7 +752,11 @@
 /* The bar keeps one length, so the time left stays in the same place from channel to channel. */
 .programmeBar {
   flex: none;
-  inline-size: 10rem;
+}
+
+/* Heavier than the thread's own width (components/thread.tsx). */
+:root[data-ui='tv'] .programmeBar {
+  inline-size: 14rem;
 }
 
 .programmeLeft {
@@ -770,22 +772,9 @@
   margin-block-start: var(--space-3);
 }
 
-/* TV (UX §3.2): the card spans the safe area of the 1920 canvas, the logo is 128 × 72 TV px. */
-:root[data-ui='tv'] .bannerStack {
-  max-inline-size: none;
-}
-
 /* A film's three buttons on one line, in the longer language. */
 :root[data-ui='tv'] .card {
   max-inline-size: 48rem;
-}
-
-:root[data-ui='tv'] .bannerLogo {
-  inline-size: 8rem;
-}
-
-:root[data-ui='tv'] .programmeBar {
-  inline-size: 14rem;
 }
 
 /* "Starting…" shows only after 500 ms (UX §4.11.6): an animation delay, no timer. */
@@ -1042,14 +1031,7 @@
 
 .overlay[data-live] .top,
 .overlay[data-live] .failure,
-.overlay[data-live] .centre {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--motion-base) var(--ease-in),
-    visibility 0s linear var(--motion-base);
-}
-
+.overlay[data-live] .centre,
 .slot {
   opacity: 0;
   visibility: hidden;
@@ -1127,19 +1109,17 @@
   max-block-size: calc(var(--viewport-block-size) - 8.5rem - var(--safe-area-bottom));
 }
 
+:root[data-ui='touch'] .player[data-live] .statusBar,
+:root[data-ui='touch'] .player[data-live] .autoBar {
+  top: var(--space-5);
+}
+
 :root[data-ui='touch'] .player[data-live='upright'] .statusBar,
 :root[data-ui='touch'] .player[data-live='upright'] .autoBar,
 :root[data-ui='touch'] .player[data-live='fold'] .statusBar,
 :root[data-ui='touch'] .player[data-live='fold'] .autoBar {
   top: calc(var(--picture-top) + var(--space-3));
   margin-block-start: 0;
-}
-
-:root[data-ui='touch'] .player[data-live='side'] .statusBar,
-:root[data-ui='touch'] .player[data-live='side'] .autoBar,
-:root[data-ui='touch'] .player[data-live='turned'] .statusBar,
-:root[data-ui='touch'] .player[data-live='turned'] .autoBar {
-  top: var(--space-5);
 }
 
 /* The line after an automatic choice, clear of the state's chip. */

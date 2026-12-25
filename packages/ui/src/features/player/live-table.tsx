@@ -49,6 +49,9 @@ export interface LiveTableProps {
   readonly children?: ComponentChildren;
 }
 
+/** The table with the plate and the keys under one another; else one low line (`.tall`, `.low`). */
+const isTall = (layout: LiveLayout): boolean => layout === 'upright' || layout === 'fold';
+
 /** The channel on screen and its programmes now. */
 function useOnAir(model: PlayerModel) {
   const { clock } = useApp();
@@ -214,7 +217,7 @@ function Rocker({ model, lying }: { readonly model: PlayerModel; readonly lying:
 function TouchKeys(props: LiveTableProps) {
   const { model, layout, fullscreen } = props;
   const last = useStore(model.lastWatched);
-  const lying = layout === 'side' || layout === 'turned';
+  const lying = !isTall(layout);
   const rocker = model.canZap && <Rocker model={model} lying={lying} />;
   const list = model.guide !== null && layout !== 'fold' && <ListKey model={model} words />;
   const back = last !== null && <LastKey model={model} last={last} />;
@@ -250,7 +253,7 @@ function TouchKeys(props: LiveTableProps) {
 
 function TouchWords({ model, view, layout }: LiveTableProps) {
   const { channel, at, now } = useOnAir(model);
-  const plate = layout === 'upright' || layout === 'fold';
+  const plate = isTall(layout);
   return (
     <div class={styles.words}>
       {plate && (
@@ -388,7 +391,12 @@ export function LiveTable(props: LiveTableProps) {
   const laptop = layout === 'laptop';
   return (
     <div
-      class={cx(playerStyles.slot, styles.table, styles[layout])}
+      class={cx(
+        playerStyles.slot,
+        styles.table,
+        styles[layout],
+        !laptop && (isTall(layout) ? styles.tall : styles.low),
+      )}
       data-on={on ? '' : undefined}
       // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).
       data-covers={laptop || layout === 'side' ? '' : undefined}
