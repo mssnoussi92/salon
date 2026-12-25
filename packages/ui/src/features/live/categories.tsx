@@ -298,6 +298,11 @@ function CategorySheet<E extends LiveEntry, R>(
               label={title}
               layout={touch ? TOUCH_LIST : LAPTOP_LIST}
               entryIndex={() => selectedIn(model, shown)}
+              // Back closes a sheet at once (05 §5.2 rule 2): not to the first row before (rule 7b).
+              onBack={() => {
+                close();
+                return true;
+              }}
             />
           </div>
         )}

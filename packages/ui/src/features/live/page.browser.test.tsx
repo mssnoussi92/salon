@@ -198,7 +198,7 @@ describe('a household’s 1,400 categories', () => {
     }
   });
 
-  it('the whole list in its sheet: the open one in view under the filter', async () => {
+  it('the whole list in its sheet: the open one in view under the filter; Back closes it at once', async () => {
     for (const size of ['phone', 'sideways'] as const) {
       const l = await open(size, 1400, 900);
       sync(() => l.button(liveFr['live.category.all']).click());
@@ -208,6 +208,11 @@ describe('a household’s 1,400 categories', () => {
       const row = box(dialog?.querySelector('[aria-current="true"]'));
       expect(row.top, size).toBeGreaterThan(box(dialog?.querySelector('input')).bottom);
       expect(row.bottom, size).toBeLessThanOrEqual(SIZES[size][1]);
+      // However far down the list: a sheet closes first (05 §5.2 rule 2).
+      l.press('back');
+      await atRest();
+      await settle();
+      expect(document.querySelector('[role="dialog"]'), size).toBeNull();
       stopLive();
     }
   });
