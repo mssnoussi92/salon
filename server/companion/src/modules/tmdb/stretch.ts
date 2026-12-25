@@ -24,14 +24,14 @@ import { isNight } from './night.ts';
 import { createPlan, plannedOf, type Plan, type PlannedQuestion } from './plan.ts';
 import { questionOf } from './question.ts';
 
-export const STRETCH_MS = 60 * 60_000;
+const STRETCH_MS = 60 * 60_000;
 /** Facts that old are asked again, and don't go into a file any more: 180 days is the end of all. */
-export const AGAIN_DAYS = 150;
+const AGAIN_DAYS = 150;
 /** What a stretch can ask at the most. */
 const MOST_QUESTIONS = STRETCH_MS / GAP_MS;
 
 /** In a row, whatever they are: then TMDB, or the way to it, has something. */
-export const MOST_FAILURES = 5;
+const MOST_FAILURES = 5;
 /** Between a failure and the next request, so that a router that starts again isn't five failures. */
 export const AFTER_FAILURE_MS = 10_000;
 /** A longer wait than this is none for a worker: its memory goes, and the pass starts again after. */
@@ -50,7 +50,7 @@ export interface StretchOrder {
   readonly failuresInRow: number;
 }
 
-export type StretchWhy =
+type StretchWhy =
   /** Nothing is left to ask, now. */
   | 'done'
   /** The hour is over, or all that a stretch can hold was asked. */

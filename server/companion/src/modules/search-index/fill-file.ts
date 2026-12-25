@@ -106,7 +106,7 @@ export interface FillEnd {
 }
 
 /** Older than it may be, or of a day to come: the clock was wrong then. */
-export const isDue = (filledAt: number | undefined, now: number): boolean =>
+const isDue = (filledAt: number | undefined, now: number): boolean =>
   filledAt !== undefined && !(now >= filledAt && now - filledAt < FILL_AGAIN_MS);
 
 const NEWLINE = '\n';

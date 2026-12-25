@@ -19,11 +19,6 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { build } from 'rolldown';
-import {
-  containsArabic,
-  createCatalogue,
-  FULL_SPEC,
-} from '@salon/test-fixtures/generate-catalogue';
 import { serverConfig, stretchConfig } from '../rolldown.config.ts';
 import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';

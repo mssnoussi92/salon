@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Word for word, as its terms have it (docs/briefs/CMP-06.md §9). */
-export const TMDB_NOTICE =
+const TMDB_NOTICE =
   'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
 
 /** Whether a script of this web build says it. */
