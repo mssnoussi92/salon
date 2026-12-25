@@ -170,7 +170,7 @@
         "message": {
           "type": "app.openExternal",
           "id": 39,
-          "url": "intent://PASS#Intent;end",
+          "url": "intent://provider.example/USER/PASS#Intent;end",
           "mimeType": "video/mp4",
           "title": "Example film"
         },
