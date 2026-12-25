@@ -50,10 +50,11 @@ infra/render.sh                                 # optional: see what will be sen
 - No new keys on pve1. The deploy key (`~/.ssh/salon_deploy`, made on the laptop before step 8) is for the CT's unprivileged `deploy` user only.
 
 ### The one thing that isn't a step
-The owner types the film database's key on the server, with `salon-tmdb-key` (docs/06 §8.1, §8.5):
-`infra-push.sh` keeps a transcript and gives a step no input. No agent runs it, asks for the key or
-reads its file. `tools/salon-tmdb-key.test.ts` and `tools/runbook-e3.test.ts` try all of it with
-stand-ins and look for the key everywhere.
+The owner alone types or removes the film database's key, on the server, with `salon-tmdb-key`
+(docs/06 §8.1, §8.5): `infra-push.sh` keeps a transcript and gives a step no input. No agent asks
+for the key or reads its file. Step E3b runs the command's `--check`, which says "accepted",
+"refused" or "missing". `tools/salon-tmdb-key.test.ts` and `tools/runbook-e3.test.ts` try all of it
+with stand-ins and look for the key everywhere.
 
 ### Step 12a waits for the owner
 `tailscale up` prints a login link and waits up to 15 minutes. Run that step in the background,

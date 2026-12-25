@@ -5,8 +5,8 @@
 # them after their six months or after the key is taken away. It comes before E3b: the key can't be
 # typed until this step has looked into an archive and found none of the three.
 #
-# 1. The job "Salon daily" (step 11) gets one --exclude-path for each; everything else of it stays.
-#    The job is read back and compared.
+# 1. The job "Salon daily" (step 11) gets one --exclude-path for each (BACKUP_LEFT_OUT in lib.sh), if
+#    it has none yet; everything else of it stays. The job is read back and compared.
 # 2. A marked file is put in each place, one backup is made with the paths as the job gives them
 #    back, and the archive is read. The marks are removed.
 # 3. A file in the container says which archive was looked into. E3b and salon-tmdb-key ask for it.
@@ -24,9 +24,6 @@
 [ -n "${SALON_PUSH:-}" ] || { echo "Run this through infra/bin/infra-push.sh" >&2; exit 2; }
 on_pve_host
 
-# No slash at the end: tar, which makes the archive, would match nothing (Proxmox's documentation,
-# "File Exclusions"). `*` in the first one also covers the file salon-tmdb-key writes beside it.
-LEFT_OUT=('/etc/salon/secrets/*/tmdb.token*' '/var/lib/salon/*/tmdb' '/var/lib/salon/*/index')
 CHECK=/var/lib/salon/backup-check
 # Both in a folder that the backups leave out (see salon-tmdb-key): so the night's own archive always
 # had something to leave out, also when there is no key and no index yet.
@@ -85,7 +82,7 @@ say "The job leaves out the key, what comes from TMDB and the indexes"
 args=()
 while IFS= read -r p; do [ -z "$p" ] || args+=(--exclude-path "$p"); done <<<"$paths" # its own stay
 missing=0
-for p in "${LEFT_OUT[@]}"; do
+for p in "${BACKUP_LEFT_OUT[@]}"; do
 	grep -qxF -- "$p" <<<"$paths" && continue
 	args+=(--exclude-path "$p")
 	missing=1
@@ -101,7 +98,7 @@ else
 	ok "set"
 fi
 paths=$(job_paths) || stop "the job doesn't give its excluded paths back as a list"
-for p in "${LEFT_OUT[@]}"; do
+for p in "${BACKUP_LEFT_OUT[@]}"; do
 	grep -qxF -- "$p" <<<"$paths" || stop "the job doesn't give back $p"
 	ok "the job gives back $p"
 done
