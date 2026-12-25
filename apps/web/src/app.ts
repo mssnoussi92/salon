@@ -103,6 +103,7 @@ import {
 import {
   derived,
   type CompanionClient,
+  type DeviceInfo,
   type HttpTransport,
   type StorageFactory,
 } from '@salon/core/ports';
