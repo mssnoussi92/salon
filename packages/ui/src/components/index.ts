@@ -90,6 +90,8 @@ export type {
 } from './rows.tsx';
 export { SeekBar } from './seek-bar.tsx';
 export type { SeekBarProps } from './seek-bar.tsx';
+export { SideSheet } from './side-sheet.tsx';
+export type { SideSheetGroup, SideSheetProps, SideSheetRow } from './side-sheet.tsx';
 export { LoadingLine, Skeleton, Spinner } from './spinner.tsx';
 export type { LoadingLineProps, SkeletonProps, SpinnerProps } from './spinner.tsx';
 export { Thread } from './thread.tsx';

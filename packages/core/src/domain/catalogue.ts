@@ -3,6 +3,7 @@
 // consuming lane (07 §7.2). Pure types and constants: core/domain imports nothing (03 §3.1 rule 1).
 // The source adapter owns every provider quirk: above it, IDs are strings, missing values are
 // `undefined`, times are UTC epoch milliseconds (ADR-0004 §3).
+import type { CategoryAbout } from './salon/about.ts';
 
 export const SOURCE_TYPES = ['xtream', 'm3u', 'stalker'] as const;
 /** v0.1 and v0.2 register only `xtream`; M3U and Stalker come Later (ADR-0004). */
@@ -31,6 +32,13 @@ export interface Category {
   readonly adult: boolean;
   /** Set in the data worker by `classifyCategory` (ADR-0019 §1). `[]` = not sure. */
   readonly langTags: readonly LangTag[];
+  /**
+   * What its name says for Salon's own categories (US-72; ADR-0024 §3): whose it is, the themes, the
+   * years, the countries, by our IDs. Set in the data worker with `langTags`, by the same reading.
+   * Absent: nobody has read it, as in what a source gives, or while the rules can't be loaded. It is
+   * then a list whose theme isn't known, never one to leave out.
+   */
+  readonly about?: CategoryAbout;
 }
 
 /** Compact item: everything a grid tile, a channel row or a search result needs (03 §3.4.1). */

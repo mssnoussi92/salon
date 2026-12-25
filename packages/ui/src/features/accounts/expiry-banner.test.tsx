@@ -203,30 +203,30 @@ describe('the banner at the top of Home (US-09 AC4; 05 §4.5, §4.14.1)', () => 
 });
 
 describe('thresholds and ✕ with a fake clock (US-09 AC1, AC4, US-07 AC3; 05 §2.3)', () => {
-  it('the chip: within 7 days the clock, under 6 h the warning, under 1 h the alert, then Expired', async () => {
+  it('the laptop’s mark: within 7 days the clock, under 6 h the warning, under 1 h the alert, then ended', async () => {
     const s = await start(
       [account(1, { nickname: 'Trial', isActive: true, status: status(NOW + 7 * 24 * HOUR) })],
       { uiMode: 'desktop' },
     );
-    /** The chip's shape: its icon, the only one in the strip besides the account chip's. */
+    /** The mark's shape, on the accounts' icon; the accessible name says how long (05 §4.4). */
     const shape = (): string | null | undefined =>
       [...s.host.querySelectorAll('header use')]
         .map((use) => use.getAttribute('href'))
         .find((href) => /#(clock|warning|alert)$/.test(href ?? ''));
-    expect(s.strip()).toContain('Expires in 7 d');
+    const name = (): string => plain(s.chip().getAttribute('aria-label'));
+    expect(name()).toBe('Account: Trial, ends in 7 d');
     expect(shape()).toMatch(/#clock$/);
     expect(s.row()).toBeNull();
     s.clockAt(24 * 7 * HOUR - 6 * HOUR + 1);
-    expect(s.strip()).toContain('Expires in 5 h 59 min');
+    expect(name()).toBe('Account: Trial, ends in 5 h 59 min');
     expect(shape()).toMatch(/#warning$/);
     expect(s.banner()?.className).toContain(feedbackStyles.warning);
     s.clockAt(24 * 7 * HOUR - HOUR + 1);
-    expect(s.strip()).toContain('Expires in 59 min');
+    expect(name()).toBe('Account: Trial, ends in 59 min');
     expect(shape()).toMatch(/#alert$/);
     expect(s.banner()?.className).toContain(feedbackStyles.danger);
     s.clockAt(24 * 7 * HOUR);
-    expect(s.strip()).toContain('Expired');
-    expect(s.strip()).not.toContain('Expires in');
+    expect(name()).toBe('Account: Trial, has expired');
     expect(plain(s.banner()?.textContent)).toMatch(
       /^This account expired on \w{3} \d{1,2} \w{3}, \d{2}:\d{2}\./,
     );
@@ -314,7 +314,9 @@ describe('the phone and French (05 §4.5 phone wireframe, §5.8, §7.6)', () => 
     stopAccounts();
     const desktop = await start(last, { uiMode: 'desktop', locale: 'fr-FR' });
     expect(desktop.banner()?.textContent).toContain('Ce compte expire dans moins d’une minute.');
-    expect(desktop.strip()).toContain('Expire dans moins d’une minute');
+    expect(plain(desktop.chip().getAttribute('aria-label'))).toBe(
+      'Compte : Trial, se termine dans moins d’une minute',
+    );
     stopAccounts();
     const phone = await start(last, { uiMode: 'touch', width: 412, locale: 'fr-FR' });
     expect(phone.banner()?.textContent).toContain('Expire dans moins d’une minute.');
@@ -331,7 +333,7 @@ describe('the phone and French (05 §4.5 phone wireframe, §5.8, §7.6)', () => 
     expect(plain(s.banner()?.textContent)).toMatch(/^Ce compte a expiré le /);
     expect(s.button('Remplacer', s.banner() ?? undefined)).toBeDefined();
     expect(s.button('Fermer', s.banner() ?? undefined)).toBeDefined();
-    expect(s.strip()).toContain('Expiré');
+    expect(plain(s.chip().getAttribute('aria-label'))).toMatch(/, a expiré$/);
   });
 });
 

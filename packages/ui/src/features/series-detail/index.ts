@@ -24,6 +24,7 @@ export function seriesDetailFeature(deps: SeriesDetailDeps): SeriesDetailFeature
     routes: [
       {
         pattern: '/show/:id',
+        stage: { tableTop: 134, light: 'series' },
         ...acrossAccounts(() =>
           import('./series-detail-screen.tsx').then((m) => m.seriesDetailScreen(deps, handoff)),
         ),
