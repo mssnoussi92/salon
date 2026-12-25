@@ -145,6 +145,20 @@ describe.each([
   },
 );
 
+describe('a panel longer than its room (UI-18)', () => {
+  it('a small phone held sideways: a chevron says there is more, until the panel’s end', async () => {
+    const { card } = await failed('touch', 568, 270);
+    const hint = card.querySelector<HTMLElement>(`.${styles.scrollHint ?? 'none'}`);
+    if (hint === null) throw new Error('no hint');
+    expect(card.scrollHeight).toBeGreaterThan(card.clientHeight + 8);
+    expect(box(hint).height).toBeGreaterThan(0);
+    expect(box(hint).bottom).toBeLessThanOrEqual(box(card).bottom + 0.5);
+    card.scrollTop = card.scrollHeight;
+    card.dispatchEvent(new Event('scroll'));
+    expect(box(hint).height).toBe(0);
+  });
+});
+
 describe('a failed film: the panel above the safe area’s foot', () => {
   for (const [mode, width, height] of [
     ['tv', 1920, 1080],
