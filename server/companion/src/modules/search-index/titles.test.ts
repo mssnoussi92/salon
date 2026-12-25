@@ -313,7 +313,8 @@ describe('P5 what it refuses', () => {
     await start();
     const idsFrom = (first: number) => Array.from({ length: 1_000 }, (_, at) => String(first + at));
     const largest = filmsWhere(null, {
-      ...{ alsoIn: idsFrom(1_000_000), excludeCategoryIds: idsFrom(2_000_000) },
+      alsoIn: idsFrom(1_000_000),
+      excludeCategoryIds: idsFrom(2_000_000),
       countGenres: true,
     });
     const answers = await Promise.all(
