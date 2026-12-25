@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { SearchRow } from '@salon/core/search';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   filmLike,
   HOSTILE,
@@ -16,6 +16,10 @@ import {
 import { bytesToPack, Scales, tooHeavy } from './weigh.ts';
 
 const list = (...entries: readonly string[]): string => `[${entries.join()}]`;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('what an answer weighs', () => {
   it('is never less than Node takes for its text and its values, and hardly more for films', async () => {
@@ -169,6 +173,9 @@ describe('what an answer weighs', () => {
   });
 
   it('is that of each value, each key and each table', () => {
+    // One number, not a new one a run: with about one in 250, two of the thousand kinds below have the
+    // same hash, and a weight is then another one (main was red for it on 2026-12-25).
+    vi.spyOn(Math, 'random').mockReturnValue(0.37);
     /** Beside the text, which is lighter than its values in all of these. */
     const values = (text: string): number => weightOf(text) - text.length;
     const [number, first] = [16, 72];
@@ -202,7 +209,7 @@ describe('what an answer weighs', () => {
           .replace('"k1"', `"k${42 + (at >> 5)}"`),
       );
     expect(last(object(10), object(10), ...kinds(999))).toBe(known(10));
-    // A few more than 1,000: two of them can have the same hash, once in ten thousand runs.
+    // More than 1,000.
     expect(last(object(10), object(10), ...kinds(1_010))).toBe(known(10) + 10 * key);
     // And once there are over a thousand names, each object has a table.
     const names = Array.from({ length: 11 }, (_, at) => object(100, `n${at}_`));
