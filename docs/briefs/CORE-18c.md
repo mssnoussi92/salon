@@ -44,9 +44,9 @@ CORE-18a, CORE-18b, CORE-19b: merged.
 ## 8. Budgets
 | | Before | After |
 |---|---|---|
-| First download (150 KB) | 145.2 KB | FIRST_KB |
-| The new part, with the first category list | none | PART_KB |
-| Largest lazy screen touched, `browse-screen` (60 KB) | 48.7 KB | BROWSE_KB |
+| First download (150 KB) | 145.2 KB | 144.1 KB |
+| The new part, with the first category list | none | 9.0 KB |
+| Largest lazy screen touched, `browse-screen` (60 KB) | 48.7 KB | 54.5 KB |
 | 5,000 names full of codes, on the laptop (shared; median) | 39 ms | 106 ms |
 
 ## 9. Privacy and safety notes
