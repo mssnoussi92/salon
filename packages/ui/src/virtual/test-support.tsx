@@ -642,3 +642,11 @@ export function focusedIndex(): number | undefined {
 
 /** Every element in the document. */
 export const pageElements = (): number => document.getElementsByTagName('*').length;
+
+/** What an element and all in it are: tags, attributes in one order, words. For nodes used again. */
+export function drawing(node: Node | null | undefined): unknown {
+  if (!(node instanceof Element)) return node?.textContent;
+  const attributes = [...node.attributes].map(({ name, value }) => `${name}=${value}`);
+  const inside = [...node.childNodes].map(drawing).filter((words) => words !== '');
+  return [node.tagName, attributes.filter((one) => !/^(class|style)=$/.test(one)).sort(), inside];
+}
