@@ -221,6 +221,11 @@
   will-change: transform;
 }
 
+/* On the one line over a wall of posters the keys stand at its end (UX §3.6). */
+.tvFrame[data-top='270'] .over {
+  inline-size: 100%;
+}
+
 /* ---- The window they come with (UX §2.14): a rim of the lamp's light behind the picture ---- */
 .arch {
   /* On the table: 2 TV px over its lit edge. */

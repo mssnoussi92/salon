@@ -283,6 +283,11 @@
   flex-wrap: nowrap;
 }
 
+/* The name gives way before the light does, and before the keys at the end of its line. */
+:root[data-ui='tv'] .inline .title {
+  max-inline-size: 48rem;
+}
+
 :root[data-ui='tv'] .inline .facts {
   margin-inline-start: 2.25rem;
   font-size: var(--type-title-2-size);

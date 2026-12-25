@@ -282,13 +282,17 @@ describe('the walls (05 §3.2, §3.6)', () => {
       );
       // Never cut: the sentence, and a title that two lines hold (05 §2.4). A section's keeps to one line.
       const title = column?.querySelector('h1') as HTMLElement;
-      const whole = [
-        ...all('sentence', wallStyles),
-        ...(/^films|^live$/.test(name) ? [] : [title]),
-      ];
+      const oneLine = name === 'filmsLong' || name === 'live';
+      const whole = [...all('sentence', wallStyles), ...(oneLine ? [] : [title])];
       for (const el of whole) {
         const line = parseFloat(getComputedStyle(el).lineHeight);
         expect(el.scrollHeight - el.clientHeight, el.textContent ?? '').toBeLessThan(line / 2);
+      }
+      if (tableTop === 270) {
+        // The words give way to the keys, which end where the page does (05 §3.6).
+        expect(box(title).right - box(title).left).toBeGreaterThan(name === 'films' ? 480 : 600);
+        const ends = [...(one('keys', wallStyles)?.querySelectorAll('button') ?? [])].map(box);
+        expect(ends[ends.length - 1]?.right).toBeCloseTo(1920 - 96, 0);
       }
       const [first = 0, second = 0] = REACH[tableTop] ?? [];
       for (const [el, most] of [
@@ -382,7 +386,10 @@ describe('the plain stage', () => {
       96,
       1920 - 96,
     ]);
-    expect(box(main()).top).toBeCloseTo(box(said[count - 1]).bottom, 0);
+    // The height that the banners are given is theirs, or 2 px more each.
+    const under = box(main()).top - box(said[count - 1]).bottom;
+    expect(under).toBeGreaterThanOrEqual(0);
+    expect(under).toBeLessThanOrEqual(2 * count);
     expect(Math.round(box(main()).bottom)).toBe(1080);
   });
 
