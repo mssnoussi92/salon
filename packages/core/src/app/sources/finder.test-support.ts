@@ -15,6 +15,7 @@ import {
   type TestClock,
 } from '../../data/catalogue.test-support.ts';
 import {
+  createCategoryTagger,
   fail,
   libraryKeyOf,
   sourceKeyOf,
@@ -22,6 +23,7 @@ import {
   type AccountId,
   type AccountStatus,
   type CatalogueKind,
+  type CategoryTagger,
   type ItemSummary,
   type SourceSecrets,
 } from '../../domain/index.ts';
@@ -186,8 +188,21 @@ export interface FinderSetup {
   readonly limits?: Partial<FinderLimits>;
   /** What each library shows (CORE-20). Default: all of it. */
   readonly choices?: SourceFinderDeps['choices'];
+  /** What tags the categories. Default: the rules of the app. */
+  readonly tagger?: CategoryTagger;
   /** The secrets are read some microtasks later, as from a real store. Default: at once. */
   readonly slowSecrets?: boolean;
+}
+
+/** The rules of the app, which can't be loaded until `works` is true (CORE-18c). */
+export function lateTagger(): CategoryTagger & { works: boolean } {
+  const rules = createCategoryTagger();
+  const late = {
+    version: rules.version,
+    works: false,
+    load: () => (late.works ? rules.load() : Promise.reject(new Error('not here'))),
+  };
+  return late;
 }
 
 export interface TestFinder {
@@ -249,6 +264,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
   const clock = testClock();
   const transport = new PanelsTransport(setup.answer, clock);
   const runtime = createDataRuntime({
+    tagger: setup.tagger ?? createCategoryTagger(),
     transport,
     clock,
     log: new RecordingLogger(),

@@ -2,7 +2,8 @@
 // ADR-0019 §2). Movies, Series (US-26, US-32) and Live TV (US-19) use it. A category in the rail is
 // visible already, so two things are left:
 // - an item the panel marks adult (`is_adult = 1`) inside a category that isn't hides with the
-//   adult categories, through the one rule (`isItemVisible`), and shows again with them;
+//   adult categories, through the one rule, and shows again with them. The rule is the one of the
+//   library's rows (`isRecordVisible`): Favourites holds what the languages hide elsewhere;
 // - the items of an adult category (shown only while "Show adult categories" is on) are marked
 //   adult, so whatever keeps one later (a resume point, a favourite, a detail page, the player's
 //   zap list) hides with the adult categories, also on a Home that hasn't read this section's
@@ -24,7 +25,7 @@ const markedAdult = (item: ItemSummary): ItemSummary =>
  * household's choices change.
  */
 export function visibleItemsOf(
-  languages: Pick<ContentLanguageService, 'isItemVisible' | 'state'> | undefined,
+  languages: Pick<ContentLanguageService, 'isRecordVisible' | 'state'> | undefined,
   kind: CatalogueKind,
 ): (items: readonly ItemSummary[], category: Category | null) => readonly ItemSummary[] {
   let last:
@@ -47,7 +48,7 @@ export function visibleItemsOf(
     if (adultCategory) {
       kept = items.map(markedAdult);
     } else {
-      const shown = items.filter((item) => languages?.isItemVisible(kind, item) !== false);
+      const shown = items.filter((item) => languages?.isRecordVisible(kind, item) !== false);
       kept = shown.length === items.length ? items : shown;
     }
     last = { items, category, state, kept };
