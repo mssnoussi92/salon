@@ -3,7 +3,7 @@
 // right click. On the phone the sources are one row that names them and opens their list, and the evening
 // comes last on every touch screen, because its length isn't known; the laptop has it before the sources.
 import type { ChannelSource } from '@salon/core/app';
-import type { OverlayController } from '../../shell/overlays.ts';
+import type { Overlays } from '../../shell/types.ts';
 import { cx, useControl } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
@@ -31,7 +31,7 @@ interface SheetProps<E extends LiveEntry, R> {
 }
 
 export function openChannelSheet<E extends LiveEntry, R>(
-  overlays: OverlayController,
+  overlays: Overlays,
   model: LiveTv<E, R>,
   row: R,
 ): void {
