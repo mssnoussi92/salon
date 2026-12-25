@@ -296,7 +296,7 @@ function Group(props: {
               itemKey={cardKey}
               Tile={kind === 'live' ? PlateTile : PosterTile}
               onVisible={({ end }) => model.seen(kind, end)}
-              class={styles.railViewport}
+              {...(styles.railViewport === undefined ? {} : { class: styles.railViewport })}
             />
           </div>
         )}
@@ -491,10 +491,28 @@ function SearchView({ model }: ScreenProps<SearchModel>) {
     useMemo(() => (inSlot ? { others: <Parts model={model} /> } : null), [inSlot, model]),
   );
   const fieldId = onWall ? `${scope}/wall/${FIELD}` : scoped(FIELD);
+  // The frame draws the wall after the screen, so the focus that first comes into an empty search finds
+  // the filter alone: from there it goes to the field. Back's focus is the results' own.
+  const isEmpty = useRef(model.view.get().query === '');
+  useEffect(() => {
+    if (!onWall || !isEmpty.current) return undefined;
+    const toField = (at: FocusTarget | null): void => {
+      if (at?.id.startsWith(`${scope}/`) !== true) return;
+      isEmpty.current = false;
+      stop();
+      if (at.id !== fieldId) engine.focus(fieldId);
+    };
+    const stop = engine.focused.subscribe(toField);
+    toField(engine.focused.get());
+    return stop;
+  }, [engine, onWall, scope, fieldId]);
 
   /** From the results to the field, by keys; from a filter to All; then the shell's: Home (05 §5.2). */
   const onBack = (at: FocusTarget): boolean => {
-    if (mode !== 'touch' && at.id.startsWith(scoped('row.'))) return engine.focus(fieldId);
+    if (mode !== 'touch' && at.id.startsWith(scoped('row.'))) {
+      engine.focus(fieldId);
+      return true;
+    }
     if (model.part.get() === 'all') return false;
     model.choose('all');
     return true;

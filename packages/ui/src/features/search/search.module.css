@@ -75,8 +75,10 @@
   cursor: text;
 }
 
-/* Editing: the edge takes the lamp's colour (05 §2.8). */
-.box:focus-within {
+/* Editing: the edge takes the lamp's colour (05 §2.8). Not with the box alone focused: on touch no
+   keyboard is up then. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only: Chromium 79 has it */
+.box:focus-within:not(:focus) {
   border-color: var(--color-accent);
 }
 
@@ -219,13 +221,9 @@
   margin-inline-start: calc(-1 * var(--space-4));
 }
 
-/* The first channels, as Live TV's rows (the groups under All). */
+/* The first channels, as high as Live TV's rows: the air between two is the row's own (rows.module.css). */
 .rows > * {
-  block-size: 3.75rem;
-}
-
-.rows > * + * {
-  margin-block-start: var(--space-1);
+  block-size: 4rem;
 }
 
 /* The four take the slot's whole width, each as wide as its word asks, so that they hold on one line at
