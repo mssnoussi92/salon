@@ -26,6 +26,7 @@ import { countFact, noFactCounts } from './facts.ts';
 import { checkCategories, createIndexFileMaker } from './index-file.ts';
 import { hostHider, withoutHost } from './rows.ts';
 import type { BuildEnd, BuildInput, BuildNews, BuildStep } from './types.ts';
+import type { Unbroken } from './worker-end.ts';
 
 /** What the build itself needs of the worker's input: the rest is the guard's. */
 export type BuildOrder = Omit<BuildInput, 'ownNetworks' | 'allowLoopback'>;
@@ -37,6 +38,8 @@ export interface BuildDeps {
   readonly say: (news: BuildNews) => void;
   /** How much memory is left, in bytes: before the matcher's rows are made (weigh.ts). */
   readonly room: () => number;
+  /** For each gzip stream of the file: the worker must not be ended in the middle of one. */
+  readonly unbroken: Unbroken;
 }
 
 /** A shorter user name or password can be an ordinary word, and is no reason to hide a title. */
@@ -81,7 +84,7 @@ function errorOf(caught: unknown, op: OperationId): AppError {
 /** Never rejects. On a failure the part file may be there: run-build.ts removes it. */
 export async function buildIndex(
   { config, secrets, partFile, index, last }: BuildOrder,
-  { transport, clock, say, room }: BuildDeps,
+  { transport, clock, say, room, unbroken }: BuildDeps,
 ): Promise<BuildEnd> {
   let op: OperationId = 'load-categories';
   let skipped = 0;
@@ -145,7 +148,7 @@ export async function buildIndex(
     };
 
     op = 'load-category';
-    const maker = createIndexFileMaker(categories, room);
+    const maker = createIndexFileMaker(categories, room, unbroken);
     let titles = 0;
     for (const kind of kinds) {
       step(kind);
