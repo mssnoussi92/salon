@@ -71,7 +71,7 @@ The table is data in English, French and Arabic, with a `dataVersion`: plain wor
 - **In Live TV they say nothing.**
 - **The household sees the entry once and may say no.** `readsPlatforms` in the table then takes it away, and its lists are in Others, by their providers' names, as they were.
 
-**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included, about a fifth more than with version 1 beside it. On the TV: UNVERIFIED.
+**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included; version 2 of the table takes about a quarter longer than version 1. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
 About four names in ten. Two signals may still place such a list, in this order:

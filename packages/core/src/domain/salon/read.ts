@@ -96,8 +96,9 @@ function makeThemeTable(kind: CatalogueKind, rules: ThemeRules): PhraseTable<The
     const theme = id as ThemeId;
     if (theme === 'platform') {
       if (!rules.readsPlatforms) continue;
-      for (const platform of PLATFORM_IDS)
+      for (const platform of PLATFORM_IDS) {
         said.push([rules.platforms[platform], { theme, platform }]);
+      }
     }
     const genres = (rule.genres ?? []).flatMap((genre) => GENRE_RULES.words[genre]);
     said.push([[...rule.en, ...rule.fr, ...rule.ar, ...genres], { theme }]);
