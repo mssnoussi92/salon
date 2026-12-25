@@ -1,4 +1,4 @@
-// The clean-title rules, v4 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
+// The clean-title rules, v5 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
 // film's or a series' raw name, and where in the name it may take them. The PO tunes it in a data PR
 // with names in clean-title.names.ts, bumping `dataVersion`: the lists a device has saved are then
 // cleaned again, from their raw names (core/data/catalogue-repository.ts). Bump it too when the code
@@ -52,10 +52,20 @@ export interface TitleRules {
   readonly leadingWords: readonly string[];
   /** Words that want a year after them, besides those: `أغاني عام 2019` stays. */
   readonly beforeYear: readonly string[];
+  /** Words that want a date after them, besides both: `Larkhollow Since 12/2025` stays. */
+  readonly beforeDate: readonly string[];
+  /** The first year of an added date (`12/2025`): an earlier one is the title's (`[06/1944]`). */
+  readonly addedFrom: number;
+  /**
+   * The last one, so also of a year of two digits (`[18.12.25]`). A list can't have added a film in
+   * a year to come, and a title may name one (`Quill 10/2077`, `Quill [11.22.63]`). Some years ahead,
+   * because changing it cleans every cached list again.
+   */
+  readonly addedUntil: number;
 }
 
 export const TITLE_RULES: TitleRules = {
-  dataVersion: 4,
+  dataVersion: 5,
   language: LANGUAGE_WORDS,
   match: MATCH_RULES,
 
@@ -195,4 +205,22 @@ export const TITLE_RULES: TitleRules = {
     'ile',
   ],
   beforeYear: ['year', 'année', 'عام', 'العام', 'سنة', 'السنة'],
+  beforeDate: [
+    'since',
+    'until',
+    'before',
+    'after',
+    'issue',
+    'vol',
+    'depuis',
+    'avant',
+    'après',
+    'numéro',
+    'منذ',
+    'قبل',
+    'بعد',
+    'حتى',
+  ],
+  addedFrom: 2015,
+  addedUntil: 2035,
 };

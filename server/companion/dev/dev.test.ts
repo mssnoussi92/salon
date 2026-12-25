@@ -1,8 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { start } from '../src/start.ts';
 import { appCsp, startDev, type DevServer } from './dev.ts';
+import type * as Start from '../src/start.ts';
+
+vi.mock(import('../src/start.ts'), { spy: true });
 
 let base: string;
 let dir: string;
@@ -80,6 +84,27 @@ describe('pnpm companion:dev', () => {
     expect(sent.status).toBe(204);
     expect(await (await poll()).text()).toBe(body);
     expect((await poll()).status).toBe(404);
+  });
+
+  it('answers 502 to /api/* until the companion listens, as Caddy does', async () => {
+    const real = await vi.importActual<typeof Start>('../src/start.ts');
+    let early: number | undefined;
+    vi.mocked(start).mockImplementationOnce(async (options) => {
+      const [origin] = (options.env['SALON_APP_ORIGINS'] ?? '').split(',');
+      early = (await fetch(`${origin}/api/v1/capabilities`)).status;
+      return real.start(options);
+    });
+    const [origin] = (await serve(true)).origins;
+    expect(early).toBe(502);
+    expect((await fetch(`${origin}/api/v1/capabilities`)).status).toBe(200);
+  });
+
+  it('says how long it keeps a connection itself, not how long the companion would', async () => {
+    const [origin] = (await serve(true)).origins;
+    const keptFor = async (path: string): Promise<string | null> =>
+      (await fetch(`${origin}${path}`)).headers.get('keep-alive');
+    expect(await keptFor('/')).toBe('timeout=5');
+    expect(await keptFor('/api/v1/capabilities')).toBe('timeout=5');
   });
 
   it('answers 404 to /api/* without a companion, like static staging', async () => {

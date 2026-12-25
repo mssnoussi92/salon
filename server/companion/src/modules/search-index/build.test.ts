@@ -92,32 +92,35 @@ afterEach(async () => {
   for (const one of undo.splice(0).reverse()) await one();
 });
 
-/** The scheduler's retries come at once, and a list that never comes ends soon. */
-const hurried: Clock = {
+/** The scheduler's retries come at once; a list has as long as the guard gives it, or `listMs`. */
+const hurried = (listMs = LIST_TIMEOUT_MS): Clock => ({
   ...systemClock,
   after: (ms, fn) =>
-    systemClock.after(ms === LIST_TIMEOUT_MS ? 100 : ms >= SMALL_TIMEOUT_MS ? ms : 0, fn),
-};
+    systemClock.after(ms === LIST_TIMEOUT_MS ? listMs : ms >= SMALL_TIMEOUT_MS ? ms : 0, fn),
+});
 
 interface Given extends Partial<BuildOrder> {
   readonly allowLoopback?: boolean;
   /** The guard's limit for an answer, where 100 MB would only take time. */
   readonly maxBytes?: number;
+  /** For a list that never comes, and no other: a busy machine is slow with one that does. */
+  readonly listMs?: number;
   /** How much memory there is at each step. */
   readonly roomAt?: (step: BuildStep | undefined) => number;
 }
 
 async function build(
   baseUrl: string,
-  { allowLoopback = true, maxBytes, roomAt = () => Infinity, ...order }: Given = {},
+  { allowLoopback = true, maxBytes, listMs, roomAt = () => Infinity, ...order }: Given = {},
   onNews: (news: BuildNews) => void = () => undefined,
 ) {
   const news: BuildNews[] = [];
   const steps = () => news.flatMap((one) => (one.type === 'step' ? [one.step] : []));
   const room = (): number => roomAt(steps().at(-1));
+  const clock = hurried(listMs);
   const guard = createOutboundTransport({
     rule: { ownNetworks: [new BlockList()], allowLoopback },
-    clock: hurried,
+    clock,
     addressesOf: namesOf({ [HOST]: ['127.0.0.1'], [LOGGED_HOST]: ['127.0.0.1'] }).addressesOf,
     room,
     unbroken,
@@ -129,7 +132,7 @@ async function build(
         maxBytes === undefined
           ? guard
           : { ...guard, send: (request) => guard.send({ ...request, maxBytes }) },
-      clock: hurried,
+      clock,
       room,
       unbroken,
       say(one) {
@@ -495,9 +498,14 @@ describe('B7, B8 when a list fails, the build fails with it', () => {
     expect(actionsOf(panel)).toEqual([...upToIt, action, action, action, action]);
   });
 
+  it('B8 no answer: PROVIDER_UNREACHABLE', async () => {
+    const { url } = await panelOf(instead('get_vod_streams', () => undefined));
+    const error = { code: 'PROVIDER_UNREACHABLE', op: 'load-category', details: 'timeout' };
+    expect(await failed(url, { listMs: 100 })).toEqual(error);
+  });
+
   it.each<[string, AppError['code'], Lists[keyof Lists], Partial<AppError>?]>([
     ['the connection is dropped', 'PROVIDER_UNREACHABLE', (res) => res.destroy()],
-    ['no answer', 'PROVIDER_UNREACHABLE', () => undefined, { details: 'timeout' }],
     ['503', 'PROVIDER_DOWN', status(503), { httpStatus: 503 }],
     ['429', 'PROVIDER_DOWN', status(429), { httpStatus: 429 }],
     ['401', 'AUTH_REFUSED', status(401), { httpStatus: 401 }],

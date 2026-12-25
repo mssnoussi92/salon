@@ -176,6 +176,15 @@ describe('what it finds', () => {
     });
   });
 
+  it('a channel whose title lost its marks says no language of its own (CHORE-NAMES-20)', async () => {
+    const { load, find } = await setup();
+    const channel = { ...item('live', '10', '🔴 FR - Bridge TV'), title: 'FR - Bridge TV' };
+    await load('9', [channel], 'live');
+    expect((await find('bridge', { kinds: ['live'] })).groups.live).toMatchObject([
+      { name: '🔴 FR - Bridge TV', title: 'FR - Bridge TV', langTags: [] },
+    ]);
+  });
+
   it('F3 downloads nothing, whatever is cached or not (US-37 AC8)', async () => {
     const { storage, clock, source, load, repo, find, other } = await setup();
     source.categories.set('movie', [category('movie', '1', 'Films')]);

@@ -17,8 +17,16 @@ import { systemClock } from '../src/modules/search-index/clock.ts';
 import { startDev, type DevServer } from './dev.ts';
 import { cardsIn, startDevice, type SearchDevice } from './search-device.ts';
 
-vi.setConfig({ testTimeout: 60_000 });
-const SOON = { timeout: 20_000, interval: 20 };
+/** Three builds one after another: from source they outlast it on a busy machine. */
+vi.mock(import('node:worker_threads'), async (original) => {
+  const { withReleaseWorker } =
+    await import('../src/modules/search-index/release-worker.test-support.ts');
+  return withReleaseWorker(await original());
+});
+
+vi.setConfig({ testTimeout: 120_000 });
+/** Until it is so: the time only ends a hang. */
+const SOON = { timeout: 50_000, interval: 20 };
 /** Without the accent, as people type; and with other letters than the catalogues'. */
 const FRENCH = 'film etrange';
 const ARABIC = 'قناه مثال الاولي';
@@ -32,7 +40,8 @@ const http: HttpTransport = {
   kind: 'fetch',
   canSetRestrictedHeaders: false,
   async send({ url, method = 'GET', headers = {}, body = null, timeoutMs, signal, op }) {
-    const limit = AbortSignal.timeout(timeoutMs);
+    // Ten times what the app gives: its limits are for a network, and this machine may be busy.
+    const limit = AbortSignal.timeout(10 * timeoutMs);
     const signals = signal === undefined ? [limit] : [limit, signal];
     try {
       const answer = await fetch(url, { method, headers, body, signal: AbortSignal.any(signals) });
@@ -75,7 +84,8 @@ async function device(): Promise<SearchDevice> {
     baseUrl: `${dev.origins[0]}/api/v1`,
     clock: systemClock,
     logins: mocks.map(({ url: baseUrl, credentials }) => ({ baseUrl, ...credentials })),
-    limits: { pollMs: 50 },
+    // The companion answers a device 300 times a minute: at 50 ms, a busy machine used them up.
+    limits: { pollMs: 200 },
     pages: { stayMs: 50 },
   });
   undo.push(() => {
@@ -90,7 +100,7 @@ it('three accounts, one slow and one refused, in French and in Arabic, then with
   // Opened on this device before: the second's and the third's French films.
   expect(await t.openFilms(1, 'French')).toBeGreaterThan(0);
   expect(await t.openFilms(2, 'France')).toBeGreaterThan(0);
-  mocks[1]?.use('ok', { route: 'get_vod_streams', latencyMs: 1_500, times: 1 });
+  mocks[1]?.use('ok', { route: 'get_vod_streams', latencyMs: 4_000, times: 1 });
   mocks[2]?.use('refused-login', { route: 'api' });
   const visit = t.search.open();
   expect(visit.line.get()).toEqual({ say: 'soon', wait: 'minutes' });
@@ -146,7 +156,7 @@ it('a smart category asks for the three indexes itself, and reads one list of th
   await expect.poll(() => visit.state.get(), SOON).toEqual({ s: 'preparing' });
 
   const third = { say: 'limited-for', count: 1, accountId: t.ids[2] };
-  await expect.poll(() => visit.line.get(), { ...SOON, timeout: 40_000 }).toEqual(third);
+  await expect.poll(() => visit.line.get(), SOON).toEqual(third);
   const cards = (): string[] => {
     const now = visit.state.get();
     return now.s === 'ready' ? cardsIn(t, now) : [now.s];
