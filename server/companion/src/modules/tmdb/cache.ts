@@ -1,6 +1,7 @@
 // What TMDB answered, kept on the disk (CMP-06; US-73 AC3, AC4; docs/briefs/CMP-06.md §3): one file
 // an instance, numbers only, 16 bytes a title. A stretch of a pass reads it, writes it and lets it go
-// (stretch.ts); nothing of it is resident between two. The file:
+// (stretch.ts); nothing of it is resident between two. When no stretch can save it, the main thread
+// takes out what is too old, a small piece at a time (`dropOldAnswers`). The file:
 //
 //   8 bytes   `SALTMDB1`: the last one is the format
 //   4         how many records
@@ -15,7 +16,7 @@
 // The hash is of all that the answer depends on: a wrong number of the provider's must not give its
 // "nothing", or its film, to another title. No title, account or provider is in the file.
 import { createHash } from 'node:crypto';
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { open, readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
 import type { TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
@@ -30,6 +31,9 @@ const RECORD_BYTES = 16;
 const HASH_BYTES = 8;
 /** Four million titles: no file of ours. */
 const MAX_BYTES = 64 * 1024 * 1024;
+
+/** What `dropOldAnswers` has in memory at a time. */
+const PIECE_BYTES = 4096 * RECORD_BYTES;
 
 const DAY_MS = 24 * 60 * 60_000;
 /** TMDB's terms: nothing is kept over 6 months. */
@@ -61,6 +65,23 @@ function hashOf({ kind, words, alsoWords, year, by }: TmdbQuestion): Buffer {
 }
 /** The same for two questions that have one answer. No title can be read in it. */
 export const keyOf = (question: TmdbQuestion): string => hashOf(question).toString('base64url');
+
+/** Whole days since the record was written. */
+const ageOf = (record: Buffer, now: number): number =>
+  Math.floor(now / DAY_MS) - record.readUInt16LE(8);
+/** Not one of a day to come either: the clock was wrong then, and it would stay too long. */
+const isYoung = (record: Buffer, now: number): boolean => {
+  const age = ageOf(record, now);
+  return age >= 0 && age < KEEP_DAYS;
+};
+
+function headerOf(count: number, crc: number): Buffer {
+  const header = Buffer.alloc(HEADER_BYTES);
+  MAGIC.copy(header);
+  header.writeUInt32LE(count, 8);
+  header.writeUInt32LE(crc, 12);
+  return header;
+}
 
 /** The records of a file; undefined for one that isn't whole or isn't ours. */
 async function recordsIn(path: string): Promise<Buffer | undefined> {
@@ -142,10 +163,7 @@ function createTable(expected: number) {
 /** `path`: in a folder that is there. Never rejects: what can't be read is an empty cache. */
 export async function openTmdbCache(path: string, now: () => number): Promise<TmdbCache> {
   const part = `${path}.part`;
-  const today = (): number => Math.floor(now() / DAY_MS);
-  const ageOf = (record: Buffer): number => today() - record.readUInt16LE(8);
-  /** Not one of a day to come either: the clock was wrong then, and it would stay too long. */
-  const isKept = (record: Buffer): boolean => ageOf(record) >= 0 && ageOf(record) < KEEP_DAYS;
+  const isKept = (record: Buffer): boolean => isYoung(record, now());
 
   const records = await recordsIn(path).catch(() => undefined);
   const table = createTable((records?.length ?? 0) / RECORD_BYTES);
@@ -163,14 +181,14 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
       if (record === undefined || !isKept(record)) return undefined;
       const [state, year = 0, rating = 0, votes = 0] = record.subarray(12);
       const facts = { genres: record.readUInt16LE(10), year, rating, votes };
-      return { ageDays: ageOf(record), facts: state === FOUND ? facts : null };
+      return { ageDays: ageOf(record, now()), facts: state === FOUND ? facts : null };
     },
 
     set(question, facts) {
       const { genres, year, rating, votes } = facts ?? { genres: 0, year: 0, rating: 0, votes: 0 };
       const record = Buffer.alloc(RECORD_BYTES);
       hashOf(question).copy(record);
-      record.writeUInt16LE(today(), 8);
+      record.writeUInt16LE(Math.floor(now() / DAY_MS), 8);
       record.writeUInt16LE(genres, 10);
       record.set([facts === null ? NOTHING : FOUND, year, rating, votes], 12);
       table.put(record);
@@ -178,14 +196,77 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
 
     async save() {
       const kept = table.packed(isKept);
-      const header = Buffer.alloc(HEADER_BYTES);
-      MAGIC.copy(header);
-      header.writeUInt32LE(kept.length / RECORD_BYTES, 8);
-      header.writeUInt32LE(crc32(kept), 12);
+      const header = headerOf(kept.length / RECORD_BYTES, crc32(kept));
       // `wx` makes a new file: one left behind would keep its own mode.
       await rm(part, { force: true });
       await writeFile(part, [header, kept], { flag: 'wx', mode: 0o600, flush: true });
       await rename(part, path);
     },
   };
+}
+
+/** The records of an open file, a piece at a time. Throws when it ends in the middle of one. */
+async function* piecesOf(file: FileHandle, size: number): AsyncGenerator<Buffer> {
+  for (let at = HEADER_BYTES; at < size; at += PIECE_BYTES) {
+    const length = Math.min(PIECE_BYTES, size - at);
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, at);
+    if (bytesRead !== length) throw new Error('the file is cut');
+    yield buffer;
+  }
+}
+
+/** The file without its old records, beside it; false when it has none. Throws for a broken one. */
+async function writeYoung(file: FileHandle, part: string, now: number): Promise<boolean> {
+  const { size } = await file.stat();
+  const header = Buffer.alloc(HEADER_BYTES);
+  await file.read(header, 0, HEADER_BYTES, 0);
+  const count = header.readUInt32LE(8);
+  const youngOf = (piece: Buffer): Buffer =>
+    Buffer.concat([...recordsOf(piece)].filter((record) => isYoung(record, now)));
+
+  let crc = 0;
+  let young = 0;
+  let youngCrc = 0;
+  const isWhole = size <= MAX_BYTES && size === HEADER_BYTES + count * RECORD_BYTES;
+  if (!isWhole) throw new Error('the file has another length');
+  for await (const piece of piecesOf(file, size)) {
+    const kept = youngOf(piece);
+    crc = crc32(piece, crc);
+    young += kept.length / RECORD_BYTES;
+    youngCrc = crc32(kept, youngCrc);
+  }
+  if (!headerOf(count, crc).equals(header)) throw new Error('the file is damaged, or not ours');
+  if (young === count) return false;
+
+  const target = await open(part, 'wx', 0o600);
+  try {
+    await target.appendFile(headerOf(young, youngCrc));
+    for await (const piece of piecesOf(file, size)) await target.appendFile(youngOf(piece));
+    await target.sync();
+  } finally {
+    await target.close();
+  }
+  return true;
+}
+
+/**
+ * For the main thread, when no worker could save the cache: what is too old goes, and the rest stays.
+ * A file that can't be read, or not written again, goes whole. Never beside a stretch. Rejects when
+ * the disk refuses that too.
+ */
+export async function dropOldAnswers(path: string, now: () => number): Promise<void> {
+  const part = `${path}.part`;
+  try {
+    await rm(part, { force: true });
+    const file = await open(path);
+    let isWritten: boolean;
+    try {
+      isWritten = await writeYoung(file, part, now());
+    } finally {
+      await file.close();
+    }
+    if (isWritten) await rename(part, path);
+  } catch {
+    for (const useless of [path, part]) await rm(useless, { force: true });
+  }
 }

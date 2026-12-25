@@ -342,7 +342,7 @@ export async function headerIn(file: FileHandle): Promise<{ header: FileHeader; 
 const PARSED_SIZE = 3;
 
 /** Reads what stands from `from` on: members of these sizes, still compressed. */
-export async function membersAt(
+async function membersAt(
   file: FileHandle,
   from: number,
   sizes: readonly number[],

@@ -53,6 +53,8 @@ function setup({ hasKey = true, hasCache = true, indexes = [A] } = {}) {
     running = mine;
     return { ended, stop: () => void (mine.isStopped = true) };
   };
+  /** How often the answers on the disk were looked through here, without a worker. */
+  let looked = 0;
   const lines: { level: string; message: string; fields: LogFields | undefined }[] = [];
   const logAs = (level: string) => (message: string, fields?: LogFields) => {
     lines.push({ level, message, fields });
@@ -60,6 +62,10 @@ function setup({ hasKey = true, hasCache = true, indexes = [A] } = {}) {
   const passes = createPasses({
     ...{ clock, startStretch, dir: '/index', cacheFile: '/tmdb/answers.bin' },
     hasCache: () => hasCache,
+    dropOldAnswers: () => {
+      looked += 1;
+      return Promise.reject(new Error('the disk refuses'));
+    },
     key: {
       read: () => key.now,
       refused: () => void key.said.push('refused'),
@@ -76,6 +82,7 @@ function setup({ hasKey = true, hasCache = true, indexes = [A] } = {}) {
   });
   return {
     ...{ clock, files, key, started, lines, passes },
+    looked: () => looked,
     isRunning: () => running !== undefined,
     isStopped: () => running?.isStopped,
     /** The one that runs ends like this. */
@@ -214,6 +221,27 @@ describe('a pass ends', () => {
     expect(started[2]).toMatchObject({ token: TOKEN, failed: ['x'], failuresInRow: 1 });
   });
 
+  it('five failures and a long wait: 01:00 doesn’t ask before the wait is over', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(endOf({ why: 'failures', waitMs: 15 * HOUR, failed: ['x'], failuresInRow: 5 }));
+    clock.pass(13 * HOUR);
+    expect(started[1]?.token).toBeUndefined();
+    await end(endOf({}, { asked: 0 }));
+    clock.pass(2 * HOUR);
+    expect(started[2]).toMatchObject({ token: TOKEN, failed: [], failuresInRow: 0 });
+  });
+
+  it('five failures and a wait that ends by day: only 01:00 starts the next one', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(endOf({ why: 'failures', waitMs: HOUR, failuresInRow: 5 }));
+    clock.pass(HOUR);
+    expect(started).toHaveLength(1);
+    clock.pass(12 * HOUR);
+    expect(started[1]).toMatchObject({ token: TOKEN });
+  });
+
   it('the companion stops: it waits for the worker, and nothing starts any more', async () => {
     const { clock, passes, started, end, isStopped } = setup();
     passes.open();
@@ -298,6 +326,33 @@ it('a file whose facts nothing could take out for 30 days is removed (US-73 AC4)
   await end('broken-off');
   expect([...files.keys()]).toEqual([B]);
 });
+
+it('so is one whose facts are of a day to come: the clock was wrong', async () => {
+  const { files, passes, end } = setup({ indexes: [A, B] });
+  const file = files.get(A) as IndexFile;
+  files.set(A, { ...file, filledAt: NOON + 2 * DAY });
+  // A clock put right by a moment is no reason.
+  files.set(B, { ...file, filledAt: NOON + 1_000 });
+  passes.open();
+  await end('broken-off');
+  expect([...files.keys()]).toEqual([B]);
+});
+
+it.each<StretchEnd | BrokenOff>(['broken-off', 'heap-limit', endOf({ why: 'disk' })])(
+  'the oldest answers go without a worker when it saved nothing, and only then (US-73 AC4)',
+  async (unsaved) => {
+    const { clock, passes, started, looked, end } = setup();
+    passes.open();
+    await end();
+    expect(looked()).toBe(0);
+    clock.pass(13 * HOUR);
+    await end(unsaved);
+    expect(looked()).toBe(1);
+    // The disk refused, and the nights go on.
+    clock.pass(DAY);
+    expect(started).toHaveLength(3);
+  },
+);
 
 it('logs a line a stretch, of numbers and codes', async () => {
   const { clock, passes, lines, end } = setup();
