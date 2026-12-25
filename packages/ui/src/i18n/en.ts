@@ -15,6 +15,7 @@ import { liveEn } from '../features/live/messages.en.ts';
 import { movieEn } from '../features/movie-detail/messages.en.ts';
 import { onboardingEn } from '../features/onboarding/messages.en.ts';
 import { playerEn } from '../features/player/messages.en.ts';
+import { searchEn } from '../features/search/messages.en.ts';
 import { showEn } from '../features/series-detail/messages.en.ts';
 import { settingsEn } from '../features/settings/messages.en.ts';
 import { streamLinkEn } from '../features/stream-link/messages.en.ts';
@@ -45,6 +46,7 @@ export const en = combine(
   accountsEn,
   receiveEn,
   handoffSendEn,
+  searchEn,
 );
 
 /** Every message: a string, or a function of its parameters that returns one. */

@@ -9,6 +9,7 @@ export const headerFr = {
   'header.tab.movies': 'Films',
   'header.tab.series': 'Séries',
   'header.tab.settings': 'Réglages',
+  'header.tab.search': 'Recherche',
   'header.sections': 'Rubriques',
 
   'header.expiry.in': 'Expire dans',

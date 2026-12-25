@@ -33,8 +33,14 @@ export interface GroupedLiveSlot {
   readonly loaded: () => GroupedLists | null;
   /** Settings → Content languages' `servers`: null with one saved account. */
   readonly languages: LoadLanguageServers;
-  /** AppServices' `across` (US-69b): the household's library and the film and series rails too. */
-  readonly across: { readonly loaded: () => GroupedParts | null } & AcrossAccounts;
+  /**
+   * AppServices' `across` (US-69b): the household's library and the film and series rails too; for
+   * the root's own, all the parts (Search, US-37).
+   */
+  readonly across: {
+    readonly load: () => Promise<GroupedParts | null>;
+    readonly loaded: () => GroupedParts | null;
+  } & AcrossAccounts;
   /** The root's stop: the lists let go, before the library and the account services. */
   dispose(): void;
 }
