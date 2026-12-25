@@ -5,7 +5,8 @@
 // is name-reader.ts alone, so import this one only from code that loads later.
 //
 // The rule kinds apply in ADR-0019 §1's order, on the normalised words of the name:
-// 1. markers: anywhere; a marker consumes its words, so "English Sub" gives `sub`, not `en`;
+// 1. markers: anywhere; a marker consumes its words, so "English Sub" gives `sub`, not `en`; in a
+//    category's name one that is denied is none (`غير مترجم`, not subtitled; US-72 PR 2c);
 // 2. prefix: the name's first word, when it is the only word before the first prefix separator,
 //    has 2–3 letters and is in the table (`FR | …`, `AR: …`, `DE - …`); a category's code may be
 //    written in other ways too, last included (category-code.ts; CORE-18c);
@@ -27,6 +28,7 @@
 // The words no rule consumed are returned too (`unclaimed`), with the places the others name
 // (`places`): both feed matching across accounts (ADR-0020 §2; CORE-19b).
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
+import { ARABIC_WORD, NOT_ARABIC_LETTER } from './arabic-letters.ts';
 import {
   codesAmong,
   compileCategoryCodes,
@@ -52,10 +54,17 @@ import {
   type Reading,
 } from './name-reader.ts';
 import { withPlainLetters } from './plain-letters.ts';
-import type { CategoryClassification, CategoryNameRules, ContentLanguageRules } from './types.ts';
+import type {
+  CategoryClassification,
+  CategoryNameRules,
+  ContentLanguageRules,
+  LanguageRuleMatch,
+} from './types.ts';
 
 interface CompiledRules {
   readonly markers: PhraseTable;
+  /** Markers that a word denies. */
+  readonly notMarkers: PhraseTable;
   readonly words: PhraseTable;
   readonly countries: PhraseTable;
   /** Those of another language than Arabic, for a name in Arabic letters. */
@@ -125,6 +134,7 @@ function compile(rules: ContentLanguageRules): CompiledRules {
     }));
     compiled = {
       markers: phraseTable([...phrasesOf(rules.markers), ...phrasesOf(categories.markers)]),
+      notMarkers: phraseTable(phrasesOf(categories.notMarkers)),
       words: phraseTable([...words.values()]),
       countries: phraseTable(names),
       foreignCountries: phraseTable(names.filter(({ tag }) => tag !== 'ar')),
@@ -222,14 +232,22 @@ function readAllCodes(from: CategoryName, shared: ContentLanguageRules): boolean
   return isFirst;
 }
 
-/**
- * Letters that Arabic doesn't have, in the blocks of its script: Persian, Urdu, Kurdish and others
- * write them, the Persian yeh and kaf among them, which the normaliser folds.
- */
-const NOT_ARABIC_LETTER =
-  /[\u063B-\u063F\u066E-\u066F\u0672-\u06D3\u06D5\u06EE-\u06EF\u06FA-\u06FF\u0750-\u077F\u08A0-\u08D2\uFB50-\uFDFF\uFE70-\uFEFC]/;
-const ARABIC_WORD = /^[\u0621-\u063A\u0641-\u064A]{2,}$/;
 const NUMBER = /^[0-9]+$/;
+
+/** While the markers are read: these words are none of theirs. */
+const DENIED: LanguageRuleMatch = { rule: 'marker', tag: 'other', phrase: '' };
+
+/** Rule 1, and whether a marker is denied: its words then stay, for whatever reads the name next. */
+function readMarkers(reading: Reading, { markers, notMarkers }: CompiledRules): boolean {
+  const { words, by } = reading;
+  const denied = words.flatMap((_, at) =>
+    (longestAt(notMarkers, at, reading)?.words ?? []).map((_word, k) => at + k),
+  );
+  for (const at of denied) by[at] = DENIED;
+  scan('marker', markers, reading);
+  for (const at of denied) by[at] = undefined;
+  return denied.length > 0;
+}
 
 /** Rule 5: is the name Arabic by its letters alone? */
 function isInArabic({ name, reading, rules }: CategoryName): boolean {
@@ -274,11 +292,11 @@ function readLast(from: CategoryName): void {
   }
 }
 
-/** Rule 5. */
-function readScript(from: CategoryName): void {
+/** Rule 5. What isn't subtitled or dubbed is foreign, so such a name isn't Arabic by its letters. */
+function readScript(from: CategoryName, isDenied: boolean): void {
   const { kind, reading, rules } = from;
   if (reading.matched.length === 0) {
-    if (!isInArabic(from)) return;
+    if (isDenied || !isInArabic(from)) return;
     // Rule 4 is for live, and has been there: `أفلام الهند`.
     scan('country', rules.foreignCountries, reading);
     claim(reading, 'script', IN_ARABIC, []);
@@ -293,14 +311,14 @@ function read(name: string, kind: CatalogueKind, shared: ContentLanguageRules): 
   const from: CategoryName = { name, kind, folded: reading.words.map(wordOf), reading, rules };
   const { matched } = reading;
 
-  scan('marker', rules.markers, reading);
+  const isDenied = readMarkers(reading, rules);
   const hasFirst = readAllCodes(from, shared);
   scan('word', rules.words, reading);
   if (kind === 'live' && !hasFirst && !matched.some((m) => m.rule === 'word')) {
     scan('country', rules.countries, reading);
   }
   if (matched.length === 0) readLast(from);
-  if (shared.categories.readsScript) readScript(from);
+  if (shared.categories.readsScript) readScript(from, isDenied);
   return reading;
 }
 

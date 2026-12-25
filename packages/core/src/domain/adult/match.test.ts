@@ -83,6 +83,29 @@ describe('isAdultCategory: whole words, ignoring case (US-49 AC1)', () => {
     expect(adult('مثال الكبار')).toBe(false);
   });
 
+  it('reads styled letters and digits as plain ones', () => {
+    for (const name of [
+      ...['Example ＡＤＵＬＴ', 'Example 𝐀𝐝𝐮𝐥𝐭', 'Example 𝔁𝔁𝔁', 'Example 𝚇𝚇𝚇', 'Example ⓍⓍⓍ'],
+      ...['Example 🅇🅇🅇', 'Example 🆇🆇🆇', 'Example ᴀᴅᴜʟᴛꜱ', 'ᴀᴅᴜʟᴛᴇ | Example', 'Exampleˣˣˣ'],
+      ...['Example ᴬᴰᵁᴸᵀ', '🅐🅓🅤🅛🅣 Example'],
+      ...[
+        'Example １８+',
+        'Example 𝟏𝟖+',
+        'Example ¹⁸⁺',
+        'Example¹⁸⁺',
+        'Example 18⁺',
+        'Example +¹⁸',
+      ],
+    ]) {
+      expect(adult(name), name).toBe(true);
+    }
+    for (const name of ['Example ᴋɪᴅꜱ', 'Example ¹⁸', 'Example 20¹⁸⁺', 'Example ＸＸＸＬ', 'Ex²']) {
+      expect(adult(name), name).toBe(false);
+    }
+    // A household's own word, however it is written.
+    expect(isAdultCategory('Example word', ['ᴡᴏʀᴅ'])).toBe(true);
+  });
+
   it('gives "not adult" for names without a keyword', () => {
     for (const name of ['Example', 'مثال', 'Example Kids', 'FR | Example', 'Example 4K', '']) {
       expect(adult(name), name).toBe(false);

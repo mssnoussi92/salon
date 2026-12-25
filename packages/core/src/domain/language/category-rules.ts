@@ -27,6 +27,11 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'Dubbed in Arabic',
     ],
   },
+  // With "and" joined to it too: `مترجمة وغير مترجمة`.
+  notMarkers: {
+    sub: ['غير مترجم', 'وغير مترجم'],
+    'dub-ar': ['غير مدبلج', 'وغير مدبلج'],
+  },
   // Pipes and colons in other shapes, bullets, guillemets, closing brackets; arrows, boxes, stars
   // and other shapes (U+2190 to U+2BFF, without the minus sign); emoji.
   separators:
@@ -187,7 +192,10 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
   ),
   beforeLowerCase: ['EN', 'DE'],
   afterLowerCase: ['EN', 'DE', 'ES', 'IT', 'US', 'SE'],
-  several: listed('MULTI, MULTILANG, MULTILINGUAL, DUAL, BILINGUAL'),
+  several: listed(
+    'MULTI, MULTILANG, MULTILANGUE, MULTILINGUAL, MULTILINGUE, MULTIAUDIO, MULTISUBS',
+    'DUAL, BILINGUAL',
+  ),
   // PL is also the Premier League, CN a children's channel. `PL | SPORTS` is Poland's.
   doubtful: {
     PL: listed('SP, SPT, SPORT, SPORTS, Football, Foot, Soccer, رياضة, كرة'),

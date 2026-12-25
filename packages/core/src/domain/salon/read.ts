@@ -12,7 +12,6 @@
 import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
-import { readItemSignals } from '../language/name-reader.ts';
 import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
@@ -112,11 +111,13 @@ function makeThemeTable(kind: CatalogueKind, rules: ThemeRules): PhraseTable<The
   );
   const { qualityWords, versionWords } = MATCH_RULES;
   const countries = Object.values(rules.countries).flatMap(({ words }) => words);
+  // `غير مترجم`: the language rules give it no tag and leave its words.
+  const notMarkers = Object.values(CONTENT_LANGUAGE_RULES.categories.notMarkers).flat();
   // The themes first: "4K" is one for films, and a quality elsewhere.
   return tableOf<ThemeWord>([
     ...themes,
     [rules.links, { as: 'link' }],
-    [[...rules.neutral[kind], ...rules.not, ...qualityWords, ...versionWords, ...countries], {}],
+    [[...rules.neutral[kind], ...notMarkers, ...qualityWords, ...versionWords, ...countries], {}],
     [rules.neutralBeside, { as: 'beside' }],
   ]);
 }
@@ -246,19 +247,6 @@ const RAISED =
 const withPlainMarks = (name: string): string =>
   withPlainLetters(name.replace(RAISED, (run) => ` ${run.normalize('NFKC')} `));
 
-/** Does each of the name's markers of subtitles, one at least, follow a `not` (`غير مترجم`)? */
-function isNotSubtitled(plain: string, { not }: ThemeRules): boolean {
-  const words = readItemSignals(plain, CONTENT_LANGUAGE_RULES);
-  // The word before each marker; a marker of several words is one match.
-  const before = words.flatMap(({ match }, at) => {
-    const last = words[at - 1];
-    return match?.tag === 'sub' && match !== last?.match ? [last?.word ?? ''] : [];
-  });
-  return (
-    before.length > 0 && before.every((word) => formsOf(word).some((one) => not.includes(one)))
-  );
-}
-
 const NOTHING_LEFT = { matched: [], unclaimed: [] };
 
 /** What one part of a name says: the phrases that count, and the words that no rule knows. */
@@ -298,7 +286,7 @@ function readPart(words: readonly string[], table: PhraseTable<ThemeWord>) {
 
 /** A reading, and whether a word or a mark of the name gave its theme. */
 export interface NameReading {
-  /** The category's own tags, as `classifyCategory` gives them: `غير مترجم` keeps its `sub` here. */
+  /** The category's own tags, as `classifyCategory` gives them. */
   readonly langTags: readonly LangTag[];
   readonly reading: CategoryReading;
   /** False: `general` and `other` are only what is left. */
@@ -308,15 +296,13 @@ export interface NameReading {
 /** `readCategory`, for the count, which tells a theme that was read from one that was left over. */
 export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES): NameReading {
   const own = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
-  const { matched } = own;
+  const { matched, tags } = own;
   const plain = withPlainMarks(name);
-  const isNegated = own.tags.includes('sub') && isNotSubtitled(plain, rules);
-  const tags = isNegated ? own.tags.filter((tag) => tag !== 'sub') : own.tags;
   const groups = groupsOf(tags);
   if (isAdultCategory(name, ADULT_KEYWORD_RULES.keywords)) {
     const nothing = { years: [], countries: [], platforms: [], matched: [], unread: [] };
     return {
-      langTags: own.tags,
+      langTags: tags,
       reading: { groups, themes: ['adult'], ...nothing },
       saysTheme: true,
     };
@@ -362,7 +348,7 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
   const themes = THEMES_OF[kind].filter((id) => counted.some(({ theme }) => theme === id));
   const isUnknown = unread.size > 0 || phrases.size + tags.length + years.length === 0;
   return {
-    langTags: own.tags,
+    langTags: tags,
     reading: {
       groups,
       themes: themes.length > 0 ? themes : [isUnknown ? 'other' : 'general'],
