@@ -69,7 +69,7 @@ const CONTINUE_LIMIT = 20;
 export const isNext = (item: ContinueItem): item is UpNextCard => 'last' in item;
 
 /** When a card's film or series was watched last: a next episode has its series' date (J1). */
-const watchedAt = (item: ContinueItem): number =>
+export const watchedAt = (item: ContinueItem): number =>
   isNext(item) ? item.last.updatedAt : item.updatedAt;
 
 /** What Home had when it drew its rows for this visit. */

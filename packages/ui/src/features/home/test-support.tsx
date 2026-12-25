@@ -59,7 +59,6 @@ import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import { homeFeature } from './index.ts';
 import pageStyles from './page.module.css';
-import styles from './tv-home.module.css';
 import type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
@@ -478,12 +477,16 @@ export interface HomeHarness {
   titles(): string[];
   /** The cards' titles in a row (`continue`, `channels`, `movies`, `series`), as rendered. */
   cards(row: string): string[];
+  /** The accessible names of a row's painted cards (the TV's), in order. */
+  names(row: string): string[];
   /** A card's button, by its title. */
   card(title: string): HTMLButtonElement;
   /** The tiles' labels. */
   tiles(): string[];
-  /** The page's track, which TV moves. */
-  track(): HTMLElement;
+  /** The row on the TV's table; the others are not drawn. */
+  onTable(): string | undefined;
+  /** What the TV's wall says: its title, then its lines. */
+  wall(): string[];
   stop(): void;
 }
 
@@ -491,6 +494,12 @@ export interface HomeHarness {
 const TITLES = [cardStyles.title, pageStyles.cardName, pageStyles.nowTitle]
   .map((name) => `.${name ?? 'none'}`)
   .join(', ');
+
+/** The TV's painted cards say their words in their accessible name alone, the title first. */
+const PAINTED = 'li:not([hidden]) > button[data-focus-index]';
+const plain = (words: string | null | undefined): string =>
+  (words ?? '').replace(/[\u2066-\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' ');
+const nameOf = (card: Element): string => plain(card.getAttribute('aria-label'));
 
 const running: HomeHarness[] = [];
 
@@ -599,26 +608,43 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     },
     focused: () => engine.focused.get()?.id.replace(/^s\d+\//, 's/'),
     path: () => shell.context.navigation.path.get(),
-    heading: () => main().querySelector('h1')?.textContent ?? undefined,
+    heading: () =>
+      plain((main().querySelector('h1') ?? host.querySelector('h1'))?.textContent) || undefined,
     titles: () => [...main().querySelectorAll('h2')].map((h) => h.textContent ?? ''),
     cards(row) {
       const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
+      const painted = harness.names(row);
+      if (painted.length > 0) return painted.map((name) => name.split(', ')[0] ?? '');
       return [...(zone?.querySelectorAll(TITLES) ?? [])].map((title) => title.textContent ?? '');
+    },
+    names(row) {
+      const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
+      return [...(zone?.querySelectorAll(PAINTED) ?? [])]
+        .sort(
+          (a, b) =>
+            Number(a.getAttribute('data-focus-index')) - Number(b.getAttribute('data-focus-index')),
+        )
+        .map(nameOf);
     },
     card(title) {
       const found = [...main().querySelectorAll(TITLES)].find(
         (element) => element.textContent === title,
       );
-      const button = found?.closest('button');
+      const button =
+        found?.closest('button') ??
+        [...main().querySelectorAll<HTMLButtonElement>(PAINTED)].find(
+          (card) => nameOf(card).split(', ')[0] === title,
+        );
       if (button === null || button === undefined) throw new Error(`no "${title}" card`);
       return button;
     },
     tiles: () =>
       [...main().querySelectorAll('[data-focus-id*="/tile."]')].map((t) => t.textContent ?? ''),
-    track() {
-      const found = main().querySelector<HTMLElement>(`.${styles.track ?? 'none'}`);
-      if (found === null) throw new Error('no track');
-      return found;
+    onTable: () =>
+      main().querySelector('[data-row-id][data-on]')?.getAttribute('data-row-id') ?? undefined,
+    wall() {
+      const title = host.querySelector('[data-focus-id$="/wall/says"] h1');
+      return [...(title?.parentElement?.children ?? [])].map((each) => plain(each.textContent));
     },
     stop() {
       sync(() => shell.unmount());
