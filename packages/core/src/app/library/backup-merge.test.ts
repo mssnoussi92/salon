@@ -100,6 +100,12 @@ describe('the newest position wins', () => {
     });
   });
 
+  it('the file’s, with the adult mark this device has (CHORE-CARDS-20)', () => {
+    const mine = at(100, 1000);
+    const here = { ...mine, snapshot: { ...mine.snapshot, adult: true } };
+    expect(mergeProgress(here, at(200, 2000), dates)?.snapshot.adult).toBe(true);
+  });
+
   it('this device’s when the file’s is older, as old, or the same position', () => {
     expect(mergeProgress(at(100, 2000), at(200, 1000), dates)).toBeNull();
     expect(mergeProgress(at(100, 2000), at(200, 2000), dates)).toBeNull();

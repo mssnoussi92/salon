@@ -30,6 +30,8 @@ type Phase = InputEvent['phase'];
 interface Press {
   readonly action: InputAction;
   readonly downAt: number;
+  /** The browser's time of its last `keydown`: when the key said it was held, not when it was read. */
+  seen: number;
   readonly raw: RawKey;
   /** Consumed on its `down`: its repeats and its `up` keep their default prevented too. */
   consumed: boolean;
@@ -77,6 +79,17 @@ const keyOf = (raw: RawKey): string => (raw.keyCode === 0 ? raw.key : `kc:${Stri
  */
 export const BACK_PAIR_MS = 2000;
 
+/**
+ * Chromium on Android flags no repeat of a held key: each one comes as another `keydown`. It is a repeat
+ * all the same when its press isn't over: no key-up yet, from a key that says them, and not silent for
+ * longer than this (a lost key-up).
+ */
+export const HELD_SILENCE_MS = 1000;
+
+/** The keys that say a key-up, or don't, together: the pad's are one part of a remote. Others by code. */
+const kin = (id: string, action: InputAction): string =>
+  isArrow(action) || action === 'ok' ? 'pad' : id;
+
 /** A Back the trap caught has no key: its key-log entry names the way it came instead. */
 const NO_KEY: RawKey = { key: '', code: '', keyCode: 0 };
 
@@ -99,6 +112,8 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
   const cue = createKeyRepeatCue(root, clock);
   let listeners: readonly Listener[] = [];
   const held = new Map<string, Press>();
+  /** The keys that have said a key-up (`kin`). */
+  const saysUp = new Set<string>();
   /**
    * Keys pressed in a text field with no action (typing, a modifier, Tab, a shortcut): the field's
    * until their key-up, wherever their repeats and key-up land. Focus may leave the field while one
@@ -156,7 +171,12 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
   const onKeyDown = (event: KeyboardEvent): void => {
     const raw = rawOf(event);
     const id = keyOf(raw);
-    const phase: Phase = event.repeat ? 'repeat' : 'down';
+    const before = held.get(id);
+    const goesOn =
+      before !== undefined &&
+      saysUp.has(kin(id, before.action)) &&
+      event.timeStamp - before.seen <= HELD_SILENCE_MS;
+    const phase: Phase = event.repeat || goesOn ? 'repeat' : 'down';
     // A new press ends the wait for a key Back's `popstate`.
     if (phase === 'down') unpair();
     // After Leave stepped back to Salon's first entry, a Back key is the browser's (it leaves);
@@ -193,11 +213,11 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
       return;
     }
     // A repeat continues its press; one whose down came before the page listened starts it.
-    const before = held.get(id);
     const press: Press =
       phase === 'repeat' && before !== undefined
         ? before
-        : { action, downAt: at, raw, consumed: false };
+        : { action, downAt: at, seen: 0, raw, consumed: false };
+    press.seen = event.timeStamp;
     held.set(id, press);
     const consumed = emit(action, phase, at, press);
     // A TV browser may add a `popstate` for the same press: it re-arms the trap, and that's all.
@@ -224,6 +244,7 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
       return;
     }
     const at = clock.monotonic();
+    saysUp.add(kin(id, press.action));
     held.delete(id);
     const prevented = emit(press.action, 'up', at, { ...press, raw }) || press.consumed;
     if (prevented) event.preventDefault();
