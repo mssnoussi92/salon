@@ -346,11 +346,7 @@ function Film({ model }: { readonly model: MovieDetailModel }) {
   const up = neighbour !== undefined || failed;
   useStage({ tableTop: up ? 376 : 768, light: 'films' });
   useWall(
-    neighbour !== undefined
-      ? neighbourWall(neighbour, translator)
-      : failed
-        ? shortWall(own)
-        : own,
+    neighbour !== undefined ? neighbourWall(neighbour, translator) : failed ? shortWall(own) : own,
   );
   return (
     <FocusZone id="page" layout="column" defaultChild="actions" class={styles.page}>
