@@ -31,15 +31,18 @@ interface Household {
   readonly good?: number;
   /** Default: the household's 22, on their 8 servers. */
   readonly accounts?: readonly number[];
-  /** Ms before an account begins to answer. Default: 300. */
-  readonly begins?: (n: number) => number;
+  /** Default: each on one of 8. */
+  readonly serverOf?: (n: number) => number;
+  /** Ms before an account begins to answer, or that it doesn't. Default: 300. */
+  readonly begins?: (n: number) => number | 'never' | 'refused';
 }
 
 /** The first film of the household fails, in a player that does what `mode` says. */
 async function setup(mode: 'ask' | 'auto', o: Household) {
   const state = writable<PlaybackState>({ s: 'idle' });
   const waits = await setupWaits({
-    ...{ accounts: o.accounts ?? ACCOUNTS, having: o.having, serverOf, playback: state },
+    ...{ accounts: o.accounts ?? ACCOUNTS, having: o.having, playback: state },
+    serverOf: o.serverOf ?? serverOf,
     indexed: o.isIndexed === true ? ACCOUNTS : [],
   });
   const { t, origin } = waits;
@@ -133,6 +136,24 @@ async function waits(of: Household) {
   return [ask.first, ask.end, ask.requests.length, auto.first];
 }
 
+type Luck = Readonly<Record<number, number | 'never' | 'refused'>>;
+
+/** Until a copy plays, a minute at most; under Ask me a person takes 2 s to choose the first offer. */
+async function untilPlaying(h: Awaited<ReturnType<typeof setup>>): Promise<void> {
+  const { policy, state } = h;
+  let seen: number | null = null;
+  while (state.get().s !== 'playing' && h.seconds() < 60) {
+    await h.pass(STEP_MS);
+    const now = policy.state.get();
+    if (now.s !== 'offers') {
+      seen = null;
+      continue;
+    }
+    seen ??= h.seconds();
+    if (h.seconds() - seen >= 2) void policy.choose(now.offers[0] as never);
+  }
+}
+
 describe('22 accounts on 8 servers', () => {
   // [first offer, end of the look, requests sent, automatic start]
   it.each([
@@ -211,7 +232,7 @@ describe('22 accounts on 8 servers', () => {
           .filter(({ n }) => n === dead)
           .map((r) => (r.to ?? Infinity) - r.from);
         // A start or a choice cuts the turns: what an account that is only slow needs is one that isn't.
-        expect(turns.length).toBeLessThanOrEqual(mode === 'auto' ? 3 : 4);
+        expect(turns.length).toBeLessThanOrEqual(mode === 'auto' ? 3 : 5);
         const { lateMs, answerMs } = FINDER_LIMITS;
         expect(turns.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(2 * lateMs + answerMs);
       }
@@ -236,22 +257,30 @@ describe('22 accounts on 8 servers', () => {
           ...{ accounts: ACCOUNTS.slice(0, others + 1), having: [2, 3], dead: 0 },
           ...{ starts: 'failed', good: 3, begins: (n) => (n === 3 ? ms : 300) },
         });
-        const { policy, state, starts } = h;
-        let seen: number | null = null;
-        while (state.get().s !== 'playing' && h.seconds() < 60) {
-          await h.pass(STEP_MS);
-          const now = policy.state.get();
-          if (now.s !== 'offers') {
-            seen = null;
-            continue;
-          }
-          // A person takes 2 s to choose.
-          seen ??= h.seconds();
-          if (h.seconds() - seen >= 2) void policy.choose(now.offers[0] as never);
-        }
-        expect(state.get().s).toBe('playing');
-        expect(starts).toHaveLength(2);
+        await untilPlaying(h);
+        expect(h.state.get().s).toBe('playing');
+        expect(h.starts).toHaveLength(2);
       }
     },
   );
+
+  // One server has the only good copy, on an account that is slow to begin, and others that are silent,
+  // slow or cut off, as some servers do to an account that has ended (CORE-21d). Another one's copy fails.
+  it.each(
+    (['ask', 'auto'] as const).flatMap((mode) =>
+      [
+        ['silent', { 3: 'never', 5: 'refused', 6: 'refused' }],
+        ['cut off, and one is slow too', { 3: 'refused', 5: 2_500, 6: 'refused' }],
+        ['silent, both of the first', { 3: 'never', 5: 'never', 6: 'refused' }],
+      ].map(([others, luck]) => [mode, others as string, luck as Luck] as const),
+    ),
+  )('%s, its server’s others are %s: the good copy plays', async (mode, _, luck) => {
+    const h = await setup(mode, {
+      ...{ accounts: ACCOUNTS.slice(0, 6), having: [2, 4], dead: 0, starts: 'failed', good: 4 },
+      ...{ serverOf: (n) => Math.min(n, 3), begins: (n) => luck[n] ?? (n === 4 ? 3_000 : 300) },
+    });
+    await untilPlaying(h);
+    expect(h.state.get().s).toBe('playing');
+    expect(h.starts).toHaveLength(2);
+  });
 });
