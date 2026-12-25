@@ -270,6 +270,11 @@ export interface ReadingLimits {
   readonly overtakeAfterMs: number;
   /** What it has to begin to answer then, the second and last time. */
   readonly lastAnswerMs: number;
+  /**
+   * `LoadOpts.answerWithinMs` of its other lists after that: they are asked for because the device's cache
+   * may have them, which takes the time it needs. The request that one without a copy sends isn't waited for.
+   */
+  readonly cacheAnswerMs: number;
   /** What was learnt of two accounts' lists being the same or not, and an entry that was left. */
   readonly keptForMs: number;
   /** Channels whose names are read in one task: at most so many, and for so long. */

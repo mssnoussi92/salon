@@ -359,8 +359,8 @@ describe('the order and the pace', () => {
     expect(rowsNow(t, visit)).toEqual(others);
     expect(readyIn(visit).reading).toEqual({ read: 6, lists: 9, rest: 'coming' });
     await passing(t, lastAnswerMs);
-    // Its second list isn't asked: it had its two chances.
-    expect(asked(t).filter((one) => one.startsWith('1:'))).toEqual(['1:1', '1:1']);
+    // It had its two chances: its other lists are looked for in the cache, and not waited for.
+    expect(asked(t).filter((one) => one.startsWith('1:'))).toEqual(['1:1', '1:1', '1:2', '1:3']);
     expect(readyIn(visit).reading).toEqual({ read: 6, lists: 9, rest: 'none' });
     expect(notesIn(t, readyIn(visit))).toEqual(['1:PROVIDER_UNREACHABLE']);
 
@@ -577,6 +577,56 @@ describe('what changes meanwhile', () => {
     await passing(t, overtakeAfterMs + 1_000);
     expect(namesOf(readyIn(visit).rows)).toEqual(['Larkhollow', 'Brindlemere', 'Wickerdale']);
     expect(readyIn(visit)).toMatchObject({ reading: { read: 2, rest: 'none' }, notes: [] });
+  });
+
+  it.each([
+    ['fresh', 0],
+    ['old', 13 * HOUR],
+  ])('a silent server’s %s lists show when the device has them', async (_, age) => {
+    const panel = { ...LISTS, 'FR | SPORT 4K': ['Thistlecombe'], 'FR | SPORT UHD': ['Fernley'] };
+    const { t, channels, lists } = await setup({ 1: panel });
+    const group = await lists();
+    const [first, second, third, fourth] = group.members;
+    if (!first || !second || !third || !fourth) throw new Error('four lists');
+    // The device has the second and the fourth one only.
+    channels.open({ ...group, key: 'live/fr/sport/some', members: [second, fourth] });
+    await passing(t, 1_000);
+    t.clock.advance(age);
+    t.transport.pace = () => 'never';
+    t.clear();
+    const visit = channels.open(group);
+    await passing(t, overtakeAfterMs + lastAnswerMs + 1_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Fernley']);
+    expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'none' });
+    expect(notesIn(t, readyIn(visit))).toEqual(['1:PROVIDER_UNREACHABLE']);
+    expect(asked(t)).toEqual(['1:1', '1:1', '1:3']);
+  });
+
+  it.each([
+    ['', 5_000],
+    [', at the bound too', 2],
+  ])('an old first list is asked for again once nothing plays%s', async (_, maxChannels) => {
+    const { t, panels, channels, lists, playback } = await setup({ 1: LISTS }, { maxChannels });
+    channels.open(await lists());
+    await passing(t, 1_000);
+    t.clock.advance(13 * HOUR);
+    const group = await lists();
+    panels[1] = { ...LISTS, 'FR | SPORT': ['Brindlemere', 'Ashcombe'] };
+    t.transport.pace = () => 500;
+    t.clear();
+    const visit = channels.open(group);
+    await passing(t, 200);
+    playback.set({ s: 'starting' });
+    await passing(t, 3_000);
+    // The old channels stay, and nothing is asked beside the picture.
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Larkhollow', 'Brindlemere']);
+    expect(asked(t)).toEqual(['1:1']);
+    expect(t.transport.requests.slice(-1)[0]).toMatchObject({ aborted: true });
+    playback.set({ s: 'idle' });
+    await passing(t, 3_000);
+    expect(asked(t).slice(0, 2)).toEqual(['1:1', '1:1']);
+    expect(asked(t).filter((one) => one === '1:1')).toHaveLength(2);
+    expect(namesOf(readyIn(visit).rows).slice(0, 2)).toEqual(['Brindlemere', 'Ashcombe']);
   });
 
   it('an account that answers late adds its lists, and one that is hidden leaves', async () => {

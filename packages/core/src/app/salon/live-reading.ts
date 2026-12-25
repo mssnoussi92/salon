@@ -13,11 +13,12 @@
 //   in its server's turn, and not behind (`answerWithinMs`): a hundred old lists would be a burst. The
 //   very first one shows meanwhile. If it has changed, the rows are made again.
 // - **While something plays** each server gives one list, and no more by itself. What was on its way is
-//   asked again once nothing plays.
+//   asked again once nothing plays, the new copy of an old list that shows too.
 // - **The bound** is in channels as they are read, before equal ones are joined. A twin's aren't counted:
 //   it shares its neighbour's.
-// - A server that says nothing goes last, with a longer wait; then its lists are given up, and the notes
-//   name its accounts. No other retry: the person has "Try again".
+// - A server that says nothing goes last, with a longer wait; then only the cache can answer for its
+//   other lists, however old (`cacheAnswerMs`). Those it doesn't have are given up, and the notes name
+//   their accounts. No other retry: the person has "Try again".
 // - A row of ornaments is no channel (`isHeading`). What a library hides isn't there (`itemsShown`).
 // - One entry is kept, the last: opened again within 12 h it goes on where it was.
 // - Logs carry counts, times and codes: never a name, an account or a host.
@@ -105,8 +106,10 @@ interface Server {
   isSlow: boolean;
   /** It let its time go by once: it is asked after all the others, and has longer to answer. */
   isLast: boolean;
-  /** Nothing came of what it was asked last. Once more, and its lists are given up. */
+  /** Nothing came of what it was asked last. */
   isSilent: boolean;
+  /** Nor the time after: its other lists are looked for in the cache, and not waited for. */
+  isGone: boolean;
 }
 
 /** What says that nobody is there, and not that one account is refused. */
@@ -177,7 +180,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     let stopDrawing: Unsubscribe | null = null;
     /** The log has said that it is read. */
     let isSaid = false;
-    /** The old list that shows while it is asked for again: left so, the entry isn't kept. */
+    /** The old list that shows until it has been asked for again: left so, the entry isn't kept. */
     let old: Part | null = null;
 
     const serverOf = (server: SourceKey): Server => {
@@ -186,6 +189,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         isSlow: false,
         isLast: false,
         isSilent: false,
+        isGone: false,
       };
       servers.set(server, known);
       return known;
@@ -311,6 +315,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       for (const part of parts) {
         if (!isLeft(part)) continue;
         asking.get(part)?.abort();
+        if (part === old) old = null;
         part.s = 'over';
         part.items = null;
       }
@@ -410,7 +415,11 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       part.s = 'todo';
       if (NOBODY.includes(code)) {
         const how = serverOf(server);
-        if (how.isSilent) giveUp((one) => one.server === server);
+        // The others may be in the cache: each is asked for, and fails by itself.
+        if (how.isSilent) {
+          how.isGone = true;
+          giveUp((one) => one === part);
+        }
         how.isLast = true;
         how.isSilent = true;
       } else if (SILENT_CODES.includes(code)) {
@@ -422,13 +431,14 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       log.warn('Salon’s channels: a list did not come', { code, op: error.op });
     }
 
+    /** Asks for a list; for `old`, which is among the rows or on its way there, for its new copy. */
     async function ask(part: Part): Promise<void> {
       const { accountId, category } = part.member;
       const how = serverOf(part.server);
       const stop = new AbortController();
       const { signal } = stop;
       asking.set(part, stop);
-      part.s = 'asked';
+      if (part !== old) part.s = 'asked';
       how.busy = true;
       const cancel = clock.after(limits.overtakeAfterMs, () => {
         how.isSlow = true;
@@ -437,7 +447,11 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       const load: LoadOpts = {
         priority: part === parts[0] ? 'user' : 'visible',
         signal,
-        answerWithinMs: how.isLast ? limits.lastAnswerMs : limits.overtakeAfterMs,
+        answerWithinMs: how.isGone
+          ? limits.cacheAnswerMs
+          : how.isLast
+            ? limits.lastAnswerMs
+            : limits.overtakeAfterMs,
       };
       const read = (more: LoadOpts = {}) =>
         lookUp(deps, accountId, 'load-category', signal, (catalogue) =>
@@ -445,18 +459,22 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         );
       await turns.run(accountId, signal, async () => {
         try {
-          const kept = await read();
-          if (signal.aborted) return;
-          if (kept.origin === 'network') how.isSilent = false;
-          if (!kept.stale || how.isSilent) {
-            came(part, kept.data);
-            return;
-          }
-          if (joined.length === 0 && !parts.some(hasCome)) {
-            old = part;
-            part.items = kept.data;
-            part.s = 'here';
-            void joinAll();
+          let kept: { readonly data: Items } = { data: part.items ?? [] };
+          if (part !== old) {
+            const first = await read();
+            if (signal.aborted) return;
+            if (first.origin === 'network') how.isSilent = how.isGone = false;
+            if (!first.stale || how.isSilent) {
+              came(part, first.data);
+              return;
+            }
+            kept = first;
+            if (joined.length === 0 && !parts.some(hasCome)) {
+              old = part;
+              part.items = first.data;
+              part.s = 'here';
+              void joinAll();
+            }
           }
           const fresh = await read({ forceRefresh: true }).catch((caught: unknown) => {
             if (NOBODY.includes(failAs(caught, 'load-category').error.code)) {
@@ -466,7 +484,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
             return kept;
           });
           if (signal.aborted) return;
-          old = null;
+          if (part === old) old = null;
           came(part, fresh.data);
         } catch (caught) {
           if (!signal.aborted) failed(part, failAs(caught, 'load-category').error);
@@ -480,12 +498,14 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       goOn();
     }
 
-    /** The next lists, unless those that have come are enough for the bound. */
+    /** The next lists, unless those that have come are enough for the bound; `old` in any case. */
     function askMore(): void {
       const isFree = (part: Part): boolean =>
-        part.s === 'todo' && !serverOf(part.server).busy && mayAsk(part);
+        (part === old || (part.s === 'todo' && !isOver && !isEnough())) &&
+        !serverOf(part.server).busy &&
+        mayAsk(part);
       const busy = (): number => [...servers.values()].filter((how) => how.busy).length;
-      while (!isOver && !isEnough() && busy() < limits.serversAtOnce) {
+      while (busy() < limits.serversAtOnce) {
         const free = parts.filter(isFree);
         const part = free.find(({ server }) => !serverOf(server).isLast) ?? free[0];
         if (part === undefined) break;
@@ -599,7 +619,9 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
             goOn();
           }),
           retry: whileOpen(() => {
-            for (const how of servers.values()) how.isLast = how.isSilent = false;
+            for (const how of servers.values()) {
+              how.isLast = how.isSilent = how.isGone = false;
+            }
             for (const part of parts) {
               if (part.s !== 'failed') continue;
               part.s = 'todo';

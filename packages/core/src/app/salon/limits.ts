@@ -8,6 +8,7 @@ export const SALON_READING: ReadingLimits = {
   serversAtOnce: 2,
   overtakeAfterMs: 3_000,
   lastAnswerMs: 10_000,
+  cacheAnswerMs: 50,
   keptForMs: 12 * 60 * 60_000,
   sliceItems: 50,
   sliceMs: 50,
