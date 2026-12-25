@@ -202,10 +202,19 @@ describe('the results', () => {
     expect(s.shown('movie')).toHaveLength(7);
   });
 
-  it('a filter has its kind whole; Back is All again, then Home', async () => {
-    const s = await start();
+  // In the table's slot, whose focus isn't the page's, and on the page on a phone held sideways.
+  it.each([
+    [412, 915, 'table/part.movie'],
+    [884, 1104, 'table/part.movie'],
+    [882, 344, 's/part.movie'],
+  ])('a filter has its kind whole; Back is All again, then Home (%i × %i)', async (...size) => {
+    const [width, height, at] = size;
+    const s = await start({}, [width, height]);
+    s.write('a');
     s.search.answer(found('a', SOME));
-    sync(() => tab(s, 'movie')?.click());
+    // As a finger does it: the focus goes to the filter with the tap.
+    s.tap(tab(s, 'movie'));
+    expect(s.focused()).toBe(at);
     expect(selected(s)).toBe('Films');
     // A grid, as far as this window goes; no title over it, and no other kind.
     expect(s.shown('movie').length).toBeGreaterThan(0);
@@ -214,8 +223,27 @@ describe('the results', () => {
     s.press('back');
     expect(selected(s)).toBe('All');
     expect(s.path()).toBe('/search');
+    expect(s.input().value).toBe('a');
     s.press('back');
     expect(s.path()).toBe('/home');
+  });
+
+  it('another text is entered at its first card, not at the one last focused', async () => {
+    const s = await start({ mode: 'desktop' }, [1366, 768]);
+    s.write('a');
+    s.search.answer(found('a', { movie: cards('movie', 9) }));
+    for (const key of ['down', 'down', 'right', 'right'] as const) s.press(key);
+    expect(plain(document.activeElement?.textContent)).toContain('Film 3');
+    // The same results: the card that was left.
+    s.press('up');
+    s.press('down');
+    expect(plain(document.activeElement?.textContent)).toContain('Film 3');
+    s.write('ab');
+    s.search.answer(found('ab', { movie: cards('movie', 9) }));
+    s.press('down');
+    s.press('down');
+    expect(s.focused()).toBe('s/row.movie');
+    expect(plain(document.activeElement?.textContent)).toContain('Film 1');
   });
 
   it('carry the languages of all their copies, from the category and the name (05 §4.10)', async () => {

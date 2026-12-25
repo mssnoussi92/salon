@@ -2,6 +2,9 @@
 // Fold and of a phone, in French, whose words are the longest: five tabs and four filters whole, the
 // field where the keyboard doesn't cover it, the results clear of the table; and that what comes late
 // moves nothing under a finger. What the screen does is search.test.tsx's. Placeholders only.
+import type { SearchCard } from '@salon/core/app';
+import type { CatalogueKind } from '@salon/core/domain';
+import type { UiMode } from '@salon/core/ports';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -41,9 +44,13 @@ const SOME = {
   series: cards('series', 9),
 };
 
-async function start(width: number, height: number): Promise<SearchHarness> {
+async function start(
+  width: number,
+  height: number,
+  mode: UiMode = 'touch',
+): Promise<SearchHarness> {
   await page.viewport(width, height);
-  const s = await startSearch({ i18n: fr, laidOut: true });
+  const s = await startSearch({ i18n: fr, laidOut: true, mode });
   s.write('example');
   s.search.answer(found('example', SOME));
   await document.fonts.ready;
@@ -136,3 +143,128 @@ describe.each([
     expect(s.words()).toContain('La recherche est limitée en ce moment.');
   });
 });
+
+/** The scroller of a kind's rail, or of its whole list. */
+function scroller(s: SearchHarness, kind: CatalogueKind): HTMLElement {
+  const list = s.item(`/row.${kind}`)?.parentElement;
+  if (list === null || list === undefined) throw new Error(`no ${kind}`);
+  return list;
+}
+const isAtStart = (list: HTMLElement): void => {
+  expect([list.scrollLeft, list.scrollTop]).toEqual([0, 0]);
+};
+/** The card is drawn at the start of the list that has it. */
+function expectFirst(list: HTMLElement, name: string): void {
+  const tile = [...list.querySelectorAll('li')].find((each) => each.textContent?.includes(name));
+  const { left, top } = box(tile);
+  const inside = box(list);
+  expect(left).toBeGreaterThanOrEqual(inside.left);
+  expect(left).toBeLessThan(inside.left + 40);
+  expect(top).toBeGreaterThanOrEqual(inside.top);
+  expect(top).toBeLessThan(inside.top + 40);
+}
+
+/** `count` better ones, then those that were there. */
+const before = (
+  kind: CatalogueKind,
+  count: number,
+  was: readonly SearchCard[],
+  from = 101,
+): readonly SearchCard[] => [...cards(kind, count, from), ...was];
+
+// The lists of ui/virtual keep the card that is first on screen where it is when others come before it.
+// That is for a person among the results; with nobody there it takes the best ones off the start.
+describe.each([
+  [412, 915, 'touch'],
+  [884, 1104, 'touch'],
+  [882, 344, 'touch'],
+  [1366, 768, 'desktop'],
+] as const)('%i × %i (%s): with nobody among them, the results start at their first', (...size) => {
+  const KINDS = ['live', 'movie', 'series'] as const;
+  const of = (make: (kind: CatalogueKind) => readonly SearchCard[]) => ({
+    live: make('live'),
+    movie: make('movie'),
+    series: make('series'),
+  });
+
+  it('in the rails: another text, whose first was the only one, and an account that answers late', async () => {
+    const s = await start(...size);
+    const one = of((kind) => cards(kind, 1));
+    s.write('example film');
+    s.search.answer(found('example film', one));
+    await frames();
+    s.write('example');
+    const more = of((kind) => before(kind, 12, one[kind]));
+    s.search.answer(found('example', more, { busy: true }));
+    await frames();
+    for (const kind of KINDS) isAtStart(scroller(s, kind));
+    expectFirst(scroller(s, 'movie'), 'Film 101');
+
+    s.search.answer(
+      found(
+        'example',
+        of((kind) => before(kind, 37, more[kind], 201)),
+      ),
+    );
+    await frames();
+    for (const kind of KINDS) isAtStart(scroller(s, kind));
+    expectFirst(scroller(s, 'movie'), 'Film 201');
+  });
+
+  it.each(['live', 'movie'] as const)('in a filter’s whole list: %s', async (kind) => {
+    const s = await start(...size);
+    s.tap(s.item(`/part.${kind}`));
+    const one = cards(kind, 1);
+    s.write('example film');
+    s.search.answer(found('example film', { [kind]: one }));
+    await frames();
+    s.write('example');
+    const more = before(kind, 24, one);
+    s.search.answer(found('example', { [kind]: more }, { busy: true }));
+    await frames();
+    isAtStart(scroller(s, kind));
+
+    s.search.answer(found('example', { [kind]: before(kind, 25, more, 201) }));
+    await frames();
+    isAtStart(scroller(s, kind));
+    expectFirst(scroller(s, kind), `${kind === 'live' ? 'Channel' : 'Film'} 201`);
+  });
+});
+
+// A rail of six is there whole on a phone held sideways.
+it.each([
+  [412, 915, 'touch'],
+  [884, 1104, 'touch'],
+  [1366, 768, 'desktop'],
+] as const)(
+  '%i × %i (%s): under a finger the rail stays where it is; then nobody is there, and it starts at its first',
+  async (...size) => {
+    const s = await start(...size);
+    s.write('example');
+    const films = cards('movie', 30);
+    s.search.answer(found('example', { movie: films }, { busy: true }));
+    await frames();
+    const rail = () => scroller(s, 'movie');
+    sync(() => rail().dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    // The end of a rail of six on touch, far into one of thirty on the laptop.
+    rail().scrollTo({ left: rail().scrollWidth, behavior: 'instant' });
+    await frames();
+    const left = rail().scrollLeft;
+    expect(left).toBeGreaterThan(0);
+    const known = [...films, ...cards('movie', 9, 201)];
+    s.search.answer(found('example', { movie: known }, { busy: true }));
+    await frames();
+    expect(rail().scrollLeft).toBe(left);
+
+    sync(() => {
+      s.input().blur();
+      s.input().focus();
+    });
+    await frames();
+    expect(rail().scrollLeft).toBe(left);
+    s.search.answer(found('example', { movie: before('movie', 11, known, 301) }));
+    await frames();
+    isAtStart(rail());
+    expectFirst(rail(), 'Film 301');
+  },
+);

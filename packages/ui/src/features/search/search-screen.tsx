@@ -13,7 +13,7 @@ import { languageChips, type CatalogueKind, type LanguageChip } from '@salon/cor
 import { writable } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { createContext } from 'preact';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { ChannelTile, PosterCard, type CardAccountProps } from '../../components/cards.tsx';
 import { Tab } from '../../components/choice.tsx';
@@ -171,7 +171,17 @@ function RowItem({ card, index }: { readonly card: SearchCard; readonly index: n
   return <Row card={card} control={{ ref }} />;
 }
 
-/** The filter: All · Channels · Films · Series. In the slot, or on the page. */
+/** Back from a filter is All; from All it is the shell's: Home (05 §5.2). */
+function toAll(model: SearchModel): boolean {
+  if (model.part.get() === 'all') return false;
+  model.choose('all');
+  return true;
+}
+
+/**
+ * The filter: All · Channels · Films · Series. In the slot, or on the page. Back is its own: in the
+ * slot it lies in the table's scope, where the page's doesn't reach.
+ */
 function Parts({ model }: { readonly model: SearchModel }) {
   const { t } = useTranslator();
   const part = useStore(model.part);
@@ -182,6 +192,7 @@ function Parts({ model }: { readonly model: SearchModel }) {
         layout="row"
         order={1}
         defaultChild={`part.${part}`}
+        onBack={() => toAll(model)}
         class={styles.keys}
       >
         {PARTS.map((each) => (
@@ -213,6 +224,30 @@ function Status({ model }: { readonly model: SearchModel }) {
       <Notice text={said.current} live />
     </div>
   );
+}
+
+/**
+ * With nobody among the results the best ones come first, however late (05 §4.10). A list keeps the card
+ * that was first on screen in its place when others come before it, and a new one opens at the card last
+ * focused: right for a person among them, but else the best ones are off its start. Such a list is made
+ * anew, before anything is painted: a scroll to its start would snap to the cards drawn so far.
+ */
+function useFirstCards(model: SearchModel, kind: CatalogueKind, cards: readonly SearchCard[]) {
+  const { engine, scoped } = useFocusEngine();
+  const [made, makeAnew] = useState(0);
+  const isScrolled = useRef(false);
+  // After the list's own effects: it has placed these cards, and said where it stands.
+  useLayoutEffect(() => {
+    if (model.isAmong()) return;
+    engine.forget(scoped(`row.${kind}`));
+    if (!isScrolled.current) return;
+    isScrolled.current = false;
+    makeAnew((n) => n + 1);
+  }, [model, kind, cards, engine, scoped]);
+  const onScrolled = useRef((scrolled: boolean): void => {
+    isScrolled.current = scrolled;
+  });
+  return { key: made, onScrolled: onScrolled.current };
 }
 
 const railOf = (screen: ResultScreen): RailScreen => (screen === 'landscape' ? 'phone' : screen);
@@ -254,6 +289,7 @@ function Group(props: {
   const layout = layoutOf(kind, screen, twins.size > 0);
   const box = railBox(layout);
   const rows = asRows ? shown.length : 0;
+  const { key, onScrolled } = useFirstCards(model, kind, cards);
   useLayoutEffect(() => {
     if (asRows) model.seen(kind, rows);
   }, [model, kind, asRows, rows]);
@@ -288,6 +324,7 @@ function Group(props: {
             style={{ '--rail-block': box.block, '--rail-pad-start': box.start }}
           >
             <VirtualList<SearchCard>
+              key={key}
               id={`row.${kind}`}
               label={{ labelledBy: titleId }}
               layout={layout}
@@ -295,6 +332,7 @@ function Group(props: {
               items={shown}
               itemKey={cardKey}
               Tile={kind === 'live' ? PlateTile : PosterTile}
+              onScrolled={onScrolled}
               onVisible={({ end }) => model.seen(kind, end)}
               {...(styles.railViewport === undefined ? {} : { class: styles.railViewport })}
             />
@@ -316,20 +354,28 @@ function Whole(props: {
   const { t } = useTranslator();
   const twins = useTwins(cards);
   const drawn = useMemo(() => ({ model, kind, twins }), [model, kind, twins]);
+  const { key, onScrolled } = useFirstCards(model, kind, cards);
   const common = {
     id: `row.${kind}`,
     label: t(PART_WORDS[kind]),
     items: cards,
     itemKey: cardKey,
+    onScrolled,
     onVisible: ({ end }: { readonly end: number }) => model.seen(kind, end),
   } as const;
   return (
     <DrawnContext.Provider value={drawn}>
       <div class={styles.fill}>
         {kind === 'live' && screen === 'phone' ? (
-          <VirtualList<SearchCard> {...common} layout={CHANNEL_LIST.touch} Tile={RowTile} />
+          <VirtualList<SearchCard>
+            key={key}
+            {...common}
+            layout={CHANNEL_LIST.touch}
+            Tile={RowTile}
+          />
         ) : (
           <VirtualGrid<SearchCard>
+            key={key}
             {...common}
             layout={gridLayout(kind, screen, twins.size > 0)}
             Tile={kind === 'live' ? PlateTile : PosterTile}
@@ -426,7 +472,7 @@ function Results({
   const only = part === 'all' ? undefined : groups.find(({ kind }) => kind === part);
   const isEmpty = part === 'all' ? groups.length === 0 : only === undefined;
   // Another text, or another filter, starts at the top; Back at the place that was left.
-  const { query } = useStore(model.view);
+  const { query, cards } = useStore(model.view);
   const at = `${part} ${query}`;
   const shown = useRef<string>();
   useLayoutEffect(() => {
@@ -436,6 +482,13 @@ function Results({
     shown.current = at;
     element.scrollTop = model.place.top;
   }, [at, model]);
+  // With nobody among them what comes is seen from the top, as each list is from its first card.
+  useLayoutEffect(() => {
+    if (box.current === null || model.isAmong()) return;
+    model.place.top = 0;
+    box.current.scrollTop = 0;
+    engine.forget(scoped('results'));
+  }, [cards, model, engine, scoped]);
 
   /** The keys bring the whole group into view, its title too. */
   const reveal = (target: FocusTarget, source: FocusSource): void => {
@@ -514,9 +567,7 @@ function SearchView({ model }: ScreenProps<SearchModel>) {
       engine.focus(fieldId);
       return true;
     }
-    if (model.part.get() === 'all') return false;
-    model.choose('all');
-    return true;
+    return toAll(model);
   };
   return (
     <div class={styles.page} data-screen={screen}>

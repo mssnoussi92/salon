@@ -45,6 +45,8 @@ export interface SearchModel extends ScreenModel {
   choose(part: SearchPart): void;
   /** The focus, a finger or the pointer is among the results; false: it is in the field. */
   among(on: boolean): void;
+  /** Somebody is among them now: what comes moves nothing. Nobody: it starts at its best results. */
+  isAmong(): boolean;
   /** The first `count` cards of a kind have been on screen. */
   seen(kind: CatalogueKind, count: number): void;
   /** OK on a card: a channel plays, a film or a series opens its page. */
@@ -162,6 +164,7 @@ export function createSearchModel(
       part.set(next);
     },
     among,
+    isAmong: () => isAmong,
     seen(kind, count) {
       onScreen[kind] = count;
       if (!isAmong || count <= held[kind]) return;
