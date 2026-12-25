@@ -135,6 +135,7 @@ const loading = useStore(model.loading);
 
 ## 11. Pointer, wheel and touch
 - **Magic Remote (TV, transform):** one line per wheel notch (`wheelLines`: Chromium's 100 px notch; line and page deltas count one), the view moves and the focus stays (05 §5.6, US-13 AC1); the window follows the view and keeps the focused tile (§6); the pill shows the first visible item. A rail has no wheel: US-13's paddles.
+- **By hand (TV, transform; `byHand`, the rebuilt screens, UI-21):** a TV's own browser may keep the arrows for a cursor it draws or for touches it makes. `byHand(px, transition)` moves the view as the wheel does, to the px, for `shell/pointer-scroll.ts`: a finger's drag, and a cursor held at the screen's upper or lower edge. Two lists stand side by side there, so each one gives its `column`: it moves under a finger that began in it, or a cursor that is in it. The offset's writer takes the slide's `transition` with it; the next key's write has the stylesheet's again.
 - **iPhone (touch, native):** normal scrolling with momentum (05 §5.8); tap = focus + activate (§8). Rails snap to card edges (05 §3.5): `scroll-snap-type` on a rail's viewport, `scroll-snap-align: start` on tiles (UNVERIFIED with transformed tiles, §16).
 - **Desktop (native):** wheel and scrollbar natively; arrows through the engine write `scrollTop`; Escape = Back to the start (§8).
 - **The header** slides away when the view leaves its first line, and comes back with the focus on it (05 §3.2): `onScrolled(true/false)`, once per change.

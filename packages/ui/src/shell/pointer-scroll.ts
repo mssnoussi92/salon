@@ -40,10 +40,20 @@ interface Moved {
   readonly follow?: () => void;
   /** The box of the page's list, if it has one. */
   readonly list?: RefObject<HTMLElement>;
+  /**
+   * What moves is this list alone, beside another one (UI-21): under a finger or a cursor in its own
+   * column, whatever is above it there. It hears the wheel itself.
+   */
+  readonly column?: () => HTMLElement | null;
 }
 
 const holds = (box: HTMLElement | null, target: EventTarget | null): box is HTMLElement =>
   box !== null && target instanceof Node && box.contains(target);
+
+const spans = (box: HTMLElement | null, x: number): boolean => {
+  const { left, right } = box?.getBoundingClientRect() ?? { left: 1, right: 0 };
+  return left <= x && x <= right;
+};
 
 /** Whether the list has more rows that way: its track is as long as all of them (UI-04). */
 function turns(box: HTMLElement | null, px: number): box is HTMLElement {
@@ -62,13 +72,21 @@ function turn(box: HTMLElement, px: number): void {
   row?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }));
 }
 
+interface Finger {
+  readonly id: number;
+  readonly target: EventTarget | null;
+  /** Where it went down: a drag that leaves its column still moves what it began on. */
+  readonly x: number;
+  y: number;
+}
+
 /** Listens to the whole screen: the header over the page, and the margins beside it, count too. */
 function listen(
   clock: Pick<Clock, 'after'>,
   covered: () => boolean,
   now: () => Moved & { readonly box: HTMLElement | null },
 ): Unsubscribe {
-  let finger: { readonly id: number; readonly target: EventTarget | null; y: number } | null = null;
+  let finger: Finger | null = null;
   /** The press became a drag: no click of its own. */
   let dragged = false;
   let forget: Unsubscribe | undefined;
@@ -80,9 +98,10 @@ function listen(
   /** The wheel being heard is `turn`'s. */
   let turning = false;
 
-  const by = (px: number, transition: string, target: EventTarget | null): boolean => {
+  const by = (px: number, transition: string, x: number, target: EventTarget | null): boolean => {
     if (covered()) return false;
-    const { move, box: list } = now();
+    const { move, box: list, column } = now();
+    if (column !== undefined && !spans(column(), x)) return false;
     const turned = (): boolean => {
       if (!turns(list, px)) return false;
       turning = true;
@@ -100,7 +119,7 @@ function listen(
     edge = 0;
   };
   const glide = (): void => {
-    if (by(edge * window.innerHeight * EDGE_STEP_SHARE, EDGE, null)) {
+    if (by(edge * window.innerHeight * EDGE_STEP_SHARE, EDGE, at?.x ?? 0, null)) {
       step = clock.after(EDGE_STEP_MS, glide);
     } else leave();
   };
@@ -111,14 +130,15 @@ function listen(
     forget?.();
     dragged = false;
     const drags = event.pointerType !== 'mouse' && event.isPrimary && !covered();
-    finger = drags ? { id: event.pointerId, target: event.target, y: event.clientY } : null;
+    const { pointerId: id, target, clientX: x, clientY: y } = event;
+    finger = drags ? { id, target, x, y } : null;
   };
-  const drag = (event: PointerEvent, held: { target: EventTarget | null; y: number }): void => {
+  const drag = (event: PointerEvent, held: Finger): void => {
     const px = held.y - event.clientY;
     if (!dragged && Math.abs(px) <= SLOP_PX) return;
     dragged = true;
     held.y = event.clientY;
-    if (px !== 0) by(px, FINGER, held.target);
+    if (px !== 0) by(px, FINGER, held.x, held.target);
   };
   const moved = (event: PointerEvent): void => {
     if (finger?.id === event.pointerId) drag(event, finger);
@@ -152,9 +172,9 @@ function listen(
     // With Ctrl it is the browser's zoom.
     if (turning || event.ctrlKey || covered()) return;
     const px = event.deltaMode === 0 ? event.deltaY : Math.sign(event.deltaY) * WHEEL_NOTCH_PX;
-    const { move, box: list } = now();
+    const { move, box: list, column } = now();
     // The list under the pointer hears it itself, and keeps it up to its last row.
-    if (px === 0 || (holds(list, event.target) && turns(list, px))) return;
+    if (px === 0 || column !== undefined || (holds(list, event.target) && turns(list, px))) return;
     move?.(px, WHEEL);
   };
 

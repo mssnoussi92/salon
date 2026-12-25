@@ -592,6 +592,7 @@ function GridArea(props: {
           entryIndex={() => model.entryIndex()}
           onScrolled={onScrolled}
           brisk={tv !== null}
+          byHand={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -666,6 +667,7 @@ function Rail(props: {
           entryIndex={() => selectedIndex(model)}
           onAction={onAction}
           brisk={tv !== null}
+          byHand={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>

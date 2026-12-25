@@ -27,6 +27,7 @@ import {
   type FocusIndexedHandle,
   type FocusIndexedProps,
 } from '../shell/focus/index.ts';
+import { usePointerScroll } from '../shell/pointer-scroll.ts';
 import {
   contentSize,
   lineCount,
@@ -276,9 +277,15 @@ class Core<T> implements PaintedList<T> {
    * The one offset writer (DESIGN.md §5). A move animates through the track's transition or the
    * viewport's smooth scroll; a write that keeps the place (`instant`, or the first placement of
    * the items) switches them off around itself. `index`: the item the offset follows, if one;
-   * `resized`: only the viewport changed.
+   * `resized`: only the viewport changed; `transition`: another one than the track's own (by hand).
    */
-  write(offset: number, instant: boolean, index = this.followed(), resized = false): void {
+  write(
+    offset: number,
+    instant: boolean,
+    index = this.followed(),
+    resized = false,
+    transition = '',
+  ): void {
     const g = this.geometry;
     if (g === null) return;
     const count = this.items.length;
@@ -297,7 +304,7 @@ class Core<T> implements PaintedList<T> {
       const track = this.track;
       if (track === null) return;
       const shift = trackShift(offset, g, this.dir);
-      if (now) track.style.transition = 'none';
+      track.style.transition = now ? 'none' : transition;
       track.style.transform = `translate(${shift.x}px, ${shift.y}px)`;
       if (now) {
         // Commits the transform with no transition: a style read that no layout decides.
@@ -647,10 +654,31 @@ class Core<T> implements PaintedList<T> {
       if (step.lines < 0) this.checkScrolled();
       return;
     }
-    this.write(offset, false);
-    this.refresh();
-    this.pillEvent({ type: 'wheel', firstVisible: visibleIndexes(offset, count, g).start });
+    this.shift(offset, g);
   };
+
+  /** Transform: the view moved by a finger or a cursor at the edge; false at the list's end (§11). */
+  readonly byHand = (px: number, transition: string): boolean => {
+    const { geometry: g } = this;
+    const count = this.items.length;
+    if (g === null || count === 0 || this.native()) return false;
+    const offset = clampOffset(this.offset + px, count, g);
+    if (offset === this.offset) return false;
+    this.wheeled = true;
+    this.shift(offset, g, transition);
+    return true;
+  };
+
+  /** What shell/pointer-scroll.ts moves: this list, in its column. */
+  readonly hand = { move: this.byHand, column: () => this.viewport };
+
+  /** The view goes there and the focus stays. */
+  private shift(offset: number, g: Geometry, transition?: string): void {
+    this.write(offset, false, undefined, false, transition);
+    this.refresh();
+    const { start } = visibleIndexes(offset, this.items.length, g);
+    this.pillEvent({ type: 'wheel', firstVisible: start });
+  }
 
   private pillEvent(event: PillEvent): void {
     if (this.props.pillText === undefined || this.native()) return;
@@ -784,6 +812,12 @@ function listSpec<T>(core: Core<T>, columns: number): FocusIndexedProps {
   return props.type === 'grid'
     ? { ...linked, type: 'grid', columns }
     : { ...linked, type: props.type };
+}
+
+/** A finger and a cursor at the screen's edge move this list (DESIGN.md §11). */
+function ByHand<T>({ core }: { readonly core: Core<T> }): null {
+  usePointerScroll(core.hand);
+  return null;
 }
 
 /** VirtualGrid and VirtualList render this (virtual-grid.tsx, virtual-list.tsx). */
@@ -940,6 +974,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       <ul ref={core.setTrack} role="list" class={styles.track} style={sizes} {...name}>
         {tiles}
       </ul>
+      {props.byHand === true && <ByHand core={core} />}
       {props.pillText === undefined || native ? null : (
         <PositionPill store={core.pill} total={count} text={props.pillText} />
       )}

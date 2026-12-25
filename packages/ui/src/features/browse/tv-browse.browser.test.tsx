@@ -9,6 +9,8 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
+import { atRest } from '../../shell/test-support.tsx';
 import { BACKUP, fakeTitles, group, MONDAY, SPARE, together } from './grouped.test-support.ts';
 import {
   cached,
@@ -91,7 +93,7 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
   const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
   await settle();
   for (const key of ['right', 'right', 'down'] as const) b.press(key);
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await atRest();
   const poster = document.activeElement;
   const halo = b.host.querySelector("[data-look='halo']");
   if (poster === null || halo === null) throw new Error('no poster under the focus, or no halo');
@@ -234,4 +236,26 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     };
     expect([await size(null), await size(NICKNAME.usual)]).toEqual([84, 56]);
   });
+});
+
+it('by hand: the wall follows a finger to the px, the wheel a line a notch (CHORE-SCREEN-20)', async () => {
+  await page.viewport(1920, 1080);
+  document.documentElement.setAttribute('data-ui', 'tv');
+  const catalogue = fakeCatalogue();
+  catalogue.categories.mockResolvedValue(cached(categories(20)));
+  catalogue.items.mockResolvedValue(cached(films(60)));
+  const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
+  await settle();
+  await atRest();
+  const tops = (): number[] =>
+    [...b.host.querySelectorAll('main ul')].map((list) => Math.round(box(list).top));
+  const [rail = 0, wall = 0] = tops();
+  const from = onScreen(0.5, 0.8);
+  await swipe(from, { ...from, y: from.y - 400 });
+  expect(tops()).toEqual([rail, wall - 400]);
+  await wheelOver(from, 100);
+  await atRest();
+  expect(tops()).toEqual([rail, wall - 400 - 341]);
+  await swipe(from, { ...from, y: from.y + 200 });
+  expect(tops()).toEqual([rail, wall - 541]);
 });

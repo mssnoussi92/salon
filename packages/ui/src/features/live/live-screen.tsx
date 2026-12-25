@@ -489,6 +489,7 @@ function ChannelArea<E extends LiveEntry, R>(
           onVisible={onVisible}
           {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
           brisk={tv !== null}
+          byHand={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -765,6 +766,7 @@ function Rail<E extends LiveEntry, R>(
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
           brisk={tv !== null}
+          byHand={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
