@@ -31,8 +31,9 @@ import {
   type Dom,
   type Film,
   type Harness,
+  type PaintedProps,
 } from './test-support.tsx';
-import type { TileProps, VirtualGridProps, VirtualListProps } from './types.ts';
+import type { VirtualGridProps, VirtualListProps } from './types.ts';
 import { VirtualGrid } from './virtual-grid.tsx';
 import { VirtualList } from './virtual-list.tsx';
 import { loadRace } from './virtual-view.tsx';
@@ -66,7 +67,7 @@ const images = {
   },
 } as unknown as ImagePipeline;
 
-function PassingTile({ item, control, passing }: TileProps<Film>): VNode {
+function PassingTile({ item, control, passing }: PaintedProps): VNode {
   return (
     <button type="button" {...control} data-passing={passing === true ? '' : undefined}>
       {item.name}
@@ -206,7 +207,7 @@ describe('§17 a held key races through a long list', () => {
       expect(shown.filter((index) => !indexes(host).includes(index))).toEqual([]);
       const fresh = shown.filter((index) => !before.has(index));
       expect(seen.get(PassingTile) ?? 0).toBe(fresh.length);
-      expect(passing(host)).toEqual(expect.arrayContaining(fresh));
+      if (painting.on) expect(passing(host)).toEqual(expect.arrayContaining(fresh));
       for (const index of shown) {
         expect(tileAt(host, index)?.textContent).toBe(`Film ${String(index)}`);
       }
@@ -223,7 +224,7 @@ describe('§17 a held key races through a long list', () => {
     pass(h, dom, 3_000, 'down');
     expect(holds).toBe(1 + OWN);
     const shown = onScreen(host, 2_000);
-    expect(passing(host)).toEqual(expect.arrayContaining(shown));
+    if (painting.on) expect(passing(host)).toEqual(expect.arrayContaining(shown));
     h.press('down', 'up');
     pass(h, dom, RACE.restMs - 25);
     expect(holds).toBeGreaterThan(0);
@@ -231,7 +232,8 @@ describe('§17 a held key races through a long list', () => {
     expect(holds).toBe(0);
     const line = lineOf(at(h)?.index ?? 0, G);
     const whole = shown.filter((index) => !passing(host).includes(index));
-    expect(whole).toEqual(shown.filter((index) => lineOf(index, G) === line));
+    // Preact's tiles have nothing to leave out: only the painted ones are told that a key races past.
+    expect(whole).toEqual(painting.on ? shown.filter((index) => lineOf(index, G) === line) : shown);
     dom.afterMove();
     expect(passing(host)).toEqual([]);
 

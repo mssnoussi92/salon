@@ -193,7 +193,7 @@ From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for 
 
 **What it draws.** A step has 125 ms for itself on a slow TV, so:
 - the window is the lines on screen (`ListRace.room` = 0), and the pool stays as it was (`keepPool`): nothing is created or removed, and a step patches the tiles it shows and no other;
-- a tile first shown during the race has `passing`: it draws its words and leaves the rest (a painted poster: its flat plate; no `<img>`, no chips, no ornament). A row of words ignores it;
+- a painted tile (§18) first shown during the race has `passing`: it draws its words and leaves the rest (a painted poster: its flat plate; no `<img>`, no chips, no ornament). A row of words ignores it;
 - the image pipeline starts no load (`ImagePipeline.hold`), `onVisible` waits for the rest (now/next isn't asked for either), and motion is off (`data-key-repeat`, which the race sets itself for a remote that repeats nothing).
 
 **After it.** 100 ms after the last step's key-up (`restMs`) the pipeline goes on and the tiles are drawn whole, two frames apart: the focused line's, the rest of the screen's, then one more line either side at a time until the window of §6 is back. A key pressed meanwhile moves at once.
