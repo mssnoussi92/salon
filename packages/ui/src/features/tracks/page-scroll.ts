@@ -187,6 +187,10 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
     if (known === null) return false;
     const y = Math.max(0, Math.min(shift.current + px, known.end - known.view));
     if (y === shift.current) return false;
+    // A focus in the top line would keep the next arrow there, over a page that has moved (as Home's).
+    if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
+      engine.focus(scope, { source: 'pointer' });
+    }
     revealed.current = null;
     byHand.current = transition;
     write(y);

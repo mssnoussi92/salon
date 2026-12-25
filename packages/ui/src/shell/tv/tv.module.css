@@ -25,27 +25,50 @@
    words and the window are small layers of their own, so that nothing under them is drawn again when they
    change. ---- */
 
-/* As high as the wall is over the table. Without a key of its own it lets the pointer through. */
-.tvFrame {
-  position: absolute;
-  top: 0;
-  inline-size: 100%;
-  block-size: var(--table-top);
-}
-
-/* One block per kind of screen, by the name its route gives (UX §3.2): the table's edge, the window's
-   width, how far words go in the first colour and in the second (UX §2.12, §3.6), the lamp. */
-.tvFrame,
-.tvFrame ~ main {
-  --table-top: 8.375rem;
-}
-
+/* As high as the wall is over the table. Without a key of its own it lets the pointer through. Its values
+   are the plain stage's; then one block per kind of screen, by the name its route gives (UX §3.2): the
+   table's edge, the window's width, how far words go in the first colour and in the second (UX §2.12,
+   §3.6), the lamp. */
 .tvFrame {
   --window-inline: 54rem;
   --title-w: 41.5rem;
   --line-w: 37rem;
   --lamp-at: 83.125rem 1.875rem;
   --lamp-size: 52.5rem 31.25rem;
+
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: var(--table-top);
+}
+
+/* The screen itself is on the table: a box under its edge, whose end is the TV's. */
+.tvFrame ~ main {
+  /* From the edge to the screen's first line. The screen still pads its own top by the page's margin, so
+     it starts that much higher. */
+  --tv-lead: 1.375rem;
+  --screen-block-size: calc(
+    var(--viewport-block-size) - var(--table-top) - var(--banner-block-size, 0rem) -
+      var(--tv-lead) + var(--page-margin-block)
+  );
+  --page-block-size: var(--screen-block-size);
+
+  position: absolute;
+  top: calc(var(--table-top) + var(--banner-block-size, 0rem));
+  bottom: 0;
+  overflow: hidden;
+  inline-size: 100%;
+}
+
+/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
+   slides, where a rounded cut costs a TV its frames. */
+.deep ~ main {
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+}
+
+.tvFrame,
+.tvFrame ~ main {
+  --table-top: 8.375rem;
 }
 
 .tvFrame[data-top='270'],
@@ -133,39 +156,19 @@
 
 /* On the table the wall's soft words and its pieces turn to the table's. Not in all of a screen with a
    list (270, 376): it writes the wall's words itself, in the wall's colour (.words). */
-.tvFrame:not([data-top='270']):not([data-top='376']) ~ main,
+.tvFrame[data-top='134'] ~ main,
+.tvFrame[data-top='658'] ~ main,
+.tvFrame[data-top='660'] ~ main,
+.tvFrame[data-top='678'] ~ main,
+.tvFrame[data-top='768'] ~ main,
 .rail {
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
   --color-bg-surface-1: var(--color-key-low);
 }
 
-/* The screen itself is on the table: a box under its edge, whose end is the TV's. */
-.tvFrame ~ main {
-  /* From the edge to the screen's first line. The screen still pads its own top by the page's margin, so
-     it starts that much higher. */
-  --table-lead: 1.375rem;
-  --screen-block-size: calc(
-    var(--viewport-block-size) - var(--table-top) - var(--banner-block-size, 0rem) -
-      var(--table-lead) + var(--page-margin-block)
-  );
-  --page-block-size: var(--screen-block-size);
-
-  position: absolute;
-  top: calc(var(--table-top) + var(--banner-block-size, 0rem));
-  bottom: 0;
-  overflow: hidden;
-  inline-size: 100%;
-}
-
-/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
-   slides, where a rounded cut costs a TV its frames. */
-.deep ~ main {
-  border-radius: var(--radius-table) var(--radius-table) 0 0;
-}
-
 .tvFrame[data-top='134'] ~ main > :first-child {
-  margin-block-start: calc(var(--table-lead) - var(--page-margin-block));
+  margin-block-start: calc(var(--tv-lead) - var(--page-margin-block));
 }
 
 .stage {
@@ -368,6 +371,11 @@
 
 .danger {
   color: var(--color-danger);
+}
+
+/* In the focus the marks are ink (UX §2.3): so is their ground the linen. */
+.accounts:focus .mark {
+  background-color: var(--color-focus);
 }
 
 .clock {

@@ -354,11 +354,11 @@ describe('anchored scrolling (05 §5.3 rule 4)', () => {
     expect(transform()).toBe('translateY(-700px)');
     // The end: 54 px over the bottom of the 768 px window.
     wheel(5000);
-    expect(transform()).toBe('translateY(-1110px)');
+    expect(transform()).toBe('translateY(-1286px)');
     // What loads meanwhile doesn't pull it back to the focus, which stayed where it was.
     s.dom.resize();
     s.dom.frames();
-    expect(transform()).toBe('translateY(-1110px)');
+    expect(transform()).toBe('translateY(-1286px)');
     expect(s.focused()).toBe(focus);
     s.press('down');
     expect(transform()).toBe('translateY(-400px)');

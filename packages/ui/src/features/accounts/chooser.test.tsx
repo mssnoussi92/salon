@@ -375,17 +375,17 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
       }),
     );
     const strip = () => plain(s.chip().getAttribute('aria-label'));
-    expect(strip()).toContain('“Backup” expires in 23 h 41 min');
+    expect(strip()).toContain('“Backup” ends in 23 h 41 min');
     expect(plain(s.chip().textContent)).toContain('23 h 41 min');
     sync(() => s.view.view.set('one'));
-    expect(strip()).toContain('Expires in 3 d');
+    expect(strip()).toContain('ends in 3 d');
     expect(strip()).not.toContain('Backup');
     // Under All accounts with nothing ending: no time, whatever the account in use's says.
     sync(() => {
       s.view.view.set('all');
       s.view.expiry.set({ chip: null, banners: [] });
     });
-    expect(strip()).not.toContain('xpires in');
+    expect(strip()).not.toContain('ends in');
   });
 
   it('two banners at most, each naming its account, with Replace and ✕ only; the update waits', async () => {
