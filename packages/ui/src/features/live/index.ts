@@ -13,6 +13,9 @@ export { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 /** The live banner's now/next (US-23b): the PlaybackController's `nowNext`, bound by the root. */
 export { channelProgrammes } from './banner-programme.ts';
 
+/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
+const tvHalf = async () => await import('./tv-live.tsx');
+
 /** The Live TV feature: `/live` opens on the remembered or first category, `/live/c/:catId` on that one. */
 export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null, lists: null };
@@ -22,9 +25,7 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
       import('./live-screen.tsx'),
       accounts?.lists(),
       // Without its half, or once switched to TV, the screen draws its list as the others do.
-      deps.tvStage === true && app.ui.mode.get() === 'tv'
-        ? import('./tv-live.tsx').catch(() => null)
-        : null,
+      deps.tvStage === true && app.ui.mode.get() === 'tv' ? tvHalf().catch(() => null) : null,
     ]).then(([m, lists, tv]) => {
       shared.lists = lists ?? null;
       return m.liveScreen(shared, tv);
