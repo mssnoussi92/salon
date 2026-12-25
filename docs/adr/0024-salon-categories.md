@@ -1,0 +1,171 @@
+# ADR-0024: Salon's own categories, a language and a theme over every account
+
+- **Status:** **Proposed** (2026-12-25), the design of `US-72` and `CMP-06`. What to do is the owner's decision ([OD-29](../decisions-log.md)); how is this ADR.
+- **Replaces,** as the way the sections open, the grouping by equal category keys (OD-14 item 4.2; ADR-0020 §4.2, §11.1), which stays as the view of the provider's categories.
+- **Related:** PRD US-72, US-73, US-64, US-67, US-69, US-71; ADR-0001 (item 5, amended by this one), ADR-0004 §5 and §7, ADR-0011, ADR-0019, ADR-0020; [smart categories](../../packages/core/src/app/smart/DESIGN.md), [cards](../../packages/core/src/app/sources/cards/DESIGN.md)
+- **In code with it:** `packages/core/src/domain/salon` (the groups, the themes, their words) and `packages/core/src/app/salon` (an entry, the reading, the bounds). **UNVERIFIED** means that nobody has measured it. "A server" is a provider's; ours is always "the home server". A "list" is one category of one account.
+
+## Context
+With all accounts together, the sections show one account's categories after the other's: only equal names join (ADR-0020 §2.1). The owner wants one list by meaning, Arabic first, then French, then English, made by Salon, with the providers' categories one step away; and for films a category for each of the last three years with a genre filter (OD-29).
+
+What is known of the owner's lists (counted by the orchestrator on the owner's computer, 2026-12-25; only numbers left it):
+
+| | Live TV | Films | Series |
+|---|---|---|---|
+| Categories, all accounts together: at least | 1,791 | 1,181 | 765 |
+
+- 22 accounts are saved, some of them on the same server. Those hold the same lists.
+- With version 2 of the language rules (`CORE-18c`), about 1,467 of these 3,737 names still say no language; version 3 is under way. Among the films' lists, the largest unread shape is plain English words and no language.
+- One account has up to 13,931 channels and 57,910 films. The largest list has 901 channels, 6,676 films (docs/09 §2.7).
+
+What limits us: a device never holds a whole catalogue (rule 5); the TV has 1.35 GB of memory and must move the focus in 100 ms; production has no companion; what a household hides stays hidden.
+
+## Decision
+
+### 1. What a Salon category is
+**A group and a theme for one kind:** `live/ar/sport`, `movie/fr/action`, `movie/all/2026`. That ID is kept in settings and in the focus memory; the words on the screen are the screens', in the interface's language.
+
+- **Groups:** every language together (`all`), Arabic, French, English, subtitled (`sub`), language not said (`unsaid`), other languages (`other`).
+- **Themes of Live TV:** general, news, sport, films and series, children, documentaries, music, religion, events, others.
+- **Themes of films and series:** new arrivals, all genres, action, comedy, drama, crime, horror, science fiction, children and family, documentaries, religion, dubbed into Arabic, others. Films also have collections, 4K, concerts and shows, sport. Series also have Ramadan and TV programmes. Religion, music, sport, shows, Ramadan and dubbed are our additions to the list OD-29 started from: the count (§8) says whether each is worth an entry.
+- **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category.
+- **It is an entry like those there are:** a `CategoryGroup` (ADR-0020 §4) whose members are the accounts' categories that say it. Grouped Live TV, the zap lists and the cards take it as it is.
+
+**One rule holds everything: each category that the household sees is in at least one Salon category, and one that it hides is in none.** An unknown name goes to "Others" of its language. A category of two languages or two themes is in both; when one of its languages is switched off, only in the other. When all are off and the household showed the list by hand, it is in "Other languages".
+
+### 2. The list on the screen: short, and one way between languages
+The rail stays **one list**, Arabic first, then French, then English. Each language is a heading, which takes no focus.
+
+```
+Favourites · Films 2026 · Films 2025 · Films 2024 · Top rated · the household's own filters (US-64)
+ARABIC                  New arrivals · All genres · Action · Comedy · …      12 at most
+FRENCH                  the same
+ENGLISH                 the same
+SUBTITLED, LANGUAGE NOT SAID, OTHER LANGUAGES
+Adult (only when the household shows it) · Provider's categories
+```
+- **Twelve entries a language at most.** Past that, themes join "Others", where they stand one after the other, in a fixed order kept as data: for films sport first, then concerts, religion, 4K and collections. What the household took off the rail goes first and isn't folded. An entry without a list isn't there.
+- **Nothing moves while the accounts answer.** The order is the table's, whoever answers first.
+  - The rail is drawn at once from what the device kept of each account's names the last time, also of one that is down.
+  - The very first time, entries come in their places as the accounts answer, and the row in focus stays where it is on the screen. When all have answered, or after 5 s (a proposal), the rail is settled: no entry comes or goes until the section is opened again, and the open one is never folded away.
+  - An account that answers later adds its lists to the entries there are. An entry that it alone would bring comes at the next opening; until then the foot names the account, and its lists are in the provider's categories.
+- **From one language to the next: Left.** Left on the rail does nothing today. It now opens the short list of the groups in the same column (8 rows at most); Down chooses, Right or OK opens. **Arabic to French: Left, Down, Right; to English one Down more.** One lands on the same theme when that language has it: Arabic sport, then French sport. Down past the last Arabic entry also goes on into French. In the player's list the same key does the same.
+- **The order of the languages is a new setting,** starting as Arabic, French, English. It isn't the order of the sound (`playback.trackPrefs`, French first by default): that one decides which copy of a film opens (US-71 AC5), and to read Arabic lists first isn't to want Arabic sound first. The two stay apart.
+- **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more (if that is the owner's answer, below), **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
+- **The years are for all languages together,** films only: this year and the two before it, by the home server's clock, else the device's. An entry that no account can fill leaves the rail.
+- **A year in one language: Left on it, as everywhere.** The list then has "All languages" and those of the household that have that year; French gives the French films of 2025 (`movie/fr/2025`) in the place of that row, with its own genres under it. So French comedies of 2025 are Left, French, Comedy, and the rail keeps three years.
+- **The Arab countries: put to the owner.** Either rows under the open entry (recommended), or an entry each after General (`live/ar/tn`), outside the twelve: up to 20 more. The names are read the same way for both; PR 2b builds the answer.
+- The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
+
+### 3. How a name is read
+1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use.
+2. **The theme,** in those words: a year; then the longest phrase of the table; then words that say nothing here ("films", "channels", a quality, a country). Nothing left: "all genres" or "general". Unknown words left: "others".
+3. **The country,** for Arabic lists: a code or a name.
+
+The table is data in English, French and Arabic, with a `dataVersion`: plain words, no service, no channel, no real category. Genres' words come from US-64's table and quality marks from the matching rules, so no word is kept twice. A test refuses a word that has two themes in one kind.
+
+**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. A throw-away reader took 0.1 to 0.5 s for 3,737 names on a busy laptop. On the TV: UNVERIFIED.
+
+### 4. When the name says no language
+About four names in ten. Two signals may still place such a list, in this order:
+
+| Signal | It places the list when | Its limit |
+|---|---|---|
+| **Its own titles or channels** (`FR - …`, `AR: …`) | at least 10 of them say a language, these are half of the list or more, and 8 in 10 of them agree | Known only once the list was read, so from the next opening. **With an index it isn't needed:** each title is placed by its own marks |
+| **The account's other categories** | at least 10 of the same kind say a language, and 9 in 10 the same one | It says nothing for an account that mixes languages |
+
+- **A signal places, and does nothing else:** no chip, no tag, no effect on US-63 or on subtitles. A wrong guess puts a list in the wrong place; it never hides one: when the language it gives is switched off for that account, the list stays under "Language not said". Such lists come after those whose names say the language.
+- **Each is tried first on the names that do say their language** (§8). It is turned on from 95 right in 100. The numbers of the table are a proposal.
+- **An English word isn't a sign of English films:** providers write in English for everybody.
+
+**What remains is shown by theme, under "Language not said":** Action, Comedy, Children… with the same twelve at most. A name can say what the films are and not in which language. The foot of "Arabic, action" names "Action, language not said" and opens it.
+
+**A name that says neither** (`EXAMPLE+`) is in "Others" there. It isn't a pile without a name: its lists are the rows under it, by the names their providers gave them. **With an index its titles are also under their own genre,** title by title: "Action, language not said" has every action film that nothing says a language of, whatever the name of its list. This is where TMDB's genres help most (§9).
+
+### 5. Reading a hundred lists
+One theme can gather over a hundred lists. **Nothing is read before the entry stays open** (350 ms, as today).
+
+1. **Two accounts of one server are read as one only when their lists are the same.**
+   - *The server* is the account's `sourceKey`, never its `libraryKey`: an account that was replaced may have kept the library of another server, where the same IDs are other channels.
+   - *The same lists:* equal categories (IDs and names, so their number too), and then the first list that is opened, asked of both, gives the same streams. The device keeps that answer for the two until the categories of one change. **Any difference, and each account is read on its own:** a package with more channels loses none. That one equal list speaks for the others is UNVERIFIED (G0-9).
+   - *Read as one:* the account in use is asked when it is one of them, else the first. The other gives the same streams under its own login, as a source of the row or a copy on the card, and is asked for one only when it plays (ADR-0020 §13).
+2. **The order:** the first list of the server in use, the first of each other server in the accounts' order, then the second ones; an account read on its own comes in its server's turns, after its neighbour. The rows are in that order whichever server answers first; one that hasn't answered in 3 s is passed.
+3. **The pace:** one list at a time a server, two servers at once. While something plays, an entry opened over the picture reads the first list of each server, and no more by itself.
+4. **Live TV: the rest comes by itself** while the entry stays open, **up to 5,000 channels** on the TV and the iPhone, 10,000 elsewhere. The largest account has 55 channels a list on average, so 5,000 are about 90 lists. That can be more than an account's whole Live TV: rule 5 is kept by asking for one category at a time and by this bound. It stops when one leaves or a channel starts, and goes on at the same place. The lists stay 12 h in the cache. **The time of a hundred lists is UNVERIFIED:** PR 3a measures it before a screen uses it.
+5. **Films and series without an index:** the next list is asked 40 cards before the end of the grid, not before, up to US-71's bound (10,000 copies on the TV, 20,000 elsewhere). A list of films can be 2.3 MB.
+
+**What the person sees meanwhile:**
+- the first rows as soon as today's category would show them;
+- at the foot: "31 lists of 104 read". The count says "640 and more" until the list is whole;
+- nothing moves: a later list adds rows at the end, or a source to a row that is there;
+- Sort is there only when the list is whole;
+- past the bound: "5,000 channels are here. The others are in the provider's categories", with the way to them. A country chosen reads that country's lists only, and is the short way through a long list;
+- a row of ornaments that a provider uses as a heading (`#### NAME ####`) is no channel: not shown, not in a zap list.
+
+**Zapping** goes through the rows there were when the channel was chosen, and starts over at the end (US-20).
+
+### 6. Films and series with the home server's index
+- **The index answers by title,** newest first, a page of 100 at a time, 2,000 cards at most (US-64 has 500 for its filters; a proposal). An entry asks for its language and its genres, **and for the titles of the categories whose names say it** (`alsoIn`, new in the contract). A theme that no genre says (4K, collections, sport) asks for those categories only, and "language not said" for the titles that no category and no mark says a language of (`unsaid`, new too).
+- **A category's name gives its genre** to the titles that have none, when the index is built. The companion runs the same code as the device.
+- **The years** ask for the title's own year, and in one language for both. The year in a list's name counts only for a title without one. **The genres** under a year are those that the first page counted.
+- **One index is enough for accounts that have the same lists** (§5.1); any others have one each.
+- An account without an index gives its lists (§5) after the titles of the others. Until an index answers, those lists are there: the grid is never empty.
+- **Who starts the preparation of a catalogue: put to the owner** (OD-29 left it open). OD-23 and OD-27 allow it for Search and for a smart category that stays on screen. Salon's categories are the first thing Movies and Series show, so with the same rule nearly every visit would ask: once a day a server at most, one catalogue at a time, up to two minutes each.
+  - **Yes** (recommended), by OD-27's rules as they are: the list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it.
+  - **No, and until the owner answers:** the entries use the indexes that Search made, and the lists by name else; "Films 2026" and its genres are then up to date only where somebody opens Search now and then.
+  - One value in the code holds the answer.
+
+### 7. What stays, and what becomes one
+- **US-64's presets become entries of this list,** from the same table: "Top rated", "Dubbed into Arabic"; "Recent films in ‹language›" becomes that language's New arrivals, on Home too. The filters that the household makes itself stay as they are. One mechanism, one list, one setting: `smart.categories` gains the view, the order of the languages, and Salon's IDs among the hidden ones. No screen has written it yet.
+- **Untouched:** favourites, what is hidden or shown by hand, the content languages, the adult switch, the order chosen in a grid. All of them are about a provider's category or a title, and stay so. Salon keeps no order of categories today.
+- **Hiding a Salon category** takes that entry off the rail and does nothing else: it writes the entry's ID, never a `hide` on the lists behind it, which `GroupedLists.hide` would do to a hundred of them. Salon says so ("Arabic, sport is off the list. Its channels stay in the search and in the provider's categories"), and Settings brings it back, as it does a hidden category today.
+- **The provider's categories are one step away, twice:** the last row of the rail opens the rail as it is today; and the sheet of an entry names the lists it is made of, each of which opens. A setting makes that rail the first one.
+- **One account chosen, or one account alone:** the same list from its own categories. No copies are joined (US-71 AC12).
+
+### 8. Counting on real names
+Nobody writes these rules from memory alone, and no agent reads a real name. `measureReading` reads names and gives **numbers and our own rules' phrases, never a word of a name**; a test holds that. The orchestrator runs it on the owner's computer over a private file. The words that no rule knew go to a second file, outside any repository. From these the orchestrator gives the words to add, in plain words. The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
+
+### 9. TMDB (`CMP-06`)
+**The home server asks TMDB, never a device.** It fills the genre, the year and the rating that the provider leaves empty; it changes none that is there. Read on 2026-12-24 in TMDB's documents:
+
+- **The terms:** free for non-commercial use; nothing kept over 6 months; everything deleted when the licence ends; its logo and its notice in the app; no use with an AI application, so no agent is given its data. About 40 requests a second at most, and a 429 to respect.
+- **What leaves the house:** a film's title, its year or its TMDB number, and the owner's key. No account, no provider, nothing about who watches. The key stays in a file on the server.
+- **At night, slowly:** one request at a time, 4 a second at most, from 01:00 to 07:00, not while an index is built. The five accounts measured have 133,647 films and series together (docs/09 §2.7): 9 h 17 at one request each, so two nights, and less for the titles that several accounts share; four at two requests each. First the films of the last three years without a genre, then the newest added.
+- **A match is sure or isn't made.** The provider's TMDB number is believed only when what it leads to has the same title, in one of the languages TMDB has it in, and the same year when the provider gives one. Without a number: one single answer with the same title and the same year, on one single page of results. Any doubt: nothing.
+- **What is kept:** numbers only (genres, year, rating, the day), about 20 bytes a title, so under 3 MB for those five accounts; asked again after 150 days, deleted at 180. **The nightly backup leaves out** the key, these numbers and the index files, all of which can be made or typed again: a monthly copy would keep them past the six months. **They stay on the server:** a favourite keeps a copy of its film on the device for years, so a page never carries a TMDB fact, only the titles that it helped to find.
+- **No key: nothing of this runs.** The owner has it since 2026-12-25 and types it themselves, once, into a file on the home server that only the companion reads: it never passes through the repository, a transcript, a chat or an agent (`CMP-06` §5).
+- **Lost and taken away aren't the same.** Taken away, with the command that does it: the cache and the index files that hold its facts are deleted, and no backup has them. Lost, as after a restore or a rebuild of the container: nothing is asked, and the runbook, the log and Diagnostics say so.
+
+### 10. Where things are kept
+| Where | What |
+|---|---|
+| The repository | Groups, themes, plain words, invented names. No real name |
+| The device, with the settings and the backup | The view, the order of the languages, the entries taken off the rail |
+| The device, in the cache | What each name says and the language that a list's own titles say, until a newer list takes their place, so that the next opening is drawn at once; which accounts of a server have the same lists |
+| The home server | Genre bits in the index file, TMDB's numbers in a file of their own. Nothing of a household's entries, and never that two accounts belong together |
+
+**Without the companion** (production today): the whole list from the names, for Live TV without any difference; for films the entries that names say, a year only where a list names it, no "Top rated", no genre under a year. **Without a key:** the provider's genres and those of the lists' names.
+
+## Consequences
+- **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
+- **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
+- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (`alsoIn`, `unsaid`, the genre counts, genres from names; TMDB's numbers in the index), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+
+## Alternatives considered
+- **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.
+- **An AI service to sort the names:** rejected. It would send the providers' names out of the house (ADR-0001), give another answer another day, and need the Internet to show a list. The same for a model on the home server, which hasn't the memory for one (ADR-0011's budget).
+- **Make the categories on the server alone:** rejected. Production has no companion, and the server would have to know which accounts belong to one household.
+- **A theme first, then its languages** ("Sport", then Arabic, French, English): rejected. The owner puts the language first; Left goes from Arabic sport to French sport in three presses.
+- **All languages in one long rail and nothing else:** rejected. 24 presses from Arabic to English.
+- **A row on the rail for each year in each language:** rejected. Nine entries more, for what Left gives.
+- **The accounts of one server always read as one,** or by their `libraryKey`: rejected. Channels of the larger package would be gone without a word, or another server's would play.
+- **Leave the unread names under "Others":** rejected. It would be the longest entry of all, and most of these names say a theme.
+- **Read every list of an entry at once:** rejected. It is a burst that a provider may refuse, for lists that nobody scrolls to.
+- **A match of titles close to each other, or without a year, in TMDB:** rejected. A wrong genre puts a film where nobody looks for it, and nobody corrects it.
+- **TMDB from the devices:** rejected. The key would be in every device, and TMDB would see what each screen shows. ADR-0019 had rejected it for the languages too; that stands: TMDB doesn't know the language of a provider's copy.
+- **TMDB's own lists of a year's films** (`/discover`), then look for them in the catalogue: kept for later. It finds what is well known; it says nothing of the rest.
+
+## Amendments
+| Date | Change | Reference |
+|---|---|---|
+| 2026-12-25 | New ADR, proposed. | OD-29; `US-72`, `CMP-06` |

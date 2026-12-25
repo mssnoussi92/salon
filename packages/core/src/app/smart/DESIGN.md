@@ -152,6 +152,8 @@ A smart category uses the search's `AccountIndexes` (`core/app/search`), so ther
 **The one that was open last is kept** for a Back, whole, with its account's answers: there at once, without a request. Reopened, it asks behind the cards for what was on its way when it was left and for what had failed; and for everything again when an account, what a library shows, or the `builtAt` of an index is another one. Another entry lets it go. One is kept and no more: a grid of 500 cards is the largest thing on a page.
 
 ## 7. The presets
+(2026-12-25, OD-29: with `US-72` they become entries of Salon's own categories, one list and one setting, by its PR 6: [ADR-0024](../../../../../docs/adr/0024-salon-categories.md) §7. Until then they are as below.)
+
 Five at most, there without a setting (`presetsFor`):
 
 | ID | English | Français | Filter | When |
