@@ -302,7 +302,7 @@ function page(title: string): ScreenModule {
 }
 
 /** Stand-ins for the screens Live TV leads to. */
-function standIns(languagesPage: boolean): FeatureModule {
+function standIns(languagesPage: boolean, search: boolean): FeatureModule {
   return {
     id: 'stand-ins',
     routes: [
@@ -320,6 +320,16 @@ function standIns(languagesPage: boolean): FeatureModule {
         section: 'settings',
         load: () => Promise.resolve(page('Settings')),
       },
+      ...(search
+        ? [
+            {
+              pattern: '/search',
+              topLevel: true,
+              section: 'search' as const,
+              load: () => Promise.resolve(page('Search')),
+            },
+          ]
+        : []),
       ...(languagesPage
         ? [
             {
@@ -398,6 +408,8 @@ export interface LiveOptions {
   readonly languages?: ContentLanguageService;
   /** Whether Settings → Content languages exists (US-63b). Default true. */
   readonly languagesPage?: boolean;
+  /** Whether there is a Search screen, and so its tab (US-37). Default false. */
+  readonly search?: boolean;
   /** The catalogue's first answers, before the screen opens. */
   readonly setup?: (catalogue: FakeCatalogue) => void;
   /** Where the app opens; default `/live`. Null: Home only. */
@@ -468,7 +480,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [
-      standIns(options.languagesPage !== false),
+      standIns(options.languagesPage !== false, options.search === true),
       liveFeature({
         session: { active },
         player,

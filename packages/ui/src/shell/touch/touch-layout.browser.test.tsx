@@ -266,6 +266,38 @@ describe('the table (05 §2.13, §3.1)', () => {
   }
 });
 
+describe('the table on its side, with the five tabs and a key (US-37, UI-17)', () => {
+  // The Fold closed, then with the browser's own bar over the page.
+  for (const height of [344, 280]) {
+    it(`882 × ${String(height)}: the key is whole at the foot, and every tab can be reached`, async () => {
+      await page.viewport(882, height);
+      const said = writable<Said>({ slot: RESUME });
+      const t = await start([
+        route('/home', said, { topLevel: true, section: 'home' }, LONG_PAGE),
+        route('/search', writable({}), { topLevel: true, section: 'search' }),
+      ]);
+      const tabs = t.tabs();
+      expect(tabs).toHaveLength(5);
+      const key = box(t.item('/resume'));
+      expect([key.width, key.height, key.bottom]).toEqual([56, 56, height - 4]);
+      const scroller = tabs[0]?.closest('nav');
+      if (scroller === null || scroller === undefined) throw new Error('no tabs');
+      expect(scroller.scrollHeight > scroller.clientHeight).toBe(height < 344);
+      expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+      expect(box(scroller).bottom).toBeLessThanOrEqual(key.top);
+      for (const [i, tab] of tabs.entries()) {
+        scroller.scrollTo({ top: i < 2 ? 0 : scroller.scrollHeight, behavior: 'instant' });
+        const at = box(tab);
+        expect(at.height).toBeGreaterThanOrEqual(48);
+        expect(at.top).toBeGreaterThanOrEqual(0);
+        expect(at.bottom).toBeLessThanOrEqual(key.top);
+        const gap = i === 0 ? 8 : at.top - box(tabs[i - 1]).bottom;
+        expect(gap).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+});
+
 describe('folding while a sheet is open (05 §3.5)', () => {
   it('the sheet moves from the foot to the side and back, whole, with ✕ in sight and the focus in it', async () => {
     await page.viewport(412, 915);

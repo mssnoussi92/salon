@@ -535,7 +535,7 @@ flowchart TD
 | **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | The same top line at desktop sizes | auto-fill, 160–220 px each (5 at 1366 and at 1440, there 196 wide; 7 at 1920) | The window at the inline-end, the rows on the table, the page scrolls |
 | **Tablet, Fold open** | portrait and landscape | 600–1023 wide, touch | 20 | The table at the foot: tabs at the start, the slot at the end | 4–6 (auto-fill, min 124 px) | Two pages: the window and four cards; then the evening grid |
 | **Phone portrait** | — | < 600 wide (360–430) | 20, or 16 under 400 wide, + safe-area insets | The table at the foot: the slot, then five tabs (four before `US-37`). Under 400 wide the second and the last, "TV en direct" and "Recherche", take half as much again, so every word keeps its size and its one line at 344; the same from 744 to 799 wide, where the five have half the width | **3** (118 px at 412) | The window, "Continue", "On now" |
-| **Phone landscape** | — | touch and height < 500 | 20 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key at its foot | 5–6 | No window (§2.14): the rows, "Continue" first |
+| **Phone landscape** | — | touch and height < 500 | 20 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key whole at its foot: five tabs and the key fill 344 px, on a lower screen the tabs scroll | 5–6 | No window (§2.14): the rows, "Continue" first |
 
 The family is still decided by the UI mode and the size, not by the device: the Android app for the phone and tablet uses the touch family, the one for Android TV the TV family (§3.7).
 

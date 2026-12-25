@@ -48,7 +48,7 @@ const frames = async (count = 4): Promise<void> => {
 };
 
 /** Twenty channels: an Arabic name, then one without a programme, then the others with theirs. */
-async function open(size: Size, count = 5, at = 0): Promise<Live> {
+async function open(size: Size, count = 5, at = 0, search = false): Promise<Live> {
   const [width, height] = SIZES[size];
   const list = channels(20).map((item, i): ItemSummary => {
     return i === 0 ? { ...item, name: ARABIC, title: ARABIC } : item;
@@ -58,6 +58,7 @@ async function open(size: Size, count = 5, at = 0): Promise<Live> {
     uiMode: size === 'laptop' ? 'desktop' : 'touch',
     viewport: { width, height },
     locale: 'fr-FR',
+    search,
     open: `/live/c/${String(100 + at)}`,
     setup: (catalogue) => {
       catalogue.categories.mockResolvedValue(cached(categories(count)));
@@ -148,6 +149,22 @@ describe.each(['phone', 'small', 'fold'] as const)('touch, the %s', (size) => {
     const last = rows(l).find((row) => row.textContent?.includes('Channel 20') === true);
     expect(box(last).bottom).toBeLessThanOrEqual(table.top + 1);
     expect(box(last).bottom).toBeGreaterThan(table.top - 98);
+  });
+});
+
+describe('a phone held sideways', () => {
+  it('the key to the categories is whole on the screen as Live TV opens, under the five tabs', async () => {
+    const l = await open('sideways', 5, 0, true);
+    const tabs = [...l.host.querySelectorAll('nav [role="tab"], nav button')].map(box);
+    expect(tabs).toHaveLength(5);
+    const key = box(l.button(liveFr['live.category.all']));
+    expect(key.height).toBe(56);
+    expect(key.top).toBeGreaterThanOrEqual(tabs[4]?.bottom ?? Infinity);
+    expect(key.bottom).toBeLessThanOrEqual(SIZES.sideways[1]);
+    for (const tab of tabs) {
+      expect(tab.top).toBeGreaterThanOrEqual(0);
+      expect(tab.height).toBeGreaterThanOrEqual(48);
+    }
   });
 });
 
