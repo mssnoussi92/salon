@@ -202,6 +202,34 @@ describe('favourites', () => {
     expect(await stored()).toEqual({ title: 'Example 1' });
   });
 
+  it('a copy that doesn’t say it is adult keeps the mark of the record it replaces, a star and a position; a new record doesn’t (CHORE-CARDS-20)', async () => {
+    const { repo } = await openTestLibrary();
+    const { snapshot, ...film } = snapshotOf('movie', '1');
+    const star = (adult: boolean, on = true) =>
+      repo.setFavourite({ ...film, snapshot: { ...snapshot, ...(adult ? { adult } : {}) } }, on);
+    const at = (positionSec: number, adult = false) =>
+      repo.saveProgress({
+        ...film,
+        kind: 'movie',
+        positionSec,
+        snapshot: { ...snapshot, ...(adult ? { adult } : {}) },
+      });
+    const marks = async () =>
+      [...(await repo.favourites(LIBRARY)), ...(await repo.progress(LIBRARY))].map(
+        (record) => record.snapshot.adult === true,
+      );
+    await star(true);
+    await star(false);
+    await at(100, true);
+    await at(200);
+    expect(await marks()).toEqual([true, true]);
+    await star(false, false);
+    await star(false);
+    await repo.removeProgress(film.itemKey);
+    await at(300);
+    expect(await marks()).toEqual([false, false]);
+  });
+
   it('keeps an image without credentials and every optional field', async () => {
     const { repo } = await openTestLibrary();
     const snapshot = {

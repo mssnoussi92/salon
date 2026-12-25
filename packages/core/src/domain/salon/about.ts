@@ -30,6 +30,7 @@ export const THEME_IDS = [
   'science-fiction',
   'kids',
   'documentary',
+  'platform',
   'saga',
   'uhd',
   'shows',
@@ -42,6 +43,29 @@ export const THEME_IDS = [
   'other',
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
+
+/**
+ * The streaming services that providers name lists of films and series after, in the order of their rows
+ * under `platform` (ADR-0024 §3, AM-53). Names of public services to read a name by, and nothing else of
+ * theirs: no logo, no picture, no address (ADR-0001).
+ */
+export const PLATFORM_IDS = [
+  'netflix',
+  'disney',
+  'prime',
+  'apple',
+  'max',
+  'paramount',
+  'hulu',
+  'peacock',
+  'shahid',
+  'osn',
+  'starzplay',
+  'tod',
+  'showtime',
+  'discovery',
+] as const;
+export type PlatformId = (typeof PLATFORM_IDS)[number];
 
 /** Films only: a year of its own, `2026`. */
 export type FilmYear = number;
@@ -90,4 +114,9 @@ export interface CategoryAbout {
   readonly years: readonly FilmYear[];
   /** Of an Arabic list, or of one that says no language: a signal may still place that one. */
   readonly countries: readonly CountryId[];
+  /**
+   * Of the theme `platform` alone. None: the name doesn't say which ("Originals"). Absent: an older
+   * version read the list (themes 1).
+   */
+  readonly platforms?: readonly PlatformId[];
 }

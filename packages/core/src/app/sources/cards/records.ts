@@ -20,6 +20,7 @@ import {
 import type { OnAccount } from '../../library/accounts-library.ts';
 import { itemOfRecord } from '../../library/snapshot.ts';
 import type { AccountItem } from '../types.ts';
+import { isMarkedAdult } from './adult-marks.ts';
 import { createCardJoin, type KeyedCopy } from './join.ts';
 import type { TitleCard, TitleRecords } from './types.ts';
 
@@ -224,10 +225,6 @@ function joinBy<T extends Joinable>(
   }
   return groups.sort(([a], [b]) => placeOf(a) - placeOf(b));
 }
-
-/** In an adult category, or adult itself, as its own account says. */
-export const isMarkedAdult = ({ snapshot }: Pick<LibrarySnapshot, 'snapshot'>): boolean =>
-  snapshot.adult === true;
 
 /** What a record is of: its film or its series, by the key of that one in its own library. */
 const titleKeyOf = (record: Joinable): ItemKey =>

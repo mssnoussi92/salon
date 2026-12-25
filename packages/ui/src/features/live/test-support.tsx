@@ -503,6 +503,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         'main button, [data-focus-id$="/slot"] button, [role="dialog"] button',
       ),
     ].filter((b): b is HTMLButtonElement => b instanceof HTMLButtonElement);
+  let downAt = 0;
   const live: Live = {
     shell,
     engine,
@@ -517,7 +518,9 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     press(action, phase = 'down') {
       let consumed = false;
       sync(() => {
-        const event: InputEvent = { action, phase, heldMs: 0, at: 0, source: 'keys' };
+        const at = clock.monotonic();
+        if (phase === 'down') downAt = at;
+        const event: InputEvent = { action, phase, heldMs: at - downAt, at, source: 'keys' };
         consumed = shell.handle(event);
       });
       return consumed;
