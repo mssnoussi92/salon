@@ -165,6 +165,9 @@
 
 .oneLine .title {
   flex: 0 1 auto;
+
+  /* It gives way to the facts and the chips. */
+  min-inline-size: 0;
   max-inline-size: 48rem;
 }
 
