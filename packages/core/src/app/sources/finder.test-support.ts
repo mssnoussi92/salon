@@ -15,6 +15,7 @@ import {
   type TestClock,
 } from '../../data/catalogue.test-support.ts';
 import {
+  createCategoryTagger,
   fail,
   libraryKeyOf,
   sourceKeyOf,
@@ -249,6 +250,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
   const clock = testClock();
   const transport = new PanelsTransport(setup.answer, clock);
   const runtime = createDataRuntime({
+    tagger: createCategoryTagger(),
     transport,
     clock,
     log: new RecordingLogger(),

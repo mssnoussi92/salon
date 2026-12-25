@@ -58,6 +58,7 @@ describe('US-63 AC4: classifier checks, word for word', () => {
           matched: [],
           notSure: true,
           unclaimed: [name.toLowerCase()],
+          places: [],
         });
         expect(groupOf(result.tags)).toBe('not-sure');
         expect(tickedByDefault(result.tags)).toBe(true);
@@ -206,15 +207,14 @@ describe('rule 4: country names', () => {
 });
 
 describe('"not sure" is a result of its own, never a guess', () => {
-  it('Arabic script alone is never a signal', () => {
-    for (const name of [
-      'قنوات مثال',
-      'أفلام مثال',
-      'Example Movies | أفلام مثال',
-      'مثال الأطفال',
-    ]) {
+  it('Arabic words beside others are no signal: only a name wholly in Arabic letters is (rule 5)', () => {
+    for (const name of ['Example Movies | أفلام مثال', 'Example مثال', 'مثال | Example 2']) {
       expect(classify(name, 'live'), name).toMatchObject({ tags: [], matched: [], notSure: true });
     }
+    expect(classify('قنوات مثال', 'live')).toMatchObject({
+      tags: ['ar'],
+      matched: [{ rule: 'script', tag: 'ar', phrase: '' }],
+    });
   });
 
   it('nothing is inferred from genre words, codes that are not languages, or empty names', () => {
@@ -230,6 +230,8 @@ describe('"not sure" is a result of its own, never a guess', () => {
       const name = [0, 1, 2, 3]
         .map((k) => (words[(i * 7 + k * 3) % words.length] as string) + separators[(i + k) % 6])
         .join('');
+      // Rule 5 has the names in Arabic letters alone.
+      if (!/[a-z]{3}/.test(name)) continue;
       expect(classify(name, 'live').notSure, name).toBe(true);
     }
   });
@@ -270,7 +272,6 @@ describe('the rules are data', () => {
     markers: { sub: ['Subs', '[]'] },
     prefixes: { fr: ['FRA', 'FRANCE', 'F R'], en: ['FRA'] },
     words: { en: ['Inglés', 'English Subs'], other: ['Example Words Here'] },
-    countries: {},
     categories: NO_CATEGORY_RULES,
   };
 
@@ -335,6 +336,8 @@ describe('the words no rule consumed, and an item name read for matching (CORE-1
     expect(classify('French Movies | أفلام فرنسية').unclaimed).toEqual(['movies', 'افلام']);
     expect(classify('Turkish Series [مترجم]', 'series').unclaimed).toEqual(['series']);
     expect(classify('Example Tunisia تونس', 'live').unclaimed).toEqual(['example']);
+    // Not lost for matching: the tag says "Arabic", the place which country.
+    expect(classify('Example Tunisia تونس', 'live').places).toEqual(['tn']);
     // Country names count on live only: on films they stay.
     expect(classify('Example Tunisia تونس', 'movie').unclaimed).toEqual([
       'example',

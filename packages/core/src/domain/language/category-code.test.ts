@@ -60,6 +60,48 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['CA | FR | EXAMPLE', '-', 'fr'],
     ['AF | AR | EXAMPLE', '-', 'ar'],
     ['VOD | FR', '-', 'fr', 'movie'],
+    ['VOD TR EXAMPLE', '-', 'other', 'movie'],
+    ['SERIES TR | EXAMPLE', '-', 'other', 'series'],
+  ],
+  'two codes: both count': [
+    ['|EN-AR| EXAMPLE', 'en', 'ar en', 'movie'],
+    ['|TR-AR| EXAMPLE', 'other', 'ar other', 'movie'],
+    ['|IN-EN| EXAMPLE', '-', 'en other', 'movie'],
+    ['|AT-DE| EXAMPLE', '-', 'other', 'movie'],
+    ['|BE-FR| EXAMPLE', '-', 'fr', 'movie'],
+    ['|VOD-FR| EXAMPLE', '-', 'fr', 'movie'],
+    ['FR/EN | EXAMPLE', '-', 'fr en', 'movie'],
+    ['AR & TR | EXAMPLE', '-', 'ar other', 'series'],
+    ['TR | AR | EXAMPLE', 'other', 'ar other', 'series'],
+  ],
+  'a code last': [
+    ['⭐ EXAMPLE FR', '-', 'fr'],
+    ['EXAMPLE EXAMPLE TR', '-', 'other', 'series'],
+    ['EXAMPLE TR HD', '-', 'other'],
+    ['Example IT', '-', 'other'],
+    ['Example EN', '-', 'en', 'movie'],
+    ['EXAMPLE | AR', '-', 'ar', 'movie'],
+    ['EXAMPLE [ES] 4K', '-', 'other', 'movie'],
+    ['Example (US)', '-', 'en', 'series'],
+    ['EXAMPLE - DE', '-', 'other', 'movie'],
+  ],
+  'styled letters': [
+    ['ᴛʀ • EXAMPLE', '-', 'other'],
+    ['ᶠᴿ • EXAMPLE', '-', 'fr'],
+    ['𝐀𝐑 • EXAMPLE', '-', 'ar'],
+    ['ＵＫ • EXAMPLE', '-', 'en'],
+    ['🅵🆁 EXAMPLE', '-', 'fr'],
+    ['EXAMPLE ꜰʀ ᴴᴰ', '-', 'fr'],
+    ['ᴀʀᴀʙɪᴄ EXAMPLE', '-', 'ar', 'movie'],
+  ],
+  'in Arabic letters alone': [
+    ['قنوات مثال', '-', 'ar'],
+    ['أفلام مثال 2024', '-', 'ar', 'movie'],
+    ['مثال الأطفال HD', '-', 'ar'],
+    ['مسلسلات مثال ٢٠٢٤', '-', 'ar', 'series'],
+    ['أفلام مثال مصر', '-', 'ar', 'movie'],
+    ['أفلام مثال هندية', 'other', 'other', 'movie'],
+    ['مسلسلات مثال [مترجم]', 'sub', 'sub', 'series'],
   ],
   'a code in capitals, and only a space': [
     ['FR EXAMPLE HD', '-', 'fr'],
@@ -69,6 +111,7 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['EN Series', '-', 'en', 'series'],
     ['DE Example', '-', 'other', 'series'],
     ['EU | ESP EXAMPLE', '-', 'other'],
+    ['FR.1 EXAMPLE', '-', 'fr'],
     ['FR HD | EXAMPLE', '-', 'fr'],
     ['TR', '-', 'other'],
   ],
@@ -80,6 +123,12 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['SRB • EXAMPLE', '-', 'other'],
     ['RE | EXAMPLE', '-', 'fr'],
     ['AU | EXAMPLE', '-', 'en'],
+    ['SA| EXAMPLE', '-', 'ar'],
+    ['|KW| EXAMPLE', '-', 'ar', 'series'],
+    ['POL | EXAMPLE', '-', 'other'],
+    ['|KURD| EXAMPLE', '-', 'other', 'series'],
+    ['TURKEY | Example', '-', 'other', 'series'],
+    ['|KOREA| Example', '-', 'other', 'series'],
     ['Example Serbia', '-', 'other'],
     ['Example Hongrie', '-', 'other'],
     ['Example Österreich', '-', 'other'],
@@ -104,7 +153,15 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Example Belgique', '-', '-'],
     ['Example Georgia', '-', '-'],
     ['Example Serbia', '-', '-', 'movie'],
-    ['مثال الأطفال', '-', '-'],
+    ['Example مثال', '-', '-', 'movie'],
+    ['أفلام مثال أجنبية', '-', '-', 'movie'],
+    ['أفلام مثال الهند', '-', '-', 'movie'],
+    ['مثال أوروبي', '-', '-'],
+    ['مثال گ', '-', '-'],
+    ['فیلم مثال', '-', '-', 'movie'],
+    ['|XX-FR| EXAMPLE', '-', '-', 'movie'],
+    ['|4K-HD| EXAMPLE', '-', '-', 'movie'],
+    ['|EXAMPLE| Example', '-', '-', 'series'],
   ],
   'a trap: a word, an article or a name that looks like a code': [
     ['IT EXAMPLE', '-', '-', 'movie'],
@@ -126,7 +183,7 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['Tr Example', '-', '-', 'movie'],
     ['FR & EN EXAMPLE', '-', '-', 'movie'],
     ['FR EN EXAMPLE', '-', '-', 'movie'],
-    ['FR/EN | EXAMPLE', '-', '-', 'movie'],
+    ['EXAMPLE FR & EN', '-', '-', 'movie'],
     ['ES-EXAMPLE', 'other', '-'],
     ['En-Example', 'en', '-'],
     ['AT-EXAMPLE', '-', '-'],
@@ -135,28 +192,40 @@ const NAMES: Readonly<Record<string, readonly Name[]>> = {
     ['TV-MA | EXAMPLE', '-', '-', 'series'],
     ['Col·Example', '-', '-', 'movie'],
     ['Sci-Fi EXAMPLE', '-', '-', 'movie'],
+    ['SCI FI', '-', '-', 'movie'],
+    ['EXAMPLE IT', '-', '-', 'movie'],
+    ['EXAMPLE PL', '-', '-'],
+    ['Example PL', '-', '-'],
+    ['Example Tr', '-', '-', 'movie'],
+    ['EXAMPLE-DE', '-', '-', 'movie'],
+    ['FILM NO EXAMPLE', '-', '-', 'movie'],
+    ['TV MA', '-', '-', 'series'],
+    ['Example ᴴᴰ', '-', '-'],
+    ['🅿 EXAMPLE', '-', '-'],
   ],
 };
 
 const ALL = Object.values(NAMES).flat();
-const tagsOf = ([name, , , kind = 'live']: Name, rules = CONTENT_LANGUAGE_RULES): string =>
+const tagsOf = (name: string, kind: CatalogueKind, rules = CONTENT_LANGUAGE_RULES): string =>
   classifyCategory(name, kind, rules).tags.join(' ') || '-';
 
 describe('names read by version 1 and by version 2', () => {
   for (const [form, names] of Object.entries(NAMES)) {
-    it.each(names)(`${form}: %s`, (...name) => {
-      expect(tagsOf(name, RULES_V1), 'version 1').toBe(name[1]);
-      expect(tagsOf(name), 'version 2').toBe(name[2]);
-    });
+    for (const [name, v1, v2, kind = 'live'] of names) {
+      it(`${form}: ${name}`, () => {
+        expect(tagsOf(name, kind), 'version 2').toBe(v2);
+        // Version 1 left styled letters as they were; its rules here are read by today's code.
+        if (form !== 'styled letters') expect(tagsOf(name, kind, RULES_V1), 'version 1').toBe(v1);
+      });
+    }
   }
 
   it('the figures of the brief', () => {
-    const read = (rules = CONTENT_LANGUAGE_RULES): number =>
-      ALL.filter((name) => tagsOf(name, rules) !== '-').length;
-    expect({ names: ALL.length, v1: read(RULES_V1), v2: read() }).toEqual({
-      names: 111,
-      v1: 15,
-      v2: 66,
+    const read = (version: 1 | 2): number => ALL.filter((name) => name[version] !== '-').length;
+    expect({ names: ALL.length, v1: read(1), v2: read(2) }).toEqual({
+      names: 170,
+      v1: 20,
+      v2: 107,
     });
   });
 });
@@ -171,23 +240,49 @@ describe('what a name keeps to match by (ADR-0020 §2.1)', () => {
     ['FR • SPORTS', 'live'],
     ['FR SPORTS', 'live'],
     ['[FR] SPORTS', 'live'],
+    ['ꜰʀ • SPORTS', 'live'],
+    ['SPORTS FR', 'live'],
+    ['France Sports', 'live'],
     ['EU | FR | SPORTS', 'live'],
     ['LIVE | FR | SPORTS', 'live'],
     ['VOD | FR - SPORTS', 'movie'],
+    ['|VOD-FR| SPORTS', 'movie'],
+    ['VOD FR SPORTS', 'movie'],
     ['SRS | FR - SPORTS', 'series'],
   ] as const)('%s is FR | SPORTS of another account', (name, kind) => {
-    expect(read(name, kind).unclaimed).toEqual(['sports']);
+    expect(read(name, kind)).toMatchObject({ unclaimed: ['sports'], places: [] });
     expect(keyOf(name, kind)).toBe(keyOf('FR | SPORTS', kind));
   });
 
   it.each([
+    ['TR • SPORTS', 'live'],
+    ['TUR | SPORTS', 'live'],
+    ['ᴛʀ • SPORTS', 'live'],
+    ['EU | TR | SPORTS', 'live'],
+    ['Turkish Sports', 'live'],
+    ['Sports Turkey', 'live'],
+    ['Sports تركيا', 'live'],
+    ['TURKEY | SPORTS', 'series'],
+  ] as const)('%s is TR | SPORTS of another account', (name, kind) => {
+    expect(read(name, kind)).toMatchObject({ unclaimed: ['sports'], places: ['tr'] });
+    expect(keyOf(name, kind)).toBe(keyOf('TR | SPORTS', kind));
+  });
+
+  it.each([
     // A tag doesn't say which language, or which country.
+    ['TR | SPORTS', 'DE | SPORTS', 'live'],
     ['TR • SPORTS', 'DE • SPORTS', 'live'],
-    ['MA • SPORTS', 'EG • SPORTS', 'live'],
-    ['US • SPORTS', 'UK • SPORTS', 'live'],
+    ['Turkish Series', 'Korean Series', 'series'],
+    ['MA | SPORTS', 'EG | SPORTS', 'live'],
+    ['MA | SPORTS', 'AR | SPORTS', 'live'],
+    ['US | SPORTS', 'UK | SPORTS', 'live'],
+    ['UK | SPORTS', 'EN | SPORTS', 'live'],
     ['AU | SPORTS', 'UK | SPORTS', 'live'],
-    ['SRB | SPORTS', 'CRO | SPORTS', 'live'],
+    ['Tunisia تونس', 'Egypt مصر', 'live'],
     ['Serbia', 'Croatia', 'live'],
+    ['|AR-TR| SPORTS', '|AR-IN| SPORTS', 'movie'],
+    // Not read, and not the same either.
+    ['BE | SPORTS', 'CH | SPORTS', 'live'],
     // The word before the code says something.
     ['CA | FR | SPORTS', 'FR | SPORTS', 'live'],
     ['4K | FR | SPORTS', 'FR | SPORTS', 'live'],
@@ -196,16 +291,6 @@ describe('what a name keeps to match by (ADR-0020 §2.1)', () => {
     ['MOVIES | FR | EXAMPLE', 'FR | EXAMPLE', 'live'],
   ] as const)('%s and %s stay apart', (a, b, kind) => {
     expect(keyOf(a, kind)).not.toBe(keyOf(b, kind));
-  });
-
-  it('a name that version 1 read has the key it had', () => {
-    for (const [name, v1, , kind = 'live'] of ALL) {
-      if (v1 === '-' || tagsOf([name, '', '', kind]) !== v1) continue;
-      // `UK | …` after a region: the region goes with the code now.
-      if (name.startsWith('EU | UK')) continue;
-      const before = classifyCategory(name, kind, RULES_V1);
-      expect(read(name, kind), name).toEqual(before);
-    }
   });
 });
 

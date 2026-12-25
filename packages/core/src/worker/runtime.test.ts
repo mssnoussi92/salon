@@ -13,7 +13,7 @@ import {
   type TestClock,
 } from '../data/catalogue.test-support.ts';
 import { CACHED_SEARCH } from '../data/search-cached.ts';
-import { fail, type AccountId, type ItemSummary } from '../domain/index.ts';
+import { createCategoryTagger, fail, type AccountId, type ItemSummary } from '../domain/index.ts';
 import {
   MB,
   type CapabilityLimits,
@@ -77,6 +77,7 @@ function compose(options: ComposeOptions = {}): Setup {
   const clock = testClock();
   const published: (readonly string[])[] = [];
   const runtime = createDataRuntime({
+    tagger: createCategoryTagger(),
     transport,
     clock,
     log,
@@ -421,6 +422,7 @@ describe('the data runtime', () => {
     storage.failing = true;
     const log = new RecordingLogger();
     const runtime = createDataRuntime({
+      tagger: createCategoryTagger(),
       transport,
       clock: testClock(),
       log,
@@ -490,6 +492,7 @@ describe('the data runtime', () => {
   it('takes its sources from its dependencies', async () => {
     const transport = new PanelTransport();
     const runtime = createDataRuntime({
+      tagger: createCategoryTagger(),
       transport,
       clock: testClock(),
       log: new RecordingLogger(),
@@ -502,6 +505,7 @@ describe('the data runtime', () => {
       op: 'start',
     });
     const withXtream = createDataRuntime({
+      tagger: createCategoryTagger(),
       transport,
       clock: testClock(),
       log: new RecordingLogger(),

@@ -37,27 +37,33 @@ function topicWords(unclaimed: readonly string[]): string[] {
 }
 
 /**
- * The category key (ADR-0020 §2.1): the kind, the adult flag, the language tags and the topic
- * words. Null when the name has no topic word and the category no tag: never grouped.
+ * The category key (ADR-0020 §2.1): the kind, the adult flag, the language tags, the countries and
+ * languages that the tags don't say, and the topic words. Null when the name has no topic word and
+ * the category no tag: never grouped.
  *
  *   categoryKeyOf({ kind: 'live', name: 'FR | Sports', adult: false, langTags: ['fr'] })
  *   categoryKeyOf({ kind: 'live', name: 'French Sports', adult: false, langTags: ['fr'] }) // equal
+ *   categoryKeyOf({ kind: 'live', name: 'TR • Sports', adult: false, langTags: ['other'] })
+ *   categoryKeyOf({ kind: 'live', name: 'DE | Sports', adult: false, langTags: ['other'] }) // differs
  *   categoryKeyOf({ kind: 'live', name: '|||', adult: false, langTags: [] })              // null
  *
- * The tags are the category's own (`Category.langTags`, what the worker stored); only the topic
- * words are read from the name again, with `rules.language`. The key's text is this module's: only
- * equality counts.
+ * The tags are the category's own (`Category.langTags`, what the worker stored); the places and the
+ * topic words are read from the name again, with `rules.language`. The key's text is this module's:
+ * only equality counts, and it is stored nowhere, so another release may write it another way.
  */
 export function categoryKeyOf(
   category: CategoryKeyInput,
   rules: MatchingRules = MATCHING_RULES,
 ): CategoryMatchKey | null {
-  const topics = topicWords(
-    classifyCategory(category.name, category.kind, rules.language).unclaimed,
-  );
+  const { unclaimed, places } = classifyCategory(category.name, category.kind, rules.language);
+  const topics = topicWords(unclaimed);
   const tags = LANG_TAGS.filter((tag) => category.langTags.includes(tag));
   if (topics.length === 0 && tags.length === 0) return null;
-  return [category.kind, category.adult ? 'adult' : '', tags.join(','), topics.join(' ')].join(
-    FIELD,
-  );
+  return [
+    category.kind,
+    category.adult ? 'adult' : '',
+    tags.join(','),
+    places.join(','),
+    topics.join(' '),
+  ].join(FIELD);
 }

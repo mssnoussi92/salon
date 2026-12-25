@@ -5,6 +5,7 @@
 import * as v from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createCategoryTagger,
   fail,
   itemTitleOf,
   type AccountId,
@@ -89,6 +90,7 @@ async function setup(searchClock: (clock: Clock) => Clock = (clock) => clock) {
 
   function open(accountId: AccountId, source = new FakeSource()) {
     const repo = createCatalogueRepository({
+      tagger: createCategoryTagger(),
       accountId,
       source,
       db,

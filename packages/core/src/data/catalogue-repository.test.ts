@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTENT_LANGUAGE_RULES,
+  createCategoryTagger,
   fail,
   parseAccountId,
   TITLE_RULES,
   type AccountId,
+  type CategoryTagger,
   type ContentLanguageRules,
   type ItemSummary,
 } from '../domain/index.ts';
@@ -60,7 +62,7 @@ interface Options {
   readonly source?: CatalogueSource;
   readonly accountId?: AccountId;
   readonly budgetBytes?: number;
-  readonly languageRules?: ContentLanguageRules;
+  readonly tagger?: CategoryTagger;
   /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
   readonly maxCategoryBytes?: number | null;
   readonly listRefused?: ListRefused;
@@ -80,8 +82,8 @@ async function setup(o: Options = {}) {
     db,
     clock,
     log,
+    tagger: o.tagger ?? createCategoryTagger(),
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
-    ...(o.languageRules === undefined ? {} : { languageRules: o.languageRules }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
     ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
   });
@@ -149,7 +151,7 @@ describe('categories', () => {
       dataVersion,
       prefixes: { ...CONTENT_LANGUAGE_RULES.prefixes, en: ['XY'] },
     };
-    const second = await setup({ storage, languageRules: rules });
+    const second = await setup({ storage, tagger: createCategoryTagger(rules) });
     const tagged = await second.repo.categories('movie');
     expect(tagged).toMatchObject({ origin: 'cache', stale: false, fetchedAt: NOW });
     expect(tagged.data[0]?.langTags).toEqual(['en']);
@@ -173,7 +175,7 @@ describe('categories', () => {
     await flush();
     const dataVersion = CONTENT_LANGUAGE_RULES.dataVersion + 1;
     const rules: ContentLanguageRules = { ...CONTENT_LANGUAGE_RULES, dataVersion };
-    const next = await setup({ storage, clock, languageRules: rules });
+    const next = await setup({ storage, clock, tagger: createCategoryTagger(rules) });
     next.source.categories.set('live', [
       category('live', '1', 'Example'),
       category('live', '2', 'Example 2'),
@@ -187,6 +189,75 @@ describe('categories', () => {
     expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
       { rulesVersion: dataVersion, data: [{ id: '1' }, { id: '2' }] },
     ]);
+  });
+
+  describe('the rules load with the first list that needs them (CORE-18c)', () => {
+    /** Rules that can't be loaded until `works` is true. */
+    function lateTagger(version = CONTENT_LANGUAGE_RULES.dataVersion) {
+      const rules = createCategoryTagger();
+      const late = {
+        version,
+        works: false,
+        loads: 0,
+        load: () => {
+          late.loads += 1;
+          return late.works ? rules.load() : Promise.reject(new Error('http://secret.example/x'));
+        },
+      };
+      return late;
+    }
+
+    it('once for every list, and not for a list whose tags are up to date', async () => {
+      const storage = createMemoryStorage();
+      const tagger = { ...lateTagger(), works: true };
+      const late = Object.assign(lateTagger(), { works: true });
+      const first = await setup({ storage, tagger: late });
+      expect(late.loads).toBe(0);
+      first.source.categories.set('movie', [category('movie', '1', 'FR | Example')]);
+      await Promise.all([first.repo.categories('movie'), first.repo.categories('series')]);
+      expect(late.loads).toBe(1);
+      await flush();
+
+      const second = await setup({ storage, tagger });
+      expect((await second.repo.categories('movie')).data[0]?.langTags).toEqual(['fr']);
+      expect(tagger.loads).toBe(0);
+    });
+
+    it('while they can’t, a new list has no tags, and the next read gives them, with no request', async () => {
+      const tagger = lateTagger();
+      const { repo, source, storage, log } = await setup({ tagger });
+      source.categories.set('live', [category('live', '1', 'DE | Example')]);
+      expect((await repo.categories('live')).data[0]?.langTags).toEqual([]);
+      await flush();
+      const [row] = storage.rows('salon-cache', CACHE_STORES.categories);
+      expect(row).not.toHaveProperty('rulesVersion');
+      expect(JSON.stringify(log.lines)).toContain('language rules not loaded');
+      expect(JSON.stringify(log.lines)).not.toContain('secret');
+
+      tagger.works = true;
+      expect((await repo.categories('live')).data[0]?.langTags).toEqual(['other']);
+      await flush();
+      expect(source.count('listCategories')).toBe(1);
+      expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
+        { rulesVersion: tagger.version, data: [{ langTags: ['other'] }] },
+      ]);
+    });
+
+    it('while they can’t, a list stored by other rules keeps the tags it has', async () => {
+      const storage = createMemoryStorage();
+      const first = await setup({ storage });
+      first.source.categories.set('live', [category('live', '1', 'FR | Example')]);
+      await first.repo.categories('live');
+      await flush();
+      const tagger = lateTagger(CONTENT_LANGUAGE_RULES.dataVersion + 1);
+      const second = await setup({ storage, tagger });
+      const read = await second.repo.categories('live');
+      expect(read).toMatchObject({ origin: 'cache', data: [{ langTags: ['fr'] }] });
+      await flush();
+      expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
+        { rulesVersion: CONTENT_LANGUAGE_RULES.dataVersion },
+      ]);
+    });
   });
 });
 

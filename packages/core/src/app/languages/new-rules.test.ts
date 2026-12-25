@@ -12,7 +12,7 @@ import {
 } from '../../data/catalogue.test-support.ts';
 import { createCatalogueRepository, openCatalogueCache } from '../../data/index.ts';
 import { createMemoryStorage } from '../../data/memory-storage.test-support.ts';
-import type { ContentLanguageRules } from '../../domain/index.ts';
+import { createCategoryTagger, type ContentLanguageRules } from '../../domain/index.ts';
 import { RULES_V1 } from '../../domain/language/rules.test-support.ts';
 import { writable } from '../../ports/index.ts';
 import { LIBRARY, openTestLibrary } from '../library/library.test-support.ts';
@@ -45,7 +45,7 @@ it('the stored categories are read by version 2 at the next load, and every choi
       db: await openCatalogueCache({ storage, log }),
       clock,
       log,
-      ...(languageRules === undefined ? {} : { languageRules }),
+      tagger: createCategoryTagger(languageRules),
     });
     const service = createContentLanguageService({
       active: writable({ libraryKey: LIBRARY }),

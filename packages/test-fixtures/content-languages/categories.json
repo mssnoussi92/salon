@@ -159,7 +159,7 @@
     "rules": [],
     "group": "not-sure",
     "source": "04 §6.3",
-    "note": "bilingual but no language word in either half: Arabic script alone is never a signal"
+    "note": "bilingual but no language word in either half: only a name wholly in Arabic letters is Arabic by them"
   },
   {
     "name": "Example Series [مترجم]",
@@ -583,16 +583,16 @@
     "tags": [],
     "rules": [],
     "group": "not-sure",
-    "note": "Arabic script alone is never a signal"
+    "note": "bilingual: only a name wholly in Arabic letters is Arabic by them"
   },
   {
     "name": "قنوات مثال",
     "kind": "live",
-    "set": "not-sure",
-    "tags": [],
-    "rules": [],
-    "group": "not-sure",
-    "note": "Arabic script alone is never a signal"
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["script"],
+    "group": "yours",
+    "note": "a name in Arabic letters that names no other language is Arabic (CORE-18c)"
   },
   {
     "name": "Example Documentary",

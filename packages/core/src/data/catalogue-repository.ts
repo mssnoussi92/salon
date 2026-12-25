@@ -24,8 +24,10 @@
 //   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
 //   recently used first, and the write retried once; then the entry stays in memory for the session
 //   and the failure is logged (03 §6.5).
-// - Content languages (ADR-0019 §1): categories are stored with `classifyCategory`'s tags and the
-//   rules' `dataVersion`; a list tagged with other rules is tagged again when it is read.
+// - Content languages (ADR-0019 §1): categories are stored with their tags and the version of the
+//   rules that gave them; a list tagged with other rules is tagged again when it is read. The rules
+//   load the first time a list needs them (CORE-18c). While they can't be, a stored list keeps its
+//   tags, and a new one has none and no version: "not sure", which shows it, until the next read.
 // - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
 //   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
 //   read, from the raw names and with no request, so an update shows at once.
@@ -36,8 +38,6 @@
 // kinds, store names, provider IDs and counts.
 import {
   AppFailure,
-  classifyCategory,
-  CONTENT_LANGUAGE_RULES,
   cleanTitle,
   fail,
   itemTitleOf,
@@ -46,11 +46,12 @@ import {
   type AccountId,
   type CatalogueKind,
   type Category,
-  type ContentLanguageRules,
+  type CategoryTagger,
   type ItemSummary,
   type MovieDetail,
   type OperationId,
   type SeriesDetail,
+  type TagCategories,
 } from '../domain/index.ts';
 import {
   MB,
@@ -120,8 +121,8 @@ export interface CatalogueRepositoryDeps {
   readonly maxCategoryBytes?: number;
   /** A category past the byte guard, from the account's index (CMP-05). Absent: there is none. */
   readonly listRefused?: ListRefused;
-  /** Default `CONTENT_LANGUAGE_RULES`. */
-  readonly languageRules?: ContentLanguageRules;
+  /** What gives the categories their language tags. */
+  readonly tagger: CategoryTagger;
   /** The runtime's search: it stands back while a list or a detail is read from the cache. */
   readonly search?: Pick<CachedSearch, 'after'>;
 }
@@ -175,6 +176,8 @@ interface EntrySpec<T> extends EntryAddress {
    */
   readonly rules?: {
     readonly version: number;
+    /** Loads what `apply` needs, when it isn't there from the start; false: it can't be, for now. */
+    readonly ready?: () => Promise<boolean>;
     readonly apply: (data: T, storedBy: number | undefined) => T;
   };
 }
@@ -276,7 +279,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   const { accountId, source, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
-  const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
+  const { tagger } = deps;
   const flights = {
     categories: new SharedFlights<Fetched<Category[]>>(),
     items: new SharedFlights<Fetched<ItemSummary[]>>(),
@@ -399,7 +402,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     if (
       entry !== undefined &&
       spec.rules !== undefined &&
-      entry.rulesVersion !== spec.rules.version
+      entry.rulesVersion !== spec.rules.version &&
+      ((await spec.rules.ready?.()) ?? true)
     ) {
       entry = applyRules(spec, spec.rules, entry);
     }
@@ -411,8 +415,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   }
 
   /**
-   * Makes an entry stored by other rules again (03 §4.3) and stores it, with its `fetchedAt`. Only a
-   * stored entry can be one: what memory keeps was made by this repository's own rules.
+   * Makes an entry stored by other rules again (03 §4.3) and stores it, with its `fetchedAt`. What
+   * memory keeps was made by this repository's own rules, or before they could be loaded.
    */
   function applyRules<T>(
     spec: EntrySpec<T>,
@@ -630,11 +634,18 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       if (refused === undefined) throw failure;
       data = refused;
     }
+    const { rules } = spec;
+    let isMade = rules !== undefined;
+    // `fetch` has applied the rules that are always there.
+    if (rules?.ready !== undefined) {
+      isMade = await rules.ready();
+      if (isMade) data = rules.apply(data, undefined);
+    }
     return {
       ...measure(data),
       data,
       fetchedAt: clock.now(),
-      ...(spec.rules === undefined ? {} : { rulesVersion: spec.rules.version }),
+      ...(rules === undefined || !isMade ? {} : { rulesVersion: rules.version }),
     };
   }
 
@@ -758,11 +769,24 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     if (typeof id !== 'string' || id === '') throw fail('UNKNOWN', op, { details: 'invalid-id' });
   }
 
-  const tag = (categories: readonly Category[]): Category[] =>
-    categories.map((category) => ({
-      ...category,
-      langTags: classifyCategory(category.name, category.kind, rules).tags,
-    }));
+  let tag: TagCategories | undefined;
+  let tagLoad: Promise<boolean> | undefined;
+  /** One load at a time; after a failure, the next list that needs the rules tries again. */
+  function tagReady(): Promise<boolean> {
+    tagLoad ??= tagger.load().then(
+      (loaded) => {
+        tag = loaded;
+        return true;
+      },
+      (caught: unknown) => {
+        tagLoad = undefined;
+        const { code } = toAppError(caught, 'load-categories');
+        log.warn('language rules not loaded: categories without new tags', { code });
+        return false;
+      },
+    );
+    return tagLoad;
+  }
 
   const categoriesSpec = (kind: CatalogueKind): EntrySpec<Category[]> => ({
     store: 'categories',
@@ -773,8 +797,16 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'categories', kind },
     flights: flights.categories,
     isData: isList,
-    fetch: async (call) => tag(await source.listCategories(kind, call)),
-    rules: { version: rules.dataVersion, apply: tag },
+    fetch: (call) => {
+      // Beside the request, not after it.
+      void tagReady();
+      return source.listCategories(kind, call);
+    },
+    rules: {
+      version: tagger.version,
+      ready: tagReady,
+      apply: (categories) => tag?.(categories) ?? categories,
+    },
   });
 
   const itemsSpec = (kind: CatalogueKind, categoryId: string): EntrySpec<ItemSummary[]> => ({

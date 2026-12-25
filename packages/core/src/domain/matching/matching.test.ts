@@ -197,6 +197,41 @@ const CATEGORY_CASES: readonly CategoryCase[] = [
     same: true,
     why: 'the same as the first two, in another language',
   },
+  {
+    kind: 'live',
+    a: { name: 'TR | Sports', tags: ['other'] },
+    b: { name: 'DE | Sports', tags: ['other'] },
+    same: false,
+    why: '"other" doesn’t say which language: the code does (AM-47)',
+  },
+  {
+    kind: 'live',
+    a: { name: 'Tunisia', tags: ['ar'] },
+    b: { name: 'Egypt', tags: ['ar'] },
+    same: false,
+    why: '"ar" doesn’t say which country (AM-47)',
+  },
+  {
+    kind: 'live',
+    a: { name: 'TR | Sports', tags: ['other'] },
+    b: { name: 'TR • Sports', tags: ['other'] },
+    same: true,
+    why: 'the same code, however it is written',
+  },
+  {
+    kind: 'live',
+    a: { name: 'TR | Sports', tags: ['other'] },
+    b: { name: 'Turkish Sports', tags: ['other'] },
+    same: true,
+    why: 'a code, a language word and a country’s name say the same place',
+  },
+  {
+    kind: 'live',
+    a: { name: 'Tunisia تونس', tags: ['ar'] },
+    b: { name: 'تونس', tags: ['ar'] },
+    same: true,
+    why: 'a country in either script, once or twice',
+  },
 ];
 
 const sideLabel = (side: CategorySide): string =>
@@ -260,18 +295,21 @@ describe('category keys (ADR-0020 §2.1; CORE-19b `categoryKeyOf`)', () => {
       matched: [{ rule: 'prefix', tag: 'fr', phrase: 'FR' }],
       notSure: false,
       unclaimed: ['sports', 'news'],
+      places: [],
     });
     expect(classifyCategory('Sports | رياضة', 'live', CONTENT_LANGUAGE_RULES)).toEqual({
       tags: [],
       matched: [],
       notSure: true,
       unclaimed: ['sports', 'رياضه'],
+      places: [],
     });
     expect(classifyCategory('Action [مترجم]', 'movie', CONTENT_LANGUAGE_RULES)).toEqual({
       tags: ['sub'],
       matched: [{ rule: 'marker', tag: 'sub', phrase: '[مترجم]' }],
       notSure: false,
       unclaimed: ['action'],
+      places: [],
     });
     // Each table name: its tags as before, and unclaimed words only from the name's own words.
     for (const c of CATEGORY_CASES) {
@@ -287,7 +325,11 @@ describe('category keys (ADR-0020 §2.1; CORE-19b `categoryKeyOf`)', () => {
   it('the key depends on MatchingRules: other content-language rules give other keys', () => {
     const side: CategorySide = { name: 'French Sports', tags: ['fr'] };
     const noWords: MatchingRules = {
-      language: { ...CONTENT_LANGUAGE_RULES, words: {} },
+      language: {
+        ...CONTENT_LANGUAGE_RULES,
+        words: {},
+        categories: { ...CONTENT_LANGUAGE_RULES.categories, places: {} },
+      },
       match: MATCH_RULES,
     };
     expect(keyOf('live', side, noWords)).not.toBe(keyOf('live', side));
@@ -325,14 +367,14 @@ const SCRIPT_CATEGORY_CASES: readonly CategoryCase[] = [
   },
   {
     kind: 'live',
-    a: { name: 'رياضة', tags: [] },
-    b: { name: 'رياضه', tags: [] },
+    a: { name: 'رياضة', tags: ['ar'] },
+    b: { name: 'رياضه', tags: ['ar'] },
     same: true,
     why: 'ة and ه fold the same',
   },
   {
     kind: 'live',
-    a: { name: 'رياضة', tags: [] },
+    a: { name: 'رياضة', tags: ['ar'] },
     b: { name: 'Sports', tags: [] },
     same: false,
     why: 'a name in Arabic alone keeps its Arabic words: no translation is guessed',
@@ -353,8 +395,8 @@ const SCRIPT_CATEGORY_CASES: readonly CategoryCase[] = [
   },
   {
     kind: 'live',
-    a: { name: 'الرياضة', tags: [] },
-    b: { name: 'رياضة', tags: [] },
+    a: { name: 'الرياضة', tags: ['ar'] },
+    b: { name: 'رياضة', tags: ['ar'] },
     same: false,
     why: 'the article ال stays in a topic word: exact keys only',
   },
@@ -374,8 +416,8 @@ const SCRIPT_CATEGORY_CASES: readonly CategoryCase[] = [
   },
   {
     kind: 'movie',
-    a: { name: 'أفـلام مُثال', tags: [] },
-    b: { name: 'افلام مثال', tags: [] },
+    a: { name: 'أفـلام مُثال', tags: ['ar'] },
+    b: { name: 'افلام مثال', tags: ['ar'] },
     same: true,
     why: 'tatweel, diacritics and the alef forms fold away',
   },

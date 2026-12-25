@@ -1,6 +1,7 @@
-// The code a category's name starts with, however the provider writes it (CORE-18c; ADR-0019 §1 rule
-// 2, version 2): `FR • …`, `VOD | FR - …`, `EU | FR | …`, `[FR] …`, `FR EXAMPLE HD`. The form of
-// version 1, `FR | …`, is classify.ts's, for items' names too; this one is for categories only.
+// The code in a category's name, however the provider writes it (CORE-18c; ADR-0019 §1 rule 2,
+// version 2): first (`FR • …`, `VOD | FR - …`, `[FR] …`, `|EN-AR| …`, `FR EXAMPLE HD`) or last
+// (`EXAMPLE FR`, `Example | FR HD`). The form of version 1, `FR | …` in any case, is classify.ts's,
+// for items' names too; this one is for categories only.
 //
 // In capitals always, and out of a table: a wrong guess hides a category that the household wants.
 // Engine floor (03 §1.3): no Unicode property escapes, no lookbehind.
@@ -10,74 +11,128 @@ import type { CategoryNameRules } from './types.ts';
 
 /** `VOD | EU | FR | …`: so many words before the code, and no more. */
 const MAX_LEADS = 2;
+/** `FR | AR | …`: so many fields of codes, and no more. */
+const MAX_CODE_FIELDS = 2;
+/** `EXAMPLE FR FHD HEVC`: so many words after the code, and no more. */
+const MAX_QUALITIES = 2;
 
 /** The rules once folded. A code or a lead of several words (`EX-YU`, `24/7`) is one text. */
 export interface CategoryCodes<Code> {
   readonly codes: ReadonlyMap<string, Code>;
+  /** The names that stand for a code in its place: the countries'. */
+  readonly names: ReadonlyMap<string, Code>;
   /** The kind of list that says as much as the lead does; true: any. */
   readonly leads: ReadonlyMap<string, CatalogueKind | boolean>;
-  /** The first word of each code and each lead: most names start with none of them. */
+  readonly qualities: ReadonlySet<string>;
+  /** The first word of each of them: most names start with none. */
   readonly starts: ReadonlySet<string>;
-  readonly beforeSpace: ReadonlySet<string>;
+  readonly besideSpace: ReadonlySet<string>;
   readonly beforeLowerCase: ReadonlySet<string>;
+  readonly afterLowerCase: ReadonlySet<string>;
   /** What stands before a name's first word. */
   readonly ornaments: RegExp;
+  /** One character of them, and what may open a code (`(FR)`). */
+  readonly ornament: RegExp;
+  readonly opener: RegExp;
   readonly divider: RegExp;
+  /** Between the two codes of a pair: `EN-AR`, `FR/EN`. */
+  readonly joint: RegExp;
 }
 
-/** Where the code of a name is, among the name's folded words. */
-export interface CategoryCode<Code> {
-  readonly code: Code;
-  readonly folded: string;
-  /** The places of its words. */
+/** The codes of a name, and where they are among its folded words. */
+export interface CategoryCodesFound<Code> {
+  readonly codes: readonly Code[];
+  /** Their places, and those of the words before that say nothing they and the list's kind don't. */
   readonly at: readonly number[];
-  /** The places of the words before it that say nothing the code and the list's kind don't. */
-  readonly idle: readonly number[];
 }
 
-const keyOf = (text: string): string => foldWords(text).join(' ');
+export const keyOf = (text: string): string => foldWords(text).join(' ');
 const keysOf = (texts: readonly string[]): Set<string> => new Set(texts.map(keyOf));
 
-/** `codes`: every code of the rules, by its folded text. */
+/** `codes` and `names`: every one of the rules, by its folded text. */
 export function compileCategoryCodes<Code>(
   rules: CategoryNameRules,
   codes: ReadonlyMap<string, Code>,
+  names: ReadonlyMap<string, Code>,
 ): CategoryCodes<Code> {
   const { separators, dashes } = rules;
   const { kinds, regions, others } = rules.leads;
   const leads = new Map<string, CatalogueKind | boolean>();
-  for (const lead of keysOf(others)) leads.set(lead, false);
+  for (const lead of keysOf([...others, ...rules.qualities])) leads.set(lead, false);
   for (const lead of keysOf(regions)) leads.set(lead, true);
   for (const kind of ['live', 'movie', 'series'] as const) {
     for (const lead of keysOf(kinds[kind])) leads.set(lead, kind);
   }
+  const all = [...codes.keys(), ...names.keys(), ...leads.keys()];
+  // The dashes last, everywhere: their hyphen is one only at the end of the brackets.
   return {
     codes,
+    names,
     leads,
-    starts: new Set([...codes.keys(), ...leads.keys()].map((key) => key.split(' ')[0] as string)),
-    beforeSpace: keysOf(rules.beforeSpace),
+    qualities: keysOf(rules.qualities),
+    starts: new Set(all.map((key) => key.split(' ')[0] as string)),
+    besideSpace: keysOf(rules.besideSpace),
     beforeLowerCase: keysOf(rules.beforeLowerCase),
-    // The dashes last, in both: their hyphen is one only at the end of the brackets.
+    afterLowerCase: keysOf(rules.afterLowerCase),
     ornaments: new RegExp(`^[\\s${separators}${dashes}]+`),
+    ornament: new RegExp(`[\\s${separators}${dashes}]`),
+    opener: new RegExp(`(?:[(\\[{\u3010${separators}]|\\s[${dashes}])\\s*$`),
     divider: new RegExp(
       `[${separators}]|\\s[${dashes}]|[${dashes}](?=[\\s${separators}${dashes}]|$)`,
     ),
+    joint: new RegExp(`\\s*[/&+,]\\s*|[${dashes}]`),
   };
 }
 
 const isInCapitals = (text: string): boolean => text === text.toUpperCase();
 
-/** `FR EXAMPLE HD`: the code that a field starts with, when only a space follows it. */
+/** The codes of one field, from its first word's place `at`: `FR`, `EN-AR`, `BE-FR`, `Turkey`. */
+function codesOfField<Code>(
+  field: string,
+  at: number,
+  kind: CatalogueKind,
+  { codes, names, leads, joint }: CategoryCodes<Code>,
+): CategoryCodesFound<Code> | undefined {
+  const folded = keyOf(field);
+  const placesOf = (key: string, from: number): number[] => key.split(' ').map((_, k) => from + k);
+  // Live has rule 4 for them, which leaves them alone beside a language (`Germany | Arabic …`).
+  const named = kind === 'live' ? undefined : names.get(folded);
+  if (!isInCapitals(field) && named === undefined) return undefined;
+  const alone = codes.get(folded) ?? named;
+  if (alone !== undefined) return { codes: [alone], at: placesOf(folded, at) };
+
+  const parts = field.split(joint).map(keyOf);
+  if (parts.length < 2 || parts.length > 3) return undefined;
+  const found: Code[] = [];
+  const claimed: number[] = [];
+  let place = at;
+  for (const part of parts) {
+    const places = placesOf(part, place);
+    const code = codes.get(part);
+    const lead = leads.get(part);
+    // In doubt about one, in doubt about both; and `TV-MA` is an American rating.
+    if (code === undefined && (lead === undefined || (typeof lead === 'string' && lead !== kind))) {
+      return undefined;
+    }
+    if (code !== undefined) found.push(code);
+    if (code !== undefined || lead !== false) claimed.push(...places);
+    place += places.length;
+  }
+  return found.length === 0 ? undefined : { codes: found, at: claimed };
+}
+
+/** `FR EXAMPLE HD`, `FR.1`: the code that a field starts with, when only a space or a dot follows. */
 function codeBeforeSpace<Code>(
   field: string,
   first: string,
-  { codes, beforeSpace, beforeLowerCase }: CategoryCodes<Code>,
+  isAfterLead: boolean,
+  { codes, besideSpace, beforeLowerCase }: CategoryCodes<Code>,
 ): Code | undefined {
-  const always = beforeSpace.has(first);
-  if (!always && !beforeLowerCase.has(first)) return undefined;
+  const always = besideSpace.has(first);
+  if (!always && (isAfterLead || !beforeLowerCase.has(first))) return undefined;
   const at = field.indexOf(first.toUpperCase());
   if (at < 0 || keyOf(field.slice(0, at)) !== '') return undefined;
-  const next = /^\s+(\S+)/.exec(field.slice(at + first.length))?.[1];
+  const next = /^[\s.]+(\S+)/.exec(field.slice(at + first.length))?.[1];
   const [word] = foldWords(next ?? '');
   // `FR & EN …`, `FR EN …`: two languages, and one of them alone would hide the other.
   if (next === undefined || word === undefined) return undefined;
@@ -85,37 +140,121 @@ function codeBeforeSpace<Code>(
   return codes.get(first);
 }
 
-/** The code at the start of a category's name; `words` are the name's folded words. */
-export function categoryCodeOf<Code>(
+/** The words that say the list's kind, when a space parts them from the code: `VOD TR EXAMPLE`. */
+function kindBeforeSpace<Code>(
+  field: string,
+  words: readonly string[],
+  { leads }: CategoryCodes<Code>,
+): { readonly text: string; readonly count: number; readonly kind: CatalogueKind } | undefined {
+  for (const [count, start] of [
+    [2, /^\S+\s+\S+\s+/],
+    [1, /^\S+\s+/],
+  ] as const) {
+    const text = start.exec(field)?.[0];
+    const kind = leads.get(words.slice(0, count).join(' '));
+    if (text !== undefined && typeof kind === 'string' && foldWords(text).length === count) {
+      return { text, count, kind };
+    }
+  }
+  return undefined;
+}
+
+/** The codes at the start of a category's name; `words` are the name's folded words. */
+export function firstCodesOf<Code>(
   name: string,
   kind: CatalogueKind,
   words: readonly string[],
   rules: CategoryCodes<Code>,
-): CategoryCode<Code> | undefined {
-  const idle: number[] = [];
+): CategoryCodesFound<Code> | undefined {
+  const codes: Code[] = [];
+  const claimed: number[] = [];
   let at = 0;
   let rest = name;
-  for (let skipped = 0; skipped <= MAX_LEADS; skipped += 1) {
+  let leads = 0;
+  let codeFields = 0;
+  /** After `VOD` and only a space, a code is one that a space may part from the rest. */
+  let isAfterSpace = false;
+  while (leads <= MAX_LEADS && codeFields < MAX_CODE_FIELDS) {
     const first = words[at];
-    if (first === undefined || !rules.starts.has(first)) return undefined;
+    if (first === undefined || !rules.starts.has(first)) break;
     rest = rest.replace(rules.ornaments, '');
     const end = rest.search(rules.divider);
     const field = end < 0 ? rest : rest.slice(0, end);
     const folded = keyOf(field);
-    const places = folded.split(' ').map((_, k) => at + k);
+    const count = folded.split(' ').length;
 
     // At the end of a name nothing follows the code: `VOD | FR`, and `FR` alone, but not `CN`.
-    const isDivided = end >= 0 || skipped > 0 || rules.beforeSpace.has(folded);
-    const code = isDivided && isInCapitals(field) ? rules.codes.get(folded) : undefined;
-    if (code !== undefined) return { code, folded, at: places, idle };
-    const spaced = codeBeforeSpace(field, first, rules);
-    if (spaced !== undefined) return { code: spaced, folded: first, at: [at], idle };
-
-    const lead = rules.leads.get(folded);
-    if (lead === undefined || end < 0) return undefined;
-    if (lead === true || lead === kind) idle.push(...places);
-    at += places.length;
+    const isCodesPlace =
+      rules.besideSpace.has(folded) || (!isAfterSpace && (end >= 0 || leads + codeFields > 0));
+    const found = isCodesPlace ? codesOfField(field, at, kind, rules) : undefined;
+    if (found !== undefined) {
+      codes.push(...found.codes);
+      claimed.push(...found.at);
+      codeFields += 1;
+    } else {
+      // After a code, only another one alone in its field counts: `FR | AR | …`.
+      if (codeFields > 0) break;
+      const spaced = codeBeforeSpace(field, first, isAfterSpace, rules);
+      if (spaced !== undefined) return { codes: [spaced], at: [...claimed, at] };
+      const lead = end < 0 ? undefined : rules.leads.get(folded);
+      leads += 1;
+      if (lead === undefined) {
+        const words2 = words.slice(at, at + 2);
+        const spacedKind = isAfterSpace ? undefined : kindBeforeSpace(field, words2, rules);
+        if (spacedKind === undefined) return undefined;
+        if (spacedKind.kind === kind)
+          for (let k = 0; k < spacedKind.count; k += 1) claimed.push(at + k);
+        at += spacedKind.count;
+        rest = rest.slice(spacedKind.text.length);
+        isAfterSpace = true;
+        continue;
+      }
+      if (lead === true || lead === kind) for (let k = 0; k < count; k += 1) claimed.push(at + k);
+    }
+    if (end < 0) break;
+    at += count;
     rest = rest.slice(end);
+    isAfterSpace = false;
+  }
+  return codes.length === 0 ? undefined : { codes, at: claimed };
+}
+
+/** The last word of a text, when it is one of capitals and digits. */
+const LAST_WORD = /(?:^|[^A-Za-z0-9])([A-Z0-9]{2,6})$/;
+/** The word before it, for a look at its case. */
+const WORD_BEFORE = /([^\s()[\]{}|]+)[\s()[\]{}|]*$/;
+
+/** The code at the end of a category's name, its qualities apart: `⭐ EXAMPLE FR`, `Example (IT) HD`. */
+export function lastCodeOf<Code>(
+  name: string,
+  words: readonly string[],
+  rules: CategoryCodes<Code>,
+): CategoryCodesFound<Code> | undefined {
+  let end = name.length;
+  for (let at = words.length - 1, k = 0; at > 0 && k <= MAX_QUALITIES; at -= 1, k += 1) {
+    // The tables first: most names end with a word of neither.
+    const key = words[at] as string;
+    const code = rules.codes.get(key);
+    const isQuality = rules.qualities.has(key);
+    if (code === undefined && !isQuality) return undefined;
+    while (end > 0 && rules.ornament.test(name.charAt(end - 1))) end -= 1;
+    const word = LAST_WORD.exec(name.slice(Math.max(0, end - 8), end))?.[1];
+    if (word === undefined || word.toLowerCase() !== key) return undefined;
+    end -= word.length;
+    if (isQuality) continue;
+
+    // What is just before: enough of it, however long the name.
+    const before = name.slice(Math.max(0, end - 24), end);
+    const previous = WORD_BEFORE.exec(before)?.[1];
+    if (code === undefined || previous === undefined) return undefined;
+    // `… FR & EN`, `… FR EN`: as in `codeBeforeSpace`.
+    if (/[&+/,]\s*$/.test(before)) return undefined;
+    if (isInCapitals(previous) && rules.codes.has(keyOf(previous))) return undefined;
+    const isCode =
+      rules.opener.test(before) ||
+      (/\s$/.test(before) &&
+        (rules.besideSpace.has(key) || (rules.afterLowerCase.has(key) && !isInCapitals(previous))));
+    return isCode ? { codes: [code], at: [at] } : undefined;
   }
   return undefined;
 }

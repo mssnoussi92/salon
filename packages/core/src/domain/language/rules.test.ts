@@ -1,5 +1,5 @@
-// The keyword rules v2 are well-formed data (CORE-18a, CORE-18c; ADR-0019 §1). Their content is the PO's; these
-// checks catch a malformed or contradictory entry in a data PR before it reaches a device.
+// The keyword rules v2 are well-formed data (CORE-18a, CORE-18c; ADR-0019 §1). Their content is the
+// PO's; these checks catch a malformed or contradictory entry in a data PR before it reaches a device.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { LangTag } from '../catalogue.ts';
 import { foldWords } from '../text/normalise.ts';
@@ -8,7 +8,7 @@ import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 import type { ContentLanguageRules, LanguagePhrases } from './types.ts';
 
 const rules = CONTENT_LANGUAGE_RULES;
-const KINDS = ['markers', 'prefixes', 'words', 'countries'] as const;
+const KINDS = ['markers', 'prefixes', 'words'] as const;
 
 const entries = (phrases: LanguagePhrases<LangTag>): (readonly [LangTag, string])[] =>
   Object.entries(phrases).flatMap(([tag, list]) =>
@@ -41,7 +41,7 @@ describe('CONTENT_LANGUAGE_RULES v2', () => {
 
   it('gives sub and dub-ar from markers only, and markers give nothing else', () => {
     expect(new Set(entries(rules.markers).map(([tag]) => tag))).toEqual(new Set(['sub', 'dub-ar']));
-    for (const kind of ['prefixes', 'words', 'countries'] as const) {
+    for (const kind of ['prefixes', 'words'] as const) {
       const tags = new Set(entries(rules[kind]).map(([tag]) => tag));
       expect(tags.has('sub') || tags.has('dub-ar'), kind).toBe(false);
     }
@@ -101,7 +101,18 @@ describe('CONTENT_LANGUAGE_RULES v2', () => {
 
 describe('the rules for a category’s name alone (version 2)', () => {
   const { categories } = rules;
-  const codes = [...entries(rules.prefixes), ...entries(categories.codes)].map(([, c]) => key(c));
+  const lines = Object.entries(categories.places).flatMap(([tag, places]) =>
+    places.map((line) => {
+      const [codes = '', names = '', words = ''] = line.split(';').map((part) => part.trim());
+      return {
+        tag,
+        codes: codes.split(' ').filter((text) => text !== ''),
+        names: names.split(', ').filter((text) => text !== ''),
+        words: words.split(', ').filter((text) => text !== ''),
+      };
+    }),
+  );
+  const codes = lines.flatMap((line) => line.codes.map(key));
 
   it('every separator and every dash is a space to the normaliser, so it is in no word', () => {
     const isOne = new RegExp(`[${categories.separators}${categories.dashes}]`);
@@ -123,25 +134,55 @@ describe('the rules for a category’s name alone (version 2)', () => {
     }
   });
 
-  it('lists each code and each country once, version 1’s included', () => {
-    expect(new Set(codes).size).toBe(codes.length);
-    const names = [...entries(rules.countries), ...entries(categories.countries)].map(([, name]) =>
-      key(name),
-    );
-    expect(names.filter((name, at) => name === '' || names.indexOf(name) !== at)).toEqual([]);
+  it.each(['codes', 'names', 'words'] as const)('lists each of the %s once', (part) => {
+    const all = lines.flatMap((line) => line[part].map(key));
+    expect(all.filter((text, at) => text === '' || all.indexOf(text) !== at)).toEqual([]);
+  });
+
+  it('writes every code in capitals, of two to six letters', () => {
+    for (const code of lines.flatMap((line) => line.codes)) {
+      expect(code).toMatch(/^[A-Z]{2,6}$|^EX-YU$/);
+    }
+  });
+
+  it('gives version 1’s codes and words the tags they had, each in a line', () => {
+    for (const [list, part] of [
+      [rules.prefixes, 'codes'],
+      [rules.words, 'words'],
+    ] as const) {
+      for (const [tag, text] of entries(list)) {
+        const line = lines.find((each) => each[part].map(key).includes(key(text)));
+        expect(line?.tag, text).toBe(tag);
+      }
+    }
   });
 
   it('names codes of the tables only, and none that is also skipped', () => {
-    const { languageCodes, beforeSpace, beforeLowerCase, articles, leads } = categories;
-    for (const code of [...languageCodes, ...beforeSpace, ...beforeLowerCase, ...articles]) {
+    const { besideSpace, beforeLowerCase, afterLowerCase, articles, qualities, leads } = categories;
+    for (const code of [...besideSpace, ...beforeLowerCase, ...afterLowerCase, ...articles]) {
       expect(codes, code).toContain(key(code));
     }
-    const skipped = [...Object.values(leads.kinds).flat(), ...leads.regions, ...leads.others];
+    const skipped = [
+      ...Object.values(leads.kinds).flat(),
+      ...leads.regions,
+      ...leads.others,
+      ...qualities,
+    ];
     for (const lead of skipped) expect(codes, lead).not.toContain(key(lead));
     expect(new Set(skipped.map(key)).size).toBe(skipped.length);
   });
 
-  it('has no code of a place that mixes languages', () => {
-    for (const code of ['be', 'ch', 'ca', 'af', 'lu']) expect(codes).not.toContain(code);
+  it('has no code of a place that mixes languages, and none that two places share', () => {
+    for (const code of ['be', 'ch', 'ca', 'af', 'lu', 'sw', 'su', 'ku']) {
+      expect(codes).not.toContain(code);
+    }
+  });
+
+  it('knows each word of an Arabic name that says it isn’t Arabic once, and none that says it is', () => {
+    const doubts = categories.notArabic.map(key);
+    // Two spellings that fold alike are listed as people write them.
+    expect(new Set(doubts).size).toBeGreaterThan(doubts.length - 3);
+    const arabic = lines.flatMap((line) => (line.tag === 'ar' ? line.words.map(key) : []));
+    expect(doubts.filter((word) => arabic.includes(word))).toEqual([]);
   });
 });
