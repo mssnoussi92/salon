@@ -1138,7 +1138,7 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
       );
       started.shell.context.navigation.navigate('/live');
       await vi.waitFor(() => expect(heading()).toMatch(/^Example News/), FIRST_CHUNK);
-      expect(html.hasAttribute('data-tv-stage')).toBe(tv);
+      expect(document.querySelector("[data-stage='words']") !== null).toBe(tv);
     },
     15_000,
   );

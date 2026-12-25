@@ -16,8 +16,6 @@ import type { I18n } from '../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from './create-shell.ts';
 import { FocusZone } from './focus/index.ts';
 import { engineFocusKeeper } from './focus-keeper.ts';
-import { useHeaderSlide } from './header/header.tsx';
-import type { HeaderModel } from './header/header-model.ts';
 import { defineScreen } from './screen.ts';
 import styles from './shell.module.css';
 import { settle } from './test-support.tsx';
@@ -36,23 +34,14 @@ interface CtxModel extends ScreenModel {
 }
 const modelOf = (ctx: AppContext): CtxModel => ({ ctx, dispose: () => undefined });
 
-/** A list that tells the header it left its first line (UI-04 `onScrolled`), and opens a dialog. */
-function Row() {
-  const slide = useHeaderSlide();
-  return (
-    <FocusZone id="row" layout="row">
-      <Button id="a" label="A" />
-      <Button id="scroll" label="Scroll" onPress={() => slide(true)} />
-    </FocusZone>
-  );
-}
-
 const home = defineScreen({
   createModel: modelOf,
   View: ({ model }: ScreenProps<CtxModel>) => (
     <section>
       <h1>Home</h1>
-      <Row />
+      <FocusZone id="row" layout="row">
+        <Button id="a" label="A" />
+      </FocusZone>
       <Button
         id="open"
         label="Open"
@@ -153,21 +142,21 @@ async function start(options: StartOptions = {}) {
 }
 
 describe('"Update available" at the top of Home (05 §4.5, §4.14.1, §4.16)', () => {
-  it('a full-width row between the header and the screen: the sentence, Reload now and ✕; the focus stays on the screen', async () => {
+  it('a full-width row between the top line and the screen: the sentence, Reload now and ✕; the focus stays on the screen', async () => {
     const s = await start();
     const host = s.banner();
     expect(host?.textContent).toContain('A new version of Salon is ready.');
     expect(s.button('Reload now', host ?? s.element)).toBeDefined();
     expect(s.button('Close', host ?? s.element)).toBeDefined();
-    // In the page's flow: the header, the banner, then the screen.
-    expect(host?.previousElementSibling?.tagName).toBe('HEADER');
+    // In the page's order: the frame with its line, the banner, then the screen.
+    expect(host?.previousElementSibling?.querySelector('header')).not.toBeNull();
     expect(host?.nextElementSibling?.tagName).toBe('MAIN');
     expect(s.withBanner()).toBe(true);
     // Never taken (05 §4.14.1): the screen's first item has the focus.
     expect(s.focused()).toBe('s/a');
   });
 
-  it('nothing without an offer, and nowhere without the header (a detail page)', async () => {
+  it('nothing without an offer, and nowhere without the top line’s sections (a detail page)', async () => {
     const none = await start({ offer: null });
     expect(none.banner()).toBeNull();
     expect(none.withBanner()).toBe(false);
@@ -218,18 +207,6 @@ describe('"Update available" at the top of Home (05 §4.5, §4.14.1, §4.16)', (
       sync(() => shell?.unmount());
       document.body.replaceChildren();
     }
-  });
-
-  it('TV: the focus on it keeps the header in view, as the header’s own does (05 §3.2)', async () => {
-    const s = await start();
-    const header = s.shell.context.header as HeaderModel;
-    s.press('right');
-    s.press('ok');
-    expect(header.collapsed.get()).toBe(true);
-    s.press('left');
-    s.press('up');
-    expect(s.focused()).toBe('banner/update.reload');
-    expect(header.collapsed.get()).toBe(false);
   });
 
   it('hidden from screen readers while a dialog covers the page, as the screen is', async () => {

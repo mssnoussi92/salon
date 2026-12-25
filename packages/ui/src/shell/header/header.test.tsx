@@ -1,8 +1,8 @@
-// The TV's header (UI-07; 05 UX-5, §3.2, §4.4, §5.4, §8.2) in the real shell, focus engine and kit:
-// where it shows, the focus map, select on focus, OK and Down, Back, the "coming soon" tabs, the
-// account chip opening the account switcher (a stand-in here: US-07's is the accounts feature's,
-// tested there), the mouse on the laptop's line over the same model, the Staging badge, the clock and
-// the slide. The laptop's frame: desktop/; touch's: touch/.
+// The top line on the TV (UI-07, UI-13b; 05 UX-5, §3.2, §4.4, §5.4) in the real shell, focus engine and
+// kit: where it shows, the focus map, select on focus, OK and Down, Back, the "coming soon" tabs, the
+// accounts opening the switcher (a stand-in here: US-07's is the accounts feature's, tested there), the
+// mouse on the laptop's line over the same model, the Staging badge and the clock. The TV's frame: tv/;
+// the laptop's: desktop/; touch's: touch/.
 // happy-dom; a manual clock; placeholders only.
 import type { Countdown } from '@salon/core/app';
 import { writable, type Clock, type InputAction, type UiMode } from '@salon/core/ports';
@@ -27,8 +27,7 @@ import type {
   SwitcherOpening,
 } from '../types.ts';
 import { createUiMode } from '../ui-mode.ts';
-import { useHeaderSlide } from './header.tsx';
-import { SELECT_DELAY_MS, type HeaderModel } from './header-model.ts';
+import { SELECT_DELAY_MS } from './header-model.ts';
 
 const sync = (fn: () => void): void => void act(fn);
 
@@ -93,12 +92,6 @@ const screen = (title: string, ids: readonly string[], next?: string) =>
     ),
   });
 
-/** A list that tells the header it left its first line (UI-04 `onScrolled`). */
-function Scroller() {
-  const slide = useHeaderSlide();
-  return <Button id="scroll" label="Scroll" onPress={() => slide(true)} />;
-}
-
 const features: FeatureModule[] = [
   {
     id: 'test',
@@ -127,7 +120,6 @@ const features: FeatureModule[] = [
                   <h1>Live TV</h1>
                   <FocusZone id="row" layout="row">
                     <Button id="ch1" label="CH1" />
-                    <Scroller />
                     <Button
                       id="open"
                       label="Open"
@@ -262,6 +254,7 @@ async function start(options: StartOptions = {}) {
   const press = (action: InputAction): void =>
     sync(() => void created.handle({ action, phase: 'down', heldMs: 0, at: 0, source: 'keys' }));
   const header = () => element.querySelector('header');
+  const accounts = () => element.querySelector<HTMLButtonElement>('header [aria-haspopup]');
   const tab = (label: string) =>
     [...element.querySelectorAll<HTMLButtonElement>('nav button')].find(
       (button) => button.textContent === label,
@@ -277,7 +270,6 @@ async function start(options: StartOptions = {}) {
     );
   return {
     shell: created,
-    model: created.context.header as HeaderModel,
     element,
     engine,
     clock,
@@ -286,6 +278,7 @@ async function start(options: StartOptions = {}) {
     writes,
     press,
     header,
+    accounts,
     tab,
     focused,
     path,
@@ -297,7 +290,7 @@ async function start(options: StartOptions = {}) {
 
 const plain = (text: string | null | undefined): string => (text ?? '').replace(/ /g, ' ');
 
-describe('where the header shows (03 §3.6; 05 §8.2)', () => {
+describe('where the sections show (03 §3.6; 05 §8.2)', () => {
   it('above the screens of a section, with its tab selected; not on a detail page or Welcome', async () => {
     const s = await start();
     expect(s.header()).not.toBeNull();
@@ -315,15 +308,16 @@ describe('where the header shows (03 §3.6; 05 §8.2)', () => {
     sync(() => s.button('Open')?.click());
     await settle();
     expect(s.heading()).toBe('Detail');
-    expect(s.header()).toBeNull();
+    expect(s.element.querySelector('nav')).toBeNull();
+    expect(s.header()?.textContent).toBe('21:40');
     s.press('back');
     await settle();
-    expect(s.header()).not.toBeNull();
+    expect(s.element.querySelector('nav')).not.toBeNull();
 
     sync(() => s.shell.context.navigation.reset('/welcome'));
     await settle();
     expect(s.heading()).toBe('Welcome');
-    expect(s.header()).toBeNull();
+    expect(s.header()?.textContent).toBe('21:40');
   });
 
   it('a section’s sub-screen keeps it, with the section’s tab selected', async () => {
@@ -336,7 +330,7 @@ describe('where the header shows (03 §3.6; 05 §8.2)', () => {
 });
 
 describe('the focus map (05 §5.4)', () => {
-  it('Up from the screen: the current tab; Up: the chip; Down: the current tab; Down: the screen’s remembered item', async () => {
+  it('Up from the screen: the current tab; Up: the accounts; Down: the current tab; Down: the screen’s remembered item', async () => {
     const s = await start();
     expect(s.focused()).toBe('s/a');
     s.press('right');
@@ -412,7 +406,7 @@ describe('select on focus (05 UX-5)', () => {
     expect(s.focused()).toBe('s/home');
   });
 
-  it('Back from a section opened on focus: Home with its remembered item, never a tab', async () => {
+  it('Back from a section opened on focus, on its tab: Home with its remembered item, never a tab', async () => {
     const s = await start();
     s.press('right');
     s.press('up');
@@ -459,20 +453,20 @@ describe('a tab no feature has taken (05 §4.15.2)', () => {
   });
 });
 
-describe('the account chip and the switcher (05 §4.4; US-07)', () => {
-  it('the strip: the clock, the expiry chip within 7 days, the chip with the nickname', async () => {
+describe('the accounts and the switcher (05 §4.4; US-07)', () => {
+  it('the clock; the accounts with the nickname and, when the account ends, the time left', async () => {
     const s = await start();
-    const strip = plain(s.header()?.textContent);
-    expect(strip).toContain('21:40');
-    expect(strip).toContain('Expires in 5 h 12 min');
-    expect(s.button('Living room')?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(plain(s.header()?.textContent)).toContain('21:40');
+    expect(plain(s.accounts()?.textContent)).toBe('Living room5 h 12 min');
+    expect(plain(s.accounts()?.getAttribute('aria-label'))).toContain('Living room');
+    expect(s.accounts()?.getAttribute('aria-haspopup')).toBe('dialog');
     s.clock.advance(30_000);
     expect(plain(s.header()?.textContent)).toContain('21:41');
     sync(() => s.active.set({ ...ACCOUNT, countdown: { band: 'later', minutesLeft: 20_000 } }));
-    expect(plain(s.header()?.textContent)).not.toContain('Expires in');
+    expect(plain(s.accounts()?.textContent)).toBe('Living room');
   });
 
-  it('Up, Up, OK opens the switcher from the chip (US-07: the switch is its next OK); Back closes it on the chip', async () => {
+  it('Up, Up, OK opens the switcher (US-07: the switch is its next OK); Back closes it on the accounts', async () => {
     const s = await start();
     s.press('up');
     s.press('up');
@@ -482,11 +476,11 @@ describe('the account chip and the switcher (05 §4.4; US-07)', () => {
     expect(s.switcher.openings.map((opening) => opening.from)).toEqual(['chip']);
     expect(s.focused()).toBe('switcher.other');
     expect(s.header()?.getAttribute('aria-hidden')).toBe('true');
-    expect(s.button('Living room')?.getAttribute('aria-expanded')).toBe('true');
+    expect(s.accounts()?.getAttribute('aria-expanded')).toBe('true');
     s.press('back');
     expect(s.dialog()).toBeNull();
     expect(s.focused()).toBe('header/account');
-    expect(s.button('Living room')?.getAttribute('aria-expanded')).toBe('false');
+    expect(s.accounts()?.getAttribute('aria-expanded')).toBe('false');
     // Again: one switcher per press, never two.
     s.press('ok');
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
@@ -495,11 +489,11 @@ describe('the account chip and the switcher (05 §4.4; US-07)', () => {
     expect(s.switcher.openings).toHaveLength(2);
   });
 
-  it('a shell without a switcher (a test’s) keeps the chip, which opens nothing', async () => {
+  it('a shell without a switcher (a test’s) keeps the accounts, which open nothing', async () => {
     const s = await start({ noSwitcher: true });
-    sync(() => s.button('Living room')?.click());
+    sync(() => s.accounts()?.click());
     expect(s.dialog()).toBeNull();
-    expect(s.button('Living room')?.getAttribute('aria-expanded')).toBe('false');
+    expect(s.accounts()?.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
@@ -534,7 +528,7 @@ describe('the mouse, on the laptop', () => {
 
   it('the popover: a click on the scrim outside it closes it as Back does, the focus back on the accounts', async () => {
     const s = await start({ mode: 'desktop' });
-    const chip = s.button('Living room');
+    const chip = s.accounts();
     expect(chip).toBeDefined();
     mouseClick(chip as HTMLButtonElement);
     expect(s.focused()).toBe('switcher.other');
@@ -573,34 +567,20 @@ describe('the mouse, on the laptop', () => {
   });
 });
 
-describe('the Staging badge and the slide', () => {
-  it('Staging sits beside the wordmark while the header shows, at the top edge otherwise', async () => {
+describe('the Staging badge', () => {
+  it('hangs from the top edge on every screen, once', async () => {
     const s = await start({ staging: true });
     const count = () => (s.element.textContent ?? '').split('Staging').length - 1;
-    expect(s.header()?.textContent).toContain('Staging');
+    expect(s.header()?.textContent).not.toContain('Staging');
     expect(count()).toBe(1);
     sync(() => s.shell.context.navigation.reset('/welcome'));
     await settle();
-    expect(s.header()).toBeNull();
     expect(count()).toBe(1);
-  });
-
-  it('a list past its first line collapses the header until the focus goes back up to it', async () => {
-    const s = await start();
-    sync(() => void s.shell.context.navigation.navigate('/live'));
-    await settle();
-    s.press('right');
-    expect(s.focused()).toBe('s/scroll');
-    s.press('ok');
-    expect(s.model.collapsed.get()).toBe(true);
-    s.press('up');
-    expect(s.focused()).toBe('header/tab.live');
-    expect(s.model.collapsed.get()).toBe(false);
   });
 });
 
 describe('French (05 §7.6)', () => {
-  it('the tabs and the expiry chip in French', async () => {
+  it('the sections and the time left in French', async () => {
     const french = await createI18n({ deviceLanguage: 'fr-FR' });
     const s = await start({ overrides: { i18n: french } });
     expect([...s.element.querySelectorAll('nav button')].map((b) => b.textContent)).toEqual([
@@ -610,6 +590,6 @@ describe('French (05 §7.6)', () => {
       'Séries',
       'Réglages',
     ]);
-    expect(plain(s.header()?.textContent)).toContain('Expire dans 5 h 12 min');
+    expect(plain(s.accounts()?.textContent)).toBe('Living room5 h 12 min');
   });
 });

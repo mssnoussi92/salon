@@ -1,14 +1,11 @@
-// The TV's stage behind a list (UI-21; 05 §2.12 to §2.14, §3.2, §3.6): the wall with the lamp's light,
-// the table, the wall's words. A first drawing of UI-13b's stage for Live TV, Movies and Series, made so
-// that the TV has nothing to draw again when the focus moves: what never changes is one still layer, the
-// words are a small one of their own, and a move writes their text, not the page.
+// The words on the wall over a list of the TV (UI-21; 05 §3.2, §3.6, §4.6, §4.7), and where such a screen's
+// parts stand on the frame (tv-frame.tsx, whose still layer is behind them). The words are a small layer of
+// their own, and a move writes their text, not the page.
 import type { LanguageChip } from '@salon/core/domain';
 import type { Clock, Unsubscribe } from '@salon/core/ports';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
-import { useLayoutEffect } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
-import type { StageLight } from '../stage/types.ts';
 import styles from './tv.module.css';
 
 /** Where the screens stand on the stage (05 §3.2): the page, its two columns, Sort and ⋯. */
@@ -21,36 +18,6 @@ export const TV_PLACES = {
   tools: styles.tools,
   choices: styles.choices,
 };
-
-export interface TvStageProps {
-  readonly light: StageLight;
-  /** 05 §3.2: 270 over a poster grid, 376 over a list. */
-  readonly tableTop: 270 | 376;
-}
-
-/** The wall, its light and the table: one layer, drawn once. */
-export function TvStage({ light, tableTop }: TvStageProps) {
-  useLayoutEffect(() => {
-    const { dataset } = document.documentElement;
-    dataset['light'] = light;
-    dataset['tvStage'] = '';
-    return () => {
-      delete dataset['light'];
-      delete dataset['tvStage'];
-    };
-  }, [light]);
-  return (
-    <div
-      class={cx(styles.stage, tableTop === 270 ? styles.grid : styles.list)}
-      aria-hidden="true"
-      data-stage="behind"
-    >
-      <div class={styles.wall} data-stage="wall" />
-      <div class={styles.light} data-stage="light" />
-      <div class={styles.table} data-stage="table" />
-    </div>
-  );
-}
 
 /** What the wall says: one title and one line of facts (05 §3.6), the language chips after them. */
 export interface WallWords {

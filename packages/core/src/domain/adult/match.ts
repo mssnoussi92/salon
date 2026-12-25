@@ -6,7 +6,9 @@
 // Names and keywords are folded the same way as the content-language rules (the domain's text
 // normaliser: case, Latin accents, Arabic diacritics and letter forms), with one difference: `+`
 // stays part of a word, so `18+` and `+18` are words of their own, and "2018+" or "18" alone match
-// neither.
+// neither. Styled letters and digits are read as plain ones (`ᴀᴅᴜʟᴛ`, `𝐗𝐗𝐗`, `¹⁸⁺`): a name in them
+// says the same to who reads it.
+import { withPlainLetters } from '../language/plain-letters.ts';
 import { foldWords } from '../text/normalise.ts';
 
 /** `+` and the full-width `＋`, which the normaliser would turn into spaces. */
@@ -18,9 +20,23 @@ const PLUS = /[+\uFF0B]/g;
 const PLUS_STAND_IN = '\uE000';
 const STAND_IN = /\uE000/g;
 
+/** Raised digits and `⁺`, which `withPlainLetters` leaves, and what stands before them. */
+const RAISED =
+  /([^\d+\uFF0B\u00B2\u00B3\u00B9\u2070-\u207A]?)([\u00B2\u00B3\u00B9\u2070\u2074-\u207A]+)/g;
+
+/** `18⁺` and `+¹⁸` are one word, `Example¹⁸⁺` two. */
+const withPlainMarks = (text: string): string =>
+  withPlainLetters(text).replace(
+    RAISED,
+    (_, before: string, run: string) =>
+      `${before === '' ? '' : `${before} `}${run.normalize('NFKC')}`,
+  );
+
 /** The folded words of a name or a keyword, `+` kept inside them. */
 function keywordWords(text: string): string[] {
-  return foldWords(text.replace(PLUS, PLUS_STAND_IN)).map((word) => word.replace(STAND_IN, '+'));
+  return foldWords(withPlainMarks(text).replace(PLUS, PLUS_STAND_IN)).map((word) =>
+    word.replace(STAND_IN, '+'),
+  );
 }
 
 /** Each keyword list folded once: the same list is checked against every category of a load. */
@@ -47,7 +63,7 @@ function containsRun(words: readonly string[], phrase: readonly string[]): boole
 /**
  * Whether a category's name marks it as adult: it contains one of `keywords` as a whole word, or a
  * keyword of several words as those words in a row, ignoring case, accents and Arabic diacritics
- * (US-49 AC1). Pass the household's list, or `ADULT_KEYWORD_RULES.keywords` by default. The
+ * (US-49 AC1), in styled letters or plain ones. Pass the household's list, or `ADULT_KEYWORD_RULES.keywords` by default. The
  * panel's own flag (`Category.adult`, `is_adult`) is separate: either one makes a category adult.
  *
  *   isAdultCategory('Example 18+', ['18+'])       // true

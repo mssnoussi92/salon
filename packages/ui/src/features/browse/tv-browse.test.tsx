@@ -4,7 +4,7 @@
 import type { BadgeIndex, LibraryBadge } from '@salon/core/app';
 import { itemKeyOf, type ItemKey, type ItemSummary } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import { SLOW_MS } from '../live/live-view.ts';
@@ -72,19 +72,26 @@ describe('who gets it', () => {
     b.press('ok', 'up');
     await settle();
     expect(b.focused()).toContain('101');
-    sync(() => void b.shell.context.ui.choose('tv').catch(() => undefined));
+    const choose = async (mode: 'tv' | 'desktop'): Promise<void> => {
+      await b.open('/settings');
+      sync(() => void b.shell.context.ui.choose(mode).catch(() => undefined));
+      await settle();
+      sync(() => b.shell.context.navigation.back());
+      await settle();
+    };
+    await choose('tv');
+    await vi.waitFor(() => expect(tvHalf.views.get()).not.toBeNull());
     await settle();
-    expect(stage(b, 'behind')).not.toBeNull();
+    expect(stage(b, 'words')).not.toBeNull();
     expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
-    sync(() => void b.shell.context.ui.choose('desktop').catch(() => undefined));
-    await settle();
-    expect(stage(b, 'behind')).toBeNull();
+    await choose('desktop');
+    expect(stage(b, 'words')).toBeNull();
     expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
   });
 
-  it('a TV: the stage, and posters named by what they are', async () => {
+  it('a TV: its words on the frame, and posters named by what they are', async () => {
     const b = await onTv();
-    expect(stage(b, 'behind')).not.toBeNull();
+    expect(stage(b, 'words')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('films');
     expect(b.posters().length).toBeGreaterThan(11);
     expect(name(b, 0)).toContain('Film 1');
@@ -99,7 +106,7 @@ describe('who gets it', () => {
 
   it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
     const b = await startBrowse({ catalogue: lists(), uiMode });
-    expect(stage(b, 'behind')).toBeNull();
+    expect(stage(b, 'words')).toBeNull();
     expect(b.posters().length).toBeGreaterThan(0);
   });
 });

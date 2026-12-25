@@ -9,7 +9,7 @@
 // is ever committed (AGENTS.md rules 1 and 2).
 //
 // The input is a JSON array, one entry a list. The kind and the name are enough, and a name then counts
-// once; the rest is for the servers of each entry and the two signals (`MeasuredList`):
+// once; the rest is for the servers of each entry and the two signals that count voices (`MeasuredList`):
 //   { "kind": "live" | "films" | "series", "name": "…",
 //     "id": "…", "account": "…", "server": "…", "items": ["…"] }
 import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -126,6 +126,7 @@ function reportLines(
       `  a language and a theme ${of(count.both)}, a language alone ${of(count.language)}, a theme alone ${of(count.theme)}, neither ${of(count.neither)}`,
       `  none of the four ${of(count.nothing)}`,
       `  no language, so for a signal to place: ${of(count.theme + count.neither)}`,
+      signalLine('the Arabic letters of its name', 'such name', count.signals.letters),
       signalLine('its own titles or channels', 'items', count.signals.items),
       signalLine('the account’s other lists', 'account', count.signals.account),
       `  the ${String(LARGEST)} largest entries: lists, servers (0: not said)`,

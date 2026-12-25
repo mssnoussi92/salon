@@ -24,7 +24,6 @@
   --color-wall-low: #090411;
 
   /* The wall under the TV's header (156 of its 1,080), where the header fades into it. */
-  --color-wall-header: #1f092b;
 
   /* A piece on the wall; the table, top and foot; a key on the table, top and foot (UX §2.7). */
   --color-bg-surface-1: #2a0f3a;

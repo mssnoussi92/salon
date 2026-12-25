@@ -190,22 +190,26 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     arabic: 'اشتراك الغرفة الثانية في آخر البيت',
   } as const;
 
-  /** Movies in French, the focus on the first film; `nickname`: under All accounts, "Depuis : …" too. */
-  async function open(title: string, dir: 'ltr' | 'rtl', nickname: string | null): Promise<Browse> {
+  /** Movies in French, these films; `nickname`: under All accounts, "Depuis : …" too. */
+  async function open(
+    shown: readonly ItemSummary[],
+    dir: 'ltr' | 'rtl',
+    nickname: string | null,
+  ): Promise<Browse> {
     await page.viewport(1920, 1080);
     document.documentElement.setAttribute('data-ui', 'tv');
     document.documentElement.dir = dir;
     const list = categories(1).map((each) => ({ ...each, langTags: ['fr', 'sub'] as const }));
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(list));
-    catalogue.items.mockResolvedValue(cached(two(title)));
+    catalogue.items.mockResolvedValue(cached([...shown]));
     let accounts: ReturnType<typeof together> | undefined;
     if (nickname !== null) {
       const saved = [{ ...MONDAY, nickname }, BACKUP, SPARE];
       const titles = fakeTitles('movie', saved);
       const entry = group('Category 1', { n: 1, in: saved });
       titles.rail.mockResolvedValue({ groups: [entry], notes: [] });
-      titles.items.mockResolvedValue(two(title));
+      titles.items.mockResolvedValue([...shown]);
       titles.categories.mockReturnValue(list);
       accounts = together({ accounts: saved, titles });
     }
@@ -264,7 +268,7 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     async (_name, nickname) => {
       for (const dir of ['ltr', 'rtl'] as const) {
         for (const title of [LATIN, ARABIC]) {
-          const b = await open(title, dir, nickname);
+          const b = await open(two(title), dir, nickname);
           // On the categories: the open one's name and its count.
           const rail = apart(b, dir);
           expect([rail.name.textContent, rail.facts.textContent]).toEqual([
@@ -295,19 +299,28 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     },
   );
 
-  it('a title that would be cut only at its full size takes the smaller one', async () => {
-    // Far from both limits, whatever this machine's font is.
-    const title = 'Example 22';
-    const size = async (nickname: string | null): Promise<number> => {
-      const b = await open(title, 'ltr', nickname);
+  it('a title takes the largest size that its room holds: full, smaller, then two lines', async () => {
+    // One letter more at a time, so that each step shows whatever this machine's font is.
+    const titles = Array.from({ length: 24 }, (_, i) => 'Example '.repeat(4).slice(0, i + 2));
+    const sizes = async (nickname: string | null): Promise<number[]> => {
+      const list = titles.map((title, i) => film(String(i + 1), { name: title, title, ...FACTS }));
+      const b = await open(list, 'ltr', nickname);
       b.press('right');
-      await frames();
-      const { name } = apart(b, 'ltr');
-      const px = Number.parseFloat(getComputedStyle(name).fontSize);
+      const grid = b.engine.focused.get()?.id ?? '';
+      const px: number[] = [];
+      for (const index of titles.keys()) {
+        b.engine.focus(grid, { index });
+        await frames();
+        px.push(Number.parseFloat(getComputedStyle(apart(b, 'ltr').name).fontSize));
+      }
       stopBrowses();
       return px;
     };
-    expect([await size(null), await size(NICKNAME.long)]).toEqual([84, 56]);
+    const [alone, beside] = [await sizes(null), await sizes(NICKNAME.long)];
+    expect([...new Set(beside)]).toEqual([84, 56, 40]);
+    expect(beside).toEqual([...beside].sort((a, b) => b - a));
+    // The same title has more room beside one choice.
+    expect(alone[beside.indexOf(56)]).toBe(84);
   });
 });
 

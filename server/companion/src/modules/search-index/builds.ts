@@ -24,6 +24,8 @@ export interface IndexBuildsDeps {
   readonly rule: AddressRule;
   readonly files: IndexFiles;
   readonly startBuild: StartBuild;
+  /** A build is over, whatever its end, and the next one may start. `built`: its index, when it's new. */
+  readonly onOver?: (built: IndexId | undefined) => void;
   readonly now: () => number;
   readonly log: Pick<Logger, 'info' | 'warn'>;
 }
@@ -42,7 +44,7 @@ type LastEnd = NonNullable<IndexFacts['lastEnd']> & {
 };
 
 export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
-  const { key, rule, files, startBuild, now, log } = deps;
+  const { key, rule, files, startBuild, onOver, now, log } = deps;
   let running: (Running & { readonly stop: () => void; readonly done: Promise<void> }) | undefined;
   const lastEnds = new Map<IndexId, LastEnd>();
   let daily: NodeJS.Timeout | undefined;
@@ -95,8 +97,10 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
       log.warn('index build ended', { ...line, step: run.step, code, details, status });
     }
     // Before the next build can start: its part is none that was left behind.
-    await clean(line.ok ? indexId : undefined);
+    const built = line.ok ? indexId : undefined;
+    await clean(built);
     running = undefined;
+    onOver?.(built);
   }
 
   function begin(indexId: IndexId, login: string, request: BuildRequest): void {

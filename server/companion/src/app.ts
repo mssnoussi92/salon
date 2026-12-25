@@ -12,6 +12,7 @@ import { RequestLog, loggerOptions, type LogSink } from './log.ts';
 import { MODULES } from './modules/index.ts';
 import type { CompanionModule, FeatureName, ModuleContext } from './modules/module.ts';
 import { compileSchema } from './schemas.ts';
+import { createTmdbKey } from './tmdb-key.ts';
 
 declare module 'fastify' {
   interface FastifyReply {
@@ -85,7 +86,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   const features = new Set<FeatureName>(modules.flatMap((module) => module.features ?? []));
-  const context: ModuleContext = { config, build, now, features, counts: new Map() };
+  const tmdbKey = config.tmdb && createTmdbKey(config.tmdb.tokenFile);
+  const context: ModuleContext = { config, build, now, features, tmdbKey, counts: new Map() };
   for (const { name, routes } of modules) {
     app.register(
       (scope, _options, done) => {

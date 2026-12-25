@@ -16,7 +16,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { AppContextProvider, useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { made, part, TilePicture, TV_WINDOW } from '../../shell/tv/draw.tsx';
-import { TV_PLACES, TvStage, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import { TV_PLACES, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
 import tvStyles from '../../shell/tv/tv.module.css';
 import type { AppContext } from '../../shell/types.ts';
 import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/index.ts';
@@ -225,11 +225,6 @@ export function posters(
 /** A poster on its way: the picture's shape alone, as the poster is (05 §4.15.1). */
 export function WallPlaceholder() {
   return <PosterCardSkeleton words={false} />;
-}
-
-/** Behind the page: the wall, the lamp over its end, the table. */
-export function BrowseStage({ model }: { readonly model: BrowseModel }) {
-  return <TvStage light={model.section.kind === 'series' ? 'series' : 'films'} tableTop={270} />;
 }
 
 const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as const;

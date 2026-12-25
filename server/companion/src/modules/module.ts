@@ -5,6 +5,7 @@ import type { ServerCapabilities } from '@salon/core/ports';
 import type { FastifyInstance } from 'fastify';
 import type { BuildInfo } from '../build-info.ts';
 import type { CompanionConfig } from '../config.ts';
+import type { TmdbKey } from '../tmdb-key.ts';
 
 export type FeatureName = keyof ServerCapabilities['features'];
 
@@ -15,6 +16,8 @@ export interface ModuleContext {
   readonly now: () => number;
   /** The features of the modules that run in this process. */
   readonly features: ReadonlySet<FeatureName>;
+  /** The film database's (CMP-06). Undefined: SALON_TMDB is off. */
+  readonly tmdbKey: TmdbKey | undefined;
   /** What `health` counts (03 §6.7): a module adds its own number, and only a number, by name. */
   readonly counts: Map<string, () => number>;
 }

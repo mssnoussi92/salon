@@ -5,6 +5,7 @@ import type { CategoryNameRules, ContentLanguageRules } from './types.ts';
 
 export const NO_CATEGORY_RULES: CategoryNameRules = {
   markers: {},
+  notMarkers: {},
   separators: '|',
   dashes: '-',
   leads: { kinds: { live: [], movie: [], series: [] }, regions: [], others: [], elsewhere: [] },

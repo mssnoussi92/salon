@@ -46,12 +46,13 @@ const hiding = (...hidden: SalonCategoryId[]): Pick<RailOptions, 'choices'> => (
   choices: { ...DEFAULT_SALON_CHOICES, hidden },
 });
 
-/** Both signals, as if the count had found them right. */
-const BOTH_ON: SignalRules = {
+/** All the signals, as if the count had found the last two right. */
+const ALL_SIGNALS: SignalRules = {
+  letters: SIGNAL_RULES.letters,
   items: { ...SIGNAL_RULES.items, isOn: true },
   account: { ...SIGNAL_RULES.account, isOn: true },
 };
-const BY_ACCOUNT: SignalRules = { ...SIGNAL_RULES, account: BOTH_ON.account };
+const BY_ACCOUNT: SignalRules = { ...SIGNAL_RULES, account: ALL_SIGNALS.account };
 
 /** An account whose names say French, enough times for its silent lists to be placed there. */
 const FRENCH_LISTS = Array.from({ length: 12 }, (_, at) => `FR | EXAMPLE ${String(at)}`);
@@ -259,14 +260,74 @@ describe('the entries', () => {
       items,
     };
     const o: RailOptions = { kind: 'live', choices: DEFAULT_SALON_CHOICES, year: YEAR };
-    // Neither is on until the orchestrator's count has approved it.
+    // This one isn't on until the orchestrator's count has approved it.
     expect(idsOn(arrangeRail([account], o))).toEqual(['live/fr/news', 'live/unsaid/sport']);
-    const placed = arrangeRail([account], { ...o, signals: BOTH_ON });
+    const placed = arrangeRail([account], { ...o, signals: ALL_SIGNALS });
     expect(idsOn(placed)).toEqual(['live/ar/sport', 'live/fr/news']);
     const [member] = entryOn(placed, 'live/ar/sport').lists?.members ?? [];
     expect(member?.category).toBe(account.categories[1]?.category);
     expect(member?.category.langTags).toEqual([]);
     expect(member?.category.about?.groups).toEqual(['unsaid']);
+  });
+
+  describe('a name in Arabic letters that says no language', () => {
+    it.each([
+      ['live', 'قنوات أجنبية', 'general'],
+      ['movie', 'أفلام أجنبية', 'general'],
+      ['series', 'مسلسلات أجنبية | Foreign Series', 'general'],
+      ['movie', 'Action | أكشن', 'action'],
+      ['live', 'قنوات EXAMPLE', 'other'],
+      ['movie', 'أفلام غير مترجمة', 'general'],
+    ] as const)('%s: %s stands with the Arabic lists, without a tag', (kind, name, theme) => {
+      const placed = rail(kind, [{ lists: [name] }]);
+      expect(idsOn(placed)).toEqual([`${kind}/ar/${theme}`]);
+      const [member] = entryOn(placed, `${kind}/ar/${theme}`).lists?.members ?? [];
+      expect(member?.category.langTags).toEqual([]);
+      expect(member?.category.about?.groups).toEqual(['unsaid']);
+    });
+
+    it('comes after the lists whose names say Arabic, with its country and its year', () => {
+      const lists = ['Example مصر 2026', 'AR | EXAMPLE'];
+      const movie = rail('movie', [{ lists }]);
+      expect(namesIn(movie, 'movie/ar/other')).toEqual(['AR | EXAMPLE', 'Example مصر 2026']);
+      expect(movie.yearsByLanguage.map(({ category }) => category.id)).toEqual(['movie/ar/2026']);
+    });
+
+    it('stays in `unsaid` when that account has Arabic off, whatever another signal says', () => {
+      const lists = [...FRENCH_LISTS, 'قنوات أجنبية'];
+      const off = rail('live', [{ lists, shows: { ar: false } }], { signals: BY_ACCOUNT });
+      expect(namesIn(off, 'live/unsaid/general')).toEqual(['قنوات أجنبية']);
+      const both = rail('live', [
+        { lists: ['قنوات أجنبية'], shows: { ar: false } },
+        { lists: ['قنوات أجنبية'] },
+      ]);
+      expect(idsOn(both)).toEqual(['live/ar/general', 'live/unsaid/general']);
+    });
+
+    it('is asked before the two other signals', () => {
+      const lists = [...FRENCH_LISTS, 'قنوات أجنبية'];
+      const live = rail('live', [{ lists }], { signals: ALL_SIGNALS });
+      expect(namesIn(live, 'live/ar/general')).toEqual(['قنوات أجنبية']);
+    });
+
+    it('not with a letter of Persian or Urdu, nor a name that says another language', () => {
+      for (const letter of 'پچژگکیٹڈے') {
+        expect(idsOn(rail('live', [{ lists: [`مثال ${letter}مثال`] }])), letter).toEqual([
+          'live/unsaid/other',
+        ]);
+      }
+      expect(idsOn(rail('live', [{ lists: ['FR | قنوات'] }]))).toEqual(['live/fr/general']);
+      expect(idsOn(rail('movie', [{ lists: ['أفلام أجنبية مترجمة'] }]))).toEqual([
+        'movie/sub/general',
+      ]);
+      const turkish = { name: 'TR | قنوات', by: 'show' } as const;
+      expect(idsOn(rail('live', [{ lists: [turkish] }]))).toEqual(['live/other/general']);
+    });
+
+    it('nor before its name was read: it may have a code', () => {
+      const live = rail('live', [{ lists: [{ name: 'TR | قنوات', unread: true }] }]);
+      expect(idsOn(live)).toEqual(['live/unsaid/other']);
+    });
   });
 
   it('asks the titles of a list before the names of its account', () => {
@@ -279,7 +340,7 @@ describe('the entries', () => {
       kind: 'live',
       choices: DEFAULT_SALON_CHOICES,
       year: YEAR,
-      signals: BOTH_ON,
+      signals: ALL_SIGNALS,
     } as const;
     expect(namesIn(arrangeRail([account], o), 'live/fr/sport')).toEqual(['SPORTS HD']);
     expect(namesIn(arrangeRail([{ ...account, items }], o), 'live/ar/sport')).toEqual([
@@ -532,6 +593,7 @@ function draw(seed: number) {
   );
   const low = { isOn: true, sayingAtLeast: 2, sayingShare: 10, agreeing: 50 };
   const signals: SignalRules = {
+    letters: { isOn: chance(0.5) },
     items: { ...low, isOn: chance(0.5) },
     account: { ...low, isOn: chance(0.5) },
   };

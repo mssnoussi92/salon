@@ -3,7 +3,7 @@
 // the window, the star, and who gets it. Placeholders only: made-up IDs and names.
 import type { Programme } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
@@ -88,28 +88,39 @@ describe('who gets it', () => {
     l.press('ok', 'up');
     await settle();
     expect(l.focused()).toBe('channels-101');
-    sync(() => void l.shell.context.ui.choose('tv').catch(() => undefined));
+    const choose = async (mode: 'tv' | 'desktop'): Promise<void> => {
+      await l.open('/settings');
+      sync(() => void l.shell.context.ui.choose(mode).catch(() => undefined));
+      await settle();
+      await l.open('/live');
+    };
+    await choose('tv');
+    await vi.waitFor(() => expect(tvHalf.views.get()).not.toBeNull());
     await settle();
-    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'words')).not.toBeNull();
     expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);
-    sync(() => void l.shell.context.ui.choose('desktop').catch(() => undefined));
-    await settle();
-    expect(stage(l, 'behind')).toBeNull();
+    await choose('desktop');
+    expect(stage(l, 'words')).toBeNull();
     expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);
   });
 
-  it('a TV: the stage, a header of one line, rows painted', async () => {
+  it('a TV: its words and its window on the frame, rows painted', async () => {
     const l = await onTv();
-    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'words')).not.toBeNull();
     expect(stage(l, 'window')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('live');
-    expect(document.documentElement.dataset['tvStage']).toBe('');
     expect(l.rows()).toBeGreaterThan(6);
+  });
+
+  it('on the frame every TV has: one still layer, the table where the list says', async () => {
+    const l = await onTv();
+    expect(l.host.querySelectorAll('[data-stage="behind"]')).toHaveLength(1);
+    expect(l.host.querySelector<HTMLElement>('[data-top]')?.dataset['top']).toBe('376');
   });
 
   it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
     const l = await startLive({ setup: standard, uiMode });
-    expect(stage(l, 'behind')).toBeNull();
+    expect(stage(l, 'words')).toBeNull();
     expect(l.rows()).toBeGreaterThan(0);
   });
 });
@@ -484,6 +495,7 @@ describe('the rows and the wall', () => {
   it('leaving takes the light with it', async () => {
     const l = await onTv();
     await l.open('/settings');
-    expect(document.documentElement.dataset['light']).toBeUndefined();
+    expect(document.documentElement.dataset['light']).not.toBe('live');
+    expect(stage(l, 'words')).toBeNull();
   });
 });

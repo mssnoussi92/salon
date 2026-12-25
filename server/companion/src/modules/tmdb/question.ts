@@ -22,11 +22,28 @@ export interface TmdbQuestion {
   readonly kind: SmartKind;
   /** The words of the title, as two copies of a film are compared (`titleFactsOf`, US-71). */
   readonly words: string;
+  /**
+   * There when the title holds words that such a comparison passes over: `It: Larkhollow` may be
+   * Larkhollow in Italian, or a film of that name. Both are the title asked about.
+   */
+  readonly alsoWords?: string;
   readonly year?: number;
   readonly by:
     | { readonly number: number }
     /** `text`: the title without its year, codes and quality marks. `languages`: one after the other. */
     | { readonly text: string; readonly languages: readonly TmdbLanguage[] };
+}
+
+/**
+ * The one quality mark that is a word of titles too: a list's `The Backup Plan` isn't `The Plan` of
+ * the same year. So a title that has it is all its words, and a copy that is marked so finds nothing.
+ */
+const MARK_AND_WORD = 'backup';
+
+/** Without the year that a list, or TMDB, writes in the title itself. A title that is a year stays. */
+export function withoutYear(words: readonly string[], year: number | undefined): readonly string[] {
+  const at = words.lastIndexOf(String(year));
+  return at < 0 || words.length === 1 ? words : words.toSpliced(at, 1);
 }
 
 /** Longer is no title, and an address has a limit too. */
@@ -76,8 +93,16 @@ export function questionOf(
   if (kind !== 'movie' && kind !== 'series') return null;
   const facts = titleFactsOf(item, categoryTags);
   if (facts === null) return null;
-  const { key: words, year } = facts;
-  const asked = { kind, words, ...(year === undefined ? {} : { year }) };
+  const { key, year } = facts;
+  const whole = withoutYear(foldWords(title), year);
+  const all = whole.join(' ');
+  const words = whole.includes(MARK_AND_WORD) ? all : key;
+  const asked = {
+    kind,
+    words,
+    ...(all === words ? {} : { alsoWords: all }),
+    ...(year === undefined ? {} : { year }),
+  };
   if (tmdbId !== undefined) return { ...asked, by: { number: tmdbId } };
   const text = textOf(title, words);
   if (year === undefined || text.length > MOST_LETTERS) return null;

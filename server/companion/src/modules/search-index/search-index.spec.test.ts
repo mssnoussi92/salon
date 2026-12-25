@@ -40,7 +40,9 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
 
   it('give a file no place for an account, and a file is found by its index ID alone', () => {
     expectTypeOf<keyof FileHeader>().toEqualTypeOf<
-      'format' | 'builtAt' | 'rules' | 'counts' | 'categories' | 'matcher' | 'facts' | 'items'
+      | 'format'
+      | ('builtAt' | 'filledAt' | 'rules' | 'counts')
+      | ('categories' | 'matcher' | 'facts' | 'items')
     >();
     expectTypeOf<Parameters<IndexFiles['begin']>>().toEqualTypeOf<[IndexId]>();
   });

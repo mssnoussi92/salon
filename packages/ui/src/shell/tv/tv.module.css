@@ -1,10 +1,8 @@
-/* What only the TV loads of the screens with a list (UI-21): the stage, the rows of channels, the wall of
-   posters. One sheet for both screens: each file of its own starts gzip again, and all the sheets together
-   have a budget (04 B6). TV px, 16 to a rem. Logical longhands, no inset-* (04 §1.6). */
+/* The TV's screens with a list (UI-21): their places on the table, the words over it, the rows of channels
+   and the wall of posters. The frame around every screen: frame.module.css. TV px, 16 to a rem. Logical
+   longhands, no inset-* (04 §1.6). */
 
 /* Boxes as large as what holds them. */
-.wall,
-.light,
 .letters,
 .picture,
 .ornament,
@@ -20,9 +18,7 @@
   block-size: 100%;
 }
 
-/* ---- The stage behind a list (UX §2.12 to §2.14, §3.2, §3.6). What stands still is one layer (.stage);
-   the words and the window are small layers of their own, so that nothing under them is drawn again when
-   they change. ---- */
+/* ---- Behind and over a list (UI-21; UX §3.2, §3.6) ---- */
 
 /* The page over the stage: its parts have fixed places on the 1920 × 1080 canvas; the table takes the
    height that is left. */
@@ -37,64 +33,7 @@
   overflow: hidden;
 }
 
-.stage {
-  position: absolute;
-  top: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
-  left: 0;
-  overflow: hidden;
-  inline-size: 100%;
-  block-size: 100%;
-
-  /* Opaque, so that the browser draws nothing of the page's own wall under it. */
-  background-color: var(--color-wall-mid);
-  will-change: transform;
-}
-
-.wall {
-  background-image: var(--matter-wall);
-}
-
-/* The lamp: Live TV's stands at the window's edge, the films' over the end of the wall (UX §2.12). */
-.list .light {
-  background-image: radial-gradient(
-    ellipse 56.25rem 28.75rem at 86.875rem 13.125rem,
-    var(--wall-light)
-  );
-}
-
-.grid .light {
-  background-image: radial-gradient(
-    ellipse 52.5rem 31.25rem at 83.125rem 1.875rem,
-    var(--wall-light)
-  );
-}
-
-[dir='rtl'] .light {
-  transform: scaleX(-1);
-}
-
-.table {
-  position: absolute;
-  bottom: 0;
-  inline-size: 100%;
-  border-radius: var(--radius-table) var(--radius-table) 0 0;
-  background-image: var(--table-edge), var(--matter-table);
-  background-repeat: no-repeat;
-  background-size:
-    100% 2px,
-    100% 100%;
-}
-
-.list .table {
-  top: 23.5rem;
-}
-
-.grid .table {
-  top: 16.875rem;
-}
-
-/* ---- The wall's words ---- */
+/* ---- The wall's words, written by hand ---- */
 .words {
   overflow: hidden;
   contain: strict;
@@ -202,55 +141,13 @@
   margin-inline-start: 1.5rem;
 }
 
-/* ---- The header as the wall's top line (05 §3.2): 48 → 112, the sections, the accounts, the clock alone
-   at the far end. It lies on the still layer, so it paints no wall of its own and hides nothing. Its parts
-   are known by their place in it: their classes are header.module.css's, in everyone's first download. ---- */
-:root[data-tv-stage] header {
-  background-color: transparent;
-  background-image: none;
-}
-
-:root[data-ui='tv'][data-tv-stage] header::after {
-  content: none;
-}
-
-:root[data-ui='tv'][data-tv-stage] header > div {
-  flex-wrap: nowrap;
-  block-size: 7rem;
-  padding-block-start: 3rem;
-}
-
-:root[data-ui='tv'][data-tv-stage] header p:first-child {
-  flex: none;
-}
-
-:root[data-ui='tv'][data-tv-stage] header nav {
-  flex: none;
-  order: 1;
-  margin-block-start: 0;
-  margin-inline-start: var(--space-6);
-  margin-inline-end: var(--space-6);
-}
-
-:root[data-ui='tv'][data-tv-stage] header p + div {
-  flex: 1 1 auto;
-  order: 2;
-}
-
-:root[data-ui='tv'][data-tv-stage] header p + div > p:first-child {
-  order: 1;
-  margin-inline-start: auto;
-  margin-inline-end: 0;
-}
-
-/* Settings, beside the other sections. */
-:root[data-ui='tv'][data-tv-stage] header nav > div > div:last-child {
-  margin-inline-start: var(--space-2);
-}
-
 /* ---- The columns on the table (05 §3.2): the categories 96 → 396, what one chooses from 430 → 1824,
    each box with the 16 TV px of room its list keeps around its tiles. ---- */
 .rail {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
+
   position: absolute;
   bottom: 0;
   inline-size: 20.75rem;

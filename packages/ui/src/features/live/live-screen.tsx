@@ -864,7 +864,6 @@ function PanedLive<E extends LiveEntry, R>({ model, mode, tv, from }: LayoutProp
   const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
-      {tv !== null && <tv.LiveStage />}
       <FocusZone
         id="page"
         layout="row"

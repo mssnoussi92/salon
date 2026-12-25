@@ -774,7 +774,6 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
   const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
-      {tv !== null && <tv.BrowseStage model={model} />}
       <FocusZone
         id="page"
         layout="row"
