@@ -12,8 +12,21 @@ import {
 import type { ContentLanguageState } from '../languages/types.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
 
-/** The default adult rule until the household's keyword list exists (US-49): the root's own. */
-export const isAdult = adultCategoryRule();
+const adultRule = adultCategoryRule();
+const judged = new WeakMap<Category, boolean>();
+
+/**
+ * The default adult rule until the household's keyword list exists (US-49): the root's own. Each
+ * category is looked at once: a rail of 22 accounts asks for 1,800, several times over.
+ */
+export function isAdult(category: Category): boolean {
+  let answer = judged.get(category);
+  if (answer === undefined) {
+    answer = adultRule(category);
+    judged.set(category, answer);
+  }
+  return answer;
+}
 
 /** Which of an account's `categories` its library's choices show. */
 export function categoriesShown(
