@@ -116,6 +116,14 @@ describe('without a number: one film of the same words and the same year', () =>
     expect((await ask([FOG, other], 'Fog over Brumeval', { year: 2021 }, ['en'])).facts).toBeNull();
   });
 
+  it('nothing for two that have no number to tell them apart', async () => {
+    const one = { title: 'Fog', original_title: 'Fog', release_date: '2021-03-05' };
+    const value = { results: [one, { ...one }], total_pages: 1 };
+    const client = { get: () => Promise.resolve({ ok: true, value } as const) };
+    const question = questionOf({ kind: 'movie', name: 'Fog', title: 'Fog', year: 2021 }, ['en']);
+    expect(question && (await lookUp(client, question, never))).toEqual({ ok: true, value: null });
+  });
+
   it('nothing when there is a second page: the other film may be on it', async () => {
     const more = Array.from({ length: 19 }, (_, at) => ({
       id: at + 1,

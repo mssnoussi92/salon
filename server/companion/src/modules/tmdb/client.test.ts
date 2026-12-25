@@ -156,6 +156,14 @@ describe('a refusal, and an answer that is none', () => {
     expect(other.server.connections().all).toBe(0);
   });
 
+  it('is over with its status: a body that never ends isn’t waited for', async () => {
+    const { server, client } = await start((_req, res) => {
+      res.writeHead(503).write('later');
+    });
+    expect(await ask(client)).toEqual(failure('unavailable'));
+    await vi.waitFor(() => expect(server.connections().open).toBe(0), SOON);
+  });
+
   it('is no JSON', async () => {
     const { client } = await start((_req, res) => {
       res.end('<html>');

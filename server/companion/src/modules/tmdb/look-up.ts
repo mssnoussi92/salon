@@ -118,9 +118,9 @@ async function byNumber(
 }
 
 /**
- * In one language, or in two when the title's isn't known: the second is asked only when the first
- * answer has a film with other words, which may be ours under its other title, or a second one of the
- * same. The one that is sure is alone in both.
+ * In one language, or in two when the title's isn't known (question.ts). The second is asked only
+ * when the first answer has a film with other words: it may be ours under its French title, or a
+ * second film of our title. The one that is sure is alone in both.
  */
 async function byTitle(
   client: Pick<TmdbClient, 'get'>,
@@ -140,7 +140,7 @@ async function byTitle(
     if (pages > 1) return sure(null);
     const entries = results.map(entryOf);
     const same = entries.filter((one) => isSame(question, one, [one[title], one[originalTitle]]));
-    for (const one of same) found.set(one['id'], one);
+    for (const one of same) found.set(one['id'] ?? one, one);
     if (same.length === entries.length) break;
   }
   const [only, ...others] = found.values();

@@ -127,7 +127,6 @@ export function createTmdbClient({
       path,
       agent,
       signal,
-      family: 4, // as every way out of the companion (06 §4.8)
       headers: {
         Accept: 'application/json',
         'Accept-Encoding': 'gzip',
