@@ -7,7 +7,6 @@
 // accounts, the root's lazy chunk.
 import type { AppContext, FeatureModule } from '../../shell/types.ts';
 import type { LiveDeps, LiveShared } from './types.ts';
-import { viewOf } from './views.ts';
 
 export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } from './types.ts';
 /** Grouped Live TV's zap lists and their rows (US-67b): the root's, for other sources and the player. */
@@ -21,9 +20,11 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
   const { accounts } = deps;
   const load = (ctx: AppContext) =>
     Promise.all([
-      import('./live-root.tsx'),
+      import('./live-root.tsx').then(async (m) => {
+        await m.loadLook(ctx.ui.mode.get(), deps.tvStage === true);
+        return m;
+      }),
       accounts?.lists(),
-      viewOf(ctx.ui.mode.get(), deps.tvStage === true).load(),
     ]).then(([m, lists]) => {
       shared.lists = lists ?? null;
       return m.liveScreen(shared);

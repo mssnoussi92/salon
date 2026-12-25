@@ -2,6 +2,7 @@
 // (./live-host.ts), its look is the TV's or the page's (./views.ts), whose chunk the route loaded with this
 // one. Another look chosen in Settings (US-15) loads its own here, over the same model: the category and
 // the list stay.
+import type { UiMode } from '@salon/core/ports';
 import { useEffect } from 'preact/hooks';
 import { useUiMode } from '../../shell/context.ts';
 import { defineScreen } from '../../shell/screen.ts';
@@ -20,6 +21,10 @@ function LiveView({ host, tvStage }: { readonly host: LiveHost; readonly tvStage
   }, [part, views]);
   return views === null ? null : <views.View host={host} />;
 }
+
+/** The look's chunk, before the screen opens. */
+export const loadLook = (mode: UiMode, tvStage: boolean): Promise<void> =>
+  viewOf(mode, tvStage).load();
 
 /** S10 for one feature instance. */
 export function liveScreen(shared: LiveShared): ScreenModule {
