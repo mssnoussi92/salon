@@ -426,7 +426,6 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
       readonly kind: SmartKind;
       readonly where: SmartWhere | null;
       readonly alsoIn?: readonly string[];
-      readonly alsoMarkedAdult?: true;
       readonly unsaid?: true;
       readonly countGenres?: boolean;
       readonly excludeCategoryIds: readonly string[];

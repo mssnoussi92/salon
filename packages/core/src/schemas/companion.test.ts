@@ -620,10 +620,7 @@ describe('TitlesRequestSchema: what Salon’s own categories ask (US-72; ADR-002
     ['a language not said', { where: { genres: ['action'] }, unsaid: true }],
     ['a year with its genres', { where: { yearFrom: 2026, yearTo: 2026 }, countGenres: true }],
     ['its next page, which counts nothing', { offset: 100, countGenres: false }],
-    [
-      'the adult entry: its lists, and the titles marked adult in the others',
-      { where: null, alsoMarkedAdult: true, includeAdultItems: true },
-    ],
+    ['the adult entry: its lists', { where: null, includeAdultItems: true }],
     // No title can be in the answer, and an empty page says so.
     ['nothing at all', { where: null, alsoIn: [] }],
   ])('takes %s, as it is', (_, more) => {
@@ -641,7 +638,6 @@ describe('TitlesRequestSchema: what Salon’s own categories ask (US-72; ADR-002
     ['an ID longer than a source’s', { alsoIn: ['x'.repeat(65)] }, 'alsoIn'],
     ['null for no categories', { alsoIn: null }, 'alsoIn'],
     ['a language said', { unsaid: false }, 'unsaid'],
-    ['no marked titles', { alsoMarkedAdult: false }, 'alsoMarkedAdult'],
     ['the genres to count', { countGenres: ['comedy'] }, 'countGenres'],
     ['a condition inside `where`', { where: { unsaid: true } }, 'where.unsaid'],
     ['a part that nobody knows', { alsoNamed: ['Comedy'] }, 'alsoNamed'],

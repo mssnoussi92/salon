@@ -135,8 +135,8 @@ export interface SearchResults {
  * never learns which accounts belong together.
  *
  * What the household hides goes first (`excludeCategoryIds`, `includeAdultItems`). Of the rest, a title
- * is in when it meets `where` (and `unsaid`), **or** is in a category of `alsoIn`, **or** is one that
- * `alsoMarkedAdult` asks for. When nothing can be, the answer is an empty page, not a refusal.
+ * is in when it meets `where` (and `unsaid`), **or** is in a category of `alsoIn`. When nothing can be,
+ * the answer is an empty page, not a refusal.
  *
  * `where: null` and the optional parts are for Salon's categories, and asked only while
  * `features.salonTitles` is true. A companion that can't answer one refuses the request (400): an
@@ -149,14 +149,9 @@ export interface TitlesRequest {
   /**
    * This account's categories whose names say the entry, 1,000 at most: a title in one of them is in,
    * whatever `where` and `unsaid` say of it. One that is in `excludeCategoryIds` too gives nothing.
+   * The body's 64 KB hold a thousand IDs of a usual length, not a thousand of 64 characters (413).
    */
   readonly alsoIn?: readonly string[];
-  /**
-   * The adult entry's, beside the adult categories in `alsoIn`: the titles that the provider marks as
-   * adult one by one, in whatever category. No other entry has them, so they would be nowhere. With
-   * `includeAdultItems`, which leaves them out when it is false.
-   */
-  readonly alsoMarkedAdult?: true;
   /**
    * One condition more on `where`: only titles that nothing says a language of, neither a category nor
    * a mark of their own. So "Action, language not said" also has those of lists with unknown names, by

@@ -14,7 +14,6 @@ import type { FileProblem } from './types.ts';
 /** What only Salon's own categories ask (US-72), beside `where: null`. */
 const SALON_PARTS = [
   'alsoIn',
-  'alsoMarkedAdult',
   'unsaid',
   'countGenres',
 ] as const satisfies readonly (keyof TitlesRequest)[];

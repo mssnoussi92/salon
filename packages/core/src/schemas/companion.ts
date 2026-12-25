@@ -196,7 +196,6 @@ export const TitlesRequestSchema = v.strictObject({
   kind: v.picklist(['movie', 'series']),
   where: v.nullable(SmartWhereSchema),
   alsoIn: v.exactOptional(listOf(isCategoryId, MOST_ALSO_IN)),
-  alsoMarkedAdult: v.exactOptional(v.literal(true)),
   unsaid: v.exactOptional(v.literal(true)),
   countGenres: v.exactOptional(v.boolean()),
   excludeCategoryIds: CategoryIdsSchema,
