@@ -86,9 +86,9 @@ import { useDim, useLiveLayout } from './live-layout.ts';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
 import type { NextElsewhere } from './next-elsewhere.ts';
-import type { PlayerParts } from './parts.ts';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import type { ScreenParts } from './screen-parts.ts';
 import { SheetsContext, useNewSheets, useSheets } from './sheets.ts';
 import { SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
@@ -633,13 +633,13 @@ const isThere = (root: HTMLElement | null, id: string): boolean =>
 function PlayerScreenView({
   model,
   parts,
-}: ScreenProps<PlayerModel> & { readonly parts: PlayerParts }) {
+}: ScreenProps<PlayerModel> & { readonly parts: ScreenParts }) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const view = useStore(model.view);
   const shown = useStore(model.controls);
   const Guide = parts.guide?.Guide;
-  const LiveTable = parts.guide?.LiveTable;
+  const LiveTable = parts.table;
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
@@ -990,7 +990,7 @@ export function playerScreen(
   /** Other sources (US-65): null with one saved account. */
   sources: PlayerSources | null = null,
   /** The parts that came with it (CHORE-SIZE-18). */
-  parts: PlayerParts = {},
+  parts: ScreenParts = {},
 ): ScreenModule {
   // One count for the feature, from the record it asked for as the app started (US-23a).
   const count = (hints.count ??= createKeyHintCount(deps.settings, hints.stored));

@@ -7,6 +7,7 @@ import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import type { FileRows, TrackKind } from '../tracks/track-menu.tsx';
 import { openTrackMenu } from '../tracks/track-panel.tsx';
 import { openExternal } from './external.ts';
+import type { MoreMenu } from './more.ts';
 import { openOptions } from './options-sheet.tsx';
 import type { PlayerModel } from './player-model.ts';
 import { openSourcesSheet } from './sources-sheet.tsx';
@@ -27,13 +28,6 @@ export function openTracks(
     onChoose: (track) => model.chooseTrack(track),
     place: model.uiMode === 'touch' ? 'sheet' : 'popover',
   });
-}
-
-/** ⋯ More's side of its menu: the button follows it, and acts once it has gone. */
-export interface MoreMenu {
-  shown(open: boolean): void;
-  /** An entry was chosen, after the menu closed: `act` opens its sheet. */
-  chosen(act: () => void): void;
 }
 
 /**

@@ -88,11 +88,11 @@ import {
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import type { LiveLayout } from './live-layout.ts';
+import type { MoreMenu } from './more.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
 import { useSheets, type Sheets } from './sheets.ts';
-import type { MoreMenu } from './sheets-part.tsx';
 import { SOURCES_LAST, SourceLine, useSourceName } from './sources.tsx';
 import { clockOf } from './time.ts';
 

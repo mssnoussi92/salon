@@ -7,7 +7,7 @@
 // the player as it is with one account. So it does for their libraries (US-69b): another account's
 // next film or episode starts where that account's library says it was left.
 // A channel's screen waits for the channel list too, and a touch device's for the gestures, each a
-// part of its own (./parts.ts).
+// part of its own (./screen-parts.ts).
 import type { PlayContext } from '@salon/core/ports';
 import { ACCOUNT_PARAM, accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule, RouteParams } from '../../shell/types.ts';
@@ -15,7 +15,7 @@ import { createLinkWarning } from '../stream-link/link-warning.ts';
 import type { HintMemory } from './hint-count.ts';
 import { readKeyHint } from './hint-read.ts';
 import { MOVIE_PATH, moviePath } from '../movie-detail/path.ts';
-import type { PlayerParts } from './parts.ts';
+import type { ScreenParts } from './screen-parts.ts';
 import type { FilmLauncher, Handoff, LiveLauncher, PlayerDeps } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
 
@@ -52,10 +52,10 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
   const volume: VolumeMemory = { level: null };
   /** The screen was loaded without other sources. */
   let alone = false;
-  const parts: PlayerParts = {};
+  const parts: ScreenParts = {};
   /**
    * The loads of the parts that the device and the item handed over need beside the screen and that
-   * aren't there (./parts.ts). Read at each opening: the interface mode may be another one since the
+   * aren't there (./screen-parts.ts). Read at each opening: the interface mode may be another one since the
    * last film (US-15 AC2), and a channel may come after it.
    */
   const missing = (): (() => Promise<unknown>)[] => {
@@ -64,7 +64,12 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
       loads.push(() => import('./touch.ts').then((part) => (parts.touch = part)));
     }
     if (handoff.ctx?.item.kind === 'live' && parts.guide === undefined) {
-      loads.push(() => import('./guide-part.ts').then((part) => (parts.guide = part)));
+      loads.push(() =>
+        import('./live-part.ts').then((part) => {
+          parts.guide = part;
+          parts.table = part.LiveTable;
+        }),
+      );
     }
     return loads;
   };

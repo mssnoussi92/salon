@@ -20,8 +20,8 @@ import { useTrackMenu, type TrackKind } from '../tracks/track-menu.tsx';
 import { openTrackMenu } from '../tracks/track-panel.tsx';
 import { openExternal } from './external.ts';
 import styles from './options-sheet.module.css';
+import type { MoreMenu } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
-import type { MoreMenu } from './sheets-part.tsx';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
 const SHEET_ID = 'player-options';
