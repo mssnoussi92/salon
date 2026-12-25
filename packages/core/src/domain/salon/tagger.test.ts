@@ -35,14 +35,15 @@ describe('the categories as the data worker reads them', () => {
       createCategoryTagger().load(),
       createCategoryReader().load(),
     ]);
-    expect(read(LISTS).map(({ about: _, ...category }) => category)).toEqual(tag(LISTS));
+    expect(read(LISTS).map((category) => ({ ...category, about: undefined }))).toEqual(tag(LISTS));
   });
 
-  it('say what the reader reads, and keep no word of the count', async () => {
+  it('say all that the reader reads, but the words', async () => {
     const read = await createCategoryReader().load();
     for (const { name, kind, about } of read(LISTS)) {
-      const { matched: _, unread: __, ...said } = readCategory(name, kind);
-      expect(about, name).toEqual(said);
+      const { matched, unread, ...said } = readCategory(name, kind);
+      expect({ ...about, matched, unread }, name).toEqual({ ...said, matched, unread });
+      expect(Object.keys(about ?? {}).sort(), name).toEqual(Object.keys(said).sort());
     }
   });
 

@@ -137,6 +137,8 @@ describe('the data worker in Chromium', () => {
     const categories = await first.catalogue(ACCOUNT).categories('live');
     expect(categories.origin).toBe('network');
     expect(categories.data.map((category) => category.id)).toContain(LIVE_CATEGORY);
+    // The part that loads with the first list has read each name (US-72).
+    for (const { about } of categories.data) expect(about?.themes).not.toHaveLength(0);
     const channels = await first.catalogue(ACCOUNT).items('live', LIVE_CATEGORY);
     expect(channels.origin).toBe('network');
     expect(channels.data.length).toBeGreaterThan(0);

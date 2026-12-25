@@ -8,7 +8,6 @@ import {
   createCategoryTagger,
   type CategoryTagger,
 } from '../domain/index.ts';
-import type { StoragePort } from '../ports/index.ts';
 import { CACHE_STORES, openCatalogueCache, type PayloadRecord } from './catalogue-cache.ts';
 import { createCatalogueRepository } from './catalogue-repository.ts';
 import {
@@ -21,7 +20,7 @@ import {
   RecordingLogger,
   testClock,
 } from './catalogue.test-support.ts';
-import { createMemoryStorage } from './memory-storage.test-support.ts';
+import { createMemoryStorage, type MemoryStorage } from './memory-storage.test-support.ts';
 import { createTagRules, WAIT_MS } from './tag-rules.ts';
 
 const READER = createCategoryReader();
@@ -37,7 +36,7 @@ const SAID = [
 ];
 
 /** The app as one release starts it, over what is stored. */
-async function start(storage: StoragePort, tagger: CategoryTagger = READER) {
+async function start(storage: MemoryStorage, tagger: CategoryTagger = READER) {
   const clock = testClock();
   const log = new RecordingLogger();
   const source = new FakeSource();
@@ -83,12 +82,13 @@ describe('what a category’s name says', () => {
   ])('of a list %s, is read again without the provider', async (_, before) => {
     const storage = createMemoryStorage();
     const first = await start(storage, before);
-    first.source.items.set('7', films);
+    const saved = films(3);
+    first.source.items.set('7', saved);
     await first.repo.categories('live');
     await first.repo.items('movie', '7');
     await flush();
     const kept = storage.rows('salon-cache', CACHE_STORES.items);
-    expect(kept).toMatchObject([{ data: films }]);
+    expect(kept).toMatchObject([{ data: saved }]);
 
     const { repo, source, events } = await start(storage);
     const read = await repo.categories('live');

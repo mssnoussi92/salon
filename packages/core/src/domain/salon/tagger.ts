@@ -12,9 +12,10 @@ export function createCategoryReader(): CategoryTagger {
       Promise.resolve((categories) =>
         categories.map((category) => {
           const { langTags, reading } = readName(category.name, category.kind);
-          // The words stay out: `matched` and `unread` are the count's.
-          const { matched: _, unread: __, ...about } = reading;
-          return { ...category, langTags, about };
+          // The words stay out: `matched` and `unread` are the count's. A row that the reader gains is
+          // named here too (tagger.test.ts misses it).
+          const { groups, themes, years, countries } = reading;
+          return { ...category, langTags, about: { groups, themes, years, countries } };
         }),
       ),
   };
