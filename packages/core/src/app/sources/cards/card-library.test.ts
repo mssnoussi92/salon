@@ -27,6 +27,7 @@ import { EXPIRED } from '../finder.test-support.ts';
 import { setupGrouped, storedBy, type GroupedSetup } from '../grouped-live.test-support.ts';
 import { createTurns } from '../turns.ts';
 import type { AccountItem } from '../types.ts';
+import { storeAdultMarks } from './adult-marks.ts';
 import { createCardLibrary, goesByTitle } from './card-library.ts';
 import { createCardMemory, followLeft } from './card-memory.ts';
 import { cardOf, copy, episodeOf, fakeSeriesLists } from './cards.test-support.ts';
@@ -84,6 +85,7 @@ async function setup(o: Partial<GroupedSetup> = {}) {
   const cards = createCardLibrary({
     library: all,
     positions: t.app,
+    records: t.library.repo,
     memory,
     episodes,
     view: t.view,
@@ -187,6 +189,8 @@ async function setup(o: Partial<GroupedSetup> = {}) {
         .filter(({ snapshot }) => snapshot.adult === true)
         .map(({ itemKey, positionSec }) => `${idOf(itemKey)}${positionSec === null ? '*' : ''}`);
     },
+    /** From now on no record gets the mark of its title: the rows alone hide it. */
+    noMarks: () => vi.spyOn(repo, 'runImport').mockRejectedValue(fail('STORAGE_FULL', 'import')),
     /** The writes from now on. */
     writes() {
       return {
@@ -1357,6 +1361,7 @@ describe('an adult title stays hidden wherever its record goes (ADR-0020 §10.3)
 
   it('L33 an older record without the mark: judged by the others of its title, in every row', async () => {
     const { t, film, series } = await mixed();
+    t.noMarks();
     // Each saved from its own account's page: account 1's alone has the mark.
     await t.at(film[0], 97);
     await t.starred(film[1]);
@@ -1380,6 +1385,88 @@ describe('an adult title stays hidden wherever its record goes (ADR-0020 §10.3)
     expect(rowsOf(t)).toEqual({ going: ['2:29@5'], next: [], films: ['2:29'], series: [] });
     await t.adult(true, ...ALL);
     expect(rowsOf(t).films).toEqual(['2:21', '2:29']);
+    // A mark that can't be stored is logged by its code; it is tried again at the next start.
+    expect(t.library.log.find('was not written')[0]?.fields).toEqual({ code: 'STORAGE_FULL' });
+  });
+
+  it('L37 a record judged so gets the mark, with no new date, so its account may go', async () => {
+    const { t, film, series } = await mixed();
+    await t.starred(film[0]);
+    await t.starred(film[1]);
+    await t.at(film[0], 97);
+    await t.at(film[2], 97);
+    await t.at(film[1], 40);
+    await t.starred(series[0]);
+    await t.episodeAt(series[1], 4, 30);
+    await t.at(t.copy(2, 'Larkhollow (1984)', { id: '29' }), 5);
+    const stored = async (n: number) => [
+      ...(await t.library.repo.progress(t.key(n))),
+      ...(await t.library.repo.favourites(t.key(n))),
+    ];
+    const before = await stored(2);
+    t.use(2);
+    await t.app.ready();
+    await t.all.ready();
+    const rows = rowsOf(t);
+    expect(rows.going).toEqual(['2:29@5', '2:2704@30', '2:21@40 3:31@97 1:11@97']);
+    // While adult ones are shown too: nobody has to hide them first.
+    await vi.waitFor(async () => expect(await t.marked(2)).toEqual(['2704', '21', '21*']));
+    expect(await t.marked(3)).toEqual(['31']);
+    expect((await stored(2)).map(({ updatedAt }) => updatedAt)).toEqual(
+      before.map(({ updatedAt }) => updatedAt),
+    );
+    expect(rowsOf(t)).toEqual(rows);
+    // The app's own library knows it at once, as the others do.
+    await t.adult(false, 2);
+    expect(t.app.continueWatching.get().map(({ itemKey }) => idOf(itemKey))).toEqual(['29']);
+    // Their account removed, then another one, until one is left.
+    await t.adult(false, ...ALL);
+    for (const gone of [1, 3]) {
+      t.remove(gone);
+      await t.all.ready();
+      expect(rowsOf(t)).toEqual({ ...NOTHING, going: ['2:29@5'] });
+    }
+    // Played again from an account that doesn't say it: the record keeps the mark.
+    await t.at(film[1], 50);
+    expect([await t.minutes(2), rowsOf(t).going]).toEqual([
+      { 29: 5, 2704: 30, 21: 50 },
+      ['2:29@5'],
+    ]);
+  });
+
+  it('L37 one saved after the rows were read gets it too, and one removed meanwhile stays so', async () => {
+    const { t, film } = await mixed();
+    await t.starred(film[0]);
+    await t.starred(film[2]);
+    await t.all.ready();
+    expect(rowsOf(t).films).toEqual(['1:11 3:31']);
+    await t.starred(film[1]);
+    // The rows aren't on screen any more.
+    await vi.waitFor(async () => expect(await t.marked(2)).toEqual(['21*']));
+    await vi.waitFor(async () => expect(await t.marked(3)).toEqual(['31*']));
+    const other = t.copy(3, 'Larkhollow (1984)', { id: '39' });
+    await t.starred(other);
+    const star = (await t.library.repo.favourites(t.key(3))).filter(
+      ({ itemKey }) => itemKey === other.itemKey,
+    );
+    expect(star).toHaveLength(1);
+    await t.app.setFavourite(snapshotOf(other), false);
+    await storeAdultMarks(t.library.repo, star);
+    expect(await t.stars(3)).toEqual(['31']);
+  });
+
+  it('L37 a position that still waits to be saved isn’t taken back by the mark', async () => {
+    const { t, film } = await mixed();
+    await t.starred(film[0]);
+    t.use(2);
+    await t.app.ready();
+    await t.at(film[1], 40);
+    t.app.recordProgress(filmAt(film[1], 45));
+    expect(await t.minutes(2)).toEqual({ 21: 40 });
+    await t.all.ready();
+    expect(rowsOf(t).going).toEqual(['2:21@45']);
+    await vi.waitFor(async () => expect(await t.marked(2)).toEqual(['21']));
+    expect([rowsOf(t).going, await t.minutes(2)]).toEqual([['2:21@45'], { 21: 45 }]);
   });
 
   it('each record under its own library’s switch, as if it had the mark', async () => {
@@ -1433,6 +1520,7 @@ describe('an adult title stays hidden wherever its record goes (ADR-0020 §10.3)
     await flush();
     expect(t.cards.state.get()).toEqual({ loaded: true });
     expect(read).not.toHaveBeenCalled();
+    expect(await t.marked(2)).toEqual(['22*']);
   });
 });
 
