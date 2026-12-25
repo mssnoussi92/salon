@@ -1665,7 +1665,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 
 `--dry-run` builds the payload under `infra/out/` and connects to nothing.
 
-Each step script is **idempotent where practical** (re-running a finished step only re-checks it), declares its target, refuses to run outside `infra-push.sh`, and **ends with its own verification**: every check prints `PASS` or `FAIL`, and any `FAIL` fails the step. The Undo line in each script's header says how to reverse it.
+Each step script is **idempotent where practical** (re-running a finished step only re-checks it), declares its target, refuses to run outside `infra-push.sh`, and **ends with its own verification**: every check prints `OK` or `FAIL`, and any `FAIL` fails the step. The Undo line in each script's header says how to reverse it.
 
 **Step 12 waits for the owner.** `tailscale up` prints a login link and waits up to 15 minutes. The orchestrator runs that step in the background, reads the link from the newest `infra/transcripts/raw/*-12a-tailscale.log`, and sends it to the owner. The link is redacted from the reviewed copy.
 
