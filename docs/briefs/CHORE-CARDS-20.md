@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, before `US-71` b |
 | Priority, size, lane | S; S; L7 Playback, PLT, with listed edits in L3 (`core/app/sources/cards`, `core/app/library`) and L6 (`ui/features/player`). Reviewer: a different agent. No design PR |
-| Written, status | PLT for the orchestrator, 2026-12-25. In progress |
+| Written, status | PLT for the orchestrator, 2026-12-25. In review (PR #182) |
 
 Five points of earlier reviews, each checked on `main` first. What still holds is a commit with a test that fails without it. No contract, no dependency, no new words.
 1. **A copy that played without a picture stays out when the next one stops:** already so since `CHORE-CARDS-18` (`failedHere`). Nothing to change.
