@@ -47,9 +47,11 @@ CORE-18a, CORE-18b, CORE-19b: merged.
 | | Before | After |
 |---|---|---|
 | First download (150 KB) | 145.2 KB | 144.1 KB |
-| The new part, with the first category list | none | 9.0 KB |
-| Largest lazy screen touched, `browse-screen` (60 KB) | 48.7 KB | 54.5 KB |
-| 5,000 names full of codes, on the laptop (shared; median) | 39 ms | 106 ms |
+| The new part, with the first category list | none | about 9.7 KB |
+| Largest lazy screen touched, `browse-screen` (60 KB) | 48.7 KB | 55.2 KB |
+| 5,000 names full of codes, on the laptop (shared; median) | 37 ms | 108 ms |
+
+`check-budgets` keeps the rules out of the first download. It doesn't measure the new part, which is an asset of the worker: a row for it is L1's to add.
 
 ## 9. Privacy and safety notes
 Every name in the code, the tests and here is invented ("Example"); the owner's lists were read on the laptop only, and only counts and shapes left it. A failed load logs a code. No secure-context API; no `blob:` worker: `importScripts` of our own origin, under the CSP as it is.
