@@ -121,6 +121,9 @@
         () => document.querySelector(`[data-focus-id*="${list}"] [data-focus-index]`),
         'the list',
       );
+      // UI-21's stage: without it Salon draws its former screens, which must not be taken for it.
+      if (new URLSearchParams(location.search).get('stage') === 'on')
+        await until(() => document.querySelector("[data-stage='behind']"), "the TV's stage");
       return list;
     },
 

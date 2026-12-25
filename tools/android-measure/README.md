@@ -16,7 +16,7 @@ Everything it shows is made up: test patterns, plain shapes, a fixture catalogue
   walls drawn again for the TV (UI-21, `docs/briefs/UI-21.md`), with the real look. `next` is that page,
   `flat` the same without the lamp's light, the arch window, the halo and the slide
   (`page/measure-flat.css`: the difference is what they cost), `none` the film with the page hidden;
-  the bare page and `page`, today's (the build's own switch, `?stage=off`), come back on the wall, and
+  the bare page and `page`, today's (without the build's switch, `?stage=on`), come back on the wall, and
   both pages of Salon walk the rail of 1,800 categories. For a held arrow the table also says how many
   pictures a second it gives.
   Limits: focus P50 ≤ 100 ms and P90 ≤ 150; a held arrow stops within 100 ms of the last repeat, 100
