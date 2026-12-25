@@ -3,6 +3,7 @@
 // `node tools/measure-categories.ts`; nothing of the app does. What no rule knew is asked for apart
 // (`unreadIn`), so that a report can't hold it by mistake. Pure.
 import { CATALOGUE_KINDS, type CatalogueKind } from '../catalogue.ts';
+import { isInArabicLetters } from '../language/arabic-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { FILM_YEARS } from './order.ts';
 import { readName, type NameReading } from './read.ts';
@@ -12,7 +13,6 @@ import {
   SIGNAL_RULES,
   voicesOfItems,
   withVoice,
-  type SignalRule,
   type Voices,
 } from './signals.ts';
 import { THEME_RULES } from './themes.ts';
@@ -22,6 +22,7 @@ import type {
   MeasuredList,
   ReadingReport,
   SalonCategoryId,
+  SalonGroup,
   SignalCount,
   UnreadLists,
 } from './types.ts';
@@ -70,16 +71,15 @@ function entriesOf(kind: CatalogueKind, reading: CategoryReading, thisYear: numb
 
 function countSignal(
   reads: readonly ReadList[],
-  given: (read: ReadList) => Voices | undefined,
-  rule: SignalRule,
+  /** Null: the signal reads something of it, and places it nowhere. Undefined: there is nothing to read. */
+  placeFor: (read: ReadList) => SalonGroup | null | undefined,
 ): SignalCount {
   const count = { given: 0, tried: 0, right: 0, wouldPlace: 0 };
   for (const read of reads) {
-    const voices = given(read);
-    if (voices === undefined) continue;
-    count.given += 1;
-    const place = placeOf(voices, rule);
+    const place = placeFor(read);
     if (place === undefined) continue;
+    count.given += 1;
+    if (place === null) continue;
     if (!saysLanguage(read)) count.wouldPlace += 1;
     else {
       count.tried += 1;
@@ -125,19 +125,20 @@ function countKind(
     country: count(({ reading }) => reading.countries.length > 0),
     nothing: count(saysNothing),
     signals: {
-      items: countSignal(
-        reads,
-        ({ list: { items } }) => (items === undefined ? undefined : voicesOfItems(items)),
-        SIGNAL_RULES.items,
+      letters: countSignal(reads, ({ list: { name } }) =>
+        isInArabicLetters(name) ? 'ar' : undefined,
       ),
-      account: countSignal(
-        reads,
-        ({ list: { account }, reading }) => {
-          const voices = account === undefined ? undefined : accounts.get(account);
-          return voices === undefined ? undefined : withVoice(voices, reading.groups, -1);
-        },
-        SIGNAL_RULES.account,
+      items: countSignal(reads, ({ list: { items } }) =>
+        items === undefined
+          ? undefined
+          : (placeOf(voicesOfItems(items), SIGNAL_RULES.items) ?? null),
       ),
+      account: countSignal(reads, ({ list: { account }, reading }) => {
+        const voices = account === undefined ? undefined : accounts.get(account);
+        return voices === undefined
+          ? undefined
+          : (placeOf(withVoice(voices, reading.groups, -1), SIGNAL_RULES.account) ?? null);
+      }),
     },
   };
 }

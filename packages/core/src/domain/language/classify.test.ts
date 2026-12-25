@@ -376,3 +376,41 @@ describe('the words no rule consumed, and an item name read for matching (CORE-1
     }
   });
 });
+
+describe('version 3 (US-72 PR 2c)', () => {
+  const read = (name: string, kind: CatalogueKind = 'movie') =>
+    classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
+  const tags = (name: string, kind?: CatalogueKind) => read(name, kind).tags.join(' ');
+
+  it.each(['MULTILINGUE', 'MULTILANGUE', 'MULTIAUDIO', 'MULTISUBS', 'Multilingue'])(
+    '%s says several languages: a code beside it hides nothing',
+    (word) => {
+      for (const name of [`DE | ${word}`, `${word} | TR`, `NL • EXAMPLE ${word}`]) {
+        expect(tags(name), name).toBe('');
+        expect(tags(name, 'live'), name).toBe('');
+      }
+      expect(tags(`FR | ${word}`)).toBe('fr');
+    },
+  );
+
+  it('a marker that is denied gives no tag, and its words are left', () => {
+    for (const name of [
+      ...['أفلام غير مترجمة', 'أفلام [غير مترجم]', 'الأفلام الغير مترجمة', 'Example غير مترجم'],
+      ...['مسلسلات غير مدبلجة', 'أفلام غير مترجمة وغير مدبلجة', 'أفلام أجنبية غير مدبلجة'],
+    ]) {
+      // Not Arabic by its letters either: what isn't subtitled or dubbed is foreign.
+      expect(tags(name), name).toBe('');
+      expect(tags(name, 'live'), name).toBe('');
+    }
+    expect(read('FR | غير مترجم')).toMatchObject({ tags: ['fr'], unclaimed: ['غير', 'مترجم'] });
+    expect(tags('أفلام عربية غير مترجمة')).toBe('ar');
+  });
+
+  it('only that marker is: another one of the name counts, and "not" of another part denies none', () => {
+    expect(tags('أفلام مترجمة')).toBe('sub');
+    expect(tags('أفلام مترجمة وغير مترجمة')).toBe('sub');
+    expect(tags('أفلام مدبلجة غير مترجمة')).toBe('dub-ar');
+    expect(tags('Example غير | مترجم')).toBe('sub');
+    expect(tags('غير مثال مترجم')).toBe('sub');
+  });
+});

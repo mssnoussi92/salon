@@ -48,8 +48,6 @@ export interface ThemeRules {
    * to any other word, they are part of a name (`EXAMPLE PLUS`, `The Office`).
    */
   readonly neutralBeside: readonly string[];
-  /** Before a marker of subtitles they say the contrary: `غير مترجم`, not subtitled. Else nothing. */
-  readonly not: readonly string[];
   /**
    * False takes the theme `platform` away, and its lists go back to `other`: the household sees it once
    * and may say no (AM-53). Live TV has no such theme, and there these words say nothing.
@@ -80,8 +78,12 @@ export interface ThemeRules {
  * Who says the language of a list whose name doesn't, the surest first (ADR-0024 §4). It places the
  * list, nothing else: no chip, no tag, and never a reason to hide it. A language that the list's
  * library has switched off isn't one it can be placed in: it then stays in `unsaid`.
+ *
+ * - `letters`: the name is written in Arabic letters, so for people who read Arabic, wherever its films
+ *   are from (`أفلام أجنبية`, foreign films);
+ * - `items`: its own titles or channels; `account`: the account's other lists.
  */
-export const LANGUAGE_SIGNALS = ['name', 'items', 'account'] as const;
+export const LANGUAGE_SIGNALS = ['name', 'letters', 'items', 'account'] as const;
 export type LanguageSignal = (typeof LANGUAGE_SIGNALS)[number];
 
 /**
