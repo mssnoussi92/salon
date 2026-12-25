@@ -345,6 +345,7 @@ function Nothing({ model, part }: { readonly model: SearchModel; readonly part: 
   const { t } = useTranslator();
   const text = useStore(model.text);
   const { query, busy, error, cards } = useStore(model.view);
+  const { line } = useStore(model.status);
   if (error !== undefined && !busy) {
     return (
       <AppErrorPanel
@@ -369,9 +370,9 @@ function Nothing({ model, part }: { readonly model: SearchModel; readonly part: 
   // Never while an account still answers (05 §4.10).
   if (busy) return null;
   const others = cards.live.length + cards.movie.length + cards.series.length > 0;
-  return (
-    <EmptyState text={t(part === 'all' || !others ? 'search.none' : NONE_WORDS[part], query)} />
-  );
+  // With a part not searched whole, the spelling isn't what to look at first.
+  const none = line === null ? 'search.none' : 'search.none.yet';
+  return <EmptyState text={t(part === 'all' || !others ? none : NONE_WORDS[part], query)} />;
 }
 
 /** How many there are, for screen readers, once every account has answered (05 §7.3). */

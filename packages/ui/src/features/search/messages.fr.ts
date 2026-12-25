@@ -31,6 +31,7 @@ export const searchFr = {
   'search.start': 'Recherchez des chaînes, des films et des séries.',
   'search.none': (query: string) =>
     `Aucun résultat pour ${quoted(query)}. Vérifiez l’orthographe, ou essayez avec moins de mots.`,
+  'search.none.yet': (query: string) => `Aucun résultat pour ${quoted(query)} pour l’instant.`,
   'search.none.live': (query: string) => `Aucune chaîne ne correspond à ${quoted(query)}.`,
   'search.none.movie': (query: string) => `Aucun film ne correspond à ${quoted(query)}.`,
   'search.none.series': (query: string) => `Aucune série ne correspond à ${quoted(query)}.`,

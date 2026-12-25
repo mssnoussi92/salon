@@ -35,6 +35,8 @@ export const searchEn = {
   'search.start': 'Search channels, films and series.',
   'search.none': (query: string) =>
     `No matches for “${isolate(query)}”. Check the spelling, or try fewer words.`,
+  /** The same while a part isn't searched whole: the status line says which. */
+  'search.none.yet': (query: string) => `No matches for “${isolate(query)}” so far.`,
   /** The filter chosen has none, and another one has. */
   'search.none.live': (query: string) => `No channel matches “${isolate(query)}”.`,
   'search.none.movie': (query: string) => `No film matches “${isolate(query)}”.`,
