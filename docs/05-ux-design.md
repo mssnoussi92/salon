@@ -2924,7 +2924,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 | **Panel in place** | A part of a screen can't load (a category, a detail page's extra info). The player has its own screen, above | A centred panel inside that area: icon, title, one sentence, actions, **Details** | The panel's first action; the rest of the screen stays usable |
 | **Expiry line** (v2: banner) | The active account's state (expiring, expired) or an available update | One line on Home, a pill with its icon; OK opens its sheet (§4.5) | Not taken; reachable with Up |
 | **Notice** | Something works in a reduced way (search limited, EPG missing is silent) | One line with the info icon, near the thing it affects | Never |
-| **Toast** | A confirmation ("Added to Favourites", "Category hidden") | A small pill under the top line for 3 s, 4 s on the TV (§2.16); on the phone it can carry **Undo** | **Never focusable on TV**; anything that needs an action uses a dialog or banner |
+| **Toast** | A confirmation ("Added to Favourites", "Category hidden"); a part of Salon that a press asked for and that didn't load: the player's sheets, and a category's choices behind ⋯ on touch, in §4.11.6's words for 8 s (`CHORE-CARDS-19`) | A small pill under the top line for 3 s, 4 s on the TV (§2.16); on the phone it can carry **Undo** | **Never focusable on TV**; anything that needs an action uses a dialog or banner |
 
 **Details** shows the technical part for the owner: the condition, an HTTP code, the endpoint name and the time, for example "HTTP 521 · account check · 21:40:13". It never contains credentials or a full stream URL (US-51 AC3).
 
