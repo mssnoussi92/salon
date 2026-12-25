@@ -73,6 +73,11 @@ interface NodeBase {
    */
   readonly next?: Partial<Readonly<Record<LogicalDir, FocusId>>>;
   /**
+   * This node stands beside that sibling, line for line (the stars beside the rows of a list), not
+   * after it: where the parent's layout goes from one to the next, neither is the other's.
+   */
+  readonly beside?: FocusId;
+  /**
    * Back reached this node: the focused node first, then each ancestor up to the nearest trap
    * (05 §5.2 rows 3–7: hide the controls, a secondary pane back to the primary one, a grid back to
    * its first item, US-12 AC5). Return true to consume it. `at` is the focused position. Called on

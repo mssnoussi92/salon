@@ -5,13 +5,14 @@ import { LANGUAGE_RULES_VERSION } from '../language/words.ts';
 
 /**
  * Raised by every change of themes.ts or read.ts, and of what they read with: the genres' words, the
- * quality marks, the adult words (tagger.test.ts holds those versions).
+ * quality marks, the adult words. tagger.test.ts fails until it is, with the versions of what is borrowed
+ * and a hash of what each version stores.
  */
-export const THEME_RULES_VERSION = 1;
+export const THEME_RULES_VERSION = 2;
 
 /**
  * One number for the two, kept with the stored list (`rulesVersion`): the languages' version in the
- * thousands, the themes' in the rest. 2001 is languages 2 and themes 1. Whichever changes, the list is
+ * thousands, the themes' in the rest. 2002 is languages 2 and themes 2. Whichever changes, the list is
  * read again, whole, from the names that are stored: the provider is asked for nothing. A list stored
  * before the themes has the languages' version alone, so it is read again too.
  */
