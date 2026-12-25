@@ -6,7 +6,7 @@
 | **Rules live in** | [`07-delivery-plan.md`](07-delivery-plan.md) §7.1 (lanes: owner, contributors, when active) and §7.2 (hotspots); the short form is in [`AGENTS.md`](../AGENTS.md) "Lanes". If this page and 07 disagree, 07 wins: fix this page. |
 | **What this page adds** | The same lanes seen from the repository tree: for a path, which lane writes it and who reviews a change to it. |
 | **Changed by OD-08** (2026-12-08) | Lane L9 has no agent: the owner tests the real app. Its paths moved to L1, L2, L5 and the orchestrator; the tools that used the QA accounts are not run or built any more ([`decisions-log.md`](decisions-log.md) OD-08). |
-| **Updated** (2026-12-09, `CHORE-M1a`) | L2's rows name `apps/web/src/data-worker*` (#48) and the `http/` and `clock/` folders of `platform-web` (#47); `build-icons` and `i18n-pseudo` left the later `tools/` gates (#46) |
+| **Updated** (2026-12-09, `CHORE-M1a`) | L2's rows name `apps/web/src/data-worker*` (#48) and the `http/` and `clock/` folders of `platform-web` (#47); `build-icons` and `i18n-pseudo` left the later `tools/` gates (#46). (2026-12-25, `AND-01`) The Android app's contract, its rows and its fake |
 
 ## How to use it
 1. Find the **most specific** row that matches the path you want to change.
@@ -47,9 +47,10 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 | Path | Writes | Contributes by PR or approves | Notes |
 |---|---|---|---|
 | `packages/core/src/ports/`, `packages/core/src/domain/ids`, the Data API types (`packages/core/src/data/api.ts`), `packages/core/src/app/catalogue.ts` (`CatalogueService`), the error codes | **TL, contract PR only** | One agent per consuming lane | A port change also needs an ADR (07 §7.2 rule 1) |
+| `packages/core/src/ports/native.ts`, `packages/core/src/schemas/native.ts`, `packages/test-fixtures/salon-native/messages.json` | **TL, contract PR only** | PLT (both sides of the bridge), BE-1 (`AND-03`) | What the Android app and its page say to each other (ADR-0021 §5, `AND-01`). The Kotlin tests read `messages.json` too |
 | `packages/core/src/{sources,data,rpc,worker}/` | L2 BE-1 | | |
 | `packages/core/src/{domain (except ids),search,schemas}/`, `packages/core/src/app/` (except `playback/`) | L3 BE-2 | L4 (`schemas/`, v0.2) | Content-language rules: data with a `dataVersion`, the PO decides their content |
-| `packages/core/src/app/playback/`, `packages/core/src/capabilities/` | L7 PLT | WOS (LG rows, key maps) | Capability and key-map data change with device evidence and a `dataVersion` bump |
+| `packages/core/src/app/playback/`, `packages/core/src/capabilities/` | L7 PLT | WOS (LG rows, key maps) | Capability and key-map data change with device evidence and a `dataVersion` bump. The Android app's rows are apart, in `android-app.ts` |
 | `packages/focus/` | L5 FE-1 | WOS (pointer mode) | |
 | `packages/ui/src/{shell,components,virtual,styles,icons}/`, `packages/ui/src/i18n/` (the aggregator) | L5 FE-1 | UX approves `styles/tokens.css` | |
 | `packages/ui/src/features/<id>/` (with `messages.en.ts`, `messages.fr.ts`) | L6 FE-2, FE-3 | BE-2 (error-code words) | Error codes (BE-2) and their words (FE) change together in one PR |
@@ -57,6 +58,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 | `packages/platform-web/src/http/` (the fetch `HttpTransport`), `packages/platform-web/src/clock/` (the web `Clock`) | L2 BE-1 | PLT reviews | `CORE-04d` (#47). Given to BE-1 at the `CORE-01` freeze, the way `CORE-07a` writes `db/`. The two export lines in `packages/platform-web/src/index.ts` stay PLT's file |
 | `packages/platform-web/` (everything else) | L7 PLT | | |
 | `packages/test-fixtures/` (including `mock-provider/`) | L2 BE-1 | | Scanned by SEC-08; placeholders only. Hand-written fixtures (`QA-01b`), the mock provider (`QA-02`) |
+| `packages/test-fixtures/salon-native/` (the fake Android app; `messages.json`: the contract row above) | L7 PLT (proposed) | BE-1, TL | `AND-01`. It keeps the rules of the contract: a rule changes there first |
 
 ### Apps, server, end-to-end tests
 | Path | Writes | Contributes by PR or approves | Notes |
@@ -65,7 +67,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 | `apps/web/src/data-worker*` (the worker entry `data-worker.ts` and its tests, such as `data-worker.browser.test.ts`) | L2 BE-1 | | `CORE-07c` (#48). `main.ts`, which starts the worker, stays L5 |
 | `apps/web/vite.config.ts`, `apps/web/package.json` | L1 OPS (proposed) | | The build (`FND-07`). Not named in 07 §7.1; DL to confirm |
 | `apps/web/src/` (anything else) | L5 FE-1 (proposed) | | The composition root. Not named in 07 §7.1; today the OPS placeholder app (`FND-07`) |
-| `apps/android/`, `packages/platform-android/` (`AND-02`, `AND-03`; ADR-0021) | L7 PLT | | Unsigned in CI, signed on the laptop |
+| `apps/android/`, `packages/platform-android/` (`AND-02`, `AND-03`; ADR-0021) | L7 PLT | BE-1 (`AND-03`: HTTP, databases) | Unsigned in CI, signed on the laptop |
 | `apps/webos/` (only under D-9) | L8 WOS | | |
 | `server/companion/` (v0.2) | L4 BE-1, BE-2 | | One sub-folder per module |
 | `e2e/` harness, `e2e/helpers/`, `playwright.config.ts` (`QA-03`) | L5 FE-1 | | Moved from L9 by OD-08 |

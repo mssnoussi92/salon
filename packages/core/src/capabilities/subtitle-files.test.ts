@@ -19,7 +19,7 @@ describe('the subtitle file data (PLY-07a)', () => {
   });
 
   it('never on the TV profiles, whatever the layout', () => {
-    for (const id of ['lg-webos-browser', 'lg-webos-app', 'android-launcher', 'android-apk']) {
+    for (const id of ['lg-webos-browser', 'lg-webos-app', 'android-launcher']) {
       for (const device of [TV, TOUCH, DESKTOP]) expect(subtitleFilesFor(id, device)).toBe(false);
     }
   });

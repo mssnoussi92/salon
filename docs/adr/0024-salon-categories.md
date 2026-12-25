@@ -1,6 +1,6 @@
 # ADR-0024: Salon's own categories, a language and a theme over every account
 
-- **Status:** **Proposed** (2026-12-25), the design of `US-72` and `CMP-06`. What to do is the owner's decision ([OD-29](../decisions-log.md)); how is this ADR.
+- **Status:** **Accepted** (2026-12-25), the design of `US-72` and `CMP-06`. What to do is the owner's decision ([OD-29, OD-30](../decisions-log.md)); how is this ADR.
 - **Replaces,** as the way the sections open, the grouping by equal category keys (OD-14 item 4.2; ADR-0020 §4.2, §11.1), which stays as the view of the provider's categories.
 - **Related:** PRD US-72, US-73, US-64, US-67, US-69, US-71; ADR-0001 (item 5, amended by this one), ADR-0004 §5 and §7, ADR-0011, ADR-0019, ADR-0020; [smart categories](../../packages/core/src/app/smart/DESIGN.md), [cards](../../packages/core/src/app/sources/cards/DESIGN.md)
 - **In code with it:** `packages/core/src/domain/salon` (the groups, the themes, their words) and `packages/core/src/app/salon` (an entry, the reading, the bounds). **UNVERIFIED** means that nobody has measured it. "A server" is a provider's; ours is always "the home server". A "list" is one category of one account.
@@ -51,10 +51,10 @@ Adult (only when the household shows it) · Provider's categories
   - An account that answers later adds its lists to the entries there are. An entry that it alone would bring comes at the next opening; until then the foot names the account, and its lists are in the provider's categories.
 - **From one language to the next: Left.** Left on the rail does nothing today. It now opens the short list of the groups in the same column (8 rows at most); Down chooses, Right or OK opens. **Arabic to French: Left, Down, Right; to English one Down more.** One lands on the same theme when that language has it: Arabic sport, then French sport. Down past the last Arabic entry also goes on into French. In the player's list the same key does the same.
 - **The order of the languages is a new setting,** starting as Arabic, French, English. It isn't the order of the sound (`playback.trackPrefs`, French first by default): that one decides which copy of a film opens (US-71 AC5), and to read Arabic lists first isn't to want Arabic sound first. The two stay apart.
-- **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more (if that is the owner's answer, below), **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
+- **A filter is rows under the open entry,** not a toolbar (05 J3): the genres under "Films 2026", the countries under an Arabic entry whose lists name two or more, **and under "Others" its lists by their providers' own names.** The one chosen last is remembered.
 - **The years are for all languages together,** films only: this year and the two before it, by the home server's clock, else the device's. An entry that no account can fill leaves the rail.
 - **A year in one language: Left on it, as everywhere.** The list then has "All languages" and those of the household that have that year; French gives the French films of 2025 (`movie/fr/2025`) in the place of that row, with its own genres under it. So French comedies of 2025 are Left, French, Comedy, and the rail keeps three years.
-- **The Arab countries: put to the owner.** Either rows under the open entry (recommended), or an entry each after General (`live/ar/tn`), outside the twelve: up to 20 more. The names are read the same way for both; PR 2b builds the answer.
+- **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
 ### 3. How a name is read
@@ -110,9 +110,8 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 - **The years** ask for the title's own year, and in one language for both. The year in a list's name counts only for a title without one. **The genres** under a year are those that the first page counted.
 - **One index is enough for accounts that have the same lists** (§5.1); any others have one each.
 - An account without an index gives its lists (§5) after the titles of the others. Until an index answers, those lists are there: the grid is never empty.
-- **Who starts the preparation of a catalogue: put to the owner** (OD-29 left it open). OD-23 and OD-27 allow it for Search and for a smart category that stays on screen. Salon's categories are the first thing Movies and Series show, so with the same rule nearly every visit would ask: once a day a server at most, one catalogue at a time, up to two minutes each.
-  - **Yes** (recommended), by OD-27's rules as they are: the list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it.
-  - **No, and until the owner answers:** the entries use the indexes that Search made, and the lists by name else; "Films 2026" and its genres are then up to date only where somebody opens Search now and then.
+- **Who starts the preparation of a catalogue: opening Movies or Series may** (the owner's answer, OD-30 item 2), by OD-27's rules as they are: the list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it. Salon's categories are the first thing these sections show, so nearly every visit would ask: once a day a server at most, one catalogue at a time, up to two minutes each. The limit holds for the whole server: when its accounts have different lists, a visit prepares one of them a day: one without an index first, then the oldest, and the account in use when they are equal.
+  - Until PR 6 no visit asks: the entries use the indexes that Search made, and the lists by name else.
   - One value in the code holds the answer.
 
 ### 7. What stays, and what becomes one
@@ -169,3 +168,4 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-25 | New ADR, proposed. | OD-29; `US-72`, `CMP-06` |
+| 2026-12-25 | Accepted, with the owner's two answers: the Arab countries are rows under the open entry (§2); opening Movies or Series may start the preparation of a catalogue, once a day a server at most (§6). | OD-30 |
