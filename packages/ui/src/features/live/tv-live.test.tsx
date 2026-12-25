@@ -75,6 +75,7 @@ function held(l: Live, ms: number): void {
     l.press('down', 'repeat');
   }
 }
+const plain = (text = ''): string => text.replace(/[\u2066-\u2069]/g, '');
 const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
 
 describe('who gets it', () => {
@@ -266,7 +267,7 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     expect(opened(l)).toEqual([]);
   });
 
-  it('Right once it is slow: to its Cancel; Up from there is ⋯', async () => {
+  it('Right once it is slow: to its Cancel; Up from there is the top line', async () => {
     const l = await onRail({ languages: fakeLanguages().service });
     l.catalogue.items.mockReturnValue(deferred<never>().promise);
     l.press('down');
@@ -275,35 +276,24 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     sync(() => l.clock.advance(SLOW_MS));
     l.press('right');
     expect(l.focused()).toBe('cancel');
-    l.press('up');
-    expect(document.activeElement?.getAttribute('aria-label')).toBe(
-      languagesEn['languages.options'],
-    );
     l.press('left');
     expect(l.focused()).toBe('rail');
+    l.press('right');
+    l.press('up');
+    expect(l.engine.focused.get()?.id).toBe('header/tab.live');
   });
 });
 
 describe('the rows and the wall', () => {
-  it('Down on the last row stays on it, on its star too; Up from the first star goes where its row’s goes', async () => {
-    const l = await onTv();
+  it('Down on the last row stays on it; Up from the first reaches the top line, with no toolbar', async () => {
+    const l = await onTv({ languages: fakeLanguages().service });
     const list = l.engine.focused.get()?.id ?? '';
-    const at = (): unknown[] => [l.focused(), l.index()];
     sync(() => l.engine.focus(list, { index: 39 }));
     l.press('down');
-    expect(at()).toEqual(['channels-100', 39]);
-    l.press('right');
-    l.press('down');
-    expect(at()).toEqual(['channels-100-star', 39]);
+    expect([l.focused(), l.index()]).toEqual(['channels-100', 39]);
     sync(() => l.engine.focus(list, { index: 0 }));
     l.press('up');
-    const above = l.focused();
-    expect(above).not.toContain('100');
-    sync(() => l.engine.focus(list, { index: 0 }));
-    l.press('right');
-    expect(at()).toEqual(['channels-100-star', 0]);
-    l.press('up');
-    expect(l.focused()).toBe(above);
+    expect(l.engine.focused.get()?.id).toBe('header/tab.live');
   });
 
   it('the focus is on a real row, and the wall says its channel in the same frame', async () => {
@@ -318,9 +308,9 @@ describe('the rows and the wall', () => {
     expect(document.activeElement).toBe(focusedRow(l));
     expect(wall(l)[0]).toBe('Channel 2');
     expect(l.host.querySelectorAll('main .is-focused')).toHaveLength(1);
-    // The row and its star again, on the focus's layer: no Tab stop in what a screen reader isn't told of.
+    // The row again, on the focus's layer: no Tab stop in what a screen reader isn't told of.
     const copies = [...l.host.querySelectorAll('main [aria-hidden="true"] button')];
-    expect(copies.map((copy) => copy.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+    expect(copies.map((copy) => copy.getAttribute('tabindex'))).toEqual(['-1']);
   });
 
   it('what is on: in the row and on the wall, with when it ends and what comes next', async () => {
@@ -391,19 +381,39 @@ describe('the rows and the wall', () => {
     expect(asked.every((id) => Math.abs(id - Number(rest) - 1) < 16)).toBe(true);
   });
 
-  it('Right reaches the star, OK saves the channel, and the row says so', async () => {
+  it('a favourite has its star, and its name says so; the row has no control but itself', async () => {
+    const l = await onTv({
+      library: fakeLibraryStore([favourite(channels(1)[0]!, 1)]),
+      open: '/live/c/100',
+    });
+    expect(l.row('Channel 1').hasAttribute('data-favourite')).toBe(true);
+    expect(l.row('Channel 1').textContent).toContain(`, ${componentsEn['components.favourite']}`);
+    expect(l.row('Channel 2').hasAttribute('data-favourite')).toBe(false);
+    expect(l.row('Channel 2').textContent).not.toContain(componentsEn['components.favourite']);
+    expect(l.row('Channel 1').closest('li')?.querySelectorAll('button')).toHaveLength(1);
+  });
+
+  it('while a category loads the wall says which, after half a second, and keeps the last plate', async () => {
     const l = await onTv();
-    l.press('right');
-    const star = document.activeElement;
-    expect(star?.getAttribute('aria-label')).toBe(componentsEn['components.favourite']);
-    expect(star?.getAttribute('aria-pressed')).toBe('false');
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    l.catalogue.items.mockReturnValue(wait.promise);
+    const plate = stage(l, 'window')?.textContent;
+    l.press('left');
+    l.press('down');
     l.press('ok');
     l.press('ok', 'up');
+    expect(wall(l)).toEqual(['Category 2', '']);
+    sync(() => l.clock.advance(499));
+    expect(wall(l)[1]).toBe('');
+    sync(() => l.clock.advance(1));
+    expect(plain(wall(l)[1])).toBe('Loading Category 2…');
+    expect(stage(l, 'window')?.textContent).toBe(plate);
+    wait.resolve(cached([]));
     await settle();
-    // What the rows show changed: they are written in the next frame, all together.
-    sync(() => dom.frames());
-    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
-    expect(l.store.stored.size).toBe(1);
+    expect(wall(l)).toEqual(['Category 2', '0 channels']);
+    // Nothing to show there: no window.
+    sync(() => l.clock.advance(300));
+    expect(stage(l, 'window')).toBeNull();
   });
 
   it('the next category’s rows, made of the last one’s, are what they would be made new', async () => {
@@ -443,7 +453,7 @@ describe('the rows and the wall', () => {
       };
       await look();
       const old = [...l.host.querySelectorAll('main li')].filter(
-        (li) => li.querySelector('[aria-pressed="true"]') !== null,
+        (li) => li.querySelector('[data-favourite]') !== null,
       );
       const rail = `${(l.engine.focused.get()?.id ?? '').split('/')[0] ?? ''}/rail`;
       for (let at = 0; at < 4; at += 1) {
@@ -499,3 +509,103 @@ describe('the rows and the wall', () => {
     expect(stage(l, 'words')).toBeNull();
   });
 });
+
+describe('the channel’s sheet (J6; 05 §4.6)', () => {
+  const sheet = (): HTMLElement | null => document.querySelector('[role="dialog"]');
+
+  it('Right opens it, the favourite first; OK adds it, and the focus is back on the row', async () => {
+    const l = await onTv();
+    l.press('down');
+    const row = focusedRow(l);
+    l.press('right');
+    await settle();
+    expect(l.focused()).toBe('live-channel.favourite');
+    expect(sheet()?.querySelector('h2')?.textContent).toContain('Channel 2');
+    // The row it is about, while the sheet has the focus.
+    expect(row?.hasAttribute('data-open')).toBe(true);
+    expect(wall(l)[0]).toBe('Channel 2');
+    l.press('right', 'up');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    sync(() => dom.frames());
+    expect(sheet()).toBeNull();
+    expect([l.focused(), l.index()]).toEqual(['channels-100', 1]);
+    expect(row?.hasAttribute('data-open')).toBe(false);
+    expect(row?.hasAttribute('data-favourite')).toBe(true);
+    expect(l.store.stored.size).toBe(1);
+  });
+
+  it('Back closes it and changes nothing', async () => {
+    const l = await onTv();
+    l.press('right');
+    await settle();
+    l.press('back');
+    await settle();
+    expect(sheet()).toBeNull();
+    expect([l.focused(), l.index()]).toEqual(['channels-100', 0]);
+    expect(l.store.stored.size).toBe(0);
+  });
+
+  it('Right held from the categories stops in the list: it opens nothing', async () => {
+    const l = await onTv();
+    l.press('left');
+    l.press('right');
+    expect(l.focused()).toBe('channels-100');
+    l.press('right', 'repeat');
+    l.press('right', 'repeat');
+    await settle();
+    expect(sheet()).toBeNull();
+  });
+
+  it('a right click opens it too, not the browser’s menu', async () => {
+    const l = await onTv();
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => l.row('Channel 3').dispatchEvent(menu));
+    await settle();
+    expect(menu.defaultPrevented).toBe(true);
+    expect(sheet()?.querySelector('h2')?.textContent).toContain('Channel 3');
+  });
+
+  it('its evening is six lines, what is on first with its thread', async () => {
+    const l = await onTv({
+      setup(catalogue) {
+        standard(catalogue);
+        catalogue.nowNext.mockImplementation((asked) =>
+          Promise.resolve(
+            new Map(
+              asked.map(({ id }): [string, Programme[]] => [
+                id,
+                Array.from({ length: 9 }, (_, n) =>
+                  programme(
+                    `epg-${id}`,
+                    `Show ${String(n)}`,
+                    n * 30 * MINUTE,
+                    (n + 1) * 30 * MINUTE,
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    });
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    l.press('right');
+    await settle();
+    const lines = [...(sheet()?.querySelectorAll('li') ?? [])];
+    expect(lines).toHaveLength(6);
+    expect(lines[0]?.textContent).toContain('Show 0');
+    expect(lines.map((line) => line.querySelector('[dir="ltr"][aria-hidden]') !== null)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
+it.todo('the rail: a heading over each language, a count, the countries under the open entry');

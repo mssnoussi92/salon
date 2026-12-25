@@ -270,7 +270,7 @@ function Live<E extends LiveEntry, R>(
   const onEnter = useEnterList(entry);
   useFocusFollow(model, RAIL_STEP_MS);
   useChoices(model);
-  // The route's own, said again: another look chosen in Settings draws this one on its route.
+  // The TV takes the table's edge from its screens, not from their routes (stage/DESIGN.md §3).
   useStage(STAGE);
   return (
     <div class={TV_PLACES.page}>

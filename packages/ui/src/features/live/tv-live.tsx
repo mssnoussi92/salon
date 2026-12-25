@@ -103,7 +103,7 @@ export function channelRows<E extends LiveEntry, R>(
           <bdi dir="auto" class={truncate} data-part="programme" />
         </span>
         <span class={tvStyles.sources} data-part="sources" aria-hidden="true" />
-        <span class={tvStyles.star}>
+        <span class={tvStyles.star} data-part="star">
           <Icon name="star-filled" />
         </span>
         <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
