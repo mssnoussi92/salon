@@ -26,7 +26,7 @@ import { SALON_READING } from './limits.ts';
 import { createSalonChannels, type SalonChannelsDeps } from './live-reading.ts';
 import { createSalonRails } from './rails.ts';
 import { entryOn } from './salon.test-support.ts';
-import type { SalonChannelsVisit, SalonRails } from './types.ts';
+import type { SalonChannelsState, SalonChannelsVisit, SalonRails } from './types.ts';
 
 const { overtakeAfterMs, lastAnswerMs } = SALON_READING;
 const SPORT: SalonCategoryId = 'live/fr/sport';
@@ -136,6 +136,17 @@ async function passing(t: TestGrouped, ms: number): Promise<void> {
   }
 }
 
+/** Mulberry32: the same numbers for the same seed. */
+function randomOf(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
 /** The lists that were asked for, as `<n>:<list>`, in order. */
 const asked = (t: TestGrouped): string[] =>
   t.transport.requests
@@ -147,6 +158,11 @@ function readyIn(visit: SalonChannelsVisit) {
   if (state.s !== 'ready') throw new Error(`the entry is ${state.s}`);
   return state;
 }
+/** The channels that show, or the state's name. */
+const namesNow = (visit: SalonChannelsVisit): string => {
+  const state = visit.state.get();
+  return state.s === 'ready' ? namesOf(state.rows).join() : state.s;
+};
 const rowsNow = (t: TestGrouped, visit: SalonChannelsVisit): string[] => rowsIn(t, readyIn(visit));
 const namesOf = (rows: readonly GroupedChannel[]): string[] =>
   rows.map(({ sources: [{ item }] }) => item.name);
@@ -395,6 +411,26 @@ describe('the order and the pace', () => {
     expect(visit.state.get()).toEqual({ s: 'loading' });
     await passing(t, 1_000);
     expect(readyIn(visit).rows).toHaveLength(3);
+  });
+
+  it('a list that didn’t come is asked for again when the entry is opened again', async () => {
+    const { t, channels, lists } = await setup({ 1: panelOf(1), 2: panelOf(2) });
+    const group = await lists();
+    t.transport.pace = (n) => (n === 2 ? 'never' : 0);
+    const visit = channels.open(group);
+    await passing(t, overtakeAfterMs + lastAnswerMs + 1_000);
+    expect(notesIn(t, readyIn(visit))).toEqual(['2:PROVIDER_UNREACHABLE']);
+    visit.close();
+    t.transport.pace = () => 0;
+    t.clear();
+    const again = channels.open(group);
+    await passing(t, 1_000);
+    expect(readyIn(again)).toMatchObject({
+      reading: { read: 6, lists: 6, rest: 'none' },
+      notes: [],
+    });
+    // Those that had come aren't.
+    expect(asked(t)).toEqual(['2:1', '2:2', '2:3']);
   });
 
   it('R6 it stops when the entry is left or a channel starts, and goes on where it was', async () => {
@@ -692,9 +728,289 @@ describe('what changes meanwhile', () => {
     await t.choices.of(t.key(1)).setShowAdult(!before);
     await passing(t, 1_000);
     const again = channels.open(group);
+    const seen = [namesNow(again)];
+    again.state.subscribe(() => seen.push(namesNow(again)));
     await passing(t, 1_000);
     expect(namesOf(readyIn(again).rows)).toEqual(then);
+    // Turned off, not one state has the titles that were there: it is loading until the rows are made.
+    expect(seen[0]).toBe(before ? 'loading' : first.join());
+    expect(seen.join().includes('Example Night')).toBe(!before);
     expect(asked(t)).toEqual([]);
+  });
+
+  it('adult titles turned off after a close cut the rows that were made again', async () => {
+    const large = Array.from({ length: 400 }, (_, at) => ({
+      id: String(1_000 + at),
+      name: `Example ${String(at)}`,
+      adult: at % 2 === 1,
+    }));
+    const { t, channels, lists } = await setup({
+      1: { 'FR | SPORT': large, 'FR | SPORT HD': ['Wickerdale'] },
+    });
+    await t.choices.of(t.key(1)).setShowAdult(true);
+    const group = await lists();
+    const less = { ...group, members: group.members.slice(0, 1) };
+    const visit = channels.open(group);
+    await passing(t, 3_000);
+    expect(readyIn(visit).rows).toHaveLength(401);
+    visit.update(less);
+    for (let i = 0; i < 3; i += 1) {
+      t.clock.advance(1);
+      await flush();
+    }
+    visit.close();
+    expect(readyIn(visit).rows).toHaveLength(401);
+    await t.choices.of(t.key(1)).setShowAdult(false);
+    await passing(t, 1_000);
+    const again = channels.open(less);
+    expect(again.state.get()).toEqual({ s: 'loading' });
+    await passing(t, 3_000);
+    expect(readyIn(again).rows).toHaveLength(200);
+  });
+
+  it.each([
+    ['the rows were whole', false],
+    ['a close cut the rows that were made again', true],
+  ])(
+    'adult titles turned off, then another account in use, while the entry is closed: %s',
+    async (_, isCut) => {
+      const large = Array.from({ length: 400 }, (_x, at) => ({
+        id: String(1_000 + at),
+        name: `Example ${String(at)}`,
+        adult: at % 2 === 1,
+      }));
+      const { t, channels, lists } = await setup({
+        1: { 'FR | SPORT': large, 'FR | SPORT HD': ['Wickerdale'] },
+        2: { 'FR | INFOS': ['Example News'] },
+      });
+      await t.choices.of(t.key(1)).setShowAdult(true);
+      const group = await lists();
+      const visit = channels.open(group);
+      await passing(t, 3_000);
+      expect(readyIn(visit).rows).toHaveLength(401);
+      if (!isCut) visit.close();
+      await t.choices.of(t.key(1)).setShowAdult(false);
+      for (let i = 0; isCut && i < 3; i += 1) {
+        t.clock.advance(1);
+        await flush();
+      }
+      visit.close();
+      // Turned off while it was open, it doesn't show; its remake was cut.
+      expect(visit.state.get().s).toBe(isCut ? 'loading' : 'ready');
+      t.use(2);
+      // Its library has another service, which hasn't read the choices.
+      expect(t.choices.of(t.key(1)).state.get().loaded).toBe(false);
+      const again = channels.open(group);
+      const seen = [again.state.get()];
+      again.state.subscribe((state) => seen.push(state));
+      await passing(t, 3_000);
+      expect(seen[0]).toEqual({ s: 'loading' });
+      const isAdult = ({ sources }: GroupedChannel): boolean =>
+        sources.some(({ item }) => item.adult === true);
+      expect(seen.some((state) => state.s === 'ready' && state.rows.some(isAdult))).toBe(false);
+      expect(readyIn(again).rows).toHaveLength(201);
+    },
+  );
+
+  /** Three lists, of which some channels are adult, and each takes 1.5 s. */
+  async function leftEarly() {
+    const channelsOf = (list: number): Channel[] =>
+      Array.from({ length: 60 }, (_, at) => ({
+        id: String(list * 1_000 + at),
+        name: `Example ${String(list * 1_000 + at)}`,
+        adult: at % 2 === 1,
+      }));
+    const s = await setup({
+      1: {
+        'FR | SPORT': channelsOf(1),
+        'FR | SPORT HD': channelsOf(2),
+        'FR | FOOT': channelsOf(3),
+      },
+      2: { 'FR | INFOS': ['Example News'] },
+    });
+    await s.t.choices.of(s.t.key(1)).setShowAdult(true);
+    const group = await s.lists();
+    s.t.transport.pace = () => 1_500;
+    const visit = s.channels.open(group);
+    await passing(s.t, 2_500);
+    expect(readyIn(visit).reading).toMatchObject({ read: 1, lists: 3 });
+    visit.close();
+    return { ...s, group };
+  }
+
+  it.each([
+    ['', false],
+    [', then another account in use', true],
+  ])(
+    'adult titles turned off after an entry was left with lists to come%s',
+    async (_, isSwitched) => {
+      const { t, channels, group } = await leftEarly();
+      await t.choices.of(t.key(1)).setShowAdult(false);
+      if (isSwitched) t.use(2);
+      const visit = channels.open(group);
+      expect(visit.state.get()).toEqual({ s: 'loading' });
+      await passing(t, 6_000);
+      expect(readyIn(visit).rows).toHaveLength(90);
+    },
+  );
+
+  it('adult titles turned off while the entry is open leave at once', async () => {
+    const { t, channels, group } = await leftEarly();
+    const visit = channels.open(group);
+    expect(readyIn(visit).rows).toHaveLength(60);
+    await t.choices.of(t.key(1)).setShowAdult(false);
+    expect(visit.state.get()).toEqual({ s: 'loading' });
+    await passing(t, 6_000);
+    expect(readyIn(visit).rows).toHaveLength(90);
+  });
+
+  it('opened a second time while the choices are being read, it shows once they are', async () => {
+    const { t, channels, group } = await leftEarly();
+    t.use(2);
+    const first = channels.open(group);
+    const second = channels.open(group);
+    first.close();
+    expect(second.state.get()).toEqual({ s: 'loading' });
+    await passing(t, 100);
+    expect(readyIn(second).rows).toHaveLength(60);
+  });
+
+  it('whatever happens in whatever order: no adult title while they are off or unknown, and it always shows in the end', async () => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      const upTo = (n: number): number => Math.floor(random() * n);
+      const channelsOf = (n: number, list: number): Channel[] =>
+        Array.from({ length: 5 + upTo(120) }, (_, at) => ({
+          id: String(n * 100_000 + list * 1_000 + at),
+          name: `Example ${String(n * 100_000 + list * 1_000 + at)}`,
+          adult: at % 3 === 1,
+        }));
+      const panelOf = (n: number): Panel => ({
+        'FR | SPORT': channelsOf(n, 1),
+        'FR | SPORT HD': channelsOf(n, 2),
+        'FR | FOOT': channelsOf(n, 3),
+      });
+      const s = await setup({ 1: panelOf(1), 2: panelOf(2) });
+      const { t, channels } = s;
+      const choicesOf = (n: number) => t.choices.of(t.key(n));
+      for (const n of [1, 2]) if (upTo(2) === 0) await choicesOf(n).setShowAdult(true);
+      const group = await s.lists();
+      t.transport.pace = () => upTo(3) * 700;
+      const events: string[] = [];
+      const look = (state: SalonChannelsState): void => {
+        if (state.s !== 'ready') return;
+        for (const n of [1, 2]) {
+          const { loaded, showAdult } = choicesOf(n).state.get();
+          const isIn = state.rows.some(({ sources }) =>
+            sources.some(({ accountId, item }) => accountId === t.id(n) && item.adult === true),
+          );
+          if (isIn && !(loaded && showAdult)) {
+            wrong.push(
+              `seed ${String(seed)}: adult titles of ${String(n)} after ${events.join(' ')}`,
+            );
+          }
+        }
+      };
+      let members = group.members;
+      let visit: SalonChannelsVisit | undefined;
+      let stop: (() => void) | undefined;
+      const open = (): void => {
+        stop?.();
+        visit = channels.open({ ...group, members });
+        look(visit.state.get());
+        stop = visit.state.subscribe(look);
+      };
+      const does: Readonly<Record<string, () => void>> = {
+        open,
+        leave: () => visit?.close(),
+        use1: () => t.use(1),
+        use2: () => t.use(2),
+        adult1: () =>
+          void choicesOf(1)
+            .setShowAdult(upTo(2) === 0)
+            .catch(() => undefined),
+        adult2: () =>
+          void choicesOf(2)
+            .setShowAdult(upTo(2) === 0)
+            .catch(() => undefined),
+        lists: () => {
+          members = upTo(2) === 0 ? group.members : group.members.filter(() => upTo(4) > 0);
+        },
+        play: () => s.playback.set({ s: 'playing' }),
+        idle: () => s.playback.set({ s: 'idle' }),
+      };
+      for (let step = 0; step < 40; step += 1) {
+        const what = Object.keys(does)[upTo(Object.keys(does).length)] ?? '';
+        events.push(what);
+        does[what]?.();
+        const wait = upTo(5);
+        if (wait === 1) await Promise.resolve();
+        if (wait === 2) await flush();
+        if (wait === 3) {
+          t.clock.advance(1);
+          await flush();
+        }
+        if (wait === 4) await passing(t, upTo(20) * 100);
+      }
+      s.playback.set({ s: 'idle' });
+      open();
+      await passing(t, 20_000);
+      const ids = visit?.state.get();
+      const expected = members.flatMap(({ accountId, category }) => {
+        const n = t.number(accountId);
+        const { showAdult } = choicesOf(n).state.get();
+        return (s.panels[n]?.[category.name] ?? []).flatMap((one) =>
+          typeof one === 'string' || (one.adult === true && !showAdult) ? [] : [one.id],
+        );
+      });
+      const shown =
+        ids?.s === 'ready'
+          ? ids.rows.flatMap(({ sources }) => sources.map(({ item }) => item.id))
+          : [];
+      if (members.length > 0 && [...shown].sort().join() !== [...expected].sort().join()) {
+        wrong.push(
+          `seed ${String(seed)}: ${ids?.s ?? ''}, ${String(shown.length)} of ${String(expected.length)} after ${events.join(' ')}`,
+        );
+      }
+      stop?.();
+      current?.close();
+      current = undefined;
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+
+  it('another account in use, and adult titles still on: the rows show once the choices are read', async () => {
+    const night = { id: '103', name: 'Example Night', adult: true };
+    const { t, channels, lists } = await setup({
+      1: { 'FR | SPORT': ['Larkhollow', night] },
+      2: { 'FR | INFOS': ['Example News'] },
+    });
+    await t.choices.of(t.key(1)).setShowAdult(true);
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    visit.close();
+    t.use(2);
+    t.clear();
+    const again = channels.open(group);
+    expect(again.state.get()).toEqual({ s: 'loading' });
+    await flush();
+    expect(namesOf(readyIn(again).rows)).toEqual(['Larkhollow', 'Example Night']);
+    expect(asked(t)).toEqual([]);
+  });
+
+  it('a list that left the entry while it was closed isn’t in the first rows that show', async () => {
+    const { t, channels, lists } = await setup({ 1: LISTS });
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    visit.close();
+    const again = channels.open({ ...group, members: group.members.slice(1) });
+    const seen = [namesNow(again)];
+    again.state.subscribe(() => seen.push(namesNow(again)));
+    await passing(t, 1_000);
+    expect([...new Set(seen)]).toEqual(['loading', 'Wickerdale']);
   });
 
   /** An entry that was closed in the middle of joining its first list, of 400 channels. */
@@ -757,6 +1073,25 @@ describe('what changes meanwhile', () => {
     await passing(t, 3_000);
     expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Thistlecombe']);
     expect(readyIn(visit).reading).toEqual({ read: 1, lists: 2, rest: 'over' });
+  });
+
+  it('past the bound a list lets its neighbour go: with other channels since, it has its own', async () => {
+    const panel = { ...LISTS, 'FR | SPORT HD': ['Wickerdale', 'Marrowfen'] };
+    const { t, channels, lists, panels, replace } = await setup(
+      { 1: panel, 2: panel },
+      { servers: { 2: 1 }, maxChannels: 3 },
+    );
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'over' });
+    // Another login, with other channels; and the household hides the first list of both.
+    replace(2);
+    panels[2] = { ...panel, 'FR | SPORT HD': ['Thistlecombe'] };
+    const members = group.members.filter(({ category }) => category.name === 'FR | SPORT HD');
+    visit.update({ ...group, members });
+    await passing(t, 1_000);
+    expect(namesOf(readyIn(visit).rows)).toEqual(['Wickerdale', 'Marrowfen', 'Thistlecombe']);
   });
 
   it('a list that is too large is left out, for its twins too, and the others are read', async () => {

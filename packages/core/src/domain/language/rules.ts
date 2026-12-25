@@ -1,4 +1,4 @@
-// The content-language keyword rules, v3 (CORE-18a, CORE-18c, US-72 PR 2c; ADR-0019 §1; OD-01). DATA: the PO
+// The content-language keyword rules, v4 (CORE-18a, CORE-18c, US-72 PR 2c, 2d; ADR-0019 §1; OD-01). DATA: the PO
 // decides the content and tunes it in a data PR with fixture tests (docs/lanes.md), raising
 // `LANGUAGE_RULES_VERSION`; the next category load then classifies every category again. Languages,
 // countries and markers only, never a real provider's category names (ADR-0001).
