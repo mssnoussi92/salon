@@ -16,7 +16,7 @@ import type { I18n } from '../i18n/types.ts';
 import { accountRedirect } from './account-routes.ts';
 import { loadAround } from './around.ts';
 import { createHeaderModel, HEADER_SCOPE, type HeaderModel } from './header/header-model.ts';
-import { sectionFallbacks } from './header/sections.ts';
+import { hasSearch, sectionFallbacks } from './header/sections.ts';
 import { openLeaveDialog } from './leave-dialog.tsx';
 import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
@@ -174,6 +174,7 @@ export function createShell(options: ShellOptions): Shell {
       ? undefined
       : createHeaderModel({
           ...options.header,
+          search: hasSearch(routes),
           clock: options.clock,
           engine: options.engine,
           navigation,

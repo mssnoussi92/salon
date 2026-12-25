@@ -2,7 +2,7 @@
 // keep a tab no feature has taken working ("coming soon", never a dead end).
 import { describe, expect, it } from 'vitest';
 import type { RouteDef, ScreenModule, TopSection } from '../types.ts';
-import { sectionDef, sectionFallbacks, TOP_SECTIONS } from './sections.ts';
+import { hasSearch, sectionDef, sectionFallbacks, TOP_SECTIONS } from './sections.ts';
 
 const load = (): Promise<ScreenModule> => Promise.reject(new Error('not loaded here'));
 
@@ -22,7 +22,17 @@ describe('the sections', () => {
   });
 
   it('an unknown section is a bug', () => {
-    expect(() => sectionDef('search' as TopSection)).toThrow(/search/);
+    expect(() => sectionDef('radio' as TopSection)).toThrow(/radio/);
+  });
+});
+
+describe('Search (US-37)', () => {
+  it('is no fixed tab: it has one where a feature registered its path, and no "coming soon"', () => {
+    expect(TOP_SECTIONS.map(({ id }) => id)).not.toContain('search');
+    expect(sectionDef('search')).toMatchObject({ path: '/search', icon: 'search' });
+    expect(hasSearch([{ pattern: '/home', load }])).toBe(false);
+    expect(hasSearch([{ pattern: '#/search/', load }])).toBe(true);
+    expect(sectionFallbacks([], () => load).map(({ pattern }) => pattern)).not.toContain('/search');
   });
 });
 

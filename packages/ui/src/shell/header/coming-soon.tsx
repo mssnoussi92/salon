@@ -10,7 +10,7 @@ import styles from './coming-soon.module.css';
 import { sectionDef } from './sections.ts';
 
 interface ComingSoonModel extends ScreenModel {
-  readonly section: TopSection;
+  readonly section: keyof typeof SOON;
   /** Opens Home, the one section that always exists. */
   home(): void;
 }
@@ -21,7 +21,7 @@ const SOON = {
   movies: 'header.soon.movies',
   series: 'header.soon.series',
   settings: 'header.soon.settings',
-} as const satisfies Readonly<Record<TopSection, string>>;
+} as const satisfies Readonly<Record<Exclude<TopSection, 'search'>, string>>;
 
 function ComingSoonView({ model }: ScreenProps<ComingSoonModel>) {
   const { t } = useTranslator();
@@ -50,7 +50,7 @@ function ComingSoonView({ model }: ScreenProps<ComingSoonModel>) {
 }
 
 /** The "coming soon" screen of `section`. */
-export function comingSoonScreen(section: TopSection): ScreenModule {
+export function comingSoonScreen(section: keyof typeof SOON): ScreenModule {
   return defineScreen<ComingSoonModel>({
     createModel: (ctx) => ({
       section,

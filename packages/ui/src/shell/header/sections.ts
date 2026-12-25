@@ -17,8 +17,11 @@ export interface SectionDef {
   readonly apart?: boolean;
 }
 
-/** v0.1's tabs, in order (05 UX-5). v0.2 adds Search first (US-37). */
-export const TOP_SECTIONS: readonly SectionDef[] = [
+/** A section whose tab is always there, with a "coming soon" screen until its feature plugs in. */
+type FixedSection = SectionDef & { readonly id: Exclude<TopSection, 'search'> };
+
+/** v0.1's tabs, in order (05 UX-5): the TV's, and the others' beside {@link SEARCH_SECTION}. */
+export const TOP_SECTIONS: readonly FixedSection[] = [
   { id: 'home', path: '/home', label: 'header.tab.home', icon: 'home' },
   { id: 'live', path: '/live', label: 'header.tab.live', icon: 'live-tv' },
   { id: 'movies', path: '/movies', label: 'header.tab.movies', icon: 'film' },
@@ -32,9 +35,20 @@ export const TOP_SECTIONS: readonly SectionDef[] = [
   },
 ];
 
+/**
+ * Search (US-37): before Home on the laptop, the fifth tab on touch, and only where its route is
+ * registered ({@link hasSearch}). The TV waits for a way to type with its remote (UV-4, UI-10).
+ */
+export const SEARCH_SECTION: SectionDef = {
+  id: 'search',
+  path: '/search',
+  label: 'header.tab.search',
+  icon: 'search',
+};
+
 /** The section's definition; every `TopSection` has one. */
 export function sectionDef(id: TopSection): SectionDef {
-  const found = TOP_SECTIONS.find((section) => section.id === id);
+  const found = [...TOP_SECTIONS, SEARCH_SECTION].find((section) => section.id === id);
   if (found === undefined) throw new Error(`No header section "${id}"`);
   return found;
 }
@@ -45,13 +59,17 @@ const bare = (pattern: string): string => {
   return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
 };
 
+/** A feature took Search: a page that keeps no account has none, and then no tab says so. */
+export const hasSearch = (routes: readonly RouteDef[]): boolean =>
+  routes.some((route) => bare(route.pattern) === SEARCH_SECTION.path);
+
 /**
  * The routes a header adds: one per section whose path no feature registered, top-level and in
  * its section, opening `fallback(section)` (the "coming soon" screen, a lazy chunk).
  */
 export function sectionFallbacks(
   routes: readonly RouteDef[],
-  fallback: (section: TopSection) => RouteDef['load'],
+  fallback: (section: FixedSection['id']) => RouteDef['load'],
 ): RouteDef[] {
   const taken = new Set(routes.map((route) => bare(route.pattern)));
   return TOP_SECTIONS.filter((section) => !taken.has(section.path)).map((section) => ({

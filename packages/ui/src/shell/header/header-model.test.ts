@@ -47,6 +47,7 @@ const PATHS: Readonly<Record<TopSection, string>> = {
   movies: '/movies',
   series: '/series',
   settings: '/settings',
+  search: '/search',
 };
 
 /** 12:00:30 on a day: the first tick comes 30 s later. */
@@ -87,7 +88,8 @@ describe('tab IDs', () => {
   it('names each tab, and reads a tab back from a focused ID', () => {
     expect(tabId('live')).toBe('tab.live');
     expect(tabOf('header/tab.movies')).toBe('movies');
-    expect(tabOf('header/tab.search')).toBeUndefined();
+    expect(tabOf('table/tab.search')).toBe('search');
+    expect(tabOf('header/tab.none')).toBeUndefined();
     expect(tabOf('s3/tab.live')).toBeUndefined();
     expect(tabOf(undefined)).toBeUndefined();
   });

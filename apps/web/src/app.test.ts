@@ -258,10 +258,15 @@ function watchedController() {
   };
 }
 
-const heading = () => document.querySelector('#app h1')?.textContent;
-/** Home's rows by their titles: happy-dom lays nothing out, so the rails draw no card here. */
+/** The screen's title. On the laptop Home's is on the wall, a film's or the greeting, and the page has its name. */
+const heading = () =>
+  document.querySelector('#app main section[aria-label="Home"]')?.getAttribute('aria-label') ??
+  document.querySelector('#app h1')?.textContent;
+/** Home's rows by their titles: happy-dom lays nothing out, so the rails draw no card here. None on an empty Home. */
 const homeRows = (): string[] =>
   [...document.querySelectorAll('#app main h2')].map((title) => title.textContent ?? '');
+/** The favourite channels' row, by the hour, and when no one says what they show (05 §2.17). */
+const EVENING = /^(On now|Tonight|Favourite channels)$/;
 const html = document.documentElement;
 const LOGIN = 'Add your IPTV account';
 /** The TV welcome's heading, the app's name (US-01). */
@@ -723,7 +728,7 @@ describe('the channel watched last (CORE-11e)', () => {
     });
     expect(last?.watchedAt).toBeGreaterThanOrEqual(before + 60_000);
     // Nothing on screen for it yet (UI-14), and no progress record (US-40 AC5).
-    expect(homeRows()).toEqual(['Start here']);
+    expect(homeRows()).toEqual([]);
     expect(library.continueWatching.get()).toEqual([]);
     await app?.stop();
     document.body.replaceChildren();
@@ -807,7 +812,7 @@ describe('the account switcher (US-07)', () => {
     // Two accounts now: the chip names the view, All accounts by default (US-69 AC1, AC4).
     expect(chip()?.textContent).toBe('All accounts');
     // Home has the first one's favourites with it (US-69 AC3).
-    await vi.waitFor(() => expect(homeRows()).toEqual(['Favourite channels', 'Browse']));
+    await vi.waitFor(() => expect(homeRows()).toEqual([expect.stringMatching(EVENING)]));
 
     // Back to the first, one row up: the chooser's focus starts on the one in use (US-69 AC9).
     const stopping = started.playback.stop.bind(started.playback);
@@ -950,9 +955,9 @@ describe('the account chooser (US-69)', () => {
     await logIn();
     const first = started.session.active.get();
     if (first === null) throw new Error('no account');
-    expect(homeRows()).toEqual(['Start here']);
+    expect(homeRows()).toEqual([]);
     player.left({ ...FILM, accountId: first.id }, 600, 6000);
-    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue watching', 'Browse']));
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue']));
     expect(asked()).toEqual([warmed(first.id)]);
 
     chip()?.click();
@@ -960,7 +965,7 @@ describe('the account chooser (US-69)', () => {
     await logIn('http://second.example:8080', 'Add an account');
     const second = started.session.active.get();
     // The first account's film, though the other one is in use.
-    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue watching', 'Browse']));
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue']));
     await vi.waitFor(() =>
       expect(worker.posted.slice(from).map((call) => JSON.stringify(call))).toContainEqual(
         expect.stringContaining(`"${first.id}","live"`),
@@ -969,7 +974,7 @@ describe('the account chooser (US-69)', () => {
     expect(asked()).toEqual([warmed(second?.id), warmed(first.id)]);
 
     await choose('In use');
-    await vi.waitFor(() => expect(homeRows()).toEqual(['Start here']));
+    await vi.waitFor(() => expect(homeRows()).toEqual([]));
     // The view changed on Home itself, then Home opened again: its list once more, from the cache.
     expect(asked()).toEqual([warmed(second?.id)]);
   }, 20_000);
@@ -1131,7 +1136,7 @@ describe('the TV’s rebuilt lists (UI-21): on in the household’s test app onl
       );
       started.shell.context.navigation.navigate('/live');
       await vi.waitFor(() => expect(heading()).toMatch(/^Example News/), FIRST_CHUNK);
-      expect(html.hasAttribute('data-tv-stage')).toBe(rebuilt);
+      expect(document.querySelector("[data-stage='words']") !== null).toBe(rebuilt);
     },
     15_000,
   );

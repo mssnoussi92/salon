@@ -67,9 +67,12 @@ async function mockState(): Promise<{
 const isStream = (request: MockRequest): boolean =>
   request.params['kind'] !== undefined || request.params['token'] !== undefined;
 
-const heading = (): string | null | undefined => document.querySelector('#app h1')?.textContent;
-/** Home's heading (US-16): read by screen readers only, under the header (UI-07). */
+/** Home's name (US-16). */
 const HOME = 'Home';
+/** The screen's title. Home's is on the wall, a film's or the greeting, and its page has the name (05 §7.3). */
+const heading = (): string | null | undefined =>
+  document.querySelector(`#app main section[aria-label="${HOME}"]`)?.getAttribute('aria-label') ??
+  document.querySelector('#app h1')?.textContent;
 
 function button(text: string): HTMLButtonElement {
   const found = [...document.querySelectorAll<HTMLButtonElement>('#app button')].find(

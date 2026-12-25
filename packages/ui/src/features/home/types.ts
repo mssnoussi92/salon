@@ -6,14 +6,17 @@ import type {
   Favourite,
   ItemKey,
   ItemSummary,
+  LastChannel,
   Progress,
   SeriesDetail,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ExpiryBannerSlot } from '../accounts/index.ts';
+import type { ItemOpener } from '../browse/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 import type { MainAction } from '../series-detail/episodes.ts';
+import type { EveningProgrammes } from './evening-programmes.ts';
 
 /** The active account, as far as Home needs it: whose catalogue a PlayContext names. */
 export interface HomeAccount {
@@ -26,6 +29,8 @@ export interface HomeDeps {
   readonly account: ReadableStore<HomeAccount | null>;
   /** The player feature's launcher (US-42): a Continue watching card or a channel plays at once. */
   readonly player: PlayerLauncher;
+  /** The pages of a favourite film (US-27) and series (US-33): Home hands them what it knows. */
+  readonly details: Readonly<Record<'movie' | 'series', ItemOpener>>;
   /** Several saved accounts together (US-69b); absent, Home is always the account in use's. */
   readonly accounts?: HomeAccounts;
   /** The expiry banner's place above Home (US-09): Home's chunk has the banner (CHORE-SIZE-17). */
@@ -48,6 +53,9 @@ export interface HomeAccounts {
  * `OnAccount`). None: the account in use, whose Home names no account.
  */
 export type HomeRecord<T extends Favourite | Progress> = T & { readonly accountId?: AccountId };
+
+/** The channel watched last on the device (J1; CORE-11e), with its account under All accounts. */
+export type HomeLastChannel = LastChannel & { readonly accountId?: AccountId };
 
 /** A favourite channel: the account in use's record, or a channel and its sources (CORE-19d2). */
 export type HomeChannel = HomeRecord<Favourite> | GroupedChannel;
@@ -92,7 +100,14 @@ export type HomeRow =
   | { readonly id: 'continue'; readonly items: readonly HomeRecord<Progress>[] }
   | { readonly id: 'upnext'; readonly items: readonly UpNextCard[] }
   | { readonly id: 'channels'; readonly items: readonly HomeChannel[] }
-  | { readonly id: 'movies' | 'series'; readonly items: readonly HomeRecord<Favourite>[] };
+  | { readonly id: 'movies'; readonly items: readonly HomeRecord<Favourite>[] }
+  | { readonly id: 'series'; readonly items: readonly HomeRecord<Favourite>[] };
+
+/**
+ * A card of the row "Continue" (J1; 05 §4.5 item 1): a film or an episode begun, or the next episode
+ * of a series whose last one is finished.
+ */
+export type ContinueItem = HomeRecord<Progress> | UpNextCard;
 
 /**
  * Up next's series details, kept by the feature for the app's life (not by a screen, which closes
@@ -101,4 +116,10 @@ export type HomeRow =
  */
 export interface UpNextMemory {
   readonly details: Map<ItemKey, { readonly detail: SeriesDetail; readonly readAt: number }>;
+}
+
+/** What Home keeps between two visits, so that the second draws at once what the first one read. */
+export interface HomeMemory extends UpNextMemory {
+  /** What the favourite channels show now and next (05 §2.17). */
+  evening?: EveningProgrammes;
 }

@@ -1,5 +1,5 @@
 // The table on the phone and the Fold (UI-13c; 05 §2.13, §3.1): what one does lies on it. Fixed at the
-// foot of the screen it holds the slot, what one does most here, and the four tabs; on a phone held
+// foot of the screen it holds the slot, what one does most here, and the tabs; on a phone held
 // sideways it stands on its side at the inline start, the tabs' icons alone and the slot's key at its
 // foot. A screen fills the slot with `useTableSlot`; an empty one takes no height, and a page one level
 // down has no tabs.
@@ -18,7 +18,7 @@ import type { SlotKey, StageControl, TableSlot } from '../stage/types.ts';
 import { useMediaQuery, useTouchLayout } from '../touch-layout.ts';
 import type { TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { TABS, tabsOf } from './tabs.ts';
+import { tabsOf, tabsWith } from './tabs.ts';
 import styles from './touch.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
@@ -113,7 +113,7 @@ function Tabs(props: {
         onAction={keys.onAction}
         class={styles.tabRow}
       >
-        {TABS.map((def) => (
+        {tabsWith(model.search).map((def) => (
           <div key={def.id} class={cx(styles.tab, def.id === section && styles.open)}>
             <Tab
               id={tabId(def.id)}

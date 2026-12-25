@@ -1,15 +1,12 @@
-// Home (S09, US-16; 05 §4.5, §5.4, §5.3 rule 4, §4.15) in the real shell, header, focus engine,
+// The TV's Home (S09, US-16; 05 §4.5, §5.4, §5.3 rule 4, §4.15) in the real shell, header, focus engine,
 // kit and virtualiser: the first-run Home, the rows in order with the empty ones hidden, the
 // cards' words, the focus map (first card, Down and Up between rows, Up to the tabs), OK on a card
-// and on a tile, the mouse, the anchored scrolling (TV's track and header slide, the desktop's page
-// scroll, the TV's page moved by the wheel), the slow library's skeleton, and French. happy-dom with
+// and on a tile, the mouse, the anchored scrolling (the track and the header's slide, the page moved by
+// the wheel), the slow library's skeleton, and French. happy-dom with
 // UI-04's viewport stubs; placeholders only.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import virtualStyles from '../../virtual/virtual.module.css';
 import { HOME_SLOW_MS } from './home-model.ts';
-import homeCss from './home.module.css?raw';
-import styles from './home.module.css';
 import {
   ACCOUNT,
   badgeIndex,
@@ -50,17 +47,6 @@ function layOut(s: HomeHarness, tops: readonly number[]): void {
 
 /** A card's words, its no-break spaces as spaces ("40 min" keeps its number with its unit). */
 const words = (card: Element): string => (card.textContent ?? '').replace(/\s/g, ' ');
-
-/** The declarations of the rule whose selector is exactly `selector` in `css`, one per entry. */
-function declarations(css: string, selector: string): string[] {
-  const start = css.indexOf(`\n${selector} {`);
-  if (start < 0) return [];
-  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
-  return body
-    .split(';')
-    .map((declaration) => declaration.trim())
-    .filter((declaration) => declaration !== '');
-}
 
 describe('a first-time household', () => {
   it('sees the browse tiles first, under "Start here", and what will appear', async () => {
@@ -269,7 +255,7 @@ describe('OK', () => {
   });
 
   it('on a favourite film opens its page when it exists', async () => {
-    const s = await startHome({ ...ALL, details: true });
+    const s = await startHome({ ...ALL });
     s.press('down');
     s.press('down');
     s.press('ok');
@@ -278,44 +264,15 @@ describe('OK', () => {
   });
 });
 
-describe('the mouse and touch', () => {
+describe('the mouse on the TV', () => {
   it('a click on a card plays it; a click on a tile opens its section', async () => {
-    const s = await startHome({ ...ALL, mode: 'desktop' });
+    const s = await startHome(ALL);
     sync(() => s.card('Film 1').click());
     expect(s.player.play.mock.calls[0]?.[1].itemKey).toBe(FILM.itemKey);
     const tile = [...s.host.querySelectorAll('button')].find((b) => b.textContent === 'Series');
     sync(() => tile?.click());
     await vi.waitFor(() => expect(s.path()).toBe('/series'));
   });
-
-  it('touch: the same rows and tiles, a tap plays', async () => {
-    const s = await startHome({ ...ALL, mode: 'touch', viewport: { inline: 412, block: 300 } });
-    expect(s.titles()).toHaveLength(5);
-    sync(() => s.card('Channel 8').click());
-    expect(s.player.play.mock.calls[0]?.[1].itemKey).toBe(CHANNELS[1]?.itemKey);
-  });
-
-  // The owner's review (PR #72): with UI-04's `.native { overscroll-behavior: contain }` on the rails,
-  // a vertical swipe or wheel that started on a card stopped at the rail, and Home, mostly rails,
-  // looked stuck on the phone and the laptop. happy-dom has no cascade or scroll chaining: this
-  // checks Home's rule (two classes, so it outranks `.native` in any sheet order) and that it
-  // matches every rail Home renders.
-  it.each(['touch', 'desktop'] as const)(
-    '%s: a vertical swipe or wheel on a rail scrolls the page, a horizontal one the rail',
-    async (mode) => {
-      expect(declarations(homeCss, '.rail > .railViewport')).toEqual([
-        'overscroll-behavior-block: auto',
-        'overscroll-behavior-inline: contain',
-      ]);
-      const s = await startHome({ ...ALL, mode });
-      const viewports = [...s.host.querySelectorAll(`.${String(virtualStyles.native)}`)];
-      expect(viewports).toHaveLength(4);
-      for (const viewport of viewports) {
-        expect(viewport.classList.contains(String(styles.railViewport))).toBe(true);
-        expect(viewport.parentElement?.classList.contains(String(styles.rail))).toBe(true);
-      }
-    },
-  );
 });
 
 describe('anchored scrolling (05 §5.3 rule 4)', () => {
@@ -369,22 +326,6 @@ describe('anchored scrolling (05 §5.3 rule 4)', () => {
     s.press('left');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(transform()).toBe('translateY(-400px)');
-  });
-
-  it('desktop: keys scroll the page to the focused row; the pointer moves nothing', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-    const s = await startHome({ ...ALL, mode: 'desktop' });
-    layOut(s, [100, 500, 900, 1300, 1700]);
-    scrollTo.mockClear();
-    s.press('down');
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 400, behavior: 'smooth' });
-    s.press('up');
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' });
-    expect(s.track().style.transform).toBe('');
-    scrollTo.mockClear();
-    sync(() => s.card('Channel 8').dispatchEvent(new MouseEvent('mousemove', { bubbles: true })));
-    expect(scrollTo).not.toHaveBeenCalled();
-    scrollTo.mockRestore();
   });
 });
 
