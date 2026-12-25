@@ -55,4 +55,5 @@ A child process (AM-37), a streaming parser, the file's format, a newer Node.
 
 ## 12. Open points
 - **UNVERIFIED:** CT 110, and a real catalogue (`CMP-04`).
+- **No test holds the 8 MB check** (`checkRoom`, `index-worker.ts`): it was only tried by hand, on the laptop. 2 of 26 processes aborted without it, none of 26 with it.
 - **For whoever updates Node:** B18's test aborts today when `endWorker` always terminates. When it no longer does, `worker-end.ts` can go.

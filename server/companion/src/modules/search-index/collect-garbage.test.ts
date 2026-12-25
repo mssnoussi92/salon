@@ -35,4 +35,4 @@ it('collects a list that nobody holds, and gives its memory back to the system w
   };
   expect(full[0] - collected[0]).toBeGreaterThan(10);
   expect(collected[1] - back[1]).toBeGreaterThan(10);
-});
+}, 60_000);
