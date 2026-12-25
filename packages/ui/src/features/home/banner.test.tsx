@@ -50,19 +50,19 @@ describe('the expiry banner comes with Home (CHORE-SIZE-17)', () => {
       slot.show(bannerOf);
     });
     expect(slot.banner.get()).toBeNull();
-    const s = await startHome({ banner: { banner: slot.banner, show } });
+    const s = await startHome({ mode: 'touch', banner: { banner: slot.banner, show } });
     watch.disconnect();
     expect(show).toHaveBeenCalledOnce();
     expect(seen[0]).toEqual({ home: true, banner: true });
     expect(seen.every(({ banner }) => banner)).toBe(true);
-    expect(bannerIn(s.host)?.textContent).toContain('This account expires in');
+    expect(bannerIn(s.host)?.textContent).toContain('Expires in');
     // It never takes the focus: Home's first control has it.
     expect(s.focused()).toMatch(/^s\//);
   });
 
   it('is made once: ✕ keeps it hidden when Home opens again', async () => {
     const slot = slotOf([TRIAL]);
-    const s = await startHome({ banner: slot });
+    const s = await startHome({ mode: 'touch', banner: slot });
     const made = slot.banner.get();
     const close = bannerIn(s.host)?.querySelector<HTMLButtonElement>('[aria-label="Close"]');
     sync(() => close?.click());

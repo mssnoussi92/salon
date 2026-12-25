@@ -395,7 +395,9 @@ function useFavouriteLooks(
           [
             year === undefined ? isolate(title) : `${isolate(title)} ${String(year)}`,
             chipNames(chips, t),
-            watched ? t('components.watched') : progress && t('components.inprogress'),
+            watched
+              ? t('components.watched')
+              : progress !== undefined && t('components.inprogress'),
           ],
           accountName(item),
         ),

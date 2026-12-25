@@ -481,6 +481,8 @@ export interface HomeHarness {
   names(row: string): string[];
   /** A card's button, by its title. */
   card(title: string): HTMLButtonElement;
+  /** A row's painted cards (the TV's), in order: their accessible names, and their buttons. */
+  painted(row: string): { readonly name: string; readonly button: HTMLButtonElement }[];
   /** The tiles' labels. */
   tiles(): string[];
   /** The row on the TV's table; the others are not drawn. */
@@ -496,7 +498,7 @@ const TITLES = [cardStyles.title, pageStyles.cardName, pageStyles.nowTitle]
   .join(', ');
 
 /** The TV's painted cards say their words in their accessible name alone, the title first. */
-const PAINTED = 'li:not([hidden]) > button[data-focus-index]';
+const PAINTED = 'li:not([hidden]) > button[data-part="card"]';
 const plain = (words: string | null | undefined): string =>
   (words ?? '').replace(/[\u2066-\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' ');
 const nameOf = (card: Element): string => plain(card.getAttribute('aria-label'));
@@ -617,14 +619,13 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
       if (painted.length > 0) return painted.map((name) => name.split(', ')[0] ?? '');
       return [...(zone?.querySelectorAll(TITLES) ?? [])].map((title) => title.textContent ?? '');
     },
-    names(row) {
+    names: (row) => harness.painted(row).map(({ name }) => name),
+    painted(row) {
       const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
-      return [...(zone?.querySelectorAll(PAINTED) ?? [])]
-        .sort(
-          (a, b) =>
-            Number(a.getAttribute('data-focus-index')) - Number(b.getAttribute('data-focus-index')),
-        )
-        .map(nameOf);
+      const index = (button: Element) => Number(button.getAttribute('data-focus-index'));
+      return [...(zone?.querySelectorAll<HTMLButtonElement>(PAINTED) ?? [])]
+        .sort((a, b) => index(a) - index(b))
+        .map((button) => ({ name: nameOf(button), button }));
     },
     card(title) {
       const found = [...main().querySelectorAll(TITLES)].find(
