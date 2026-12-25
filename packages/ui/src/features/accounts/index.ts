@@ -56,7 +56,7 @@ export function accountsFeature(deps: AccountsDeps): FeatureModule {
 /** The expiry line for Home (`HomeDeps.expiry`), whose chunk has the line. */
 export interface ExpiryLineSlot {
   /** Made as Home first opens, once, so what Not now hid stays hidden for the page's life. */
-  view(lineOf: (deps: AccountsDeps, manager: string) => ComponentType): ComponentType;
+  readonly view: (lineOf: (deps: AccountsDeps, manager: string) => ComponentType) => ComponentType;
 }
 
 /**

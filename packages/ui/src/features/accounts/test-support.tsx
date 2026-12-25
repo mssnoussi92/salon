@@ -16,6 +16,7 @@ import {
   type WritableStore,
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
+import type { ComponentType } from 'preact';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
 import { Button } from '../../components/button.tsx';
@@ -25,6 +26,8 @@ import { createShell, type Shell, type ShellOptions } from '../../shell/create-s
 import { FocusZone } from '../../shell/focus/index.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import type { CategoryChoices } from '../../shell/stage/types.ts';
+import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, HeaderAccountView, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
@@ -34,10 +37,10 @@ import {
   accountsFeature,
   accountStatusPath,
   accountSwitcher,
-  expiryBanner,
+  expiryLine,
   headerAccountsView,
 } from './index.ts';
-import { expiryBannerOf } from './expiry-banner.tsx';
+import { expiryLineOf } from './expiry-banner.tsx';
 import type {
   AccountChange,
   AccountRemoval,
@@ -55,6 +58,8 @@ warmUp(
   () => import('./accounts-screen.tsx'),
   () => import('./status-screen.tsx'),
   () => import('./switcher.tsx'),
+  () => import('./expiry-sheet.tsx'),
+  () => import('../../shell/update-sheet.tsx'),
 );
 
 /** Runs `fn` and flushes Preact's renders and effects. */
@@ -351,10 +356,10 @@ async function mountShell(
     rows: () =>
       [
         ...document.querySelectorAll<HTMLButtonElement>(
-          `${setup.rowsIn} ul[role="list"] button[data-focus-index]`,
+          `${setup.rowsIn} ul[role="list"] button, ${setup.rowsIn} [role="radio"]`,
         ),
       ]
-        .map((row) => ({ row, at: Number(row.getAttribute('data-focus-index')) }))
+        .map((row) => ({ row, at: Number(row.getAttribute('data-focus-index') ?? 0) }))
         .sort((a, b) => a.at - b.at)
         .map(({ row }) => row),
     toasts: () =>
@@ -402,11 +407,16 @@ export async function startStatus(
 }
 
 /** A page with a heading and a row of buttons: Up from it reaches the header's tabs (05 §5.4). */
-function pageWithRow(title: string, buttons: readonly string[]): ScreenModule {
+function pageWithRow(
+  title: string,
+  buttons: readonly string[],
+  Line?: ComponentType,
+): ScreenModule {
   return defineScreen({
     createModel: () => ({ dispose: () => undefined }),
     View: () => (
       <section>
+        {Line !== undefined && <Line />}
         <h1>{title}</h1>
         <FocusZone id="row" layout="row">
           {buttons.map((label) => (
@@ -419,20 +429,26 @@ function pageWithRow(title: string, buttons: readonly string[]): ScreenModule {
 }
 
 /** The screens around the switcher: Home, Movies and Settings as sections, Welcome, the form. */
-const SECTIONS: FeatureModule = {
+const sections = (line?: ComponentType, choices?: () => CategoryChoices | null): FeatureModule => ({
   id: 'stand-ins',
   routes: [
     {
       pattern: '/home',
       topLevel: true,
       section: 'home',
-      load: () => Promise.resolve(pageWithRow('Home', ['First', 'Second'])),
+      load: () => Promise.resolve(pageWithRow('Home', ['First', 'Second'], line)),
     },
     {
       pattern: '/movies',
       topLevel: true,
       section: 'movies',
-      load: () => Promise.resolve(pageWithRow('Movies', ['Film', 'Another'])),
+      load: () =>
+        Promise.resolve(
+          pageWithRow('Movies', ['Film', 'Another'], () => {
+            useCategoryChoices(choices?.() ?? null);
+            return null;
+          }),
+        ),
     },
     {
       pattern: '/settings',
@@ -445,12 +461,14 @@ const SECTIONS: FeatureModule = {
     { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
     { pattern: '/receive', load: () => Promise.resolve(page('Receive accounts')) },
   ],
-};
+});
 
-/** What the switcher's shell takes besides: the expiry banner (US-09), "Update available". */
+/** What the switcher's shell takes besides: the expiry line (US-09), "Update available". */
 export interface SwitcherExtras {
-  /** The root's expiry banner over the same deps (`expiryBanner`). */
-  readonly banner?: boolean;
+  /** The root's expiry line over the same deps (`expiryLine`), which its Home draws. */
+  readonly line?: boolean;
+  /** What Movies gives the accounts' sheet (`useCategoryChoices`), read as it renders. */
+  readonly choices?: () => CategoryChoices | null;
   readonly updates?: ShellOptions['updates'];
   /** The accounts' view (US-69): with two or more accounts, the switcher is the chooser. */
   readonly view?: ChooserView;
@@ -468,7 +486,7 @@ export interface SwitcherHarness extends AccountsHarness {
 /**
  * The shell with the header and the account switcher (US-07), the root's way, on Home: the chip
  * shows the account in use, and `accountSwitcher` is the one the root makes over the same deps;
- * with `extras`, the expiry banner (US-09) and "Update available" at the top of Home.
+ * with `extras`, the expiry line (US-09) and "Update available" at the top of Home.
  */
 export async function startSwitcher(
   accounts: FakeAccounts,
@@ -482,16 +500,14 @@ export async function startSwitcher(
     const { nickname, maskedHost, status, countdown, checking } = now;
     return { nickname, maskedHost, status, countdown, checking };
   });
-  // As the root's Home does as it opens (the Home of SECTIONS is a stand-in).
-  const slot = expiryBanner(deps);
-  slot.show(expiryBannerOf);
+  // As the root's Home does (this one is a stand-in).
+  const line = extras.line === true ? expiryLine(deps).view(expiryLineOf) : undefined;
   const harness = await mountShell(accounts, options, {
-    features: [SECTIONS, accountsFeature(deps)],
+    features: [sections(line, extras.choices), accountsFeature(deps)],
     extra: {
       header: { account: { active, several: headerAccountsView(deps) } },
       ...(extras.staging === true ? { env: { staging: true } } : {}),
       switcher: accountSwitcher(deps),
-      ...(extras.banner === true ? { banner: slot.banner } : {}),
       ...(extras.updates === undefined ? {} : { updates: extras.updates }),
     },
     rowsIn: '[role="dialog"]',
@@ -507,7 +523,10 @@ export async function startSwitcher(
     },
     actions: () =>
       [...document.querySelectorAll('[role="dialog"] button')]
-        .filter((button) => button.closest('ul[role="list"]') === null)
+        .filter(
+          (button) =>
+            button.closest('ul[role="list"]') === null && button.getAttribute('role') !== 'radio',
+        )
         .map((button) => button.textContent ?? '')
         .filter((text) => text !== ''),
   };

@@ -10,7 +10,6 @@ import { writable } from '@salon/core/ports';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { Banner } from '../../components/feedback.tsx';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import baseCss from '../../styles/base.css?raw';
@@ -18,7 +17,6 @@ import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
-import shellStyles from '../shell.module.css';
 import { linesOf, readable } from '../stage/readable.test-support.ts';
 import type { WallSays } from '../stage/types.ts';
 import wallStyles from '../stage/wall.module.css';
@@ -33,7 +31,7 @@ import {
   type TouchOptions,
   type TouchShell,
 } from '../touch/test-support.tsx';
-import type { HomeBanner, RouteDef } from '../types.ts';
+import type { RouteDef } from '../types.ts';
 import styles from './frame.module.css';
 
 warmUp(() => import('../stage/window.tsx'));
@@ -362,39 +360,46 @@ describe('the plain stage', () => {
     });
   }
 
-  it.each([1, 2])('%i banner(s): at the top of the table, the screen under them', async (count) => {
+  const TITLE: WallSays = { title: 'Un titre', size: 1 };
+
+  /** Home on a stage of this table's edge, with a line about an account that ends. */
+  const withNotice = (tableTop: 134 | 678): Promise<TouchShell> => {
+    const says = writable<Said>({
+      ...(tableTop === 678 ? { stage: { tableTop }, wall: TITLE } : {}),
+      notice: {
+        icon: 'warning',
+        text: '« Essai du salon, janvier » se termine dans moins d’une minute',
+        onOpen: () => undefined,
+      },
+    });
+    return start([route('/home', says, { topLevel: true, section: 'home' })]);
+  };
+
+  it('the notice, on the wall: y 128, 64 high, before the window, and nothing moves for it', async () => {
     await page.viewport(1920, 1080);
-    const text = 'Example';
-    const banner: HomeBanner = {
-      count: writable(count),
-      View: () => (
-        <>
-          {Array.from({ length: count }, (_, i) => (
-            <Banner
-              key={i}
-              id={`example.${String(i)}`}
-              order={i}
-              kind="warning"
-              text={text}
-              onDismiss={() => undefined}
-            />
-          ))}
-        </>
-      ),
-    };
-    await start(HOME, { overrides: { banner: writable<HomeBanner | null>(banner) } });
-    expect(Math.round(box(one('table')).top)).toBe(134);
-    const said = all('bannerHost', shellStyles)[0]?.children ?? [];
-    expect(said).toHaveLength(count);
-    expect(Math.round(box(said[0]).top)).toBe(134 + 22);
-    expect([Math.round(box(said[0]).left), Math.round(box(said[0]).right)]).toEqual([
-      96,
-      1920 - 96,
+    await start([
+      route('/home', writable<Said>({ stage: { tableTop: 678 }, wall: TITLE }), {
+        topLevel: true,
+        section: 'home',
+      }),
     ]);
-    // The height that the banners are given is theirs, or 2 px more each, then the edge's two.
-    const under = box(main()).top - box(said[count - 1]).bottom;
-    expect(under).toBeGreaterThanOrEqual(0);
-    expect(under).toBeLessThanOrEqual(2 * count + 2);
+    const before = [box(main()), box(one('title', wallStyles))];
+    await withNotice(678);
+    const said = box(one('notice', wallStyles));
+    expect([said.left, said.top, said.bottom].map(Math.round)).toEqual([96, 128, 192]);
+    expect(said.right).toBeLessThan(1920 - 96 - 864);
+    expect([box(main()), box(one('title', wallStyles))]).toEqual(before);
+    expect(said.bottom).toBeLessThanOrEqual(box(one('title', wallStyles)).top);
+    const words = one('notice', wallStyles)?.querySelector('span:last-child');
+    expect(words?.scrollWidth).toBeLessThanOrEqual(words?.clientWidth ?? 0);
+  });
+
+  it('the notice, on the plain stage: at the top of the table, the screen under it, to the TV’s end', async () => {
+    await page.viewport(1920, 1080);
+    await withNotice(134);
+    const said = box(one('notice', wallStyles));
+    expect([said.left, said.top, said.bottom].map(Math.round)).toEqual([96, 156, 220]);
+    expect(Math.round(box(main()).top)).toBe(222);
     expect(Math.round(box(main()).bottom)).toBe(1080);
   });
 

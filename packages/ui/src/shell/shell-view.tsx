@@ -71,6 +71,16 @@ export function ShellView(props: ShellViewProps) {
 /** No UpdateService (a test's shell): never an offer. */
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
+async function openUpdate(context: AppContext, updates: ShellUpdates): Promise<void> {
+  try {
+    const { openUpdateSheet } = await import('./update-sheet.tsx');
+    openUpdateSheet(context, updates);
+  } catch {
+    // The chunk is the old build's: what the sheet offers first.
+    updates.reload();
+  }
+}
+
 /** Nothing of another mode's. */
 const NOWHERE: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
@@ -121,12 +131,7 @@ function Frame(props: {
       ? {
           icon: 'refresh',
           text: t('shell.update.line'),
-          onOpen: () =>
-            void import('./update-sheet.tsx').then(
-              (m) => m.openUpdateSheet(app, updates),
-              // Its chunk is the old build's: what the sheet offers first.
-              () => updates.reload(),
-            ),
+          onOpen: () => void openUpdate(app, updates),
         }
       : null;
   const notice = said ?? update;

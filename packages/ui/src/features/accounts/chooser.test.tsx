@@ -2,8 +2,7 @@
 // real shell with the header, the focus engine and the kit: one, two and three saved accounts, one
 // that is out; the chip that names the view; the rows, their marks and where the focus starts; the
 // choices (the account in use, another, All accounts), a switch that failed and a view the device
-// couldn't keep; the section behind opened again; the expiry chip and Home's banners across the
-// accounts; keys, mouse and touch; French. Fakes of the root's saved accounts and of CORE-19e's
+// couldn't keep; the section behind opened again; the expiry line across the accounts; what the open section gives; keys, mouse and touch; French. Fakes of the root's saved accounts and of CORE-19e's
 // view. Placeholders only.
 import { countdownOf, type UpdateOffer } from '@salon/core/app';
 import { AppFailure, appError } from '@salon/core/domain';
@@ -29,6 +28,7 @@ import {
   type SwitcherHarness,
 } from './test-support.tsx';
 import type { ManagedAccount } from './types.ts';
+import type { CategoryChoices } from '../../shell/stage/types.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -109,8 +109,9 @@ async function byKeys(s: SwitcherHarness): Promise<void> {
   await opened(s);
 }
 
-const current = (s: SwitcherHarness): (string | null)[] =>
-  s.rows().map((row) => row.getAttribute('aria-current'));
+/** Which rows have the tick. */
+const current = (s: SwitcherHarness): boolean[] =>
+  s.rows().map((row) => row.getAttribute('aria-checked') === 'true');
 
 describe('the accounts in the line name the view (AC1, AC8)', () => {
   it('one saved account: its nickname, and the switcher as it was, with no All accounts', async () => {
@@ -119,8 +120,8 @@ describe('the accounts in the line name the view (AC1, AC8)', () => {
     expect(plain(s.chip().getAttribute('aria-label'))).toBe('Account: Main');
     sync(() => s.chip().click());
     await opened(s);
-    expect(s.rows().map(said)).toEqual(['Main http://pro•••:8080 Active No expiry In use']);
-    expect(current(s)).toEqual(['true']);
+    expect(s.rows().map(said)).toEqual(['Main In use Active, No expiry']);
+    expect(current(s)).toEqual([true]);
     expect(s.actions()).toEqual(['Add account', 'Manage accounts…']);
   });
 
@@ -161,12 +162,12 @@ describe('the list (AC2, AC5; 05 §4.4)', () => {
     sync(() => s.chip().click());
     await opened(s);
     expect(s.rows().map(said)).toEqual([
-      'All accounts Every saved account together shown',
-      'Main http://pro•••:8080 Active No expiry In use',
-      'Backup http://bac•••:8080 Active No expiry',
-      expect.stringMatching(/^Old \S+ Left out of All accounts Expired on /),
+      'All accounts Every saved account together',
+      'Main In use Active, No expiry',
+      'Backup Active, No expiry',
+      expect.stringMatching(/^Old Left out of All accounts Expired on /),
     ]);
-    expect(current(s)).toEqual(['true', null, null, null]);
+    expect(current(s)).toEqual([true, false, false, false]);
     expect(s.actions()).toEqual(['Add account', 'Manage accounts…']);
     // Nothing is checked on opening (US-06 AC4), and nothing whole of a host or a login shows.
     expect(s.accounts.refresh).not.toHaveBeenCalled();
@@ -179,11 +180,11 @@ describe('the list (AC2, AC5; 05 §4.4)', () => {
     await opened(s);
     expect(s.rows().map(said)).toEqual([
       'All accounts Every saved account together',
-      expect.stringMatching(/^Main .*shown.*In use$|^Main .*In use.*shown$/),
-      'Backup http://bac•••:8080 Active No expiry',
-      expect.stringMatching(/^Old .*Expired on [^L]*$/),
+      'Main In use Active, No expiry',
+      'Backup Active, No expiry',
+      expect.stringMatching(/^Old Expired on [^L]*$/),
     ]);
-    expect(current(s)).toEqual([null, 'true', null, null]);
+    expect(current(s)).toEqual([false, true, false, false]);
   });
 
   it('the phone’s sheet has Settings too', async () => {
@@ -360,10 +361,11 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
     const status = { state: 'active', checkedAt: NOW, expiresAt: NOW + ms } as const;
     return { status, countdown: countdownOf(status, NOW) };
   };
-  const banners = (s: SwitcherHarness): string[] =>
-    [...s.host.querySelectorAll('section[data-focus-id^="banner/"]')].map((banner) =>
-      plain(banner.textContent),
-    );
+  /** The line's words, or null. */
+  const line = (s: SwitcherHarness): string | null => {
+    const found = s.host.querySelector('[data-focus-id="banner/notice"]');
+    return found === null ? null : plain(found.textContent);
+  };
 
   it('the time left is the soonest-ending account’s, by its name; one account shown: its own', async () => {
     const soon = ending(23 * HOUR + 41 * MINUTE);
@@ -388,16 +390,15 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
     expect(strip()).not.toContain('ends in');
   });
 
-  it('two banners at most, each naming its account, with Replace and ✕ only; the update waits', async () => {
+  it('one line at a time, the most urgent, naming its account; its sheet has Replace and Not now only; the update waits', async () => {
     const soon = ending(5 * HOUR + 12 * MINUTE);
     const countdown = { band: 'warning', minutesLeft: 5 * 60 + 12 } as const;
-    const expired = old({ isActive: true });
     const offer = writable<UpdateOffer | null>({ buildId: '20261212-1430-def5678' });
     const s = await start(
-      [expired, main({ isActive: false }), backup(soon)],
+      [old({ isActive: true }), main({ isActive: false }), backup(soon)],
       { uiMode: 'tv' },
       {
-        banner: true,
+        line: true,
         updates: {
           banner: offer,
           chunkFailed: () => Promise.resolve(false),
@@ -406,7 +407,7 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
         },
       },
     );
-    expect(banners(s)).toHaveLength(1);
+    expect(line(s)).toBe('Update available');
     sync(() =>
       s.view.expiry.set({
         chip: { accountId: idOf(2), countdown },
@@ -416,123 +417,140 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
         ],
       }),
     );
-    expect(banners(s)).toEqual([
-      expect.stringMatching(/^“Old” has expired\. Its channels and films are left out/),
-      expect.stringMatching(/^“Backup” expires in 5 h 12 min\./),
+    expect(line(s)).toBe('“Old” has expired');
+    /** Up to the line, OK, and what its sheet says; then its row `at`. */
+    const choose = async (at: number): Promise<string[]> => {
+      if (s.focused() !== 'notice') s.press('up');
+      expect(s.focused()).toBe('notice');
+      s.press('ok');
+      const sheet = await opened(s);
+      const words = [
+        plain(sheet.querySelector('h2')?.textContent),
+        ...[...sheet.querySelectorAll('button')].map((row) => plain(row.textContent)),
+      ];
+      for (let i = 0; i < at; i += 1) s.press('down');
+      s.press('ok');
+      await settle();
+      return words;
+    };
+    const rows = ['Replace', 'Not now'];
+    expect(await choose(1)).toEqual([
+      '“Old” has expired. Its channels and films are left out until you replace its details.',
+      ...rows,
     ]);
-    for (const banner of s.host.querySelectorAll('section[data-focus-id^="banner/ex"]')) {
-      const buttons = [...banner.querySelectorAll('button')].map(
-        (each) => each.getAttribute('aria-label') ?? plain(each.textContent),
-      );
-      expect(buttons).toEqual(['Replace', 'Close']);
-    }
-    // Keys: Up from Home enters on the most urgent, Down walks through both, then the screen.
-    s.press('up');
-    expect(s.focused()).toBe('expired.replace');
-    s.press('down');
-    expect(s.focused()).toBe('expiry.replace');
-    s.press('down');
-    expect(s.focused()).toBe('first');
-    // Back on the one it left; its Replace is that account's.
-    s.press('up');
-    expect(s.focused()).toBe('expiry.replace');
-    s.press('ok');
-    await settle();
+    // The next one takes its place, under the focus.
+    expect(line(s)).toBe('“Backup” ends in 5 h 12 min');
+    expect(s.focused()).toBe('notice');
+    expect(await choose(0)).toEqual(['“Backup” expires in 5 h 12 min.', ...rows]);
     expect(s.path()).toBe(`/replace/${idOf(2)}`);
     s.press('back');
     await settle();
-    // ✕ hides that account's alone; the update has its place again.
-    const close = s.host.querySelector<HTMLButtonElement>(
-      'section[data-focus-id="banner/expired"] button[aria-label="Close"]',
-    );
-    sync(() => close?.click());
-    expect(banners(s)).toHaveLength(2);
-    expect(banners(s)[0]).toMatch(/^“Backup” expires/);
+    await choose(1);
+    expect(line(s)).toBe('Update available');
   });
+});
 
-  // A banner drawn above one already there registers after it: the keys follow the screen.
-  const countdown = { band: 'warning', minutesLeft: 5 * 60 + 12 } as const;
-  const chip = { accountId: idOf(2), countdown };
-  const expiring = { kind: 'expiring', accountId: idOf(2), countdown } as const;
-  const spare = () => account(4, { nickname: 'Spare' });
-  /** Where the focus goes from Home's first row: up to the tabs, then back down. */
-  const upAndDown = (s: SwitcherHarness): (string | undefined)[] =>
-    (['up', 'up', 'down', 'down', 'down'] as const).map((press) => {
-      s.press(press);
-      return s.focused();
-    });
-
-  it('the keys follow the screen when the account in use’s banner joins the expiring one', async () => {
-    // A start whose status check then finds the account in use expired.
-    const rest = [backup(ending(5 * HOUR + 12 * MINUTE)), spare()];
-    const { status } = old();
-    const s = await start([main(), ...rest], { uiMode: 'tv' }, { banner: true });
-    sync(() => s.view.expiry.set({ chip, banners: [expiring] }));
-    expect(banners(s)).toEqual([expect.stringMatching(/^“Backup” expires/)]);
-    sync(() => {
-      s.accounts.list.set([main({ status, countdown: countdownOf(status, NOW) }), ...rest]);
-      s.view.expiry.set({ chip, banners: [{ kind: 'expired', accountId: idOf(1) }, expiring] });
-    });
-    expect(banners(s)).toEqual([
-      expect.stringMatching(/^“Main” has expired/),
-      expect.stringMatching(/^“Backup” expires/),
-    ]);
-    expect(upAndDown(s)).toEqual([
-      'expired.replace',
-      'tab.home',
-      'expired.replace',
-      'expiry.replace',
-      'first',
-    ]);
-  });
-
-  it('and when an account’s banner joins "Update available"', async () => {
-    const offer = writable<UpdateOffer | null>({ buildId: '20261212-1430-def5678' });
-    const s = await start(
-      [main(), backup(ending(5 * HOUR + 12 * MINUTE)), spare()],
-      { uiMode: 'tv' },
+describe('what the open section gives (UI-13b b7; 05 §4.4, §4.7)', () => {
+  const onFrom = vi.fn();
+  const onHide = vi.fn();
+  const given: CategoryChoices = {
+    heading: 'New arrivals',
+    note: '1,240 films',
+    rows: [
       {
-        banner: true,
-        updates: {
-          banner: offer,
-          chunkFailed: () => Promise.resolve(false),
-          dismiss: () => offer.set(null),
-          reload: () => undefined,
-        },
+        id: 'from',
+        label: 'From',
+        value: 'Main',
+        options: [
+          { id: 'main', label: 'Main', chosen: true },
+          { id: 'backup', label: 'Backup', chosen: false },
+        ],
+        onChoose: onFrom,
       },
-    );
-    expect(banners(s)).toHaveLength(1);
-    sync(() => s.view.expiry.set({ chip, banners: [expiring] }));
-    expect(banners(s)[0]).toMatch(/^“Backup” expires/);
-    expect(banners(s)).toHaveLength(2);
-    expect(upAndDown(s)).toEqual([
-      'expiry.replace',
-      'tab.home',
-      'expiry.replace',
-      'update.reload',
-      'first',
-    ]);
+      { id: 'hide', label: 'Hide', onChoose: onHide },
+    ],
+  };
+  const inMovies = async (list: readonly ManagedAccount[], options: AccountsOptions) => {
+    const s = await start(list, options, { choices: () => given });
+    sync(() => void s.shell.context.navigation.navigate('/movies'));
+    await settle();
+    s.press('up');
+    s.press('up');
+    if (s.focused() !== 'account') sync(() => s.chip().click());
+    else s.press('ok');
+    await opened(s);
+    return s;
+  };
+  beforeEach(() => {
+    onFrom.mockClear();
+    onHide.mockClear();
   });
 
-  it('and along a banner, when choosing one account adds Switch account to it', async () => {
-    const s = await start(
-      [main(ending(5 * HOUR + 12 * MINUTE)), backup(), spare()],
-      { uiMode: 'tv' },
-      { banner: true },
-    );
-    const own = { accountId: idOf(1), countdown } as const;
-    sync(() => s.view.expiry.set({ chip: own, banners: [{ kind: 'expiring', ...own }] }));
-    expect(s.host.querySelectorAll('section[data-focus-id="banner/expiry"] button')).toHaveLength(
-      2,
-    );
-    sync(() => s.view.view.set('one'));
+  it('a second group headed by the category; Right goes to it from any row, Left back; without the count', async () => {
+    const s = await inMovies([main(), backup()], { uiMode: 'tv' });
+    expect([...(s.dialog()?.querySelectorAll('h3') ?? [])].map((h) => h.textContent)).toEqual([
+      'Show',
+      'New arrivals',
+    ]);
+    expect(s.dialog()?.textContent).not.toContain('1,240');
+    expect(s.focused()).toBe(`account-switcher.${idOf(1)}`);
+    s.press('right');
+    expect(s.focused()).toBe('account-switcher.from');
+    s.press('left');
+    expect(s.focused()).toBe(`account-switcher.${idOf(1)}`);
+    s.press('down');
+    s.press('right');
+    s.press('left');
+    expect(s.focused()).toBe(`account-switcher.${idOf(2)}`);
+    // Down walks there too, after Manage accounts….
+    for (let i = 0; i < 3; i += 1) s.press('down');
+    expect(s.focused()).toBe('account-switcher.from');
     s.press('up');
-    const along = [s.focused()];
-    for (let i = 0; i < 2; i++) {
-      s.press('right');
-      along.push(s.focused());
-    }
-    expect(along).toEqual(['expiry.replace', 'expiry.switch', 'expiry.close']);
+    expect(s.focused()).toBe('account-switcher.manage');
+  });
+
+  it('a row with options opens them with a tick; Back comes back; a choice closes both', async () => {
+    const s = await inMovies([main(), backup()], { uiMode: 'tv' });
+    s.press('right');
+    s.press('ok');
+    await settle();
+    expect(plain(s.dialog()?.querySelector('h2')?.textContent)).toBe('From');
+    expect(s.focused()).toBe('account-switcher-from.main');
+    s.press('back');
+    expect(s.focused()).toBe('account-switcher.from');
+    s.press('ok');
+    await settle();
+    s.press('down');
+    s.press('ok');
+    expect(onFrom).toHaveBeenCalledExactlyOnceWith('backup');
+    expect(s.dialog()).toBeNull();
+    expect(s.focused()).toBe('account');
+  });
+
+  it('a row without options does it and closes, by a click on the laptop', async () => {
+    const s = await inMovies([main(), backup()], { uiMode: 'desktop', width: 1366 });
+    sync(() => s.button('Hide', s.dialog() ?? document).click());
+    expect(onHide).toHaveBeenCalledOnce();
+    expect(s.dialog()).toBeNull();
+  });
+
+  it('nothing given: no group; on touch and from a page’s Switch account, none either', async () => {
+    const s = await start([main(), backup()]);
+    sync(() => s.chip().click());
+    await opened(s);
+    expect(s.dialog()?.querySelectorAll('h3')).toHaveLength(1);
+    s.press('right');
+    expect(s.focused()).toBe(`account-switcher.${idOf(1)}`);
+    stopAccounts();
+    const phone = await inMovies([main(), backup()], { uiMode: 'touch', width: 412 });
+    expect(phone.dialog()?.textContent).not.toContain('New arrivals');
+    stopAccounts();
+    const page = await start([main(), backup()], { uiMode: 'tv' }, { choices: () => given });
+    sync(() => void page.shell.context.navigation.navigate('/movies'));
+    await settle();
+    sync(() => page.shell.context.switcher?.open(page.shell.context, { from: 'screen' }));
+    await opened(page);
+    expect(page.dialog()?.textContent).not.toContain('New arrivals');
   });
 });
 

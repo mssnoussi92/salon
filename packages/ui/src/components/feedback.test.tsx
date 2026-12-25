@@ -2,7 +2,6 @@
 // ErrorPanel, and the loading shapes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import buttonStyles from './button.module.css';
-import { Button } from './button.tsx';
 import styles from './feedback.module.css';
 import { EmptyState, ErrorPanel, Notice } from './feedback.tsx';
 import spinnerStyles from './spinner.module.css';

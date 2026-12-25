@@ -130,7 +130,6 @@ describe('the top line (05 §3.6, §4.4)', () => {
     s.press('ok');
     expect(s.switcher.openings.map(({ from }) => from)).toEqual(['chip']);
     expect(s.line()?.getAttribute('aria-hidden')).toBe('true');
-    expect(root.style.getPropertyValue('--popover-start')).toBe('0px');
     s.press('back');
     expect(s.focused()).toBe('header/account');
     expect(s.accounts()?.getAttribute('aria-expanded')).toBe('false');

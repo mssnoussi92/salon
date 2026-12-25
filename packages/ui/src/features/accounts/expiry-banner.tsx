@@ -17,6 +17,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { timeLeft } from '../../shell/header/expiry.ts';
 import { useNoticeLine } from '../../shell/stage/use-stage.ts';
+import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { createExpiryBanner, type ExpiryNotice } from './expiry-banner-model.ts';
 import type { AccountsDeps, ManagedAccount } from './types.ts';
@@ -59,6 +60,15 @@ function lineOf(
  */
 export function expiryLineOf(deps: AccountsDeps, manager: string): ComponentType {
   const model = createExpiryBanner(deps.accounts, deps.view);
+  const open = async (ctx: AppContext, notice: ExpiryNotice): Promise<void> => {
+    try {
+      const { openExpirySheet } = await import('./expiry-sheet.tsx');
+      openExpirySheet(ctx, { deps, manager, model, notice });
+    } catch {
+      // The chunk didn't come: what the sheet offers first.
+      ctx.navigation.navigate(deps.replace(notice.id));
+    }
+  };
   return function ExpiryLine() {
     const ctx = useApp();
     const translator = useTranslator();
@@ -73,12 +83,7 @@ export function expiryLineOf(deps: AccountsDeps, manager: string): ComponentType
                 ? 'warning'
                 : 'alert',
             text: lineOf(notice, list, translator),
-            onOpen: () =>
-              void import('./expiry-sheet.tsx').then(
-                (m) => m.openExpirySheet(ctx, { deps, manager, model, notice }),
-                // The chunk didn't come: what the sheet offers first.
-                () => void ctx.navigation.navigate(deps.replace(notice.id)),
-              ),
+            onOpen: () => void open(ctx, notice),
           },
     );
     return null;
