@@ -1,7 +1,7 @@
 // Invented names in the shapes that providers use, with what the reader says of each (US-72; ADR-0024
 // §3, §4). They are plain words put together: no real category (ADR-0001).
 import type { CatalogueKind } from '../catalogue.ts';
-import type { CountryId, SalonGroup, ThemeId } from './types.ts';
+import type { CountryId, PlatformId, SalonGroup, ThemeId } from './types.ts';
 
 export interface NameCase {
   readonly kind: CatalogueKind;
@@ -10,6 +10,7 @@ export interface NameCase {
   readonly themes: readonly ThemeId[];
   readonly years?: readonly number[];
   readonly countries?: readonly CountryId[];
+  readonly platforms?: readonly PlatformId[];
 }
 
 const one = (
@@ -17,7 +18,7 @@ const one = (
   name: string,
   group: SalonGroup | readonly SalonGroup[],
   theme: ThemeId | readonly ThemeId[],
-  more: Pick<NameCase, 'years' | 'countries'> = {},
+  more: Pick<NameCase, 'years' | 'countries' | 'platforms'> = {},
 ): NameCase => ({
   kind,
   name,
@@ -90,6 +91,44 @@ export const NAMES: readonly NameCase[] = [
   one('movie', 'EN | Sci-Fi & Fantasy', 'en', 'science-fiction'),
   one('series', 'FR | Émissions', 'fr', 'shows'),
   one('series', 'EN | TV SHOWS', 'en', 'general'),
+  // What the first count over real names asked for (AM-53). Words that say nothing:
+  one('live', 'FR | VIP RAW', 'fr', 'general'),
+  one('live', 'FR | HD ⁶⁰ᶠᵖˢ', 'fr', 'general'),
+  one('live', 'UK | Cable Network', 'en', 'general'),
+  one('live', 'FR | PLAY VIP', 'fr', 'general'),
+  one('movie', 'FR | ᴰᵒˡᵇʸ ⱽᶦˢᶦᵒⁿ', 'fr', 'general'),
+  one('series', 'SRS | Multilanguage', 'unsaid', 'general'),
+  one('movie', 'Foreign Films [مترجم]', 'sub', 'general'),
+  // Sport by its leagues and its broadcasters.
+  one('live', 'EN | Premier League', 'en', 'sport'),
+  one('live', 'NBA & NFL', 'unsaid', 'sport'),
+  one('live', 'IT | Serie A', 'other', 'sport'),
+  one('live', 'AR | beIN HD', 'ar', 'sport'),
+  one('live', 'AR | beIN Movies', 'ar', 'cinema'),
+  one('live', 'AR | الكرة سبورت', 'ar', 'sport'),
+  one('movie', 'EN | UFC', 'en', 'sport'),
+  // Platforms: which one, and what goes first.
+  one('movie', 'FR | NETFLIX', 'fr', 'platform', { platforms: ['netflix'] }),
+  one('series', 'AR | نتفليكس', 'ar', 'platform', { platforms: ['netflix'] }),
+  one('series', 'EN | Disney+ & Hulu', 'en', 'platform', { platforms: ['disney', 'hulu'] }),
+  one('series', 'EN | PRIME ORIGINALS', 'en', 'platform', { platforms: ['prime'] }),
+  one('movie', 'AR | الأفلام الأصلية', 'ar', 'platform'),
+  one('movie', 'FR | Netflix Action', 'fr', 'action'),
+  one('movie', 'FR | Netflix ⁴ᴷ', 'fr', ['platform', 'uhd'], { platforms: ['netflix'] }),
+  one('movie', 'EN | HBO MAX 2026', 'en', 'platform', { years: [2026], platforms: ['max'] }),
+  one('live', 'FR | NETFLIX', 'fr', 'general'),
+  // New arrivals, collections, 4K.
+  one('movie', 'AR | أفلام يعرض الآن', 'ar', 'new'),
+  one('series', 'AR | المضافة حديثا', 'ar', 'new'),
+  one('movie', 'FR | Dernières sorties', 'fr', 'new'),
+  one('movie', 'FR | Classiques de Noël', 'fr', 'saga'),
+  one('movie', 'AR | أفلام قديمة', 'ar', 'saga'),
+  one('movie', 'EN | Marvel & DC', 'en', 'saga'),
+  one('movie', 'AR | أفلام فائقة الوضوح', 'ar', 'uhd'),
+  one('movie', 'EN | MOVIES ³⁸⁴⁰ᴾ', 'en', 'uhd'),
+  // Nobody's word: an actor, a group of channels under its broadcaster's name.
+  one('movie', 'AR | أفلام زوربلاكس', 'ar', 'other'),
+  one('live', 'AR | قنوات زوربلاكس', 'ar', 'other'),
   // Outside the household's languages: here only when it shows them.
   one('live', 'DE | Sport', 'other', 'sport'),
   one('movie', 'Hindi Movies', 'other', 'general'),

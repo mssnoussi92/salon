@@ -1,10 +1,11 @@
 // Movies and Series as the TV draws them (UI-21; 05 §3.2, §4.7), in the real shell, header, focus engine
 // and virtualiser: the stage, the painted posters and their names, the wall's words with the focus, a
 // poster with no picture, how far a film is, and who gets it. Placeholders only: made-up IDs and names.
+import type { LibraryBadge } from '@salon/core/app';
 import type { ItemSummary } from '@salon/core/domain';
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { MOVIES, SERIES } from './index.ts';
 import {
   ACCOUNT,
@@ -112,6 +113,20 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     expect(opened(b)).toEqual([]);
   });
 
+  it('stepping at the remote’s pace: one and a half times that, from the key-up', async () => {
+    const b = await onTv();
+    opened(b);
+    b.press('down');
+    b.press('down', 'up');
+    sync(() => b.clock.advance(280));
+    b.press('down');
+    b.press('down', 'up');
+    sync(() => b.clock.advance(419));
+    expect(opened(b)).toEqual([]);
+    sync(() => b.clock.advance(1));
+    expect(opened(b)).toEqual(['102']);
+  });
+
   it('Right before it has opened: it opens at once, and the focus goes into its wall', async () => {
     const b = await onTv();
     b.press('down');
@@ -204,6 +219,67 @@ describe('the posters and the wall', () => {
         `Film ${String(row * 6 + 1)}`,
       );
     }
+  });
+
+  it('the next category’s posters, made of the last one’s, are what they would be made new', async () => {
+    const key = (id: string) => itemKeyOf(ACCOUNT.libraryKey, 'movie', id);
+    const badges = new Map(
+      films(40).map((item, i): [ReturnType<typeof key>, LibraryBadge] => [
+        key(item.id),
+        i % 2 === 0
+          ? { fav: true, progress: 'watched' }
+          : { fav: false, progress: 'inProgress', pct: 0.4 },
+      ]),
+    );
+    const image = (n: string): string => `http://provider.example:8080/${n}.png`;
+    const last = films(40).map((item, i) => ({
+      ...item,
+      year: 2020,
+      name: `|FR| ${item.name}`,
+      ...(i % 3 === 0 ? {} : { image: image(item.id) }),
+    }));
+    const next = films(30, 201).map((item, i) =>
+      i % 2 === 0 ? { ...item, image: image(item.id) } : item,
+    );
+    const drawn = async (before: typeof last): Promise<readonly unknown[]> => {
+      const catalogue = lists();
+      catalogue.items.mockImplementation((_kind, id) =>
+        Promise.resolve(cached(id === '100' ? before : next)),
+      );
+      const b = await onTv({ catalogue, library: fakeLibrary(badges) });
+      const look = async (): Promise<void> => {
+        sync(() => b.clock.advance(1_000));
+        await settle();
+        b.host
+          .querySelectorAll('main img[src]')
+          .forEach((img) => img.dispatchEvent(new Event('load')));
+        sync(() => dom.frames());
+      };
+      if (before.length > 0) b.press('right');
+      await look();
+      const old = b.posters();
+      const rail = `${(b.engine.focused.get()?.id ?? '').split('/')[0] ?? ''}/rail`;
+      sync(() => b.engine.focus(rail, { index: 1 }));
+      b.press('right');
+      await look();
+      expect([b.focused(), b.index()]).toEqual([expect.stringContaining('101'), 0]);
+      const wall = document.activeElement?.closest('ul');
+      const posters = [...(wall?.querySelectorAll('li:not([hidden])') ?? [])];
+      const place = (li: Element): number => Number(li.getAttribute('aria-posinset'));
+      return [
+        old.length > 11 && posters.some((li) => old.some((poster) => li.contains(poster))),
+        posters
+          .sort((x, y) => place(x) - place(y))
+          .map((li) => [drawing(li), li.parentElement?.getAttribute('style')]),
+        [drawing(wall?.firstElementChild), drawing(wall?.lastElementChild)],
+      ];
+    };
+    const [had, ...again] = await drawn(last);
+    stopBrowses();
+    const [none, ...fresh] = await drawn([]);
+    expect([had, none]).toEqual([true, false]);
+    expect(again).toEqual(fresh);
+    expect((fresh[0] as unknown[]).length).toBeGreaterThan(11);
   });
 
   it('a watched film and one in progress say so in their names', async () => {

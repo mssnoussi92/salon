@@ -44,6 +44,7 @@ function useFocusContext(): FocusContextValue {
 const LIVE_FIELDS = [
   'order',
   'next',
+  'beside',
   'onBack',
   'onHold',
   'onAction',
@@ -58,7 +59,7 @@ const LIVE_FIELDS = [
 
 /**
  * One stable spec object: `id`, `type`, `parent` and `layout` are fixed (a change re-registers);
- * every other field is a getter over the latest props, with `next` and `defaultChild` scoped.
+ * every other field is a getter over the latest props, with `next`, `beside` and `defaultChild` scoped.
  */
 function liveSpec(
   fixed: {
@@ -79,7 +80,7 @@ function liveSpec(
       get: () => {
         const value: unknown = (props.current as Record<string, unknown>)[field];
         if (value === undefined) return undefined;
-        if (field === 'defaultChild') return scopedId(scope, value as string);
+        if (field === 'defaultChild' || field === 'beside') return scopedId(scope, value as string);
         if (field !== 'next') return value;
         const links: Partial<Record<LogicalDir, FocusId>> = {};
         for (const [dir, target] of Object.entries(value as Record<LogicalDir, string>)) {

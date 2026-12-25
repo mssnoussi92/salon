@@ -10,7 +10,7 @@ import {
   KEY_REPEAT_STALE_MS,
   KEY_REPEAT_TAIL_MS,
 } from './root-attributes.ts';
-import { createInputSource } from './source.ts';
+import { createInputSource, HELD_SILENCE_MS } from './source.ts';
 import { editsText, isTextEntry } from './text-entry.ts';
 import { INITIAL_INPUT_MODE, type InputSourceHandle, type KeyLogEntry } from './types.ts';
 
@@ -61,6 +61,8 @@ function manualClock() {
 
 const html = document.documentElement;
 let made: InputSourceHandle | undefined;
+/** The test's clock: a browser stamps its events with the same one. */
+let nowOf = (): number => 0;
 
 afterEach(() => {
   made?.dispose();
@@ -70,6 +72,7 @@ afterEach(() => {
 
 function setUp({ mode = 'keys', withLog = true }: { mode?: InputMode; withLog?: boolean } = {}) {
   const time = manualClock();
+  nowOf = time.clock.monotonic;
   const log: KeyLogEntry[] = [];
   const input = createInputSource({
     document,
@@ -95,11 +98,14 @@ interface KeyInit {
   readonly altKey?: boolean;
   readonly metaKey?: boolean;
   readonly isComposing?: boolean;
+  /** When the key was pressed, if the page read it later. */
+  readonly timeStamp?: number;
 }
 
 function key(name: string, init: KeyInit = {}): KeyboardEvent {
-  const { type = 'keydown', target = document.body, ...rest } = init;
+  const { type = 'keydown', target = document.body, timeStamp = nowOf(), ...rest } = init;
   const event = new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true, ...rest });
+  Object.defineProperty(event, 'timeStamp', { value: timeStamp });
   target.dispatchEvent(event);
   return event;
 }
@@ -191,6 +197,78 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
       ['down', 0],
       ['up', 100],
     ]);
+  });
+
+  describe('repeats that no browser flags (Chromium on Android): one `keydown` after another', () => {
+    const phases = (seen: readonly InputEvent[]): (string | number)[][] =>
+      seen.map((e) => [e.action, e.phase, e.heldMs]);
+
+    it('from a key that says its key-up they are one press, held', () => {
+      const { seen, advance } = setUp();
+      key('ArrowUp');
+      up('ArrowUp');
+      seen.length = 0;
+      key('ArrowDown');
+      advance(400);
+      key('ArrowDown');
+      advance(50);
+      key('ArrowDown');
+      up('ArrowDown');
+      key('ArrowDown');
+      expect(phases(seen)).toEqual([
+        ['down', 'down', 0],
+        ['down', 'repeat', 400],
+        ['down', 'repeat', 450],
+        ['down', 'up', 450],
+        ['down', 'down', 0],
+      ]);
+    });
+
+    it('OK held is one OK; it says a key-up for the arrows, and they for it', () => {
+      const { seen } = setUp();
+      key('ArrowDown');
+      up('ArrowDown');
+      key('Enter');
+      key('Enter');
+      key('Enter');
+      expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'repeat']);
+    });
+
+    it('a key that has said no key-up so far: each is a press, as a TV may send Back', () => {
+      const { seen, advance } = setUp();
+      key('ArrowDown');
+      up('ArrowDown');
+      key('Escape');
+      advance(300);
+      key('Escape');
+      expect(phases(seen).slice(2)).toEqual([
+        ['back', 'down', 0],
+        ['back', 'down', 0],
+      ]);
+    });
+
+    it('silent for more than a second: its key-up is lost, and this is a new press', () => {
+      const { seen, advance } = setUp();
+      key('ArrowDown');
+      up('ArrowDown');
+      key('ArrowDown');
+      advance(HELD_SILENCE_MS);
+      key('ArrowDown');
+      advance(HELD_SILENCE_MS + 1);
+      key('ArrowDown');
+      expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'down']);
+    });
+
+    it('a page that was busy reads them late: it is when they were pressed that counts', () => {
+      const { seen, advance } = setUp();
+      key('ArrowDown');
+      up('ArrowDown');
+      key('ArrowDown');
+      advance(3_000);
+      key('ArrowDown', { timeStamp: 400 });
+      key('ArrowDown', { timeStamp: 450 });
+      expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'repeat']);
+    });
   });
 
   it('a key-up without its down (pressed before the page listened) is no event', () => {

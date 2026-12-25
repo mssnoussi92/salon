@@ -5,13 +5,15 @@ import type { Programme } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import {
   cached,
   categories,
   channels,
   deferred,
+  fakeLibraryStore,
+  favourite,
   programme,
   settle,
   startLive,
@@ -150,8 +152,51 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     sync(() => l.clock.advance(200));
     l.press('down');
     l.press('down', 'up');
-    sync(() => l.clock.advance(300));
+    // 550 ms after the one before: one and a half times that.
+    sync(() => l.clock.advance(824));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
     expect(opened(l)).toEqual(['102']);
+  });
+
+  /** `count` presses, one every `pace` ms, each let go after 80. */
+  const steps = (l: Live, count: number, pace: number): void => {
+    for (let step = 0; step < count; step += 1) {
+      l.press('down');
+      sync(() => l.clock.advance(80));
+      l.press('down', 'up');
+      if (step < count - 1) sync(() => l.clock.advance(pace - 80));
+    }
+  };
+
+  it.each([
+    [150, 300],
+    [400, 600],
+    [600, 900],
+    // A second at most, and that is from the press.
+    [900, 920],
+  ])('a press every %i ms: none opens under the next, the last after %i', async (pace, wait) => {
+    const l = await onRail();
+    // The first is a lone press until the second comes: it may open.
+    steps(l, 2, pace);
+    opened(l);
+    sync(() => l.clock.advance(pace - 80));
+    steps(l, 6, pace);
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(wait - 1));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual(['108']);
+  });
+
+  it('a second of rest, and a press is a lone one again: 300 ms', async () => {
+    const l = await onRail();
+    steps(l, 4, 600);
+    sync(() => l.clock.advance(920));
+    expect(opened(l)).toEqual(['101', '104']);
+    steps(l, 1, 0);
+    sync(() => l.clock.advance(300));
+    expect(opened(l)).toEqual(['105']);
   });
 
   it('a remote that never says a key is up: 1 s after the last step', async () => {
@@ -228,6 +273,27 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
 });
 
 describe('the rows and the wall', () => {
+  it('Down on the last row stays on it, on its star too; Up from the first star goes where its row’s goes', async () => {
+    const l = await onTv();
+    const list = l.engine.focused.get()?.id ?? '';
+    const at = (): unknown[] => [l.focused(), l.index()];
+    sync(() => l.engine.focus(list, { index: 39 }));
+    l.press('down');
+    expect(at()).toEqual(['channels-100', 39]);
+    l.press('right');
+    l.press('down');
+    expect(at()).toEqual(['channels-100-star', 39]);
+    sync(() => l.engine.focus(list, { index: 0 }));
+    l.press('up');
+    const above = l.focused();
+    expect(above).not.toContain('100');
+    sync(() => l.engine.focus(list, { index: 0 }));
+    l.press('right');
+    expect(at()).toEqual(['channels-100-star', 0]);
+    l.press('up');
+    expect(l.focused()).toBe(above);
+  });
+
   it('the focus is on a real row, and the wall says its channel in the same frame', async () => {
     const l = await onTv();
     expect(l.focused()).toBe('channels-100');
@@ -326,6 +392,70 @@ describe('the rows and the wall', () => {
     sync(() => dom.frames());
     expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
     expect(l.store.stored.size).toBe(1);
+  });
+
+  it('the next category’s rows, made of the last one’s, are what they would be made new', async () => {
+    const image = (n: string): string => `http://provider.example:8080/${n}.png`;
+    // The last one's channels are all in Favourites, on air, numbered, with a logo; of the next, every other
+    // has a logo, and no number.
+    const last = channels(40).map((row) => ({ ...row, image: image(row.id) }));
+    const next = channels(30, 201).map((row, i) => {
+      if (i % 2 === 1) return row;
+      const { kind, id, name, title, categoryIds } = row;
+      return { kind, id, name, title, categoryIds, image: image(id) };
+    });
+    const drawn = async (before: typeof last): Promise<readonly unknown[]> => {
+      const l = await onTv({
+        library: fakeLibraryStore(before.map((row, i) => favourite(row, i))),
+        setup(catalogue) {
+          guide(catalogue);
+          const programmes = catalogue.nowNext.getMockImplementation();
+          catalogue.nowNext.mockImplementation((asked, ...rest) =>
+            (programmes ?? catalogue.nowNext)(
+              asked.filter(({ id }) => Number(id.replace(/\D/g, '')) <= 40),
+              ...rest,
+            ),
+          );
+          catalogue.items.mockImplementation((_kind, id) =>
+            Promise.resolve(cached(id === '100' ? before : next)),
+          );
+        },
+      });
+      const look = async (): Promise<void> => {
+        sync(() => l.clock.advance(1_000));
+        await settle();
+        l.host
+          .querySelectorAll('main img[src]')
+          .forEach((img) => img.dispatchEvent(new Event('load')));
+        sync(() => dom.frames());
+      };
+      await look();
+      const old = [...l.host.querySelectorAll('main li')].filter(
+        (li) => li.querySelector('[aria-pressed="true"]') !== null,
+      );
+      const rail = `${(l.engine.focused.get()?.id ?? '').split('/')[0] ?? ''}/rail`;
+      for (let at = 0; at < 4; at += 1) {
+        if (document.activeElement?.textContent?.includes('Category 2') === true) break;
+        sync(() => l.engine.focus(rail, { index: at }));
+      }
+      l.press('right');
+      await look();
+      expect([l.focused(), l.index()]).toEqual(['channels-101', 0]);
+      const list = focusedRow(l)?.closest('ul');
+      const rows = [...(list?.querySelectorAll('li:not([hidden])') ?? [])];
+      const place = (li: Element): number => Number(li.getAttribute('aria-posinset'));
+      return [
+        old.length > 5 && rows.every((row) => old.includes(row)),
+        rows.sort((a, b) => place(a) - place(b)).map(drawing),
+        drawing(list?.lastElementChild),
+      ];
+    };
+    const [had, ...again] = await drawn(last);
+    stopLive();
+    const [none, ...fresh] = await drawn([]);
+    expect([had, none]).toEqual([true, false]);
+    expect(again).toEqual(fresh);
+    expect(fresh[0]).toHaveLength(14);
   });
 
   it('OK on a row plays it', async () => {

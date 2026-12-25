@@ -4,7 +4,14 @@
 import type { CatalogueKind } from '../catalogue.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { GenreId } from '../smart/types.ts';
-import type { CategoryAbout, CountryId, FilmYear, SalonGroup, ThemeId } from './about.ts';
+import type {
+  CategoryAbout,
+  CountryId,
+  FilmYear,
+  PlatformId,
+  SalonGroup,
+  ThemeId,
+} from './about.ts';
 
 export * from './about.ts';
 
@@ -23,6 +30,8 @@ export interface SalonCategory {
 
 /** The same with the words, for the count: nothing of these is kept. */
 export interface CategoryReading extends CategoryAbout {
+  /** What is read now always has it. */
+  readonly platforms: readonly PlatformId[];
   /** The rules' own phrases that matched: what a count may say. */
   readonly matched: readonly string[];
   /** The provider's words that no rule knows: they stay on the device, and out of every count. */
@@ -50,6 +59,33 @@ export interface ThemeRules {
    * rules know, and the countries.
    */
   readonly neutral: Readonly<Record<CatalogueKind, readonly string[]>>;
+  /** They say nothing either: they join two words ("of"), or say "all of them". */
+  readonly links: readonly string[];
+  /**
+   * They say nothing next to a neutral word or to each other (`VIP PLAY`, `BOX OFFICE`). Alone, or next
+   * to any other word, they are part of a name (`EXAMPLE PLUS`, `The Office`).
+   */
+  readonly neutralBeside: readonly string[];
+  /** Before a marker of subtitles they say the contrary: `غير مترجم`, not subtitled. Else nothing. */
+  readonly not: readonly string[];
+  /**
+   * False takes the theme `platform` away, and its lists go back to `other`: the household sees it once
+   * and may say no (AM-53). Live TV has no such theme, and there these words say nothing.
+   */
+  readonly readsPlatforms: boolean;
+  /** Each says `platform`, and which one. */
+  readonly platforms: Readonly<Record<PlatformId, readonly string[]>>;
+  /**
+   * Words of `platform` that are ordinary words, or a person's name, as well: they count when the rules
+   * know every other word of their part. `PRIME` is a platform, `Prime Minister` isn't.
+   */
+  readonly ordinary: readonly string[];
+  /**
+   * These words and those of `platform` give way to another theme that the name says: the comedies of a
+   * platform are looked for among the comedies, and `beIN Movies` is no sport. But not to a theme of
+   * `besides`, which says when a list came, or how it is: the list is then in both.
+   */
+  readonly yielding: { readonly words: readonly string[]; readonly besides: readonly ThemeId[] };
   /**
    * `codes` only where the language rules read a code ("MA | …"), `words` anywhere in a name.
    */
