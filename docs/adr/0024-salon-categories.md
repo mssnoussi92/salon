@@ -1,6 +1,7 @@
 # ADR-0024: Salon's own categories, a language and a theme over every account
 
 - **Status:** **Proposed** (2026-12-25), the design of `US-72` and `CMP-06`. What to do is the owner's decision ([OD-29](../decisions-log.md)); how is this ADR.
+- **Replaces,** as the way the sections open, the grouping by equal category keys (OD-14 item 4.2; ADR-0020 §4.2, §11.1), which stays as the view of the provider's categories.
 - **Related:** PRD US-72, US-73, US-64, US-67, US-69, US-71; ADR-0001 (item 5, amended by this one), ADR-0004 §5 and §7, ADR-0011, ADR-0019, ADR-0020; [smart categories](../../packages/core/src/app/smart/DESIGN.md), [cards](../../packages/core/src/app/sources/cards/DESIGN.md)
 - **In code with it:** `packages/core/src/domain/salon` (the groups, the themes, their words) and `packages/core/src/app/salon` (an entry, the reading, the bounds). **UNVERIFIED** means that nobody has measured it. "A server" is a provider's; ours is always "the home server". A "list" is one category of one account.
 
@@ -99,7 +100,9 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 - **The years** ask for the title's own year. The year in a list's name counts only for a title without one. **The genres** under a year are those that the first page counted.
 - **One index a server is enough** when the category lists of two of its accounts are the same. That the titles are then the same is what G0-9 was to measure: UNVERIFIED.
 - An account without an index gives its lists (§5) after the titles of the others. Until an index answers, those lists are there: the grid is never empty.
-- **Builds** keep the rule of OD-27: a list that stays 2 s on screen asks for a missing index or one of more than 24 h, never beside something that plays. Salon's categories are the first thing Movies shows, so **nearly every visit to Movies may ask now:** once a day a server.
+- **Who starts the preparation of a catalogue: put to the owner** (OD-29 left it open). OD-23 and OD-27 allow it for Search and for a smart category that stays on screen. Salon's categories are the first thing Movies and Series show, so with the same rule nearly every visit would ask: once a day a server at most.
+  - **Recommended: yes, by OD-27's rules as they are.** The list has to stay 2 s, nothing may play on that device, and a film or a channel that starts there stops it. Without it "Films 2026" and its genres would be there only for those who open Search now and then.
+  - **Until the owner answers, no visit asks.** The entries use the indexes that Search made, and the lists by name else. The answer changes one value in the code.
 
 ### 7. What stays, and what becomes one
 - **US-64's presets become entries of this list,** from the same table: "Top rated", "Dubbed into Arabic"; "Recent films in ‹language›" gives way to the years and to New arrivals. The filters that the household makes itself stay as they are. One mechanism, one list, one setting: `smart.categories` gains the view, the order of the languages, and Salon's IDs among the hidden ones. No screen has written it yet.
@@ -119,7 +122,8 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 - **At night, slowly:** one request at a time, 4 a second at most, from 01:00 to 07:00, not while an index is built. The five accounts measured have 133,647 films and series together (docs/09 §2.7): 9 h 17 at one request each, so two nights, and less for the titles that several accounts share; four at two requests each. First the films of the last three years without a genre, then the newest added.
 - **A match is sure or isn't made:** the provider's TMDB number, else one single answer with the same title and the same year. Without a year: nothing.
 - **What is kept:** numbers only (genres, year, rating, the day), about 20 bytes a title, so under 3 MB for those five accounts; asked again after 150 days. **They stay on the server:** a favourite keeps a copy of its film on the device for years, so a page never carries a TMDB fact, only the titles that it helped to find.
-- **No key: nothing of this runs.** Key removed: the cache and the index files that hold its facts are deleted when the service starts.
+- **No key: nothing of this runs.** The owner has it since 2026-12-25 and types it themselves, once, into a file on the home server that only the companion reads: it never passes through the repository, a transcript, a chat or an agent (`CMP-06` §5).
+- **Lost and taken away aren't the same.** Taken away, with the command that does it: the cache and the index files that hold its facts are deleted. Lost, as after a rebuild of the container: nothing is asked, and the runbook, the log and Diagnostics say so.
 
 ### 10. Where things are kept
 | Where | What |
@@ -134,7 +138,7 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
-- **Amended here:** ADR-0001 item 5 (AM-?). **To amend with the pull request that builds it:** ADR-0011 (`alsoIn`, `unsaid`, the genre counts, genres from names; TMDB's numbers in the index), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+- **Amended here:** ADR-0001 item 5 (AM-?). **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (`alsoIn`, `unsaid`, the genre counts, genres from names; TMDB's numbers in the index), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
 - **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.

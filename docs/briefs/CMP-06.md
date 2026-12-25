@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | Release / milestone | v0.2 (07 §5 row 24, brought forward by OD-29) |
-| Priority, size | S; M, in four small pull requests (§5) |
+| Priority, size | M; M, in five small pull requests (§5) |
 | Lane, author | L4 server/companion (BE-1); TL for the contract; L1 (OPS) for the key's runbook step; L6 for About |
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design in review. PR 1 and PR 2 can start once it is merged: **no key is needed before PR 4** |
+| Status | Design in review. **The owner has the account and the key** (2026-12-25, O-34): PR 1, PR 2 and PR 3 can start once it is merged |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
@@ -25,7 +25,7 @@
 | The provider gives a number | `GET /3/movie/{id}`, `GET /3/tv/{id}` | `genres`, `release_date` or `first_air_date`, `vote_average`, `vote_count` |
 | Else a title and a year | `GET /3/search/movie?query=…&year=…`, `GET /3/search/tv?query=…&first_air_date_year=…` | The same, and `genre_ids`, `title`, `original_title` |
 
-  The key goes in `Authorization: Bearer …`, never in the address, so it can't be in a log line. The names of the `tv` fields and parameters, and TMDB's genre numbers, are written from memory: **UNVERIFIED** until PR 4 checks them against `GET /3/genre/movie/list` and `/tv/list`.
+  The key goes in `Authorization: Bearer …`, never in the address, so it can't be in a log line. The names of the `tv` fields and parameters, and TMDB's genre numbers, are written from memory: **UNVERIFIED.** PR 2 reads the first in TMDB's public documentation; the second are compared by the server, in the first night, with `GET /3/genre/movie/list` and `/tv/list`: it logs how many differ.
 - **A sure match:** the number exists; or, among the answers of the search, exactly one whose title or original title has the same words (`titleFactsOf`, as US-71) **and** the same year. Two of them, or none, or no year: nothing, and that is remembered too.
 - **What is kept,** one file an instance, numbers only, about 20 bytes a title: a hash of the title and the year (or the number), genre bits (`GENRE_IDS`), year, rating in tenths, a class of votes, the day, the state (found, nothing). No title in words, no account, no provider.
 - **What it fills in the index file:** `TitleFacts.genres`, `years`, `ratings`, where they are 0. A flag in the header says that the file holds TMDB's facts. The order: the provider's own, the name of its category (US-72 PR 5), TMDB.
@@ -34,27 +34,44 @@
 ## 4. Doc sections that apply
 ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5 (the file), §7 (memory), §8 (the provider, the outgoing guard); 06 §3.5 (settings and secrets), §4.8 (the firewall); US-58, US-59.
 
-## 5. The pull requests
+## 5. The pull requests, and the key
 | PR | What | Lane | Waits for |
 |---|---|---|---|
-| 1 | The contract field, and the lists' number read on the server | TL, L2 BE-1 | — |
+| 1 | The contract field, and the lists' number read on the server | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year | L4, BE-1 | 1 |
-| 3 | The night: the queue, 01:00 to 07:00 in the server's time zone, the facts written into the index files at its end, the deletions; counts in the log | L4, BE-1 | 2, `US-72` PR 5 |
-| 4 | The key: `SALON_TMDB_KEY_FILE`, a runbook step `E3` as `E2` has for `index-hmac.key` (root and the instance's group, 0640); About with the logo and the notice; the first night on staging | L1 OPS, L6; the window is the orchestrator's | 3, **the owner's account and key (O-34)** |
+| 3 | **The key's place:** runbook step `E3-tmdb`, the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | Nothing; then a window |
+| 4 | The night: the queue, 01:00 to 07:00 in the server's time zone, the facts written into the index files at its end, the deletions; counts in the log | L4, BE-1 | 2, 5; on staging 3 |
+| 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first night, as the terms ask |
+
+**At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5 and 4. A night before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.
+
+**The owner types the key once,** in their own terminal, after the orchestrator has run `E3` in a window:
+```
+ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
+```
+- It asks for "API Read Access Token" and **shows nothing while it is pasted** (`read -rs`). The token is in no argument, so neither the shell's history nor the list of processes has it. `infra-push.sh` can't be used for this: it keeps a transcript and gives a step no input, on purpose.
+- It checks the shape (three parts with a dot between them), asks TMDB once whether it is good, with the header read from standard input, and says **"accepted"** or "refused", never the token. Refused: what was there stays.
+- It writes `/etc/salon/secrets/{prod,staging}/tmdb.token`, each root's and its instance's group's, 0640, and restarts the instances. The companion gets the path only (`SALON_TMDB_TOKEN_FILE`), as for `index-hmac.key`.
+- `salon-tmdb-key --remove` takes it away and deletes what came from TMDB. `--check` says "accepted", "refused" or "missing".
+
+**A rebuild can't lose it in silence.** The nightly backup has the file, so a restore brings it back. A rebuild from the runbook doesn't: with `SALON_TMDB=1` in `infra/local.env`, `E3` ends with **STOP and the line above** as long as the file is missing, the first time too, and is run again after it; the companion warns at each start, and Diagnostics says "The film database's key is missing on the home server". Nothing is deleted then. A lost key costs five minutes: TMDB shows it again in the account's settings (UNVERIFIED).
 
 **The night's order:** films of this year and the two before without a genre; the same for series; then every title that lacks something, newest added first; last, the facts older than 150 days. No list of what somebody opened is made or kept.
 
 **The time:** the five accounts measured have 133,647 films and series (docs/09 §2.7). At 4 requests a second that is 9 h 17, so two nights at one request each and four at two; less for the titles that several accounts share and those that lack nothing. How many lack something: UNVERIFIED, the build's log says it since US-64 PR 1.
 
+**The files of PR 3:** `infra/runbook/v0.2/E3-tmdb.sh`, `infra/ct/salon/usr/local/sbin/salon-tmdb-key`, the two env templates, `infra/lib/env.sh`, 06 §3.5, §3.8 (a row) and §8.5, and `config.ts` with the health's state in the companion (lent by L4).
+
 **Must not touch:** the matcher, `core/domain/smart` but for reading `GENRE_IDS`, the player.
 
 ## 6. Dependencies
-`CMP-03b`, `CMP-05` and US-64 PR 1 and 2, merged. The outgoing guard (`outbound.ts`): one fixed host, `api.themoviedb.org`, HTTPS only, no redirect followed. CT 110's firewall lets it out as it does the providers (06 §4.8); to check in PR 4's window.
+`CMP-03b`, `CMP-05` and US-64 PR 1 and 2, merged. The outgoing guard (`outbound.ts`): one fixed host, `api.themoviedb.org`, HTTPS only, no redirect followed. CT 110's firewall lets it out as it does the providers (06 §4.8); to check with `--check` in PR 3's window.
 
 ## 7. Test plan
 - **Unit:** the match, on invented films: same title and another year, two films of one title and year, a title in French whose original is English, an Arabic one, no year, a wrong number. The mapping of TMDB's genres to our 16: each of theirs goes to one of ours or to none, in a table.
 - **The queue,** on a fake clock: it starts and ends on time; a build pauses it; a 429 waits as told; five in a row end the night; a restart goes on where it was; nothing older than 180 days is left, also after two months without the server.
-- **No key:** no request, no file, and the files that were there are gone; the index files with the flag are deleted, and built again when a device asks.
+- **No setting:** no request, no file. **Taken away:** the cache and the index files with the flag are deleted, and built again when a device asks. **Missing:** no request, nothing deleted, the state says so.
+- **The command** (PR 3), in a shell test with a stand-in for `curl`: the token is in no output, no argument and no file but the two; refused, the old one stays; the modes and owners; a second run; `--remove`.
 - **Privacy:** the mock server records every request: only the title, the year or the number and the key are in it. No log line has a title or the key.
 - **No TMDB content anywhere:** the mock's answers are written by hand for films that don't exist. No recorded answer, no picture, no real title in a test, a pull request or a chat: its terms exclude any use with an AI application, and agents write this code.
 
@@ -64,14 +81,15 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 - A device: nothing but the notice and the logo, in About's own chunk.
 
 ## 9. Privacy and safety notes
-- Rule 2: the key is made and typed by the owner. It never is in the repository, a log, a transcript or a chat; no agent makes an account.
+- Rule 2: the owner made the account and types the key. **Nobody asks for it, and nobody reads the file:** it never is in the repository, a log, a transcript or a chat. A key that was ever shown is replaced at TMDB.
+- Rule 14: the line above is the owner's own; no agent runs it. The orchestrator runs `E3`, whose transcript says only that a file is there.
 - Rule 12: no title in a log: counts, times and codes only.
-- **The logo is one image more in the build:** SEC-08 has to allow that one file by its hash, and ADR-0001 item 1 says "images other than the app's own icons". The orchestrator settles its words with PR 4. It is smaller than Salon's own mark.
+- **The logo is one image more in the build:** SEC-08 has to allow that one file by its hash, and ADR-0001 item 1 says "images other than the app's own icons". OD-29 item 3 allows it; its words come with PR 5. It is smaller than Salon's own mark.
 - The notice, word for word: "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
 
 ## 10. Out of scope
 Pictures, plots, cast, similar films, trailers, French titles (07 §6.2 row 3); TMDB's own lists of a year (`/discover`); a wrong match corrected by hand; the Live programmes; TMDB on a device.
 
 ## 11. Open points
-- **Owner:** the account and the key (O-34), when PR 3 is merged, not before.
-- **UNVERIFIED:** the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; the size of an answer; the genre numbers; that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.
+- **Orchestrator:** the window for `E3`, and when the owner may type the key: after it.
+- **UNVERIFIED:** the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; the size of an answer; the genre numbers; TMDB's request that says whether a key is good (`GET /3/authentication`, from memory); that `pct exec` gives the command a terminal through `ssh -t`; that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.

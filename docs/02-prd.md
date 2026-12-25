@@ -407,7 +407,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
-| **MOV-15** (new) | **Film database (TMDB)** | S | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked at night by the home server with the owner's key (US-73) |
+| **MOV-15** (new) | **Film database (TMDB)** | M | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked at night by the home server with the owner's key (US-73) |
 
 #### Series (SER)
 | ID | Feature | Pri | Release | Notes |
@@ -957,16 +957,16 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC8** **Zapping** (US-20) goes through the channels that the entry had when the channel was chosen, in its order, and starts over at the end. A line of ornaments is no channel.
 - **AC9** **Films by year.** Movies has a category for this year and for each of the two before it, all languages together, newest added first. When the home server answers, each has its genres under it, one of which can be chosen. A film whose year is known is only in its own.
 - **AC10** **A country** can be chosen under an Arabic entry whose lists name two or more; only that country's lists are then read, and the choice is kept.
-- **AC11** **Without the home server** all of this works from the names of the lists, but for what only it can answer: Top rated, a genre under a year, a year that no list names. While an index is being prepared the lists of the entry are there; a grid is never empty because of it.
+- **AC11** **Without the home server** all of this works from the names of the lists, but for what only it can answer: Top rated, a genre under a year, a year that no list names. While there is no index, or one is being prepared, the lists of the entry are there; a grid is never empty because of it.
 - **AC12** **What the household did stays:** favourites, what it hid or showed, its order in a grid, its own smart categories (US-64). Taking one of Salon's categories off the rail hides nothing of what is in it elsewhere.
 - **AC13** No name of a category, a channel or a film leaves the device for this. The rules are checked by numbers alone (ADR-0024 §8).
 
-#### US-73 · What the provider leaves empty, from a film database — `MOV-15` (S) (OD-29, `CMP-06`, v0.2)
+#### US-73 · What the provider leaves empty, from a film database — `MOV-15` (M) (OD-29, `CMP-06`, v0.2)
 (new 2026-12-25, a proposal in review with ADR-0024 §9)
 *As P1, I want the genre, the year and the rating of films whose provider gives none, so that "Films 2026, comedy" shows the comedies.*
 - **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, or one single answer with the same title and the same year), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
 - **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
-- **AC3** **Without a key** nothing is asked, and everything else works. When the key is taken away, all that came from TMDB is deleted the next time the service starts.
+- **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted. When it is only missing where it should be, Diagnostics says so.
 - **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
 - **AC5** **At night, slowly:** between 01:00 and 07:00, one request at a time, 4 a second at most. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built.
 - **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
@@ -1316,7 +1316,7 @@ It appears once per provider host, as a step after the first successful login on
 
 #### US-67 · Grouped Live TV — `ACC-14` lite (L)
 *As P2, I want one Live TV with the channels of all our accounts, so that I don't need to know which account has which channel.*
-- **AC1** Given the view **All accounts**, "Live TV from every account" on and two or more accounts taking part, then the Live TV rail has one entry per category across the accounts ("FR | Sports" and "fr - SPORTS" are one entry), Favourites first, then the account in use's categories in its order, then the others.
+- **AC1** Given the view **All accounts**, "Live TV from every account" on and two or more accounts taking part, then the Live TV rail has one entry per category across the accounts ("FR | Sports" and "fr - SPORTS" are one entry), Favourites first, then the account in use's categories in its order, then the others. (amended 2026-12-25, OD-29: with US-72 the section opens on Salon's categories, and this rail is "Provider's categories")
 - **AC2** Given I open an entry, then one category per account is loaded, side by side, each through the size guard; an account that fails or is too big is left out with one quiet line at the list's foot, and the others show.
 - **AC3** Given two accounts have the same channel with no conflicting language, then it is **one row** with "2 sources"; OK plays the first source (the account in use's first); CH± walks the entry's rows across accounts, and the player names the account playing.
 - **AC4** Given a grouped row fails, then its other sources are offered (or tried) at once under US-65's setting, with no search.
@@ -1483,7 +1483,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | The owner's M920q (**with the companion**; before it, the server never receives a credential) | Handoff (`SRV-19`, the accounts the person ticked) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later, and only if the owner approves `SRV-11` (Q5). |
 | Staging origins (`:8080`) | Testing a build before promotion | Only the dedicated QA account, never the household's (OD-02 D-8) |
 | An external player (VLC) | Only when the user explicitly asks, after the `SEC-04` warning | That app's own history |
-| **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs | — |
+| **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs (amended 2026-12-25, OD-29: the home server asks TMDB, with a key of its own and never with an account's credentials, US-73) | — |
 
 **Rules**
 - **S1. Nothing built in.** No credentials, provider hosts or personal data in the code, the build, the repository, the documents or the server configuration. Enforced by `SEC-08`.
