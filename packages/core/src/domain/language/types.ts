@@ -48,7 +48,10 @@ export interface NameRules extends LanguageWords {
 export interface CategoryNameRules {
   /** Rule 1, beside the shared ones: `DUB AR` in a title may be anything. */
   readonly markers: LanguagePhrases<MarkerTag>;
-  /** The contrary of a marker (`غير مترجم`, not subtitled): no tag, and the words stay topic words. */
+  /**
+   * No marker of a category, though a shared one is in it: its contrary (`غير مترجم`, not subtitled), or
+   * a word for several languages (`MULTI-SUBS`). No tag, and the words stay topic words.
+   */
   readonly notMarkers: LanguagePhrases<MarkerTag>;
   /**
    * These end a code wherever they stand (`FR • …`, `[FR] …`): characters and ranges, as between the

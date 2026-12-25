@@ -20,8 +20,21 @@
 //   other lists, however old (`cacheAnswerMs`). Those it doesn't have are given up, and the notes name
 //   their accounts. No other retry: the person has "Try again".
 // - A row of ornaments is no channel (`isHeading`). What a library hides isn't there (`itemsShown`).
-// - One entry is kept, the last: opened again within 12 h it goes on where it was. What the household
-//   hid or showed meanwhile, a list or adult titles, counts from then on.
+// - One entry is kept, the last: opened again within 12 h it goes on where it was, and asks again for the
+//   lists that didn't come. What the household hid or showed meanwhile, a list or adult titles, counts
+//   from then on.
+// - **May the rows be drawn now?** `mayShow` says it at every drawing, from what is in them and from the
+//   choices of this moment, and nothing else remembers it. Not while a library whose adult titles are in
+//   them hides these, or has its choices read (then nobody knows), nor with a list that left while the
+//   entry was closed. The state is then `loading`, and `mayShow` has started what ends it:
+//
+//   | What happens | To the rows | To the state |
+//   |---|---|---|
+//   | Opened, or opened again | they go on; a list that left: made again | drawn at once |
+//   | Left | a join or a remake is cut, and goes on or starts again later | as it was |
+//   | Another account in use | as they were | `loading` at the next drawing, until the choices are read |
+//   | The choices are read, or changed | made again when they were made by others | `loading` at once if they may not show |
+//   | A list came | its channels go in, by the choices of now | drawn, if they may show |
 // - Logs carry counts, times and codes: never a name, an account or a host.
 import {
   isHeading,
@@ -42,6 +55,7 @@ import {
 } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
 import type { AccountServices } from '../accounts/index.ts';
+import type { ContentLanguageState } from '../languages/types.ts';
 import { createRowJoin, type RowJoin } from '../sources/grouping.ts';
 import { SILENT_CODES } from '../sources/limits.ts';
 import { lookUp } from '../sources/lookup.ts';
@@ -170,13 +184,19 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     let joined: readonly Part[] = [];
     /** Some of their channels are in the rows, not all: the join goes on, or a close has cut it. */
     const begun = new Set<Part>();
-    /** Whether each library showed the titles marked as adult when its channels went into the rows. */
-    const adultIn = new Map<LibraryKey, boolean>();
+    /** Whether each library showed the titles marked as adult when its channels went into `rows`. */
+    let adultIn = new Map<LibraryKey, boolean>();
+    /** The same of the rows that are being made again; null: none are. */
+    let adultInNext: Map<LibraryKey, boolean> | null = null;
     let rows: RowJoin = createRowJoin();
     let channels = 0;
     let isOver = false;
     /** A list in the rows was changed or is gone, or a library shows other channels. */
     let isOutdated = false;
+    /** Those of the rows that left while the entry was closed: hidden, or marked as adult since. */
+    let gone: readonly Part[] = [];
+    /** Libraries whose choices are being read, for `mayShow`. */
+    const awaited = new Set<LibraryKey>();
     let isJoining = false;
     /** The visit that is open; null: the entry is closed. */
     let current: object | null = null;
@@ -220,10 +240,53 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       };
     }
 
+    /** A library's choices once they are read; null: the entry was closed. A switch may move it meanwhile. */
+    async function choicesOf(libraryKey: LibraryKey): Promise<ContentLanguageState | null> {
+      for (;;) {
+        const library = languages.of(libraryKey);
+        await library.ready();
+        if (current === null) return null;
+        const choices = library.state.get();
+        if (choices.loaded && languages.of(libraryKey) === library) return choices;
+        await pause();
+      }
+    }
+
+    /** Those of a library that nobody tells of when they have come. */
+    async function drawOnceRead(libraryKey: LibraryKey): Promise<void> {
+      if (awaited.has(libraryKey)) return;
+      awaited.add(libraryKey);
+      await choicesOf(libraryKey);
+      awaited.delete(libraryKey);
+      draw();
+    }
+
+    /** The one rule for the rows of now (the header). It also starts what makes them right again. */
+    function mayShow(): boolean {
+      const isGone = gone.some((part) => joined.includes(part) || begun.has(part));
+      if (isGone && adultInNext === null) isOutdated = true;
+      let may = !isGone;
+      for (const [libraryKey, hasAdult] of adultIn) {
+        const { loaded, showAdult } = languages.of(libraryKey).state.get();
+        if (!loaded) void drawOnceRead(libraryKey);
+        if (hasAdult && !(loaded && showAdult)) may = false;
+      }
+      for (const [libraryKey, was] of adultInNext ?? adultIn) {
+        const { loaded, showAdult } = languages.of(libraryKey).state.get();
+        if (loaded && showAdult !== was) isOutdated = true;
+      }
+      if (isOutdated) void joinAll();
+      return may;
+    }
+
     function draw(): void {
       stopDrawing?.();
       stopDrawing = null;
       if (current === null) return;
+      if (!mayShow()) {
+        if (state.get().s !== 'loading') state.set({ s: 'loading' });
+        return;
+      }
       const notes = new Map<AccountId, GroupNote>();
       for (const { error, member } of parts) {
         const { accountId } = member;
@@ -277,15 +340,21 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     }
 
     /** The channels of a part that its library shows, among `into`. */
-    async function addTo(into: RowJoin, part: Part, afterSlice: () => void): Promise<boolean> {
+    async function addTo(
+      into: RowJoin,
+      part: Part,
+      adultBy: Map<LibraryKey, boolean>,
+      afterSlice: () => void,
+    ): Promise<boolean> {
       const { accountId, libraryKey, category } = part.member;
-      const library = languages.of(libraryKey);
-      await library.ready();
+      const choices = await choicesOf(libraryKey);
+      if (choices === null) return false;
       const items = (part.twinOf ?? part).items ?? [];
-      const choices = library.state.get();
       // It has changed since the library's list before this one.
-      if ((adultIn.get(libraryKey) ?? choices.showAdult) !== choices.showAdult) isOutdated = true;
-      adultIn.set(libraryKey, choices.showAdult);
+      const was = adultBy.get(libraryKey);
+      if (was !== undefined && was !== choices.showAdult) isOutdated = true;
+      // Once they are in, they are until the rows are made again.
+      adultBy.set(libraryKey, was === true || choices.showAdult);
       const shown = itemsShown(choices, category, items);
       const of = part.twinOf?.member.accountId;
       return inSlices(
@@ -337,7 +406,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       if (channels > 0 && channels + size > maxChannels) return stopAtBound();
       // Its channels show as they are added: they are at the end, or beside one that is there.
       begun.add(part);
-      if (!(await addTo(rows, part, drawSoon))) return;
+      if (!(await addTo(rows, part, adultIn, drawSoon))) return;
       if (!parts.includes(part)) {
         // The household hid it meanwhile.
         isOutdated = true;
@@ -352,16 +421,20 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     /** Every list again, in the order they came; those shown stay until all are. */
     async function joinAgain(): Promise<void> {
       isOutdated = false;
-      adultIn.clear();
+      const adultBy = new Map<LibraryKey, boolean>();
+      adultInNext = adultBy;
       const again = createRowJoin();
       const all = joined.filter((part) => parts.includes(part));
       for (const part of all) {
-        if (!(await addTo(again, part, () => undefined))) {
+        if (!(await addTo(again, part, adultBy, () => undefined))) {
           isOutdated = true;
+          adultInNext = null;
           return;
         }
       }
       rows = again;
+      adultIn = adultBy;
+      adultInNext = null;
       begun.clear();
       joined = all;
       channels = all.reduce((sum, { items }) => sum + (items?.length ?? 0), 0);
@@ -576,20 +649,23 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       if ([...joined, ...begun].some((part) => !parts.includes(part))) isOutdated = true;
       if (isOver && isOutdated) {
         isOver = false;
-        for (const part of parts) if (part.s === 'over') part.s = 'todo';
+        for (const part of parts) {
+          if (part.s !== 'over') continue;
+          part.s = 'todo';
+          // Whether its neighbour's list is the same is asked anew: the proof may have ended.
+          part.twinOf = null;
+        }
       }
     }
 
-    /** The rows are made again when a library shows adult titles, or hides them, since they went in. */
-    function seeAdult(): void {
-      if (current === null || isOutdated) return;
-      const isOther = ([libraryKey, was]: readonly [LibraryKey, boolean]): boolean => {
-        const { loaded, showAdult } = languages.of(libraryKey).state.get();
-        return loaded && showAdult !== was;
-      };
-      if (![...adultIn].some(isOther)) return;
-      isOutdated = true;
-      goOn();
+    /** Those that didn't come are asked for again, and each server has its usual time. */
+    function askFailedAgain(): void {
+      for (const how of servers.values()) how.isLast = how.isSilent = how.isGone = false;
+      for (const part of parts) {
+        if (part.s !== 'failed') continue;
+        part.s = 'todo';
+        part.error = null;
+      }
     }
 
     function follow(): void {
@@ -598,14 +674,11 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
           for (const [part, stop] of asking) if (!mayAsk(part)) stop.abort();
           goOn();
         }),
-        languages.onChanged(seeAdult),
+        languages.onChanged(() => {
+          if (!mayShow()) draw();
+        }),
       ];
-      // It may have changed while the entry was closed. Choices that are still being read tell
-      // nobody when they have come.
-      seeAdult();
-      for (const libraryKey of adultIn.keys()) {
-        void languages.of(libraryKey).ready().then(seeAdult);
-      }
+      gone = [...joined, ...begun].filter((part) => !parts.includes(part));
     }
 
     function close(): void {
@@ -626,7 +699,12 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         const isAgain = current !== null;
         current = visit;
         take(lists);
-        if (!isAgain) follow();
+        if (!isAgain) {
+          askFailedAgain();
+          follow();
+        }
+        // At once: the state is still the one that was left, and the rows may be others since.
+        draw();
         goOn();
         const whileOpen =
           <A extends readonly unknown[]>(act: (...args: A) => void) =>
@@ -640,14 +718,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
             goOn();
           }),
           retry: whileOpen(() => {
-            for (const how of servers.values()) {
-              how.isLast = how.isSilent = how.isGone = false;
-            }
-            for (const part of parts) {
-              if (part.s !== 'failed') continue;
-              part.s = 'todo';
-              part.error = null;
-            }
+            askFailedAgain();
             goOn();
           }),
           close: whileOpen(close),
