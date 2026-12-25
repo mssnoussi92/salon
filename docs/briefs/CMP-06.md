@@ -8,7 +8,7 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, PR 2 and PR 3 are being built |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1 and PR 3 can be built, then PR 2 |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.

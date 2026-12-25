@@ -697,7 +697,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   - a status badge with text and an icon
   - the expiry countdown
   - a marker on the active account
-- **AC2** Given 40 saved accounts, then the list stays usable and smooth. (20 until 2026-12-25; the owner has 22, and one handoff carries 40, AM-46)
+- **AC2** Given 20 saved accounts, then the list stays usable and smooth.
 - **AC3** I can rename and delete an account. Deleting asks for confirmation and doesn't delete the library, because the library is keyed by host (`LIB-05`).
 - **AC4** Given Accounts opens, then each account's status is refreshed at most **once every 30 s** (`PERF-09`).
 

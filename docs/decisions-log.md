@@ -13,7 +13,7 @@ Owner decision, given in chat in the night of 2026-12-25. With the design of Sal
 
 **How** (the orchestrator's part, which it can change):
 - The countries are rows under the open entry, as the genres are under a year; the one chosen last is kept (ADR-0024 §2, US-72 AC10). The owner was asked about the general channels; the same rows stand under any Arabic entry whose lists name two countries or more.
-- "A provider" is a provider's server, and the limit holds for the whole of it: accounts of one server that have the same lists share one preparation (ADR-0024 §5.1, §6), and when their lists differ, a visit prepares one of them a day, the account in use first. Opening Search keeps its own rule (OD-23). The list has to stay 2 s on screen, one catalogue is prepared at a time, up to about two minutes each.
+- "A provider" is a provider's server, and the limit holds for the whole of it: accounts of one server that have the same lists share one preparation (ADR-0024 §5.1, §6), and when their lists differ, a visit prepares one of them a day: one without a prepared catalogue first, then the oldest, and the account in use when they are equal. Opening Search keeps its own rule (OD-23). The list has to stay 2 s on screen, one catalogue is prepared at a time, up to about two minutes each.
 - Built in `US-72`'s sixth pull request; before it, only Search and a smart category ask for a preparation, as today. As with OD-23 and OD-27, whether a preparation disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14).
 - With these two answers ADR-0024 is accepted.
 
