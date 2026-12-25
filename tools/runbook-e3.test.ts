@@ -68,6 +68,7 @@ if (verb === 'get') {
 `,
   pvesm: `#!/usr/bin/env bash
 case $1 in
+status) printf 'Name Type Status\\nlocal dir active\\n' ;;
 path) echo "$DUMP/\${2#local:backup/}" ;;
 list)
 	echo 'Volid Format Type Size VMID'
@@ -149,7 +150,7 @@ interface Run {
   readonly said: string;
 }
 
-type StepName = 'E3a-tmdb-backup' | 'E3b-tmdb';
+type StepName = 'E3a-tmdb-backup' | 'E3b-tmdb' | '11-backups';
 
 const LOCAL_ENV = `PVE_HOST=${PVE_HOST}
 CTID=110
@@ -172,15 +173,19 @@ const inInfra = (command: string, ...args: string[]) =>
     env: { ...process.env, SALON_DEPLOY_PUBKEY: join(infra, 'none.pub') },
   });
 
-/** Both payloads, as infra-push.sh sends them: made once, they are the slow part. */
+/** The payloads, as infra-push.sh sends them: made once, they are the slow part. */
 const payloads = new Map<StepName, string>();
 beforeAll(() => {
   infra = join(mkdtempSync(join(tmpdir(), 'salon-e3-infra-')), 'infra');
   const ofTheWorkTree = ['out', 'transcripts', 'local.env'].map((name) => join(INFRA, name));
   cpSync(INFRA, infra, { recursive: true, filter: (path) => !ofTheWorkTree.includes(path) });
   writeFileSync(join(infra, 'local.env'), `${LOCAL_ENV}SALON_TMDB=1\n`);
-  for (const [name, ...target] of [['E3a-tmdb-backup'], ['E3b-tmdb', '--ct', '110']] as const) {
-    const script = join(infra, `runbook/v0.2/${name}.sh`);
+  for (const [name, folder, ...target] of [
+    ['E3a-tmdb-backup', 'v0.2/'],
+    ['E3b-tmdb', 'v0.2/', '--ct', '110'],
+    ['11-backups', ''],
+  ] as const) {
+    const script = join(infra, `runbook/${folder}${name}.sh`);
     const { stdout, stderr } = inInfra('bin/infra-push.sh', ...target, '--dry-run', name, script);
     const payload = /payload: infra\/(\S+)/.exec(stdout)?.[1];
     if (payload === undefined || stderr !== '') throw new Error(`${name}: ${stdout}${stderr}`);
@@ -314,6 +319,34 @@ describe('E3a: the backups leave the key out', () => {
     expect(existsSync(inRoot(PASSED))).toBe(false);
     expect(step('E3b-tmdb').said).toContain('run E3a first');
     expectNothingPrivate(run);
+
+    // Its own archive made by hand would pass: only a later one of the job's opens the way again.
+    const again = step('E3a-tmdb-backup');
+    expect(again.said).toContain('STOP  the archive looked into last had');
+    expect(again.status).toBe(3);
+    rmSync(inRoot('etc/salon/secrets/prod/tmdb.token')); // taken away, as the step says
+    for (const instance of ['prod', 'staging']) {
+      rmSync(inRoot(`var/lib/salon/${instance}/index`), { recursive: true });
+    }
+    night({ FAKE_VZDUMP: 'ignores' }); // the step's own word in the container is a mark for this one
+    expect(step('E3a-tmdb-backup').said).toMatch(/STOP {2}the newest archive has \d+ thing/);
+    expect(archives()).toHaveLength(3);
+    expect(existsSync(inRoot(PASSED))).toBe(false);
+    night();
+    const after = step('E3a-tmdb-backup');
+    expect(after.said).toContain('GO ON  with E3b');
+    expect(after.status).toBe(0);
+    expect(archives()).toHaveLength(4);
+    expect(readdirSync(inRoot('var/lib/salon/backup-check/tmdb'))).toEqual(['passed']);
+  });
+
+  it('step 11, run again later, leaves them out of the archive that it makes by hand', () => {
+    write(inRoot('etc/salon/secrets/prod/tmdb.token'), KEY);
+    write(inRoot('var/lib/salon/prod/tmdb/facts'), 'numbers');
+    expect(step('11-backups').status).toBe(0);
+    const list = spawnSync('tar', ['-tf', join(dump, archives()[0] ?? '')], { encoding: 'utf8' });
+    expect(list.stdout).toContain('./etc/salon/secrets/prod/index-hmac.key\n');
+    expect(list.stdout).not.toMatch(/tmdb|\/index\//);
   });
 
   it('keeps the paths that the job had, and says when a key was there without them', () => {

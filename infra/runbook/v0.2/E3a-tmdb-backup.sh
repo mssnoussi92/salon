@@ -11,6 +11,8 @@
 #    back, and the archive is read. The marks are removed.
 # 3. A file in the container says which archive was looked into. E3b and salon-tmdb-key ask for it.
 # Run again on another day, it makes no backup: it looks into the newest archive, the night's own.
+# If that one has something in it, only a later one of the job's without it opens the way again: an
+# archive made here by hand proves nothing more then.
 #
 # Go on with E3b only when the transcript has the line "GO ON" and ends with exit=0.
 # STOP (exit 3): nothing more is done, the key isn't typed, the owner is told.
@@ -26,7 +28,10 @@ on_pve_host
 # "File Exclusions"). `*` in the first one also covers the file salon-tmdb-key writes beside it.
 LEFT_OUT=('/etc/salon/secrets/*/tmdb.token*' '/var/lib/salon/*/tmdb' '/var/lib/salon/*/index')
 CHECK=/var/lib/salon/backup-check
-PASSED=$CHECK/tmdb/passed # in a folder that the backups leave out: see salon-tmdb-key
+# Both in a folder that the backups leave out (see salon-tmdb-key): so the night's own archive always
+# had something to leave out, also when there is no key and no index yet.
+PASSED=$CHECK/tmdb/passed # the archive that had none of the three
+FAILED=$CHECK/tmdb/failed # the one that had some, although the job was told
 
 in_ct() { pct exec "$CTID" -- "$@" </dev/null; }
 
@@ -88,7 +93,7 @@ done
 if [ "$missing" = 0 ]; then
 	ok "already set"
 else
-	in_ct rm -rf "$CHECK" # E3b and salon-tmdb-key refuse until an archive was looked into
+	in_ct rm -f "$PASSED" # E3b and salon-tmdb-key refuse until an archive was looked into
 	if in_ct sh -c 'ls /etc/salon/secrets/*/tmdb.token >/dev/null 2>&1'; then
 		warn "a key is there already: the archives made since then may hold it. Tell the owner: a new key at TMDB, and those archives deleted"
 	fi
@@ -105,18 +110,24 @@ ok "nothing else of the job changed"
 
 say "An archive without them"
 passed=$(in_ct cat "$PASSED" 2>/dev/null || true)
+failed=$(in_ct cat "$FAILED" 2>/dev/null || true)
 archive=$(newest_archive)
-if [ -n "$passed" ] && [ "$archive" = "$passed" ]; then
+next="After the next night, run E3a once more: it looks into the job's own archive."
+if [ -z "$failed" ] && [ -n "$passed" ] && [ "$archive" = "$passed" ]; then
 	ok "the newest archive was looked into already (run this again after 03:15 for the night's own)"
-elif [ -n "$passed" ]; then
+elif [ -n "$failed" ] && [[ ! $archive > $failed ]]; then # their names have the date and the time
+	stop "the archive looked into last had what the job was told to leave out, and there is no newer one: when the cause is found, run this again after the next night"
+elif [ -n "$passed$failed" ]; then
 	seen=$(look_into "$archive") || stop "the newest archive can't be read"
 	read -r settings _ out <<<"$seen"
 	if [ "$settings" != 2 ] || [ "$out" != 0 ]; then
-		in_ct rm -rf "$CHECK"
+		in_ct sh -c "echo '$archive' >$FAILED && rm -f $PASSED"
+		[ "$out" != 0 ] || stop "the newest archive doesn't have what it should have: this look proves nothing"
 		stop "the newest archive has $out thing(s) that the job was told to leave out: the owner takes the key away (salon-tmdb-key --remove), and that archive has to go"
 	fi
-	in_ct sh -c "echo '$archive' >$PASSED"
+	in_ct sh -c "echo '$archive' >$PASSED && rm -f $FAILED"
 	ok "the newest archive, made since the last time, has none of the three"
+	next="If E3b is done already, nothing more is to do for the backups."
 else
 	in_ct sh -c "umask 077 && rm -rf $CHECK /etc/salon/secrets/backup-check &&
 		mkdir -p $CHECK/index $CHECK/tmdb /etc/salon/secrets/backup-check &&
@@ -142,4 +153,4 @@ fi
 say "Verification"
 check "the marks are gone" in_ct sh -c "[ ! -e $CHECK/kept ] && [ ! -e $CHECK/index ] && [ ! -e /etc/salon/secrets/backup-check ]"
 check "the container knows which archive was looked into" in_ct test -s "$PASSED"
-echo "GO ON  with E3b. After the next night, run E3a once more: it looks into the job's own archive."
+echo "GO ON  with E3b. $next"
