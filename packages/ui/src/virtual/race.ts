@@ -10,7 +10,7 @@ import { holdStage, type ArrowAction } from '@salon/focus';
 export const RACE = {
   /** A press this long is a hold; a shorter one is one step, as everywhere. */
   holdMs: 400,
-  /** One step each: eight a second. */
+  /** One step each: eight a second. The TV's rebuilt lists' own: `BRISK`. */
   stepMs: 125,
   /** From the press: a step is a line, then a screen (US-14 AC2: "after 2 s")… */
   screenAfterMs: 2_000,
@@ -23,18 +23,48 @@ export const RACE = {
   silenceMs: 1_000,
 } as const;
 
-/** How many lines a step takes, `heldMs` after the press, in a list of `lines` lines. */
-export function raceLines(heldMs: number, lines: number, screen: number): number {
+/** How often a race steps: `RACE.stepMs` for its first `easeMs`, then every `stepMs` until it ends. */
+export interface Rhythm {
+  readonly easeMs: number;
+  readonly stepMs: number;
+  /** A remote that repeats, silent for so long: its key-up was lost. Ten steps at the most. */
+  readonly silenceMs: number;
+}
+
+/** Eight steps a second, from the first to the last. */
+const EVEN: Rhythm = { easeMs: 0, stepMs: RACE.stepMs, silenceMs: RACE.silenceMs };
+
+/**
+ * The TV's rebuilt lists' (`VirtualProps.brisk`), tried from 2026-12-25; the owner judges. They can draw
+ * 20 steps a second, which the eye takes for a movement; the first half second stays slow enough to stop
+ * on a line.
+ */
+export const BRISK: Rhythm = { easeMs: 500, stepMs: 50, silenceMs: 500 };
+
+/**
+ * How many lines a step takes, `heldMs` after the press, in a list of `lines` lines. `sinceMs` after the
+ * step before: a sooner one takes its share only, so the list goes by as fast however often it is drawn.
+ */
+export function raceLines(
+  heldMs: number,
+  lines: number,
+  screen: number,
+  sinceMs: number = RACE.stepMs,
+): number {
   const stage = holdStage(heldMs, [RACE.screenAfterMs, RACE.sweepAfterMs]);
   if (stage === 0) return 1;
-  return Math.max(1, screen, stage === 1 ? 0 : Math.ceil((lines * RACE.stepMs) / RACE.sweepMs));
+  const share = Math.round((screen * sinceMs) / RACE.stepMs);
+  return Math.max(1, share, stage === 1 ? 0 : Math.ceil((lines * sinceMs) / RACE.sweepMs));
 }
 
 /** What the race moves: the list. */
 export interface RaceTrack {
   readonly clock: Pick<Clock, 'monotonic' | 'after'>;
-  /** One step; false when there is none to take: the last line, or a list that is short now. */
-  step(action: ArrowAction, heldMs: number): boolean;
+  /**
+   * One step, `sinceMs` after the one before (`raceLines`); false when there is none to take: the last
+   * line, or a list that is short now.
+   */
+  step(action: ArrowAction, heldMs: number, sinceMs: number): boolean;
   /** The race is over, after at least one step. */
   rest(): void;
 }
@@ -62,14 +92,18 @@ interface Press {
 export class Race {
   private readonly track: RaceTrack;
   private readonly remote: Remote;
+  private readonly rhythm: Rhythm;
   private press: Press | null = null;
   private due = 0;
+  /** The last step. */
+  private last = 0;
   private timer: Unsubscribe | undefined;
   private frame = 0;
 
-  constructor(track: RaceTrack, remote: Remote) {
+  constructor(track: RaceTrack, remote: Remote, rhythm: Rhythm = EVEN) {
     this.track = track;
     this.remote = remote;
+    this.rhythm = rhythm;
   }
 
   /**
@@ -150,15 +184,19 @@ export class Race {
     // Still held? A remote that repeats says so; one that doesn't is believed once it has said when a
     // key is let go. Otherwise the race waits for a repeat: a remote that never says it can't run the
     // list away.
-    if (remote.repeats ? now - press.seen > RACE.silenceMs : !remote.ups) {
+    if (remote.repeats ? now - press.seen > this.rhythm.silenceMs : !remote.ups) {
       if (press.ran) track.rest();
       press.ran = false;
       return;
     }
     press.ran = true;
-    if (!track.step(press.action, now - press.at)) return this.stop();
+    // Never more at once than a step of `RACE`, however late the frame.
+    const since = Math.min(RACE.stepMs, Math.max(this.rhythm.stepMs, now - this.last));
+    this.last = now;
+    if (!track.step(press.action, now - press.at, since)) return this.stop();
+    const eased = this.due - press.at < RACE.holdMs + this.rhythm.easeMs;
     // Late frames owe nothing: never two steps between two pictures.
-    this.due = Math.max(this.due + RACE.stepMs, now);
+    this.due = Math.max(this.due + (eased ? RACE.stepMs : this.rhythm.stepMs), now);
     this.plan(now);
   };
 }

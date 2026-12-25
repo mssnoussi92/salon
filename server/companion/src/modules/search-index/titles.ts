@@ -7,14 +7,35 @@ import type { TitlesPage, TitlesRequest } from '@salon/core/ports';
 import { shownPlaces } from '@salon/core/search';
 import type { OpenIndex } from './index-file.ts';
 import { langTagsAmong } from './lang-tags.ts';
-import { pickTitles } from './pick-titles.ts';
+import { pickTitles, type FilterRequest } from './pick-titles.ts';
 import { ANSWER_BYTES } from './search.ts';
 import type { FileProblem } from './types.ts';
+
+/** What only Salon's own categories ask (US-72), beside `where: null`. */
+const SALON_PARTS = [
+  'alsoIn',
+  'unsaid',
+  'countGenres',
+] as const satisfies readonly (keyof TitlesRequest)[];
+
+/**
+ * The filter of a request, or the names of the parts that nothing here answers before US-72's PR 5.
+ * `features.salonTitles` is false until then, so no device asks. One that does is refused, as a
+ * companion from before the contract refuses it: a page without them would be another category's.
+ */
+export function filterIn(request: TitlesRequest): Result<FilterRequest, readonly string[]> {
+  const { where } = request;
+  const parts = SALON_PARTS.filter((part) => part in request);
+  if (where === null) return { ok: false, error: ['where', ...parts] };
+  return parts.length > 0
+    ? { ok: false, error: parts }
+    : { ok: true, value: { ...request, where } };
+}
 
 /** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
 export async function titlesIn(
   { header, rows, facts, itemsAt }: Pick<OpenIndex, 'header' | 'rows' | 'facts' | 'itemsAt'>,
-  request: TitlesRequest,
+  request: FilterRequest,
 ): Promise<Result<TitlesPage | undefined, FileProblem>> {
   if (facts === undefined) return { ok: true, value: undefined };
   const { kind, excludeCategoryIds, includeAdultItems } = request;

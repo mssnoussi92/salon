@@ -377,6 +377,8 @@ export interface BrowseOptions {
   readonly library?: LibraryService;
   readonly languages?: ContentLanguageService;
   readonly details?: ItemOpener;
+  /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
+  readonly tvStage?: boolean;
   /** Set before the shell starts (the first request is made at mount). */
   readonly catalogue?: FakeCatalogue;
   /**
@@ -442,6 +444,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     player,
     ...(options.prefs === undefined ? {} : { prefs: options.prefs }),
     ...(options.details === undefined ? {} : { details: options.details }),
+    tvStage: options.tvStage === true,
     ...(options.accounts === undefined
       ? {}
       : { takingPart: options.accounts.takingPart, view: options.accounts.view }),

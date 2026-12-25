@@ -285,6 +285,45 @@ describe('P5 what it refuses', () => {
     ]);
   });
 
+  it.each<[string, Partial<TitlesRequest>, string[]]>([
+    ['lists alone', { where: null, alsoIn: ['1'] }, ['where', 'alsoIn']],
+    ['lists beside a filter', { where: { genres: ['action'] }, alsoIn: ['1'] }, ['alsoIn']],
+    ['a language not said', { unsaid: true }, ['unsaid']],
+    ['the genres of a year', { where: { yearFrom: 2026 }, countGenres: true }, ['countGenres']],
+  ])(
+    '400 for what only Salon’s own categories ask (%s), which no answer here can hold yet: the capabilities say so',
+    async (_what, asked, fields) => {
+      await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'] })]);
+      await start();
+      const answer = await ask100({ ...filmsWhere(), ...asked });
+      expect([answer.statusCode, answer.json()]).toEqual([400, { error: 'invalid-body', fields }]);
+      const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
+        features: unknown;
+      }>();
+      expect(features).toMatchObject({ titles: true, salonTitles: false });
+    },
+  );
+
+  it('the largest request of 22 accounts at once is read whole, each of them', async () => {
+    await start();
+    const idsFrom = (first: number) => Array.from({ length: 1_000 }, (_, at) => String(first + at));
+    const largest = filmsWhere(null, {
+      alsoIn: idsFrom(1_000_000),
+      excludeCategoryIds: idsFrom(2_000_000),
+      countGenres: true,
+    });
+    const answers = await Promise.all(
+      Array.from({ length: 22 }, (_, n) => ask100(largest, String(n).padStart(32, 'a'))),
+    );
+    // Not 413, and not 429: refused by the names of its parts alone.
+    for (const answer of answers) {
+      expect([answer.statusCode, answer.json()]).toEqual([
+        400,
+        { error: 'invalid-body', fields: ['where', 'alsoIn', 'countGenres'] },
+      ]);
+    }
+  });
+
   it('413 above 64 KB, and 6,000 hidden categories fit', async () => {
     await put([item('movie', '1', 'Phare Un')]);
     await start();

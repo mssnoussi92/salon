@@ -38,6 +38,7 @@ import {
   type VirtualLayout,
 } from './geometry.ts';
 import { listKeys } from './keys.ts';
+import type { Board, PaintedList } from './painted.ts';
 import { nextPill, PILL_HIDDEN, type PillEvent, type PillState } from './pill.ts';
 import { assignSlots } from './pool.ts';
 import { PositionPill } from './position-pill.tsx';
@@ -64,6 +65,7 @@ import {
   wheelLines,
   windowIndexes,
   windowLines,
+  type WindowOptions,
   type IndexRange,
   type Placed,
 } from './window.ts';
@@ -110,6 +112,15 @@ const LINE_TOOLS: LineTools = {
   repeating: KEY_REPEAT_ATTRIBUTE,
 };
 
+/** The race's, for a list that keeps fewer lines around its own (painted tiles, §18). */
+const toolsOf = (window: WindowOptions | undefined): LineTools =>
+  window === undefined
+    ? LINE_TOOLS
+    : {
+        ...LINE_TOOLS,
+        overscan: (g) => screenLines(window.overscan ?? OVERSCAN_SCREENS, g),
+      };
+
 type RaceCode = typeof import('./race-list.ts');
 
 let raceCode: RaceCode | undefined;
@@ -124,7 +135,7 @@ export async function loadRace(): Promise<RaceCode> {
 }
 
 /** The core's state: one per mount, mutated by reveal, scroll, measure and render, never rendered from a store. */
-class Core<T> {
+class Core<T> implements PaintedList<T> {
   props!: ViewProps<T>;
   list: FocusId = '';
   secondId: FocusId | undefined;
@@ -156,6 +167,10 @@ class Core<T> {
   last: FocusId | undefined;
   /** A held key's race through a long list, on the TV once its code is here (§17). */
   race: ListRace | undefined;
+  /** The TV's painted tiles (§18): what the core draws goes through them, not through Preact. */
+  board: Board | undefined;
+  /** The geometry is newer than the last render: its columns and sizes are the component's to give. */
+  stale = false;
   images: ImagePipeline | undefined;
   carry = 0;
   /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
@@ -172,12 +187,47 @@ class Core<T> {
   second: FocusIndexedHandle | null = null;
   readonly engine: FocusEngine;
   readonly clock: Pick<Clock, 'monotonic' | 'after'>;
-  readonly render: () => void;
+  private readonly rerender: () => void;
 
   constructor(engine: FocusEngine, clock: Pick<Clock, 'monotonic' | 'after'>, render: () => void) {
     this.engine = engine;
     this.clock = clock;
-    this.render = render;
+    this.rerender = render;
+  }
+
+  /** Draws the window again: painted tiles at once, the others by a render of the component. */
+  render(): void {
+    if (this.board === undefined || this.stale) this.rerender();
+    else this.draw();
+  }
+
+  /** After a render, and in place of one with painted tiles. */
+  draw(): void {
+    this.board?.draw();
+    this.sizeTrack();
+    this.primary?.rendered();
+    this.second?.rendered();
+    this.checkVisible();
+  }
+
+  /** The window's lines and slots now; the index each slot shows (transform), or in order (native). */
+  arrange(count: number, g: Geometry): readonly number[] {
+    const native = this.native();
+    const lines = this.window(count, g);
+    this.lines = lines;
+    const shown = windowIndexes(lines, count, g, this.focusedIndex());
+    const indexes = this.race?.pool(this.slots, shown, count) ?? shown;
+    this.slots = native
+      ? new Map(indexes.map((index) => [index, index]))
+      : assignSlots(this.slots, indexes);
+    // Transform: slot order, so a window shift moves no node; native: index order (§7).
+    const order: number[] = [];
+    for (const [index, slot] of this.slots) order[native ? order.length : slot] = index;
+    return order;
+  }
+
+  passes(index: number): boolean {
+    return this.race?.passes(index) === true;
   }
 
   native(): boolean {
@@ -294,7 +344,10 @@ class Core<T> {
 
   /** The lines to render now. */
   window(count: number, g: Geometry): IndexRange {
-    return this.race?.window(count, g) ?? windowLines(this.lines, this.offset, count, g);
+    return (
+      this.race?.window(count, g) ??
+      windowLines(this.lines, this.offset, count, g, this.board?.window)
+    );
   }
 
   /** In the frame after the next, which shows the move: the window one line on. */
@@ -309,7 +362,7 @@ class Core<T> {
         const target = this.window(count, g);
         if (target === lines) return;
         // One line, or the whole shift where one isn't enough: keys faster than these frames.
-        this.lines = windowLines(lineOn(lines, target), this.offset, count, g);
+        this.lines = windowLines(lineOn(lines, target), this.offset, count, g, this.board?.window);
         this.render();
       });
     });
@@ -392,6 +445,7 @@ class Core<T> {
     }
     this.model = model;
     this.geometry = g;
+    this.stale = true;
     this.dir = dir;
     this.lines = null;
     const count = this.items.length;
@@ -501,7 +555,7 @@ class Core<T> {
   enter(): void {
     const here = (code: RaceCode): void => {
       if (this.viewport !== null && !this.native())
-        this.race ??= new code.ListRace(this, LINE_TOOLS);
+        this.race ??= new code.ListRace(this, toolsOf(this.board?.window));
     };
     if (raceCode === undefined) loadRace().then(here, () => undefined);
     else here(raceCode);
@@ -750,6 +804,19 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
   if (second === undefined) core.second = null;
   if (props.items !== core.items) core.setItems(props.items, props.itemKey);
 
+  const native = props.layout.scroll === 'native';
+  const { painted } = props;
+  const paints = painted !== undefined && !native;
+  useLayoutEffect(() => {
+    if (painted === undefined || native) return undefined;
+    const board = painted(core);
+    core.board = board;
+    return () => {
+      core.board = undefined;
+      board.leave();
+    };
+  }, [core, painted, native]);
+
   // Before the node registers: a restore that lands at registration finds the geometry.
   useLayoutEffect(() => {
     core.measure();
@@ -772,19 +839,14 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
   }, [core, props.layout]);
 
   const g = core.geometry;
+  core.stale = false;
   core.primary = useFocusIndexed(listSpec(core, g?.columns ?? 1), core.element);
 
   // Declared after useFocusIndexed: its update({ count }) has run when this one does (§5 step 2).
   useLayoutEffect(() => core.afterItems(), [core, props.items]);
 
-  useLayoutEffect(() => {
-    core.sizeTrack();
-    core.primary?.rendered();
-    core.second?.rendered();
-    core.checkVisible();
-  });
+  useLayoutEffect(() => core.draw());
 
-  const native = props.layout.scroll === 'native';
   const blockAxis = props.layout.kind === 'grid' || props.layout.axis === 'block';
   useLayoutEffect(() => {
     const viewport = core.viewport;
@@ -814,16 +876,8 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
     const block = blockAxis ? g.tileSize : g.tileCross;
     sizes = { '--tile-inline': `${inline}px`, '--tile-block': `${block}px` };
     if (count > 0) {
-      const lines = core.window(count, g);
-      core.lines = lines;
-      const shown = windowIndexes(lines, count, g, core.focusedIndex());
-      const indexes = core.race?.pool(core.slots, shown, count) ?? shown;
-      core.slots = native
-        ? new Map(indexes.map((index) => [index, index]))
-        : assignSlots(core.slots, indexes);
-      // Transform: slot order, so a window shift moves no node; native: index order (§7).
-      const order: number[] = [];
-      for (const [index, slot] of core.slots) order[native ? order.length : slot] = index;
+      // Painted tiles are drawn after the render (`core.draw`).
+      const order = paints ? [] : core.arrange(count, g);
       order.forEach((index, at) => {
         const slot = native ? index : at;
         const item = items[index] as T;
@@ -840,7 +894,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
             y={y}
             count={count}
             secondId={core.secondId}
-            passing={core.race?.passes(index) === true}
+            passing={core.passes(index)}
           />,
         );
       });

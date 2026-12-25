@@ -2,12 +2,12 @@
 // and however late the frames are. What it does to a list is in virtual-race.test.tsx.
 import type { InputAction, InputEvent } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Race, RACE, raceLines } from './race.ts';
+import { BRISK, Race, RACE, raceLines, type Rhythm } from './race.ts';
 
 const FRAME = 16;
 
 /** A list of `lines` lines, a clock that only `pass` moves, and a remote. */
-function track(lines = 334, screen = 2) {
+function track(lines = 334, screen = 2, rhythm?: Rhythm) {
   let now = 0;
   let line = 0;
   let timers: { at: number; fn: () => void }[] = [];
@@ -36,8 +36,8 @@ function track(lines = 334, screen = 2) {
           };
         },
       },
-      step: (action, heldMs) => {
-        const by = raceLines(heldMs, lines, screen);
+      step: (action, heldMs, sinceMs) => {
+        const by = raceLines(heldMs, lines, screen, sinceMs);
         const to = Math.min(lines - 1, Math.max(0, action === 'up' ? line - by : line + by));
         if (to === line) return false;
         line = to;
@@ -47,6 +47,7 @@ function track(lines = 334, screen = 2) {
       rest,
     },
     { repeats: false, ups: false },
+    rhythm,
   );
   const send = (action: InputAction, phase: InputEvent['phase']): boolean =>
     race.see(
@@ -177,6 +178,82 @@ describe('the rhythm is time’s', () => {
     expect(t.moves[0]?.line).toBe(19);
     t.pass(6_000, () => t.send('up', 'repeat'));
     expect(t.line()).toBe(0);
+  });
+});
+
+describe('the TV’s rebuilt lists (UI-21): 20 steps a second', () => {
+  /** The time between each two steps, by when the first of them came. */
+  const gaps = (moves: readonly { at: number }[], from: number, to: number): number[] =>
+    moves.flatMap(({ at }, i) => {
+      const next = moves[i + 1];
+      return next !== undefined && at >= from && at < to ? [next.at - at] : [];
+    });
+
+  it('a line every 125 ms for the first half second, then a step every 50 to the end', () => {
+    const t = track(20_000, 10, BRISK);
+    t.hold(6_000, 50);
+    const eased = RACE.holdMs + BRISK.easeMs;
+    for (const gap of gaps(t.moves, 0, eased - FRAME)) {
+      expect(Math.abs(gap - RACE.stepMs)).toBeLessThanOrEqual(FRAME);
+    }
+    const later = gaps(t.moves, eased + RACE.stepMs, 6_000);
+    expect(later.length).toBeGreaterThan(95);
+    // It slows nowhere, as a line becomes a share of a screen, then of the list.
+    for (const gap of later) expect(Math.abs(gap - BRISK.stepMs)).toBeLessThanOrEqual(FRAME);
+    const lines = t.moves.filter(({ at }) => at < RACE.screenAfterMs).map(({ line }) => line);
+    expect(lines).toEqual(lines.map((_, i) => i + 1));
+  });
+
+  it('as many lines a second as eight steps give, however late the frames, and never a longer step', () => {
+    const travelled = (rhythm: Rhythm | undefined, frame: number): number => {
+      const t = track(20_000, 10, rhythm);
+      t.frames(frame);
+      t.hold(3_900, 50);
+      const at = t.moves.findIndex((move) => move.at >= RACE.screenAfterMs);
+      const steps = t.moves.slice(at).map(({ line }, i) => line - (t.moves[at + i - 1]?.line ?? 0));
+      expect(Math.max(...steps)).toBeLessThanOrEqual(10);
+      return steps.reduce((sum, step) => sum + step, 0);
+    };
+    const today = travelled(undefined, FRAME);
+    for (const frame of [FRAME, 60, 100]) {
+      expect(travelled(BRISK, frame) / today).toBeGreaterThan(0.85);
+      expect(travelled(BRISK, frame) / today).toBeLessThan(1.3);
+    }
+  });
+
+  it('a lost key-up runs on for half a second, ten steps at the most, and the first repeat may be late', () => {
+    const t = track(20_000, 10, BRISK);
+    t.hold(3_000, 50);
+    const { length } = t.moves;
+    t.pass(5_000);
+    expect(t.moves.length - length).toBeLessThanOrEqual(BRISK.silenceMs / BRISK.stepMs);
+    expect(t.rest).toHaveBeenCalledTimes(1);
+    // The next hold, on a remote whose first repeat comes 700 ms after the press: a step, a stop, on.
+    const before = t.moves.length;
+    t.send('down', 'down');
+    t.pass(700);
+    expect(t.moves.length - before).toBeLessThanOrEqual(1);
+    t.pass(1_000, (at) => at % 50 === 0 && t.send('down', 'repeat'));
+    expect(t.moves.length - before).toBeGreaterThan(8);
+  });
+
+  it('any list is crossed in under 12 s here too, and no step comes after the key-up', () => {
+    for (const [lines, screen] of [
+      [167, 2],
+      [1_800, 7],
+      [20_000, 10],
+    ] as const) {
+      const t = track(lines, screen, BRISK);
+      t.hold(12_000, 50);
+      expect(t.line()).toBe(lines - 1);
+    }
+    const t = track(20_000, 10, BRISK);
+    t.hold(5_000, 50);
+    t.send('down', 'up');
+    const { length } = t.moves;
+    t.pass(2_000);
+    expect(t.moves).toHaveLength(length);
+    expect(t.rest).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,0 +1,33 @@
+/* Painted tiles (UI-21; DESIGN.md §18), on the TV: each line of tiles, and the focused tile drawn again
+   over them, is a layer that the browser moves and never draws again for that. They sit at the
+   inline-start corner of what holds them (an absolute box without sides stays where the text would start,
+   in both directions), moved by their transform. */
+.tile,
+.line,
+.focus {
+  position: absolute;
+  top: 0;
+  inline-size: var(--tile-inline);
+  block-size: var(--tile-block);
+}
+
+.tile {
+  contain: size layout;
+  pointer-events: auto;
+}
+
+/* A list's line is its one tile. */
+.alone,
+.focus,
+.line {
+  contain: size layout;
+  will-change: transform;
+}
+
+.line {
+  inline-size: 100%;
+}
+
+.focus {
+  pointer-events: none;
+}

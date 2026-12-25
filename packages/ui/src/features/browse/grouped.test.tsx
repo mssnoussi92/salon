@@ -197,6 +197,29 @@ describe('TV and desktop', () => {
     expect(all.titles.items).toHaveBeenCalledOnce();
   });
 
+  it('on the TV’s stage: 300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
+    const all = answering();
+    const b = await start(all, { uiMode: 'tv', tvStage: true });
+    const { items } = all.titles;
+    items.mockClear();
+    b.press('down');
+    b.clock.advance(999);
+    expect(items).not.toHaveBeenCalled();
+    b.press('down', 'up');
+    b.clock.advance(299);
+    expect(items).not.toHaveBeenCalled();
+    b.clock.advance(1);
+    expect(items).toHaveBeenCalledOnce();
+    await settle();
+    expect(heading(b)).toContain('Drama');
+    b.press('down');
+    b.press('down', 'up');
+    b.press('right');
+    await settle();
+    expect(heading(b)).toContain('Westerns');
+    expect(b.focused()).toContain('grid');
+  });
+
   it('an account with two categories in the entry: the rows and the closed switch say which', async () => {
     const twice = group('Action', [
       member(MONDAY, 1, 'Action'),

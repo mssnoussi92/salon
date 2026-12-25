@@ -38,6 +38,7 @@ const BODY = {
     handoff: true,
     searchIndex: true,
     titles: false,
+    salonTitles: false,
     relay: false,
     sync: false,
     catalogueCache: false,

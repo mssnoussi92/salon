@@ -10,7 +10,7 @@ import type { Geometry } from './geometry.ts';
 import { PILL_MIN_COUNT } from './pill.ts';
 import type { SlotMap } from './pool.ts';
 import { keepPool, linesAround } from './race-window.ts';
-import { Race, RACE, raceLines, type Remote } from './race.ts';
+import { BRISK, Race, RACE, raceLines, type Remote } from './race.ts';
 import type { IndexRange } from './window.ts';
 
 /** What a race needs of its list: the virtualiser's core (virtual-view.tsx). */
@@ -18,7 +18,11 @@ export interface RacedList {
   readonly engine: FocusEngine;
   readonly clock: Pick<Clock, 'monotonic' | 'after'>;
   readonly images: ImagePipeline | undefined;
-  readonly props: { readonly type: 'grid' | 'column' | 'row'; readonly pillText?: unknown };
+  readonly props: {
+    readonly type: 'grid' | 'column' | 'row';
+    readonly pillText?: unknown;
+    readonly brisk?: boolean;
+  };
   readonly items: readonly unknown[];
   readonly geometry: Geometry | null;
   readonly lines: IndexRange | null;
@@ -76,12 +80,13 @@ export class ListRace {
     this.race = new Race(
       {
         clock,
-        step: (action, heldMs) => this.step(action, heldMs),
+        step: (action, heldMs, sinceMs) => this.step(action, heldMs, sinceMs),
         rest: () => {
           this.resting = clock.after(RACE.restMs, () => this.rested());
         },
       },
       remoteOf(engine),
+      list.props.brisk === true ? BRISK : undefined,
     );
     // Whatever takes the focus away: a key, a dialog, a list that is empty now.
     this.unwatch = engine.focused.subscribe(() => {
@@ -135,7 +140,7 @@ export class ListRace {
   }
 
   /** A line, a screen or more, in the same column; never out of the list. */
-  private step(action: ArrowAction, heldMs: number): boolean {
+  private step(action: ArrowAction, heldMs: number, sinceMs: number): boolean {
     const { list, tools } = this;
     const { geometry: g, engine } = list;
     const at: FocusTarget | null = engine.focused.get();
@@ -143,7 +148,7 @@ export class ListRace {
     if (at === null || index === undefined || g === null || !this.long()) return false;
     const count = list.items.length;
     const lines = tools.lineCount(count, g);
-    const by = raceLines(heldMs, lines, Math.floor(g.viewport / g.pitch));
+    const by = raceLines(heldMs, lines, Math.floor(g.viewport / g.pitch), sinceMs);
     const line = tools.lineOf(index, g);
     const to = Math.min(lines - 1, Math.max(0, action === 'up' ? line - by : line + by));
     if (to === line) return false;
