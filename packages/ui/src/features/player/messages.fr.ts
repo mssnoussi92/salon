@@ -86,7 +86,7 @@ export const playerFr = {
   'player.still.continue': 'Continuer',
   'player.still.stop': 'Arrêter',
 
-  'player.sources.looking': 'Recherche dans vos autres comptes…',
+  'player.sources.looking': 'Recherche dans vos autres comptes… Retour pour arrêter.',
   'player.sources.offer': (nickname: string) => `Lire depuis «\u00a0${isolate(nickname)}\u00a0»`,
   'player.sources.label.year': 'Année inconnue',
   'player.sources.label.language': 'Langue non précisée',

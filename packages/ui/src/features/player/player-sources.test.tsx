@@ -146,7 +146,10 @@ class Finder {
   readonly answers = new Map<AccountId, AccountSearch>();
   readonly signals: AbortSignal[] = [];
   holding = false;
+  /** One more account is looked in, and never answers. */
+  isOpen = false;
   private held: (() => void)[] = [];
+  private results: WritableStore<readonly AccountSearch[]> | null = null;
   private readonly order: () => readonly AccountId[];
   constructor(order: () => readonly AccountId[]) {
     this.order = order;
@@ -170,6 +173,13 @@ class Finder {
     for (const go of held) go();
   }
 
+  /** Account `id` answers while the others are still looked in. */
+  tell(id: AccountId): void {
+    const answer = this.answers.get(id);
+    if (answer === undefined) throw new Error('no answer to tell');
+    this.results?.update((rows) => rows.map((row) => (row.accountId === id ? answer : row)));
+  }
+
   find(origin: FindOrigin, opts: FindOpts & { readonly signal?: AbortSignal }): FindRun {
     if (opts.signal !== undefined) this.signals.push(opts.signal);
     const ids = this.order().filter(
@@ -179,8 +189,12 @@ class Finder {
       (id): AccountSearch => this.answers.get(id) ?? { state: 'not-found', accountId: id },
     );
     const results = writable<readonly AccountSearch[]>(
-      ids.map((id) => ({ state: 'looking', accountId: id })),
+      [...ids, ...(this.isOpen ? [idOf(99)] : [])].map((id) => ({
+        state: 'looking',
+        accountId: id,
+      })),
     );
+    this.results = results;
     const answer = (): readonly AccountSearch[] => {
       results.set(rows);
       return rows;
@@ -360,16 +374,44 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     expect(spare).toBeGreaterThan(backup);
     expect(shown.indexOf(playerEn['player.sources.more'])).toBeGreaterThan(spare);
     expect(p.focused()).toBe('retry');
-    // Down from the actions reaches the first offer, then Other sources…, then back up.
+    // One under the other: Down from the actions reaches them in order, then Other sources….
+    for (const id of ['offer-0', 'offer-1', 'sources-more']) {
+      p.press('down');
+      expect(p.focused()).toBe(id);
+    }
+    for (const id of ['offer-1', 'offer-0', 'retry']) {
+      p.press('up');
+      expect(p.focused()).toBe(id);
+    }
+  });
+
+  it('each offer comes as soon as it is found, after those there; Back stops the look (CORE-21b)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(yearless(FILM), B, 'likely'), copyOf({ ...FILM, year: 2019 }, C));
+    finder.holding = true;
+    // Until it ends: another account never answers.
+    finder.isOpen = true;
+    await fail(p, await film(s));
+    const offers = (): string[] => plainButtons(p).filter((words) => words.startsWith('Play from'));
+    const unsure = `${plain(offer('Backup'))} · ${playerEn['player.sources.label.year']}`;
+    p.act(() => finder.tell(B));
+    await settle();
+    expect(offers()).toEqual([unsure]);
+    expect(p.text()).toContain(playerEn['player.sources.looking']);
     p.press('down');
     expect(p.focused()).toBe('offer-0');
-    p.press('right');
-    expect(p.focused()).toBe('offer-1');
-    p.press('down');
-    expect(p.focused()).toBe('sources-more');
-    p.press('up');
-    p.press('up');
-    expect(p.focused()).toBe('retry');
+    const focused = document.activeElement;
+    // A better one comes: after it, and the focus stays on the same key.
+    p.act(() => finder.tell(C));
+    await settle();
+    expect(offers()).toEqual([unsure, plain(offer('Spare'))]);
+    expect(document.activeElement).toBe(focused);
+    expect(finder.signals.map(({ aborted }) => aborted)).toEqual([false]);
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    expect(finder.signals.map(({ aborted }) => aborted)).toEqual([true]);
   });
 
   it('an offer plays its copy: "Trying…", then the notice for 4 s and the source line', async () => {

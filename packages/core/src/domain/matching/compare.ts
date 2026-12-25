@@ -18,9 +18,23 @@ function inConflict(a: readonly string[], b: readonly string[]): boolean {
 /** The tags that name one language: not `sub` (in which one?), nor `other` (any but three). */
 const NAMED: readonly LangTag[] = ['fr', 'ar', 'en', 'dub-ar'];
 
-/** Both say one language, the same: two copies with Arabic and French subtitles share only `sub`. */
-export const shareLanguage = (a: ItemMatchFacts, b: ItemMatchFacts): boolean =>
-  NAMED.some((tag) => a.langFacts.includes(tag) && b.langFacts.includes(tag));
+/** The languages that a copy says, once each: `dub-ar` is Arabic, and `sub` says none. */
+function languagesOf({ langFacts }: ItemMatchFacts): string {
+  const said = langFacts.map((tag) => (tag === 'dub-ar' ? 'ar' : tag));
+  return [...new Set(said)]
+    .filter((tag) => tag !== 'sub')
+    .sort()
+    .join();
+}
+
+/**
+ * Both say a language, and the same ones. Two copies with Arabic and French subtitles share only `sub`;
+ * one of a list of English films with Arabic subtitles (`EN-AR`) says Arabic too, and a second language
+ * that an Arabic film doesn't (CORE-21b).
+ */
+export const sayTheSame = (a: ItemMatchFacts, b: ItemMatchFacts): boolean =>
+  NAMED.some((tag) => a.langFacts.includes(tag) && b.langFacts.includes(tag)) &&
+  languagesOf(a) === languagesOf(b);
 
 /**
  * The level of a candidate against an origin (ADR-0020 §2.3). Symmetric.
