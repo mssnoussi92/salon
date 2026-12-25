@@ -1268,7 +1268,7 @@ It appears once per provider host, as a step after the first successful login on
 - **AC1** The build fails if its output contains any of these:
   - a hostname not on the allowed list (`provider.example`, the TMDB image pattern used for resizing, licence URLs)
   - a string that looks like a credential
-  - an image other than the app's own icons
+  - an image other than the app's own icons (amended 2026-12-25, OD-29: and TMDB's logo in About, that one file by its hash)
   - playlist data or sample catalogue data
 - **AC2** Test data uses placeholders only and is never part of the build.
 
