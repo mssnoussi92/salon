@@ -76,6 +76,17 @@ const FILM: WallSays = {
   window: LIGHTHOUSE,
 };
 
+/** The same film before anyone has begun it: no thread, and two keys. */
+const NOT_BEGUN = {
+  title: FILM.title,
+  size: 1,
+  facts: `2019, 1 h 48, drame, noté 7,4, ${isolate('Maison')}`,
+  chips,
+  plot: { text: PLOT, lines: 3, onOpen: nothing },
+  keys: keys(['play', 'Lire', 'play'], ['favourite', 'Favori', 'star']),
+  window: LIGHTHOUSE,
+} as const satisfies WallSays;
+
 const SERIES: WallSays = {
   title: isolate('Station Borealis'),
   size: 1,
@@ -144,7 +155,7 @@ export const WALLS = {
     says: {
       title: isolate('La Grande Traversée des îles du Nord et du Sud'),
       size: 1,
-      facts: `Saison 12, épisode 24, ${isolate('Le jour où la mer s’est retirée')}, fin à 22:06`,
+      facts: 'Saison 12, épisode 24, fin à 22:06',
       progress: { at: 0.02 },
       keys: keys(['resume', 'Reprendre', 'play']),
       window: { kind: 'poster', url: drawn('#402030', '#7a3a4c', '#ffcf9a', 300, 450), seed: 'x' },
@@ -194,6 +205,22 @@ export const WALLS = {
       facts: `2019, ${isolate('دراما')}, ${isolate(ARABIC.account)}`,
       plot: { text: ARABIC.plot, lines: 3, onOpen: nothing },
     },
+  },
+  filmLong: {
+    route: FILM_PAGE,
+    section: null,
+    says: { ...FILM, title: isolate('La Grande Traversée des îles du Nord et du Sud') },
+  },
+  filmArabicLong: {
+    route: FILM_PAGE,
+    section: null,
+    says: { ...FILM, title: isolate(`${ARABIC.title} ${ARABIC.title}`) },
+  },
+  filmNotBegun: { route: FILM_PAGE, section: null, says: NOT_BEGUN },
+  filmNotBegunArabic: {
+    route: FILM_PAGE,
+    section: null,
+    says: { ...NOT_BEGUN, title: isolate(ARABIC.title) },
   },
   series: { route: { tableTop: 660, light: 'series' }, section: null, says: SERIES },
   seriesLong: {

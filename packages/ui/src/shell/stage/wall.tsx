@@ -23,41 +23,66 @@ export function toTop(_at: FocusTarget, source: FocusSource): void {
   if (source === 'keys') window.scrollTo(0, 0);
 }
 
-/** The title's sizes, the largest first (05 §2.4): the first it holds in is its own (DESIGN.md §7). */
-const STEPS = [styles.wall1, styles.wall2, styles.display];
+/**
+ * The sizes a title takes, the largest first, and whether it keeps to one line there (05 §2.4): two lines
+ * at most, but one in a section (`size: 2`) and, until its smallest, on a series' page (05 §4.9). The last
+ * is for a wall so full that even two of the smallest would push its keys onto the table.
+ */
+const ONE_TITLE = [
+  [styles.wall1, false],
+  [styles.wall2, false],
+  [styles.display, false],
+  [styles.display, true],
+] as const;
+const SERIES_TITLE = [
+  [styles.wall1, true],
+  [styles.wall2, true],
+  [styles.display, false],
+  [styles.display, true],
+] as const;
+const SECTION_TITLE = [
+  [styles.wall2, true],
+  [styles.display, true],
+] as const;
+
+/** Between the lowest thing on the wall and the table, in px: a key's ring is whole there. */
+const CLEAR = 8;
 
 /**
- * One title per screen. It steps down until it holds: one line at its first size, then two, but for a
- * section's (`size: 2`) and a series', which keep to one line until their last size (05 §4.9).
+ * One title per screen. It takes the first size that holds it whole and that leaves what stands under it
+ * over the table (DESIGN.md §7); at its smallest it ends with an ellipsis.
  */
-function Title({ says, series }: { readonly says: WallSays; readonly series: boolean }) {
+function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['tableTop'] }) {
   const { title, size } = says;
   const ref = useRef<HTMLHeadingElement>(null);
+  // On every change of the words, not of the title's alone: a plot or a thread takes its room.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null || size === 'code') return undefined;
-    const steps = size === 1 ? STEPS : STEPS.slice(1);
+    const column = el?.parentElement;
+    // The frame's block, as high as the wall is over the table: it holds the words, and they the column.
+    const wall = column?.parentElement?.parentElement;
+    if (!el || !column || !wall || size === 'code') return undefined;
+    const steps = size === 2 ? SECTION_TITLE : top === 660 ? SERIES_TITLE : ONE_TITLE;
     const fit = (): void => {
       // Arabic letters go higher and lower, and are joined (05 §7.8). `:dir()` is too new for the floor.
       const tall = getComputedStyle(el).direction === 'rtl' && styles.arabic;
-      for (const [i, step] of steps.entries()) {
-        const last = i === steps.length - 1;
-        const one = size === 2 || i === 0 || (series && !last);
+      for (const [step, one] of steps) {
         el.className = cx(styles.title, step, one && styles.oneLine, tall);
         // By whole lines: a glyph's own box (1.185 em in Rubik) is taller than these line heights.
         const line = parseFloat(getComputedStyle(el).lineHeight);
-        if (el.scrollHeight - el.clientHeight < line / 2) break;
+        const whole = step === styles.display || el.scrollHeight - el.clientHeight < line / 2;
+        const room = wall.getBoundingClientRect().bottom - column.getBoundingClientRect().bottom;
+        if (whole && room >= CLEAR) break;
       }
     };
     fit();
     // The font may come after the first paint, and the window changes its size.
     void document.fonts?.ready.then(fit);
-    const { parentElement } = el;
-    if (typeof ResizeObserver !== 'function' || parentElement === null) return undefined;
+    if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(fit);
-    observer.observe(parentElement);
+    observer.observe(column);
     return () => observer.disconnect();
-  }, [title, size, series]);
+  }, [says, size, top]);
   return (
     <h1 ref={ref} dir={lineDir(title)} class={cx(styles.title, size === 'code' && styles.small)}>
       {title}
@@ -129,7 +154,7 @@ export function Wall({ says, top, scope, covered }: WallProps) {
           reveal={toTop}
           class={styles.column}
         >
-          <Title says={says} series={top === 660} />
+          <Title says={says} top={top} />
           {says.size === 'code' && <p class={styles.code}>{says.code}</p>}
           {sentence !== undefined && (
             <p class={styles.sentence} dir={lineDir(sentence)}>

@@ -385,7 +385,8 @@ describe('the walls (05 §3.2, §3.6)', () => {
           expect(at.left, `${what}: the start`).toBeGreaterThanOrEqual(35.5);
           expect(at.right, `${what}: the end`).toBeLessThanOrEqual(end + 0.5);
           expect(at.top, `${what}: under the line`).toBeGreaterThanOrEqual(66);
-          expect(at.bottom, `${what}: over the table`).toBeLessThanOrEqual(edge);
+          // By 8 px: the ring of a key is whole.
+          expect(at.bottom, `${what}: over the table`).toBeLessThanOrEqual(edge - 8);
           for (const other of parts.slice(i + 1)) {
             const next = box(other);
             const clear = at.bottom <= next.top + 0.5 || at.right <= next.left + 0.5;
@@ -453,19 +454,59 @@ describe('the walls (05 §3.2, §3.6)', () => {
     expect(sentence.textContent).toContain(ARABIC.account);
   });
 
+  const heading = (): HTMLElement => document.querySelector('h1') as HTMLElement;
+  /** Its size in px, and on how many lines it stands. */
+  const sized = (): readonly [number, number] => [
+    parseFloat(getComputedStyle(heading()).fontSize),
+    linesOf(heading()).length,
+  ];
+
+  // 05 §2.4, §4.5, §4.8: the first size, on two lines when it needs them, wherever the wall has the room.
+  it.each([
+    ['home', 1366, 64, 2],
+    ['homeLong', 1920, 64, 2],
+    ['failure', 1366, 64, 2],
+    ['welcome', 1366, 64, 1],
+    ['filmNotBegun', 1024, 64, 2],
+    ['filmNotBegun', 1366, 64, 2],
+    // Too full for two lines of it (05 §3.6): the thread has its room too.
+    ['film', 1366, 44, 1],
+    ['film', 1920, 64, 1],
+    ['filmLong', 1366, 44, 2],
+    // On a series' page one line, until its smallest (05 §4.9); in a section one line.
+    ['series', 1366, 64, 1],
+    ['seriesLong', 1366, 40, 2],
+    ['live', 1366, 44, 1],
+  ] as const)(
+    '%s at %i px: its title is %i px, on %i line(s)',
+    async (name, width, size, lines) => {
+      await page.viewport(width, 768);
+      await open(WALLS[name]);
+      expect(sized()).toEqual([size, lines]);
+    },
+  );
+
   it('the title takes the largest size it holds in, again when the window changes', async () => {
     await page.viewport(1920, 1080);
     await open(WALLS.homeLong);
-    const size = (): number =>
-      parseFloat(getComputedStyle(document.querySelector('h1') as HTMLElement).fontSize);
-    const wide = size();
+    const wide = sized();
     await page.viewport(1024, 768);
     await frames();
-    const narrow = size();
-    expect(narrow).toBeLessThan(wide);
+    expect(sized()[0]).toBeLessThan(wide[0]);
     await page.viewport(1920, 1080);
     await frames();
-    expect(size()).toBe(wide);
+    expect(sized()).toEqual(wide);
+  });
+
+  it('and again when what stands under it changes', async () => {
+    await page.viewport(1366, 768);
+    const said = writable<Said>({ wall: WALLS.filmNotBegun.says });
+    await start([route('/home', said, { stage: WALLS.filmNotBegun.route })]);
+    expect(sized()).toEqual([64, 2]);
+    sync(() => said.set({ wall: WALLS.film.says }));
+    expect(sized()).toEqual([44, 1]);
+    sync(() => said.set({ wall: WALLS.filmNotBegun.says }));
+    expect(sized()).toEqual([64, 2]);
   });
 });
 
