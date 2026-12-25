@@ -120,7 +120,7 @@ All processes of the app, in MB. Google's limit is 280 for a TV of **1 GB**; thi
 - **The lists pass, the effects cost nothing** (flat is as slow). The wall is just over the limit over a video, where no wall stands today. The rail's figure is the category that opened under the next press: `UI-21`'s brief, §5d.
 - **The video,** five minutes, by the decoder's count: **41 frames dropped, 2.7 per 1,000; alone, none.** Fails (limit: 1 more). Two freezes of the page, 2.2 s and 0.3. Every web page of these measures has some (the bare one 1.3 and 2.3 s, the first page 4.4), Compose and the film alone none. Cause unknown.
 - **Memory:** 305 MB at most, under the 350 of ADR-0021 §1.5.
-- **The tool's pace:** a key every 900 ms, which is what made nearly every category open under the next one.
+- **The tool's pace:** a press every 400 ms, and a category opened 300 ms after each: just before the next one. Most of its categories were empty; a full one costs more to open.
 
 **Part 5, two hours of the rebuilt page over the video:** under way on 2026-12-25.
 
