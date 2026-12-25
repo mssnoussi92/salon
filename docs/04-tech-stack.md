@@ -674,7 +674,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
   - Short-lived branches (≤ 2 days) are named `<type>/<story>-<slug>`, for example `feat/us-20-zapping`.
   - Pull requests are **squash-merged**, so the PR title becomes the commit message.
   - No long-lived release branches. A hotfix branches from the release tag only if `main` holds unreleasable work.
-- **One local hook:** `tools/git-hooks/pre-push` runs `pnpm verify:fast` (format check, lint, types, dependency-cruiser, affected unit tests, `SEC-08` on fixtures and, since OD-12, on every tracked file). It's enabled once with `git config core.hooksPath tools/git-hooks` (`pnpm setup:hooks`). No lefthook.
+- **One local hook:** `tools/git-hooks/pre-push` runs `pnpm verify:fast` (format check, lint, types, dependency-cruiser, affected unit tests, `SEC-08` on fixtures and, since OD-12, on every tracked file). With `SALON_BUILD_BOX=1` it runs on the build container; when every slot there is taken, only `SEC-08` (both scans) and Prettier on the changed files run, on the laptop, and the pull request's CI checks the rest ([06 §1.8](06-infrastructure.md)). It's enabled once with `git config core.hooksPath tools/git-hooks` (`pnpm setup:hooks`). No lefthook.
 - **Agent workflow for each work item** (CTO M-9):
   1. The item has a **brief** (`docs/briefs/<ID>.md`, at most two pages: goal, acceptance criteria copied in, exact contracts and types, the doc sections that apply, files and lane, test plan, budgets, privacy notes). Agents also read `AGENTS.md`.
   2. L items with design judgment (`US-11a` focus engine, `UI-04` virtualiser, `PLY-01a`, `CMP-03a`) start with a **design PR**: interface plus tests, no implementation, reviewed by the tech lead.
@@ -709,7 +709,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 ```mermaid
 flowchart LR
   subgraph Local["Laptop"]
-    pp["pre-push: pnpm verify:fast<br/>format, lint, types, depcruise,<br/>affected unit tests, SEC-08 (fixtures)"]
+    pp["pre-push: pnpm verify:fast<br/>format, lint, types, depcruise,<br/>affected unit tests, SEC-08<br/>(build container busy: SEC-08, Prettier)"]
   end
   subgraph PR["GitHub Actions on each pull request"]
     v["pnpm verify:<br/>format, lint, types, depcruise,<br/>unit + component + browser-mode tests"] --> b["build web (+ companion from v0.2)"]
