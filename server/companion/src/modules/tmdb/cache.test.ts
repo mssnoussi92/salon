@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { GENRE_IDS } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { KEEP_DAYS, openTmdbCache } from './cache.ts';
+import { KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
 import { TMDB_GENRES } from './genres.ts';
 import { VOTE_STEPS, type TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
@@ -226,6 +226,15 @@ describe('the file', () => {
     expect(readdirSync(dir)).toEqual(['answers.bin']);
   });
 
+  it('is saved over the part of a save that failed in the same process', async () => {
+    const cache = await open();
+    cache.set(FOG, FACTS);
+    writeFileSync(`${path}.part`, 'the disk was full here', { mode: 0o644 });
+    await cache.save();
+    expect((await open()).get(FOG)?.facts).toEqual(FACTS);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
   it.skipIf(process.getuid?.() === 0)(
     'stays as it was when the disk refuses the new one',
     async () => {
@@ -259,4 +268,26 @@ it('holds 5,000 titles, 16 bytes each, and finds them all', async () => {
     if (!isRight) wrong += 1;
   }
   expect(wrong).toBe(0);
+});
+
+it('opens 130,000 titles in a moment: its table is large enough from the start', async () => {
+  // In the order of their hashes, as a file has them, a table that grows with them takes 50 s.
+  const cache = await open();
+  for (let at = 0; at < 130_000; at += 1) cache.set(byTitle(`film ${at}`), FACTS);
+  await cache.save();
+  const from = performance.now();
+  await open();
+  expect(performance.now() - from).toBeLessThan(10_000);
+}, 60_000);
+
+it('the key of a question is the same for the same one alone, and no title is in it', () => {
+  const all = [
+    FOG,
+    byTitle('fog over brumeval', { year: 2020 }),
+    byTitle('fog over brumeval', { alsoWords: 'it fog over brumeval' }),
+    byTitle('fog over brumeval', { by: { number: 7 } }),
+  ].map(keyOf);
+  expect(new Set(all).size).toBe(4);
+  expect(keyOf(byTitle('fog over brumeval'))).toBe(all[0]);
+  expect(all.join()).not.toContain('fog');
 });

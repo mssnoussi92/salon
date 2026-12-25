@@ -1,4 +1,4 @@
-// A stand-in for TMDB (CMP-06), written by hand from the shape in its public documentation: the four
+// A stand-in for TMDB (CMP-06), written by hand from the shape in its public documentation: the six
 // requests, over films and series that don't exist. No answer of TMDB's was recorded, and no title,
 // number or picture of theirs is here: their terms exclude it (docs/briefs/CMP-06.md §7).
 //
@@ -6,11 +6,88 @@
 // the language asked has the English one in its place, then the original one.
 import type { IncomingHttpHeaders, RequestListener } from 'node:http';
 import { Agent } from 'node:https';
-import { foldWords, type Result } from '@salon/core/domain';
+import { foldWords, type GenreId, type Result } from '@salon/core/domain';
+import type { Clock } from '@salon/core/ports';
 import { certificateFor, startPanel, type Panel } from '../search-index/outbound.test-support.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 
 export const TOKEN = 'KEY-PART-1.KEY-PART-2.KEY-PART-3';
+
+/** A clock that stands still until `pass`. */
+export function testClock(from = 1_798_000_000_000) {
+  let time = 0;
+  const timers = new Map<() => void, number>();
+  return {
+    now: () => from + time,
+    monotonic: () => time,
+    after(ms: number, fn: () => void) {
+      timers.set(fn, time + ms);
+      return () => {
+        timers.delete(fn);
+      };
+    },
+    pass(ms: number) {
+      time += ms;
+      for (const [fn, at] of timers) if (at <= time && timers.delete(fn)) fn();
+    },
+    waiting: () => timers.size,
+  };
+}
+
+/** A clock that is at once where somebody waits for it to be: hours of a pass take a moment. */
+export function jumpingClock(from: number): Clock & { spend(ms: number): void } {
+  let time = 0;
+  return {
+    now: () => from + time,
+    monotonic: () => time,
+    after(ms, fn) {
+      const jump = setImmediate(() => {
+        time += ms;
+        fn();
+      });
+      return () => {
+        clearImmediate(jump);
+      };
+    },
+    spend(ms) {
+      time += ms;
+    },
+  };
+}
+
+/**
+ * Their numbers with the English word for each, from the two genre pages of the public documentation
+ * (2026-12-25), and where it goes.
+ */
+export const GENRE_TABLE: readonly (readonly [number: number, word: string, ours: readonly GenreId[]])[] = [
+  [28, 'Action', ['action']],
+  [12, 'Adventure', ['action']],
+  [16, 'Animation', ['animation']],
+  [35, 'Comedy', ['comedy']],
+  [80, 'Crime', ['crime']],
+  [99, 'Documentary', ['documentary']],
+  [18, 'Drama', ['drama']],
+  [10751, 'Family', ['family']],
+  [14, 'Fantasy', ['fantasy']],
+  [36, 'History', ['history']],
+  [27, 'Horror', ['horror']],
+  [10402, 'Music', ['music']],
+  [9648, 'Mystery', ['thriller']],
+  [10749, 'Romance', ['romance']],
+  [878, 'Science Fiction', ['science-fiction']],
+  [10770, 'TV Movie', []],
+  [53, 'Thriller', ['thriller']],
+  [10752, 'War', ['war']],
+  [37, 'Western', ['western']],
+  [10759, 'Action & Adventure', ['action']],
+  [10762, 'Kids', ['family']],
+  [10763, 'News', []],
+  [10764, 'Reality', []],
+  [10765, 'Sci-Fi & Fantasy', ['fantasy', 'science-fiction']],
+  [10766, 'Soap', []],
+  [10767, 'Talk', []],
+  [10768, 'War & Politics', ['war']],
+];
 
 /** An invented film (`movie`) or series (`tv`). */
 export interface Invented {
@@ -33,6 +110,10 @@ export interface MockAnswer {
   readonly status: number;
   readonly body: unknown;
 }
+const GENRE_LIST: MockAnswer = {
+  status: 200,
+  body: { genres: GENRE_TABLE.map(([id, name]) => ({ id, name })) },
+};
 
 /** What it answers to an address, `/3/…`. */
 export function mockTmdb(all: readonly Invented[]): (address: string) => MockAnswer {
@@ -97,6 +178,7 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
 
   return (address) => {
     const { pathname, searchParams } = new URL(address, 'https://tmdb.example');
+    if (/^\/3\/genre\/(movie|tv)\/list$/.test(pathname)) return GENRE_LIST;
     const [, isSearch, path = '', id] =
       /^\/3\/(search\/)?(movie|tv)(?:\/(\d+))?$/.exec(pathname) ?? [];
     if (isSearch !== undefined) return search(path, searchParams);
