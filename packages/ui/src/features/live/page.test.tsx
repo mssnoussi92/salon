@@ -132,7 +132,7 @@ describe('the laptop’s wall (05 §4.6)', () => {
     await settle();
     expect(wall(l)).toEqual(['Category 2']);
     l.clock.advance(500);
-    expect(wall(l)).toEqual(['Category 2', liveEn['live.loading']('Category 2')]);
+    expect(wall(l)).toEqual(['Category 2', plain(liveEn['live.loading']('Category 2'))]);
     expect(plate()).not.toBeNull();
     answer();
     await settle();
