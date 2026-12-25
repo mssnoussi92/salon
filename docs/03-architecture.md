@@ -326,7 +326,7 @@ flowchart LR
 |---|---|---|
 | `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `maintenance`); at most 4 lookup sessions; idle ones close after 10 min (ADR-0020 §1) |
 | `PlayHolds` | `core/app/sources` (L3) | Holds the account of each resolve while it plays, then lets it go (§1.4) |
-| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in the other accounts: for a film, a series or an episode their indexes on the home server, by title (`CORE-21`), then each account's category list and at most 2 categories by key, on 3 servers at once, one account at a time on each, every request once and for 6 s at most (`CORE-21b`); never `listAllItems`, nor a build, nor what that account's library hides (§2.4) |
+| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in the other accounts: for a film, a series or an episode their indexes on the home server, by title (`CORE-21`), then each account's category list and at most 2 categories by key, on 3 servers at once, one account at a time on each, every request once and with 6 s to begin to be answered; one look for an item, whoever asks for it (`CORE-21b`); never `listAllItems`, nor a build, nor what that account's library hides (§2.4) |
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
@@ -682,7 +682,7 @@ The Data API types (`core/data/api.ts`) are a TL contract inside L2's folder. Ev
 ```ts
 interface Cached<T> { data: T; fetchedAt: number; stale: boolean; origin: 'cache' | 'network' }
 interface LoadOpts { priority?: RequestPriority; signal?: AbortSignal; forceRefresh?: boolean;
-  retry?: 'never' }                                                                // once, nothing refreshed behind (CORE-21b)
+  answerWithinMs?: number }              // asked once, from the sending to the headers; nothing refreshed behind (CORE-21b)
 
 /** What a revalidation event is about, so a screen model can tell whether it concerns the list it shows. */
 type CacheRef =
