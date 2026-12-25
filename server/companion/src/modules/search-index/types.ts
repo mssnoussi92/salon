@@ -20,9 +20,8 @@ export interface BuildRequest {
 export const BUILD_STEPS = ['categories', 'live', 'movie', 'series', 'saving'] as const;
 export type BuildStep = (typeof BUILD_STEPS)[number];
 
-/** The worker's share of the memory (QA-15 §8; ADR-0011 §6), and what V8 makes of it. */
+/** The worker's share of the memory (QA-15 §8; ADR-0011 §6; bounded-worker.ts). */
 export const HEAP_MB = { old: 150, young: 24 } as const;
-export const HEAP_LIMIT_BYTES = (HEAP_MB.old + HEAP_MB.young) * 1024 * 1024;
 
 /**
  * What the API answers: the contract's status (CORE-01e). `builtAt` and `counts` are the last good
@@ -119,6 +118,11 @@ export interface IndexFile {
   readonly counts: TitleCounts;
   /** Absent from a file of before CHORE-SEARCH-17: made by older rules, whichever. */
   readonly rules?: RuleVersions | undefined;
+  /**
+   * When facts of the film database were last put in (CMP-06; fill-file.ts); absent: it holds none.
+   * With `builtAt` it says which writing of the file this is, and it is what their age counts from.
+   */
+  readonly filledAt?: number | undefined;
 }
 
 /** The folder of finished files (index-files.ts). Each first line is read once. */
@@ -138,10 +142,22 @@ export interface IndexFiles {
    * next clean-up finds it again, unless a build has put a new one in its place.
    */
   lost(indexId: IndexId, problem: FileProblem): Promise<void>;
+  /** Those that can be read, in no order. */
+  all(): readonly (readonly [IndexId, IndexFile])[];
+  /**
+   * What fill-file.ts wrote beside the index's file takes its place, unless a build has put a newer
+   * one there since. Its last use and its age stay as they were.
+   */
+  fill(indexId: IndexId, filled: Pick<IndexFile, 'builtAt' | 'filledAt'>): Promise<void>;
+  /**
+   * The film database was taken away: every file that holds some of its facts goes. A device that asks
+   * has its index built again.
+   */
+  forgetFilled(): Promise<void>;
   /**
    * Knows the files it finds, and removes what 30 days, the disk budget or another format rule out,
-   * but never the one just built; and every part, so never call it while a build writes one. Gives
-   * the indexes of those parts.
+   * but never the one just built; every part, so never call it while a build writes one; and what a
+   * filling left behind. Gives the indexes of those parts.
    */
   sweep(justBuilt?: IndexId): Promise<readonly IndexId[]>;
   count(): number;

@@ -60,7 +60,7 @@ Adult (only when the household shows it) · Provider's categories
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
 ### 3. How a name is read
-1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use. One word turns a marker round: a list called `غير مترجم`, "not subtitled", isn't under "Subtitled" (AM-53). Its tag stays what the language rules say, so for the chip and for US-63 it is subtitled until they read that word too.
+1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use. A list called `غير مترجم`, "not subtitled", isn't under "Subtitled" (AM-53): since AM-58 the language rules read that word themselves, so it has no such tag either.
 2. **The theme,** in those words: a year; then the longest phrase of the table; then words that say nothing here ("films", "channels", a quality, a country, `VIP`, `Network`, `Foreign`). "Play", "plus", "box" and "office" say nothing only next to such a word: else they are part of a name. Nothing left: "all genres" or "general". Unknown words left: "others".
 3. **The country,** for Arabic lists: a code or a name. A list that says no language keeps its country too, for the day a signal places it (§4).
 
@@ -76,15 +76,17 @@ The table is data in English, French and Arabic, with a `dataVersion`: plain wor
 **Where:** in the data worker, with the language tags, kept beside them in the cache (`Category.about`) and read again when a version changes. One number stands for the versions of both tables, so that either change is seen; the names are then read from the cache, and no provider is asked. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included; version 2 of the table takes about a quarter longer than version 1. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
-About four names in ten. Two signals may still place such a list, in this order:
+About four names in ten. Three signals may still place such a list, in this order:
 
 | Signal | It places the list when | Its limit |
 |---|---|---|
+| **The letters of its name** *(AM-58)* | a word of it is in Arabic letters, and none has a letter that Arabic hasn't (`پ چ ژ گ ک ی ٹ ڈ ے`: Persian, Urdu): then with the Arabic lists | Only once the name was read, since a name that nobody has read may have a code |
 | **Its own titles or channels** (`FR - …`, `AR: …`) | at least 10 of them say a language, these are half of the list or more, and 8 in 10 of them agree | Known only once the list was read, so from the next opening. **With an index it isn't needed:** each title is placed by its own marks |
 | **The account's other categories** | at least 10 of the same kind say a language, and 9 in 10 the same one | It says nothing for an account that mixes languages |
 
 - **A signal places, and does nothing else:** no chip, no tag, no effect on US-63 or on subtitles. A wrong guess puts a list in the wrong place; it never hides one: when the language it gives is switched off for that account, the list stays under "Language not said". Such lists come after those whose names say the language.
-- **Each is tried first on the names that do say their language** (§8). It is turned on from 95 right in 100. The numbers of the table are a proposal.
+- **The two that count voices are tried first on the names that do say their language** (§8). Each is turned on from 95 right in 100. Their numbers in the table are a proposal.
+- **The letters are on** (AM-58), for films, series and Live TV. Of about 3,700 real names, 165 lists are written in Arabic letters and say no language (55 of Live TV, 83 of films, 27 of series). 25 of them are "foreign films" or "foreign series" in Arabic, so made for people who read Arabic. Among the names in Arabic letters that do say a language, 84 to 95 % say Arabic. That is under the 95 asked of the others, and accepted: this signal says whom a list is written for, not the language of its films. A name that says another language keeps it.
 - **An English word isn't a sign of English films:** providers write in English for everybody.
 
 **What remains is shown by theme, under "Language not said":** Action, Comedy, Children… with the same twelve at most. A name can say what the films are and not in which language. The foot of "Arabic, action" names "Action, language not said" and opens it.
@@ -97,7 +99,6 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 1. **Two accounts of one server are read as one only when their lists are the same.**
    - *The server* is the account's `sourceKey`, never its `libraryKey`: an account that was replaced may have kept the library of another server, where the same IDs are other channels.
    - *The same lists:* equal categories (IDs and names, so their number too), and then the first list that is opened, asked of both, gives the same streams. **Any difference, and each account is read on its own:** a package with more channels loses none. That one equal list speaks for the others is UNVERIFIED (G0-9).
-   - *What proves nothing, and for how long* (AM-65): two empty lists are equal and prove nothing, so the next list is asked of both too. Live TV, films and series are judged apart. What was learnt holds for 12 h, as long as the cache believes a list, and ends sooner when the categories of one change or when its server or its user name is replaced. It is kept in memory only: a page that starts asks again, which costs one list for each account, and no request while the cache has it.
    - *What proves nothing, and for how long* (AM-65): two empty lists are equal and prove nothing, so the next list is asked of both too. Live TV, films and series are judged apart. What was learnt holds for 12 h, as a list does in the cache, and ends before that when the categories of one change or when its server or its user name is replaced. It is in memory only: a page that starts asks again, one list for each account, and with no request while the cache has it.
    - *Read as one:* the account in use is asked when it is one of them, else the first. The other gives the same streams under its own login, as a source of the row or a copy on the card, and is asked for one only when it plays (ADR-0020 §13). When the first one is refused, the next one is asked in its place.
 2. **The order:** the first list of the server in use, the first of each other server in the accounts' order, then the second ones; an account read on its own comes in its server's turns, after its neighbour. The rows are in that order whichever server answers first; one that hasn't answered in 3 s is passed. A server that hasn't even begun to answer by then goes last and has 10 s the second time; after that its lists are given up, and the foot names its accounts.
@@ -164,7 +165,7 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
-- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0011 (TMDB's numbers in the index), which has the genres from names since PR 5 and `alsoIn`, `unsaid` and the genre counts since PR 4 (AM-52), ADR-0010 (an outgoing call and its key). ADR-0019 and ADR-0007 are amended (AM-54). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. ADR-0011 has the genres from names since PR 5, `alsoIn`, `unsaid` and the genre counts since PR 4 (AM-52), and TMDB's numbers in the index with `CMP-06` PR 4 (AM-56), which also amends ADR-0010 (an outgoing call and its key). ADR-0019 and ADR-0007 are amended (AM-54). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
 - **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.
@@ -191,5 +192,6 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 | 2026-12-25 | §6: `unsaid` made exact, from the contract of the pages. | `US-72` PR 4; AM-52 |
 | 2026-12-25 | §1: where a title is that a provider marks as adult in an ordinary list. | `US-72` PR 5a; AM-57 |
 | 2026-12-25 | §2: names that the device kept come before the accounts that are down; the 5 s start with the first drawing; each rail settles by itself. §1: a title marked adult, until an index answers. | `US-72` PR 2b; AM-64 |
+| 2026-12-25 | §4: a third signal, before the two others and turned on: a name in Arabic letters that says no language stands with the Arabic lists, without a tag. §3: the language rules read `غير مترجم` and `غير مدبلج` themselves. | `US-72` PR 2c; AM-58 |
 | 2026-12-25 | §9: a first pass over the film database runs at any hour, no longer at night alone. | OD-31; `CMP-06` |
 | 2026-12-25 | §5: what proves that two accounts have the same lists, what doesn't, and for how long; a silent server goes last, then is given up; old lists are asked for again in turn; the time of a hundred lists, measured. §10: that proof is in memory. | `US-72` PR 3a; AM-65 |

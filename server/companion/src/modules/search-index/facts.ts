@@ -68,7 +68,7 @@ export const factOf = (
 /**
  * The one place where a fact comes from elsewhere than the title: it fills what is 0, and changes
  * nothing that is there. In this order, each after the one before: the title itself (`factOf`), the
- * names of its lists (list-facts.ts), and TMDB (`CMP-06` PR 4, on a finished file).
+ * names of its lists (list-facts.ts), and TMDB (`CMP-06`, on a finished file: fill-file.ts).
  */
 export const filledFrom = (
   own: TitleFact,
@@ -104,7 +104,9 @@ export type FactCounts = Record<
   | 'genreUnknown'
   /** Not of themselves: only the names of their lists say it (US-72). */
   | 'yearOfList'
-  | 'genreOfList',
+  | 'genreOfList'
+  /** With a number in TMDB, right or wrong (CMP-06). */
+  | 'tmdbId',
   number
 >;
 
@@ -119,6 +121,7 @@ export const noFactCounts = (): FactCounts => ({
   genreUnknown: 0,
   yearOfList: 0,
   genreOfList: 0,
+  tmdbId: 0,
 });
 
 /** Adds a title, with the facts made of it. */
@@ -136,6 +139,7 @@ export function countFact(counts: FactCounts, item: ItemSummary, { own, kept }: 
     genreUnknown: item.genre !== undefined && !hasGenre,
     yearOfList: kept.years !== own.years,
     genreOfList: kept.genres !== own.genres,
+    tmdbId: item.tmdbId !== undefined,
   };
   for (const name of Object.keys(says) as (keyof FactCounts)[]) {
     if (says[name]) counts[name] += 1;

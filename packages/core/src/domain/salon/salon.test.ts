@@ -64,7 +64,7 @@ describe.each(CATALOGUE_KINDS)('the themes of %s', (kind) => {
       ...rulesOf(kind).flatMap(([, rule]) => [...ownWords(rule), ...new Set(genreWords(rule))]),
       ...(kind === 'live' ? [] : Object.values(THEME_RULES.platforms).flat().map(folded)),
       ...[...THEME_RULES.neutral[kind], ...THEME_RULES.links].map(folded),
-      ...[...THEME_RULES.neutralBeside, ...THEME_RULES.not].map(folded),
+      ...[...THEME_RULES.neutralBeside].map(folded),
     ];
     expect(said.filter((word, at) => said.indexOf(word) !== at)).toEqual([]);
     expect(said).not.toContain('');
@@ -239,7 +239,6 @@ describe('the reader (ADR-0024 §3)', () => {
   });
 
   it('N4 it says the languages by the category’s own tags, never by another rule of its own', () => {
-    // But for one word, `غير` before the marker of subtitles (W7).
     for (const { name, kind } of NAMES) {
       const { tags } = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
       const { groups } = readCategory(name, kind);
@@ -491,6 +490,13 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
       });
     }
     expect(groups('FR | غير مترجم')).toEqual(['fr']);
+    for (const word of ['غير مدبلج', 'غير مدبلجة', 'وغير مترجم']) {
+      expect(readCategory(`FR | ${word}`, 'series'), word).toMatchObject({
+        groups: ['fr'],
+        themes: ['general'],
+        unread: [],
+      });
+    }
     // Both kinds in one list, and a word that isn't about subtitles.
     expect(groups('أفلام أجنبية مترجمة وغير مترجمة')).toEqual(['sub']);
     expect(readCategory('FR | غير مثال', 'movie').unread).toEqual(['مثال']);
@@ -509,8 +515,6 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
       });
     }
     expect(readCategory('EN | ˢᵘᵇ', 'movie').groups).toEqual(['en', 'sub']);
-    // Of a marker of several words, the word before the first one counts.
-    expect(readCategory('Films غير English Sub', 'movie').groups).toEqual(['unsaid']);
   });
 
   it('reads a theme, a country and a year in styled letters, in their own part of the name', () => {
@@ -658,6 +662,24 @@ describe('the count (ADR-0024 §8)', () => {
       tried: 0,
       right: 0,
       wouldPlace: 0,
+    });
+  });
+
+  it('M4 the letters are tried on every name in Arabic letters, whatever it says', () => {
+    const names = [
+      'أفلام عربية',
+      'أفلام فرنسية | FR',
+      'أفلام أجنبية',
+      'Action | أكشن',
+      'فیلم',
+      'FR | Action',
+    ];
+    const lists = names.map((name): MeasuredList => ({ kind: 'live', name }));
+    expect(measureReading(lists, 2026).kinds.live.signals.letters).toEqual({
+      given: 4,
+      tried: 2,
+      right: 1,
+      wouldPlace: 2,
     });
   });
 

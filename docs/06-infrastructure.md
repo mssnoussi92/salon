@@ -402,7 +402,7 @@ One user per companion instance means the staging process can't read production'
 │   ├── current -> releases/<buildId>  PRODUCTION: chooses index.html and version.json on :80
 │   └── staging -> releases/<buildId>  STAGING: the same on :8080
 ├── companion/                         deploy:deploy 0755 (empty until v0.2)
-│   ├── releases/<buildId>/            server.mjs, index-worker.mjs (two bundled files) + any native add-ons
+│   ├── releases/<buildId>/            server.mjs, index-worker.mjs, tmdb-worker.mjs (three bundled files) + any native add-ons
 │   ├── current -> releases/<buildId>  read by salon-companion@prod
 │   └── staging -> releases/<buildId>  read by salon-companion@staging
 ├── probe/                             deploy:deploy 0755. Step A: the G0a probe page, served at /probe/ on :80
@@ -769,7 +769,7 @@ SALON_TMDB_TOKEN_FILE=/etc/salon/secrets/prod/tmdb.token     # …/secrets/stagi
 ```
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
 - **The companion refuses to start** when one that it reads is missing or wrong, and names it. Since `CMP-03a` these are also `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE`. It makes the index folder itself, inside the unit's `StateDirectory`; the key must have 32 bytes or more, as step E2 makes it. It doesn't read `SALON_STATE_DIR` and `SALON_QA_SINK`.
-- **`SALON_TMDB`** (`CMP-06`): absent, empty or 0, the film database is off, and the name of its key's file isn't read either. With 1, **a missing key doesn't stop the companion**: it warns at each start, and `/api/v1/health` has `tmdbKey`: `present` or `missing`. It looks whether the file is there, and never reads it for that.
+- **`SALON_TMDB`** (`CMP-06`): absent, empty or 0, the film database is off, and the name of its key's file isn't read either. With 1, **a missing key doesn't stop the companion**: it warns at each start, and `/api/v1/health` has `tmdbKey`: `present`, `missing` (a blank file too), or `refused` once TMDB has said no to it, until it takes it or the companion starts again. **With 0 at a start, all that came from TMDB is deleted:** its answers in `/var/lib/salon/<instance>/tmdb`, and the index files that hold some. With 1 and the key missing nothing is asked, and nothing deleted but what is too old. **A release whose About has no notice of TMDB asks nothing either,** whatever the key; `pnpm build` looks for it, and the log says so at the start.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
 **Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.
@@ -1220,7 +1220,7 @@ sequenceDiagram
   participant S as CT 110 (deploy user, salon-activate)
   participant C as salon-companion@staging (v0.2)
   participant K as Caddy staging site (:8080)
-  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion with server.mjs and index-worker.mjs from v0.2]
+  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion with server.mjs and its two workers from v0.2]
   L->>L: checks: size budgets, SEC-08 content-free scan, version.json.buildId == BUILD_ID, mode production|test
   L->>S: rsync -a dist/web/ → .incoming/BUILD_ID/web/ [and dist/companion/ → .incoming/BUILD_ID/companion/]
   L->>S: ssh salon salon-activate --channel staging BUILD_ID

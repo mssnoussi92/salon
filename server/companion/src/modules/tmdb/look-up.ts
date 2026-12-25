@@ -11,11 +11,11 @@
 //
 // The names of the fields and the parameters are those of TMDB's public documentation, read on
 // 2026-12-25 (docs/briefs/CMP-06.md §3). A film has a `title`, a series a `name`.
-import { itemFactsOf, ratingTenths, type Result, type SmartKind } from '@salon/core/domain';
+import { foldWords, ratingTenths, type Result, type SmartKind } from '@salon/core/domain';
 import { yearByte } from '../search-index/facts.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 import { genreBitsOf } from './genres.ts';
-import type { TmdbQuestion } from './question.ts';
+import { withoutYear, type TmdbQuestion } from './question.ts';
 
 /** Numbers only, each as the index file writes it (search-index/facts.ts). */
 export interface TmdbFacts {
@@ -69,14 +69,22 @@ function yearOf(entry: Entry, kind: SmartKind): number | undefined {
   return year === undefined ? undefined : Number(year);
 }
 
-/** Whether one of these titles, and the year, are the ones asked about. */
-function isSame({ kind, words, year }: TmdbQuestion, entry: Entry, titles: readonly unknown[]) {
+/**
+ * Whether one of these titles, and the year, are the ones asked about. All the words of TMDB's title
+ * count: only a list writes a code or a quality mark into one, so there `The Backup Plan` is never
+ * `The Plan`.
+ */
+function isSame(question: TmdbQuestion, entry: Entry, titles: readonly unknown[]): boolean {
+  const { kind, words, alsoWords, year } = question;
   const itsYear = yearOf(entry, kind);
   if (year !== undefined && year !== itsYear) return false;
-  const given = itsYear === undefined ? {} : { year: itsYear };
-  return titles.some(
-    (name) => typeof name === 'string' && itemFactsOf({ kind, name, ...given }, [])?.key === words,
-  );
+  return titles.some((title) => {
+    if (typeof title !== 'string') return false;
+    const own = foldWords(title);
+    return [own, withoutYear(own, itsYear)]
+      .map((one) => one.join(' '))
+      .some((one) => one !== '' && (one === words || one === alsoWords));
+  });
 }
 
 const factsOf = (entry: Entry, kind: SmartKind, genres: readonly unknown[]): TmdbFacts => {

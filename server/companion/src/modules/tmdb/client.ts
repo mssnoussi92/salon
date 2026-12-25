@@ -8,14 +8,14 @@
 // - the owner's key goes in the `Authorization` header and nowhere else. An address, a title or the
 //   key is in no failure: that is a code. This file logs nothing.
 //
-// Nothing starts it yet: the night does (pull request 4).
+// The worker of a stretch has one (tmdb-worker.ts).
 import { Agent, request } from 'node:https';
 import type { IncomingMessage } from 'node:http';
-import { pipeline, type Readable } from 'node:stream';
-import { createGunzip } from 'node:zlib';
+import { gunzipSync } from 'node:zlib';
 import type { Result } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
 import { retryAfterMs } from '../../retry-after.ts';
+import type { Unbroken } from '../search-index/worker-end.ts';
 
 const HOST = 'api.themoviedb.org';
 
@@ -31,7 +31,7 @@ export const WAIT_MS = 10_000;
 export const LONGEST_WAIT_MS = 24 * 60 * 60_000;
 
 export type TmdbFailure =
-  /** Too many requests. The client waits by itself; whoever counts them ends the night. */
+  /** Too many requests. The client waits by itself; whoever counts them ends the pass (stretch.ts). */
   | { readonly code: 'limited'; readonly waitMs: number }
   | {
       readonly code:
@@ -45,7 +45,7 @@ export type TmdbFailure =
         | 'too-large'
         /** No JSON, or not what the documentation says. */
         | 'bad-answer'
-        /** By our own signal: the night is over, or a build wants the machine. */
+        /** By our own signal: the companion stops, or a build wants the machine. */
         | 'stopped';
     };
 
@@ -56,6 +56,8 @@ export interface TmdbClient {
     params: Readonly<Record<string, string>>,
     signal: AbortSignal,
   ): Promise<Result<unknown, TmdbFailure>>;
+  /** For the log: how many were sent, and the bytes of their answers' bodies, as they came. */
+  sent(): { readonly requests: number; readonly bytes: number };
   /** Closes the connection. One asked for later opens another. */
   close(): void;
 }
@@ -66,6 +68,8 @@ export interface TmdbClientDeps {
   readonly clock: Clock;
   /** A test's, which connects to a server of its own. */
   readonly agent?: Agent;
+  /** In a worker that can be ended, for each answer that is unzipped (worker-end.ts). */
+  readonly unbroken?: Unbroken;
 }
 
 type Answer = Result<unknown, TmdbFailure>;
@@ -78,18 +82,26 @@ const REFUSED: Readonly<Record<number, Code>> = {
   404: 'not-found',
 };
 
-/** The body, unzipped, or undefined as soon as it is too large. */
+/** The body as it came, or undefined as soon as it is too large. */
 async function bodyOf(response: IncomingMessage): Promise<Buffer | undefined> {
-  const isZipped = response.headers['content-encoding']?.toLowerCase() === 'gzip';
-  const body: Readable = isZipped ? pipeline(response, createGunzip(), () => undefined) : response;
   const chunks: Buffer[] = [];
   let bytes = 0;
-  for await (const chunk of body as AsyncIterable<Buffer>) {
+  for await (const chunk of response as AsyncIterable<Buffer>) {
     bytes += chunk.length;
     if (bytes > MAX_ANSWER_BYTES) return undefined;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+/** Undefined for one that would be too large. */
+function unzipped(body: Buffer): Buffer | undefined {
+  try {
+    return gunzipSync(body, { maxOutputLength: MAX_ANSWER_BYTES });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') return undefined;
+    throw error;
+  }
 }
 
 function parsed(body: Buffer): Answer {
@@ -100,26 +112,36 @@ function parsed(body: Buffer): Answer {
   }
 }
 
+/** Until then, or until `signal` says stop. */
+export const pause = (
+  clock: Pick<Clock, 'after'>,
+  ms: number,
+  signal: AbortSignal,
+): Promise<void> =>
+  new Promise((resolve) => {
+    const done = (): void => {
+      cancel();
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const cancel = clock.after(ms, done);
+    signal.addEventListener('abort', done);
+    // Said already: nothing would say it again.
+    if (signal.aborted) done();
+  });
+
 export function createTmdbClient({
   token,
   clock,
   agent = new Agent({ keepAlive: true, maxSockets: 1 }),
+  unbroken = (make) => make(),
 }: TmdbClientDeps): TmdbClient {
   /** Settles when no request is under way. */
   let last: Promise<unknown> = Promise.resolve();
   /** On the clock that never goes back. */
   let notBefore = -Infinity;
-
-  const pause = (ms: number, signal: AbortSignal): Promise<void> =>
-    new Promise((resolve) => {
-      const done = (): void => {
-        cancel();
-        signal.removeEventListener('abort', done);
-        resolve();
-      };
-      const cancel = clock.after(ms, done);
-      signal.addEventListener('abort', done);
-    });
+  let requests = 0;
+  let bytes = 0;
 
   async function ask(path: string, signal: AbortSignal): Promise<Answer> {
     const sent = request({
@@ -143,14 +165,18 @@ export function createTmdbClient({
       if (status === 429) {
         const told = retryAfterMs(headers['retry-after'], clock.now()) ?? WAIT_MS;
         const waitMs = Math.min(told, LONGEST_WAIT_MS);
-        notBefore = clock.monotonic() + waitMs;
+        // Never sooner than what is known already.
+        notBefore = Math.max(notBefore, clock.monotonic() + waitMs);
         return { ok: false, error: { code: 'limited', waitMs } };
       }
       if (status !== 200) return failed(REFUSED[status] ?? 'unavailable');
       const body = await bodyOf(response);
       if (body === undefined) return failed('too-large');
       isWhole = true;
-      return parsed(body);
+      bytes += body.length;
+      const isZipped = headers['content-encoding']?.toLowerCase() === 'gzip';
+      const text = isZipped ? unbroken(() => unzipped(body)) : body;
+      return text === undefined ? failed('too-large') : parsed(text);
     } finally {
       // Its connection too. One whose answer was read whole is kept for the next request.
       if (!isWhole) sent.destroy();
@@ -162,9 +188,10 @@ export function createTmdbClient({
       if (signal.aborted) return failed('stopped');
       const wait = notBefore - clock.monotonic();
       if (wait <= 0) break;
-      await pause(wait, signal);
+      await pause(clock, wait, signal);
     }
     notBefore = clock.monotonic() + GAP_MS;
+    requests += 1;
     const limit = new AbortController();
     const cancel = clock.after(TIMEOUT_MS, () => {
       limit.abort();
@@ -187,6 +214,7 @@ export function createTmdbClient({
       last = answer;
       return answer;
     },
+    sent: () => ({ requests, bytes }),
     close() {
       agent.destroy();
     },

@@ -70,8 +70,8 @@ export interface ContentLanguageState {
 }
 
 /**
- * What `isItemVisible` reads of an item: an `ItemSummary` from a list, or a library record's
- * `ItemSnapshot`. A snapshot saved without these fields is shown, unfiltered.
+ * What `isItemVisible` and `isRecordVisible` read of an item: a title that the search or an
+ * index gave, or a library record's `ItemSnapshot`. A snapshot saved without these fields is shown, unfiltered.
  */
 export type VisibilityItem = Pick<ItemSnapshot, 'adult' | 'categoryIds' | 'langTags'>;
 
@@ -124,10 +124,11 @@ export interface ContentLanguageService {
   /** The visible categories of a section's list, in its order (US-19 AC1, US-26 AC1, US-63 AC8). */
   visibleCategories(kind: CatalogueKind, categories: readonly Category[]): Category[];
   /**
-   * An item in a list or a library row (US-16 AC5, US-49 AC1): hidden when it is adult and adult
-   * categories are hidden; otherwise visible when one of its categories is. A category of a list
-   * this service has seen is judged as in that list; another one by the override stored under its
-   * ID and the item's own tags. An `episode` follows its series' categories.
+   * A title of the search or of a smart category (US-37 AC6, US-49 AC1): hidden when it is adult and adult categories are
+   * hidden; otherwise visible when one of its categories is. A category of a list this service has seen
+   * is judged as in that list; another one by the override stored under its ID and the item's own tags,
+   * and an item without a category by its own tags alone. An `episode` follows its series' categories.
+   * Not for a row of the library (`isRecordVisible`), nor for a list, whose categories were judged.
    */
   isItemVisible(kind: ItemKind, item: VisibilityItem): boolean;
   /**

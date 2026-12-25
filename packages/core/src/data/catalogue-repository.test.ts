@@ -15,6 +15,7 @@ import {
   type ItemSummary,
   type TagCategories,
 } from '../domain/index.ts';
+import { RULES_V1 } from '../domain/language/rules.test-support.ts';
 import { MB, type Db } from '../ports/index.ts';
 import type { Revalidated } from './api.ts';
 import {
@@ -287,6 +288,38 @@ describe('categories', () => {
       expect(await read).toMatchObject({ origin: 'cache', data: [{ langTags: ['fr'] }] });
       await flush();
       expect(stored(storage)).toMatchObject([{ rulesVersion: TODAY }]);
+    });
+
+    it('late for a fresh list of older rules: it comes as it was, then with the new tags', async () => {
+      const storage = createMemoryStorage();
+      const clock = testClock();
+      const old: ContentLanguageRules = { ...RULES_V1, dataVersion: TODAY - 1 };
+      const first = await setup({ storage, clock, tagger: createCategoryTagger(old) });
+      const names = [category('live', '1', 'FR | Example'), category('live', '2', 'TR • Example')];
+      first.source.categories.set('live', names);
+      const { fetchedAt } = await first.repo.categories('live');
+      await flush();
+
+      const tagger = lateTagger();
+      const { repo, source, events } = await setup({ storage, clock, tagger });
+      const read = repo.categories('live');
+      await flush();
+      clock.advance(WAIT_MS);
+      const before = await read;
+      expect(before.origin).toBe('cache');
+      expect(tagsOf(before)).toEqual(['fr', '']);
+      await flush();
+      expect(events).toEqual([]);
+
+      tagger.give();
+      await flush();
+      expect(events).toEqual([{ ref: { store: 'categories', kind: 'live' }, changed: true }]);
+      const after = await repo.categories('live');
+      expect(tagsOf(after)).toEqual(['fr', 'other']);
+      expect(after.fetchedAt).toBe(fetchedAt);
+      await flush();
+      expect(stored(storage)).toMatchObject([{ rulesVersion: TODAY }]);
+      expect(source.count('listCategories')).toBe(0);
     });
 
     it('refused: a new list has no tags; they are asked for again, and the screens are told', async () => {

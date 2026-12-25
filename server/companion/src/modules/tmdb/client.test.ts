@@ -16,7 +16,7 @@ import {
 } from './client.ts';
 import { lookUp } from './look-up.ts';
 import { questionOf } from './question.ts';
-import { mockTmdb, startMockTmdb, TOKEN, type MockServer } from './tmdb.test-support.ts';
+import { mockTmdb, startMockTmdb, testClock, TOKEN, type MockServer } from './tmdb.test-support.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
@@ -26,27 +26,6 @@ const undo: (() => unknown)[] = [];
 afterEach(async () => {
   for (const one of undo.splice(0).reverse()) await one();
 });
-
-/** A clock that stands still until `pass`. */
-function testClock() {
-  let time = 0;
-  const timers = new Map<() => void, number>();
-  return {
-    now: () => NOW + time,
-    monotonic: () => time,
-    after(ms: number, fn: () => void) {
-      timers.set(fn, time + ms);
-      return () => {
-        timers.delete(fn);
-      };
-    },
-    pass(ms: number) {
-      time += ms;
-      for (const [fn, at] of timers) if (at <= time && timers.delete(fn)) fn();
-    },
-    waiting: () => timers.size,
-  };
-}
 
 async function start(answer: RequestListener, name?: string) {
   const server = await startMockTmdb(answer, name);
@@ -111,6 +90,28 @@ describe('a request', () => {
       res.setHeader('Content-Encoding', 'gzip').end(gzipSync('{"page":1}'));
     });
     expect(await ask(client)).toEqual(OK);
+  });
+
+  it('is unzipped in one piece, whoever ends the worker, and its bytes are counted as they came', async () => {
+    const zipped = gzipSync('{"page":1}');
+    const server = await startMockTmdb((_req, res) => {
+      res.setHeader('Content-Encoding', 'gzip').end(zipped);
+    });
+    undo.push(server.close);
+    let unbroken = 0;
+    const client = createTmdbClient({
+      token: TOKEN,
+      clock: testClock(),
+      agent: server.agent,
+      unbroken: (make) => {
+        unbroken += 1;
+        return make();
+      },
+    });
+    expect(client.sent()).toEqual({ requests: 0, bytes: 0 });
+    expect(await ask(client)).toEqual(OK);
+    expect(unbroken).toBe(1);
+    expect(client.sent()).toEqual({ requests: 1, bytes: zipped.length });
   });
 
   it('has a connection of its own when no test gives one, and none before it is asked', async () => {
@@ -274,6 +275,28 @@ describe('the pace', () => {
     clock.pass(1);
     expect(await next).toEqual(OK);
   });
+});
+
+it('a 429 whose time is nearly over doesn’t shorten the pace', async () => {
+  // A date has no milliseconds: this one is 40 ms ahead of the clock.
+  const soon = new Date(Math.ceil((NOW + 1) / 1_000) * 1_000);
+  const clock = testClock(soon.getTime() - 40);
+  let isFirst = true;
+  const server = await startMockTmdb((req, res) => {
+    if (isFirst) json({}, 429, { 'Retry-After': soon.toUTCString() })(req, res);
+    else ok(req, res);
+    isFirst = false;
+  });
+  undo.push(server.close);
+  const client = createTmdbClient({ token: TOKEN, clock, agent: server.agent });
+  expect(await ask(client)).toEqual(failure('limited', { waitMs: 40 }));
+  const next = ask(client);
+  await vi.waitFor(() => expect(clock.waiting()).toBe(1), SOON);
+  clock.pass(GAP_MS - 1);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(server.asked).toHaveLength(1);
+  clock.pass(1);
+  expect(await next).toEqual(OK);
 });
 
 describe('a stop', () => {

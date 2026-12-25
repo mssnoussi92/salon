@@ -4,7 +4,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory). With `SALON_TMDB=1` also `tmdbKey`: `present` or `missing` |
+| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory). With `SALON_TMDB=1` also `tmdbKey`: `present`, `missing` or `refused` (by TMDB) |
 | `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): a feature is `true` while its module runs; `appOrigins` from the settings |
 | `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
 | `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
@@ -39,6 +39,8 @@ pnpm build && pnpm companion:memory
 ```
 
 It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with as many indexes in memory as it keeps, and during a build beside searches. It also judges the time to reload an index, a hundred searches in five accounts (French, English, Arabic), the first and the last pages of five smart categories there, and the size of the answers. All of it goes over the API. About 40 seconds, Linux only; it ends with 1 above any limit. The times are wall-clock times: on a busy laptop they can be ten times longer. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
+
+`pnpm build && pnpm companion:films` does the same for a pass of the film database (`CMP-06`): 133,647 invented titles in five accounts, a stand-in for TMDB on this machine, and a person who searches meanwhile. Two minutes; by hand, not in CI.
 
 ## The handoff
 
@@ -89,7 +91,7 @@ Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5
 | `SALON_INDEX_DIR` | The folder of the search indexes. Made at the first start, 0700, when the folder around it is there |
 | `SALON_INDEX_DISK_BUDGET_MB` | The room they may take: above it the longest unused goes first |
 | `SALON_INDEX_HMAC_KEY_FILE` | The file with the key that signs their IDs, 32 bytes or more. With a new key every index is built again |
-| `SALON_TMDB` | 1: the film database TMDB is used (`CMP-06`). Absent, empty or 0: off |
+| `SALON_TMDB` | 1: the film database TMDB is used (`CMP-06`), by a release whose About has its notice and logo. Absent, empty or 0: off, and what came from it is deleted at the start |
 | `SALON_TMDB_TOKEN_FILE` | Read with 1 only: the file with its key, which the owner types with `salon-tmdb-key`. Missing: a warning at each start and in `health`, and the companion runs |
 
 Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit), `SALON_STATE_DIR`, `SALON_QA_SINK` (`GZ-02`).
@@ -110,7 +112,7 @@ Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in 
 
 ## Build and deploy
 
-- `pnpm build` writes `dist/companion/`: `server.mjs` (our code and `@salon/core`), `index-worker.mjs` (the same for the worker of an index build, `CMP-03a`), `node_modules` (Fastify and its packages) and `version.json`, the web build's own, so one release has one `buildId`.
-- `pnpm build:check` runs the worker alone, then starts that build, reads its `buildId` from `health` and stops it. SEC-08 scans both bundles.
+- `pnpm build` writes `dist/companion/`: `server.mjs` (our code and `@salon/core`), `index-worker.mjs` (the same for the worker of an index build, `CMP-03a`), `tmdb-worker.mjs` (for the one that asks the film database, `CMP-06`), `node_modules` (Fastify and its packages) and `version.json`, the web build's own, so one release has one `buildId`.
+- `pnpm build:check` runs the two workers alone, then starts that build, reads its `buildId` from `health` and stops it. SEC-08 scans the three bundles.
 - `scripts/deploy.sh` uploads it with the web app when staging has the companion installed, and deploys web only otherwise or with `--web-only`.
 - `node server/companion/src/main.ts` runs it alone from source, with the variables above set.
