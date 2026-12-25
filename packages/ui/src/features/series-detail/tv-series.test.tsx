@@ -137,14 +137,14 @@ describe('the arrival (J8)', () => {
 
 describe('the paths (05 §5.4)', () => {
   it('a card has its number and its thread, without a picture too', async () => {
-    const bare = [episode(1, 1), episode(1, 2)].map(({ image: _none, ...rest }) => rest);
+    const bare = season(1, 2).map((each) => ({ ...each, image: undefined as never }));
     const s = await start({
       catalogue: answering(showDetail('42', bare)),
       library: library([episode(1, 2), 750]),
     });
     const cards = [...s.host.querySelectorAll('[data-focus-id$="/episodes-1"] button')];
     expect(cards.map((card) => /E\d/.exec(card.textContent ?? '')?.[0])).toEqual(['E1', 'E2']);
-    expect(cards[1]?.textContent).toContain('in progress');
+    expect(cards[1]?.textContent).toContain('In progress');
   });
 
   it('along the episodes the wall follows; Down, the seasons, which show theirs at once', async () => {

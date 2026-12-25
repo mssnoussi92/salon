@@ -3,7 +3,6 @@
 // that waits under the keys, and the table that rises for it. What the page does is tv-film.test.tsx's.
 // Placeholders only.
 import type { ItemSummary, MovieDetail } from '@salon/core/domain';
-import type { LibraryService } from '@salon/core/app';
 import { itemKeyOf } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
