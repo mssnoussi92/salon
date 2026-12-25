@@ -32,7 +32,7 @@ export interface SnapshotExtras {
   readonly seriesId?: string;
   /**
    * An episode's categories are its series' (it has none of its own): pass them so the rule judges
-   * it by them (CORE-18b `isItemVisible`).
+   * it by them (CORE-18b `isRecordVisible`).
    */
   readonly categoryIds?: readonly string[];
   /** A better picture than the summary's (an episode's still, a detail page's poster). */

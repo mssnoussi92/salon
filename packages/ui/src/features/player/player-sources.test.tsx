@@ -430,6 +430,18 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     expect(buttons(s.p)).toContain(playerEn['player.sources.more']);
   });
 
+  it('nothing found, but an account was looked at in part: the panel says that, and the list which one (CORE-21)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.answers.set(B, { state: 'not-found', accountId: B, partly: true });
+    await fail(p, await film(s));
+    expect(p.text()).toContain(playerEn['player.sources.partly']);
+    expect(p.text()).not.toContain(playerEn['player.sources.none']);
+    p.act(() => p.button(playerEn['player.sources.more']).click());
+    await settle();
+    expect(p.text()).toContain(playerEn['player.sources.word.partly']);
+  });
+
   it('Try again plays the first source from its own account, after a copy failed too', async () => {
     const s = await setup();
     const { p, finder } = s;
@@ -461,6 +473,18 @@ describe('"Switch automatically"', () => {
     await fail(p, p.playback.last());
     expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
     expect(p.text()).toContain(labelFor('retry'));
+    expect(buttons(p)).toContain(playerEn['player.sources.more']);
+  });
+
+  it('a copy that isn’t sure doesn’t play by itself: the panel leads to the list (CORE-21)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B, 'likely'));
+    await s.policy().setMode('auto');
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(p.playback.last().accountId).toBe(A);
+    expect(p.text()).toContain(playerEn['player.sources.unsure']);
     expect(buttons(p)).toContain(playerEn['player.sources.more']);
   });
 

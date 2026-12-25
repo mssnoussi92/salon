@@ -10,7 +10,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { failureOf, flush, RecordingLogger, testClock } from '../../data/catalogue.test-support.ts';
 import type { CatalogueRepository, DataClient } from '../../data/index.ts';
-import { appError, fail, type AccountId } from '../../domain/index.ts';
+import { appError, createCategoryTagger, fail, type AccountId } from '../../domain/index.ts';
 import {
   MB,
   writable,
@@ -86,6 +86,7 @@ describe('limits and settings (ADR-0020 §1.4, §2.4, §2.5, §4.1)', () => {
       parallelAccounts: 2,
       maxResults: 200,
       resultTtlMs: 43_200_000,
+      silentMs: 300_000,
     });
   });
 
@@ -560,6 +561,7 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     };
     const transport = new TooLarge();
     const runtime = createDataRuntime({
+      tagger: createCategoryTagger(),
       transport,
       clock: testClock(),
       log: new RecordingLogger(),
