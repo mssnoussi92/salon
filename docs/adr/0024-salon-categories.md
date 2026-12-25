@@ -64,7 +64,7 @@ Adult (only when the household shows it) · Provider's categories
 
 The table is data in English, French and Arabic, with a `dataVersion`: plain words, no service, no channel, no real category. Genres' words come from US-64's table and quality marks from the matching rules, so no word is kept twice. A test refuses a word that has two themes in one kind.
 
-**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included. On the TV: UNVERIFIED.
+**Where:** in the data worker, with the language tags, kept beside them in the cache (`Category.about`) and read again when a version changes. One number stands for the versions of both tables, so that either change is seen; the names are then read from the cache, and no provider is asked. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
 About four names in ten. Two signals may still place such a list, in this order:
@@ -148,7 +148,7 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
-- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (genres from names; TMDB's numbers in the index; `alsoIn`, `unsaid` and the genre counts are there since PR 4, AM-52), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0011 (genres from names; TMDB's numbers in the index; `alsoIn`, `unsaid` and the genre counts are there since PR 4, AM-52), ADR-0010 (an outgoing call and its key). ADR-0019 and ADR-0007 are amended (AM-54). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
 - **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.
