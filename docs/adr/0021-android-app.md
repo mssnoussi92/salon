@@ -33,13 +33,13 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 4. **Two names that can never change,** because storage, updates and Google's registration hang on them:
    - the application id: **`household.salon.app`** (`household` isn't an internet domain, so it borrows nobody's name; `.salon` is one), with `household.salon.app.staging` beside it;
    - the page's address (§2).
-5. **`AND-00` and `UI-21` have decided: web screens on the TV too.** The limits, measured on the CHiQ. **They are written here only** (amended 2026-12-24, AM-44):
+5. **`AND-00` and `UI-21` have decided: web screens on the TV too.** The limits, measured on the owner's TV. **They are written here only** (amended 2026-12-24, AM-44):
 
 | Measured | Limit | If it fails |
 |---|---|---|
 | Key to the frame that shows the focus, pictures loading: Salon's list of 2,000 channels and its wall of films, idle and over a 1080p video | P50 ≤ 100 ms, P90 ≤ 150 ms (M5) | **`UI-21`:** the TV's lists and walls rebuilt on the web, with the real look, and measured again. Too slow with the look: its effects go in the order of 05 §3.7. Still failing: the TV alone goes to Compose, on the same player (plan B, ADR-0023), once the owner has said so (OD-28) |
 | An arrow held: 100 repeats at 50 ms | The focus stops within 100 ms (05 §5.3, rule 5), and all 100 rows have moved | As above |
-| Frames dropped **by the decoder** in 5 min of video with the overlay moving, against the same run without the page. The count at the screen is recorded only | At most 1 in 1,000 more (**set by us,** below) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
+| Frames dropped **by the decoder** in 5 min of video with the overlay moving, against the same run without the page. The count at the screen is recorded only. *(2026-12-25, AM-62)* When the two hours are measured too, they decide this row | At most 1 in 1,000 more (**set by us,** below) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
 | The video's layer in `dumpsys SurfaceFlinger` | `DEVICE` | As above |
 | Memory of all the app's processes over the video, page or Compose: the highest reading **of the two hours** | **≤ 350 MB on this TV** (**set by us,** below). On a TV of 1 GB: ≤ 280, Google's limit [11] | Smaller buffers and lists; then Compose, if it passes |
 | 2 hours, 20 zaps, 3 trips Home | No kill while the app is in front; over the 2 hours, 98 % of the film played (proposed) and no player error | As above |
@@ -58,7 +58,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 - **A bare web page, which nobody had planned, passes** the focus (P50 38 to 49 ms) and moves every row. **It fails** the stop after a held arrow over the video (174 and 287 ms). It had reached 306 MB after five minutes. Its frames at the screen and its two hours weren't measured.
 - The rest passes: the video's layer, the zaps, the trips Home, the WebView, the worker, `/native/`, the redirect. The cold start misses its P50 by 40 ms.
 
-**`UI-21`'s outcome (2026-12-25; [every figure](../qa/and-00-results.md)): the web stays.** The rebuilt lists with the whole look, on the same TV, P50 / P90 in ms:
+**`UI-21`'s outcome (2026-12-25; [every figure](../qa/and-00-results.md) §6): the web stays.** The rebuilt lists with the whole look, on the same TV, P50 / P90 in ms. **Three rows are over their limits;** below the table, why they don't decide:
 
 | | Before | **Rebuilt** | Limit |
 |---|---|---|---|
@@ -67,13 +67,16 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 | 5,000 films | 258 / 319 | **66 / 83** | 100 / 150 |
 | 5,000 films over the video | 414 / 506 | **129 / 171: over** | 100 / 150 |
 | 1,800 categories over the video | 167 / 242 | **164 / 236: over** | 100 / 150 |
+| Five minutes over the video: frames dropped by the decoder | 131 in all | **2.7 per 1,000: over** | 1 per 1,000 |
 | Two hours over the video: frames dropped by the decoder; memory; film played | not measured | **0.1 per 1,000; 311 MB at most; 99.9 %** | 1 per 1,000; 350 MB; 98 % |
 
-- **The look costs nothing that counts:** without the light, the window, the halo and the slide the figures are the same within 2 ms.
+"Before" is Salon's page on 2026-12-24 for the channels, and measured again on the 25th for the films and the categories (the films had 237 / 284 and 354 / 440 the day before).
+
+- **The look changes no row's result.** Over the video, where it was measured, the light, the window, the halo and the slide cost 1 ms at P50, and 4 (films) to 11 ms (channels) at P90.
 - **The films over the video:** no screen of Salon shows that wall over a video. It is looked at again if one ever does.
-- **The categories:** the tool pressed every 400 ms and a category opens 300 ms after the key is up, so each press waited behind an opening. `UI-21b` makes the rail wait at the remote's own pace; measured again on the TV with the next occasion.
-- **A held arrow** goes faster and faster in the rebuilt lists (05 §5.3), so it moves more than 100 rows, and stops 27 to 82 ms after the key. The row of the limits counts the same thing, that no press is lost.
-- **Five minutes** gave 2.7 frames per 1,000 while the tool also read SurfaceFlinger; the two hours, without those readings, gave 0.1. The two hours decide.
+- **The categories over the video,** which Salon does show: the tool pressed every 400 ms and a category opens 300 ms after the key is up, so each press waited behind an opening. `UI-21b` makes the rail wait at the remote's own pace. That it is enough on the TV is UNVERIFIED, and so is the rail without a video: both at the next occasion.
+- **A held arrow** goes faster and faster in the rebuilt lists (05 §5.3), so it moves 187 to 434 rows, where the limit asks for 100. It stops within the limit by the median of its holds, 27 to 82 ms after the key; the slowest single hold took 112, over the video.
+- **The frames of the five minutes** are over the limit, with two freezes of the page (2.2 s and 0.3 s); the video alone lost none. The two hours, at the same pace of presses, gave 0.1 per 1,000, and none in their first five minutes. **From here on the two hours decide this row** (AM-62), as they do for the memory: a household watches for hours. The likely cause is the tool, which read the film's layer all the time in the five minutes and not in the two hours: UNVERIFIED.
 
 **Compose can't call our TypeScript core:** it would need a JavaScript engine in the app, or a port. The measure leaves that out, so it shows native at its best.
 
@@ -229,7 +232,7 @@ Sizes as in 07 §4.0. docs/07 points here for them.
 | | AND-13 | "On this phone" | L | AND-12, `UI-16` | FE |
 | | AND-14 | Next episodes kept, watched ones deleted | M | AND-13 | FE, PLT |
 
-**Before `UI-21`'s result** (OD-28), only `AND-01` and `INF-4a` may start. `INF-4b` waits for the owner's answer about the copies (§12); `AND-02` and what follows wait for the result.
+**`UI-21`'s result is there** (2026-12-25), so `AND-02` and what follows may start, in the order of 07. `INF-4b` waits for the owner's answer about the copies (§12).
 
 **Device order** (§12): the TV is the target (OD-22), so the CHiQ moves ahead of the companion's next items and of the iPhone. The Fold stays the first test device: it is in the owner's hands. The LG stays last.
 
@@ -300,4 +303,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 | 2026-12-23 | §1.5: the 2 hours also ask for 98 % of the film: a picture that stops loses no frame and would have looked perfect | `AND-00`'s dry runs and the code's review |
 | 2026-12-24 | §1.5: `AND-00`'s outcome; the way out is `UI-21`, then Compose; memory 350 MB on this TV, on the two hours; frames by the decoder's count. What may start before `UI-21`'s result | OD-28, [results](../qa/and-00-results.md), AM-44 |
 | 2026-12-25 | §4, §5: the contract is written (`core/ports/native.ts`). What it adds to the table: `error` both ways, `ok`, `secrets.clear`; `app.saveFile` is a secret (an export may hold logins); `released` comes for every load; a stream's address is in `app.openExternal` too, which the table already marked **S**; the downloads and the updates keep their names and get their fields later | `AND-01`; AM-47 |
-| 2026-12-25 | §1.5: `UI-21`'s outcome on the TV: the web stays for the TV's screens, with two rows over their limits and why they don't decide | OD-28, [results](../qa/and-00-results.md), AM-62 |
+| 2026-12-25 | §1.5: `UI-21`'s outcome on the TV: the web stays for the TV's screens, with three rows over their limits and why they don't decide. New: the two hours decide the row of the dropped frames | OD-28, [results](../qa/and-00-results.md), AM-62 |

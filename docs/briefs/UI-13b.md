@@ -109,7 +109,7 @@ No `style` attribute in HTML (values through the CSSOM or classes). The window a
 Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-17`); the touch side (`UI-13c`); J1, J2, J5 to J12, J14 to J18; Search.
 
 ## 11. Open points
-The light, the window, the halo and the slide cost nothing that counts on the owner's TV (`UI-21`, 2026-12-25). UNVERIFIED: the same on the LG, and Home's evening grid on either.
+The light, the window, the halo and the slide change no result on the owner's TV (`UI-21`, 2026-12-25: 1 ms at P50 and 4 to 11 at P90, over a video). UNVERIFIED: the same on the LG, and Home's evening grid on either.
 
 ## Found since this brief was written (2026-12-23)
 - The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
