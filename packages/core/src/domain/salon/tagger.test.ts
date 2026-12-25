@@ -41,15 +41,14 @@ describe('the categories as the data worker reads them', () => {
     expect(read(LISTS).map((category) => ({ ...category, about: undefined }))).toEqual(tag(LISTS));
   });
 
-  it('keep the tag of a list that isn’t subtitled: only Salon’s group knows (AM-53)', async () => {
-    // The chip and the household's languages (US-63) go by the tags, which are the language rules'.
+  it('have no tag for a list that isn’t subtitled: the chip says what Salon’s group does', async () => {
     const read = await createCategoryReader().load();
     const names = ['FR | غير مترجم', 'أفلام أجنبية غير مترجمة', 'FR | غير مترجم XXX'];
     const lists = read(listsOf(names.map((name) => ({ kind: 'movie', name }))));
     expect(lists.map(({ langTags, about }) => [langTags, about?.groups])).toEqual([
-      [['fr', 'sub'], ['fr']],
-      [['sub'], ['unsaid']],
-      [['fr', 'sub'], ['fr']],
+      [['fr'], ['fr']],
+      [[], ['unsaid']],
+      [['fr'], ['fr']],
     ]);
   });
 
@@ -91,9 +90,9 @@ describe('the categories as the data worker reads them', () => {
 
 /** Every word of the table, alone and beside words that change what it says. */
 function namesOfTheTable(): readonly Pick<Category, 'kind' | 'name'>[] {
-  const { themes, neutral, links, neutralBeside, not, platforms, countries } = THEME_RULES;
+  const { themes, neutral, links, neutralBeside, platforms, countries } = THEME_RULES;
   const shared = [
-    ...[...links, ...neutralBeside, ...not, ...Object.values(platforms).flat()],
+    ...[...links, ...neutralBeside, ...Object.values(platforms).flat()],
     ...Object.values(countries).flatMap(({ codes, words }) => [...codes, ...words]),
   ];
   return CATALOGUE_KINDS.flatMap((kind) => {
@@ -114,6 +113,7 @@ function namesOfTheTable(): readonly Pick<Category, 'kind' | 'name'>[] {
  */
 const STORED_BY: Readonly<Record<number, string>> = {
   2002: '67956f5a7f5eb275',
+  3003: '6e6a3dc5d3b3c6d2',
 };
 
 describe('the version of a stored list', () => {

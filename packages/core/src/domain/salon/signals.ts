@@ -1,9 +1,11 @@
-// The two signals that may say the language of a list whose name doesn't (US-72; ADR-0024 §4), and
-// their thresholds. Pure. The count tries them on real names; the rail places a list by those that are on.
+// The signals that may say the language of a list whose name doesn't (US-72; ADR-0024 §4): the letters it
+// is written in, then two that count voices, with their thresholds. Pure. The count tries them on real names; the rail places a list by those that are on.
+import type { Category } from '../catalogue.ts';
+import { isInArabicLetters } from '../language/arabic-letters.ts';
 import { readItemSignals } from '../language/name-reader.ts';
 import { NAME_RULES } from '../language/words.ts';
 import { groupsOf } from './groups.ts';
-import type { LanguageSignal, SalonGroup } from './types.ts';
+import type { SalonGroup } from './types.ts';
 
 export interface SignalRule {
   /**
@@ -19,10 +21,20 @@ export interface SignalRule {
   readonly agreeing: number;
 }
 
-export type SignalRules = Readonly<Record<Exclude<LanguageSignal, 'name'>, SignalRule>>;
+/** One for each of `LANGUAGE_SIGNALS` but the name. The letters have nothing to count. */
+export interface SignalRules {
+  readonly letters: Pick<SignalRule, 'isOn'>;
+  readonly items: SignalRule;
+  readonly account: SignalRule;
+}
 
-/** DATA, and a proposal: the count on real names decides (ADR-0024 §8). It has tried neither yet. */
+/**
+ * DATA. The letters are on by the count on real names (AM-58): it isn't the language of the films that they
+ * say, but who the list is written for. The other two are a proposal, which no count has tried yet
+ * (ADR-0024 §8).
+ */
 export const SIGNAL_RULES: SignalRules = {
+  letters: { isOn: true },
   items: { isOn: false, sayingAtLeast: 10, sayingShare: 50, agreeing: 80 },
   account: { isOn: false, sayingAtLeast: 10, sayingShare: 0, agreeing: 90 },
 };
@@ -59,6 +71,13 @@ export function placeOf(
   if (saying < sayingAtLeast || saying * 100 < all * sayingShare) return undefined;
   return PLACES.find((place) => (of[place] ?? 0) * 100 >= saying * agreeing);
 }
+
+/**
+ * Where the letters place a list: with the Arabic ones, or nowhere. Of a list whose name says no language
+ * only, and once it was read: a name that nobody has read yet may have a code.
+ */
+export const placeByLetters = ({ name, about }: Pick<Category, 'name' | 'about'>) =>
+  about?.groups.includes('unsaid') === true && isInArabicLetters(name) ? 'ar' : undefined;
 
 /** What the names of a list's titles or channels say: a code in front, or a marker. */
 export const voicesOfItems = (names: readonly string[]): Voices =>

@@ -14,6 +14,7 @@ export {
 export { readCategory } from './read.ts';
 export {
   NO_VOICE,
+  placeByLetters,
   placeOf,
   SIGNAL_RULES,
   withVoice,
