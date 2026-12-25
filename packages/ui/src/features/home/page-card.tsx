@@ -163,8 +163,7 @@ export function CardLine({ facts }: { readonly facts: CardFacts }): JSX.Element 
   );
 }
 
-/** The card's frame, whatever it shows: one control for its picture and its words, then its ⋯. */
-function Card(props: {
+interface CardProps {
   readonly id: string;
   readonly order: number;
   readonly title: string;
@@ -178,8 +177,10 @@ function Card(props: {
   /** Its place in the row, for the long press. */
   readonly index?: number;
   readonly onPress: () => void;
-}) {
-  const ref = useControl(props.id, { order: 0 });
+}
+
+/** The card's frame, whatever it shows: one control for its picture and its words, then its ⋯. */
+function Card(props: CardProps) {
   return (
     <FocusZone
       id={`${props.id}.card`}
@@ -188,31 +189,39 @@ function Card(props: {
       rememberLast={false}
       class={cx(styles.card, props.class)}
     >
-      <button
-        ref={ref}
-        type="button"
-        data-card={props.index}
-        class={cx(styles.cardKey, FOCUS_RING_CLASSES.ring)}
-        onClick={props.onPress}
-      >
-        <span class={cx(styles.cardWords, props.more !== undefined && styles.hasMore)}>
-          <ProviderText as="span" text={props.title} class={styles.cardName} />
-          {props.account !== undefined && (
-            <span class={styles.cardAccount} aria-hidden="true">
-              <ProviderText as="span" text={props.account} class={UTILITY_CLASSES.truncate} />
-            </span>
-          )}
-          {props.line}
-        </span>
-        <span class={styles.cardArt}>
-          {props.art}
-          {props.from !== undefined && (
-            <span class={UTILITY_CLASSES.visuallyHidden}>{props.from}</span>
-          )}
-        </span>
-      </button>
+      <CardKey {...props} />
       {props.more}
     </FocusZone>
+  );
+}
+
+/** Its own component: a control belongs to the zone it is drawn in. */
+function CardKey(props: CardProps) {
+  const ref = useControl(props.id, { order: 0 });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-card={props.index}
+      class={cx(styles.cardKey, FOCUS_RING_CLASSES.ring)}
+      onClick={props.onPress}
+    >
+      <span class={cx(styles.cardWords, props.more !== undefined && styles.hasMore)}>
+        <ProviderText as="span" text={props.title} class={styles.cardName} />
+        {props.account !== undefined && (
+          <span class={styles.cardAccount} aria-hidden="true">
+            <ProviderText as="span" text={props.account} class={UTILITY_CLASSES.truncate} />
+          </span>
+        )}
+        {props.line}
+      </span>
+      <span class={styles.cardArt}>
+        {props.art}
+        {props.from !== undefined && (
+          <span class={UTILITY_CLASSES.visuallyHidden}>{props.from}</span>
+        )}
+      </span>
+    </button>
   );
 }
 

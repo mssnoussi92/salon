@@ -58,6 +58,7 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import { homeFeature } from './index.ts';
+import pageStyles from './page.module.css';
 import styles from './tv-home.module.css';
 import type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 
@@ -370,14 +371,15 @@ export function fakePlayer(): {
   return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
 }
 
-/** The pages of a film and of a series: each opens its route, as US-27's and US-33's do. */
+/** The pages of a film and of a series: each opens its route, as US-27's and UI-15's do. */
 export function fakeDetails(): HomeDeps['details'] {
   const opener = (path: string) => ({
     open: vi.fn<HomeDeps['details']['movie']['open']>((navigation, { id }, account) => {
       const own = account === undefined || account === ACCOUNT.id;
       // eslint-disable-next-line compat/compat -- the app's own Navigation, not the browser's
-      navigation.navigate(`${path}/${id}${own ? '' : `?acc=${account}`}`);
-      return true;
+      return navigation.navigate(
+        `${path}/${encodeURIComponent(id)}${own ? '' : `?acc=${account}`}`,
+      );
     }),
   });
   return { movie: opener('/movie'), series: opener('/show') };
@@ -407,8 +409,35 @@ interface HouseholdParts {
   readonly home: HomeAccounts;
 }
 
+/** happy-dom's own controls on its window: `setViewport` resizes it and its media queries follow. */
+interface HappyDomWindow {
+  readonly happyDOM?: {
+    setViewport(viewport: { readonly width: number; readonly height: number }): void;
+  };
+}
+
+/** The windows of the touch layouts (05 §3.1), and happy-dom's own. */
+const WINDOWS = {
+  phone: { width: 412, height: 915 },
+  fold: { width: 884, height: 1104 },
+  side: { width: 882, height: 344 },
+  default: { width: 1024, height: 768 },
+} as const;
+
+function setWindow(name: keyof typeof WINDOWS): void {
+  (window as unknown as HappyDomWindow).happyDOM?.setViewport(WINDOWS[name]);
+}
+
 export interface HomeOptions extends LibraryContent {
   readonly mode?: UiMode;
+  /** The touch layout; by default a phone held upright. */
+  readonly screen?: 'phone' | 'fold' | 'side';
+  /** The device's clock when Home opens; by default the epoch. */
+  readonly at?: number;
+  /** Which rows are in sight; by default all of them. */
+  readonly observer?: typeof IntersectionObserver;
+  /** What the channels show, by their ID (US-23). */
+  readonly programmes?: Readonly<Record<string, readonly Programme[]>>;
   readonly locale?: 'en-GB' | 'fr-FR';
   /** No LibraryService in the app's services (it failed to open). */
   readonly noLibrary?: boolean;
@@ -451,6 +480,11 @@ export interface HomeHarness {
   stop(): void;
 }
 
+/** A card's name: the kit's cards', and the page's own (page-card.tsx, page-evening.tsx). */
+const TITLES = [cardStyles.title, pageStyles.cardName, pageStyles.nowTitle]
+  .map((name) => `.${name ?? 'none'}`)
+  .join(', ');
+
 const running: HomeHarness[] = [];
 
 /** Unmounts every harness the test started: `afterEach(stopHome)`. */
@@ -458,6 +492,8 @@ export function stopHome(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
+  setWindow('default');
+  vi.unstubAllGlobals();
 }
 
 /** The shell with the header and Home at `/home`, as the root wires them. */
@@ -471,10 +507,17 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   document.addEventListener('focusin', follow);
   const ui = createUiMode({ detected: options.mode ?? 'tv' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
+  setWindow(options.mode === 'touch' ? (options.screen ?? 'phone') : 'default');
+  // Without one every row is in sight.
+  vi.stubGlobal('IntersectionObserver', options.observer);
   const clock = manualClock();
+  clock.advance(options.at ?? 0);
   const { household } = options;
   const library = household?.first.library ?? fakeLibrary(options);
   const catalogue = household?.first.catalogue ?? fakeCatalogue(options.seriesDetails);
+  for (const [id, shown] of Object.entries(options.programmes ?? {})) {
+    catalogue.programmes.set(id, shown);
+  }
   const player = fakePlayer();
   const details = fakeDetails();
   const account = writable<HomeAccount | null>(ACCOUNT);
@@ -547,12 +590,10 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     titles: () => [...main().querySelectorAll('h2')].map((h) => h.textContent ?? ''),
     cards(row) {
       const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
-      return [...(zone?.querySelectorAll(`.${cardStyles.title ?? 'none'}`) ?? [])].map(
-        (title) => title.textContent ?? '',
-      );
+      return [...(zone?.querySelectorAll(TITLES) ?? [])].map((title) => title.textContent ?? '');
     },
     card(title) {
-      const found = [...main().querySelectorAll(`.${cardStyles.title ?? 'none'}`)].find(
+      const found = [...main().querySelectorAll(TITLES)].find(
         (element) => element.textContent === title,
       );
       const button = found?.closest('button');

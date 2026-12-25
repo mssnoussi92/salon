@@ -36,7 +36,7 @@ import { ACCOUNTS_PATH } from '../accounts/index.ts';
 import { NextContext, PosterTile, TwinsContext, useCardAccount } from './cards.tsx';
 import { greetingOf, onNow } from './evening.ts';
 import type { HomeModel } from './home-model.ts';
-import { useLongPress } from './long-press.ts';
+import { useLongPress, type LongPressHandlers } from './long-press.ts';
 import { nextDrawings } from './ornaments.ts';
 import { ContinueCard, LastChannelCard, More, goOn, useCardMenu } from './page-card.tsx';
 import { EveningGrid, NowPieces } from './page-evening.tsx';
@@ -124,21 +124,16 @@ function LeadWindow({ model, lead }: { readonly model: HomeModel; readonly lead:
   };
   const press = useLongPress(openLead, () => (title === null ? undefined : 0));
   const key = useMainKey(model, lead);
-  const ref = useControl('window', { order: 0 });
   const name = lead.kind === 'title' ? lead.facts.title : lead.name;
   const facts = lead.kind === 'title' ? lead.facts : null;
   const on = lead.kind === 'channel' ? onNow(programmes.get(lead.channel.itemKey), now) : undefined;
   const begun = title !== null && !isNext(title);
   return (
     <FocusZone id="lead" layout="column" order={0} rememberLast={false} class={styles.lead}>
-      {/* Under the window, whose words let the taps through: only the ⋯ takes its own. */}
-      <button
-        ref={ref}
-        type="button"
-        class={cx(styles.leadKey, FOCUS_RING_CLASSES.ring)}
-        aria-label={t(begun ? 'home.resume.title' : 'home.watch.title', name)}
-        onClick={key?.onPress}
-        {...press}
+      <LeadKey
+        label={t(begun ? 'home.resume.title' : 'home.watch.title', name)}
+        press={press}
+        onPress={key?.onPress}
       />
       <div class={styles.leadWindow}>
         <Window picture={pictureOf(lead)} size="home">
@@ -155,6 +150,25 @@ function LeadWindow({ model, lead }: { readonly model: HomeModel; readonly lead:
         </Window>
       </div>
     </FocusZone>
+  );
+}
+
+/** Under the window, whose words let the taps through: only the ⋯ takes its own. */
+function LeadKey(props: {
+  readonly label: string;
+  readonly press: LongPressHandlers;
+  readonly onPress: (() => void) | undefined;
+}) {
+  const ref = useControl('window', { order: 0 });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx(styles.leadKey, FOCUS_RING_CLASSES.ring)}
+      aria-label={props.label}
+      onClick={props.onPress}
+      {...props.press}
+    />
   );
 }
 
@@ -425,7 +439,7 @@ function ContinueRow(props: {
           <div ref={strip} class={styles.pressable} {...press}>
             <FocusZone
               id="row.continue"
-              layout={pages ? 'free' : 'row'}
+              layout="row"
               order={props.order}
               reveal={rowReveal}
               class={pages ? styles.quarters : styles.strip}
@@ -442,9 +456,15 @@ function ContinueRow(props: {
 
 function byFour(cards: readonly ComponentChildren[]): ComponentChildren {
   return Array.from({ length: Math.ceil(cards.length / PAGE_CARDS) }, (_, page) => (
-    <div key={page} class={styles.quarter}>
+    <FocusZone
+      key={page}
+      id={`continue.page.${String(page)}`}
+      layout="free"
+      order={page}
+      class={styles.quarter}
+    >
       {cards.slice(page * PAGE_CARDS, (page + 1) * PAGE_CARDS)}
-    </div>
+    </FocusZone>
   ));
 }
 

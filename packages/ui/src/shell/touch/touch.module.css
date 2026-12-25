@@ -26,7 +26,7 @@
 @media (width >= 744px) and (height >= 500px) {
   .atHome {
     --light-x: 33.94%;
-    --light-y: 11rem;
+    --light-y: 13rem;
     --light-size: min(26.875rem, 48.64vw) 27.5rem;
   }
 

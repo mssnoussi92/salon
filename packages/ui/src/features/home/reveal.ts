@@ -7,6 +7,6 @@ export function rowReveal(at: FocusTarget, source: FocusSource): void {
   if (source === 'pointer') return;
   if (source !== 'keys' && document.documentElement.dataset.ui !== 'desktop') return;
   document
-    .querySelector(`[data-focus-id="${at.id}"]`)
+    .querySelector(`[data-focus-id=${JSON.stringify(at.id)}]`)
     ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }

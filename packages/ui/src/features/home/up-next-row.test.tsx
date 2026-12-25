@@ -1,11 +1,10 @@
-// Home's Up next row (US-34 AC2; 05 §4.5, §5.4, §5.8) in the real shell, header, focus engine, kit
+// The TV's Up next row on Home (US-34 AC2; 05 §4.5, §5.4, §5.8) in the real shell, header, focus engine, kit
 // and virtualiser: the row between Continue watching and the favourite channels, one card per
-// series with its poster, its title and "S02E05"; no episode twice on Home; the focus map; OK, a
-// click and a tap play the episode at once; no ⋯ on its cards; French. happy-dom with UI-04's
+// series with its poster, its title and "S02E05"; no episode twice on Home; the focus map; OK
+// plays the episode at once; French. The other devices have it in "Continue" (page.test.tsx). happy-dom with UI-04's
 // viewport stubs; placeholders only.
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it } from 'vitest';
-import { homeEn } from './messages.en.ts';
 import {
   ACCOUNT,
   LIBRARY_KEY,
@@ -97,29 +96,5 @@ describe('the focus map and OK (US-34 AC2: one OK plays it)', () => {
     expect(s.focused()).toBe('s/row.channels');
     s.press('up');
     expect(document.activeElement).toBe(s.card('Series 40'));
-  });
-
-  it('desktop: a click plays it', async () => {
-    const s = await startHome({ ...ALL, mode: 'desktop' });
-    sync(() => s.card('Series 42').click());
-    expect(s.player.play.mock.calls[0]?.[1].itemKey).toBe(
-      itemKeyOf(LIBRARY_KEY, 'episode', '42-1x2'),
-    );
-  });
-
-  it('touch: a tap plays it; its cards carry no ⋯ (only Continue watching’s do)', async () => {
-    const s = await startHome({ ...ALL, mode: 'touch', viewport: { inline: 412, block: 300 } });
-    expect(s.titles()[1]).toBe('Up next');
-    const names = [...s.host.querySelectorAll('main button[aria-haspopup="menu"]')].map((button) =>
-      button.getAttribute('aria-label'),
-    );
-    expect(names).toEqual([
-      homeEn['home.card.actions']('Film 1'),
-      homeEn['home.card.actions']('Series 41 · S01E02'),
-    ]);
-    sync(() => s.card('Series 40').click());
-    expect(s.player.play.mock.calls[0]?.[1].itemKey).toBe(
-      itemKeyOf(LIBRARY_KEY, 'episode', '40-2x1'),
-    );
   });
 });
