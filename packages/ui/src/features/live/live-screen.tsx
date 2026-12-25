@@ -1,24 +1,23 @@
-// Live TV on the TV (S10; US-19; UI-21; 05 §3.2, §4.6, §4.14, §4.15, §5.4): the phone, the Fold and the
-// laptop have ./page-live.tsx. What both share is in ./rules.tsx; the TV's painted rows and its wall, which
-// says the channel in focus, are in ./tv-live.tsx.
-// - The category rail at the inline start, then the channel list. The focus starts in the list; the rail
-//   selects on focus once the remote has stopped (shell/tv/rail.ts); Right or OK from the rail moves into
-//   the list; Left from the list returns to the rail on the selected category; Up from the list's first
-//   row reaches ⋯ Category options, then the tabs.
-// - The lists are UI-04's VirtualList. Panels and loading lines stand in the list's place: the rail stays
-//   usable.
-// - Favourites (US-25): each row's star is the list's second focus target (UI-04 DESIGN.md §8), so
-//   Right then OK toggles it (2 presses, 05 §5.9). Favourites heads the rail with a ★.
-// - Across the accounts (US-67; ADR-0020 §4): the same screen over either model of ./live-host.ts.
-//   Grouped, the title counts the accounts, a row says how many sources it has, and the list's foot names
-//   the accounts left out (./foot.tsx); one account's under All accounts, "From “‹nickname›”" stands above
-//   the list.
+// Live TV on the TV (S10; US-19; UI-17, UI-21; 05 §3.2, §4.6, §4.14, §4.15, §5.4): the phone, the Fold and
+// the laptop have ./page-live.tsx. What both share is in ./rules.tsx; the TV's painted rows and its wall,
+// which says the channel in focus, are in ./tv-live.tsx.
+// - The table has two columns: the categories, then the channels, where the focus starts. The rail selects on
+//   focus once the remote has stopped (shell/tv/rail.ts); Right or OK from it moves into the list; Left from
+//   the list returns to it, on the open category; Up from either's first row reaches the tabs.
+// - Right on a channel opens its sheet, the favourite first (J6; ./channel-sheet.tsx), so a favourite is still
+//   2 presses (US-25; 05 §5.9); its star in the row is a mark. A right click and a long press open it too.
+// - No toolbar (J3): Hide this category is in the accounts' sheet, under the category's name.
+// - Panels stand in the list's place: the rail stays usable. What loads is said on the wall, whose line also
+//   says whose channels they are when the accounts aren't together.
+// - Across the accounts (US-67; ADR-0020 §4): the same screen over either model of ./live-host.ts. Grouped, a
+//   row says how many sources it has, and the list's foot names the accounts left out (./foot.tsx).
+// - An entry of the rail is drawn from its name alone. Salon's own categories (US-72 PR 7) add a heading over
+//   a group, a count, and the countries under the open entry: more kinds of rows in the same list.
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useMemo } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { CategoryRow, RowSkeleton } from '../../components/rows.tsx';
-import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useImagePipeline } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
@@ -28,15 +27,12 @@ import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import {
-  CategoryOptionsButton,
-  useCategoryOptions,
-  useCategoryPress,
-} from '../languages/category-options.tsx';
+import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { sourcesSaid } from './across.tsx';
+import { useChannelSheet } from './channel-sheet.tsx';
 import { Foot, listExtent } from './foot.tsx';
-import { FromLine, useFailing } from './from.tsx';
-import { isFavourites, starIdOf } from './lists.ts';
+import { useFailing } from './from.tsx';
+import { isFavourites } from './lists.ts';
 import type { LiveParts } from './live-root.tsx';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
@@ -47,12 +43,14 @@ import {
   selectedIn,
   StatusLine,
   useCategoryName,
+  useChoices,
   useCount,
   useEnterList,
   useFocusFollow,
   useListEntry,
   useMainDefault,
   useMainEntry,
+  useOpenName,
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
@@ -69,6 +67,7 @@ import {
 const { visuallyHidden } = UTILITY_CLASSES;
 
 const NONE: readonly never[] = [];
+const STAGE = { tableTop: 376 } as const;
 
 function CategoryPlaceholder() {
   return <RowSkeleton />;
@@ -100,18 +99,11 @@ const NoTile = () => null;
 
 /** "Sports · 124 channels", the list's name for screen readers: on the TV the wall says it (UI-21). */
 function Title<E extends LiveEntry, R>(props: ModelProps<E, R> & { readonly titleId: string }) {
-  const { model, titleId } = props;
-  const { t } = useTranslator();
-  const category = useStore(model.selected);
-  const count = useCount(model);
+  const name = useOpenName(props.model);
+  const count = useCount(props.model);
   return (
-    <h1 id={titleId} class={visuallyHidden}>
-      {category === null || isFavourites(category) ? (
-        <span>{t(category === null ? 'header.tab.live' : 'live.favourites')}</span>
-      ) : (
-        <ProviderText text={category.name} as="span" />
-      )}
-      {count !== null && <span>{` · ${count.long}`}</span>}
+    <h1 id={props.titleId} class={visuallyHidden}>
+      {count === null ? name : `${name} · ${count.long}`}
     </h1>
   );
 }
@@ -156,6 +148,7 @@ function ChannelArea<E extends LiveEntry, R>(
     [model],
   );
   const pillText = usePillText();
+  const { press, onAction } = useChannelSheet(model, channels);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) {
     return <Panel model={model} list={list} toRail={props.toRail} />;
@@ -166,6 +159,7 @@ function ChannelArea<E extends LiveEntry, R>(
       {...(shown && model.across !== undefined
         ? { style: { maxBlockSize: listExtent(TV_CHANNELS, channels.length) } }
         : {})}
+      {...press}
     >
       <div class={styles.fill}>
         <VirtualList
@@ -181,8 +175,8 @@ function ChannelArea<E extends LiveEntry, R>(
           layout={TV_CHANNELS}
           painted={painted}
           entryIndex={() => model.entryIndex()}
+          onAction={onAction}
           onVisible={onVisible}
-          {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
           brisk
           byHand
           pillText={pillText}
@@ -259,72 +253,57 @@ function Rail<E extends LiveEntry, R>(
   );
 }
 
-interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
-  /** The account the screen, or a failure on it, is about under All accounts; null: no line. */
-  readonly from: string | null;
-}
-
-/** The rail, the list with ⋯ over it, and the wall. */
-function PanedLive<E extends LiveEntry, R>({ model, from }: LayoutProps<E, R>) {
-  const { engine, scoped } = useFocusEngine();
-  const titleId = scoped('title');
-  const category = useStore(model.selected);
-  const entry = useMainEntry(model);
-  const into = useMainDefault(model, entry);
-  const gone = useRailGone(model);
-  const ready = useStore(model.list).s === 'ready';
-  const toRail = (): void => engine.focus(scoped('rail'));
-  const onEnter = useEnterList(entry);
-  useStage(gone ? null : { tableTop: 376 });
-  if (gone) {
-    return (
-      <div class={styles.page}>
-        <FromLine name={from} />
-        <RailPanel model={model} />
-      </div>
-    );
-  }
-  return (
-    <div class={TV_PLACES.page}>
-      <FocusZone id="page" layout="row" defaultChild={entry === undefined ? 'rail' : 'main'}>
-        <Rail model={model} onEnter={onEnter} />
-        <section class={cx(TV_PLACES.main, TV_PLACES.inList)} aria-labelledby={titleId}>
-          <FocusZone
-            id="main"
-            layout="column"
-            rememberLast={false}
-            {...(into === undefined ? {} : { defaultChild: into })}
-            class={styles.mainZone}
-          >
-            <FromLine name={from} />
-            <div class={TV_PLACES.tools}>
-              <Title model={model} titleId={titleId} />
-              {model.canHide(category) && (
-                <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
-                  <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
-                </FocusZone>
-              )}
-            </div>
-            <StatusLine model={model} />
-            <ChannelArea model={model} titleId={titleId} toRail={toRail} />
-            <Foot across={model.across} ready={ready} />
-          </FocusZone>
-        </section>
-      </FocusZone>
-      <LiveWall model={model} />
-    </div>
-  );
-}
-
-/** One model's screen, whichever it is. */
+/** The wall, and on the table the rail and the list; or the panel alone, without a rail to show. */
 function Live<E extends LiveEntry, R>(
   props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
 ) {
   const { model } = props;
-  useFocusFollow(model, RAIL_STEP_MS);
+  const { engine, scoped } = useFocusEngine();
+  const titleId = scoped('title');
+  const entry = useMainEntry(model);
+  const into = useMainDefault(model, entry);
+  const gone = useRailGone(model);
+  const list = useStore(model.list);
   const own = useStore(props.from);
   const failing = useFailing(model.across);
-  return <PanedLive model={model} from={own ?? failing} />;
+  const toRail = (): void => engine.focus(scoped('rail'));
+  const onEnter = useEnterList(entry);
+  useFocusFollow(model, RAIL_STEP_MS);
+  useChoices(model);
+  // The route's own, said again: another look chosen in Settings draws this one on its route.
+  useStage(STAGE);
+  return (
+    <div class={TV_PLACES.page}>
+      <LiveWall model={model} from={own ?? failing} />
+      {gone ? (
+        <section class={cx(styles.whole, TV_PLACES.inList)} aria-labelledby={titleId}>
+          <Title model={model} titleId={titleId} />
+          <RailPanel model={model} />
+        </section>
+      ) : (
+        <FocusZone id="page" layout="row" defaultChild={entry === undefined ? 'rail' : 'main'}>
+          <Rail model={model} onEnter={onEnter} />
+          <section class={cx(TV_PLACES.main, TV_PLACES.inList)} aria-labelledby={titleId}>
+            <FocusZone
+              id="main"
+              layout="column"
+              rememberLast={false}
+              {...(into === undefined ? {} : { defaultChild: into })}
+              class={styles.mainZone}
+            >
+              <Title model={model} titleId={titleId} />
+              {/* The wall says what loads, this line only to a screen reader; Cancel, once it is slow, to all. */}
+              <div class={cx(!(list.s === 'loading' && list.slow) && visuallyHidden)}>
+                <StatusLine model={model} />
+              </div>
+              <ChannelArea model={model} titleId={titleId} toRail={toRail} />
+              <Foot across={model.across} ready={list.s === 'ready'} />
+            </FocusZone>
+          </section>
+        </FocusZone>
+      )}
+    </div>
+  );
 }
 
 /** The accounts' Live TV together, or the account in use's: another one is another screen. */

@@ -350,34 +350,26 @@
   font-size: 1.625rem;
 }
 
-/* The star: a mark when it is a favourite; its own stop, so it shows there in any case. */
-.star,
-.linenStar {
+/* The star: a mark on a favourite. */
+.star {
   position: absolute;
   top: 0.625rem;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   inline-size: 4rem;
   block-size: 4rem;
-  margin-inline-start: 67.4rem;
+  margin-inline-start: 66.525rem;
 }
 
-.star {
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  color: var(--color-text-secondary);
-}
-
-.starOn,
-.starOff {
-  display: none;
-}
-
-.star[aria-pressed='true'] .starOn,
-.onStar .star[aria-pressed='false'] .starOff {
+.channel[data-favourite] .star {
   display: flex;
+}
+
+/* Its sheet is open and has the focus. */
+.channel[data-open] {
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-3);
 }
 
 /* ---- The focused row, drawn again on its linen (UX §2.8): one layer, the only thing drawn when the focus
@@ -387,34 +379,27 @@
   --color-accent-2: var(--color-text-inverse-soft);
 }
 
-.linenRow,
-.linenStar {
-  background-color: var(--color-focus);
-  box-shadow:
-    0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
-    0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
-}
-
 .linenRow {
-  position: absolute;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   box-sizing: border-box;
-  inline-size: 100%;
   block-size: 100%;
   padding-inline-end: 2.25rem;
   border-radius: var(--radius-md);
+  background-color: var(--color-focus);
+  box-shadow:
+    0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
+    0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
   color: var(--color-text-inverse);
 }
 
-.linenStar {
-  border-radius: var(--radius-pill);
-  visibility: hidden;
-}
-
 .linen .channel {
-  position: relative;
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
   color: var(--color-text-inverse-soft);
 }
 
@@ -422,8 +407,7 @@
   color: inherit;
 }
 
-.linen .programme,
-.linen .star {
+.linen .programme {
   color: var(--color-text-inverse);
 }
 
@@ -446,16 +430,6 @@
 
 .channel[data-sources][data-bare] .name {
   inline-size: 44.25rem;
-}
-
-/* On the star: the row under it is as it was. */
-.onStar .linenRow,
-.onStar .channel {
-  visibility: hidden;
-}
-
-.onStar .linenStar {
-  visibility: visible;
 }
 
 /* OK held down (UX §2.9). */
@@ -559,7 +533,6 @@
 
 /* The mark of the focus is the layer over these (UX §2.8). */
 .channel:focus,
-.star:focus,
 .poster:focus {
   outline: none;
 }

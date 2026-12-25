@@ -16,12 +16,7 @@ import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import {
-  useCategoryChoices,
-  useTableSlot,
-  useTitleLine,
-  useWall,
-} from '../../shell/stage/use-stage.ts';
+import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -39,12 +34,14 @@ import {
   RailPanel,
   StatusLine,
   useCategoryName,
+  useChoices,
   useCount,
   useEnterList,
   useFocusFollow,
   useLoadingWords,
   useMainDefault,
   useMainEntry,
+  useOpenName,
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
@@ -60,37 +57,6 @@ const LOADING_MS = 500;
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NOT_AWAITING = writable(false);
-
-/** The open category's name as a line of the interface shows it; "Live TV" until one is open. */
-function useOpenName<E extends LiveEntry, R>(model: LiveTv<E, R>): string {
-  const { t } = useTranslator();
-  const nameOf = useCategoryName();
-  const category = useStore(model.selected);
-  return category === null ? t('header.tab.live') : isolate(nameOf(category));
-}
-
-/** Hide this category, and how many channels it has (J3; 05 §4.7): the title line's ⋯ on touch. */
-function useChoices<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
-  const { t } = useTranslator();
-  const category = useStore(model.selected);
-  const heading = useOpenName(model);
-  const count = useCount(model);
-  useCategoryChoices(
-    model.canHide(category)
-      ? {
-          heading,
-          ...(count === null ? {} : { note: count.long }),
-          rows: [
-            {
-              id: 'hide',
-              label: t('languages.options.hide'),
-              onChoose: () => model.hide(category),
-            },
-          ],
-        }
-      : null,
-  );
-}
 
 interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
   /** The account the screen, or a failure on it, is about under All accounts; null: no words. */

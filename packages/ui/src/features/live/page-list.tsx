@@ -22,9 +22,8 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { useCategoryPress } from '../languages/category-options.tsx';
 import { useRowSources } from './across.tsx';
-import { openChannelSheet } from './channel-sheet.tsx';
+import { useChannelSheet } from './channel-sheet.tsx';
 import { listExtent } from './foot.tsx';
 import { starIdOf } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
@@ -256,17 +255,10 @@ const indexOf = (target: EventTarget | null): number | null => {
  */
 export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R>) {
   const { model, touch, titleId, onHover } = props;
-  const { overlays } = useApp();
-  const { dir } = useTranslator();
   const list = useStore(model.list);
   const channels = useStore(model.channels);
   const listId = useStore(model.listId);
-  const open = useMemo(
-    () =>
-      (row: R): void =>
-        openChannelSheet(overlays, model, row),
-    [overlays, model],
-  );
+  const { open, press, onAction } = useChannelSheet(model, channels);
   const Tile = useMemo(
     () => (touch ? touchTile(model) : laptopTile(model, open)),
     [model, touch, open],
@@ -276,19 +268,10 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
     () => (range: { start: number; end: number }) => model.visible(range),
     [model],
   );
-  const press = useCategoryPress((index) => channels[index], open);
   const shown = list.s === 'ready' && channels.length > 0;
   useListEntry(model, shown);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
-  // The laptop: toward the end of a row is its sheet (05 §4.6, J6).
-  const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
-    if (touch || !isArrow(event.action) || toLogicalDir(event.action, dir) !== 'next')
-      return undefined;
-    const row = at.index === undefined ? undefined : channels[at.index];
-    if (event.phase === 'down' && row !== undefined) open(row);
-    return true;
-  };
   const layout = touch ? TOUCH_ROWS : LAPTOP_ROWS;
   return (
     <div
@@ -320,7 +303,7 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
           layout={layout}
           class={styles.scroller ?? ''}
           entryIndex={() => model.entryIndex()}
-          onAction={onAction}
+          {...(touch ? {} : { onAction })}
           onVisible={onVisible}
           {...(model.stars && touch ? { second: { id: starIdOf(listId) } } : {})}
         />

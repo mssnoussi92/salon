@@ -1,12 +1,18 @@
 // A channel's sheet (UI-17; J6; 05 §4.6, §2.17): its plate and its name, the favourite first, the accounts
-// that have it when there are several, and its evening. A long press on touch; on the laptop Right, ⋯ or a
-// right click. On the phone the sources are one row that names them and opens their list, and the evening
-// comes last on every touch screen, because its length isn't known; the laptop has it before the sources.
+// that have it when there are several, and its evening. A long press on touch; on the TV and the laptop
+// Right, a right click or, on the laptop, ⋯. On the phone the sources are one row that names them and opens
+// their list, and the evening comes last on every touch screen, because its length isn't known; the TV and
+// the laptop have it before the sources. It takes no focus, so on the TV it is six lines, which stand whole
+// over the sheet's foot: nothing could scroll to a line under it.
 import type { ChannelSource } from '@salon/core/app';
+import type { InputEvent } from '@salon/core/ports';
+import { isArrow, toLogicalDir, type ActionResult } from '@salon/focus';
+import { useMemo } from 'preact/hooks';
 import type { Overlays } from '../../shell/types.ts';
 import { cx, useControl } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -15,14 +21,18 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { useTouchLayout } from '../../shell/touch-layout.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import { useCategoryPress } from '../languages/category-options.tsx';
 import { useNamedSources, type NamedSource } from './across.tsx';
+import styles from './channel-sheet.module.css';
 import { eveningOf, isTonight, type EveningLine } from './evening.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
-import styles from './page.module.css';
 
 const CHANNEL_SHEET = 'live-channel';
 const SOURCES_SHEET = 'live-sources';
 const NONE: readonly ChannelSource[] = [];
+const OPEN = 'data-open';
+/** The evening's lines on the TV, as drawn; elsewhere evening.ts's. */
+const TV_LINES = 6;
 
 interface SheetProps<E extends LiveEntry, R> {
   readonly model: LiveTv<E, R>;
@@ -30,15 +40,43 @@ interface SheetProps<E extends LiveEntry, R> {
   readonly close: () => void;
 }
 
-export function openChannelSheet<E extends LiveEntry, R>(
+function openChannelSheet<E extends LiveEntry, R>(
   overlays: Overlays,
   model: LiveTv<E, R>,
   row: R,
 ): void {
+  // The row it is about keeps a light ground on the TV while the sheet has the focus (tv.module.css).
+  const opener = document.activeElement;
+  opener?.setAttribute(OPEN, '');
   overlays.openDialog({
     labelledBy: `${CHANNEL_SHEET}-title`,
+    onClose: () => opener?.removeAttribute(OPEN),
     render: (close) => <ChannelSheet model={model} row={row} close={close} />,
   });
+}
+
+/**
+ * What opens it in a list of channels: `press` for the list's box, a right click or a long press on a row;
+ * `onAction` for the list, the arrow toward the end of a row (05 §4.6, J6; not on touch).
+ */
+export function useChannelSheet<E extends LiveEntry, R>(model: LiveTv<E, R>, rows: readonly R[]) {
+  const { overlays } = useApp();
+  const { dir } = useTranslator();
+  const open = useMemo(
+    () =>
+      (row: R): void =>
+        openChannelSheet(overlays, model, row),
+    [overlays, model],
+  );
+  const press = useCategoryPress((index) => rows[index], open);
+  const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
+    if (!isArrow(event.action) || toLogicalDir(event.action, dir) !== 'next') return undefined;
+    const row = at.index === undefined ? undefined : rows[at.index];
+    // Held, the arrow that brought the focus here opens nothing.
+    if (event.phase === 'down' && row !== undefined) open(row);
+    return true;
+  };
+  return { open, press, onAction };
 }
 
 /** One row per account, in the order they play; OK plays the channel from it (US-67b). */
@@ -48,8 +86,10 @@ function useSourceRows<E extends LiveEntry, R>(
   close: () => void,
 ): readonly SideSheetRow[] {
   const { t } = useTranslator();
+  const tv = useUiMode() === 'tv';
   return sources.map(({ key, source, name, which }, i) => ({
     id: `source-${key}`,
+    ...(tv ? { icon: 'play' as const } : {}),
     label: isolate(name),
     ...(i === 0 ? { note: t('live.sources.first') } : {}),
     ...(which === undefined ? {} : { value: which }),
@@ -70,7 +110,9 @@ function ChannelSheet<E extends LiveEntry, R>(props: SheetProps<E, R>) {
   const starred = useStore(model.starred)(row);
   const programmes = useStore(model.programmes);
   const now = useStore(model.now);
-  const evening = eveningOf(programmes.get(model.epgKeyOf(row)), now);
+  const tv = mode === 'tv';
+  const lines = tv ? TV_LINES : undefined;
+  const evening = eveningOf(programmes.get(model.epgKeyOf(row)), now, lines);
   const sources = useNamedSources(model.across?.sourcesOf(row) ?? NONE);
   const sourceRows = useSourceRows(props, sources, close);
   const { title, image } = model.itemOf(row);
@@ -128,7 +170,7 @@ function ChannelSheet<E extends LiveEntry, R>(props: SheetProps<E, R>) {
     const tonight = {
       id: 'evening',
       heading: t(isTonight(now) ? 'live.sheet.tonight' : 'live.sheet.today'),
-      body: <Evening lines={evening} />,
+      body: <Evening lines={evening} tv={tv} />,
     };
     if (mode === 'touch') groups.push(tonight);
     else groups.splice(model.stars ? 1 : 0, 0, tonight);
@@ -139,8 +181,8 @@ function ChannelSheet<E extends LiveEntry, R>(props: SheetProps<E, R>) {
       titleId={`${CHANNEL_SHEET}-title`}
       title={title}
       art={
-        <span class={styles.sheetArt}>
-          <Plate name={title} logo={image} class={styles.sheetPlate} />
+        <span class={styles.art}>
+          <Plate name={title} logo={image} class={styles.plate} />
         </span>
       }
       groups={groups}
@@ -197,21 +239,27 @@ function SourcesSheet<E extends LiveEntry, R>(
   );
 }
 
-/** One line per programme, with its start and its end; the one on now on a piece tinted up to the hour. */
-function Evening({ lines }: { readonly lines: readonly EveningLine[] }) {
+/**
+ * One line per programme, with its start and its end. The one on now has its thread under it on the TV;
+ * elsewhere it stands on a piece tinted up to the hour (05 §2.17).
+ */
+function Evening({ lines, tv }: { readonly lines: readonly EveningLine[]; readonly tv: boolean }) {
   const { t, format } = useTranslator();
   return (
-    <ul class={styles.evening}>
+    <ul class={cx(styles.evening, tv && styles.onTv)}>
       {lines.map(({ programme: { title, start, end }, past }) => (
         <li
           key={start}
-          class={cx(styles.eveningLine, past !== undefined && styles.eveningNow)}
-          {...(past === undefined ? {} : { style: { '--past': past.toFixed(4) } })}
+          class={cx(styles.line, past !== undefined && (tv ? styles.now : styles.piece))}
+          {...(past === undefined || tv ? {} : { style: { '--past': past.toFixed(4) } })}
         >
-          <span class={cx(styles.eveningHours, UTILITY_CLASSES.tabularNums)}>
+          <span class={cx(styles.hours, UTILITY_CLASSES.tabularNums)}>
             {t('live.sheet.span', format.time(start), format.time(end))}
           </span>
-          <ProviderText as="span" text={title} class={styles.eveningTitle} />
+          <span class={styles.programme}>
+            <ProviderText as="span" text={title} class={styles.title} />
+            {tv && past !== undefined && <Thread at={past} size="small" class={styles.thread} />}
+          </span>
         </li>
       ))}
     </ul>

@@ -10,8 +10,10 @@ import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { AboutFailing } from './from.tsx';
@@ -86,6 +88,40 @@ export function useCount<E extends LiveEntry, R>(model: LiveTv<E, R>): Count | n
     long: `${count} · ${t('live.accounts', spans)}`,
     short: `${count} · ${t('live.accounts.short', spans)}`,
   };
+}
+
+/** The open category's name as a line of the interface shows it; "Live TV" until one is open. */
+export function useOpenName<E extends LiveEntry, R>(model: LiveTv<E, R>): string {
+  const { t } = useTranslator();
+  const nameOf = useCategoryName();
+  const category = useStore(model.selected);
+  return category === null ? t('header.tab.live') : isolate(nameOf(category));
+}
+
+/**
+ * Hide this category, and how many channels it has (J3; 05 §4.7): the accounts' sheet on the TV and
+ * the laptop, the title line's ⋯ on touch.
+ */
+export function useChoices<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
+  const { t } = useTranslator();
+  const category = useStore(model.selected);
+  const heading = useOpenName(model);
+  const count = useCount(model);
+  useCategoryChoices(
+    model.canHide(category)
+      ? {
+          heading,
+          ...(count === null ? {} : { note: count.long }),
+          rows: [
+            {
+              id: 'hide',
+              label: t('languages.options.hide'),
+              onChoose: () => model.hide(category),
+            },
+          ],
+        }
+      : null,
+  );
 }
 
 /** What every part of the screen takes: the model behind it. */
