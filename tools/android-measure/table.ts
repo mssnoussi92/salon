@@ -1012,6 +1012,7 @@ const REBUILT_LIMITS = [
   'Over the video the wall behind the page is left out, so that the film is seen; the light, the window and the table stay.',
   'Rebuilt page, flat: without the light, the window, the halo and the slide. The difference is what they cost.',
   'Page of before: today’s, the switch off, with the provider’s own pictures; three held arrows, not five. In a list of more than 100 a held arrow goes faster and faster on both of Salon’s pages (US-14b): more rows than keys.',
+  'Arrow held, steps a second at the most: 8 on the page of before; on the rebuilt one 8 for half a second, then 20, longer ones after 2 s on both. Among the categories the page of before moves one row a repeat; the rebuilt one runs as in its lists, reads nothing while the arrow is held and opens the one it stops on 300 ms after the key is up.',
   'Memory: the app and its renderer. In the 2 hours it is read every 2 minutes and a half, in turn on the list and on the wall.',
 ];
 

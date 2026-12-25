@@ -191,9 +191,9 @@ function install(adb: Adb, apk: string): void {
 
 /**
  * The parts that need no person, and the first app that knows the pages of each (build.gradle.kts): an
- * older one would show another page instead.
+ * older one would show another page instead. App 3 has the rebuilt lists with their first held arrow.
  */
-const LOOKS_APP: Readonly<Record<string, number>> = { 3: 2, 4: 3, 5: 3 };
+const LOOKS_APP: Readonly<Record<string, number>> = { 3: 2, 4: 4, 5: 4 };
 
 /** These parts are for this very file: any other build on the TV is replaced, the results stay there. */
 async function renew(adb: Adb, apk: string, part: string): Promise<void> {

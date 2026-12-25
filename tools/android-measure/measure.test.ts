@@ -70,7 +70,7 @@ const KNOWN: Tv = {
   files: {},
   app: false,
   sum: '',
-  version: 3,
+  version: 4,
   keepsApp: false,
   ends: ENDS,
   report: PREPARED + done('feel-feel-1'),
@@ -312,8 +312,11 @@ describe('parts 4 and 5', () => {
     expect(files).toEqual(expect.arrayContaining(Object.keys(READY)));
   });
 
-  test('the app of part 3 does not know the rebuilt page', () => {
-    const { code, text } = run4('4', { files: READY, version: 2 });
+  test.each([
+    ['of part 3 does not know the rebuilt page', 2],
+    ['of before has the held arrow of before', 3],
+  ])('the app %s', (_why, version) => {
+    const { code, text } = run4('4', { files: READY, version });
     expect(code).toBe(1);
     expect(text).toContain("elle n'a pas la partie 4");
   });

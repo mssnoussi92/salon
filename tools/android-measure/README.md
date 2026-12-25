@@ -18,7 +18,9 @@ Everything it shows is made up: test patterns, plain shapes, a fixture catalogue
   (`page/measure-flat.css`: the difference is what they cost), `none` the film with the page hidden;
   the bare page and `page`, today's (without the build's switch, `?stage=on`), come back on the wall, and
   both pages of Salon walk the rail of 1,800 categories. For a held arrow the table also says how many
-  pictures a second it gives.
+  pictures a second it gives: on a list or a wall `page` steps 8 times a second, `next` 20 after the first
+  half second (`BRISK`, UI-21). In the rail `next` runs too, and reads no category while the arrow is held.
+  App 4 (`versionCode`) is the first with that rhythm: `measure.ts` refuses app 3 for parts 4 and 5.
   Limits: focus P50 ≤ 100 ms and P90 ≤ 150; a held arrow stops within 100 ms of the last repeat, 100
   rows or more; 1 dropped frame per 1,000 more than the film alone, by the decoder's count.
 - **Part 5** (`--part 5`, 2 hours, nobody needed): the same page over the film, list and wall in turn.
