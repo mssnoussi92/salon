@@ -363,11 +363,12 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       restart: start,
       redraw: draw,
       hold(id) {
-        if (id === open) return;
+        if (id === open || !visits.has(visit)) return;
         open = id;
         draw();
       },
       retry() {
+        if (!visits.has(visit)) return;
         const ids = [...failed.keys()];
         failed.clear();
         draw();

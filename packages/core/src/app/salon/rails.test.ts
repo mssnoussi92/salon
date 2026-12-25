@@ -274,6 +274,8 @@ describe('the rail', () => {
     const sent = t.transport.requests.length;
     const state = visit.state.get();
     visit.close();
+    visit.hold('live/fr/sport');
+    visit.retry();
     await passing(t, 60_000);
     expect(t.transport.requests).toHaveLength(sent);
     expect(visit.state.get()).toBe(state);
