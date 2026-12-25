@@ -202,14 +202,14 @@ const CATEGORY_CASES: readonly CategoryCase[] = [
     a: { name: 'TR | Sports', tags: ['other'] },
     b: { name: 'DE | Sports', tags: ['other'] },
     same: false,
-    why: '"other" doesn’t say which language: the code does (AM-47)',
+    why: '"other" doesn’t say which language: the code does (AM-48)',
   },
   {
     kind: 'live',
     a: { name: 'Tunisia', tags: ['ar'] },
     b: { name: 'Egypt', tags: ['ar'] },
     same: false,
-    why: '"ar" doesn’t say which country (AM-47)',
+    why: '"ar" doesn’t say which country (AM-48)',
   },
   {
     kind: 'live',

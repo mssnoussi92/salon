@@ -24,7 +24,7 @@
      3. **language words** in either script: "French", "Français", "فرنسي", "Arabic", "عربي", "English", "German", "Turkish", …
      4. **country names**, live categories only, used only when no prefix or language word matched: "France" → `fr`, "Tunisia"/"تونس" → `ar`, "Germany" → `other`, …
    - **Each part of a bilingual name is matched on its own**, and the tags are merged. **Arabic script alone is never a signal** in one of them.
-   - *(Amended 2026-12-25, `CORE-18c`, AM-47: rules version 2, for a **category's** name only. An item's name and a title are read as before.)*
+   - *(Amended 2026-12-25, `CORE-18c`, AM-48: rules version 2, for a **category's** name only. An item's name and a title are read as before.)*
      - **Rule 2, more forms:** other separators (`FR • …`, `[FR] …`), a kind, a region or a packaging before the code (`VOD | FR - …`, `EU | FR | …`), the code before or after a space when it is no word (`FR EXAMPLE HD`, `EXAMPLE FR`), styled letters (`ᴛʀ`), more codes. **Two codes both count** (`|EN-AR| …` is `en` and `ar`): nothing says which one is the sound and which one the subtitles.
      - **Rule 4:** more countries; and for films and series, a country's name alone where the code goes (`Turkey | …`).
      - **Rule 5, script,** last: a name **wholly in Arabic letters** is `ar` when nothing else matched. Not with letters that only Persian, Urdu or Kurdish use, nor with a word or a country that says it is something else (`أفلام أجنبية`, foreign films). A name in both scripts stays "not sure".
@@ -96,4 +96,4 @@
 | 2026-12-07 | New ADR implementing OD-01. | OD-01, OD-03 |
 | 2026-12-07 | §4 aligned with PRD US-63 and UX §4.17: the Settings entry is "Content languages"; review groups are "Your languages / Not sure / Other languages" (was "Languages" and "Shown / Hidden / Not sure"). | AM-19; 07 §14 item 6 |
 | 2026-12-08 | §7: the normaliser moves from `core/search/normalise.ts` to `core/domain/text/normalise.ts`. The classifier in `core/domain/language/` calls it, and `domain` may import nothing outside itself; `core/search` imports it from `core/domain`. No dependency-cruiser exception is added. The function, its rules and its name (`normaliseText`) don't change. | AM-21; TL ruling on the BE-1/BE-2 review of PR #13 (nit 8); 03 §3.1 rule 1 |
-| 2026-12-25 | §1: version 2 of the rules for a category's name: more ways to write a code, two codes at once, a fifth rule for a name wholly in Arabic letters. 396 of 416 categories had stayed "not sure" on the owner's device. | AM-47; `CORE-18c` |
+| 2026-12-25 | §1: version 2 of the rules for a category's name: more ways to write a code, two codes at once, a fifth rule for a name wholly in Arabic letters. 396 of 416 categories had stayed "not sure" on the owner's device. | AM-48; `CORE-18c` |

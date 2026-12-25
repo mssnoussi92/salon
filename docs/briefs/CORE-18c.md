@@ -5,10 +5,10 @@
 | Release / milestone | v0.1, after the owner's device test of 2026-12-24 |
 | Priority, size | M; M |
 | Lane, author | L3 Core domain and services; BE-2 |
-| Reviewer | A different agent; the TL for AM-47 |
+| Reviewer | A different agent; the TL for AM-48 |
 | Design PR first? | no |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-25 |
-| Status | In review |
+| Status | In review (PR #152) |
 
 ## 1. Goal
 On the owner's device 396 of 416 categories stayed "not sure", so shown: version 1 of the rules reads `FR | …`, and most providers write otherwise. Version 2 reads their forms, for categories only. And two categories of the same words in two languages that Salon doesn't show no longer become one.
