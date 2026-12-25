@@ -5,7 +5,7 @@ import type { ItemSummary } from '@salon/core/domain';
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { SERIES } from './index.ts';
+import { MOVIES, SERIES } from './index.ts';
 import {
   ACCOUNT,
   cached,
@@ -15,8 +15,10 @@ import {
   film,
   films,
   seriesList,
+  settle,
   startBrowse,
   stopBrowses,
+  sync,
   type Browse,
   type BrowseOptions,
   type FakeCatalogue,
@@ -76,6 +78,60 @@ describe('who gets it', () => {
     const b = await startBrowse({ catalogue: lists(), ...options });
     expect(stage(b, 'behind')).toBeNull();
     expect(b.posters().length).toBeGreaterThan(0);
+  });
+});
+
+describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', () => {
+  /** The categories whose titles were asked for since the last look. */
+  const opened = ({ catalogue }: Browse): string[] => {
+    const ids = catalogue.items.mock.calls.map(([, id]) => id);
+    catalogue.items.mockClear();
+    return ids;
+  };
+
+  it.each([
+    ['Movies', MOVIES],
+    ['Series', SERIES],
+  ])('%s: 300 ms after the key is up, 1 s after a step without one', async (_name, section) => {
+    const b = await onTv({ sections: [section] });
+    opened(b);
+    b.press('down');
+    sync(() => b.clock.advance(999));
+    expect(opened(b)).toEqual([]);
+    b.press('down', 'up');
+    sync(() => b.clock.advance(299));
+    expect(opened(b)).toEqual([]);
+    sync(() => b.clock.advance(1));
+    expect(opened(b)).toEqual(['101']);
+    b.press('down');
+    sync(() => b.clock.advance(1_000));
+    expect(opened(b)).toEqual(['102']);
+    b.press('down', 'up');
+    sync(() => b.clock.advance(1_000));
+    expect(opened(b)).toEqual([]);
+  });
+
+  it('Right before it has opened: it opens at once, and the focus goes into its wall', async () => {
+    const b = await onTv();
+    b.press('down');
+    b.press('down', 'up');
+    opened(b);
+    b.press('right');
+    b.press('right', 'up');
+    expect(opened(b)).toEqual(['101']);
+    await settle();
+    expect(b.focused()).toContain('101');
+    expect(b.index()).toBe(0);
+  });
+
+  it('today’s wall on a TV: 350 ms after the press, as before', async () => {
+    const b = await onTv({ tvStage: false });
+    opened(b);
+    b.press('down');
+    sync(() => b.clock.advance(349));
+    expect(opened(b)).toEqual([]);
+    sync(() => b.clock.advance(1));
+    expect(opened(b)).toEqual(['101']);
   });
 });
 

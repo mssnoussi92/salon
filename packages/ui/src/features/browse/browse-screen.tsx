@@ -221,9 +221,9 @@ function categoryTile(model: BrowseModel, then?: () => void) {
 
 /**
  * The focus rules that read the engine (05 §4.7, §5.4): the rail's focus selects its category
- * after 350 ms, and the grid's focus is remembered per category.
+ * after 350 ms (on the TV's stage: shell/tv/rail.ts), and the grid's focus is remembered per category.
  */
-function useFocusFollow(model: BrowseModel): void {
+function useFocusFollow(model: BrowseModel, tv: TvBrowse | null): void {
   const { engine, scoped } = useFocusEngine();
   useLayoutEffect(
     () =>
@@ -231,7 +231,7 @@ function useFocusFollow(model: BrowseModel): void {
         const index = target?.index;
         const rail = model.rail.get();
         if (target?.id === scoped('rail') && index !== undefined && rail.s === 'ready') {
-          model.focusCategory(rail.shown[index]?.id ?? null);
+          model.focusCategory(rail.shown[index]?.id ?? null, tv?.RAIL_STEP_MS);
           return;
         }
         model.focusCategory(null);
@@ -239,7 +239,7 @@ function useFocusFollow(model: BrowseModel): void {
           model.remember(model.items.get()[index] ?? null);
         }
       }),
-    [engine, scoped, model],
+    [engine, scoped, model, tv],
   );
 }
 
@@ -618,7 +618,7 @@ function Rail(props: {
   readonly tv: TvBrowse | null;
 }) {
   const { model, mode, tv } = props;
-  const { t } = useTranslator();
+  const { t, dir } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
@@ -636,13 +636,13 @@ function Rail(props: {
   // OK selects at once and moves into the grid; its focus waits for the first poster, so the
   // focus stays on the rail while the category loads (05 §4.15.1).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
-    if (event.action !== 'ok') return undefined;
-    if (event.phase === 'down' && rail.s === 'ready' && at.index !== undefined) {
-      const category = rail.shown[at.index];
-      if (category !== undefined) {
-        model.select(category.id);
-        engine.focus(scoped(model.gridId.get()));
-      }
+    const category =
+      rail.s === 'ready' && at.index !== undefined ? rail.shown[at.index] : undefined;
+    const enters = category !== undefined && tv?.railKey(model, category, event, dir) === true;
+    if (event.action !== 'ok' && !enters) return undefined;
+    if (event.phase === 'down' && category !== undefined) {
+      model.select(category.id);
+      engine.focus(scoped(model.gridId.get()));
     }
     return true;
   };
@@ -1032,24 +1032,20 @@ function CompactBrowse({ model, mode, restore, from }: Omit<LayoutProps, 'tv'>) 
 }
 
 /** One model's screen. */
-function BrowseBody({ model, from, tv }: Pick<LayoutProps, 'model' | 'from' | 'tv'>): VNode {
+function BrowseBody(props: Pick<LayoutProps, 'model' | 'from' | 'tv'>): VNode {
+  const { model, from } = props;
   // A switch (US-15) or a resize renders the other layout on the same model: the category, the
   // order and the list stay.
   const mode = useUiMode();
+  const tv = mode === 'tv' ? props.tv : null;
   const railFits = useMediaQuery(RAIL_QUERY, true);
-  useFocusFollow(model);
+  useFocusFollow(model, tv);
   const restore = useRef(model.start === 'grid');
   const compact = mode === 'touch' || (mode === 'desktop' && !railFits);
   return compact ? (
     <CompactBrowse model={model} mode={mode} restore={restore} from={from} />
   ) : (
-    <PanedBrowse
-      model={model}
-      mode={mode}
-      restore={restore}
-      tv={mode === 'tv' ? tv : null}
-      from={from}
-    />
+    <PanedBrowse model={model} mode={mode} restore={restore} tv={tv} from={from} />
   );
 }
 

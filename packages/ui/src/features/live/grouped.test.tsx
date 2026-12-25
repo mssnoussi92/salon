@@ -169,6 +169,29 @@ describe('TV and desktop', () => {
     expect(l.focused()).toBe('channels-en%20sports');
   });
 
+  it('on the TV’s stage: 300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
+    const accounts = answering();
+    const l = await start(accounts, { uiMode: 'tv', tvStage: true });
+    const { channels } = accounts.lists;
+    l.press('left');
+    channels.mockClear();
+    l.press('down');
+    l.clock.advance(999);
+    expect(channels).not.toHaveBeenCalled();
+    l.press('down', 'up');
+    l.clock.advance(299);
+    expect(channels).not.toHaveBeenCalled();
+    l.clock.advance(1);
+    expect(channels.mock.lastCall?.[0].name).toBe('Sports');
+    await settle();
+    l.press('up');
+    l.press('up', 'up');
+    l.press('right');
+    expect(heading(l)).toContain('News');
+    await settle();
+    expect(l.focused()).toBe('channels-en%20news');
+  });
+
   it('a click plays the row’s first source, from the account in use', async () => {
     const l = await start(answering());
     sync(() => l.row('Channel 1').click());

@@ -2,6 +2,7 @@
 // virtualiser: the stage, the painted rows and their names, the wall's words with the focus, the plate in
 // the window, the star, and who gets it. Placeholders only: made-up IDs and names.
 import type { Programme } from '@salon/core/domain';
+import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
@@ -28,6 +29,8 @@ beforeEach(() => {
 afterEach(() => {
   stopLive();
   dom.restore();
+  // A race writes it, and the input source, which isn't here, takes it back at the key-up.
+  document.documentElement.removeAttribute(KEY_REPEAT_ATTRIBUTE);
 });
 
 const MINUTE = 60_000;
@@ -90,6 +93,99 @@ describe('who gets it', () => {
   });
 });
 
+/** The categories whose channels were asked for since the last look. */
+function opened({ catalogue }: Live): string[] {
+  const ids = catalogue.items.mock.calls.map(([, id]) => id);
+  catalogue.items.mockClear();
+  return ids;
+}
+
+describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', () => {
+  const onRail = async (options: LiveOptions = {}): Promise<Live> => {
+    await loadRace();
+    const l = await onTv({
+      setup: (catalogue) => {
+        standard(catalogue);
+        catalogue.categories.mockResolvedValue(cached(categories(300)));
+      },
+      ...options,
+    });
+    l.press('left');
+    opened(l);
+    return l;
+  };
+
+  it('an arrow held: nothing, then the one it stops on, 300 ms after the key is up', async () => {
+    const l = await onRail();
+    l.press('down');
+    held(l, 3_000);
+    await settle();
+    expect(l.index()).toBeGreaterThan(40);
+    expect(opened(l)).toEqual([]);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(299));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual([String(100 + (l.index() ?? 0))]);
+    sync(() => l.clock.advance(5_000));
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('two quick presses are one read; a press that is not up yet waits', async () => {
+    const l = await onRail();
+    l.press('down');
+    sync(() => l.clock.advance(350));
+    expect(opened(l)).toEqual([]);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(200));
+    l.press('down');
+    l.press('down', 'up');
+    sync(() => l.clock.advance(300));
+    expect(opened(l)).toEqual(['102']);
+  });
+
+  it('a remote that never says a key is up: 1 s after the last step', async () => {
+    const l = await onRail();
+    // Not one key-up so far, so each `down` is a press of its own (virtual DESIGN.md §17).
+    l.press('down');
+    sync(() => l.clock.advance(900));
+    l.press('down');
+    sync(() => l.clock.advance(999));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual(['102']);
+  });
+
+  it('Right before it has opened: it opens at once, and the focus goes into its list', async () => {
+    const l = await onRail();
+    l.press('down');
+    l.press('down', 'up');
+    l.press('right');
+    l.press('right', 'up');
+    expect(opened(l)).toEqual(['101']);
+    expect(l.focused()).toBe('rail');
+    await settle();
+    expect(l.focused()).toBe('channels-101');
+    // Open already: Right is an arrow like any other.
+    l.press('left');
+    l.press('right');
+    expect(l.focused()).toBe('channels-101');
+    expect(opened(l)).toEqual([]);
+  });
+
+  it('today’s lists on a TV: 350 ms after the press, as before', async () => {
+    const l = await onRail({ tvStage: false });
+    l.press('down');
+    sync(() => l.clock.advance(349));
+    expect(opened(l)).toEqual([]);
+    sync(() => l.clock.advance(1));
+    expect(opened(l)).toEqual(['101']);
+    l.press('down', 'up');
+    sync(() => l.clock.advance(5_000));
+    expect(opened(l)).toEqual([]);
+  });
+});
+
 describe('the rows and the wall', () => {
   it('the focus is on a real row, and the wall says its channel in the same frame', async () => {
     const l = await onTv();
@@ -143,7 +239,7 @@ describe('the rows and the wall', () => {
     l.press('down', 'up');
   });
 
-  it('nothing is loaded for a row that goes by: one category, and what is on, at rest', async () => {
+  it('nothing is loaded for a row that goes by: what is on, at rest', async () => {
     await loadRace();
     const l = await onTv({
       setup: (catalogue) => {
@@ -154,9 +250,8 @@ describe('the rows and the wall', () => {
     });
     sync(() => l.clock.advance(1_000));
     await settle();
-    const { items, nowNext } = l.catalogue;
+    const { nowNext } = l.catalogue;
     nowNext.mockClear();
-    items.mockClear();
     l.press('down');
     held(l, 3_000);
     await settle();
@@ -172,19 +267,6 @@ describe('the rows and the wall', () => {
     const asked = nowNext.mock.calls.flatMap(([rows]) => rows.map(({ id }) => Number(id)));
     expect(asked).toContain(Number(rest) + 1);
     expect(asked.every((id) => Math.abs(id - Number(rest) - 1) < 16)).toBe(true);
-
-    l.press('left');
-    l.press('down');
-    held(l, 3_000);
-    await settle();
-    // The press's own, 350 ms after it (05 §4.6): the hold is known at 400. None of the 40 after it.
-    expect(items.mock.calls.map(([, id]) => id)).toEqual(['101']);
-    l.press('down', 'up');
-    sync(() => l.clock.advance(349));
-    expect(items).toHaveBeenCalledTimes(1);
-    sync(() => l.clock.advance(1));
-    await settle();
-    expect(items.mock.calls.map(([, id]) => id)).toEqual(['101', String(100 + (l.index() ?? 0))]);
   });
 
   it('Right reaches the star, OK saves the channel, and the row says so', async () => {

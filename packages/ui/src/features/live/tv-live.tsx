@@ -52,6 +52,7 @@ export const TV_CATEGORIES: ListLayout = {
 /** The channel's plate comes into the window once the focus has rested (05 §2.9). */
 const WINDOW_REST_MS = 300;
 
+export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
 
 /** What the painter takes of the screen around it. */
