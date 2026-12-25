@@ -181,7 +181,6 @@ describe('the kit sources', () => {
       ...[1, 2, 3, 4].map((way) => `way${way}`),
     ]);
     has(badgesCss, ['neutral', 'success', 'warning', 'danger']);
-    has(feedbackCss, ['info', 'warning', 'danger']);
     has(rowsCss, ['logoSkeleton', 'stillSkeleton', 'tickSkeleton']);
   });
 

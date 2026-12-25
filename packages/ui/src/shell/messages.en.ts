@@ -10,9 +10,11 @@ export const shellEn = {
   'shell.screen.failed.sentence':
     'Check this device’s connection to the home server, then try again.',
   'shell.screen.retry': 'Try again',
-  /** "Update available" at the top of Home (CORE-13; US-62 AC4; 05 §4.16): Reload now · ✕. */
+  /** The line at the top of Home (CORE-13; US-62 AC4; 05 §4.5 item 5), then its sheet: Reload now, Not now. */
+  'shell.update.line': 'Update available',
   'shell.update.text': 'A new version of Salon is ready.',
   'shell.update.reload': 'Reload now',
+  'shell.update.later': 'Not now',
   /** A screen's chunk didn't load after a deploy (CORE-13): the panel offers the new version. */
   'shell.update.title': 'Salon has been updated',
   'shell.update.sentence': 'A new version of Salon is ready. Reload to open this screen.',

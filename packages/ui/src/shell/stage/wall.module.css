@@ -244,6 +244,51 @@
   }
 }
 
+/* ---- The notice (05 §4.5 items 4 and 5): a pill between the line and the words, 78 to 112, before the
+   window. ---- */
+.noticePlace {
+  position: absolute;
+  top: 4.875rem;
+  z-index: var(--z-raised);
+
+  /* The arch is narrow at this height: past the words' end, before its rim. */
+  max-inline-size: calc(var(--title-w) + var(--page-margin-inline) + 6rem);
+  padding-inline-start: var(--page-margin-inline);
+}
+
+.notice {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 2.125rem;
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  cursor: pointer;
+}
+
+.noticeMark {
+  display: flex;
+  flex: none;
+  margin-inline-end: var(--space-2);
+  color: var(--color-info);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
 /* ---- The TV (05 §2.4, §3.6): the words stand in the middle between the line and the table; with a plot
    the wall is full, and they start at its top. Its sizes, 16 TV px to a rem; and no media query says how
    wide it is: a TV of 960 CSS px has the same canvas. ---- */
@@ -313,4 +358,29 @@
   margin-block-start: calc(-1 * var(--space-2));
   margin-inline-start: auto;
   padding-inline-start: 1.5rem;
+}
+
+/* y 128 on the wall, 64 high; on the plain stage's table, where its screen would start. */
+:root[data-ui='tv'] .noticePlace {
+  top: 8rem;
+  max-inline-size: 65rem;
+}
+
+:root[data-ui='tv'] [data-top='134'] > .noticePlace {
+  --color-bg-surface-1: var(--color-key-low);
+
+  top: 9.75rem;
+  max-inline-size: 100%;
+}
+
+:root[data-ui='tv'] .notice {
+  min-block-size: 4rem;
+  padding-inline-start: 1.25rem;
+  padding-inline-end: 1.75rem;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+:root[data-ui='tv'] .noticeMark {
+  margin-inline-end: var(--space-3);
 }

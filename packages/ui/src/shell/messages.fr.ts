@@ -8,8 +8,10 @@ export const shellFr = {
   'shell.screen.failed.sentence':
     'Vérifiez la connexion de cet appareil au serveur de la maison, puis réessayez.',
   'shell.screen.retry': 'Réessayer',
+  'shell.update.line': 'Mise à jour disponible',
   'shell.update.text': 'Une nouvelle version de Salon est prête.',
   'shell.update.reload': 'Recharger maintenant',
+  'shell.update.later': 'Pas maintenant',
   'shell.update.title': 'Salon a été mis à jour',
   'shell.update.sentence':
     'Une nouvelle version de Salon est prête. Rechargez pour ouvrir cet écran.',

@@ -43,7 +43,7 @@
   --tv-lead: 1.25rem;
 
   /* What scrolls passes under the lit edge, not over it: two pixels of the table are the frame's. */
-  --tv-top: calc(var(--table-top) + 0.125rem + var(--banner-block-size, 0rem));
+  --tv-top: calc(var(--table-top) + 0.125rem + var(--notice-room, 0rem));
   --screen-block-size: calc(
     var(--viewport-block-size) - var(--tv-top) - var(--tv-lead) + var(--page-margin-block)
   );
@@ -161,6 +161,11 @@
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
   --color-bg-surface-1: var(--color-key-low);
+}
+
+/* The plain stage has no wall under its line: the notice stands on the table, and the screen under it. */
+.tvFrame[data-top='134'][data-notice] ~ main {
+  --notice-room: 5.375rem;
 }
 
 .tvFrame[data-top='134'] ~ main > :first-child {

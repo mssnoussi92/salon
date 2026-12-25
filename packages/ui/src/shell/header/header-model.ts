@@ -16,11 +16,14 @@ export const HEADER_SCOPE = 'header';
 export const TABLE_SCOPE = 'table';
 
 /**
- * The scope of the banner under the top line at the top of Home ("Update available", CORE-13; 05
+ * The scope of the one line under the top line at the top of Home (an account that ends, US-09; "Update
+ * available", CORE-13; 05
  * §4.5), between the line's and the screen's: Up from Home's first row reaches it, Up again the
  * tabs (05 §5.4).
  */
 export const BANNER_SCOPE = 'banner';
+/** Between the top line (-1) and every screen (0) in the engine's root column (05 §5.4 Home row). */
+export const BANNER_ORDER = -0.5;
 
 /** Tabs select on focus after this pause (05 UX-5, UX-7), so a fast walk across them loads nothing. */
 export const SELECT_DELAY_MS = 350;

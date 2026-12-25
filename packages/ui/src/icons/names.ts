@@ -45,6 +45,9 @@ export const ICON_NAMES = [
   'copy',
   'eye',
   'eye-off',
+  // The accounts' sheet (UI-13b; UX §4.4, §4.5): the category's order; Receive from my phone.
+  'sort',
+  'phone',
   'lock',
   'wifi-off',
   'server',

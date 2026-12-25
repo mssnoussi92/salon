@@ -1,10 +1,10 @@
-// The expiry banner comes with Home's chunk (CHORE-SIZE-17; US-09 AC4; 05 §4.5 item 1): Home puts it
-// in the shell as it opens, so the first render that has Home has the banner too, and nothing on the
-// page moves for it. What the banner says and does is ../accounts/expiry-banner.test.tsx's.
+// The expiry line comes with Home's chunk (CHORE-SIZE-17; US-09 AC4; 05 §4.5 item 4): it is there before
+// the first paint that has Home, so nothing moves for it, and it is made once. What it says and does is
+// ../accounts/expiry-banner.test.tsx's.
 import { accountIdFromBytes } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expiryBanner, type AccountsDeps, type ManagedAccount } from '../accounts/index.ts';
+import { expiryLine, type AccountsDeps, type ManagedAccount } from '../accounts/index.ts';
 import { startHome, stopHome, sync } from './test-support.tsx';
 
 afterEach(stopHome);
@@ -21,7 +21,7 @@ const TRIAL: ManagedAccount = {
 };
 
 function slotOf(accounts: readonly ManagedAccount[]) {
-  return expiryBanner({
+  return expiryLine({
     accounts: { list: writable(accounts) } as unknown as AccountsDeps['accounts'], // all it reads
     add: '/add',
     replace: (id) => `/replace/${id}`,
@@ -30,47 +30,35 @@ function slotOf(accounts: readonly ManagedAccount[]) {
   });
 }
 
-const bannerIn = (host: ParentNode): Element | null =>
-  host.querySelector('[data-focus-id="banner/expiry"]');
+const lineIn = (host: ParentNode): Element | null =>
+  host.querySelector('[data-focus-id="banner/notice"]');
 
-describe('the expiry banner comes with Home (CHORE-SIZE-17)', () => {
-  it('is drawn in Home’s first render, never after it', async () => {
-    const slot = slotOf([TRIAL]);
-    const seen: { readonly home: boolean; readonly banner: boolean }[] = [];
-    const watch = new MutationObserver(() => {
-      seen.push({
-        home: document.querySelector('main h1') !== null,
-        banner: bannerIn(document) !== null,
-      });
-    });
-    const show = vi.fn<typeof slot.show>((bannerOf) => {
-      // Home is about to show: neither is on the page.
-      expect(document.querySelector('main h1')).toBeNull();
-      watch.observe(document.body, { childList: true, subtree: true });
-      slot.show(bannerOf);
-    });
-    expect(slot.banner.get()).toBeNull();
-    const s = await startHome({ banner: { banner: slot.banner, show } });
-    watch.disconnect();
-    expect(show).toHaveBeenCalledOnce();
-    expect(seen[0]).toEqual({ home: true, banner: true });
-    expect(seen.every(({ banner }) => banner)).toBe(true);
-    expect(bannerIn(s.host)?.textContent).toContain('This account expires in');
-    // It never takes the focus: Home's first control has it.
+describe('the expiry line comes with Home (CHORE-SIZE-17)', () => {
+  it('is said as Home shows, and never takes the focus', async () => {
+    const s = await startHome({ expiry: slotOf([TRIAL]) });
+    expect(lineIn(s.host)?.textContent).toContain('This account ends in');
     expect(s.focused()).toMatch(/^s\//);
   });
 
-  it('is made once: ✕ keeps it hidden when Home opens again', async () => {
+  it('is made once: Not now keeps it hidden when Home opens again', async () => {
     const slot = slotOf([TRIAL]);
-    const s = await startHome({ banner: slot });
-    const made = slot.banner.get();
-    const close = bannerIn(s.host)?.querySelector<HTMLButtonElement>('[aria-label="Close"]');
-    sync(() => close?.click());
-    expect(bannerIn(s.host)).toBeNull();
+    const view = vi.fn<typeof slot.view>((lineOf) => slot.view(lineOf));
+    const s = await startHome({ expiry: { view } });
+    sync(() => (lineIn(s.host) as HTMLButtonElement).click());
+    const later = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('[role="dialog"] button')].find(
+        (button) => button.textContent === 'Not now',
+      );
+      if (found === undefined) throw new Error('no sheet');
+      return found as HTMLButtonElement;
+    });
+    sync(() => later.click());
+    expect(lineIn(s.host)).toBeNull();
     sync(() => void s.shell.context.navigation.navigate('/welcome'));
     sync(() => void s.shell.context.navigation.navigate('/home'));
     expect(s.heading()).toBe('Home');
-    expect(slot.banner.get()).toBe(made);
-    expect(bannerIn(s.host)).toBeNull();
+    expect(lineIn(s.host)).toBeNull();
+    const [first, ...others] = view.mock.results.map(({ value }) => value as unknown);
+    expect(others.every((each) => each === first)).toBe(true);
   });
 });

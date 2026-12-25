@@ -16,7 +16,7 @@ import { Button, ToggleButton } from './button.tsx';
 import { ChannelTile, PosterCard, SectionTile } from './cards.tsx';
 import { OptionsMenu, Select, Switch, Tab } from './choice.tsx';
 import { EndsAt } from './ends-at.tsx';
-import { Banner, ErrorPanel } from './feedback.tsx';
+import { ErrorPanel } from './feedback.tsx';
 import {
   AccountRow,
   CategoryRow,
@@ -292,18 +292,6 @@ const PIECES: readonly (readonly [
         title="Cette vidéo ne démarre pas"
         sentence="Le flux n’a pas démarré. Il est peut-être en panne chez le fournisseur."
         actions={[{ id: 'retry', label: 'Réessayer', onPress: none }]}
-      />
-    ),
-  ],
-  [
-    'a banner',
-    { tv: 1700, touch: 380 },
-    () => (
-      <Banner
-        id="banner"
-        kind="warning"
-        text="Votre abonnement expire dans 3 jours, le ven. 8 janv. à 01:00."
-        onDismiss={none}
       />
     ),
   ],
