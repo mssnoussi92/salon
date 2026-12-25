@@ -58,6 +58,7 @@ export function Foot(props: {
 }
 
 /** The block size of a list of `count` rows, in rem (16 design px each): its foot goes under it. */
-export function listExtent({ tileSize, padding }: ListLayout, count: number): string {
-  return `${String((padding.start + count * tileSize + padding.end) / 16)}rem`;
+export function listExtent({ tileSize, gap, padding }: ListLayout, count: number): string {
+  const rows = count * tileSize + Math.max(0, count - 1) * gap;
+  return `${String((padding.start + rows + padding.end) / 16)}rem`;
 }
