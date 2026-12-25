@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, round 21 |
 | Priority, size, lane | M; S; L5 with L6's `features/live` and `features/browse`, as `UI-21`. FE-1. Reviewer: a different agent. No design PR |
-| Written, status | FE-1 for the orchestrator, 2026-12-25, from its pictures of staging (three mock accounts, French, 960 × 540). In review |
+| Written, status | FE-1 for the orchestrator, 2026-12-25, from its pictures of staging (three mock accounts, French, 960 × 540). In review (PR #171) |
 
 **Goal.** `UI-21`'s lists (the household's test app, or `?stage=on` on the TV layout) without what is plainly wrong at first sight, before the owner looks at them on their TV. Nothing changes elsewhere.
 

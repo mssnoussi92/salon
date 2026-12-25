@@ -239,7 +239,8 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
   );
 
   it('a title that would be cut only at its full size takes the smaller one', async () => {
-    const title = 'Example film 3';
+    // Far from both limits, whatever this machine's font is.
+    const title = 'Example 22';
     const size = async (nickname: string | null): Promise<number> => {
       const b = await open(title, 'ltr', nickname);
       b.press('right');
@@ -249,7 +250,7 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
       stopBrowses();
       return px;
     };
-    expect([await size(null), await size(NICKNAME.usual)]).toEqual([84, 56]);
+    expect([await size(null), await size(NICKNAME.long)]).toEqual([84, 56]);
   });
 });
 
