@@ -9,6 +9,7 @@
 import { writable, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { onScreen, placeOn, swipe, wheelOver } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
@@ -352,4 +353,61 @@ describe('When a stream fails (US-66; 05 §4.12.4): each choice whole, its help 
     expect(getComputedStyle(dot).visibility).toBe('visible');
     expect(getComputedStyle(dot).backgroundColor).toBe(getComputedStyle(focused).color);
   });
+});
+
+// From the owner's test (CHORE-SCREEN-20): their TV's browser moves a cursor or sends touches, no
+// arrow reaches the page, and a pane longer than the screen couldn't be moved.
+describe('TV: a pane longer than the screen moves without an arrow', () => {
+  /** How far the pane has gone up, whatever moved it: the header's slide, then its transform. */
+  const paneTop = (): number =>
+    document.querySelector('main h1')?.getBoundingClientRect().top ?? Number.NaN;
+
+  for (const [width, height] of [
+    [1920, 960],
+    [960, 440],
+  ] as const) {
+    /** The page at its top, the header over it, About's pane beside the section list. */
+    const about = async (): Promise<SettingsHarness> => {
+      const s = await start('tv', 'fr-FR', width, height);
+      await pressTo(s, 'down', 'section.about');
+      expect(headerBottom()).toBeGreaterThan(0);
+      expect(hintBox('fr-FR').bottom).toBeGreaterThan(window.innerHeight);
+      return s;
+    };
+
+    it(`${String(width)}×${String(height)}: by a finger, the header away with it and back`, async () => {
+      const s = await about();
+      const top = paneTop();
+      const header = headerBottom();
+      // From a section of the list: the lift that ends a drag doesn't press it.
+      const section = document.querySelector('[data-focus-id$="/section.playback"]');
+      if (section === null) throw new Error('no Playback section');
+      const from = placeOn(section);
+      await swipe(from, onScreen(0.1, 0.02));
+      await swipe(onScreen(0.95, 0.9), onScreen(0.95, 0.1));
+      expect(headerBottom()).toBeLessThanOrEqual(0);
+      expectShown(hintBox('fr-FR'), 'tv');
+      expect(s.focused()).toBe('section.about');
+      for (let i = 0; i < 2; i += 1) await swipe(onScreen(0.95, 0.1), onScreen(0.95, 0.9));
+      expect(paneTop()).toBeCloseTo(top, 0);
+      expect(headerBottom()).toBeCloseTo(header, 0);
+    });
+
+    it(`${String(width)}×${String(height)}: by the wheel, with the focus in the header`, async () => {
+      const s = await about();
+      s.engine.focus('header/tab.settings', { source: 'pointer' });
+      expect(s.focused()).toBe('tab.settings');
+      await wheelOver(onScreen(0.95, 0.6), 400);
+      await atRest();
+      // The focus left the header, which stays over the page as long as it has it.
+      expect(s.focused()).toBe('section.about');
+      expect(headerBottom()).toBeLessThanOrEqual(0);
+      expectShown(hintBox('fr-FR'), 'tv');
+      // The next arrow shows where it goes.
+      s.press('up');
+      await atRest();
+      expect(s.focused()).toBe('section.diagnostics');
+      expectShown(focusedBox(), 'tv');
+    });
+  }
 });

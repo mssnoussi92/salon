@@ -264,7 +264,8 @@ export function stopAccounts(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
-  setWindowWidth(DEFAULT_WIDTH);
+  // A browser test sets its own window (`vitest/browser`).
+  if ('happyDOM' in window) setWindowWidth(DEFAULT_WIDTH);
 }
 
 /** The deps the root hands to the manager and the switcher, over the fake accounts. */
