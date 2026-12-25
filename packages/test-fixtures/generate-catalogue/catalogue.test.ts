@@ -214,6 +214,18 @@ describe('full-size catalogue (07 §4.1 QA-04, 04 §6.4, OD-01)', () => {
       expect(text.includes(form), `form U+${form.charCodeAt(0).toString(16)}`).toBe(true);
   });
 
+  it('gives a TMDB number to two titles in three, in the ways of the panels (CMP-06)', () => {
+    for (const titles of [catalogue.vodStreams(), catalogue.series()]) {
+      const given = titles.map(({ tmdb }) => tmdb);
+      const said = given.filter((tmdb) => Number(tmdb) > 0);
+      const none = given.filter((tmdb) => !(Number(tmdb) > 0));
+      expect(new Set(said.map((tmdb) => typeof tmdb))).toEqual(new Set(['string', 'number']));
+      expect(new Set(said.map(Number)).size).toBe(said.length);
+      expect(new Set(none)).toEqual(new Set(['', null, 0, '0', 'N/A']));
+      expect(said.length / given.length).toBeCloseTo(2 / 3, 1);
+    }
+  });
+
   it('names categories with every OD-01 pattern, around placeholder words', () => {
     expectOd01Patterns(catalogue);
   });
@@ -426,8 +438,11 @@ describe('content-free output (ADR-0001)', () => {
     const text = JSON.stringify(buildBundle(catalogue));
     const hosts = new Set([...text.matchAll(/https?:\/\/([^/:"]+)/g)].map((m) => m[1]));
     expect([...hosts]).toEqual(['images.example']);
-    for (const film of catalogue.vodStreams()) expect(film.tmdb).toBe('');
-    for (const item of catalogue.series()) expect(item.tmdb).toBe('');
+    // TMDB counts from 1: a number under 2,000,000,000 could be a real title's (CMP-06).
+    const titles = [...catalogue.vodStreams(), ...catalogue.series()];
+    const numbers = titles.map(({ tmdb }) => Number(tmdb)).filter((number) => number > 0);
+    expect(numbers.length).toBeGreaterThan(0);
+    for (const number of numbers) expect(number).toBeGreaterThan(2_000_000_000);
     expect(() =>
       createCatalogue({ ...SAMPLE_SPEC, imageBaseUrl: 'http://cdn.example.com/' }),
     ).toThrow(RangeError);

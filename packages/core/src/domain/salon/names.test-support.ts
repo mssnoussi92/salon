@@ -1,6 +1,5 @@
-// Invented names in the shapes that providers use, with what the reader must say of each (US-72's
-// first pull request turns them on; ADR-0024 §3, §4). They are plain words put together: no real
-// category (ADR-0001).
+// Invented names in the shapes that providers use, with what the reader says of each (US-72; ADR-0024
+// §3, §4). They are plain words put together: no real category (ADR-0001).
 import type { CatalogueKind } from '../catalogue.ts';
 import type { CountryId, SalonGroup, ThemeId } from './types.ts';
 
@@ -96,7 +95,10 @@ export const NAMES: readonly NameCase[] = [
   one('movie', 'Hindi Movies', 'other', 'general'),
 ];
 
-/** The same, in the shapes that `CORE-18c` teaches the language rules. They wait for it. */
+/**
+ * The same, in the shapes that `CORE-18c` teaches the language rules. The reader's test takes them as
+ * soon as those rules are there (version 2).
+ */
 export const NAMES_AFTER_CORE_18C: readonly NameCase[] = [
   one('live', 'FR • CINEMA', 'fr', 'cinema'),
   one('live', 'AR NEWS', 'ar', 'news'),
@@ -104,6 +106,7 @@ export const NAMES_AFTER_CORE_18C: readonly NameCase[] = [
   one('series', 'SRS | FR - DRAMA', 'fr', 'drama'),
   one('live', 'EU | FR | SPORT', 'fr', 'sport'),
   one('live', '[EN] Kids', 'en', 'kids'),
+  one('live', 'EGY • أخبار', 'ar', 'news', { countries: ['eg'] }),
   // Arabic letters say Arabic; before, these two said no language.
   one('live', 'القرآن الكريم', 'ar', 'religion'),
   one('movie', 'أفلام ٢٠٢٤', 'ar', 'general', { years: [2024] }),
