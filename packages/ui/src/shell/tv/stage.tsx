@@ -19,6 +19,7 @@ export const TV_PLACES = {
   inList: styles.inList,
   inGrid: styles.inGrid,
   tools: styles.tools,
+  choices: styles.choices,
 };
 
 export interface TvStageProps {
@@ -66,6 +67,9 @@ const ARABIC = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufe
 /** The title's sizes, in rem (05 §2.4): the largest that fits its room, else the last one, cut. */
 const TITLE_SIZES = [5.25, 3.5] as const;
 
+/** Between the title, the facts and the chips on one line, in TV px (.facts and .chips' margins). */
+const BETWEEN = 60;
+
 /** How often a word that waits for a held key looks again whether it was let go. */
 const WAIT_MS = 100;
 
@@ -82,14 +86,15 @@ export class WallBoard {
   private readonly draw: ((chips: readonly LanguageChip[], into: HTMLElement) => void) | undefined;
   private readonly clock: Pick<Clock, 'after'>;
   private readonly ruler: CanvasRenderingContext2D | null;
-  private readonly room: number;
+  private room: number;
+  private readonly sizes: ResizeObserver | undefined;
   private said = { title: '', facts: '', chips: '' };
   private waiting: Unsubscribe | undefined;
   private next: (() => WallWords) | undefined;
 
   /**
-   * `room`: how far the title goes, in TV px (05 §3.6). `line`: the facts stand beside it. `draw`: writes
-   * the language chips, where the screen has some.
+   * `room`: how far the title goes, in TV px (05 §3.6). `line`: the facts stand beside it, so it has what
+   * they leave. `draw`: writes the language chips, where the screen has some.
    */
   constructor(
     clock: Pick<Clock, 'after'>,
@@ -119,6 +124,25 @@ export class WallBoard {
       this.ruler.font = `600 100px ${getComputedStyle(document.documentElement).fontFamily}`;
     }
     this.fit('');
+    if (line && typeof ResizeObserver === 'function') this.sizes = this.watch(facts, room);
+  }
+
+  /**
+   * On one line, what the facts and the chips leave of it: the widths as the browser has just laid them
+   * out, told before it draws, so nothing is asked for in the key's frame.
+   */
+  private watch(facts: Element, most: number): ResizeObserver {
+    const widths = new Map<Element, number>();
+    const width = (of: Element): number => widths.get(of) ?? 0;
+    const observer = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) widths.set(target, contentRect.width);
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const left = ((width(this.node) - width(facts) - width(this.end)) / rem) * 16 - BETWEEN;
+      this.room = Math.min(most, left);
+      this.fit(this.said.title);
+    });
+    for (const each of [this.node, facts, this.end]) observer.observe(each);
+    return observer;
   }
 
   /** Says `words()` now, or when the held key is let go. */
@@ -131,6 +155,7 @@ export class WallBoard {
     this.waiting?.();
     this.waiting = undefined;
     this.next = undefined;
+    this.sizes?.disconnect();
   }
 
   private write(): void {
