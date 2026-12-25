@@ -116,6 +116,13 @@ describe('what stands now', () => {
     expect(stage.now.get()).toEqual({ tableTop: 678, light: 'home', lamp: 'full' });
   });
 
+  it("the lamp is never inherited: a screen that says no level burns at full, whatever its route's", () => {
+    const { stage } = setup(null, { tableTop: 658, light: 'films', lamp: 'low' });
+    expect(stage.now.get().lamp).toBe('low');
+    stage.parts.stage.claim().say({ tableTop: 658 });
+    expect(stage.now.get()).toEqual({ tableTop: 658, light: 'films', lamp: 'full' });
+  });
+
   it('the same stage said again moves nothing', () => {
     const { stage } = setup();
     const claim = stage.parts.stage.claim();
