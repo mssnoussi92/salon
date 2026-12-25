@@ -360,7 +360,7 @@
   margin-block-start: var(--space-6);
 }
 
-/* Film database (CMP-06): a card, last. The line of its title keeps its end for TMDB's logo. */
+/* Film database (CMP-06): a card, last. TMDB's logo is at the end of its title's line. */
 .films {
   margin-block-start: var(--space-7);
   padding-block-start: var(--space-4);
@@ -382,6 +382,24 @@
   margin-block-start: 0;
   margin-block-end: 0;
   font-weight: var(--font-weight-semibold);
+}
+
+/* Smaller than Salon's own mark, above it (US-73 AC6), in its own proportions, 273.42 × 35.52; its room
+   is there before the file is. Its colours are TMDB's, so on TV the linen of the focus must not come
+   under them: the page's dark stays around it, which the focus doesn't change. */
+.filmsLogo {
+  --films-logo-size: calc(var(--type-display-size) * 0.3);
+
+  flex: none;
+  block-size: var(--films-logo-size);
+  inline-size: calc(var(--films-logo-size) * 273.42 / 35.52);
+  margin-inline-start: var(--space-4);
+}
+
+:root[data-ui='tv'] .filmsLogo {
+  margin-inline-end: var(--space-2);
+  background-color: var(--color-bg-canvas);
+  box-shadow: 0 0 0 var(--space-2) var(--color-bg-canvas);
 }
 
 .filmsText {
