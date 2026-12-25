@@ -171,8 +171,8 @@
   top: 17.75rem;
 }
 
-/* Sort and ⋯ until the accounts' sheet has them (UI-13b b7): on the wall, at its end or beside the
-   window. Above the table's own column, where they stand in the focus. */
+/* Films' and Series' Sort and ⋯ until the accounts' sheet has them (UI-13b b7): on the wall, at its end.
+   Above the table's own column, where they stand in the focus. */
 .tools {
   position: absolute;
   bottom: 100%;
@@ -182,10 +182,6 @@
   inline-size: 100%;
   padding-block-end: 2.25rem;
   padding-inline-end: 1rem;
-}
-
-.inList .tools {
-  padding-inline-end: 28.25rem;
 }
 
 /* Over the posters they share the wall's line with its words, 96 → 1824: the words take what the choices
