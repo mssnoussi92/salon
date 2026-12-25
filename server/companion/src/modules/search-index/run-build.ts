@@ -1,6 +1,6 @@
 // Runs a build in its worker, from the main thread (CMP-03a; DESIGN.md §6; ADR-0011 §1): its share of
-// the memory, its time, and its end. To stop one it ends the worker, which closes the connection and
-// frees the login at once: a message would wait until the list in hand is parsed.
+// the memory, its time, and its end. To stop one it ends the worker (worker-end.ts), which closes the
+// connection and frees the login at once: a message would wait until the list in hand is parsed.
 import { rm } from 'node:fs/promises';
 import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
@@ -11,8 +11,10 @@ import {
   type BuildEnd,
   type BuildStep,
   type StartBuild,
+  type WorkerInput,
   type WorkerMessage,
 } from './types.ts';
+import { createEndSwitch, endWorker } from './worker-end.ts';
 
 /** 03 §7.2: the whole build, whatever the provider does. */
 export const BUILD_TIMEOUT_MS = 5 * 60_000;
@@ -37,8 +39,9 @@ export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
     // The unit's flag is for the main thread, whose heap has had its limit since the start. Left on,
     // it would replace the worker's own (docs/briefs/QA-15.md §8).
     setFlagsFromString('--max-old-space-size=0');
+    const endSwitch = createEndSwitch();
     const worker = new Worker(WORKER, {
-      workerData: input,
+      workerData: { ...input, endSwitch } satisfies WorkerInput,
       resourceLimits: {
         maxOldGenerationSizeMb: HEAP_MB.old,
         maxYoungGenerationSizeMb: HEAP_MB.young,
@@ -62,7 +65,7 @@ export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
     let end: BuildEnd | undefined;
     const cancelLimit = clock.after(BUILD_TIMEOUT_MS, () => {
       end = failure('PROVIDER_UNREACHABLE', 'timeout');
-      void worker.terminate();
+      endWorker(worker, endSwitch);
     });
     worker.on('message', (message: WorkerMessage) => {
       if (message.type === 'step') onStep((step = message.step));
@@ -91,7 +94,7 @@ export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
       ended,
       stop() {
         isStopped = true;
-        void worker.terminate();
+        endWorker(worker, endSwitch);
       },
     };
   };

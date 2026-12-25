@@ -23,8 +23,17 @@ import {
   type SearchEngine,
   type SearchRow,
 } from '@salon/core/search';
-import { FACT_LISTS, factOf, packFacts, type TitleFact, type TitleFacts } from './facts.ts';
+import {
+  FACT_LISTS,
+  factOf,
+  filledFrom,
+  packFacts,
+  type AddedTitle,
+  type TitleFact,
+  type TitleFacts,
+} from './facts.ts';
 import { langTagsAmong } from './lang-tags.ts';
+import { listFactsAmong } from './list-facts.ts';
 import {
   FILE_FORMAT,
   FORMAT_WITHOUT_FACTS,
@@ -37,6 +46,7 @@ import {
 } from './rows.ts';
 import type { FileProblem, IndexFile } from './types.ts';
 import { bytesToPack, tooHeavy } from './weigh.ts';
+import type { Unbroken } from './worker-end.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -97,13 +107,13 @@ function zipped(bytes: Uint8Array): Buffer {
 }
 
 /** The matcher's rows as members. `packedOf` reads them back in the same order. */
-function membersOf(packed: PackedRows): Buffer[] {
+function membersOf(packed: PackedRows, zip: typeof zipped): Buffer[] {
   const { words, places, ranges, bareAt } = packed;
   const { titleEnds, rowEnds, placeOf, positions, cells } = packed;
   return [
-    zipped(Buffer.from(JSON.stringify({ words, places, ranges }))),
-    zipped(bareAt),
-    ...[titleEnds, rowEnds, placeOf, positions, cells].map((list) => zipped(bytesOf(list))),
+    zip(Buffer.from(JSON.stringify({ words, places, ranges }))),
+    zip(bareAt),
+    ...[titleEnds, rowEnds, placeOf, positions, cells].map((list) => zip(bytesOf(list))),
   ];
 }
 const MATCHER_MEMBERS = 7;
@@ -127,9 +137,10 @@ export function checkCategories(categories: readonly Category[]): void {
 export interface IndexFileMaker {
   /**
    * The login and the account's host are taken out before (build.ts; `withoutHost`). Throws when the
-   * titles are too much for the memory. Gives the numbers that the file will have of the title.
+   * titles are too much for the memory. Gives the numbers that the file will have of the title, beside
+   * those that the title gives alone.
    */
-  add(kind: CatalogueKind, item: ItemSummary): TitleFact;
+  add(kind: CatalogueKind, item: ItemSummary): AddedTitle;
   /**
    * Writes the whole file, new, readable by the companion's user alone, and on the disk when this
    * resolves. Rejects when the disk refuses, and when a limit is passed: a file that could not be
@@ -140,24 +151,28 @@ export interface IndexFileMaker {
 }
 
 /**
- * `categories`: of the titles to come, with their language tags. `room`: how much memory there is, in
- * bytes, when it is asked.
+ * `categories`: of the titles to come, with their names and their language tags. `room`: how much
+ * memory there is, in bytes, when it is asked. `unbroken`: in the build's worker, for each member
+ * (worker-end.ts).
  */
 export function createIndexFileMaker(
   categories: readonly Category[],
   room: () => number = () => Infinity,
+  unbroken: Unbroken = (make) => make(),
 ): IndexFileMaker {
+  const zip = (bytes: Uint8Array): Buffer => unbroken(() => zipped(bytes));
   const counts: Record<CatalogueKind, number> = { live: 0, movie: 0, series: 0 };
   const titlesIn = new Map<string, number>();
   const categoryKey = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
   const langTagsOf = langTagsAmong(categories);
+  const listFactsOf = listFactsAmong(categories);
   const rows: SearchRow[] = [];
   const facts: TitleFact[] = [];
   const blocks: Buffer[] = [];
   let lines: string[] = [];
   let letters = 0;
   const closeBlock = (): void => {
-    blocks.push(zipped(Buffer.from(lines.join(''))));
+    blocks.push(zip(Buffer.from(lines.join(''))));
     lines = [];
     letters = 0;
   };
@@ -170,8 +185,9 @@ export function createIndexFileMaker(
         titlesIn.set(key, (titlesIn.get(key) ?? 0) + 1);
       }
       rows.push(searchRowOf(kind, item));
-      const fact = factOf(item, langTagsOf(kind, item));
-      facts.push(fact);
+      const own = factOf(item, langTagsOf(kind, item));
+      const kept = filledFrom(own, listFactsOf(kind, item));
+      facts.push(kept);
       const line = `${JSON.stringify(rowOf(kind, item))}\n`;
       lines.push(line);
       letters += line.length;
@@ -179,7 +195,7 @@ export function createIndexFileMaker(
         throw tooHeavy('load-category');
       }
       if (lines.length === ITEMS_PER_BLOCK) closeBlock();
-      return fact;
+      return { own, kept };
     },
 
     async write(partFile, builtAt) {
@@ -187,9 +203,9 @@ export function createIndexFileMaker(
       if (lines.length > 0) closeBlock();
       if (bytesToPack(rows) > room()) throw tooHeavy('load-category');
       const packed = packRows(rows);
-      const matcher = membersOf(packed);
+      const matcher = membersOf(packed, zip);
       const lists = packFacts(facts, packed.positions);
-      const factMembers = FACT_LISTS.map((list) => [list, zipped(bytesOf(lists[list]))] as const);
+      const factMembers = FACT_LISTS.map((list) => [list, zip(bytesOf(lists[list]))] as const);
       const header: FileHeader = {
         format: FILE_FORMAT,
         builtAt,

@@ -12,7 +12,8 @@
 // - One thing at a time: a star taken off waits for the one that `opened` is writing, or it would come
 //   back.
 // - An adult title stays hidden wherever its record goes (ADR-0020 §10.3): what is written has the mark
-//   of any copy on the card, and a row judges a record by every record of its title.
+//   of any copy on the card, and a row judges a record by every record of its title. One judged so
+//   gets the mark itself (./adult-marks.ts): the account that said it may go.
 // - Logs carry codes only, never a title, a card's key, an account or a host.
 import {
   AppFailure,
@@ -26,15 +27,16 @@ import {
 } from '../../../domain/index.ts';
 import { derived, type Clock, type Logger, type ReadableStore } from '../../../ports/index.ts';
 import type { AccountsLibrary, OnAccount, WholeLibrary } from '../../library/accounts-library.ts';
+import type { LibraryStore } from '../../library/library-repository.ts';
 import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/library-service.ts';
 import type { LibraryService } from '../../library/service-types.ts';
 import { librarySnapshotOf } from '../../library/snapshot.ts';
 import { episodeCopy, type EpisodeCopy } from '../episode-item.ts';
 import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
+import { isMarkedAdult, markedAdult, storeAdultMarks } from './adult-marks.ts';
 import {
   adultTitlesIn,
   copiesToWrite,
-  isMarkedAdult,
   joinLastEpisodes,
   joinRecords,
   lastEpisodeOf,
@@ -56,6 +58,8 @@ export interface CardLibraryDeps {
   readonly library: Omit<AccountsLibrary, 'dispose'>;
   /** The app's LibraryService: it writes every position, whatever its library. */
   readonly positions: Pick<LibraryService, 'recordProgress' | 'flush'>;
+  /** salon-library's repository: an adult title's mark, with no new date. */
+  readonly records: Pick<LibraryStore, 'runImport'>;
   readonly memory: Pick<CardMemory, 'of'>;
   /** The same episode in another account: an episode's minute goes there. */
   readonly episodes: Pick<CardEpisodes, 'list' | 'same'>;
@@ -95,6 +99,11 @@ const everyRecordOf = (libraries: readonly WholeLibrary[]): OnAccount<Progress |
 const isMinute = (record: OnAccount<Progress | Favourite>): record is OnAccount<Progress> =>
   'positionSec' in record;
 
+interface Judged {
+  readonly mayShow: (record: LibrarySnapshot) => boolean;
+  readonly unmarked: readonly (Progress | Favourite)[];
+}
+
 const alone = <T extends LibrarySnapshot>(record: OnAccount<T>): TitleRecords<T> => [record];
 
 /** The same titles with the same records: a row that didn't change is the same array. */
@@ -122,11 +131,6 @@ const recordOf = (
 const isAdult = ({ sources }: TitleCard, passedOn: readonly LibrarySnapshot[]): boolean =>
   sources.some(({ item }) => item.adult === true) || passedOn.some(isMarkedAdult);
 
-const markedAdult = <T extends LibrarySnapshot>(record: T): T => ({
-  ...record,
-  snapshot: { ...record.snapshot, adult: true },
-});
-
 /** A record as another copy's: the same point, of the length that it was saved with. */
 function minuteOn(
   copy: AccountItem | EpisodeCopy,
@@ -148,7 +152,7 @@ const sameMinute = (a: Progress | undefined, b: Progress): boolean =>
   a?.positionSec === b.positionSec && a.season === b.season && a.episode === b.episode;
 
 export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
-  const { library, positions, memory, episodes, view, byTitle, clock, log } = deps;
+  const { library, positions, records, memory, episodes, view, byTitle, clock, log } = deps;
   const { saved } = library;
 
   // --- The rows ---------------------------------------------------------------------------------
@@ -164,22 +168,39 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   /**
    * What a row may show of a record. An adult title is judged by all its copies: each of its records as
    * if it had the mark, under its own library's switch. So nothing is shown before every library that
-   * may have the mark is read, an ended account's too.
+   * may have the mark is read, an ended account's too. `unmarked`: those of such a title without it.
    */
-  const shows = lazily(() =>
-    derived([byTitle, library.whole], ([on, libraries]): ((record: LibrarySnapshot) => boolean) => {
-      if (!on) return () => true;
-      if (libraries.some(({ loaded }) => !loaded)) return () => false;
+  const judged = lazily(() =>
+    derived([byTitle, library.whole], ([on, libraries]): Judged => {
+      const isRead = !on || libraries.every(({ loaded }) => loaded);
+      const any = libraries.some(({ records: all }) => all.some(isMarkedAdult));
+      // Most households: no name is read.
+      if (!on || !isRead || !any) return { mayShow: () => isRead, unmarked: [] };
       const hiding = new Set(
         libraries.filter(({ showAdult }) => !showAdult).map(({ libraryKey }) => libraryKey),
       );
-      // Most households: no name is read.
-      const any = libraries.some(({ records }) => records.some(isMarkedAdult));
-      if (hiding.size === 0 || !any) return () => true;
       const isAdultTitle = adultTitlesIn(everyRecordOf(libraries));
-      return (record) => !hiding.has(record.libraryKey) || !isAdultTitle(record);
+      return {
+        mayShow: (record) => !hiding.has(record.libraryKey) || !isAdultTitle(record),
+        unmarked: libraries.flatMap(({ records: all }) =>
+          all.filter((record) => !isMarkedAdult(record) && isAdultTitle(record)),
+        ),
+      };
     }),
   );
+
+  /** From the first row that a screen asks for, those judged adult get the mark, whichever screen is on. */
+  const shows = lazily(() => {
+    const unmarked = derived([judged], ([one]) => one.unmarked, sameItems);
+    const mark = (all: Judged['unmarked']): void => {
+      if (all.length === 0) return;
+      // What waits to be stored first: the services take back what is told of a record.
+      void quietly(inTurn(() => positions.flush().then(() => storeAdultMarks(records, all))));
+    };
+    unmarked.subscribe(mark);
+    mark(unmarked.get());
+    return derived([judged], ([{ mayShow }]) => mayShow);
+  });
 
   const continueWatching = lazily(() =>
     derived(

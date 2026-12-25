@@ -30,7 +30,7 @@ function languageRank(tags: readonly LangTag[], wanted: readonly LangTag[]): num
   return at === -1 ? wanted.length + 2 : at;
 }
 
-function isNamed4K({ item }: AccountItem): boolean {
+export function isNamed4K({ item }: Pick<AccountItem, 'item'>): boolean {
   const name = ` ${foldWords(item.name).join(' ')} `;
   return FOUR_K_WORDS.some((words) => name.includes(` ${words} `));
 }

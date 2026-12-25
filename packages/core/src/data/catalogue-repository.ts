@@ -61,7 +61,6 @@ import {
   type Db,
   type DbTx,
   type Logger,
-  type RequestPriority,
   type SourceCallOpts,
   type SourceProvider,
 } from '../ports/index.ts';
@@ -75,6 +74,7 @@ import {
   type UsageRecord,
 } from './catalogue-cache.ts';
 import { contentHash } from './content-hash.ts';
+import { NO_ANSWER, type FirstAnswers } from './first-answer.ts';
 import type { ListRefused } from './index-pages.ts';
 import { createNowNextLoader } from './now-next.ts';
 import type { CachedSearch, SearchableCache } from './search-cached.ts';
@@ -110,6 +110,10 @@ export interface CatalogueRepositoryDeps {
   readonly accountId: AccountId;
   /** The session's provider; its transport is the data runtime's RequestScheduler. */
   readonly source: CatalogueSource;
+  /** The same one, whose requests are never retried (`LoadOpts.answerWithinMs`). Absent: `source`. */
+  readonly sourceOnce?: () => CatalogueSource;
+  /** When a request has gone without an answer (`FirstAnswers.wait`). Absent: nobody can say. */
+  readonly firstAnswer?: FirstAnswers['wait'];
   /** `salon-cache`, from `openCatalogueCache`. Shared by every session of the data runtime. */
   readonly db: Db;
   readonly clock: Clock;
@@ -170,7 +174,7 @@ interface EntrySpec<T> extends EntryAddress {
   readonly flights: SharedFlights<Fetched<T>>;
   /** A shallow check of what storage handed back. */
   readonly isData: (value: unknown) => value is T;
-  readonly fetch: (o: SourceCallOpts) => Promise<T>;
+  readonly fetch: (o: SourceCallOpts, from: CatalogueSource) => Promise<T>;
   /** What the byte guard refused, from elsewhere; undefined: the refusal stands. */
   readonly fetchRefused?: (o: SourceCallOpts) => Promise<T | undefined>;
   /**
@@ -248,6 +252,10 @@ function asFailure(caught: unknown, op: OperationId): AppFailure {
   return caught instanceof AppFailure ? caught : new AppFailure(toAppError(caught, op));
 }
 
+/** `LoadOpts.answerWithinMs`, the one place that reads it: 0, negative or not finite is ignored. */
+const answerWait = ({ answerWithinMs: ms }: LoadOpts): number | undefined =>
+  ms !== undefined && Number.isFinite(ms) && ms > 0 ? ms : undefined;
+
 function throwIfAborted(signal: AbortSignal | undefined, op: OperationId): void {
   if (signal?.aborted === true) throw fail('UNKNOWN', op);
 }
@@ -288,7 +296,7 @@ function seriesTitled(detail: SeriesDetail, storedBy: number | undefined): Serie
 }
 
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
-  const { accountId, source, db, clock, log, listRefused } = deps;
+  const { accountId, source, sourceOnce, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
   const { tagRules } = deps;
@@ -641,12 +649,13 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   async function fetchEntry<T>(
     spec: EntrySpec<T>,
     o: SourceCallOpts,
+    from: CatalogueSource,
     marked: AppFailure | undefined,
   ): Promise<Fetched<T>> {
     let data: T;
     try {
       if (marked !== undefined) throw marked;
-      data = await spec.fetch(o);
+      data = await spec.fetch(o, from);
     } catch (caught) {
       const failure = asFailure(caught, spec.op);
       const isTooLarge = failure.error.code === 'CATEGORY_TOO_LARGE';
@@ -676,13 +685,15 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   function startFlight<T>(
     spec: EntrySpec<T>,
     signal: AbortSignal,
-    priority: RequestPriority | undefined,
+    o: LoadOpts,
     previousHash: string | undefined,
     marked?: AppFailure,
   ): Flight<Fetched<T>> {
     const startedIn = generation;
-    const call = { signal, ...(priority === undefined ? {} : { priority }) };
-    const data = fetchEntry(spec, call, marked);
+    const call = { signal, ...(o.priority === undefined ? {} : { priority: o.priority }) };
+    const isOnce = answerWait(o) !== undefined;
+    const from = isOnce ? (sourceOnce?.() ?? source) : source;
+    const data = fetchEntry(spec, call, from, marked);
     const done = data.then(
       (fetched) => {
         // The category fits now. This session's marker goes at once, whatever the write does:
@@ -703,7 +714,38 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         await markOversize(spec, approxBytes);
       },
     );
-    return { data, done };
+    return { data, done, isOnce };
+  }
+
+  /** Joins the read for a caller that waits so long for its answer to begin, and then leaves alone. */
+  async function joinWithin<T>(
+    ms: number,
+    spec: EntrySpec<T>,
+    start: (signal: AbortSignal) => Flight<Fetched<T>>,
+    signal: AbortSignal | undefined,
+  ): Promise<Fetched<T>> {
+    const key = entryKey(spec);
+    const mine = new AbortController();
+    const leave = (): void => mine.abort();
+    signal?.addEventListener('abort', leave, { once: true });
+    const fetched = spec.flights.join(key, start, { signal: mine.signal, op: spec.op });
+    const flight = spec.flights.at(key);
+    let isLate = false;
+    const stop =
+      flight === undefined
+        ? noop
+        : (deps.firstAnswer?.(flight.signal, ms, () => {
+            isLate = true;
+            leave();
+          }) ?? noop);
+    try {
+      return await fetched;
+    } catch (caught) {
+      throw isLate ? fail('PROVIDER_UNREACHABLE', spec.op, { details: NO_ANSWER }) : caught;
+    } finally {
+      stop();
+      signal?.removeEventListener('abort', leave);
+    }
   }
 
   async function fromNetwork<T>(
@@ -712,12 +754,26 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     previousHash: string | undefined,
     marked?: AppFailure,
   ): Promise<Cached<T>> {
-    const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
-    const fetched = await spec.flights.join(
-      entryKey(spec),
-      (signal) => startFlight(spec, signal, o.priority, previousHash, marked),
-      caller,
-    );
+    const { signal } = o;
+    const caller = signal === undefined ? { op: spec.op } : { signal, op: spec.op };
+    const key = entryKey(spec);
+    const start = (within: AbortSignal): Flight<Fetched<T>> =>
+      startFlight(spec, within, o, previousHash, marked);
+    const wait = answerWait(o);
+    const isOthers = wait === undefined && spec.flights.at(key)?.isOnce === true;
+    let fetched: Fetched<T>;
+    try {
+      fetched = await (wait === undefined
+        ? spec.flights.join(key, start, caller)
+        : joinWithin(wait, spec, start, signal));
+    } catch (caught) {
+      const { code } = toAppError(caught, spec.op);
+      if (!isOthers || disposed || signal?.aborted === true || code === 'CATEGORY_TOO_LARGE') {
+        throw caught;
+      }
+      // The read of a look was asked once: this caller asks for itself, with the retries.
+      fetched = await spec.flights.join(`again|${key}`, start, caller);
+    }
     return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
   }
 
@@ -726,7 +782,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     const key = entryKey(spec);
     if (spec.flights.pin(key)) return;
     spec.flights
-      .join(key, (signal) => startFlight(spec, signal, 'background', previousHash), { op: spec.op })
+      .join(key, (signal) => startFlight(spec, signal, { priority: 'background' }, previousHash), {
+        op: spec.op,
+      })
       .then(noop, (caught: unknown) => {
         // 03 §4.3: the stale entry stays. The next stale read tries again.
         if (disposed) return;
@@ -757,7 +815,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           return refreshFirst(spec, o, entry);
         }
         const stale = isOlder(entry.fetchedAt, now, spec.ttlMs);
-        if (stale && oversize === undefined) revalidate(spec, entry.hash);
+        if (stale && oversize === undefined && answerWait(o) === undefined) {
+          revalidate(spec, entry.hash);
+        }
         touch(spec, entry, now);
         return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
       }
@@ -840,10 +900,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'categories', kind },
     flights: flights.categories,
     isData: isList,
-    fetch: (call) => {
+    fetch: (call, from) => {
       // Beside the request, not after it.
       void tagRules.ready();
-      return source.listCategories(kind, call);
+      return from.listCategories(kind, call);
     },
     rules: {
       version: tagRules.version,
@@ -867,9 +927,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'items', kind, categoryId },
     flights: flights.items,
     isData: isList,
-    async fetch(call) {
+    async fetch(call, from) {
       const items: ItemSummary[] = [];
-      for await (const page of source.listItems(kind, categoryId, call)) {
+      for await (const page of from.listItems(kind, categoryId, call)) {
         for (const item of page) items.push(item);
       }
       return items;
@@ -953,8 +1013,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           ref: { store: 'movie-detail', id },
           flights: flights.movie,
           isData: isDetail,
-          fetch: (call) =>
-            source.getMovieDetail?.(id, call) ??
+          fetch: (call, from) =>
+            from.getMovieDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
           rules: { version: TITLE_RULES.dataVersion, apply: movieTitled },
         },
@@ -974,8 +1034,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           ref: { store: 'series-detail', id },
           flights: flights.series,
           isData: isDetail,
-          fetch: (call) =>
-            source.getSeriesDetail?.(id, call) ??
+          fetch: (call, from) =>
+            from.getSeriesDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
           rules: { version: TITLE_RULES.dataVersion, apply: seriesTitled },
         },

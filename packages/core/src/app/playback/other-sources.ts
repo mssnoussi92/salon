@@ -15,10 +15,12 @@
 // How a run goes (ADR-0020 §3.3, §3.4):
 // - It starts on a `failed` state whose code is a trigger, with two or more saved accounts and the
 //   mode `ask` or `auto`, and records that failure (`FailedPlay`) for every state until it ends.
-// - `ask` looks in every other account (`all`) and offers what it found; nothing plays by itself.
-// - `auto` looks account by account (`first`), tries each account's exact copies (2 at most, 3 in
-//   all), and moves on at once after any failure: ACCOUNT_BUSY and the account-wide failures end
-//   that account's turn. A copy that plays ends the run with the notice.
+// - `ask` looks in every other account (`all`) and offers each copy as soon as it is found (CORE-21b);
+//   nothing plays by itself.
+// - `auto` looks until a sure copy is found, and 2 s more for a better one (`first`; CORE-21b), tries
+//   the best account's exact copies (2 at most, 3 in all), and moves on at once after any failure:
+//   ACCOUNT_BUSY and the account-wide failures end that account's turn. A copy that plays ends the run
+//   with the notice.
 // - A try is a context the policy hands to `play()` (`pending`), matched by identity in the states
 //   that follow. Anything else (a zap press, Back, a newer play, a stop: the controller's `intents`
 //   count at once, then its states) cancels the run while it looks or tries: its find is aborted,
@@ -57,7 +59,7 @@ import {
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
 import type { LIBRARY_STORES } from '../library/library-db.ts';
-import { copiesInOrder, nextCopies, unstatedCopies } from '../sources/cards/best.ts';
+import { copiesInOrder, isNamed4K, nextCopies, unstatedCopies } from '../sources/cards/best.ts';
 import { cardKeyOf, createCardCopies } from '../sources/cards/card-copies.ts';
 import type { CardMemory, CopyChoice, EpisodeRef, TitleCard } from '../sources/cards/types.ts';
 import type { EpisodeCopy } from '../sources/episode-item.ts';
@@ -181,20 +183,22 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  * is doing about a failure. Every state but `idle` carries the run's `failure`, which the panel
  * words instead of the controller's `failed` state.
  * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
- * - `looking`: "Looking in your other accounts…";
+ * - `looking`: "Looking in your other accounts…"; `offering` (`ask`): what is found comes into the panel
+ *   as `offers`, so it keeps their place from the start (CORE-21b);
  * - `trying` (`auto`, and an offer or a list row chosen during a run): "Trying ‹nickname›…", the
  *   try's number of at most `maxTries`; `version`: a copy of the account that failed ("Another
  *   version takes over", CORE-20);
  * - `offers` (`ask`): the Play-from buttons, the failed copy's own account first ("Play another
- *   version", CORE-20), then best level first, at most `maxOffers`; a chosen offer that fails comes
- *   back without it. `looking`: the other accounts are still looked in;
+ *   version", CORE-20), then as they are found, at most `maxOffers`: one that is there never changes its
+ *   place (CORE-21b); a chosen offer that fails comes back without it. `looking`: the other accounts are
+ *   still looked in;
  * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
  *   "Also tried: ‹nickname›, ‹nickname›", under the run's failure. `doubt`: with no try, it may be in
  *   one of them all the same (`OtherSourcesDoubt`).
  */
 export type OtherSourcesState =
   | { readonly s: 'idle' }
-  | { readonly s: 'looking'; readonly failure: FailedPlay }
+  | { readonly s: 'looking'; readonly failure: FailedPlay; readonly offering?: true }
   | {
       readonly s: 'trying';
       readonly failure: FailedPlay;
@@ -467,8 +471,11 @@ interface Run {
   readonly played: boolean;
   /** What failed had no `origin`, whatever it stands for: its account's next copy has none either. */
   readonly chosen: boolean;
-  /** Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). */
-  readonly ac: AbortController;
+  /**
+   * Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). An offer that is
+   * chosen while they go on ends them too, and has its own for what follows.
+   */
+  ac: AbortController;
   /**
    * Where a film's copy and Try again start: where the failed play was, else where it was started
    * (ADR-0020 §3.3 item 3). Read once, when the run starts.
@@ -476,14 +483,22 @@ interface Run {
   readonly startAt: number | undefined;
   /** Accounts tried, in order, once each: "Also tried". */
   readonly tried: AccountId[];
-  /** `ask`: the account's own, then those found, best level first; one that fails leaves (B7). */
+  /** `ask`: the account's own, then the others', as they are found; one that fails leaves (B7). */
   candidates: readonly SourceCandidate[];
+  /** `ask`: the offers on the screen, each in its place. */
+  offers: readonly SourceCandidate[];
+  /** `ask`: those chosen that didn't play. */
+  readonly dropped: CopyKey[];
   /** `ask`: the other accounts are being looked in. */
   finding: boolean;
+  /** `ask`: the look ended with every place taken by a sure copy: accounts may be left. */
+  isFull: boolean;
   /** Tries made: the `trying` state's number. */
   attempts: number;
   /** The copies whose stream or server failed in this run: the same server would give the same. */
   readonly refused: CopyKey[];
+  /** One of them is named 4K: this device may not play such a file, or its network carry it. */
+  has4KFailed: boolean;
   /** What the finds of this run left open. */
   doubt?: OtherSourcesDoubt;
 }
@@ -1005,6 +1020,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   function noteRefusal(r: Run, { error, ctx }: Pick<Failed, 'error' | 'ctx'>): void {
     const { code } = error;
     if (NEXT_COPY_TRIGGERS.includes(code) || code === 'PROVIDER_UNREACHABLE') r.refused.push(ctx);
+    if (NEXT_COPY_TRIGGERS.includes(code) && isNamed4K(ctx)) r.has4KFailed = true;
   }
 
   /** Those on the servers that haven't failed first, else in the order given. */
@@ -1047,64 +1063,118 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     set({ s: 'none', failure, tried: [...tried], ...(doubt === undefined ? {} : { doubt }) });
   }
 
-  /** `ask`: what every other account has. */
-  async function lookEverywhere(r: Run): Promise<readonly SourceCandidate[]> {
+  /** `ask`: what every other account has, told to `found` account by account. */
+  async function lookEverywhere(
+    r: Run,
+    found: (copies: readonly SourceCandidate[], isLast: boolean) => void,
+  ): Promise<void> {
     const sources = rowSources(r.failure.ctx, r.origin);
     if (sources !== null) {
       leftOut(r, (view) => !takesPart(view));
-      return sources;
+      // After the controller's own turn: the failure is told first.
+      await Promise.resolve();
+      found(sources, true);
+      return;
     }
     const { signal } = r.ac;
-    const opts: FindOpts = { mode: 'all', exclude: baseExclude(r), skipSilent: true };
-    const find = startFind(r.origin, { ...opts, signal });
+    const find = startFind(r.origin, {
+      mode: 'all',
+      signal,
+      exclude: baseExclude(r),
+      refused: r.refused.map(({ accountId }) => accountId),
+      skipSilent: true,
+      failure: r,
+    });
+    const seen = new Set<AccountId>();
+    const take = (rows: readonly AccountSearch[], isLast: boolean): void => {
+      if (signal.aborted) return;
+      const answers = rows.filter((row) => row.state === 'found' && !seen.has(row.accountId));
+      for (const { accountId } of answers) seen.add(accountId);
+      found(
+        answers.flatMap((row) => (row.state === 'found' ? inCardOrder(r, row.candidates) : [])),
+        isLast,
+      );
+    };
+    const isOpen = ({ state: answer }: AccountSearch): boolean =>
+      answer === 'waiting' || answer === 'looking';
+    const stop = find.results.subscribe((rows) => {
+      // The last answer comes with the end: one change on the screen, not two.
+      if (rows.some(isOpen)) take(rows, false);
+    });
     const rows = await find.done;
-    noteDoubt(r, rows);
-    return rows.flatMap((row) => (row.state === 'found' ? inCardOrder(r, row.candidates) : []));
+    stop();
+    take(rows, true);
+    if (!signal.aborted) noteDoubt(r, rows);
   }
 
   /**
-   * `ask` (ADR-0020 §3.4): every other account looked in, then up to `maxOffers` offers. The account's
-   * own next copy is offered meanwhile, an episode's once its series' lists are read, and may be chosen
-   * before the others are found.
+   * `ask` (ADR-0020 §3.4): every other account looked in, and up to `maxOffers` offers as they are found.
+   * The account's own next copy is offered at once, an episode's once its series' lists are read. One of
+   * them may be chosen before the others are found: the look stops, and goes on should it not play.
    */
   async function offer(r: Run): Promise<void> {
-    const next = nextIn(r, true);
-    const show = (own: readonly SourceCandidate[]): void => {
-      r.candidates = own;
-      if (own.length > 0) showOffers(r);
+    const { signal } = r.ac;
+    const add = (copies: readonly SourceCandidate[], isLast = false): void => {
+      const isNew = (copy: SourceCandidate): boolean =>
+        ![...r.candidates, ...r.dropped].some((one) => sameCopy(one, copy));
+      const more = copies.filter(isNew);
+      if (more.length === 0) return;
+      r.candidates = [...r.candidates, ...more];
+      if (isLast) return;
+      showOffers(r);
+      // With every place taken, nothing that comes now would be shown.
+      if (r.offers.length < limits.maxOffers) return;
+      r.ac.abort();
+      r.isFull = true;
+      endLook(r);
     };
-    if (!isEpisode(r)) show(next);
-    const looking = lookEverywhere(r);
+    const next = nextIn(r, true);
+    if (!isEpisode(r)) add(next);
+    // Those known at one moment, the best first.
+    const looking = lookEverywhere(r, (copies, isLast) => {
+      const mayPlay = copies.filter((c) => takingPart(c.accountId));
+      add(byLevel(otherServersFirst(r, mayPlay)), isLast);
+    });
     if (isEpisode(r) && next.length > 0) {
       const own = await inSeries(r, next, true);
-      if (run !== r) return;
-      show(own);
+      if (signal.aborted) return;
+      add(own);
     }
-    const candidates = await looking;
-    if (run !== r) return;
+    await looking;
+    if (!signal.aborted) endLook(r);
+  }
+
+  function endLook(r: Run): void {
     r.finding = false;
-    const mayPlay = candidates.filter((c) => takingPart(c.accountId));
-    const theirs = byLevel(otherServersFirst(r, mayPlay));
-    r.candidates = [...r.candidates, ...theirs];
-    // One of its own account's may be starting: its end shows them.
-    if (pending === null) showOffers(r);
+    showOffers(r);
   }
 
   /**
    * `offers` with what is left, else `none` (B1, B2, B7), or `looking` while they are looked for: one
-   * "Play from ‹nickname›" per account, its best copy left, best level first, then saved order; at
-   * most `maxOffers`.
+   * "Play from ‹nickname›" per account, its best copy left, at most `maxOffers`. One that is there keeps
+   * its place; the next go after it (CORE-21b): in the order they are found, the last place kept for a
+   * sure one, then, once every account has answered, the best level first, another server first in it.
    */
   function showOffers(r: Run): void {
-    const best = new Map<AccountId, SourceCandidate>();
-    // `candidates` are best level first, so an account's first is its best.
-    for (const candidate of r.candidates) {
-      if (!best.has(candidate.accountId)) best.set(candidate.accountId, candidate);
+    const offers = r.offers.filter((offer) => r.candidates.some((one) => sameCopy(one, offer)));
+    // Each account's are best first, so its first is its best.
+    const others = r.finding ? r.candidates : byLevel(otherServersFirst(r, r.candidates));
+    for (const copy of others) {
+      const places = limits.maxOffers - (r.finding && copy.level !== 'exact' ? 1 : 0);
+      if (offers.length >= places) continue;
+      if (!offers.some(({ accountId }) => accountId === copy.accountId)) offers.push(copy);
     }
-    const offers = [...best.values()].slice(0, limits.maxOffers);
     const { failure, finding } = r;
+    const before = state.get();
+    const isSame =
+      before.s === 'offers' &&
+      (before.looking === true) === finding &&
+      offers.length === r.offers.length &&
+      offers.every((offer, at) => offer === r.offers[at]);
+    r.offers = offers;
+    if (isSame) return;
     if (offers.length === 0 && finding) {
-      set({ s: 'looking', failure });
+      set({ s: 'looking', failure, offering: true });
       return;
     }
     log.info('other sources: offers', { offers: offers.length });
@@ -1112,7 +1182,11 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     else set({ s: 'offers', failure, offers, ...(finding ? { looking: true } : {}) });
   }
 
-  /** The next account's exact candidates in `auto` mode, or null when no account is left. */
+  /**
+   * The next account's exact candidates in `auto` mode, or null when no account is left: among those
+   * found, another server than the one that failed, then the one named 4K (OD-26), unless one failed
+   * already, then the saved order (CORE-21b).
+   */
   async function nextAccount(
     r: Run,
     done: ReadonlySet<AccountId>,
@@ -1137,15 +1211,25 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       exclude: [...skip],
       refused: r.refused.map(({ accountId }) => accountId),
       skipSilent: true,
+      failure: r,
     }).done;
     noteDoubt(r, rows);
+    const refused = new Set(r.refused.map(serverOf));
+    let best: { readonly exact: readonly SourceCandidate[]; readonly rank: number } | null = null;
     for (const row of rows) {
       if (row.state !== 'found' || skip.has(row.accountId)) continue;
       const exact = inCardOrder(r, row.candidates.filter(usable));
-      if (exact.length > 0) return { accountId: row.accountId, exact };
-      r.doubt = 'unsure';
+      const [copy] = exact;
+      if (copy === undefined) {
+        r.doubt = 'unsure';
+        continue;
+      }
+      const rank =
+        (refused.has(serverOf(copy)) ? 2 : 0) + (isNamed4K(copy) === r.has4KFailed ? 1 : 0);
+      if (best === null || rank < best.rank) best = { exact, rank };
     }
-    return null;
+    const accountId = best?.exact[0]?.accountId;
+    return best === null || accountId === undefined ? null : { accountId, exact: best.exact };
   }
 
   /**
@@ -1251,14 +1335,20 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       startAt: placeOf(ctx),
       tried: [],
       candidates: [],
+      offers: [],
+      dropped: [],
       finding: how === 'ask',
+      isFull: false,
       attempts: 0,
       refused: [],
+      has4KFailed: false,
       ...(origin.item.kind === 'live' ? { doubt: 'partly' } : {}),
     };
     noteRefusal(r, st);
     run = r;
-    set({ s: 'looking', failure: r.failure });
+    // A grouped row's sources are known: they come all at once.
+    const isOffering = how === 'ask' && rowSources(ctx, origin) === null;
+    set({ s: 'looking', failure: r.failure, ...(isOffering ? { offering: true } : {}) });
     log.info('other sources: looking', { mode: how, kind: origin.item.kind, code });
     void (how === 'ask' ? offer(r) : switchOver(r));
   }
@@ -1268,10 +1358,18 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * chosen offer that fails brings the others back without it, under the run's failure.
    */
   async function chooseInRun(r: Run, candidate: SourceCandidate): Promise<void> {
+    // Nothing is asked beside a picture that starts.
+    r.ac.abort();
+    r.ac = new AbortController();
     const outcome = await tryCopy(r, candidate, chosenContext);
     if (outcome === null || run !== r) return;
     r.candidates = r.candidates.filter((c) => !sameCopy(c, candidate));
+    r.dropped.push(candidate);
+    // What was found is remembered: the look goes on where it stopped.
+    r.finding = r.finding || r.isFull;
+    r.isFull = false;
     showOffers(r);
+    if (r.finding) void offer(r);
   }
 
   /**
@@ -1467,7 +1565,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       let found: FindRun;
       if (card !== undefined && deps.cards !== undefined) {
         const { choice } = deps.cards;
-        found = createCardCopies({ accounts, finder }, card, origin, choice(card)).list(signal);
+        const copies = createCardCopies({ accounts, finder }, card, origin, choice(card));
+        found = copies.list(signal);
       } else if (sources === null) {
         found = startFind(origin, { mode: 'all', signal });
       } else {

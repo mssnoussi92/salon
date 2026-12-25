@@ -61,13 +61,18 @@ export function cleanSnapshot(value: unknown): ItemSnapshot | null {
 }
 
 /**
- * `next` with the backdrop of the record it replaces, when it brings none: only a page knows it
- * (CORE-11e), and the player saves a position every few seconds from an item that has none.
+ * `next` with what the record it replaces knows and an item may not say: the backdrop, which only a
+ * page has (CORE-11e), and the adult mark, which another account may have given before it went away
+ * (ADR-0020 §10.3). The player saves a position every few seconds from an item that has neither.
  */
-export const keepBackdrop = (next: ItemSnapshot, before: ItemSnapshot | undefined): ItemSnapshot =>
-  next.backdrop !== undefined || before?.backdrop === undefined
-    ? next
-    : { ...next, backdrop: before.backdrop };
+export const keepKnown = (
+  next: ItemSnapshot,
+  { backdrop, adult }: Partial<ItemSnapshot> = {},
+): ItemSnapshot => ({
+  ...(backdrop === undefined ? {} : { backdrop }),
+  ...next,
+  ...(adult === true ? { adult } : {}),
+});
 
 /**
  * `next` with the place of its episode from the record it replaces, when it doesn't say it: the

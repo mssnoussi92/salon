@@ -35,6 +35,7 @@ import {
 import { retryAfterMs } from '../../retry-after.ts';
 import { mayConnect, type AddressRule } from './address.ts';
 import { Scales, tooHeavy } from './weigh.ts';
+import type { Unbroken } from './worker-end.ts';
 
 const API_PATH = '/player_api.php';
 const MAX_REDIRECTS = 3;
@@ -62,6 +63,8 @@ export interface OutboundDeps {
   readonly addressesOf?: AddressesOf;
   /** How much memory there is for an answer, its text and its values, when it begins to come. */
   readonly room: () => number;
+  /** For each gunzip stream: the worker must not be ended in the middle of making one. */
+  readonly unbroken: Unbroken;
 }
 
 const nothing = (): void => undefined;
@@ -114,33 +117,51 @@ function guardedLookup(
   };
 }
 
+/** How much more memory an answer gets each time it has none left. */
+const GROWTH_BYTES = MB;
+
 /**
- * Decoded while it is read, so the bytes are never held beside the text (docs/briefs/QA-15.md §8),
- * and weighed: the source parses what this gives, whatever it is.
+ * Weighed while it is read: the source parses what this gives, whatever it is. Its bytes gather
+ * outside the engine's heap, in one piece that grows where it is, become the text in one step, and
+ * are gone before anything is parsed. A text put together from pieces is there twice when it is made
+ * one: up to 20 MB more at the build's peak (DESIGN.md §12).
  */
 async function textOf(
   response: IncomingMessage,
   request: HttpRequest,
-  room: number,
+  { room: roomNow, unbroken }: OutboundDeps,
 ): Promise<string> {
+  const room = roomNow();
   const limit = Math.min(request.maxBytes ?? MAX_TEXT_BYTES, MAX_TEXT_BYTES);
   const zipped = response.headers['content-encoding']?.toLowerCase() === 'gzip';
   await once(response, 'readable');
   // Nothing at all is no gzip, whatever the headers say: a bare 503 keeps its status.
   const isEmpty = response.readableLength === 0;
   const body: Readable =
-    zipped && !isEmpty ? pipeline(response, createGunzip(), nothing) : response;
-  const decoder = new TextDecoder();
+    zipped && !isEmpty
+      ? pipeline(
+          response,
+          unbroken(() => createGunzip()),
+          nothing,
+        )
+      : response;
   const scales = new Scales();
-  let bytes = 0;
-  let text = '';
-  for await (const chunk of body as AsyncIterable<Buffer>) {
-    bytes += chunk.length;
-    if (bytes > limit) throw fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: bytes });
-    if (scales.add(chunk) > room) throw tooHeavy(request.op, bytes);
-    text += decoder.decode(chunk, { stream: true });
+  // The limit is only an address range: what isn't written takes no memory.
+  const held = new ArrayBuffer(0, { maxByteLength: limit });
+  let size = 0;
+  try {
+    for await (const chunk of body as AsyncIterable<Buffer>) {
+      const end = size + chunk.length;
+      if (end > limit) throw fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: end });
+      if (scales.add(chunk) > room) throw tooHeavy(request.op, end);
+      if (end > held.byteLength) held.resize(Math.min(limit, end + GROWTH_BYTES));
+      new Uint8Array(held, size).set(chunk);
+      size = end;
+    }
+    return new TextDecoder().decode(new Uint8Array(held, 0, size));
+  } finally {
+    held.transferToFixedLength(0);
   }
-  return text + decoder.decode();
 }
 
 /** One request on a connection of its own, closed by the end: the answer, or where it points to. */
@@ -173,7 +194,7 @@ async function ask(
     if (REDIRECTS.includes(status) && headers.location !== undefined) {
       return allowed(URL.parse(headers.location, url), op, deps.rule, url);
     }
-    const text = await textOf(response, request, deps.room());
+    const text = await textOf(response, request, deps);
     const contentType = headers['content-type'];
     const retryAfter = retryAfterMs(headers['retry-after'], deps.clock.now());
     return {

@@ -4,6 +4,7 @@
 //
 //   readCategory('FR | Action 4K', 'movie')       // groups ['fr'], themes ['action', 'uhd']
 //   readCategory('Tunisia تونس', 'live')          // groups ['ar'], themes ['general'], countries ['tn']
+//   readCategory('FR | Netflix', 'series')        // groups ['fr'], themes ['platform'], platforms ['netflix']
 //   readCategory('EXAMPLE+', 'movie')             // groups ['unsaid'], themes ['other']
 //
 // The languages are the category's own tags (`classifyCategory`), and the themes are read in the words
@@ -11,6 +12,8 @@
 import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
+import { readItemSignals } from '../language/name-reader.ts';
+import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import { GENRE_RULES } from '../smart/genre-rules.ts';
@@ -19,14 +22,17 @@ import { THEMES_OF } from './order.ts';
 import { THEME_RULES } from './themes.ts';
 import {
   COUNTRY_IDS,
+  PLATFORM_IDS,
   SALON_GROUPS,
   type CategoryReading,
   type CountryId,
+  type PlatformId,
   type SalonGroup,
   type ThemeId,
+  type ThemeRules,
 } from './types.ts';
 
-/** A phrase of the rules, and what it says; undefined: nothing here. */
+/** A phrase of the rules, and what it says. */
 interface Phrase<T> {
   readonly words: readonly string[];
   /** As written in the rules: a count may say it. */
@@ -58,24 +64,62 @@ function tableOf<T>(phrases: readonly (readonly [texts: readonly string[], says:
   return table;
 }
 
-/** Made when a kind's first name is read, not when the module loads. */
-const themeTables = new Map<CatalogueKind, PhraseTable<ThemeId | undefined>>();
+/** What a phrase of the theme rules says. Without a theme: nothing here. */
+interface ThemeWord {
+  readonly theme?: ThemeId;
+  readonly platform?: PlatformId;
+  /** `ThemeRules.yielding`. */
+  readonly yields?: boolean;
+  /**
+   * - `link`: no company for the next one (`ThemeRules.links`);
+   * - `beside`: counts next to a word that says nothing (`neutralBeside`);
+   * - `known`: counts in a part without an unknown word (`ordinary`).
+   */
+  readonly as?: 'link' | 'beside' | 'known';
+}
 
-function themeTable(kind: CatalogueKind): PhraseTable<ThemeId | undefined> {
-  let table = themeTables.get(kind);
+/** Made when a kind's first name is read, not when the module loads. */
+const themeTables = new WeakMap<ThemeRules, Map<CatalogueKind, PhraseTable<ThemeWord>>>();
+
+function themeTable(kind: CatalogueKind, rules: ThemeRules): PhraseTable<ThemeWord> {
+  const tables = themeTables.get(rules) ?? new Map<CatalogueKind, PhraseTable<ThemeWord>>();
+  themeTables.set(rules, tables);
+  let table = tables.get(kind);
   if (table === undefined) {
-    const themes = Object.entries(THEME_RULES.themes[kind]).map(([id, rule]) => {
-      const genres = (rule.genres ?? []).flatMap((genre) => GENRE_RULES.words[genre]);
-      return [[...rule.en, ...rule.fr, ...rule.ar, ...genres], id as ThemeId] as const;
-    });
-    const { qualityWords, versionWords } = MATCH_RULES;
-    const countries = Object.values(THEME_RULES.countries).flatMap(({ words }) => words);
-    const silent = [...THEME_RULES.neutral[kind], ...qualityWords, ...versionWords, ...countries];
-    // The themes first: "4K" is one for films, and a quality elsewhere.
-    table = tableOf<ThemeId | undefined>([...themes, [silent, undefined]]);
-    themeTables.set(kind, table);
+    table = makeThemeTable(kind, rules);
+    tables.set(kind, table);
   }
   return table;
+}
+
+function makeThemeTable(kind: CatalogueKind, rules: ThemeRules): PhraseTable<ThemeWord> {
+  const said: (readonly [texts: readonly string[], says: ThemeWord])[] = [];
+  for (const [id, rule] of Object.entries(rules.themes[kind])) {
+    const theme = id as ThemeId;
+    if (theme === 'platform') {
+      if (!rules.readsPlatforms) continue;
+      for (const platform of PLATFORM_IDS) {
+        said.push([rules.platforms[platform], { theme, platform }]);
+      }
+    }
+    const genres = (rule.genres ?? []).flatMap((genre) => GENRE_RULES.words[genre]);
+    said.push([[...rule.en, ...rule.fr, ...rule.ar, ...genres], { theme }]);
+  }
+  const themes = said.flatMap(([texts, says]) =>
+    texts.map((text): readonly [readonly string[], ThemeWord] => {
+      const yields = says.theme === 'platform' || rules.yielding.words.includes(text);
+      return [[text], { ...says, yields, ...(rules.ordinary.includes(text) && { as: 'known' }) }];
+    }),
+  );
+  const { qualityWords, versionWords } = MATCH_RULES;
+  const countries = Object.values(rules.countries).flatMap(({ words }) => words);
+  // The themes first: "4K" is one for films, and a quality elsewhere.
+  return tableOf<ThemeWord>([
+    ...themes,
+    [rules.links, { as: 'link' }],
+    [[...rules.neutral[kind], ...rules.not, ...qualityWords, ...versionWords, ...countries], {}],
+    [rules.neutralBeside, { as: 'beside' }],
+  ]);
 }
 
 let countryTables:
@@ -116,11 +160,16 @@ function formsOf(word: string): readonly string[] {
   return forms;
 }
 
-/** The phrases found in one part of a name, left to right, the longest first; and the words left. */
-function scan<T>(words: readonly string[], table: PhraseTable<T>) {
+/** A phrase found in a name with the words it took, or a word that none took. */
+interface Step<T> {
+  readonly words: readonly string[];
+  readonly phrase?: Phrase<T>;
+}
+
+/** One part of a name, left to right, by its phrases, the longest first. */
+function scan<T>(words: readonly string[], table: PhraseTable<T>): readonly Step<T>[] {
   const forms = words.map(formsOf);
-  const found: Phrase<T>[] = [];
-  const left: string[] = [];
+  const steps: Step<T>[] = [];
   for (let at = 0; at < words.length; at += 1) {
     let best: Phrase<T> | undefined;
     for (const form of forms[at] as readonly string[]) {
@@ -131,14 +180,12 @@ function scan<T>(words: readonly string[], table: PhraseTable<T>) {
         );
       if (fits !== undefined && fits.words.length > (best?.words.length ?? 0)) best = fits;
     }
-    if (best === undefined) {
-      left.push(words[at] as string);
-    } else {
-      found.push(best);
-      at += best.words.length - 1;
-    }
+    const count = best?.words.length ?? 1;
+    const taken = words.slice(at, at + count);
+    steps.push(best === undefined ? { words: taken } : { words: taken, phrase: best });
+    at += count - 1;
   }
-  return { found, left };
+  return steps;
 }
 
 /** The words of each part of a bilingual name: a phrase never spans two (`Sports | رياضة`). */
@@ -205,9 +252,71 @@ function yearsOf(words: readonly string[]): readonly number[] {
 /** A number says nothing, and nor does a letter alone: `d’action`, `Kid’s`, `H.265`. */
 const isWord = (word: string): boolean => word.length > 1 && !NUMBER.test(word);
 
+/** Raised letters and digits: with those, `⁴ᴷ` is one word. `withPlainLetters` has no digits. */
+const RAISED =
+  /[\u00B2\u00B3\u00B9\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D9B-\u1DBF\u2070-\u207F\u2C7D]+/g;
+
+/**
+ * The name with its styled letters and digits as plain ones, as the language rules read it; each
+ * raised run is a word of its own (`Example⁴ᴷ` is "Example 4K"). Raised ones first: some of them are
+ * small capitals once plain (`ⱽᶦˢᶦᵒⁿ`).
+ */
+const withPlainMarks = (name: string): string =>
+  withPlainLetters(name.replace(RAISED, (run) => ` ${run.normalize('NFKC')} `));
+
+/** Does each of the name's markers of subtitles, one at least, follow a `not` (`غير مترجم`)? */
+function isNotSubtitled(plain: string, { not }: ThemeRules): boolean {
+  const words = readItemSignals(plain, CONTENT_LANGUAGE_RULES);
+  // The word before each marker; a marker of several words is one match.
+  const before = words.flatMap(({ match }, at) => {
+    const last = words[at - 1];
+    return match?.tag === 'sub' && match !== last?.match ? [last?.word ?? ''] : [];
+  });
+  return (
+    before.length > 0 && before.every((word) => formsOf(word).some((one) => not.includes(one)))
+  );
+}
+
+const NOTHING_LEFT = { matched: [], unclaimed: [] };
+
+/** What one part of a name says: the phrases that count, and the words that no rule knows. */
+function readPart(words: readonly string[], table: PhraseTable<ThemeWord>) {
+  const steps = scan(words, table).filter(
+    ({ words: taken, phrase }) => phrase !== undefined || isWord(taken[0] as string),
+  );
+  const saysNothing = (at: number): boolean => {
+    const says = steps[at]?.phrase?.says;
+    return says !== undefined && says.theme === undefined && says.as !== 'link';
+  };
+  const found: Step<ThemeWord>[] = [];
+  const left: string[] = [];
+  steps.forEach((step, at) => {
+    const isAlone =
+      step.phrase?.says.as === 'beside' && !saysNothing(at - 1) && !saysNothing(at + 1);
+    if (step.phrase === undefined || isAlone) left.push(...step.words);
+    else found.push(step);
+  });
+
+  // A country is no language of a film, so the rules left it (ADR-0019 §1 rule 4). They know it all
+  // the same: read as a channels' list, it is no unknown word.
+  const { matched, unclaimed } =
+    left.length === 0
+      ? NOTHING_LEFT
+      : classifyCategory(left.join(' '), 'live', CONTENT_LANGUAGE_RULES);
+  const unread = unclaimed.filter(isWord);
+  const isName = ({ phrase }: Step<ThemeWord>): boolean =>
+    unread.length > 0 && phrase?.says.as === 'known';
+  const counted = found.flatMap((step) => (isName(step) ? [] : (step.phrase ?? [])));
+  return {
+    says: counted.map(({ says }) => says),
+    texts: [...counted.map(({ text }) => text), ...matched.map(({ phrase }) => phrase)],
+    unread: [...unread, ...found.filter(isName).flatMap((step) => step.words)],
+  };
+}
+
 /** A reading, and whether a word or a mark of the name gave its theme. */
 export interface NameReading {
-  /** The category's own tags, as `classifyCategory` gives them. */
+  /** The category's own tags, as `classifyCategory` gives them: `غير مترجم` keeps its `sub` here. */
   readonly langTags: readonly LangTag[];
   readonly reading: CategoryReading;
   /** False: `general` and `other` are only what is left. */
@@ -215,31 +324,39 @@ export interface NameReading {
 }
 
 /** `readCategory`, for the count, which tells a theme that was read from one that was left over. */
-export function readName(name: string, kind: CatalogueKind): NameReading {
-  const { tags, matched, unclaimed } = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
+export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES): NameReading {
+  const own = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
+  const { matched } = own;
+  const plain = withPlainMarks(name);
+  const isNegated = own.tags.includes('sub') && isNotSubtitled(plain, rules);
+  const tags = isNegated ? own.tags.filter((tag) => tag !== 'sub') : own.tags;
   const groups = groupsOf(tags);
   if (isAdultCategory(name, ADULT_KEYWORD_RULES.keywords)) {
-    const nothing = { years: [], countries: [], matched: [], unread: [] };
-    return { langTags: tags, reading: { groups, themes: ['adult'], ...nothing }, saysTheme: true };
+    const nothing = { years: [], countries: [], platforms: [], matched: [], unread: [] };
+    return {
+      langTags: own.tags,
+      reading: { groups, themes: ['adult'], ...nothing },
+      saysTheme: true,
+    };
   }
 
-  const parts = partsOf(name);
+  const { unclaimed } =
+    plain === name ? own : classifyCategory(plain, kind, CONTENT_LANGUAGE_RULES);
+  const parts = partsOf(plain);
   const phrases = new Set(matched.map(({ phrase }) => phrase));
-  const themes = new Set<ThemeId>(tags.includes('dub-ar') ? ['dubbed'] : []);
   const unread = new Set<string>();
+  const said: ThemeWord[] = tags.includes('dub-ar') ? [{ theme: 'dubbed' }] : [];
   for (const words of leftOf(parts, unclaimed)) {
-    const { found, left } = scan(words, themeTable(kind));
-    for (const { says, text } of found) {
-      phrases.add(text);
-      if (says !== undefined) themes.add(says);
-    }
-    // A country is no language of a film, so the rules left it (ADR-0019 §1 rule 4). They know it all
-    // the same: read as a channels' list, it is no unknown word.
-    if (!left.some(isWord)) continue;
-    const known = classifyCategory(left.join(' '), 'live', CONTENT_LANGUAGE_RULES);
-    for (const { phrase } of known.matched) phrases.add(phrase);
-    for (const word of known.unclaimed.filter(isWord)) unread.add(word);
+    const part = readPart(words, themeTable(kind, rules));
+    for (const text of part.texts) phrases.add(text);
+    for (const word of part.unread) unread.add(word);
+    said.push(...part.says);
   }
+  const { besides } = rules.yielding;
+  const isWon = said.some(
+    ({ theme, yields }) => theme !== undefined && yields !== true && !besides.includes(theme),
+  );
+  const counted = isWon ? said.filter(({ yields }) => yields !== true) : said;
 
   const countries = new Set<CountryId>();
   // In a list of another language a country is what it is about, not whose it is. A list that says no
@@ -250,31 +367,36 @@ export function readName(name: string, kind: CatalogueKind): NameReading {
       const country = rule === 'prefix' ? codes.get(phrase.toLowerCase()) : undefined;
       if (country !== undefined) countries.add(country);
     }
-    for (const { says, text } of parts.flatMap((part) => scan(part, words).found)) {
-      countries.add(says);
-      phrases.add(text);
+    for (const { phrase } of parts.flatMap((part) => scan(part, words))) {
+      if (phrase === undefined) continue;
+      countries.add(phrase.says);
+      phrases.add(phrase.text);
     }
   }
 
   // The language rules' fifth rule has no phrase (CORE-18c).
   phrases.delete('');
   const years = yearsOf(parts.flat());
-  const said = THEMES_OF[kind].filter((id) => themes.has(id));
+  const themes = THEMES_OF[kind].filter((id) => counted.some(({ theme }) => theme === id));
   const isUnknown = unread.size > 0 || phrases.size + tags.length + years.length === 0;
   return {
-    langTags: tags,
+    langTags: own.tags,
     reading: {
       groups,
-      themes: said.length > 0 ? said : [isUnknown ? 'other' : 'general'],
+      themes: themes.length > 0 ? themes : [isUnknown ? 'other' : 'general'],
       years,
       countries: COUNTRY_IDS.filter((id) => countries.has(id)),
+      platforms: PLATFORM_IDS.filter((id) => counted.some(({ platform }) => platform === id)),
       matched: [...phrases],
       unread: [...unread],
     },
-    saysTheme: said.length > 0,
+    saysTheme: themes.length > 0,
   };
 }
 
 /** What a category's name says (ADR-0024 §3). Never empty: an unknown one is `unsaid` and `other`. */
-export const readCategory = (name: string, kind: CatalogueKind): CategoryReading =>
-  readName(name, kind).reading;
+export const readCategory = (
+  name: string,
+  kind: CatalogueKind,
+  rules: ThemeRules = THEME_RULES,
+): CategoryReading => readName(name, kind, rules).reading;
