@@ -135,7 +135,7 @@ export interface SearchResults {
  * never learns which accounts belong together.
  *
  * What the household hides goes first (`excludeCategoryIds`, `includeAdultItems`). Of the rest, a title
- * is in when it meets `where`, **or** is in a category of `alsoIn`, **or** is one that
+ * is in when it meets `where` (and `unsaid`), **or** is in a category of `alsoIn`, **or** is one that
  * `alsoMarkedAdult` asks for. When nothing can be, the answer is an empty page, not a refusal.
  *
  * `where: null` and the optional parts are for Salon's categories, and asked only while
@@ -148,7 +148,7 @@ export interface TitlesRequest {
   readonly where: SmartWhere | null;
   /**
    * This account's categories whose names say the entry, 1,000 at most: a title in one of them is in,
-   * whatever `where` says of it. One that is in `excludeCategoryIds` too gives nothing.
+   * whatever `where` and `unsaid` say of it. One that is in `excludeCategoryIds` too gives nothing.
    */
   readonly alsoIn?: readonly string[];
   /**
@@ -158,10 +158,10 @@ export interface TitlesRequest {
    */
   readonly alsoMarkedAdult?: true;
   /**
-   * Only titles that nothing says a language of, neither a category nor a mark of their own: "Action,
-   * language not said" also has those of lists with unknown names, by the title's own genre. In a
-   * category of `alsoIn`, one marked with a language outside the household's (`other`) stays: `where`
-   * can't ask for that language, so no other entry would find it.
+   * One condition more on `where`: only titles that nothing says a language of, neither a category nor
+   * a mark of their own. So "Action, language not said" also has those of lists with unknown names, by
+   * the title's own genre. Not on `alsoIn`: a title marked in a language that is off, or that `where`
+   * can't ask for (`other`), would leave its list's entry and be in no other (US-72 AC4).
    */
   readonly unsaid?: true;
   /** The answer then says how many titles each genre has: the rows under a year. For a first page. */

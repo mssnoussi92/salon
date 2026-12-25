@@ -422,15 +422,18 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
     expectTypeOf<CompanionClient['index']['titles']>().toEqualTypeOf<
       (indexId: IndexId, request: TitlesRequest, signal?: AbortSignal) => Promise<TitlesPage>
     >();
-    expectTypeOf<TitlesRequest>().toEqualTypeOf<
-      Omit<TitlesRequestBefore, 'where'> & {
-        readonly where: SmartWhere | null;
-        readonly alsoIn?: readonly string[];
-        readonly alsoMarkedAdult?: true;
-        readonly unsaid?: true;
-        readonly countGenres?: boolean;
-      }
-    >();
+    expectTypeOf<TitlesRequest>().toEqualTypeOf<{
+      readonly kind: SmartKind;
+      readonly where: SmartWhere | null;
+      readonly alsoIn?: readonly string[];
+      readonly alsoMarkedAdult?: true;
+      readonly unsaid?: true;
+      readonly countGenres?: boolean;
+      readonly excludeCategoryIds: readonly string[];
+      readonly includeAdultItems: SearchRequest['includeAdultItems'];
+      readonly offset: number;
+      readonly limit: number;
+    }>();
   });
 
   it('adds parts for Salon’s own categories, and a smart category asks as it did (US-72)', () => {
