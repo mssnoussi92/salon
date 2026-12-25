@@ -8,7 +8,7 @@
 | Reviewer | another agent; the TL for ADR-0020's amendment (AM-47) |
 | Design PR first? | no |
 | Brief written by, date | BE-2, 2026-12-25; to be reviewed by the TL |
-| Status | In progress |
+| Status | In review (PR #151) |
 
 ## 1. Goal
 A film that fails on one account must be found in the household's other accounts, whatever their providers call their categories. Today the finder (ADR-0020 §2.4) opens only categories whose key equals one of the film's own categories' keys. Two providers rarely share one, so with 22 accounts nothing is ever found, and the player says "Not in your other accounts", which is false.
