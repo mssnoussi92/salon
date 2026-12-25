@@ -108,7 +108,7 @@ export const THEME_RULES: ThemeRules = {
     live: {
       general: {
         en: ['General', 'Entertainment', 'Variety', 'Local', 'National'],
-        fr: ['Généraliste', 'Généralistes', 'Divertissement', 'TNT', 'Régionales'],
+        fr: ['Généraliste', 'Généralistes', 'Divertissement', 'Régionales'],
         ar: ['عام', 'منوعات', 'منوع', 'ترفيه', 'فضائيات'],
       },
       news: {

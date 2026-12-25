@@ -56,11 +56,16 @@ export const THEMES_OF: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
 };
 
 /**
- * A language shows this many entries at most. Past it the themes with the fewest lists join `other`,
- * where they stand together, theme after theme. These never do.
+ * A language shows this many entries at most. Past it themes join `other`, in the order of
+ * `FOLDS_FIRST` and until twelve remain: never by their number of lists, which changes from one day
+ * to the next. What the household took off the rail is taken off first, and isn't folded.
  */
 export const MAX_ENTRIES_PER_LANGUAGE = 12;
-export const NEVER_FOLDED: readonly ThemeId[] = ['new', 'general', 'dubbed', 'other'];
+export const FOLDS_FIRST: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
+  live: [],
+  movie: ['sport', 'music', 'religion', 'uhd', 'saga'],
+  series: ['religion', 'horror', 'science-fiction'],
+};
 
 /** OD-29 item 3: this year and the two before it. */
 export const FILM_YEARS = 3;
@@ -73,14 +78,14 @@ export const DEFAULT_SALON_CHOICES: SalonChoices = {
 };
 
 /** US-64's presets in the one list: the same questions, under these IDs (ADR-0024 §7). */
-export const PRESETS_NOW: Readonly<Record<PresetId, SalonCategoryId | null>> = {
+export const PRESETS_NOW: Readonly<Record<PresetId, SalonCategoryId>> = {
   'movies-top': 'movie/all/top',
   'series-top': 'series/all/top',
   'movies-dub-ar': 'movie/ar/dubbed',
   'series-dub-ar': 'series/ar/dubbed',
-  // "Recent films in ‹language›" asked for 7 and more over four years. `new` of each language and the
-  // years take its place.
-  'movies-recent-ar': null,
-  'movies-recent-fr': null,
-  'movies-recent-en': null,
+  // "Recent films in ‹language›": 7 and more, over four years. The new arrivals take its place, on
+  // Home too.
+  'movies-recent-ar': 'movie/ar/new',
+  'movies-recent-fr': 'movie/fr/new',
+  'movies-recent-en': 'movie/en/new',
 };

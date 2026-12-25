@@ -11,4 +11,5 @@ export type {
   SalonRail,
   SalonTitlesPage,
   SalonTitlesRequest,
+  ServerMember,
 } from './types.ts';

@@ -32,4 +32,4 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
 |---|---|---|
 | 2026-12-07 | Status set to Accepted after the owner's answers. Product name Salon. "R2 relay" becomes "the relay (Later)". Decision 2 now covers the content-language keyword rules. | OD-02, OD-03, OD-04, ADR-0019 |
 | 2026-12-22 | Item 7: films and episodes may be kept on the phone, on the phone only (`MOV-13`); recording stays parked. | OD-21 |
-| 2026-12-25 | Item 5: one exception, TMDB, asked by the home server only. In force when ADR-0024 is accepted. | AM-?; OD-29 item 3; ADR-0024 §9 |
+| 2026-12-25 | Item 5: one exception, TMDB, asked by the home server only. In force when ADR-0024 is accepted. | AM-49; OD-29 item 3; ADR-0024 §9 |

@@ -45,7 +45,6 @@ export const NAMES: readonly NameCase[] = [
   // Words of two languages, for one thing.
   one('movie', 'French Comedies | كوميديا فرنسية', 'fr', 'comedy'),
   one('live', 'Arabic Sports | رياضة عربية', 'ar', 'sport'),
-  one('live', 'القرآن الكريم', 'unsaid', 'religion'),
   one('movie', 'Arabic Plays | مسرحيات عربية', 'ar', 'music'),
   // Countries.
   one('live', 'Tunisia تونس', 'ar', 'general', { countries: ['tn'] }),
@@ -56,7 +55,6 @@ export const NAMES: readonly NameCase[] = [
   // Years.
   one('movie', 'FR | FILMS 2026', 'fr', 'general', { years: [2026] }),
   one('movie', 'EN | NEW RELEASES 2025-2026', 'en', 'new', { years: [2025, 2026] }),
-  one('movie', 'أفلام ٢٠٢٤', 'unsaid', 'general', { years: [2024] }),
   // Two themes, one theme said twice.
   one('live', 'FR | Infos & Sport', 'fr', ['news', 'sport']),
   one('movie', 'FR | Action 4K', 'fr', ['action', 'uhd']),
@@ -72,6 +70,8 @@ export const NAMES: readonly NameCase[] = [
   one('movie', 'Family & Animation', 'unsaid', 'kids'),
   one('live', 'SPORTS HD', 'unsaid', 'sport'),
   one('series', 'Documentaries', 'unsaid', 'documentary'),
+  // Adult: that and nothing else, not even its year.
+  one('movie', 'FR | ADULT 2026', 'fr', 'adult'),
   // Unknown words: `other`, never lost.
   one('movie', 'EXAMPLE+', 'unsaid', 'other'),
   one('movie', 'FR | EXAMPLE PLUS', 'fr', 'other'),
@@ -104,4 +104,7 @@ export const NAMES_AFTER_CORE_18C: readonly NameCase[] = [
   one('series', 'SRS | FR - DRAMA', 'fr', 'drama'),
   one('live', 'EU | FR | SPORT', 'fr', 'sport'),
   one('live', '[EN] Kids', 'en', 'kids'),
+  // Arabic letters say Arabic; before, these two said no language.
+  one('live', 'القرآن الكريم', 'ar', 'religion'),
+  one('movie', 'أفلام ٢٠٢٤', 'ar', 'general', { years: [2024] }),
 ];

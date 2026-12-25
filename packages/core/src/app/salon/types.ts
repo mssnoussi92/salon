@@ -5,11 +5,13 @@
 // Privacy: an entry holds providers' names of categories, as the rails do today. Logs carry counts,
 // times and the entry's ID at most, never a name.
 import type {
+  AccountId,
   CountryId,
   GenreId,
   SalonCategory,
   SalonGroup,
   SmartWhere,
+  SourceKey,
   ThemeId,
 } from '../../domain/index.ts';
 import type { TitlesPage, TitlesRequest } from '../../ports/index.ts';
@@ -50,15 +52,42 @@ export interface SalonBlock {
 export interface SalonRail {
   /** In the order of `SALON_GROUPS`, the household's languages in its own. */
   readonly blocks: readonly SalonBlock[];
+  /**
+   * `movie/fr/2025`: no rows of the rail. Left on "Films 2025", then French, puts one in the place of
+   * that row, with its genres under it.
+   */
+  readonly yearsByLanguage: readonly SalonEntry[];
+  /** `movie/all/adult`: the last entry, only when the household shows adult lists. */
+  readonly adult: SalonEntry | null;
+  /**
+   * False only while accounts of which nothing is known yet answer for the first time, up to
+   * `railSettlesAfterMs`. Settled, no entry comes or goes until the section is opened again.
+   */
+  readonly settled: boolean;
   readonly notes: readonly GroupNote[];
+}
+
+/** What the plan has to know of a member besides its category. In memory only: never in a log. */
+export interface ServerMember {
+  readonly member: CategoryGroupMember;
+  /**
+   * The provider's server: the account's `sourceKey`. Not `libraryKey`: an account that was replaced
+   * may have kept the library of another server, where the same IDs are other channels.
+   */
+  readonly server: SourceKey;
+  /**
+   * The first account of that server found to have the same lists as this one, or this one itself
+   * (ADR-0024 §5.1): equal category IDs and names, then one list with the same streams.
+   */
+  readonly listsOf: AccountId;
 }
 
 /** One list to ask a server for (ADR-0024 §5). */
 export interface ListRead {
   readonly member: CategoryGroupMember;
   /**
-   * The same category of other accounts on the same server: the same library, category ID and name.
-   * They aren't asked. Each gives the same streams under its own login, after `member`'s.
+   * The same category (ID and name) of the accounts whose lists are the same (`listsOf`). They
+   * aren't asked. Each gives the same streams under its own login, after `member`'s.
    */
   readonly twins: readonly CategoryGroupMember[];
 }
@@ -68,7 +97,7 @@ export interface ListRead {
  * each other server in the accounts' order, then the second ones. Pure, so the same accounts give the
  * same order of rows each time.
  */
-export type PlanReads = (members: readonly CategoryGroupMember[]) => readonly ListRead[];
+export type PlanReads = (members: readonly ServerMember[]) => readonly ListRead[];
 
 /** What the foot of a list says while an entry isn't whole: "31 lists of 104". */
 export interface ReadingState {
@@ -92,6 +121,8 @@ export interface ReadingLimits {
   readonly aheadCards: number;
   /** Cards of an entry that indexes answer. */
   readonly maxCards: number;
+  /** The very first opening: the rail waits no longer than this for accounts it knows nothing of. */
+  readonly railSettlesAfterMs: number;
 }
 
 /** Proposed for `TitlesRequest` (US-72 PR 4, a contract pull request). */

@@ -42,6 +42,7 @@ export const THEME_IDS = [
   'dubbed',
   'events',
   'top',
+  'adult',
   'other',
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -49,7 +50,11 @@ export type ThemeId = (typeof THEME_IDS)[number];
 /** Films only: a year of its own, `2026`. */
 export type FilmYear = number;
 
-/** `live/ar/sport`, `movie/all/2026`: kept in settings and in the focus memory, so never renamed. */
+/**
+ * `live/ar/sport`, `movie/all/2026`, `movie/fr/2025`, `live/all/adult`: kept in settings and in the
+ * focus memory, so never renamed. Should the owner want an entry for each Arab country, a third form
+ * joins these: `live/ar/tn`.
+ */
 export type SalonCategoryId = `${CatalogueKind}/${SalonGroup}/${ThemeId | FilmYear}`;
 
 export interface SalonCategory {
@@ -86,11 +91,12 @@ export type CountryId = (typeof COUNTRY_IDS)[number];
 
 /** What one category's name says. It is never empty: an unknown name is `unsaid` and `other`. */
 export interface CategoryReading {
-  /** One at least, never `all`. `other` only when the name says no language of the household. */
+  /** One at least, never `all`. `other` only when the name says other languages and no more. */
   readonly groups: readonly SalonGroup[];
   /**
    * One at least. `general`: the name says nothing more ("Arabic films"). `other`: it does, in words
-   * that no rule knows.
+   * that no rule knows. `adult` is alone, and such a list has no year: its one entry is
+   * `‹kind›/all/adult`, whatever else its name says.
    */
   readonly themes: readonly ThemeId[];
   /** Films: "2026", "2025-2026". */
@@ -133,7 +139,8 @@ export interface ThemeRules {
 
 /**
  * Who says the language of a list whose name doesn't, the surest first (ADR-0024 §4). It places the
- * list, nothing else: no chip, no tag, and never a reason to hide it.
+ * list, nothing else: no chip, no tag, and never a reason to hide it. A language that the list's
+ * library has switched off isn't one it can be placed in: it then stays in `unsaid`.
  */
 export const LANGUAGE_SIGNALS = ['name', 'items', 'account'] as const;
 export type LanguageSignal = (typeof LANGUAGE_SIGNALS)[number];
@@ -156,7 +163,9 @@ export interface ReadingReport {
       CatalogueKind,
       {
         readonly lists: number;
-        /** A language and a theme; a language alone; a theme alone; neither. Their sum is `lists`. */
+        /** Adult lists: read no further, and in no other number. */
+        readonly adult: number;
+        /** A language and a theme; a language alone; a theme alone; neither. With `adult`: `lists`. */
         readonly both: number;
         readonly language: number;
         readonly theme: number;

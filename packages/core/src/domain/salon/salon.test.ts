@@ -9,8 +9,8 @@ import { foldWords } from '../text/normalise.ts';
 import {
   COUNTRY_IDS,
   DEFAULT_SALON_CHOICES,
+  FOLDS_FIRST,
   MAX_ENTRIES_PER_LANGUAGE,
-  NEVER_FOLDED,
   PRESETS_NOW,
   SALON_GROUPS,
   THEME_IDS,
@@ -40,7 +40,8 @@ describe.each(CATALOGUE_KINDS)('the themes of %s', (kind) => {
     const order = THEMES_OF[kind];
     expect(new Set(order).size).toBe(order.length);
     expect(order[order.length - 1]).toBe('other');
-    expect(order).not.toContain('top');
+    // Of every language together, so in no language's order.
+    for (const apart of ['top', 'adult']) expect(order).not.toContain(apart);
     expect(
       rulesOf(kind)
         .map(([id]) => id)
@@ -100,13 +101,22 @@ describe('the order', () => {
     expect(SALON_GROUPS).toEqual(['all', 'ar', 'fr', 'en', 'sub', 'unsaid', 'other']);
   });
 
-  it('leaves room under the bound for the themes that never fold', () => {
-    expect(NEVER_FOLDED.length).toBeLessThan(MAX_ENTRIES_PER_LANGUAGE);
-    expect(NEVER_FOLDED).toContain('other');
-  });
+  it.each(CATALOGUE_KINDS)(
+    'folds just enough themes of %s to show twelve, always the same',
+    (kind) => {
+      const folds = FOLDS_FIRST[kind];
+      expect(new Set(folds).size).toBe(folds.length);
+      expect(folds.length).toBe(Math.max(0, THEMES_OF[kind].length - MAX_ENTRIES_PER_LANGUAGE));
+      const kept = THEMES_OF[kind].filter((id) => !folds.includes(id));
+      expect(kept).toHaveLength(THEMES_OF[kind].length - folds.length);
+      for (const never of ['new', 'general', 'dubbed', 'other']) expect(folds).not.toContain(never);
+    },
+  );
 
   it('answers for each of US-64’s presets: one list of ready-made entries, not two', () => {
     expect(Object.keys(PRESETS_NOW).sort()).toEqual([...PRESET_IDS].sort());
+    const entries = Object.values(PRESETS_NOW);
+    expect(new Set(entries).size).toBe(entries.length);
   });
 });
 
@@ -123,7 +133,7 @@ describe('the invented names', () => {
   it('expect themes that their kind has, in its order', () => {
     for (const { kind, name, themes } of NAMES) {
       expect(
-        THEMES_OF[kind].filter((id) => themes.includes(id)),
+        [...THEMES_OF[kind], 'adult' as const].filter((id) => themes.includes(id)),
         name,
       ).toEqual(themes);
     }
@@ -135,12 +145,13 @@ describe('PR 1, the reader (ADR-0024 §3)', () => {
   it.todo('N2 a name always has a group and a theme: an unknown one is `unsaid` and `other`');
   it.todo('N3 the words are what `classifyCategory` leaves, each part of a name on its own');
   it.todo('N4 it says the languages by the category’s own tags, never by another rule of its own');
+  it.todo('N5 an adult name (`isAdultCategory`) is `adult` alone, without a year or a country');
 });
 
 describe('PR 1, the count (ADR-0024 §8)', () => {
   it.todo('M1 no word of an input name is in the report, nor in what the tool prints');
   it.todo('M2 the unread words go to a file, refused inside a git repository');
-  it.todo('M3 the four outcomes of a kind add up to its lists');
+  it.todo('M3 the four outcomes of a kind and its adult lists add up to its lists');
   it.todo('M4 each signal of §4 is tried on the lists whose name says a language');
   it.todo('M5 the lists and the servers of each entry are counted, a list of two accounts once');
 });
