@@ -18,7 +18,14 @@ export default defineConfig({
     projects: [
       {
         // The framework-free core: domain, search, sources, data, app, rpc, schemas. No DOM.
-        test: { name: 'core', environment: 'node', include: ['packages/core/src/**/*.test.ts'] },
+        test: {
+          name: 'core',
+          environment: 'node',
+          include: ['packages/core/src/**/*.test.ts'],
+          // It ends a hang, and measures nothing: a test that has a second of work passed Vitest's 5 s
+          // on a busy machine (CHORE-FLAKE-21). What must be fast says so itself.
+          testTimeout: 30_000,
+        },
       },
       {
         // Focus engine, input normaliser, screen models, views and the composition root.
@@ -100,8 +107,7 @@ export default defineConfig({
           name: 'server',
           environment: 'node',
           include: ['server/*/{src,dev,bench}/**/*.test.ts'],
-          // A guard against a hang, no measure: the first test of a file starts Fastify and compiles
-          // its schemas, which took more than Vitest's 5 s on a busy laptop (CHORE-FLAKE-21).
+          // As in `core`: the first test of a file also starts Fastify and compiles its schemas.
           testTimeout: 30_000,
         },
       },

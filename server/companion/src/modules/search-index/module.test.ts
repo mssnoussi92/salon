@@ -782,7 +782,7 @@ describe('POST /index/:indexId/search', () => {
     utimesSync(path, weeksAgo, weeksAgo);
     const second = await companion();
     await search(second, indexId);
-    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+    await expect.poll(() => statSync(path).mtimeMs / 1000, SOON).toBeGreaterThan(weeksAgo + 1);
   });
 
   it('S15 the log holds the index and the time, never the query nor a title', async () => {
@@ -1041,7 +1041,7 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
     const second = await companion();
     const before = second.lines.length;
     await pageOf(second, `${indexId}/categories/movie/7001`);
-    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+    await expect.poll(() => statSync(path).mtimeMs / 1000, SOON).toBeGreaterThan(weeksAgo + 1);
     const lines = second.lines.slice(before).join('\n');
     expect(lines).toContain('/categories/:kind/:categoryId/items');
     expect(foundIn(lines, ['phare', 'gris', '7001', indexId])).toEqual([]);

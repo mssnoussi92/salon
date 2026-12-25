@@ -15,6 +15,7 @@ import {
   type LibraryKey,
   type SourcePrefs,
 } from '../../domain/index.ts';
+import { timeOf } from '../../domain/time-of.test-support.ts';
 import { writable, type WritableStore } from '../../ports/index.ts';
 import { LIBRARY_STORES } from '../library/library-db.ts';
 import {
@@ -564,12 +565,12 @@ describe('the review list (US-63 AC3, AC5, AC6; UX §4.17)', () => {
     const { service } = await setup();
     for (let i = 0; i < 20; i += 1)
       await service.setShown('live', many[i * 7] as Category, i % 2 === 0);
-    const started = Date.now();
-    const section = service.reviewOf('live', many);
-    const visible = service.visibleCategories('live', many);
-    const elapsed = Date.now() - started;
-    expect(section.total).toBe(350);
-    expect(visible.length).toBe(section.shown);
+    const elapsed = timeOf(100, () => {
+      const section = service.reviewOf('live', many);
+      const visible = service.visibleCategories('live', many);
+      expect(section.total).toBe(350);
+      expect(visible.length).toBe(section.shown);
+    });
     // A loose bound for a shared CI runner; about 1 ms measured on the laptop.
     expect(elapsed).toBeLessThan(100);
   });

@@ -19,6 +19,8 @@ import { createIndexFiles, UNUSED_MS, USE_EVERY_MS } from './index-files.ts';
 
 const MB = 1024 * 1024;
 const NOW = 1_798_000_000_000;
+/** The disk's own time, which the 1 s of Vitest is too short for on a busy machine. */
+const SOON = { timeout: 20_000 };
 const [A, B, C] = ['a', 'b', 'c'].map((digit) => digit.repeat(32)) as [IndexId, IndexId, IndexId];
 
 let dir: string;
@@ -133,7 +135,7 @@ describe('the clean-up', () => {
     await files.sweep();
     expect(names()).toEqual([`${B}.rows`]);
     // On the disk too, for the next start.
-    await expect.poll(() => usedAt(B)).toBe(NOW);
+    await expect.poll(() => usedAt(B), SOON).toBe(NOW);
     now = NOW + UNUSED_MS;
     const next = filesOf();
     await next.sweep();
@@ -149,12 +151,12 @@ describe('the clean-up', () => {
     files.used(A);
     now += 1;
     files.used(A);
-    await expect.poll(() => usedAt(A)).toBe(NOW + USE_EVERY_MS);
+    await expect.poll(() => usedAt(A), SOON).toBe(NOW + USE_EVERY_MS);
     // B is due a minute later, and A is not: B's use, asked last, is on the disk without A's.
     now += 60_000;
     files.used(A);
     files.used(B);
-    await expect.poll(() => usedAt(B)).toBe(now);
+    await expect.poll(() => usedAt(B), SOON).toBe(now);
     expect(usedAt(A)).toBe(NOW + USE_EVERY_MS);
   });
 
