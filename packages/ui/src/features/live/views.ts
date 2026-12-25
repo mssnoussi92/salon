@@ -2,12 +2,8 @@
 // or as it was, and the page of the phone, the Fold and the laptop. A device loads the one it draws,
 // beside the model's chunk (./live-root.tsx).
 import type { UiMode } from '@salon/core/ports';
-import type { ComponentType } from 'preact';
 import { lazyPart } from '../../shell/lazy-part.ts';
-import type { LiveHost } from './live-host.ts';
-
-/** A look of the screen, over either model. */
-export type LiveLook = ComponentType<{ readonly host: LiveHost }>;
+import type { LiveLook } from './live-host.ts';
 
 const look = (fetch: () => Promise<LiveLook>) => lazyPart(async () => ({ View: await fetch() }));
 

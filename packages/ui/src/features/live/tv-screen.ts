@@ -3,6 +3,5 @@
 import { h } from 'preact';
 import { TvLiveView } from './live-screen.tsx';
 import * as tv from './tv-live.tsx';
-import type { LiveLook } from './views.ts';
 
 export const TvLive: LiveLook = ({ host }) => h(TvLiveView, { host, tv });

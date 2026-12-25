@@ -63,7 +63,6 @@ import {
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
-import type { LiveLook } from './views.ts';
 
 const { visuallyHidden, tabularNums } = UTILITY_CLASSES;
 
