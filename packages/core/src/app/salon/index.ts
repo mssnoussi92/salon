@@ -3,6 +3,7 @@
 // the ones that will load it in their own chunk, never in the first download.
 export { createSalonChoices, salonChoicesOf, type SalonChoicesSetting } from './choices.ts';
 export { entryIn } from './entries.ts';
+export { createSalonChannels, type SalonChannelsDeps } from './live-reading.ts';
 export { maxChannelsOf, SALON_READING } from './limits.ts';
 export { createSalonRails, type SalonRailsDeps } from './rails.ts';
 export type {
@@ -12,6 +13,9 @@ export type {
   ReadingLimits,
   ReadingState,
   SalonBlock,
+  SalonChannels,
+  SalonChannelsState,
+  SalonChannelsVisit,
   SalonEntry,
   SalonPlace,
   SalonRail,

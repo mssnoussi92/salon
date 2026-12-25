@@ -50,6 +50,11 @@ export interface AccountServices {
    */
   readonly account: (id: AccountId) => Account | undefined;
   /**
+   * Whether the account's host or user name was replaced since `at` (`Clock.monotonic`): what was
+   * learnt of its lists before is another account's (US-72).
+   */
+  readonly replacedSince: (id: AccountId, at: number) => boolean;
+  /**
    * Keeps what the companion said of the account's search index, or takes it away (null), in the
    * queue of account changes (CORE-16). `loginAt` (`Clock.monotonic`): when the login that index was
    * asked with was read. Nothing is written for an account that is gone, or whose host or user name
@@ -75,6 +80,7 @@ export function createAccountServices(deps: AccountServicesDeps): AccountService
     pool: core.pool,
     activeId: core.activeId,
     account: (id) => core.state.get(id),
+    replacedSince: (id, at) => core.state.replacedSince(id, at),
     keepIndexRef: indexRefKeeper(core, deps.log),
   };
 }

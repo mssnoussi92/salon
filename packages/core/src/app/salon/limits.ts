@@ -1,11 +1,16 @@
 // The numbers of Salon's own categories (US-72; ADR-0024 §5, §6), as data. None is measured on the
-// owner's TV: PR 3a and PR 6 measure them.
+// owner's TV. A slice is the cards' (../sources/cards/limits.ts), measured on Chromium 79 slowed 6 times;
+// 12 h is how long the device's cache believes a list (`CATALOGUE_TTL_MS`).
 import { MB } from '../../ports/index.ts';
 import type { ReadingLimits } from './types.ts';
 
 export const SALON_READING: ReadingLimits = {
   serversAtOnce: 2,
   overtakeAfterMs: 3_000,
+  lastAnswerMs: 10_000,
+  keptForMs: 12 * 60 * 60_000,
+  sliceItems: 50,
+  sliceMs: 50,
   aheadCards: 40,
   maxCards: 2_000,
   railSettlesAfterMs: 5_000,

@@ -60,6 +60,8 @@ export interface SalonRailsDeps extends Pick<
 /** What an account that was only given a short time is asked again after. */
 const MAY_ANSWER_LATER: readonly ErrorCode[] = ['PROVIDER_UNREACHABLE', 'PROVIDER_DOWN'];
 
+const NO_CATEGORIES: readonly Category[] = [];
+
 /** A visit, and what it does when something changes behind it. */
 interface Visit extends SalonRailVisit {
   /** Who is asked has changed: its entries are decided again. */
@@ -389,6 +391,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
   return {
     kind,
     open: (open = null) => visitOf(open),
+    categories: (id) =>
+      readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
     dispose() {
       for (const visit of [...visits]) visit.close();
     },
