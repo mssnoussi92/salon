@@ -99,6 +99,14 @@ describe('pnpm companion:dev', () => {
     expect((await fetch(`${origin}/api/v1/capabilities`)).status).toBe(200);
   });
 
+  it('says how long it keeps a connection itself, not how long the companion would', async () => {
+    const [origin] = (await serve(true)).origins;
+    const keptFor = async (path: string): Promise<string | null> =>
+      (await fetch(`${origin}${path}`)).headers.get('keep-alive');
+    expect(await keptFor('/')).toBe('timeout=5');
+    expect(await keptFor('/api/v1/capabilities')).toBe('timeout=5');
+  });
+
   it('answers 404 to /api/* without a companion, like static staging', async () => {
     const [origin] = (await serve(false)).origins;
     expect((await fetch(`${origin}/api/v1/capabilities`)).status).toBe(404);

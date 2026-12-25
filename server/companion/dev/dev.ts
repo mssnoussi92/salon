@@ -106,6 +106,10 @@ function proxy(incoming: IncomingMessage, answer: ServerResponse, port: number):
       },
     },
     (from) => {
+      // What these say is of its own connection, which it keeps longer than this server does its: a
+      // device that was told so could ask on one that is just being closed. Caddy leaves them out too.
+      delete from.headers.connection;
+      delete from.headers['keep-alive'];
       answer.writeHead(from.statusCode ?? 502, from.headers);
       from.pipe(answer);
     },
