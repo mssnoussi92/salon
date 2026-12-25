@@ -689,10 +689,12 @@ export function PageHome({ model }: { readonly model: HomeModel }) {
   const slow = useStore(model.slow);
   const laptop = useUiMode() === 'desktop';
   useTitleLine({ title: t(`home.greeting.${greetingOf(now)}`) });
+  // One h1 a screen (05 §7.3). On touch it is hidden, since the greeting doesn't name the page; on the
+  // laptop the wall's title is one, a film's as a rule, so the page itself is named.
+  const walled = laptop && loaded;
   return (
-    <div class={styles.page}>
-      {/* The greeting on touch, the wall's title on the laptop: neither names the page (05 §7.3). */}
-      {(!laptop || !loaded) && <h1 class={UTILITY_CLASSES.visuallyHidden}>{t('home.title')}</h1>}
+    <section class={styles.page} {...(walled ? { 'aria-label': t('home.title') } : {})}>
+      {!walled && <h1 class={UTILITY_CLASSES.visuallyHidden}>{t('home.title')}</h1>}
       {/* Nothing focusable until the library is read: the focus waits for the first row. */}
       {loaded ? (
         <FocusZone id="rows" layout="column">
@@ -701,6 +703,6 @@ export function PageHome({ model }: { readonly model: HomeModel }) {
       ) : (
         slow && <Loading />
       )}
-    </div>
+    </section>
   );
 }

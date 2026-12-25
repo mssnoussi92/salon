@@ -3796,7 +3796,7 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). What must be measured, a
 
 ### 7.3 Screen readers (VoiceOver in v0.1, `A11Y-03` lite)
 - **Names:** every interactive element has a role and an accessible name. Icon-only buttons have text names ("Close player", "Favourite").
-- **Structure:** one `h1` per screen (visually hidden on Home and in the player); `header`, `nav` and `main` landmarks; the tabs are a `nav` with `aria-current="page"`.
+- **Structure:** one `h1` per screen (visually hidden on Home and in the player; on the laptop's Home it is the wall's title, and the page itself has the name "Home"); `header`, `nav` and `main` landmarks; the tabs are a `nav` with `aria-current="page"`.
 - **Cards** are one control each, with a full name even where the card shows no words (TV): "The Long Film Title, 2019, 32 minutes left, ends at 22:06, plays in VLC". Posters and logos have empty `alt`, because the name is on the control. **The wall is not a live region:** it repeats the focused control's name, which is read already.
 - **The evening grid** is a list of channels, each with its programmes: "Channel B, The Match, live, on now, ends at 22:00", then "Channel B, After the match, at 22:00". The time line and the hour's line are hidden from screen readers.
 - **Virtualised lists and grids** use list semantics with `aria-setsize` and `aria-posinset`, so VoiceOver says "item 12 of 5,000".
