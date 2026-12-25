@@ -489,6 +489,8 @@ interface Run {
   readonly dropped: CopyKey[];
   /** `ask`: the other accounts are being looked in. */
   finding: boolean;
+  /** `ask`: the look ended with every place taken by a sure copy: accounts may be left. */
+  isFull: boolean;
   /** Tries made: the `trying` state's number. */
   attempts: number;
   /** The copies whose stream or server failed in this run: the same server would give the same. */
@@ -1110,6 +1112,11 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       if (more.length === 0) return;
       r.candidates = [...r.candidates, ...more];
       showOffers(r);
+      if (r.offers.length < limits.maxOffers || !r.offers.every((c) => c.level === 'exact')) return;
+      // Nothing that comes now would be shown.
+      r.ac.abort();
+      r.isFull = true;
+      endLook(r);
     };
     const next = nextIn(r, true);
     if (!isEpisode(r)) add(next);
@@ -1124,7 +1131,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       add(own);
     }
     await looking;
-    if (signal.aborted) return;
+    if (!signal.aborted) endLook(r);
+  }
+
+  function endLook(r: Run): void {
     r.finding = false;
     showOffers(r);
   }
@@ -1317,6 +1327,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       offers: [],
       dropped: [],
       finding: how === 'ask',
+      isFull: false,
       attempts: 0,
       refused: [],
       has4KFailed: false,
@@ -1334,17 +1345,17 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * chosen offer that fails brings the others back without it, under the run's failure.
    */
   async function chooseInRun(r: Run, candidate: SourceCandidate): Promise<void> {
-    if (r.finding) {
-      // Nothing is asked beside a picture that starts.
-      r.ac.abort();
-      r.ac = new AbortController();
-    }
+    // Nothing is asked beside a picture that starts.
+    r.ac.abort();
+    r.ac = new AbortController();
     const outcome = await tryCopy(r, candidate, chosenContext);
     if (outcome === null || run !== r) return;
     r.candidates = r.candidates.filter((c) => !sameCopy(c, candidate));
     r.dropped.push(candidate);
-    showOffers(r);
     // What was found is remembered: the look goes on where it stopped.
+    r.finding = r.finding || r.isFull;
+    r.isFull = false;
+    showOffers(r);
     if (r.finding) void offer(r);
   }
 

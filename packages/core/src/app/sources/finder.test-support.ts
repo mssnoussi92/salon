@@ -75,6 +75,9 @@ interface PanelRequest {
   readonly whole: boolean;
   readonly priority: RequestPriority | undefined;
   aborted: boolean;
+  /** Monotonic ms: when it was sent, and when it ended. */
+  readonly from: number;
+  to?: number;
 }
 
 const ITEM_LISTS = ['get_live_streams', 'get_vod_streams', 'get_series'];
@@ -108,6 +111,8 @@ class PanelsTransport implements HttpTransport {
   /** `<n>:<action>`: the panel fails with `failWith`. */
   readonly failing = new Set<string>();
   failWith: ErrorCode = 'PROVIDER_DOWN';
+  /** How long account `n`'s panel takes; `never`: silent, `refused`: nobody is there. Default: at once. */
+  pace: (n: number) => number | 'never' | 'refused' = () => 0;
   /** Requests wait while it is set, until `release()`. */
   holding = false;
   private held: { readonly record: PanelRequest; readonly go: () => void }[] = [];
@@ -132,8 +137,10 @@ class PanelsTransport implements HttpTransport {
       whole: ITEM_LISTS.includes(action) && (params['category_id'] ?? '') === '',
       priority: request.priority,
       aborted: false,
+      from: this.clock.monotonic(),
     };
     this.requests.push(record);
+    const pace = this.pace(n);
     const run = (): Promise<HttpResponse> => {
       if (request.signal?.aborted === true) return Promise.reject(fail('UNKNOWN', request.op));
       if (this.failing.has(`${String(n)}:${action}`)) {
@@ -152,7 +159,11 @@ class PanelsTransport implements HttpTransport {
         text: () => Promise.resolve(body),
       });
     };
-    if (!this.holding) return run();
+    const end = (): void => {
+      record.to = this.clock.monotonic();
+    };
+    if (pace !== 0) return this.atPace(pace, request, record, run).finally(end);
+    if (!this.holding) return run().finally(end);
     return new Promise<HttpResponse>((resolve, reject) => {
       const signal = request.signal;
       const onAbort = (): void => {
@@ -166,6 +177,30 @@ class PanelsTransport implements HttpTransport {
       };
       signal?.addEventListener('abort', onAbort, { once: true });
       this.held.push({ record, go });
+    });
+  }
+
+  /** As the web transport ends a request nobody answers: at its time limit, or when it is aborted. */
+  private atPace(
+    pace: number | 'never' | 'refused',
+    { op, signal, timeoutMs = 10_000 }: HttpRequest,
+    record: PanelRequest,
+    run: () => Promise<HttpResponse>,
+  ): Promise<HttpResponse> {
+    const gone = fail('PROVIDER_UNREACHABLE', op);
+    if (pace === 'refused') return Promise.reject(gone);
+    return new Promise((resolve, reject) => {
+      const cancel = this.clock.after(pace === 'never' ? timeoutMs : pace, () => {
+        signal?.removeEventListener('abort', onAbort);
+        if (pace === 'never') reject(gone);
+        else run().then(resolve, reject);
+      });
+      const onAbort = (): void => {
+        cancel();
+        record.aborted = true;
+        reject(fail('UNKNOWN', op));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
   }
 
@@ -190,7 +225,7 @@ export const UNKNOWN_STATUS: AccountStatus = { state: 'unknown', checkedAt: ACTI
 
 export interface FinderSetup {
   readonly answer: PanelAnswer;
-  /** The saved accounts (1 to 9) in saved order; account 1 is the active one. Default 1, 2, 3. */
+  /** The saved accounts (1 to 99) in saved order; account 1 is the active one. Default 1, 2, 3. */
   readonly accounts?: readonly number[];
   readonly statuses?: Readonly<Record<number, AccountStatus>>;
   readonly limits?: Partial<FinderLimits>;

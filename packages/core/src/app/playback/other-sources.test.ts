@@ -1830,6 +1830,21 @@ describe('another server first (CORE-21)', () => {
       expect(shown()).toEqual([offers, false]);
     });
 
+    it('three sure ones: the look ends; it goes on when the one chosen doesn’t play', async () => {
+      const t = await setup({ accounts: [...ABCD(), view(E, 5)] });
+      t.finder.give(item, ...[B, C, D, E].map((id) => at(id)));
+      await failsToStart(t, mine);
+      const offers = [at(B), at(C), at(D)];
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers });
+      expect(stateOf(t)).not.toHaveProperty('looking');
+      expect(t.finder.calls.map(({ opts }) => opts.signal?.aborted)).toEqual([true]);
+      void t.policy.choose(at(C));
+      await settle();
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [at(B), at(D), at(E)] });
+      expect(t.finder.calls).toHaveLength(2);
+    });
+
     it('once every account has answered, the places left go to the best', async () => {
       const { tell, shown, end } = await telling();
       await tell(at(B, 'differs'));
