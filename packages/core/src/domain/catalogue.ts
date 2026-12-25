@@ -61,6 +61,13 @@ export interface ItemSummary {
    * gives it (`role: 'server'`): no device gets one with a list, and none keeps it.
    */
   readonly genre?: string;
+  /**
+   * Films and series: the title's number in TMDB, as the provider's list says it (CMP-06;
+   * ADR-0024 §9). TMDB counts films and series apart, so it means nothing without `kind`, and nobody
+   * has checked it: a number that exists can be another title's. Only a source of the home server
+   * gives it, as `genre`: no device reads one in a list, keeps one or is sent one.
+   */
+  readonly tmdbId?: number;
 }
 
 /**

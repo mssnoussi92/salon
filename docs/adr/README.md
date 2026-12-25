@@ -104,6 +104,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-45 | 0011 | 2026-12-24. A smart category whose list stays on screen asks for the indexes that are missing, as Search does when it opens, by the same rules and with the same code. The owner decided it (OD-27). Drafted by BE-2, and accepted by the TL on 2026-12-24 | OD-27; `US-64` PR 3; `packages/core/src/app/smart/DESIGN.md` §6 |
 | AM-46 | 0012 | 2026-12-24. One handoff carries 1 to 40 accounts instead of 20, and the `PUT` body may have 64 KB instead of 32: a household has 22. Made and accepted by the TL | `CHORE-SEND-19` |
 | AM-49 | 0001 | 2026-12-25. Item 5: one third party at run time, TMDB, asked by the home server only, with the owner's key: a film's title, its year or its TMDB number leaves the house, and nothing else. Without a key nothing is asked. In force with ADR-0024 | OD-29 item 3; `CMP-06` |
+| AM-50 | 0011 | 2026-12-25. The contract that `CMP-06`'s design asked for: `ItemSummary.tmdbId`, for the home server alone. No decision is changed. Drafted by the TL with BE-1; accepted when the contract pull request is approved | `docs/briefs/CMP-06.md` §3; the design's pull request, #150 |
 
 ## Template
 ```markdown

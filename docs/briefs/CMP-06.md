@@ -8,7 +8,7 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design in review. **The owner has the account and the key** (2026-12-25, O-34): PR 1, PR 2 and PR 3 can start once it is merged |
+| Status | Design: Done (PR #150). PR 1, the contract: In review (PR #NNN); PR 2 to PR 5 to do. **The owner has the account and the key** (2026-12-25, O-34) |
 
 ## 1. Goal
 "Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
@@ -17,7 +17,9 @@
 **US-73 AC1 to AC6** (PRD §4, E4), in review in the same pull request: only what is empty and only on a sure match (AC1); only a title, its year or its TMDB number leaves the house (AC2); nothing without a key, all deleted when it is taken away (AC3); nothing kept over 6 months, nothing on a device (AC4); at night, one request at a time, giving way to a build (AC5); logo and notice in About (AC6).
 
 ## 3. Contracts and types
-- **Contract, PR 1:** `ItemSummary.tmdbId?: number`, filled for `role: 'server'` only, as `genre` is. The lists' `tmdb` field isn't read today (`sources/xtream/lists.ts`), nor may it be on a device.
+- **Contract, PR 1:** `ItemSummary.tmdbId?: number`, from the `tmdb` field of the film and series lists, filled for `role: 'server'` only, as `genre` is. On a device it isn't read, kept or sent.
+  - *What counts:* a whole number from 1 to 2,147,483,647 (TMDB's own type), as a number or as its digits. `""`, `null`, `0` and `"0"` are "none"; so is anything else: a fraction, a word, an address, IMDb's `tt…`. It says nothing without the item's `kind`: TMDB counts films and series apart. Nobody has checked it: the match below does.
+  - *In the rows file, for PR 4:* a list of numbers more beside the facts, four bytes a title before gzip, 0 for none, under a name of its own in the header. Not a place in the item's row, which is sent to devices as it is. **Not one of `FACT_LISTS` either:** a file without one of those counts as broken and is removed, and the open index would keep it in memory by day. A build that doesn't know the name passes over it (`DESIGN.md` §5, N4), so the format stays 2; in a file made before, the numbers are "not known" until its next build.
 - **The requests** (TMDB's API version 3, read on 2026-12-24):
 
 | When | Request | Used from the answer |
@@ -40,7 +42,7 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 ## 5. The pull requests, and the key
 | PR | What | Lane | Waits for |
 |---|---|---|---|
-| 1 | The contract field, and the lists' number read on the server | TL, L2 BE-1 | Nothing |
+| 1 | The contract field, and the lists' number read on the server. **In review (PR #NNN)** | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year | L4, BE-1 | 1 |
 | 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | Nothing; then a window |
 | 4 | The night: the queue, 01:00 to 07:00 in the server's time zone, the facts written into the index files at its end, the deletions; counts in the log | L4, BE-1 | 2, 5; on staging 3 |
@@ -97,4 +99,4 @@ Pictures, plots, cast, similar films, trailers, French titles (07 §6.2 row 3); 
 
 ## 11. Open points
 - **Orchestrator:** the window for `E3`, and when the owner may type the key: after it.
-- **UNVERIFIED:** the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; the size of an answer; the genre numbers; TMDB's request that says whether a key is good (`GET /3/authentication`, from memory); that `pct exec` gives the command a terminal through `ssh -t`; that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.
+- **UNVERIFIED:** how many titles come with a number, and in how many it is the title's own (PR 4's log can count both); the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; the size of an answer; the genre numbers; TMDB's request that says whether a key is good (`GET /3/authentication`, from memory); that `pct exec` gives the command a terminal through `ssh -t`; that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.
