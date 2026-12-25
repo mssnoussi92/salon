@@ -77,7 +77,7 @@ interface ExpiryHarness extends SwitcherHarness {
   row(): Element | null;
   /** The expiry banner itself. */
   banner(): HTMLElement | null;
-  /** The header's account strip text. */
+  /** The accounts control's accessible name in the top line: it says the end in full (05 §4.4). */
   strip(): string;
   /** The fake clock moves to `NOW + ms`: every countdown is republished, as the root does. */
   clockAt(ms: number): void;
@@ -98,7 +98,7 @@ async function start(
       [...(host()?.querySelectorAll<HTMLElement>('section') ?? [])].find(
         (section) => section.getAttribute('data-focus-id') === 'banner/expiry',
       ) ?? null,
-    strip: () => plain(s.host.querySelector('header')?.textContent),
+    strip: () => plain(s.host.querySelector('header [aria-haspopup]')?.getAttribute('aria-label')),
     clockAt(ms) {
       sync(() => fake.list.set(at(NOW + ms, fake.list.get())));
     },
@@ -173,7 +173,7 @@ describe('the banner at the top of Home (US-09 AC4; 05 §4.5, §4.14.1)', () => 
     await settle();
     expect(s.accounts.activate).toHaveBeenCalledWith(idOf(2));
     expect(s.banner()).toBeNull();
-    expect(s.strip()).not.toContain('Expires');
+    expect(s.strip()).not.toContain('ends in');
     // Back to Trial: its banner again, nothing was dismissed.
     sync(() => void s.accounts.activate(idOf(1)));
     expect(s.banner()).not.toBeNull();
