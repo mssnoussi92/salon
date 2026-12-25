@@ -1,11 +1,12 @@
 // Movies and Series as the TV draws them (UI-21; 05 §3.2, §4.7), in the real shell, header, focus engine
 // and virtualiser: the stage, the painted posters and their names, the wall's words with the focus, a
 // poster with no picture, how far a film is, and who gets it. Placeholders only: made-up IDs and names.
-import type { LibraryBadge } from '@salon/core/app';
-import type { ItemSummary } from '@salon/core/domain';
-import { itemKeyOf } from '@salon/core/domain';
+import type { BadgeIndex, LibraryBadge } from '@salon/core/app';
+import { itemKeyOf, type ItemKey, type ItemSummary } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { SLOW_MS } from '../live/live-view.ts';
 import { MOVIES, SERIES } from './index.ts';
 import {
@@ -26,6 +27,9 @@ import {
   type BrowseOptions,
   type FakeCatalogue,
 } from './test-support.tsx';
+import { tvHalf } from './tv-half.ts';
+
+const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
 
 let dom: Dom;
 beforeEach(() => {
@@ -59,6 +63,25 @@ const name = (b: Browse, index: number): string | null | undefined =>
     ?.getAttribute('aria-label');
 
 describe('who gets it', () => {
+  it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
+    // The first test of the file: nothing has loaded the TV's half, so it is the screen that asks for it.
+    expect(tvHalf.views.get()).toBeNull();
+    const b = await startBrowse({ catalogue: lists(), uiMode: 'desktop' });
+    b.press('down');
+    b.press('ok');
+    b.press('ok', 'up');
+    await settle();
+    expect(b.focused()).toContain('101');
+    sync(() => void b.shell.context.ui.choose('tv').catch(() => undefined));
+    await settle();
+    expect(stage(b, 'behind')).not.toBeNull();
+    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
+    sync(() => void b.shell.context.ui.choose('desktop').catch(() => undefined));
+    await settle();
+    expect(stage(b, 'behind')).toBeNull();
+    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
+  });
+
   it('a TV: the stage, and posters named by what they are', async () => {
     const b = await onTv();
     expect(stage(b, 'behind')).not.toBeNull();
@@ -78,23 +101,6 @@ describe('who gets it', () => {
     const b = await startBrowse({ catalogue: lists(), uiMode });
     expect(stage(b, 'behind')).toBeNull();
     expect(b.posters().length).toBeGreaterThan(0);
-  });
-
-  it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
-    const b = await startBrowse({ catalogue: lists(), uiMode: 'desktop' });
-    b.press('down');
-    b.press('ok');
-    b.press('ok', 'up');
-    await settle();
-    expect(b.focused()).toContain('101');
-    sync(() => void b.shell.context.ui.choose('tv').catch(() => undefined));
-    await settle();
-    expect(stage(b, 'behind')).not.toBeNull();
-    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
-    sync(() => void b.shell.context.ui.choose('desktop').catch(() => undefined));
-    await settle();
-    expect(stage(b, 'behind')).toBeNull();
-    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
   });
 });
 
@@ -312,6 +318,66 @@ describe('the posters and the wall', () => {
     expect(name(b, 0)).toMatch(/watched/i);
     expect(name(b, 1)).toMatch(/progress/i);
     expect(name(b, 2)).not.toMatch(/watched|progress/i);
+  });
+
+  /** The posters on screen, by index, with what stands on each: its chips, its tick, its thread. */
+  const marksOf = (b: Browse): Map<number, string> =>
+    new Map(
+      b
+        .posters()
+        .filter((poster) => poster.closest('[hidden]') === null)
+        .map((poster) => [
+          Number(poster.dataset['focusIndex']),
+          poster.querySelector('[data-part="marks"]')?.innerHTML ?? '',
+        ]),
+    );
+
+  it('a film watched while the wall is there: its tick and its name come at once', async () => {
+    const badges = writable<BadgeIndex>({ get: () => NO_BADGE, size: 0 });
+    const b = await onTv({ library: { ...fakeLibrary(new Map()), badges } });
+    expect([marksOf(b).get(0), marksOf(b).get(1)]).toEqual(['', '']);
+    const watched = itemKeyOf(ACCOUNT.libraryKey, 'movie', '1');
+    sync(() =>
+      badges.set({
+        get: (key) => (key === watched ? { fav: false, progress: 'watched' } : NO_BADGE),
+        size: 1,
+      }),
+    );
+    sync(() => dom.frames());
+    expect(marksOf(b).get(0)).not.toBe('');
+    expect(marksOf(b).get(1)).toBe('');
+    expect(name(b, 0)).toMatch(/watched/i);
+  });
+
+  it('a held key races past: no chip nor tick on a film it brings, all of them at rest (05 §4.7)', async () => {
+    await loadRace();
+    const list = films(600).map((item) => ({ ...item, name: `|FR| ${item.name}` }));
+    const library = fakeLibrary(
+      new Map(
+        list.map(({ id }): [ItemKey, LibraryBadge] => [
+          itemKeyOf(ACCOUNT.libraryKey, 'movie', id),
+          { fav: false, progress: 'watched' },
+        ]),
+      ),
+    );
+    const b = await onTv({ catalogue: lists(list), library });
+    b.press('right');
+    expect([...marksOf(b).values()]).not.toContain('');
+    b.press('down');
+    for (let gone = 0; gone < 2_000; gone += 50) {
+      sync(() => b.clock.advance(50));
+      sync(() => dom.frames());
+      b.press('down', 'repeat');
+    }
+    expect(b.index()).toBeGreaterThan(60);
+    expect(marksOf(b).get(b.index() ?? -1)).toBe('');
+    b.press('down', 'up');
+    // At rest the lines get the rest one by one (virtual DESIGN.md §17).
+    for (let i = 0; i < 20; i += 1) {
+      sync(() => b.clock.advance(100));
+      sync(() => dom.frames());
+    }
+    expect([...marksOf(b).values()]).not.toContain('');
   });
 
   it('OK opens the film', async () => {

@@ -1,7 +1,8 @@
 // The line of words over the TV's wall of posters (UI-21; 05 §3.6, §4.7), in a real Chromium with the
 // real stylesheets: a film's title, its year and rating and its language chips stand on one line, which ends
-// before the choices at the wall's end, and it is the title that gives way. happy-dom lays nothing out, so tv-browse.test.tsx checks what is written and
-// this file that it is whole. Placeholders only: made-up names, no provider.
+// before the choices at the wall's end, and it is the title that gives way: to a smaller size, then to two
+// lines. happy-dom lays nothing out, so tv-browse.test.tsx checks what is written and this file that it is
+// whole. Placeholders only: made-up names, no provider.
 import type { ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -42,46 +43,87 @@ afterEach(() => {
 });
 
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
+/** All of a name is there: no line past the box, and none wider. (A letter's tail may be, by a few px.) */
+const whole = (name: Element): boolean =>
+  name.scrollWidth <= name.clientWidth && name.scrollHeight < name.clientHeight + 24;
+/** The two lines of 48 that a long name takes (05 §2.4). */
+const IN_TWO = 96;
 
 it.each([
   ['Latin', LATIN, 'ltr'],
   ['Arabic', ARABIC, 'ltr'],
   ['Latin, mirrored', LATIN, 'rtl'],
   ['Arabic, mirrored', ARABIC, 'rtl'],
-] as const)('a long title (%s) gives way to the facts and the chip', async (_name, title, dir) => {
+] as const)(
+  'a long title (%s) leaves the facts and the chip whole, and is whole in two lines',
+  async (_name, title, dir) => {
+    await page.viewport(1920, 1080);
+    document.documentElement.setAttribute('data-ui', 'tv');
+    document.documentElement.dir = dir;
+    const catalogue = fakeCatalogue();
+    catalogue.categories.mockResolvedValue(
+      cached(categories(1).map((each) => ({ ...each, langTags: ['fr' as const] }))),
+    );
+    catalogue.items.mockResolvedValue(
+      cached([film('1', { name: title, title, year: 2026, rating: 7.4 })]),
+    );
+    const b = await startBrowse({ uiMode: 'tv', catalogue });
+    await settle();
+    b.press('right');
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const words = b.host.querySelector("[data-stage='words']");
+    const [line, facts, end] = [...(words?.children ?? [])];
+    const name = line?.firstElementChild;
+    const chip = end?.querySelector('li, span');
+    if (!words || !name || !facts || !chip) throw new Error('no title, facts and chip on the wall');
+    expect([name.textContent, facts.textContent, chip.textContent]).toEqual([
+      title,
+      '2026, rated 7.4',
+      'FR',
+    ]);
+    const layer = box(words);
+    // The chip whole, its own box and its letters; the facts too.
+    for (const each of [facts, chip]) {
+      expect(box(each).left).toBeGreaterThanOrEqual(layer.left);
+      expect(box(each).right).toBeLessThanOrEqual(layer.right);
+      expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth);
+    }
+    expect([box(name).height, whole(name)]).toEqual([IN_TWO, true]);
+    expect(box(name).bottom).toBeLessThanOrEqual(layer.bottom);
+  },
+);
+
+it('a long category’s name is whole on the wall (05 §4.7)', async () => {
   await page.viewport(1920, 1080);
   document.documentElement.setAttribute('data-ui', 'tv');
-  document.documentElement.dir = dir;
+  const long = 'Example French Movies of the Year | أفلام فرنسية للمثال';
   const catalogue = fakeCatalogue();
   catalogue.categories.mockResolvedValue(
-    cached(categories(1).map((each) => ({ ...each, langTags: ['fr' as const] }))),
+    cached(categories(1).map((each) => ({ ...each, name: long }))),
   );
-  catalogue.items.mockResolvedValue(
-    cached([film('1', { name: title, title, year: 2026, rating: 7.4 })]),
-  );
+  catalogue.items.mockResolvedValue(cached(films(30)));
   const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
-  b.press('right');
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  await atRest();
+  const name = b.host.querySelector("[data-stage='words'] bdi");
+  if (name === null) throw new Error('no name on the wall');
+  expect([name.textContent, box(name).height, whole(name)]).toEqual([long, IN_TWO, true]);
+});
 
-  const words = b.host.querySelector("[data-stage='words']");
-  const [line, facts, end] = [...(words?.children ?? [])];
-  const name = line?.firstElementChild;
-  const chip = end?.querySelector('li, span');
-  if (!words || !name || !facts || !chip) throw new Error('no title, facts and chip on the wall');
-  expect([name.textContent, facts.textContent, chip.textContent]).toEqual([
-    title,
-    '2026, rated 7.4',
-    'FR',
-  ]);
-  const layer = box(words);
-  // The chip whole, its own box and its letters; the facts too; the title cut, with its ellipsis.
-  for (const whole of [facts, chip]) {
-    expect(box(whole).left).toBeGreaterThanOrEqual(layer.left);
-    expect(box(whole).right).toBeLessThanOrEqual(layer.right);
-    expect(whole.scrollWidth).toBeLessThanOrEqual(whole.clientWidth);
-  }
-  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+it('while the films load: the shapes of the posters alone, none on the next row’s (05 §4.15.1)', async () => {
+  await page.viewport(1920, 1080);
+  document.documentElement.setAttribute('data-ui', 'tv');
+  const catalogue = fakeCatalogue();
+  catalogue.categories.mockResolvedValue(cached(categories(1)));
+  catalogue.items.mockReturnValue(new Promise(() => undefined));
+  const b = await startBrowse({ uiMode: 'tv', catalogue });
+  await settle();
+  await atRest();
+  const lists = b.host.querySelectorAll('main ul');
+  const shapes = [...(lists[lists.length - 1]?.querySelectorAll('li > *') ?? [])].map(box);
+  expect(shapes.length).toBeGreaterThan(11);
+  for (const { width, height } of shapes) expect([width, height]).toEqual([206, 309]);
 });
 
 it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster in its middle (05 §2.8)", async () => {
@@ -204,9 +246,9 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
       expect(end(each)).toBeLessThan(first);
       expect(start(each)).toBeGreaterThanOrEqual(96 - 0.5);
     }
-    for (const whole of [w.facts, ...w.chips]) {
-      expect(end(whole)).toBeLessThanOrEqual(end(w.words));
-      expect(whole.scrollWidth).toBeLessThanOrEqual(whole.clientWidth);
+    for (const each of [w.facts, ...w.chips]) {
+      expect(end(each)).toBeLessThanOrEqual(end(w.words));
+      expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth);
     }
     for (const key of w.keys) expect(end(key)).toBeLessThanOrEqual(1824 + 0.5);
     return w;
@@ -237,14 +279,16 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
           const long = apart(b, dir);
           expect(long.name.textContent).toBe(title);
           expect(long.chips.map((chip) => chip.textContent)).toEqual(['FR', 'VOST']);
-          expect(long.name.scrollWidth).toBeGreaterThan(long.name.clientWidth);
+          // In two lines: whole beside one choice, with an ellipsis at their end beside two.
+          expect(box(long.name).height).toBe(IN_TWO);
+          if (nickname === null) expect(whole(long.name)).toBe(true);
 
           // A short one is whole, whatever the choices leave.
           b.press('right');
           await frames();
           const short = apart(b, dir);
           expect(short.name.textContent).toBe(SHORT);
-          expect(short.name.scrollWidth).toBeLessThanOrEqual(short.name.clientWidth);
+          expect(whole(short.name)).toBe(true);
           stopBrowses();
         }
       }

@@ -506,7 +506,7 @@ function GridArea(props: {
           loading={loading}
           itemKey={model.keyOf}
           Tile={Tile}
-          Placeholder={PosterPlaceholder}
+          Placeholder={tv === null ? PosterPlaceholder : tv.WallPlaceholder}
           label={{ labelledBy: titleId }}
           layout={
             tv?.TV_WALL ?? (touchLayout === null ? POSTER_GRID[mode] : TOUCH_GRIDS[touchLayout])

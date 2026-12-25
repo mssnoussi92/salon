@@ -677,7 +677,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 
 The plot keeps §4.8's 720: it stands lower than the lamp's heart. The words keep these widths whatever the window shows.
 
-*(2026-12-25, `CHORE-TV-21`)* **On the one line of Movies and Series the words also end before the choices** at its end (From, Sort, ⋯), as long as those are there: 24 TV px before the first, however many and long they are. The title gives way: its smaller size (§2.4), then its ellipsis. The facts and the chips stay whole. An account's name so long that the words would have less than 768 is cut shorter.
+*(2026-12-25, `CHORE-TV-21`)* **On the one line of Movies and Series the words also end before the choices** at its end (From, Sort, ⋯), as long as those are there: 24 TV px before the first, however many and long they are. The title gives way: its smaller size (§2.4), then two lines of `type-title-1` (`UI-21c`: a long category or film is whole there, since nothing else on the screen says it all), then its ellipsis. The facts and the chips stay whole. An account's name so long that the words would have less than 768 is cut shorter.
 
 **The laptop's stage** (`UI-13b`), in px. A route names the kind of screen with the TV's number; the laptop has its own edge for it. The top line is 80 high, and the page scrolls under it.
 

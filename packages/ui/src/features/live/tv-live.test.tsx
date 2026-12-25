@@ -26,6 +26,7 @@ import {
   type LiveOptions,
 } from './test-support.tsx';
 import { SLOW_MS } from './live-view.ts';
+import { tvHalf } from './tv-half.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -77,22 +78,9 @@ function held(l: Live, ms: number): void {
 const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
 
 describe('who gets it', () => {
-  it('a TV: the stage, a header of one line, rows painted', async () => {
-    const l = await onTv();
-    expect(stage(l, 'behind')).not.toBeNull();
-    expect(stage(l, 'window')).not.toBeNull();
-    expect(document.documentElement.dataset['light']).toBe('live');
-    expect(document.documentElement.dataset['tvStage']).toBe('');
-    expect(l.rows()).toBeGreaterThan(6);
-  });
-
-  it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
-    const l = await startLive({ setup: standard, uiMode });
-    expect(stage(l, 'behind')).toBeNull();
-    expect(l.rows()).toBeGreaterThan(0);
-  });
-
   it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
+    // The first test of the file: nothing has loaded the TV's half, so it is the screen that asks for it.
+    expect(tvHalf.views.get()).toBeNull();
     const l = await startLive({ setup: standard, uiMode: 'desktop' });
     l.press('left');
     l.press('down');
@@ -108,6 +96,21 @@ describe('who gets it', () => {
     await settle();
     expect(stage(l, 'behind')).toBeNull();
     expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);
+  });
+
+  it('a TV: the stage, a header of one line, rows painted', async () => {
+    const l = await onTv();
+    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'window')).not.toBeNull();
+    expect(document.documentElement.dataset['light']).toBe('live');
+    expect(document.documentElement.dataset['tvStage']).toBe('');
+    expect(l.rows()).toBeGreaterThan(6);
+  });
+
+  it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
+    const l = await startLive({ setup: standard, uiMode });
+    expect(stage(l, 'behind')).toBeNull();
+    expect(l.rows()).toBeGreaterThan(0);
   });
 });
 

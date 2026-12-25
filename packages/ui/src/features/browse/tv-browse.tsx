@@ -6,6 +6,7 @@ import type { ReadableStore } from '@salon/core/ports';
 import { render, type ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { CARD_CHIPS, chipNames, LanguageChips, WatchedBadge } from '../../components/badges.tsx';
+import { PosterCardSkeleton } from '../../components/cards.tsx';
 import type { ImagePipeline } from '../../components/image-pipeline.ts';
 import { Ornament } from '../../components/ornament.tsx';
 import { Thread } from '../../components/thread.tsx';
@@ -221,6 +222,11 @@ export function posters(
   );
 }
 
+/** A poster on its way: the picture's shape alone, as the poster is (05 §4.15.1). */
+export function WallPlaceholder() {
+  return <PosterCardSkeleton words={false} />;
+}
+
 /** Behind the page: the wall, the lamp over its end, the table. */
 export function BrowseStage({ model }: { readonly model: BrowseModel }) {
   return <TvStage light={model.section.kind === 'series' ? 'series' : 'films'} tableTop={270} />;
@@ -232,7 +238,8 @@ const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as 
  * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, "Watched" or how much
  * of it is left (05 §2.3: in words where there is room), its language chips;
  * with the remote on the categories, the open one and how many titles it has. In the toolbar's row, before
- * its choices: however many and long they are, the words end before them, and the title is what gives way.
+ * its choices: however many and long they are, the words end before them, and the title is what gives way,
+ * to two smaller lines when it must.
  */
 export function BrowseWall({ model }: { readonly model: BrowseModel }) {
   const app = useApp();
@@ -279,7 +286,7 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
   }, [model, engine, scoped, t, format]);
 
   useLayoutEffect(() => {
-    const board = new WallBoard(app.clock, 760, true, (chips, into) =>
+    const board = new WallBoard(app.clock, 1078, true, (chips, into) =>
       render(
         <AppContextProvider value={app}>
           <LanguageChips chips={chips} spoken={false} />

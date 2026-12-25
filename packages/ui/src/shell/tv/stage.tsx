@@ -64,7 +64,7 @@ const NO_CHIPS: readonly LanguageChip[] = [];
 /** Arabic letters, and the forms they are joined in. */
 const ARABIC = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/;
 
-/** The title's sizes, in rem (05 §2.4): the largest that fits its room, else the last one, cut. */
+/** The title's sizes on one line, in rem (05 §2.4): the largest that fits its room, else two small lines. */
 const TITLE_SIZES = [5.25, 3.5] as const;
 
 /** Between the title, the facts and the chips on one line, in TV px (.facts and .chips' margins). */
@@ -93,8 +93,8 @@ export class WallBoard {
   private next: (() => WallWords) | undefined;
 
   /**
-   * `room`: how far the title goes, in TV px (05 §3.6). `line`: the facts stand beside it, so it has what
-   * they leave. `draw`: writes the language chips, where the screen has some.
+   * `room`: how far the words go, in TV px (05 §3.6). `line`: the facts stand beside the title, so it has
+   * what they leave. `draw`: writes the language chips, where the screen has some.
    */
   constructor(
     clock: Pick<Clock, 'after'>,
@@ -185,7 +185,8 @@ export class WallBoard {
     const width =
       this.ruler === null ? 0 : this.ruler.measureText(title).width * (arabic ? 0.01 : 0.0096);
     const at = TITLE_SIZES.findIndex((rem) => width * rem * 16 <= this.room);
-    const look = cx(styles.title, at !== 0 && styles.small, arabic && styles.arabic);
+    const step = at === 0 ? undefined : at === 1 ? styles.small : styles.inTwo;
+    const look = cx(styles.title, step, arabic && styles.arabic);
     if (this.title.className !== look) this.title.className = look;
   }
 }

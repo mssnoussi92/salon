@@ -150,11 +150,12 @@ export function ContinueCard(props: ContinueCardProps) {
 }
 
 /** A poster card's skeleton: the poster shape and a title bar, never focusable (05 §4.15.1). */
-export function PosterCardSkeleton() {
+/** `words`: a bar for the title under it; the TV's posters have none (05 §2.16). */
+export function PosterCardSkeleton({ words = true }: { readonly words?: boolean }) {
   return (
     <span class={styles.skeleton} aria-hidden="true">
       <Skeleton class={styles.posterSkeleton} />
-      <Skeleton shape="text" short class={styles.textSkeleton} />
+      {words && <Skeleton shape="text" short class={styles.textSkeleton} />}
     </span>
   );
 }

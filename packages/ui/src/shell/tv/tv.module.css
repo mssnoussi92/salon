@@ -149,6 +149,24 @@
   font-size: 3.5rem;
 }
 
+/* A name too long for one line at that size: whole in two smaller ones, where the wall is the only place
+   that can say it all (05 §4.7), and in as much height. */
+.inTwo {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  line-height: var(--type-title-1-line);
+}
+
+.inTwo bdi {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
 .facts {
   overflow: hidden;
   color: var(--color-text-secondary);
@@ -167,7 +185,6 @@
 
   /* It gives way to the facts and the chips. */
   min-inline-size: 0;
-  max-inline-size: 48rem;
 }
 
 .oneLine .facts {
