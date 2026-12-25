@@ -87,7 +87,7 @@ export const BACK_PAIR_MS = 2000;
 export const HELD_SILENCE_MS = 1000;
 
 /** Read later than this, an event's stamp isn't the clock's time: one made by an app can carry 0. */
-export const LATE_MS = 5000;
+const LATE_MS = 5000;
 
 /** The keys that say a key-up, or don't, together: the pad's are one part of a remote. Others by code. */
 const kin = (id: string, action: InputAction): string =>
