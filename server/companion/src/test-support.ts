@@ -55,6 +55,15 @@ export interface Ask extends Omit<InjectOptions, 'headers'> {
   readonly headers?: Record<string, string>;
 }
 
+/**
+ * A route's limit for the client that asked, and what is left of it. Where the limit is hundreds of
+ * requests, a test reads it here and doesn't use it up; what the one too many gets is in app.test.ts.
+ */
+export const limitOf = ({ headers }: LightMyRequestResponse): [limit: number, left: number] => [
+  Number(headers['x-ratelimit-limit']),
+  Number(headers['x-ratelimit-remaining']),
+];
+
 /** A request through Caddy: from a LAN client to the staging site unless the test says otherwise. */
 export function ask(
   app: FastifyInstance,
