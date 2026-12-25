@@ -363,9 +363,9 @@ describe('the plain stage', () => {
   const TITLE: WallSays = { title: 'Un titre', size: 1 };
 
   /** Home on a stage of this table's edge, with a line about an account that ends. */
-  const withNotice = (tableTop: 134 | 678): Promise<TouchShell> => {
+  const withNotice = (tableTop: 134 | 376 | 678, wall = TITLE): Promise<TouchShell> => {
     const says = writable<Said>({
-      ...(tableTop === 678 ? { stage: { tableTop }, wall: TITLE } : {}),
+      ...(tableTop === 134 ? {} : { stage: { tableTop }, wall }),
       notice: {
         icon: 'warning',
         text: '« Essai du salon, janvier » se termine dans moins d’une minute',
@@ -394,6 +394,21 @@ describe('the plain stage', () => {
     const words = one('notice', wallStyles)?.querySelector('span:last-child');
     expect(words?.scrollWidth).toBeLessThanOrEqual(words?.clientWidth ?? 0);
   });
+
+  it.each([
+    ['one line', 'Le journal'],
+    ['a long title', 'Un film d’exemple dont le titre est long, et qui ne finit jamais de la nuit'],
+  ])(
+    'the notice, under the high table: the words are under it, over the table (%s)',
+    async (_, title) => {
+      await page.viewport(1920, 1080);
+      await withNotice(376, { title, facts: 'Exemple, fin à 21:30', size: 2 });
+      const said = box(one('notice', wallStyles));
+      expect([said.top, said.bottom].map(Math.round)).toEqual([128, 192]);
+      expect(box(one('title', wallStyles)).top).toBeGreaterThanOrEqual(said.bottom);
+      expect(box(one('facts', wallStyles)).bottom).toBeLessThanOrEqual(376);
+    },
+  );
 
   it('the notice, on the plain stage: at the top of the table, the screen under it, to the TV’s end', async () => {
     await page.viewport(1920, 1080);
