@@ -22,13 +22,14 @@
 //   that has just refused it (`refused`), or that didn't answer the last time, last. Every request is
 //   sent once and has `answerMs` to begin to be answered, from when it is really sent (the data
 //   runtime counts); then it has a list's usual time, so a slow account comes late, not never. A saved
-//   list that is old is asked for again first. An account that keeps others waiting has `lateMs`, and
-//   `answerMs` for the rest once it has answered, then is asked once more after them, unless its server
+//   list that is old is asked for again first. An account that keeps others waiting has `lateMs` to
+//   begin and `answerMs` in all, then is asked once more after them, unless it was silent and its server
 //   is down: two silent accounts, and nobody else on it answered.
 // - Beside a picture, `serversBesidePicture`. When something starts, what goes on is given up, and
 //   asked again once it plays or has failed; a list opened during a start goes on beside it.
-// - In one failure (`FindOpts.failure`) an account that didn't answer isn't asked again: it has its
-//   `lateMs`, in one turn or in several that were cut, then one turn after the others.
+// - In one failure (`FindOpts.failure`) an account has its `lateMs`, in one turn or in several that were
+//   cut, then its turns come after the others', until one of `answerMs` goes by whole: it isn't asked
+//   again. One that is cut ends nothing, so an account that is slow to begin isn't lost by a start.
 // - An index and saved lists know the films of an account that is dead too. So in a lookup that nobody
 //   asked for (`skipSilent`), a copy counts once its account has answered within `freshMs`.
 // - Nothing found, and no index that is up to date has said so with a whole answer: `partly`, because
@@ -171,8 +172,8 @@ interface Terms {
 
 /**
  * What a failure remembers of an account that was asked and hasn't answered (`FindOpts.failure`).
- * `waitedMs`: how long it was waited for; from `lateMs` on it has one turn left, after the others.
- * `error`: that one is over, it isn't asked again; `at` in monotonic ms.
+ * `waitedMs`: how long it was waited for; from `lateMs` on its turn comes after the others'. `error`: a
+ * whole turn went by, it isn't asked again; `at` in monotonic ms.
  */
 type Note = { readonly waitedMs: number } | { readonly error: AppError; readonly at: number };
 
@@ -196,13 +197,15 @@ interface Job extends LaneJob {
   readonly id: AccountId;
   /** What is known of it already: it only has to answer. */
   known: Answer | undefined;
+  /** It was asked, and hasn't answered. One that `isLater` may only have been slow. */
+  isSilent: boolean;
   /** Ends its turn; null: it waits for one. */
   stop: AbortController | null;
   /** How long it has to begin to answer. */
   waitMs: number;
   /** Its turn's start, monotonic ms. */
   since: number;
-  /** Stops the time that its turn has left, once it has answered. */
+  /** Stops the time after which its turn goes to those that wait. */
   letGo: Unsubscribe | null;
 }
 
@@ -545,12 +548,6 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         silences.delete(id);
         late.delete(id);
         heard.set(id, clock.monotonic());
-        // It answers, but the rest may take its time: the others go first then too.
-        job.letGo ??= clock.after(limits.answerMs, () => {
-          if (job.isLater || !lanes.isAwaited(job)) return;
-          job.isLater = true;
-          putBack(job);
-        });
       } else if (age < limits.freshMs && !silences.has(id)) {
         heard.set(id, clock.monotonic() - age);
       }
@@ -772,8 +769,8 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         jobs.delete(id);
         settle(row);
       };
-      // Only one that was asked: nothing is said of an account that wasn't.
-      if (job.isLater && isDown(serverOf(id))) {
+      // Only one that was asked in vain: nothing is said of another one.
+      if (job.isSilent && isDown(serverOf(id))) {
         jobs.delete(id);
         failed(id, fail('PROVIDER_UNREACHABLE', 'load-categories').error);
         return;
@@ -789,6 +786,14 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       job.waitMs = !job.isLater && lanes.isAwaited(job) ? limits.lateMs : limits.answerMs;
       job.since = clock.monotonic();
       tell({ state: 'looking', accountId: id });
+      // One that has begun to answer may take its time: then too the others go first, and nothing is said
+      // of it. Later when nobody waited: by then one that doesn't answer has had its time, and is out.
+      const isPressed = job.waitMs === limits.lateMs;
+      job.letGo = clock.after(limits.answerMs + (isPressed ? 0 : limits.lateMs), () => {
+        if (job.isLater || !lanes.isAwaited(job)) return;
+        job.isLater = true;
+        putBack(job);
+      });
       try {
         const answer = await lookIn(job, wanted, stop.signal);
         if (!stop.signal.aborted) end(answer);
@@ -799,6 +804,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         const isLeft = job.waitMs === limits.lateMs && error.details === NO_ANSWER;
         if (isLeft && !answered.has(id)) {
           job.isLater = true;
+          job.isSilent = true;
           goneQuiet(id, false);
           note(id, { waitedMs: limits.lateMs });
           tell(waiting(id));
@@ -899,12 +905,14 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         if ((before.stop ?? null) !== null) caller.show({ state: 'looking', accountId: id });
         return;
       }
+      const isSilent = waitedOf(caller, id) >= limits.lateMs;
       const job: Job = {
         id,
         server: serverOf(id),
         known: caller.unproven.get(id),
-        // It let a request of this failure go unanswered: it has one turn left, after the others.
-        isLater: waitedOf(caller, id) >= limits.lateMs,
+        // It let a request of this failure go unanswered: its turn comes after the others'.
+        isLater: isSilent,
+        isSilent,
         stop: null,
         waitMs: limits.answerMs,
         since: 0,
@@ -981,14 +989,10 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           if (job === undefined || job.stop === null) continue;
           caller.show(waiting(id));
           if (answered.has(id)) continue;
-          // A turn that is cut counts for as long as it was; the last one is over.
-          const at = clock.monotonic();
-          const waitedMs = waitedOf(caller, id);
-          const { error } = fail('PROVIDER_UNREACHABLE', 'load-categories');
-          caller.notes.set(
-            id,
-            waitedMs < limits.lateMs ? { waitedMs: waitedMs + at - job.since } : { error, at },
-          );
+          // A turn that is cut counts for as long as it was, and ends nothing: the account may have been
+          // about to answer. Only a whole one is the last; the tries of a failure bound the others.
+          const waitedMs = waitedOf(caller, id) + clock.monotonic() - job.since;
+          caller.notes.set(id, { waitedMs });
         }
         callers.delete(caller);
         for (const job of [...jobs.values()]) {

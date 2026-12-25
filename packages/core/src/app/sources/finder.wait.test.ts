@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { appError } from '../../domain/index.ts';
 import { writable, type PlaybackState } from '../../ports/index.ts';
-import type { AccountSearch, FindOpts, FindOrigin } from './types.ts';
+import type { AccountSearch, FindOpts, FindOrigin, FindRun } from './types.ts';
 import { setupWaits, type Waits } from './waits.test-support.ts';
 
 const MINUTE = 60_000;
@@ -27,6 +27,25 @@ async function setup(o: Parameters<typeof setupWaits>[0]) {
   return {
     ...waits,
     states,
+    /** These accounts' category lists were read earlier. */
+    async saved(accounts: readonly number[]): Promise<void> {
+      const reads = accounts.map(async (n) => {
+        const hold = await t.pool.hold(t.id(n), 'lookup', 'load-categories');
+        await t.client.catalogue(t.id(n)).categories('movie');
+        hold.release();
+      });
+      await waits.pass(1_000);
+      await Promise.all(reads);
+    },
+    /** When the row `at` of a run that starts now is `found`, in ms. */
+    whenFound(run: FindRun, at: number): () => number | null {
+      const zero = t.clock.monotonic();
+      let foundAt: number | null = null;
+      run.results.subscribe((rows) => {
+        if (rows[at]?.state === 'found') foundAt ??= t.clock.monotonic() - zero;
+      });
+      return () => foundAt;
+    },
     /** Starts a lookup; its requests as `<account> <seconds>`, from its start. */
     look(opts: FindOpts = all, origin: FindOrigin = waits.origin) {
       t.clear();
@@ -303,7 +322,8 @@ describe('SourceFinder, the wait for an answer (CORE-21b)', () => {
     await t.pass(0);
     const { run, states, sent } = t.look();
     await t.pass(8_900);
-    expect([states(), sent()]).toEqual([['looking', 'waiting', 'waiting'], []]);
+    // The first one has let the next go before it, which accuses nobody.
+    expect([states(), sent()]).toEqual([['waiting', 'looking', 'waiting'], []]);
     await t.pass(5_000);
     await run.done;
     expect(states()).toEqual(['partly', 'partly', 'found']);
@@ -345,10 +365,36 @@ describe('SourceFinder, accounts that answer slowly (CORE-21b)', () => {
     await run.done;
     expect(states()).toEqual(['found', 'found', 'found', 'found']);
     // The lists of their categories are there: one request more for each of those that stepped aside.
-    expect(sent().filter((one) => one.startsWith('2 '))).toEqual(['2 0', '2 0.3', '2 6.3']);
+    expect(sent().filter((one) => one.startsWith('2 '))).toEqual(['2 0', '2 0.3', '2 6']);
     const again = t.look(auto);
     await again.run.done;
     expect(again.states()).toEqual(['found', 'found', 'found', 'found']);
+  });
+
+  it('the same when their category lists are saved, which is the usual state', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [2, 3, 4, 5] });
+    t.t.transport.pace = () => 300;
+    t.t.transport.bodyPace = (n, call) => (n < 5 && call.startsWith('get_vod_str') ? 20_000 : 0);
+    await t.saved([2, 3, 4, 5]);
+    const { run, states } = t.look();
+    const foundAt = t.whenFound(run, 3);
+    await t.pass(48_000);
+    await run.done;
+    expect(foundAt()).toBe(6_300);
+    expect(states()).toEqual(['found', 'found', 'found', 'found']);
+  });
+
+  it('one that let the others go first is asked again, though all the others on its server are silent', async () => {
+    const t = await setup({ accounts: [1, 2, 3, 4, 5], having: [4], serverOf: TOGETHER });
+    t.t.transport.bodyPace = (_, call) => (call.startsWith('get_vod_str') ? 20_000 : 0);
+    t.t.transport.pace = () => 300;
+    await t.saved([4]);
+    t.t.transport.pace = (n) => (n === 4 ? 300 : 'never');
+    const { run, states, sent } = t.look();
+    await t.pass(36_000);
+    await run.done;
+    expect(states()).toEqual(['failed', 'failed', 'found', 'failed']);
+    expect(sent()).toEqual(['2 0', '3 1.5', '4 3', '5 9', '4 15']);
   });
 });
 
@@ -368,6 +414,22 @@ describe('SourceFinder, what it remembers of the accounts (CORE-21b)', () => {
     await t.pass(6_000);
     await again.run.done;
     expect(again.sent()).toEqual(['2 0', '3 0']);
+  });
+
+  it('an account that has answered isn’t silent when one of its lists doesn’t come: the next failure asks it', async () => {
+    const t = await setup({ accounts: [1, 2], having: [2] });
+    t.t.transport.pace = () => 300;
+    const { run, states, sent } = t.look(auto);
+    await t.pass(250);
+    t.t.transport.pace = () => 'never';
+    await t.pass(7_000);
+    await run.done;
+    expect([states(), sent()]).toEqual([['failed'], ['2 0', '2 0.3']]);
+    t.t.transport.pace = () => 300;
+    const next = t.look(auto);
+    await t.pass(1_000);
+    await next.run.done;
+    expect([next.states(), next.sent()]).toEqual([['found'], ['2 0']]);
   });
 
   it('a sure copy that was found starts at once while its account answered in the last 5 min', async () => {
@@ -425,7 +487,7 @@ describe('SourceFinder, what it remembers of the accounts (CORE-21b)', () => {
     expect(sent()).toEqual(['2 0', '2 0.3']);
   });
 
-  it('in one failure an account that doesn’t answer has two turns at most, whatever is tried; the list opened by hand asks it again', async () => {
+  it('in one failure an account that doesn’t answer has a few turns, whatever is tried, then no more; the list opened by hand asks it again', async () => {
     const accounts = [1, 2, 3, 4, 5, 6, 7, 8];
     const t = await setup({ accounts, having: [6, 7, 8] });
     t.t.transport.pace = (n) => (n <= 5 ? 'never' : 300);
@@ -436,11 +498,14 @@ describe('SourceFinder, what it remembers of the accounts (CORE-21b)', () => {
     for (const failed of [[], [6], [6, 7], [6, 7, 8]]) {
       const exclude = failed.map((n) => t.t.id(n));
       const run = t.t.finder.find(t.origin, { ...auto, failure, exclude });
-      await t.pass(10_000);
+      await t.pass(15_000);
       await run.done;
     }
-    for (const count of counts()) expect([1, 2]).toContain(count);
     const before = counts();
+    for (const count of before) expect(count).toBeLessThanOrEqual(3);
+    const exclude = [6, 7, 8].map((n) => t.t.id(n));
+    await t.t.finder.find(t.origin, { ...auto, failure, exclude }).done;
+    expect(counts()).toEqual(before);
     const list = t.t.finder.find(t.origin, all);
     await t.pass(20_000);
     await list.done;

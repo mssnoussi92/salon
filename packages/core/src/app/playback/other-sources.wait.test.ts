@@ -27,18 +27,24 @@ interface Household {
   readonly how?: 'never' | 'refused';
   /** How each start ends, a second later. Default: it is on its way when the test ends. */
   readonly starts?: 'playing' | 'failed';
+  /** The one account whose copy plays, whatever `starts` says. */
+  readonly good?: number;
+  /** Default: the household's 22, on their 8 servers. */
+  readonly accounts?: readonly number[];
+  /** Ms before an account begins to answer. Default: 300. */
+  readonly begins?: (n: number) => number;
 }
 
 /** The first film of the household fails, in a player that does what `mode` says. */
 async function setup(mode: 'ask' | 'auto', o: Household) {
   const state = writable<PlaybackState>({ s: 'idle' });
   const waits = await setupWaits({
-    ...{ accounts: ACCOUNTS, having: o.having, serverOf, playback: state },
+    ...{ accounts: o.accounts ?? ACCOUNTS, having: o.having, serverOf, playback: state },
     indexed: o.isIndexed === true ? ACCOUNTS : [],
   });
   const { t, origin } = waits;
   const { clock, transport } = t;
-  transport.pace = (n) => (n > 1 && n <= o.dead + 1 ? (o.how ?? 'never') : 300);
+  transport.pace = (n) => (n > 1 && n <= o.dead + 1 ? (o.how ?? 'never') : (o.begins?.(n) ?? 300));
   const intents = writable(0);
   const starts: { readonly from: number; to: number }[] = [];
   const error = appError('STREAM_FAILED', 'play');
@@ -53,8 +59,9 @@ async function setup(mode: 'ask' | 'auto', o: Household) {
         state.set({ s: 'starting', ctx, route: {} as never, since: 0 });
         clock.after(1_000, () => {
           start.to = clock.monotonic();
-          if (o.starts === 'failed') state.set({ s: 'failed', ctx, error, external: [] });
-          if (o.starts === 'playing') state.set({ s: 'playing', ctx } as PlaybackState);
+          const isGood = o.good !== undefined && ctx.accountId === t.id(o.good);
+          if (o.starts === 'playing' || isGood) state.set({ s: 'playing', ctx } as PlaybackState);
+          else if (o.starts === 'failed') state.set({ s: 'failed', ctx, error, external: [] });
         });
         return Promise.resolve();
       },
@@ -186,7 +193,7 @@ describe('22 accounts on 8 servers', () => {
   );
 
   it.each(['ask', 'auto'] as const)(
-    '%s: whatever is tried in one failure, an account that doesn’t answer is waited for 1.5 s, then once more',
+    '%s: whatever is tried in one failure, an account that doesn’t answer is asked a few times, for 9 s in all',
     async (mode) => {
       const h = await setup(mode, { having: [12, 15, 18, 21], dead: 8, starts: 'failed' });
       const { policy, starts } = h;
@@ -203,9 +210,8 @@ describe('22 accounts on 8 servers', () => {
         const turns = requests
           .filter(({ n }) => n === dead)
           .map((r) => (r.to ?? Infinity) - r.from);
-        const whole = turns.filter((ms) => ms >= FINDER_LIMITS.lateMs);
-        expect(whole.length).toBeLessThanOrEqual(2);
-        // A choice cuts the turns: those that were too short to say anything come again.
+        // A start or a choice cuts the turns: what an account that is only slow needs is one that isn't.
+        expect(turns.length).toBeLessThanOrEqual(mode === 'auto' ? 3 : 4);
         const { lateMs, answerMs } = FINDER_LIMITS;
         expect(turns.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(2 * lateMs + answerMs);
       }
@@ -214,6 +220,38 @@ describe('22 accounts on 8 servers', () => {
         starts.some(({ from, to }) => (one.to ?? Infinity) > from && one.from < to),
       );
       expect(beside).toEqual([]);
+    },
+  );
+
+  // The first copy that is found fails after a start of 1 s, the other one's account is slow to begin.
+  it.each(
+    (['ask', 'auto'] as const).flatMap((mode) =>
+      [1_000, 1_600, 2_000, 2_500, 3_000, 4_000].map((ms) => [mode, ms] as const),
+    ),
+  )(
+    '%s: a good copy whose account begins to answer after %d ms plays, though a start cut its turn short',
+    async (mode, ms) => {
+      for (const others of [3, 8]) {
+        const h = await setup(mode, {
+          ...{ accounts: ACCOUNTS.slice(0, others + 1), having: [2, 3], dead: 0 },
+          ...{ starts: 'failed', good: 3, begins: (n) => (n === 3 ? ms : 300) },
+        });
+        const { policy, state, starts } = h;
+        let seen: number | null = null;
+        while (state.get().s !== 'playing' && h.seconds() < 60) {
+          await h.pass(STEP_MS);
+          const now = policy.state.get();
+          if (now.s !== 'offers') {
+            seen = null;
+            continue;
+          }
+          // A person takes 2 s to choose.
+          seen ??= h.seconds();
+          if (h.seconds() - seen >= 2) void policy.choose(now.offers[0] as never);
+        }
+        expect(state.get().s).toBe('playing');
+        expect(starts).toHaveLength(2);
+      }
     },
   );
 });

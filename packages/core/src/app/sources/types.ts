@@ -244,7 +244,7 @@ export interface FindOpts {
   readonly priority?: RequestPriority;
   /**
    * What this lookup is for, the same object in each one of the same failure: an account that didn't
-   * answer one of them isn't asked by the next ones (CORE-21b).
+   * answer one of them, in a whole turn, isn't asked by the next ones (CORE-21b).
    */
   readonly failure?: object;
   /** Left out besides the origin's account: already tried, or busy (the policy decides). */
