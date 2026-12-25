@@ -49,9 +49,12 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
    2. equal language tags (`Category.langTags`); an untagged category matches only an untagged one;
    3. the **topic words**: the folded words of the name that no classifier rule consumed (prefix, markers, language words, country names), each once, sorted. The classifier returns them (`CategoryClassification.unclaimed`, L3's own type, round 13);
    4. when the topic words hold both Latin-script and Arabic-script words, only the Latin ones count: a bilingual name is a translation (`Sports | رياضة` and `Sports` share a key);
-   5. no topic word and no tag: no key, never grouped.
+   5. no topic word and no tag: no key, never grouped;
+   6. *(2026-12-25, AM-48)* the **places**: the countries and languages that the name says and its tags don't, whatever their spelling (`CategoryClassification.places`). `other` doesn't say which language, nor `ar` which country: `TR | Sports` and `DE | Sports` shared a key, and so did `Tunisia` and `Egypt`. A code that isn't read stays a topic word, so it tells names apart too.
 
-   So `FR | Sports`, `fr - SPORTS`, `French Sports` and, on live only, `France Sports` share one key; `Sports`, `Sports HD`, `DE | Sports` and `Sports [مترجم]` each stay apart.
+   So `FR | Sports`, `fr - SPORTS`, `French Sports` and, on live only, `France Sports` share one key, and `TR | Sports`, `TR • Sports` and `Turkish Sports` another; `Sports`, `Sports HD`, `DE | Sports` and `Sports [مترجم]` each stay apart.
+
+   A key is stored nowhere: it is made again from the names each time. A hidden category is kept by its ID and its name, a smart category's left-out ones by their names, so both survive a change of the key.
 2. **Item facts** (one function for channels, films, series and episodes' series):
    1. **title words:** `foldWords(item.name)` without a leading prefix code (the classifier's prefix rule), the markers (the classifier's), `MATCH_RULES.qualityWords` (`hd`, `fhd`, `4k`, `hevc`, `1080p`, `backup`, …) and `versionWords` (`multi`, `vf`, …), and for films and series the year word (item 2);
    2. **year** (films and series): `item.year`, and its last word in the name is the year word; else the last 4-digit word between `yearMin` and `yearMax`, taken only when another word remains (`1917 (2019)` gives title `1917`, year 2019; `1917` alone keeps its title, with no year). Live items take no year;
@@ -429,3 +432,4 @@ Asked in the design PR (#16); the owner answered on 2026-12-20 in OD-15.
 | 2026-12-24 | §10.3: an adult title stays hidden wherever its record goes. A film that one account marks adult and another doesn't came back on Home from the other one's record, once adult categories were hidden again. Decided by the orchestrator; no screen shows these rows yet (`US-71` b). | `CHORE-CARDS-17`; the review of #124; US-49 AC1 |
 | 2026-12-24 | §3.3 item 2: Switch automatically doesn't start a film's or an episode's copy again once it failed, until the person leaves the player. Two copies that both stop could follow each other without end. Decided by the orchestrator; not for channels. | `CHORE-CARDS-18`; the reviews of #127 and #134 |
 | 2026-12-24 | §3.3 item 2: `ACCOUNT_BUSY` says nothing about the copy, so it isn't such a failure; the account's 5 min (item 1) say when its copy may start by itself again. Decided by the orchestrator. | `CHORE-CARDS-19`; the review of #143 |
+| 2026-12-25 | §2.1: the key also holds the countries and languages that the tags don't say. Two categories of the same words in two languages that Salon doesn't show became one, and two countries of one language did too. Accepted by the TL. | AM-48; `CORE-18c` |

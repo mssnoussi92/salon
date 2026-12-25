@@ -180,14 +180,16 @@ export interface FakeLanguages {
 export function fakeLanguages(): FakeLanguages {
   let hidden = new Set<string>();
   const state = writable({ version: 0 });
+  const shown = (_kind: unknown, item: Pick<ItemSnapshot, 'categoryIds'>): boolean => {
+    const ids = item.categoryIds ?? [];
+    return ids.length === 0 || ids.some((id) => !hidden.has(id));
+  };
   const service = {
     state,
     visibleCategories: (_kind: unknown, list: readonly Category[]) =>
       list.filter((category) => !hidden.has(category.id)),
-    isItemVisible: (_kind: unknown, item: Pick<ItemSnapshot, 'categoryIds'>) => {
-      const ids = item.categoryIds ?? [];
-      return ids.length === 0 || ids.some((id) => !hidden.has(id));
-    },
+    isItemVisible: shown,
+    isRecordVisible: shown,
     setShowAdult: () => Promise.resolve(),
   } as unknown as ContentLanguageService;
   return {

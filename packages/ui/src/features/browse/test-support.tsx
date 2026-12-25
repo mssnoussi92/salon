@@ -214,21 +214,23 @@ export interface FakeLanguages extends ContentLanguageService {
 }
 
 /**
- * The visibility rule (CORE-18b) as a set of hidden category IDs: a list's categories, and a
+ * The visibility rule (CORE-18b) as a set of category IDs hidden by hand: a list's categories, and a
  * library record's (shown while one of its categories is); the rest is unused.
  */
 export function fakeLanguages(hidden: Iterable<string> = []): FakeLanguages {
   const set = new Set(hidden);
   const state = writable(0);
+  const shown = (_kind: unknown, item: { readonly categoryIds?: readonly string[] }): boolean => {
+    const ids = item.categoryIds ?? [];
+    return ids.length === 0 || ids.some((id) => !set.has(id));
+  };
   const fake = {
     hidden: set,
     state,
     visibleCategories: (_kind: unknown, list: readonly Category[]) =>
       list.filter((category) => !set.has(category.id)),
-    isItemVisible: (_kind: unknown, item: { readonly categoryIds?: readonly string[] }) => {
-      const ids = item.categoryIds ?? [];
-      return ids.length === 0 || ids.some((id) => !set.has(id));
-    },
+    isItemVisible: shown,
+    isRecordVisible: shown,
     setShowAdult: () => Promise.resolve(),
     changed: () => sync(() => state.update((n) => n + 1)),
   };

@@ -31,10 +31,11 @@ export interface LibraryServiceDeps {
     'favourites' | 'setFavourite' | 'progress' | 'saveProgress' | 'removeProgress' | 'clearProgress'
   >;
   /**
-   * The one visibility rule (CORE-18b): the rows leave out what the language choices or the adult
-   * rule hide (US-16 AC5), and "Show adult categories" is its switch (PAR-02 lite).
+   * The one visibility rule (CORE-18b), as it is for what the person chose or has begun: the rows
+   * leave out what was hidden by hand or what the adult rule hides (US-16 AC5), and "Show adult
+   * categories" is its switch (PAR-02 lite).
    */
-  readonly languages: Pick<ContentLanguageService, 'state' | 'isItemVisible' | 'setShowAdult'>;
+  readonly languages: Pick<ContentLanguageService, 'state' | 'isRecordVisible' | 'setShowAdult'>;
   /** Stamps the records kept in memory and paces the progress writes. */
   readonly clock: Clock;
   readonly log: Logger;

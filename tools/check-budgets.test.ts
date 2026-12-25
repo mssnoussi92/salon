@@ -276,6 +276,23 @@ describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
     ]);
   });
 
+  it('a file of the data worker’s has a size of its own, and is refused when it is missing (CORE-18c)', () => {
+    const text = 'known by this';
+    const file = { name: /(^|\/)rules-[^/]*\.js$/, label: 'the rules', budget: 100 };
+    const part = { source: 'src/part.ts', text, file };
+    writeBuild();
+    write({ 'assets/rules-AbC1.js': text });
+    const report = measureBudgets(dir, MANIFEST, [part]);
+    expect(report.problems).toEqual([]);
+    expect(report.measures).toContainEqual({ label: 'the rules', bytes: 13, budget: 100 });
+    write({ 'assets/rules-AbC1.js': Buffer.concat([Buffer.from(text), bytes(100)]) });
+    expect(problemsOf(part)).toEqual([expect.stringMatching(/^the rules: 0\.1 KB is over/)]);
+    // In a file of another name, it would go unmeasured.
+    rmSync(join(dir, 'assets/rules-AbC1.js'));
+    write({ 'assets/other.js': text });
+    expect(problemsOf(part)).toEqual([expect.stringContaining('no file of the build is')]);
+  });
+
   it('a text no file of the build has is refused: its module could be anywhere (CHORE-SIZE-18)', () => {
     const part = { source: 'src/part.ts', text: 'part.title' };
     const unseen = [
@@ -332,7 +349,12 @@ describe('main', () => {
     // The parts kept out by name are nowhere in this build.
     expect(main([dir])).toBe(1);
     write({ 'assets/parts.js': LAZY_PARTS.map(({ text }) => text).join('\n') });
+    expect(main([dir])).toBe(1);
+    write({ 'assets/category-tagger-AbC1.js': bytes(9_700) });
     expect(main([dir])).toBe(0);
+    expect(out).toHaveBeenCalledWith(
+      expect.stringMatching(/category rules, with the first list +9\.7 KB \/ 12\.0 KB/),
+    );
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 
     expect(out).toHaveBeenCalledWith(expect.stringMatching(/entry CSS +0\.7 KB \/ 15\.0 KB/));

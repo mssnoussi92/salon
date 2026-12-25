@@ -219,7 +219,7 @@ describe('the active host’s library (LIB-05, US-16 AC4)', () => {
       library: lib.repo,
       languages: {
         state: writable(languageState()),
-        isItemVisible: () => true,
+        isRecordVisible: () => true,
         setShowAdult: vi.fn(),
       },
       clock: lib.clock,
@@ -832,6 +832,20 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
     expect(titles(service.continueWatching.get())).toEqual(['Example 2']);
   });
 
+  it('a language alone never takes a favourite or a film already begun away', async () => {
+    const { service, languages } = await setup();
+    const foreign: Category = { ...category, name: 'DE | Example Films', langTags: ['other'] };
+    expect(languages.visibleCategories('movie', [foreign])).toEqual([]);
+    const row = { categoryIds: ['10'], langTags: ['other'] as const };
+    await service.setFavourite(favourite('movie', '1', row), true);
+    service.recordProgress(filmAt('2', 300, 1000, LIBRARY, row));
+    expect(titles(service.favourites.movie.get())).toEqual(['Example 1']);
+    expect(titles(service.continueWatching.get())).toEqual(['Example 2']);
+    await languages.setOverride('movie', foreign, 'hide');
+    expect(service.favourites.movie.get()).toEqual([]);
+    expect(service.continueWatching.get()).toEqual([]);
+  });
+
   it('adult items stay hidden until "Show adult categories" is on (the adult switch)', async () => {
     const { service, languages, clock } = await setup();
     await service.setFavourite(favourite('live', '1', { adult: true }), true);
@@ -907,7 +921,7 @@ describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
     expect(service.lastChannel.get()).toBeNull();
   });
 
-  it('is hidden with its category, and with its language, and comes back with them', async () => {
+  it('is hidden with its category by hand, never by a language, and comes back with it', async () => {
     const { service, watched, languages } = await setup();
     watched.set(channel({ categoryIds: ['10'], langTags: ['fr'] }));
     await languages.setOverride('live', NEWS, 'hide');
@@ -915,7 +929,7 @@ describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
     await languages.setOverride('live', NEWS, null);
     expect(service.lastChannel.get()).not.toBeNull();
     await languages.setSelection({ fr: false, ar: true, en: true, sub: false });
-    expect(service.lastChannel.get()).toBeNull();
+    expect(service.lastChannel.get()).not.toBeNull();
   });
 
   it('an adult channel is hidden until "Show adult categories" is on', async () => {
