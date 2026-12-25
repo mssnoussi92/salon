@@ -20,7 +20,7 @@ import type { Clock, PlaybackController, Platform, ReadableStore, UiMode } from 
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import type { I18n } from '../i18n/types.ts';
-import type { StageControl, StageLight } from './stage/types.ts';
+import type { StageControl, StageLight, StageSpec } from './stage/types.ts';
 
 /** A route's path parameters and query, decoded. IDs only, never credentials (03 §3.6). */
 export type RouteParams = Readonly<Record<string, string>>;
@@ -71,6 +71,15 @@ export interface RouteDef {
    * header (`/live/c/:catId`, 05 §4.6, §4.7) name it; detail pages, the player and the forms don't.
    */
   readonly section?: TopSection;
+  /**
+   * The stage this screen stands on (UI-13b; 05 §3.2, §3.6), here so that the table's edge and the
+   * lamp are right from the navigation on, before the chunk is there. Absent: the plain stage
+   * (134), for a screen nobody has redrawn. A screen changes it while it is open with `useStage`.
+   * A film, a series and the player name their light in `touchLight`, once for every device. Nothing
+   * reads this yet: the laptop's frame will (UI-13b's next pull request), and the TV's once UI-21 is
+   * measured (shell/stage/DESIGN.md §3).
+   */
+  readonly stage?: StageSpec;
   /**
    * The accounts' view changed (US-69; ADR-0020 §9.8, 05 §5.5): drops what the feature remembers
    * of this screen from one visit to the next (its category, its place in the list).
