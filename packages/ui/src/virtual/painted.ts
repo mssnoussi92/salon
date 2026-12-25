@@ -117,8 +117,6 @@ interface Line<T, Tile> {
  * §18). They show nothing and load nothing meanwhile. As many as one list had at its longest.
  */
 interface Kept<T, Tile extends PaintedTile<T>> {
-  /** Whether they have the second control: nodes with it are no use to a list without. */
-  second: boolean;
   readonly lines: Line<T, Tile>[];
   focus: PaintedFocus<T, Tile> | undefined;
 }
@@ -145,8 +143,11 @@ export function paintedTiles<T, Tile extends PaintedTile<T> = PaintedTile<T>>(
   painter: Painter<T, Tile>,
   window?: WindowOptions,
 ): PaintedTiles<T> {
-  const kept: Kept<T, Tile> = { second: false, lines: [], focus: undefined };
-  return (list) => new TileBoard(list, painter, window, kept);
+  // Nodes with the second control are no use to a list without.
+  const plain: Kept<T, Tile> = { lines: [], focus: undefined };
+  const starred: Kept<T, Tile> = { lines: [], focus: undefined };
+  return (list) =>
+    new TileBoard(list, painter, window, list.secondId === undefined ? plain : starred);
 }
 
 class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
@@ -178,13 +179,7 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     this.painter = painter;
     this.window = window;
     this.kept = kept;
-    const second = list.secondId !== undefined;
-    if (kept.second !== second) {
-      kept.second = second;
-      kept.lines.length = 0;
-      kept.focus = undefined;
-    }
-    this.focus = kept.focus ?? painter.focus(second);
+    this.focus = kept.focus ?? painter.focus(list.secondId !== undefined);
     kept.focus = undefined;
     const { over, under } = this.focus;
     this.layers = under === undefined ? [over] : [under, over];
