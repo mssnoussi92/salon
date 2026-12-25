@@ -126,7 +126,7 @@ export const playerEn = {
    * an offer, its label when it isn't a sure match, the way to the sheet, nothing found, a try
    * ("Switch automatically", or an offer chosen), and none played.
    */
-  'player.sources.looking': 'Looking in your other accounts…',
+  'player.sources.looking': 'Looking in your other accounts… Back to stop.',
   'player.sources.offer': (nickname: string) => `Play from “${isolate(nickname)}”`,
   'player.sources.label.year': 'Year unknown',
   'player.sources.label.language': 'Language not stated',

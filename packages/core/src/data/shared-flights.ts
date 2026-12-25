@@ -16,6 +16,8 @@ export interface Flight<T> {
   readonly data: Promise<T>;
   /** The work after the data (a cache write); the key stays taken until it settles. Never rejects. */
   readonly done: Promise<void>;
+  /** It isn't repeated when it fails (`LoadOpts.answerWithinMs`). */
+  readonly isOnce?: boolean;
 }
 
 export interface FlightCaller {
@@ -28,6 +30,7 @@ export interface FlightCaller {
 interface Running<T> {
   readonly data: Promise<T>;
   readonly controller: AbortController;
+  readonly isOnce: boolean;
   /** Callers with a signal that haven't left. */
   holders: number;
   /** A caller without a signal joined: never abort. */
@@ -43,6 +46,12 @@ export class SharedFlights<T> {
   /** Whether work for `key` is under way (its tail included). */
   has(key: string): boolean {
     return this.running.has(key);
+  }
+
+  /** The work for `key`, if any: the signal that aborts it, and whether it is made once. */
+  at(key: string): { readonly signal: AbortSignal; readonly isOnce: boolean } | undefined {
+    const flight = this.running.get(key);
+    return flight && { signal: flight.controller.signal, isOnce: flight.isOnce };
   }
 
   /** Pins the work for `key`, if any, so it finishes whoever leaves. True when there was work to pin. */
@@ -102,7 +111,8 @@ export class SharedFlights<T> {
   private begin(key: string, start: (signal: AbortSignal) => Flight<T>): Running<T> {
     const controller = new AbortController();
     const started = start(controller.signal);
-    const flight: Running<T> = { data: started.data, controller, holders: 0, pinned: false };
+    const { data, isOnce = false } = started;
+    const flight: Running<T> = { data, controller, isOnce, holders: 0, pinned: false };
     // Every caller handles its own copy; this one only keeps an unwatched failure from being
     // reported as unhandled.
     started.data.catch(noop);
