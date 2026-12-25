@@ -407,7 +407,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
-| **MOV-15** (new) | **Film database (TMDB)** | M | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked at night by the home server with the owner's key (US-73) |
+| **MOV-15** (new) | **Film database (TMDB)** | M | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked by the home server with the owner's key (US-73) |
 
 #### Series (SER)
 | ID | Feature | Pri | Release | Notes |
@@ -968,7 +968,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
 - **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted, and no backup of the home server has it. When it is only missing where it should be, Diagnostics says so.
 - **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
-- **AC5** **At night, slowly:** between 01:00 and 07:00, one request at a time, 4 a second at most. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built.
+- **AC5** **Slowly, and never in the way** (OD-31): one request at a time, 4 a second at most. Titles never asked about are asked at any hour; facts to ask again wait for the night, between 01:00 and 07:00. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built, and no page or search is slower because of it.
 - **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
 
 ### E5 — Series

@@ -8,13 +8,13 @@
 | Reviewer | The TL (security, contract); BE-2 for the matching |
 | Design PR first? | Yes, with `US-72`: ADR-0024 §9 |
 | Brief written by, date | TL, 2026-12-25 |
-| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). **PR 3, the key's place: In review (PR #163)**; its step E3 then waits for a window |
+| Status | Design merged (#150). **The owner has the account and the key** (2026-12-25, O-34). PR 1, the contract, is merged (#154), and PR 2, the client, the match and the cache (#165). PR 3, the key's place, is merged (#163), and **its step E3 was run on 2026-12-25: the owner typed the key, and the staging says it is there** (§5). Next: PR 5, then PR 4 |
 
 ## 1. Goal
-"Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it at night, with the owner's key, and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
+"Films 2026, comedy" needs a genre and a year, and many lists give neither. TMDB has them. The home server asks it, with the owner's key, at any hour (OD-31), and puts the answers beside the titles of its indexes. No device ever asks it. Without a key everything works as before.
 
 ## 2. Acceptance criteria
-**US-73 AC1 to AC6** (PRD §4, E4): only what is empty and only on a sure match (AC1); only a title, its year or its TMDB number leaves the house (AC2); nothing without a key, all deleted when it is taken away (AC3); nothing kept over 6 months, nothing on a device (AC4); at night, one request at a time, giving way to a build (AC5); logo and notice in About (AC6).
+**US-73 AC1 to AC6** (PRD §4, E4): only what is empty and only on a sure match (AC1); only a title, its year or its TMDB number leaves the house (AC2); nothing without a key, all deleted when it is taken away (AC3); nothing kept over 6 months, nothing on a device (AC4); one request at a time, at any hour for the first pass and at night afterwards, giving way to a build (AC5, OD-31); logo and notice in About (AC6).
 
 ## 3. Contracts and types
 - **Contract, PR 1:** `ItemSummary.tmdbId?: number`, from the `tmdb` field of the film and series lists, filled for `role: 'server'` only, as `genre` is. On a device it isn't read, kept or sent.
@@ -31,7 +31,7 @@
 
   - *Corrected:* a series has a `name`, not a `title`; and a film is asked for with `primary_release_year`, not `year`. A series' `year` looks at every episode's date, says the documentation; a film's isn't explained there, and TMDB's forum says that it looks at every release, discs too. That is more films, so more second pages.
   - The key goes in `Authorization: Bearer …`, never in the address, so it can't be in a log line.
-  - TMDB's genre numbers are in its documentation too (the pages of `GET /3/genre/movie/list` and `/tv/list`), and so in our table. PR 4 still compares them with these two requests in the first night, and logs how many differ.
+  - TMDB's genre numbers are in its documentation too (the pages of `GET /3/genre/movie/list` and `/tv/list`), and so in our table. PR 4 still compares them with these two requests before its first title, and logs how many differ.
   - A 429 is documented, a `Retry-After` isn't. When there is one the client waits as it says, a day at most; else 10 s.
 - **The language of a title.** The search looks at the original, the translated and the alternative titles, says the documentation. But each result has two titles only: the original one, and the one in the `language` asked. The match compares these two, so without the right `language` an American film with its Arabic or its French title is found and not recognised. How the language is known:
   1. Arabic letters: `ar-SA`, whatever the list says.
@@ -55,11 +55,11 @@ ADR-0024 §9; ADR-0011 §1, §6 and the companion's `search-index/DESIGN.md` §5
 |---|---|---|---|
 | 1 | The contract field, and the lists' number read on the server. **Merged (#154)** | TL, L2 BE-1 | Nothing |
 | 2 | The client, the match and the cache, against a mock server written by hand: 401, 404, 429 with `Retry-After`, an answer that hangs, two equal titles, a change of year. **Merged (#165).** In `server/companion/src/modules/tmdb/`; nothing imports it yet, so the companion's bundle is the same | L4, BE-1 | 1 |
-| 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **Merged (#163)**; then a window |
-| 4 | The night: the queue, 01:00 to 07:00 in the server's time zone, the facts written into the index files at its end, the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days | L4, BE-1 | 2, 5; on staging 3 |
-| 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first night, as the terms ask |
+| 3 | **The key's place:** runbook step `E3` (the backup's exceptions, then the container), the command `salon-tmdb-key`, the setting `SALON_TMDB`, the state in `/api/v1/health` and Diagnostics | L1 OPS | **Merged (#163); E3 run on 2026-12-25** |
+| 4 | The passes (OD-31): the queue, **at any hour for titles never asked about**, from 01:00 to 07:00 in the server's time zone for the facts to ask again; the facts written into the index files at the end of each stretch, an hour at most; the deletions; counts in the log. Also the genre numbers compared (§3), and the cache opened **and saved** every night, also when nothing is asked: that is what deletes at 180 days | L4, BE-1 | 2, 5; on staging 3 |
+| 5 | About: the logo and the notice, when the server says it has a key | L6, with `SEC-08`'s one file | 3; before the first request, as the terms ask |
 
-**At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5 and 4. A night before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.
+**At once, beside US-72's PR 1:** PR 1 and PR 3, which share no file with it or with each other. **Then PR 2,** beside US-72's PR 2a, then 5 and 4. A pass before US-72's PR 6 is not lost: it fills the cache, and US-64's "Top rated" has more films already.
 
 **The owner types the key once,** in their own terminal, after the orchestrator has run `E3` in a window:
 ```
@@ -72,11 +72,17 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 **Out of the backups.** The nightly job keeps monthly copies for three months, so a fact of 180 days would live on in one after its six months, and after `--remove`. `E3`'s first half, on the host, sets `--exclude-path` on the job for the key, `/var/lib/salon/*/tmdb` and `/var/lib/salon/*/index`: all of it can be made or typed again. It puts a marked file in each place, makes one backup with the paths that the job gives back, and reads the archive. **The key can't be typed before that look has passed:** `E3b` and the command ask for the file that it leaves in the container, itself in no backup. Run again after a night, it looks into the job's own archive. No older copy has a key. A snapshot taken before a change lives a week at most (06 §6.1).
 
-**A restore or a rebuild can't lose the key in silence.** With `SALON_TMDB=1`, the companion warns at each start as long as the file is missing, `/api/v1/health` says `tmdbKey: missing`, Diagnostics "Film database: Its key is missing on the home server", and `E3` ends with **STOP and the line above**, the first time too, and is run again after it. Nothing is deleted then. A lost key costs five minutes: TMDB shows it again in the account's settings (UNVERIFIED). A refused one ends the night, and Diagnostics says "It refuses the home server's key": the words are there, `tmdbKey: refused` comes with PR 4, the first to ask.
+**A restore or a rebuild can't lose the key in silence.** With `SALON_TMDB=1`, the companion warns at each start as long as the file is missing, `/api/v1/health` says `tmdbKey: missing`, Diagnostics "Film database: Its key is missing on the home server", and `E3` ends with **STOP and the line above**, the first time too, and is run again after it. Nothing is deleted then. A lost key costs five minutes: TMDB shows it again in the account's settings (UNVERIFIED). A refused one ends the pass until the next night or the next start, and Diagnostics says "It refuses the home server's key": the words are there, `tmdbKey: refused` comes with PR 4, the first to ask.
 
-**The night's order:** films of this year and the two before without a genre; the same for series; then every title that lacks something, newest added first, adult ones never; last, the facts older than 150 days. No list of what somebody opened is made or kept.
+**When (OD-31).** Whatever starts it, there is one pass at a time.
+- **By day and by night:** titles never asked about. A pass starts when the companion starts and when an index was built, with a key, and goes on until there are none left. No index: nothing to ask.
+- **From 01:00 to 07:00 only:** the facts older than 150 days, and the look at the ages that deletes at 180.
+- **A stretch** lasts an hour at most. At its end the cache is saved and the facts are written into the index files they belong to; then the next one starts. Each writing is a new file under an index in use: the search and the pages take it over without a break, a device that is reading a list neither loses its place nor starts over, and the index's own age doesn't change, or it would be built again too early or too late. How is PR 4's to say (`builtAt` is all there is today), with a test for each.
+- **By day somebody may be there.** The writing and the reading of an index file run outside the thread that answers, as a build does; a page asked while a stretch runs is as fast as without it (measured in PR 4).
 
-**The time:** the five accounts measured have 133,647 films and series (docs/09 §2.7). At 4 requests a second that is 9 h 17, so two nights at one request each and four at two; less for the titles that several accounts share and those that lack nothing. How many lack something: UNVERIFIED, the build's log says it since US-64 PR 1.
+**The order in a pass:** films of this year and the two before without a genre; the same for series; then every title that lacks something, newest added first, adult ones never; last, and at night, the facts older than 150 days. No list of what somebody opened is made or kept.
+
+**The time:** the five accounts measured have 133,647 films and series (docs/09 §2.7). At 4 requests a second that is 9 h 17 at one request each, and twice that at two, day and night together; less for the titles that several accounts share and those that lack nothing. How many lack something: UNVERIFIED, the build's log says it since US-64 PR 1.
 
 **The files of PR 3:** `infra/runbook/v0.2/E3a-tmdb-backup.sh` (host) and `E3b-tmdb.sh` (container), step 11 (its by-hand archive leaves out the same), `infra/ct/salon/usr/local/sbin/salon-tmdb-key`, the two env templates, `infra/lib/env.sh`, `render.sh`, `local.env.example`, 06 §3.3, §3.5, §3.7, §3.8, §6.1, §8.1, §8.5 and §9 (GI-13), `config.ts`, `tmdb-key.ts` and the health's state in the companion (lent by L4), Diagnostics' line (lent by L6). Tests: `tools/salon-tmdb-key.test.ts`, `tools/runbook-e3.test.ts`.
 
@@ -87,15 +93,16 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 
 ## 7. Test plan
 - **Unit:** the match, on invented films: same title and another year, two films of one title and year, the second of them on page 2, a title in French whose original is English, an Arabic one, no year, a wrong number of the same year, a series' number on a film. The mapping of TMDB's genres to our 16: each of theirs goes to one of ours or to none, in a table.
-- **The queue,** on a fake clock: it starts and ends on time; a build pauses it; a 429 waits as told; five in a row end the night; a restart goes on where it was; nothing older than 180 days is left, also after two months without the server.
+- **The queue,** on a fake clock: a first pass starts at noon as at night, and after a build; facts to ask again wait for 01:00 and end at 07:00; two reasons to start give one pass; a build pauses it; a 429 waits as told; five in a row end the pass until the next night; a restart goes on where it was; nothing older than 180 days is left, also after two months without the server.
+- **A stretch's end:** the facts are in the index file after an hour; a list being read through goes on at its place; the index's age is the same.
 - **No setting:** no request, no file. **Taken away:** the cache and the index files with the flag are deleted, and built again when a device asks. **Missing:** no request, nothing deleted, the state says so.
 - **The command** (PR 3), in a shell test with a stand-in for `curl`: the token is in no output, no argument and no file but the two; refused, the old one stays; the modes and owners; a second run; `--remove`.
 - **Privacy:** the mock server records every request: only the title, the year or the number and the key are in it. No log line has a title or the key.
 - **No TMDB content anywhere:** the mock's answers are written by hand for films that don't exist. No recorded answer, no picture, no real title in a test, a pull request or a chat: its terms exclude any use with an AI application, and agents write this code.
 
 ## 8. Budgets
-- 4 requests a second at most (TMDB speaks of about 40), one at a time. An answer of 60 KB at most with the translations (UNVERIFIED) gives under 2 Mbit/s at night.
-- Memory: the cache is read once a night. *Measured* with as many titles as the five accounts have, 133,647: a file of 2.1 MB, 4.2 MB of memory, 0.3 s to open. With 400,000: 6.4 MB, 16.8 MB, 0.7 s. Nothing resident by day.
+- 4 requests a second at most (TMDB speaks of about 40), one at a time. An answer of 60 KB at most with the translations (UNVERIFIED) gives under 2 Mbit/s. By day it takes that from the household's line: PR 4 measures the size of an answer.
+- Memory: the cache is read once a stretch. *Measured* with as many titles as the five accounts have, 133,647: a file of 2.1 MB, 4.2 MB of memory, 0.3 s to open. With 400,000: 6.4 MB, 16.8 MB, 0.7 s. Nothing resident between two passes.
 - The client gives an answer up after 10 s, and one with more than 1 MB of text.
 - A device: nothing but the notice and the logo, in About's own chunk.
 
@@ -110,6 +117,7 @@ ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
 Pictures, plots, cast, similar films, trailers, French titles (07 §6.2 row 3); TMDB's own lists of a year (`/discover`); a wrong match corrected by hand; the Live programmes; TMDB on a device.
 
 ## 11. Open points
-- **Orchestrator:** the window for `E3`, and when the owner may type the key: after it.
+- **Done on 2026-12-25, in the owner's window:** `E3a` (its archive made by hand has none of the three marked files), `E3b` with its STOP, the owner's line, `E3b` again: the companion of the staging says `tmdbKey: present`. So `pct exec` gives the command a terminal through `ssh -t`.
+- **Orchestrator:** `E3a` once more after the first night, to look into the job's own archive (06 §9, GI-13).
 - **Read in the public documentation** (2026-12-25), no longer from memory: the fields and parameters of §3, the genre numbers, and the request that says whether a key is good, `GET /3/authentication` (200, or 401).
-- **UNVERIFIED:** how many titles come with a number, and in how many it is the title's own (PR 4's log can count both); the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; how many titles need the second language; that the search finds a translated title whatever the `language` (the documentation says it, nobody tried it), and what a result has when a film has no title in that language; that most Arabic titles are under `ar-SA` (the documentation has `ar-AE` too); the size of an answer; that the nightly job leaves the three places out on the installed Proxmox (read in its documentation and source; `E3a` tries it: 06 §9, GI-13); that `pct exec` gives the command a terminal through `ssh -t`; that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.
+- **UNVERIFIED:** how many titles come with a number, and in how many it is the title's own (PR 4's log can count both); the share of titles without a genre or a year; how many matches a title and a year give, above all for Arabic titles; how many titles need the second language; that the search finds a translated title whatever the `language` (the documentation says it, nobody tried it), and what a result has when a film has no title in that language; that most Arabic titles are under `ar-SA` (the documentation has `ar-AE` too); the size of an answer; that the job's own archive, made at night, leaves the three places out as the one made by hand with its paths did (06 §9, GI-13); that a household's player with a public repository counts as non-commercial: we read the terms so, nobody asked TMDB.
