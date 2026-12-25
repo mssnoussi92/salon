@@ -152,12 +152,9 @@ describe('three accounts together', () => {
   });
 
   it('a row that names accounts has a line more; the others keep their size', () => {
-    for (const screen of ['tv', 'desktop', 'phone', 'tablet'] as const) {
-      const line = screen === 'tv' ? 28 : 20;
-      for (const kind of ['continue', 'upnext', 'posters', 'channels'] as const) {
-        const plain = railLayout(kind, screen).tileCross ?? 0;
-        expect(railLayout(kind, screen, true).tileCross).toBe(plain + line);
-      }
+    for (const kind of ['continue', 'upnext', 'posters', 'channels'] as const) {
+      const plain = railLayout(kind).tileCross ?? 0;
+      expect(railLayout(kind, true).tileCross).toBe(plain + 28);
     }
   });
 

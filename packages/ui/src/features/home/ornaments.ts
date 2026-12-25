@@ -13,14 +13,14 @@ export interface Drawn<K> {
 /** The cards that take the next arrangement, by key. */
 export function nextDrawings<K>(cards: readonly Drawn<K>[]): ReadonlySet<K> {
   const next = new Set<K>();
-  let before: OrnamentDrawing | null = null;
+  let before = null as OrnamentDrawing | null;
   for (const { key, title, pictured } of cards) {
     if (pictured) {
       before = null;
       continue;
     }
-    const own: OrnamentDrawing = ornamentOf(title);
-    const same: boolean = own.way === before?.way && own.arrangement === before.arrangement;
+    const own = ornamentOf(title);
+    const same = own.way === before?.way && own.arrangement === before.arrangement;
     if (same) next.add(key);
     before = same ? ornamentOf(title, true) : own;
   }

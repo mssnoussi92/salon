@@ -18,7 +18,7 @@
   padding-block-end: var(--space-6);
 }
 
-:root:not([data-ui='touch']) .page {
+:root[data-ui='desktop'] .page {
   --section-gap: 2.25rem;
   --heading-gap: 0.875rem;
   --card: 16rem;
@@ -91,19 +91,17 @@
 .strip,
 .quarters {
   display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto hidden;
   margin-block-start: calc(var(--heading-gap) - var(--ring-room));
   margin-block-end: calc(-1 * var(--ring-room));
   padding-block-start: var(--ring-room);
   padding-block-end: var(--ring-room);
-  overscroll-behavior-x: contain;
+  overscroll-behavior-inline: contain;
 }
 
 .strip {
   padding-inline-start: var(--section-margin);
-  scroll-padding-inline-start: var(--section-margin);
-  scroll-padding-inline-end: var(--section-margin);
+  scroll-padding-inline: var(--section-margin);
   scroll-snap-type: x proximity;
 }
 
@@ -129,6 +127,7 @@
 .strip,
 .quarters,
 .railViewport {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
   scrollbar-width: none;
 }
 
@@ -138,8 +137,8 @@
   display: none;
 }
 
-:root:not([data-ui='touch']) .strip::-webkit-scrollbar,
-:root:not([data-ui='touch']) .railViewport::-webkit-scrollbar {
+:root[data-ui='desktop'] .strip::-webkit-scrollbar,
+:root[data-ui='desktop'] .railViewport::-webkit-scrollbar {
   display: block;
   block-size: 0.5rem;
 }
@@ -158,7 +157,21 @@
   margin-inline-start: calc(var(--section-margin) - var(--rail-start));
 }
 
-:root:not([data-ui='touch']) .rail {
+/* On the Fold's second page: out to the screen's edge. */
+.secondPage .rail {
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+}
+
+/* A swipe snaps a card to the rail's start, after the page's margin (05 §3.5). A vertical swipe or wheel
+   that starts on a rail scrolls the page: UI-04's `.native` contains both axes, and the rails cover most
+   of Home. Two classes outrank `.native` whatever order the sheets load in. */
+.rail > .railViewport {
+  overscroll-behavior-block: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline-start: var(--rail-start);
+}
+
+:root[data-ui='desktop'] .rail {
   block-size: calc(var(--rail-block) + 0.5rem);
 }
 
@@ -187,10 +200,6 @@
 
 .second {
   padding-block-start: var(--space-1);
-}
-
-.secondPage .rail {
-  margin-inline-end: calc(-1 * var(--page-margin-inline));
 }
 
 .quarters {
@@ -289,8 +298,11 @@
   display: flex;
 }
 
+/* A name shrinks to its letters, so an Arabic one on one line starts where the others do. */
 .cardWords {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding-block-start: 0.625rem;
 }
 
@@ -298,6 +310,7 @@
   /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
   display: -webkit-box;
   overflow: hidden;
+  max-inline-size: 100%;
   font-size: var(--type-body-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1.3125rem;
@@ -306,19 +319,20 @@
   -webkit-line-clamp: 2;
 }
 
-:root:not([data-ui='touch']) .cardName {
-  line-height: var(--type-body-line);
-  -webkit-line-clamp: 1;
+.hasMore .cardName {
+  max-inline-size: calc(100% - 2rem);
 }
 
-.hasMore .cardName {
-  margin-inline-end: 2rem;
+:root[data-ui='desktop'] .cardName {
+  line-height: var(--type-body-line);
+  -webkit-line-clamp: 1;
 }
 
 .cardAccount,
 .cardLine {
   display: flex;
   align-items: center;
+  align-self: stretch;
   margin-block-start: 0.125rem;
   color: var(--color-text-secondary);
   font-size: var(--type-secondary-size);
@@ -360,7 +374,7 @@
 
 .cardMore {
   position: absolute;
-  top: calc(var(--art-block) + 0.625rem + 0.65625rem - 1.5rem);
+  top: calc(var(--art-block) + 0.625rem + 0.6563rem - 1.5rem);
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
   right: -0.75rem;
 }
@@ -373,7 +387,7 @@
 }
 
 /* The laptop: 32 px, there under the mouse and with the keyboard's focus on the card or on itself. */
-:root:not([data-ui='touch']) .cardMore {
+:root[data-ui='desktop'] .cardMore {
   top: calc(var(--art-block) + 0.375rem);
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
   right: -0.25rem;
@@ -382,20 +396,20 @@
   opacity: 0;
 }
 
-:root[dir='rtl']:not([data-ui='touch']) .cardMore {
+:root[data-ui='desktop'][dir='rtl'] .cardMore {
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
   right: auto;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see .cardMore */
   left: -0.25rem;
 }
 
-:root:not([data-ui='touch']) .card:hover .cardMore,
-:root:not([data-ui='touch']) .card:focus-within .cardMore {
+:root[data-ui='desktop'] .card:hover .cardMore,
+:root[data-ui='desktop'] .card:focus-within .cardMore {
   opacity: 1;
 }
 
 @media (hover: hover) {
-  :root:not([data-ui='touch']) .cardArt::after {
+  :root[data-ui='desktop'] .cardArt::after {
     position: absolute;
     top: 0;
     inline-size: 100%;
@@ -407,7 +421,7 @@
     transition: opacity var(--motion-fade) var(--ease-out);
   }
 
-  :root:not([data-ui='touch']) .card:hover .cardArt::after {
+  :root[data-ui='desktop'] .card:hover .cardArt::after {
     opacity: 1;
   }
 }
@@ -462,12 +476,13 @@
 .leadHead {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
 }
 
 .leadTitle {
   /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
   display: -webkit-box;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   overflow: hidden;
   min-inline-size: 0;
   color: var(--color-text-primary);
@@ -480,16 +495,21 @@
   -webkit-line-clamp: 2;
 }
 
-/* A long one is smaller rather than cut (05 §2.4). */
+/* Without the room for one line beside the ⋯: smaller, on two (05 §2.4). */
 .leadLong {
-  font-size: var(--type-title-1-size);
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+}
+
+.arabic {
   letter-spacing: 0;
-  line-height: var(--type-title-1-line);
+  line-height: 1.5;
 }
 
 .leadMore {
   margin-block-start: calc((var(--type-wall-2-line) - 3rem) / 2);
   margin-block-end: calc((var(--type-wall-2-line) - 3rem) / 2);
+  margin-inline-start: -0.5rem;
   margin-inline-end: -0.75rem;
   color: var(--color-text-primary);
   pointer-events: auto;
@@ -624,13 +644,16 @@
 }
 
 .nowWords {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
   min-inline-size: 0;
   margin-inline-start: var(--space-3);
 }
 
 .nowTitle {
-  display: block;
+  max-inline-size: 100%;
   font-size: var(--type-body-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1.3125rem;
@@ -741,7 +764,7 @@
   position: absolute;
   top: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- centred on the line */
-  left: -2.90625rem;
+  left: -2.9063rem;
   inline-size: 6rem;
   block-size: 100%;
   background-image: radial-gradient(
@@ -871,25 +894,32 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nextTitle {
+.nextTitle,
+.channelName > * {
   min-inline-size: 0;
 }
 
+/* A channel that says nothing has its name from the hour it is on, clear of the line. */
 .channelName {
   position: absolute;
-  top: calc(50% - var(--type-body-line) / 2);
-  max-inline-size: 100%;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: 0;
+  display: flex;
+  align-items: center;
+  block-size: 100%;
+  padding-inline-start: var(--space-5);
   color: var(--color-text-on-table);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
 }
 
 @media (hover: hover) {
-  :root:not([data-ui='touch']) .channelKey:hover .piece {
+  :root[data-ui='desktop'] .channelKey:hover .piece {
     box-shadow: var(--key-edge-hover);
   }
 
-  :root:not([data-ui='touch']) .channelKey:hover .channelName {
+  :root[data-ui='desktop'] .channelKey:hover .channelName {
     color: var(--color-text-primary);
   }
 }
@@ -899,8 +929,10 @@
   opacity: 0.85;
 }
 
+/* Its words' own room at the start goes outside: the arrow stands under the plates. */
 .allChannels {
   margin-block-start: var(--space-4);
+  margin-inline-start: calc(-1 * var(--space-5));
 }
 
 /* ---- The browse tiles, while Home has no row (05 §3.3): Live TV on the full width, then two by two ---- */
@@ -919,6 +951,7 @@
 
 .tile {
   --tile-block: 5.5rem;
+  --icon-size-feature: 2rem;
 
   inline-size: calc(50% - 0.375rem);
   margin-block-end: var(--space-3);
@@ -950,29 +983,26 @@
   line-height: var(--type-title-2-line);
 }
 
-.page .tiles .tile > button > svg {
-  flex: none;
-  font-size: 2rem;
-}
 
 /* The laptop: the five in one line, each icon over its word. */
-:root:not([data-ui='touch']) .tiles {
+:root[data-ui='desktop'] .tiles {
   flex-wrap: nowrap;
 }
 
-:root:not([data-ui='touch']) .tile {
+:root[data-ui='desktop'] .tile {
   --tile-block: 9rem;
+  --icon-size-feature: 2.5rem;
 
   flex: 1 1 0;
   min-inline-size: 0;
   margin-inline-end: var(--space-4);
 }
 
-:root:not([data-ui='touch']) .tile:last-child {
+:root[data-ui='desktop'] .tile:last-child {
   margin-inline-end: 0;
 }
 
-:root:not([data-ui='touch']) .page .tiles .tile > button {
+:root[data-ui='desktop'] .page .tiles .tile > button {
   padding-inline-start: var(--space-3);
 }
 
@@ -984,7 +1014,7 @@
   border-radius: 50vw 50vw var(--radius-window-foot) var(--radius-window-foot);
 }
 
-:root:not([data-ui='touch']) .windowSkeleton {
+:root[data-ui='desktop'] .windowSkeleton {
   display: none;
 }
 

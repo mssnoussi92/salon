@@ -151,11 +151,9 @@ function GridRow(props: {
             </span>
           )}
           {!row?.now && next === null && (
-            <ProviderText
-              as="span"
-              text={title}
-              class={cx(styles.channelName, UTILITY_CLASSES.truncate)}
-            />
+            <span class={styles.channelName} style={{ left: at(props.now) }}>
+              <ProviderText as="span" text={title} class={UTILITY_CLASSES.truncate} />
+            </span>
           )}
         </span>
       </button>

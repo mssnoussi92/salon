@@ -10,7 +10,7 @@
 //   both. A narrower tablet has one page, in the phone's order. A phone held sideways has no window.
 // - Home without any row has the five browse tiles.
 import type { ComponentChildren } from 'preact';
-import { useMemo, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { SectionTile } from '../../components/cards.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -58,9 +58,6 @@ import type { ContinueItem, HomeLastChannel } from './types.ts';
 const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 /** The Fold's second page holds four cards. */
 const PAGE_CARDS = 4;
-
-/** A window's title of more letters than this is set smaller, so that its two lines hold it. */
-const LONG_NAME = 34;
 
 const nameOf = (item: ContinueItem): string => cardFacts(item).title;
 
@@ -146,11 +143,7 @@ function LeadWindow({ model, lead }: { readonly model: HomeModel; readonly lead:
       <div class={styles.leadWindow}>
         <Window picture={pictureOf(lead)} size="home">
           <div class={styles.leadHead}>
-            <ProviderText
-              as="p"
-              text={name}
-              class={cx(styles.leadTitle, name.length > LONG_NAME && styles.leadLong)}
-            />
+            <WindowTitle text={name} />
             {title !== null && <LeadMore item={title} name={name} onOpen={openLead} />}
           </div>
           {facts !== null && <LeadLine facts={facts} />}
@@ -162,6 +155,39 @@ function LeadWindow({ model, lead }: { readonly model: HomeModel; readonly lead:
         </Window>
       </div>
     </FocusZone>
+  );
+}
+
+/**
+ * The window's title: `type-wall-2` on one line; without the room for it beside its ⋯, `type-display` on
+ * two, then an ellipsis (05 §2.4).
+ */
+function WindowTitle({ text }: { readonly text: string }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el === null) return undefined;
+    const fit = (): void => {
+      // Arabic letters are joined, and go higher and lower (05 §7.8). `:dir()` is too new for the floor.
+      const tall = getComputedStyle(el).direction === 'rtl' && styles.arabic;
+      el.className = cx(styles.leadTitle, tall);
+      const { lineHeight } = getComputedStyle(el);
+      if (el.scrollHeight >= 1.5 * parseFloat(lineHeight)) {
+        el.className = cx(styles.leadTitle, styles.leadLong, tall);
+      }
+    };
+    fit();
+    // The font may come after the first paint, and folding changes the room.
+    void document.fonts?.ready.then(fit);
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(fit);
+    observer.observe(el.parentElement ?? el);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <p ref={box} class={styles.leadTitle} dir="auto">
+      {text}
+    </p>
   );
 }
 
@@ -208,7 +234,7 @@ function WaitingWindow() {
   return (
     <div class={styles.lead}>
       <Window picture={pictureOf(null)} size="home">
-        <p class={styles.leadTitle}>{t('home.wait')}</p>
+        <p class={cx(styles.leadTitle, styles.leadLong)}>{t('home.wait')}</p>
       </Window>
     </div>
   );

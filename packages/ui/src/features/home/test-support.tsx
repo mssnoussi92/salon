@@ -375,6 +375,7 @@ export function fakeDetails(): HomeDeps['details'] {
   const opener = (path: string) => ({
     open: vi.fn<HomeDeps['details']['movie']['open']>((navigation, { id }, account) => {
       const own = account === undefined || account === ACCOUNT.id;
+      // eslint-disable-next-line compat/compat -- the app's own Navigation, not the browser's
       navigation.navigate(`${path}/${id}${own ? '' : `?acc=${account}`}`);
       return true;
     }),

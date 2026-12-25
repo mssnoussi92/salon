@@ -20,7 +20,7 @@
 //   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
 //   (`evening`), which nobody asks for before a view shows them.
 import type { BadgeIndex, GroupedChannel } from '@salon/core/app';
-import type { AccountId, Favourite, ItemKey, LibrarySnapshot, Progress } from '@salon/core/domain';
+import type { AccountId, ItemKey, LibrarySnapshot, Progress } from '@salon/core/domain';
 import {
   writable,
   type PlayContext,

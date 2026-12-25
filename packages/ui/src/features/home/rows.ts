@@ -24,6 +24,7 @@ import type {
   HomeLastChannel,
   HomeRecord,
   HomeRow,
+  HomeRowId,
   UpNextCard,
 } from './types.ts';
 
@@ -106,15 +107,13 @@ export function continueList(
   ];
 }
 
+/** What each of Home's rows holds. */
+type ItemsOfRow = { readonly [Row in HomeRow as Row['id']]: Row['items'] };
+
 /** The items of one of Home's rows; none when Home hasn't the row. */
-export function itemsIn<Id extends HomeRow['id']>(
-  rows: readonly HomeRow[],
-  id: Id,
-): Extract<HomeRow, { readonly id: Id }>['items'] {
-  type Row = Extract<HomeRow, { readonly id: Id }>;
-  const row = rows.find((each): each is Row => each.id === id);
-  // Both sides are this row's: the compiler can't follow the union of rows by its ID.
-  return (row?.items ?? NO_ITEMS) as Row['items'];
+export function itemsIn<Id extends HomeRowId>(rows: readonly HomeRow[], id: Id): ItemsOfRow[Id] {
+  const row = rows.find((each) => each.id === id);
+  return (row?.items ?? NO_ITEMS) as ItemsOfRow[Id];
 }
 
 const NO_ITEMS: readonly never[] = [];
