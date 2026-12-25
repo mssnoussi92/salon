@@ -5,6 +5,7 @@
 // Under All accounts with two or more saved accounts and Live TV not grouped (the setting off, or
 // one account only taking part), `from` names the account whose channels these are.
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
+import type { ComponentType } from 'preact';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
@@ -20,6 +21,9 @@ export interface LiveHost extends ScreenModel {
   /** The account in use's nickname for "From “‹nickname›”"; null: no line. */
   readonly from: ReadableStore<string | null>;
 }
+
+/** A look of the screen, the TV's or the page's (./views.ts), over either model. */
+export type LiveLook = ComponentType<{ readonly host: LiveHost }>;
 
 const NO_NAME: ReadableStore<string | null> = writable(null);
 

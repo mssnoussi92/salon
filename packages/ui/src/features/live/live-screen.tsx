@@ -44,7 +44,7 @@ import { sourcesSaid, useNamedSources, useRowSources } from './across.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { FromLine, useFailing } from './from.tsx';
 import { isFavourites, starIdOf } from './lists.ts';
-import type { LiveHost } from './live-host.ts';
+import type { LiveHost, LiveLook } from './live-host.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
 import { leftAt, nowNextAt, progressAt } from './programmes.ts';
