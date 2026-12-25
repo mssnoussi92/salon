@@ -1,6 +1,6 @@
-// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b, US-64): over its API, as a device
-// does. It has an index built, then searches it, in French, English and Arabic, and asks it for the
-// titles of smart categories.
+// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b, US-64, US-72): over its API, as a
+// device does. It has an index built, then searches it, in French, English and Arabic, and asks it for
+// the titles of smart categories and of Salon's own.
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { buffer } from 'node:stream/consumers';
@@ -98,11 +98,17 @@ export async function searchIndex(
   return { ms, bytes: answer.byteLength, results: results.value };
 }
 
+/** What a page is asked for, but for the page itself and what the household hides. */
+export type Asked = Omit<
+  TitlesRequest,
+  'excludeCategoryIds' | 'includeAdultItems' | 'offset' | 'limit'
+>;
+
 /**
  * What the smart categories ask that are there without a setting (core/domain/smart, presets.ts), and
  * no condition at all. A year, not "the last three", so that each run asks the same.
  */
-export const FILTERS: readonly Pick<TitlesRequest, 'kind' | 'where'>[] = [
+export const FILTERS: readonly Asked[] = [
   { kind: 'movie', where: { ratingMin: 8 } },
   { kind: 'movie', where: { ratingMin: 7, yearFrom: 2023, languages: ['fr'] } },
   { kind: 'movie', where: { languages: ['dub-ar'] } },
@@ -111,17 +117,40 @@ export const FILTERS: readonly Pick<TitlesRequest, 'kind' | 'where'>[] = [
 ];
 export const PAGE = 100;
 
-/** One page of a smart category (US-64), and how many titles it has in all. */
+/** The most that a request names (`MOST_ALSO_IN`, core/schemas). */
+export const MOST_LISTS = 1_000;
+/** These IDs, and invented ones up to the most: an index passes over a category it doesn't have. */
+export const filledUp = (ids: readonly string[]): string[] => [
+  ...ids,
+  ...Array.from({ length: MOST_LISTS - ids.length }, (_, at) => String(9_000_000 + at)),
+];
+
+/**
+ * What Salon's own categories ask (US-72; ADR-0024 §6), each with the most lists a request can name:
+ * a theme that no genre says, a language and a genre, the same with no language said, and a year with
+ * the genres under it. `named`: the lists of films that say the entry.
+ */
+export const entriesOf = (named: readonly string[]): readonly Asked[] => {
+  const alsoIn = filledUp(named);
+  return [
+    { kind: 'movie', where: null, alsoIn },
+    { kind: 'movie', where: { languages: ['fr'], genres: ['action', 'adventure'] }, alsoIn },
+    { kind: 'movie', where: { genres: ['action', 'adventure'] }, unsaid: true, alsoIn },
+    { kind: 'movie', where: { yearFrom: 2023, yearTo: 2023 }, alsoIn, countGenres: true },
+  ];
+};
+
+/** One page of a smart category or of one of Salon's own, and how many titles it has in all. */
 export async function askTitles(
   companion: Companion,
   indexId: string,
-  filter: (typeof FILTERS)[number],
+  asked: Asked,
   offset: number,
   hidden: Hidden,
 ): Promise<Answered & { readonly total: number }> {
   const body: TitlesRequest = {
-    ...filter,
-    excludeCategoryIds: hidden[filter.kind] ?? [],
+    ...asked,
+    excludeCategoryIds: hidden[asked.kind] ?? [],
     includeAdultItems: false,
     offset,
     limit: PAGE,

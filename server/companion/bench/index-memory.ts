@@ -1,8 +1,9 @@
-// `pnpm companion:memory` (QA-15, CMP-03a, CMP-03b, US-64; ADR-0011 §2, §6, 04 §6.8, gate G20): the
-// memory, the searches and the smart categories of the real companion process against their limits, all
-// of it over its API: idle; an index build; a hundred searches in five accounts; the first and the last
-// page of five smart categories in them; as many indexes in memory as it keeps; and a build beside all
-// that, as staging has it. Exit 1 above any limit.
+// `pnpm companion:memory` (QA-15, CMP-03a, CMP-03b, US-64, US-72; ADR-0011 §2, §6, 04 §6.8, gate G20):
+// the memory, the searches and the categories by title of the real companion process against their
+// limits, all of it over its API: idle; an index build; a hundred searches in five accounts; the first
+// and the last page of five smart categories in them, and of four of Salon's own, with a thousand lists
+// named; as many indexes in memory as it keeps; an entry asked of 12 and of 22 accounts at once; and a
+// build beside all that, as staging has it. Exit 1 above any limit.
 //
 //   pnpm build && pnpm companion:memory                     the QA-04 catalogue, from the mock provider
 //   pnpm build && pnpm companion:memory --large-account     lists as large as the largest measured
@@ -19,12 +20,15 @@ import { judge } from './budget.ts';
 import {
   askTitles,
   buildIndex,
+  entriesOf,
+  filledUp,
   FILTERS,
   PAGE,
   queriesFrom,
   residentsOf,
   searchIndex,
   titlesOf,
+  type Asked,
   type Hidden,
   type Searched,
 } from './index-driver.ts';
@@ -45,10 +49,12 @@ const GIVE_UP_MS = 180_000;
 
 /** A household's accounts: each search asks every one of them (OD-14, OD-15). */
 const ACCOUNTS = 5;
-/** More than the companion keeps in memory. */
-const TOO_MANY = 12;
+/** Households with more accounts than the companion keeps indexes in memory. */
+const MANY = [12, 22] as const;
+/** An entry is opened so often in each of them. */
+const OPENINGS = 12;
 const SEARCHES = 100;
-/** Of every filter in every account: a hundred first pages, and as many last ones. */
+/** Of every filter in every account: a hundred first pages, and as many last ones; of Salon's entries, 80. */
 const ROUNDS = 4;
 /** The start of many a title, in the languages of the household. */
 const FIRST_WORDS = ['a', 'l', 'm', 'p', 's', 'le', 'the', 'ا', 'م', 'ال'];
@@ -62,19 +68,28 @@ const percentile = (values: readonly number[], share: number): number =>
   values.slice().sort((a, b) => a - b)[Math.ceil(values.length * share) - 1] ?? Number.NaN;
 
 /**
- * A third of the categories that titles are in. Not of the header's: the mock provider's lists of
- * categories are its small ones, and don't name those of the QA-04 titles.
+ * Of the categories that titles are in, a third to hide and every other one of films to ask for by its
+ * name. Not of the header's: the mock provider's lists of categories are its small ones, and don't name
+ * those of the QA-04 titles.
  */
-async function hiddenIn(file: string): Promise<Hidden> {
+async function listsIn(file: string): Promise<{ hidden: Hidden; named: readonly string[] }> {
   const index = await openIndexFile(file);
   if (!index.ok) throw new Error(`the index file: ${index.error}`);
   const { places } = index.value.rows;
-  const idsOf = (kind: CatalogueKind) => {
+  const idsOf = (kind: CatalogueKind, oneIn: number) => {
     const all = places.filter((one) => one.kind === kind).flatMap(({ categoryIds }) => categoryIds);
-    return [...new Set(all)].filter((_, at) => at % 3 === 0);
+    return [...new Set(all)].filter((_, at) => at % oneIn === 0);
   };
-  return { live: idsOf('live'), movie: idsOf('movie'), series: idsOf('series') };
+  return {
+    hidden: { live: idsOf('live', 3), movie: idsOf('movie', 3), series: idsOf('series', 3) },
+    named: idsOf('movie', 2),
+  };
 }
+
+const inMs = (times: readonly number[]) => times.map((ms) => ms.toFixed(0)).join(', ');
+const spread = (times: readonly number[]) =>
+  `P50 ${inMs([percentile(times, 0.5)])}, P95 ${inMs([percentile(times, 0.95)])}, ` +
+  `longest ${inMs([Math.max(...times)])} ms`;
 
 async function main(args: string[]): Promise<number> {
   const options = { 'large-account': { type: 'boolean', default: false } } as const;
@@ -116,12 +131,14 @@ async function main(args: string[]): Promise<number> {
     await stop(companion.process);
 
     // The same titles in accounts of their own: a file doesn't say whose it is.
-    const accounts = Array.from({ length: TOO_MANY }, (_, at) => at.toString(16).padStart(32, '0'));
+    const accounts = Array.from({ length: Math.max(...MANY) }, (_, at) =>
+      at.toString(16).padStart(32, '0'),
+    );
     const fileOf = (id: string) => indexFileOf(join(state, 'index'), id as IndexId);
     for (const id of accounts.slice(1)) copyFileSync(first.file, fileOf(id));
     renameSync(first.file, fileOf(accounts[0] as string));
     const fileMb = statSync(fileOf(accounts[0] as string)).size / 1024 / 1024;
-    const hidden = await hiddenIn(fileOf(accounts[0] as string));
+    const { hidden, named } = await listsIn(fileOf(accounts[0] as string));
 
     // A new process, so that what the build left behind doesn't count as an index.
     companion = await startCompanion(state);
@@ -133,10 +150,10 @@ async function main(args: string[]): Promise<number> {
       sizes.push(searched.bytes);
       return searched;
     };
-    /** Whichever filter's turn it is. */
-    const page = async (id: string, turn: number, offset = 0) => {
-      const filter = FILTERS[turn % FILTERS.length] as (typeof FILTERS)[number];
-      const answered = await askTitles(running, id, filter, offset, hidden);
+    /** Whichever question's turn it is. */
+    const page = async (id: string, turn: number, offset = 0, questions = FILTERS) => {
+      const asked = questions[turn % questions.length] as Asked;
+      const answered = await askTitles(running, id, asked, offset, hidden);
       sizes.push(answered.bytes);
       return answered;
     };
@@ -161,31 +178,59 @@ async function main(args: string[]): Promise<number> {
       await everywhere(household, q);
       together.push(performance.now() - from);
     }
-    const firstPages: number[] = [];
-    /** The furthest there is: the same pass from the start, then titles of the oldest blocks. */
-    const lastPages: number[] = [];
-    const totals = new Set<number>();
-    let largestPage = 0;
-    for (let round = 0; round < ROUNDS * FILTERS.length; round += 1) {
-      for (const id of household) {
-        const first = await page(id, round);
-        const last = await page(id, round, Math.max(0, first.total - PAGE));
-        totals.add(first.total);
-        firstPages.push(first.ms);
-        lastPages.push(last.ms);
-        largestPage = Math.max(largestPage, first.bytes, last.bytes);
+    /** The first page of each question in each account, and the last. */
+    const pagesOf = async (questions: readonly Asked[]) => {
+      const first: number[] = [];
+      /** The furthest there is: the same pass from the start, then titles of the oldest blocks. */
+      const last: number[] = [];
+      const totals = new Set<number>();
+      let largest = 0;
+      for (let round = 0; round < ROUNDS * questions.length; round += 1) {
+        for (const id of household) {
+          const start = await page(id, round, 0, questions);
+          const end = await page(id, round, Math.max(0, start.total - PAGE), questions);
+          totals.add(start.total);
+          first.push(start.ms);
+          last.push(end.ms);
+          largest = Math.max(largest, start.bytes, end.bytes);
+        }
       }
-    }
+      return { first, last, totals, largest };
+    };
+    const smart = await pagesOf(FILTERS);
+    const entries = entriesOf(named);
+    const salon = await pagesOf(entries);
     const householdMb = (await settled(running)) - before;
     // As many as it keeps, all of them in use.
     for (const id of accounts) await search(id, 'pa');
     const kept = await residentsOf(running);
     for (let times = 0; times < 3 * SEARCHES; times += 1) {
-      const id = accounts[TOO_MANY - 1 - (times % kept)] as string;
+      const id = accounts[accounts.length - 1 - (times % kept)] as string;
       await search(id, queries[times % SEARCHES] as string);
       await page(id, times);
     }
-    const residentIndexesMb = (await settled(running)) - before;
+    let residentIndexesMb = (await settled(running)) - before;
+
+    // An entry of a whole household: the first page of each account, asked at once. The companion
+    // keeps fewer indexes, so nearly every one is opened again.
+    const openings: string[] = [];
+    for (const count of MANY) {
+      const all: number[] = [];
+      const soonest: number[] = [];
+      for (let round = 0; round < OPENINGS; round += 1) {
+        const from = performance.now();
+        const answers = accounts.slice(0, count).map((id) => page(id, round, 0, entries));
+        soonest.push((await Promise.race(answers)).ms);
+        await Promise.all(answers);
+        all.push(performance.now() - from);
+      }
+      const mb = (await settled(running)) - before;
+      residentIndexesMb = Math.max(residentIndexesMb, mb);
+      openings.push(
+        `${String(count)} accounts: the first answer P50 ${inMs([percentile(soonest, 0.5)])}, ` +
+          `all ${spread(all)}, ${mb.toFixed(0)} MB above idle`,
+      );
+    }
 
     // Staging has no room for both: what was in memory must be gone when the build needs it, and
     // stay so while a person goes on searching.
@@ -206,13 +251,13 @@ async function main(args: string[]): Promise<number> {
       // The fastest: a busy machine makes one slow, a slower file makes all of them slow.
       reloadMs: Math.min(...reloads),
       searchP95Ms: percentile(times, 0.95),
-      titlesP95Ms: Math.max(percentile(firstPages, 0.95), percentile(lastPages, 0.95)),
+      titlesP95Ms: Math.max(
+        ...[smart, salon].flatMap(({ first, last }) =>
+          [first, last].map((ms) => percentile(ms, 0.95)),
+        ),
+      ),
       answerKb: Math.max(...sizes) / 1000,
     });
-    const inMs = (times: readonly number[]) => times.map((ms) => ms.toFixed(0)).join(', ');
-    const spread = (times: readonly number[]) =>
-      `P50 ${inMs([percentile(times, 0.5)])}, P95 ${inMs([percentile(times, 0.95)])}, ` +
-      `longest ${inMs([Math.max(...times)])} ms`;
     process.stdout.write(
       `companion memory and search (ADR-0011 §2, §6), ${name}, ${String(expected)} titles\n  ` +
         `${lines.join('\n  ')}\n` +
@@ -221,8 +266,17 @@ async function main(args: string[]): Promise<number> {
         `meanwhile\n` +
         `reloads: ${inMs(reloads)} ms; searches: P50 ${inMs([percentile(times, 0.5)])}, ` +
         `longest ${inMs([Math.max(...times)])} ms\n` +
-        `pages of titles, of ${[...totals].join(', ')}: the first ${spread(firstPages)}; ` +
-        `the last ${spread(lastPages)}; the largest ${(largestPage / 1000).toFixed(0)} KB\n` +
+        [
+          { what: 'smart categories', ...smart },
+          { what: `Salon’s entries, ${String(filledUp(named).length)} lists named`, ...salon },
+        ]
+          .map(
+            ({ what, first, last, totals, largest }) =>
+              `${what}, of ${[...totals].join(', ')} titles: the first page ${spread(first)}; ` +
+              `the last ${spread(last)}; the largest ${(largest / 1000).toFixed(0)} KB\n`,
+          )
+          .join('') +
+        `not judged: an entry asked at once of ${openings.join('; of ')}\n` +
         `not judged: ${String(ACCOUNTS)} accounts asked at once, P50 and P95 ` +
         `${inMs([percentile(together, 0.5), percentile(together, 0.95)])} ms; ` +
         `their indexes ${householdMb.toFixed(0)} MB above idle, and it keeps ${String(kept)}; ` +
