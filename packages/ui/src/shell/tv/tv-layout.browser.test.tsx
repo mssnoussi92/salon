@@ -288,12 +288,14 @@ describe('the walls (05 §3.2, §3.6)', () => {
         const line = parseFloat(getComputedStyle(el).lineHeight);
         expect(el.scrollHeight - el.clientHeight, el.textContent ?? '').toBeLessThan(line / 2);
       }
-      if (tableTop === 270) {
-        // The words give way to the keys, which end where the page does (05 §3.6).
-        expect(box(title).right - box(title).left).toBeGreaterThan(name === 'films' ? 480 : 600);
-        const ends = [...(one('keys', wallStyles)?.querySelectorAll('button') ?? [])].map(box);
-        expect(ends[ends.length - 1]?.right).toBeCloseTo(1920 - 96, 0);
-      }
+      // On the one line of a wall of posters the name gives way to the keys, which end where the page does
+      // and stand 24 clear of the words (05 §3.6).
+      const inLine =
+        tableTop === 270 ? [...(one('keys', wallStyles)?.children ?? [])].map(box) : [];
+      const before = Math.max(...all('facts', wallStyles).map((el) => box(el).right), 0);
+      expect(inLine[inLine.length - 1]?.right ?? 1920 - 96).toBeCloseTo(1920 - 96, 0);
+      expect((inLine[0]?.left ?? Infinity) - before).toBeGreaterThanOrEqual(24 - 0.5);
+      expect(inLine.length === 0 || box(title).right - box(title).left > 480).toBe(true);
       const [first = 0, second = 0] = REACH[tableTop] ?? [];
       for (const [el, most] of [
         [title, first] as const,

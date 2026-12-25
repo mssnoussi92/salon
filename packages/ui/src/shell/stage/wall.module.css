@@ -298,4 +298,5 @@
   flex: none;
   margin-block-start: calc(-1 * var(--space-2));
   margin-inline-start: auto;
+  padding-inline-start: 1.5rem;
 }
