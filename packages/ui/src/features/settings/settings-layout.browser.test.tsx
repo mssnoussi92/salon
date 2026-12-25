@@ -247,6 +247,33 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
     });
   }
 
+  // Whatever the font: with a shorter page, a row that just showed left its hint under the window's
+  // bottom (UI-13b, on CI's machine).
+  for (const [locale, width] of [
+    ['en-GB', 1366],
+    ['fr-FR', 760],
+  ] as const) {
+    it(`two panes, ${locale} ${String(width)} wide: the hint shows in the shortest window that shows its row`, async () => {
+      const s = await start('desktop', locale, width, 1200);
+      await pressTo(s, 'down', 'section.about');
+      s.press('right');
+      await atRest();
+      expect(window.pageYOffset).toBe(0);
+      const row = focusedBox().bottom;
+      const hint = hintBox(locale).bottom;
+      stopSettings();
+      for (const height of [Math.ceil(row) + 1, Math.floor(hint) - 1, Math.ceil(hint)]) {
+        const again = await start('desktop', locale, width, height);
+        await pressTo(again, 'down', 'section.about');
+        again.press('right');
+        await atRest();
+        expectShown(focusedBox(), 'desktop');
+        expectShown(hintBox(locale), 'desktop');
+        stopSettings();
+      }
+    });
+  }
+
   it('the grouped list, fr-FR 600×500: Down to About’s row, last, whole', async () => {
     const s = await start('desktop', 'fr-FR', 600, 500);
     await pressTo(s, 'down', 'row.about', 20);
