@@ -61,8 +61,6 @@ const selectedCategory = (l: Live): string | undefined =>
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
 const menuTitle = (): string | undefined =>
   document.querySelector('[role="dialog"] h2')?.textContent ?? undefined;
-const menuItems = (): string[] =>
-  [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent ?? '');
 const menuItem = (text: string): HTMLElement => {
   const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === text,

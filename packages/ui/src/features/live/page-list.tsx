@@ -5,8 +5,6 @@
 // right click, ⋯ and the laptop's Right open the channel's sheet.
 import type { ChannelSource } from '@salon/core/app';
 import type { Programme } from '@salon/core/domain';
-import type { InputEvent } from '@salon/core/ports';
-import { toLogicalDir, isArrow, type ActionResult } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
@@ -16,7 +14,6 @@ import { Thread } from '../../components/thread.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
-import { useApp } from '../../shell/context.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { componentsEn } from '../../components/messages.en.ts';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
-import { languagesEn } from '../languages/messages.en.ts';
 import {
   cached,
   categories,
