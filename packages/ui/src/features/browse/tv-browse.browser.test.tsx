@@ -1,13 +1,15 @@
 // The line of words over the TV's wall of posters (UI-21; 05 §3.6, §4.7), in a real Chromium with the
-// real stylesheets: a film's title, its year and rating and its language chips stand on one line, and it is
-// the title that gives way. happy-dom lays nothing out, so tv-browse.test.tsx checks what is written and
+// real stylesheets: a film's title, its year and rating and its language chips stand on one line, which ends
+// before the choices at the wall's end, and it is the title that gives way. happy-dom lays nothing out, so tv-browse.test.tsx checks what is written and
 // this file that it is whole. Placeholders only: made-up names, no provider.
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import type { ItemSummary } from '@salon/core/domain';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { BACKUP, fakeTitles, group, MONDAY, SPARE, together } from './grouped.test-support.ts';
 import {
   cached,
   categories,
@@ -17,6 +19,7 @@ import {
   settle,
   startBrowse,
   stopBrowses,
+  type Browse,
 } from './test-support.tsx';
 import './tv-screen.ts';
 
@@ -98,4 +101,137 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
   expect(light.height / of.height).toBeCloseTo(2.2, 2);
   expect(Math.abs((light.left + light.right) / 2 - (of.left + of.right) / 2)).toBeLessThan(1);
   expect(Math.abs((light.top + light.bottom) / 2 - (of.top + of.bottom) / 2)).toBeLessThan(1);
+});
+
+describe("the choices at the wall's end (CHORE-TV-21)", () => {
+  const FACTS = { year: 2026, rating: 7.4 };
+  const SHORT = 'Example 2';
+  const two = (title: string): ItemSummary[] => [
+    film('1', { name: title, title, ...FACTS }),
+    film('2', { name: SHORT, title: SHORT, ...FACTS }),
+  ];
+  /** Nicknames as long as a household writes them, and the longest that French and Arabic have. */
+  const NICKNAME = {
+    usual: 'Backup',
+    long: 'Abonnement de secours de la chambre du fond',
+    arabic: 'اشتراك الغرفة الثانية في آخر البيت',
+  } as const;
+
+  /** Movies in French, the focus on the first film; `nickname`: under All accounts, "Depuis : …" too. */
+  async function open(title: string, dir: 'ltr' | 'rtl', nickname: string | null): Promise<Browse> {
+    await page.viewport(1920, 1080);
+    document.documentElement.setAttribute('data-ui', 'tv');
+    document.documentElement.dir = dir;
+    const list = categories(1).map((each) => ({ ...each, langTags: ['fr', 'sub'] as const }));
+    const catalogue = fakeCatalogue();
+    catalogue.categories.mockResolvedValue(cached(list));
+    catalogue.items.mockResolvedValue(cached(two(title)));
+    let accounts: ReturnType<typeof together> | undefined;
+    if (nickname !== null) {
+      const saved = [{ ...MONDAY, nickname }, BACKUP, SPARE];
+      const titles = fakeTitles('movie', saved);
+      const entry = group('Category 1', { n: 1, in: saved });
+      titles.rail.mockResolvedValue({ groups: [entry], notes: [] });
+      titles.items.mockResolvedValue(two(title));
+      titles.categories.mockReturnValue(list);
+      accounts = together({ accounts: saved, titles });
+    }
+    const b = await startBrowse({
+      uiMode: 'tv',
+      tvStage: true,
+      locale: 'fr-FR',
+      ...(accounts === undefined ? { catalogue } : { accounts }),
+    });
+    await settle();
+    await frames();
+    return b;
+  }
+
+  const frames = async (): Promise<void> => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  /** The wall's words and the choices beside them, as they stand. */
+  function wall(b: Browse) {
+    const words = b.host.querySelector("[data-stage='words']");
+    const [line, facts, end] = [...(words?.children ?? [])];
+    const name = line?.firstElementChild;
+    const keys = [...b.host.querySelectorAll('main [aria-haspopup="menu"]')];
+    if (!words || !line || !name || !facts || !end) throw new Error('no words on the wall');
+    if (keys.length === 0) throw new Error('no choices on the wall');
+    const chips = [...end.querySelectorAll('*')].filter((each) => each.childElementCount === 0);
+    return { words, line, name, facts, chips, keys };
+  }
+
+  /** The words end before the first choice; the facts and the chips are whole; the choices are too. */
+  function apart(b: Browse, dir: 'ltr' | 'rtl'): ReturnType<typeof wall> {
+    const w = wall(b);
+    const screen = document.documentElement.clientWidth;
+    const start = (of: Element): number => (dir === 'ltr' ? box(of).left : screen - box(of).right);
+    const end = (of: Element): number => (dir === 'ltr' ? box(of).right : screen - box(of).left);
+    const first = Math.min(...w.keys.map(start));
+    for (const each of [w.words, w.line, w.facts, ...w.chips]) {
+      expect(end(each)).toBeLessThan(first);
+      expect(start(each)).toBeGreaterThanOrEqual(96 - 0.5);
+    }
+    for (const whole of [w.facts, ...w.chips]) {
+      expect(end(whole)).toBeLessThanOrEqual(end(w.words));
+      expect(whole.scrollWidth).toBeLessThanOrEqual(whole.clientWidth);
+    }
+    for (const key of w.keys) expect(end(key)).toBeLessThanOrEqual(1824 + 0.5);
+    return w;
+  }
+
+  it.each([
+    ['one choice', null],
+    ['two choices', NICKNAME.usual],
+    ['two, an account with a long name', NICKNAME.long],
+    ['two, an account with a long Arabic name', NICKNAME.arabic],
+  ] as const)(
+    '%s: the words end before the first, the title gives way',
+    async (_name, nickname) => {
+      for (const dir of ['ltr', 'rtl'] as const) {
+        for (const title of [LATIN, ARABIC]) {
+          const b = await open(title, dir, nickname);
+          // On the categories: the open one's name and its count.
+          const rail = apart(b, dir);
+          expect([rail.name.textContent, rail.facts.textContent]).toEqual([
+            'Category 1',
+            '2 films',
+          ]);
+          const from = rail.keys.filter((key) => key.textContent?.startsWith('Depuis'));
+          expect(from).toHaveLength(nickname === null ? 0 : 1);
+
+          b.press('right');
+          await frames();
+          const long = apart(b, dir);
+          expect(long.name.textContent).toBe(title);
+          expect(long.chips.map((chip) => chip.textContent)).toEqual(['FR', 'VOST']);
+          expect(long.name.scrollWidth).toBeGreaterThan(long.name.clientWidth);
+
+          // A short one is whole, whatever the choices leave.
+          b.press('right');
+          await frames();
+          const short = apart(b, dir);
+          expect(short.name.textContent).toBe(SHORT);
+          expect(short.name.scrollWidth).toBeLessThanOrEqual(short.name.clientWidth);
+          stopBrowses();
+        }
+      }
+    },
+  );
+
+  it('a title that would be cut only at its full size takes the smaller one', async () => {
+    const title = 'Example film 3';
+    const size = async (nickname: string | null): Promise<number> => {
+      const b = await open(title, 'ltr', nickname);
+      b.press('right');
+      await frames();
+      const { name } = apart(b, 'ltr');
+      const px = Number.parseFloat(getComputedStyle(name).fontSize);
+      stopBrowses();
+      return px;
+    };
+    expect([await size(null), await size(NICKNAME.usual)]).toEqual([84, 56]);
+  });
 });

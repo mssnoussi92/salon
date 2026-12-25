@@ -141,6 +141,24 @@ describe("the wall's words in Arabic (05 §7.8)", () => {
   });
 });
 
+describe("the wall's words and ⋯ (05 §3.6)", () => {
+  it.each(['ltr', 'rtl'] as const)('%s: they end before it, a long name cut', async (dir) => {
+    for (const long of [LONG, Array.from({ length: 9 }, () => LATIN).join(' ')]) {
+      const l = await onTv([long, LATIN], dir);
+      const { line, name } = title(l);
+      expect(name.textContent).toBe(long);
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      const more = l.host.querySelector('main [aria-haspopup="menu"]');
+      if (more === null || line.parentElement === null) throw new Error('no ⋯ or no words');
+      const [words, key] = [line.parentElement, more].map((each) => each.getBoundingClientRect());
+      if (words === undefined || key === undefined) throw new Error('no boxes');
+      if (dir === 'ltr') expect(words.right).toBeLessThan(key.left);
+      else expect(words.left).toBeGreaterThan(key.right);
+      stopLive();
+    }
+  });
+});
+
 describe('the star under the focus (05 §2.8)', () => {
   it("a channel that isn't a favourite: in ink on the linen, as the row's name", async () => {
     const l = await onTv([LATIN, ARABIC]);

@@ -96,11 +96,9 @@
 
 /* ---- The wall's words ---- */
 .words {
-  position: absolute;
   overflow: hidden;
   contain: strict;
   box-sizing: border-box;
-  margin-inline-start: 6rem;
   padding-block-start: 0.75rem;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -108,17 +106,18 @@
 }
 
 .twoLines {
+  position: absolute;
   top: 9rem;
+  margin-inline-start: 6rem;
   inline-size: 64rem;
   block-size: 12rem;
 }
 
-/* The facts stand on the title's line (05 §4.7). */
+/* The facts stand on the title's line (05 §4.7), which .line places. */
 .oneLine {
-  top: 8rem;
   display: flex;
   align-items: baseline;
-  inline-size: 67.375rem;
+  inline-size: 100%;
   block-size: 8.5rem;
 }
 
@@ -174,6 +173,11 @@
 .oneLine .facts {
   flex: 0 0 auto;
   margin-inline-start: 2.25rem;
+}
+
+/* A title with neither year nor rating: its chips next to it. */
+.oneLine .facts:empty {
+  margin-inline-start: 0;
 }
 
 .chips {
@@ -268,6 +272,27 @@
 
 .inList .tools {
   padding-inline-end: 28.25rem;
+}
+
+/* Over the posters they share the wall's line with its words, 96 → 1824: the words take what the choices
+   leave, up to the 1,078 of UX §3.6, and never lie under one. */
+.inGrid .tools {
+  align-items: flex-end;
+  inline-size: 109rem;
+  margin-inline-start: -19.875rem;
+}
+
+.line {
+  flex: 1 0 48rem;
+  max-inline-size: 67.375rem;
+  margin-block-end: -1rem;
+  margin-inline-end: auto;
+}
+
+/* An account's name so long that the words would have less than their 768: it is cut shorter. */
+.inGrid .choices {
+  flex: 0 1 auto;
+  min-inline-size: 0;
 }
 
 /* ---- The arch window (UX §2.14): 1404, 48, 420 × 330, its rim the lamp's ---- */

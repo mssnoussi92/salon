@@ -751,19 +751,26 @@ function GridFoot({ model }: { readonly model: BrowseModel }) {
 interface ToolbarProps {
   readonly model: BrowseModel;
   readonly titleId: string;
-  /** On the TV's stage (UI-21): at the wall's end, without the title, which the wall says. */
-  readonly place?: string | undefined;
+  /** The TV's stage (UI-21): the wall's words stand in the title's place, and end before the choices. */
+  readonly tv?: TvBrowse | null;
 }
 
 /** The toolbar on one line (05 §4.7): the title, whose films these are, Sort ▾ and ⋯. */
-function Toolbar({ model, titleId, place }: ToolbarProps) {
+function Toolbar({ model, titleId, tv = null }: ToolbarProps) {
   const category = useStore(model.selected);
   const source = useSource(model);
+  const plain = cx(styles.toolbar, model.across !== undefined && styles.shared);
   return (
-    <div class={place ?? cx(styles.toolbar, model.across !== undefined && styles.shared)}>
-      <Title model={model} titleId={titleId} hidden={place !== undefined} />
+    <div class={tv === null ? plain : tv.TV_PLACES.tools}>
+      <Title model={model} titleId={titleId} hidden={tv !== null} />
+      {tv !== null && <tv.BrowseWall model={model} />}
       {category !== null && (
-        <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
+        <FocusZone
+          id="toolbar"
+          layout="row"
+          order={0}
+          class={cx(styles.tools, tv?.TV_PLACES.choices)}
+        >
           {source?.named === true && (
             <div class={styles.sourceCell}>
               <Source model={model} source={source} />
@@ -861,7 +868,7 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
             class={styles.mainZone}
           >
             <FromLine name={from} />
-            <Bar model={model} titleId={titleId} place={place?.tools} />
+            <Bar model={model} titleId={titleId} tv={tv} />
             <StatusLine model={model} info={mode === 'tv' && tv === null} />
             <GridArea
               model={model}
@@ -875,7 +882,6 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
           </FocusZone>
         </section>
       </FocusZone>
-      {tv !== null && <tv.BrowseWall model={model} />}
     </div>
   );
 }
