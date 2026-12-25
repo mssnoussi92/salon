@@ -202,8 +202,7 @@ describe('a household’s 1,400 categories', () => {
     for (const size of ['phone', 'sideways'] as const) {
       const l = await open(size, 1400, 900);
       sync(() => l.button(liveFr['live.category.all']).click());
-      await settle();
-      await frames();
+      await atRest();
       const dialog = document.querySelector('[role="dialog"]');
       const row = box(dialog?.querySelector('[aria-current="true"]'));
       expect(row.top, size).toBeGreaterThan(box(dialog?.querySelector('input')).bottom);

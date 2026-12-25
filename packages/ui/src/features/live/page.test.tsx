@@ -111,6 +111,35 @@ describe('the laptop’s wall (05 §4.6)', () => {
     expect(wall(l)).toEqual(['Category 2', '5 channels']);
   });
 
+  it('a category that takes a while says so, the last plate still there; an empty one has none', async () => {
+    let answer = (): void => undefined;
+    const l = await start({
+      setup: (catalogue) => {
+        guided(0)(catalogue);
+        catalogue.items.mockImplementation((_, id) =>
+          id === '101'
+            ? new Promise((resolve) => {
+                answer = () => resolve(cached([]));
+              })
+            : Promise.resolve(cached(channels(5))),
+        );
+      },
+    });
+    const plate = (): Element | null => l.host.querySelector('[data-window="plate"]');
+    l.press('left');
+    l.press('down');
+    l.clock.advance(SELECT_DELAY_MS);
+    await settle();
+    expect(wall(l)).toEqual(['Category 2']);
+    l.clock.advance(500);
+    expect(wall(l)).toEqual(['Category 2', liveEn['live.loading']('Category 2')]);
+    expect(plate()).not.toBeNull();
+    answer();
+    await settle();
+    expect(wall(l)).toEqual(['Category 2', '0 channels']);
+    expect(plate()).toBeNull();
+  });
+
   it('follows the mouse once it rests on a row; a key gives it back to the focus', async () => {
     const l = await start();
     mouseOver(l.row('Channel 4'));

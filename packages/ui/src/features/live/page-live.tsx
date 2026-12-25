@@ -54,6 +54,8 @@ const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 const COLUMNS_QUERY = '(min-width: 800px)';
 /** The mouse rests this long on a row before the wall speaks of it. */
 const HOVER_MS = 150;
+/** What loads is said after this long, as the kit's line does (05 §4.15.1). */
+const LOADING_MS = 500;
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NOT_AWAITING = writable(false);
@@ -145,10 +147,22 @@ function TouchFrame<E extends LiveEntry, R>(
   return null;
 }
 
+/** What loads, once it takes a while; null otherwise. */
+function useLateWords<E extends LiveEntry, R>(model: LiveTv<E, R>): string | null {
+  const { clock } = useApp();
+  const words = useLoadingWords(model);
+  const [late, setLate] = useState<string | null>(null);
+  useEffect(() => {
+    setLate(null);
+    return words === null ? undefined : clock.after(LOADING_MS, () => setLate(words));
+  }, [clock, words]);
+  return late === words ? words : null;
+}
+
 /**
  * The laptop's wall (05 §4.6): what is on the channel under the keys or under the mouse and until when,
  * then what follows; without a guide the channel and its category. With the keys on the categories, the open
- * one and its count. The channel's plate in the window.
+ * one and its count, or what loads. The channel's plate in the window.
  */
 function LaptopWall<E extends LiveEntry, R>(
   props: LayoutProps<E, R> & { readonly hovered: number | null },
@@ -161,15 +175,20 @@ function LaptopWall<E extends LiveEntry, R>(
   const channels = useStore(model.channels);
   const programmes = useStore(model.programmes);
   const now = useStore(model.now);
+  const list = useStore(model.list);
   const count = useCount(model);
+  const loading = useLateWords(model);
   const category = useOpenName(model);
   const onRow = at?.id === scoped(listId) ? at.index : undefined;
   const row = channels[hovered ?? onRow ?? model.entryIndex()];
-  // While a category loads, the window keeps the last plate: the light doesn't jump.
+  // While a category loads, the window keeps the last plate: the light doesn't jump. One without a channel
+  // has none.
   const plate = useRef<{ readonly name: string; readonly url?: string } | null>(null);
   if (row !== undefined) {
     const { title, image } = model.itemOf(row);
     plate.current = { name: title, ...(image === undefined ? {} : { url: image }) };
+  } else if (list.s !== 'loading') {
+    plate.current = null;
   }
   const window_ =
     plate.current === null ? {} : { window: { kind: 'plate' as const, ...plate.current } };
@@ -180,7 +199,7 @@ function LaptopWall<E extends LiveEntry, R>(
   };
   const words = (): ReturnType<typeof says> => {
     if (row === undefined || (hovered === null && at?.id === scoped('rail'))) {
-      return says(category, count?.long ?? '');
+      return says(category, count?.long ?? loading ?? '');
     }
     const name = isolate(model.itemOf(row).title);
     const { now: on, next } = nowNextAt(programmes.get(model.epgKeyOf(row)), now);
@@ -328,8 +347,10 @@ function Page<E extends LiveEntry, R>(
             {touch ? (
               <Caption model={model} from={from} />
             ) : (
-              // In the table's own margin: the rows don't move for it. Its Cancel takes its own line.
-              <div class={cx(!(list.s === 'loading' && list.slow) && styles.lead)}>
+              // The wall says what loads, this line only to a screen reader; Cancel, once it is slow, to all.
+              <div
+                class={cx(!(list.s === 'loading' && list.slow) && UTILITY_CLASSES.visuallyHidden)}
+              >
                 <StatusLine model={model} />
               </div>
             )}

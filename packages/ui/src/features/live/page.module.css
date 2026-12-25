@@ -159,12 +159,6 @@
   --ring-room: var(--caption-start, var(--page-margin-inline));
 }
 
-/* The laptop: in the margin the table leaves over its rows. */
-.lead {
-  position: absolute;
-  top: calc(-1 * var(--type-body-line));
-}
-
 .bar {
   display: flex;
   flex: none;
@@ -278,6 +272,12 @@
 
 .wordsWaiting > * + * {
   margin-block-start: var(--space-3);
+}
+
+/* The star's place stays free. */
+.waiting {
+  padding-inline-end: 3rem;
+  cursor: default;
 }
 
 .words > .programme {
@@ -394,8 +394,22 @@
   font-size: var(--type-secondary-size);
 }
 
-.waiting {
-  cursor: default;
+/* While they load: the channel, then what is on, on the row's one line. */
+:root[data-ui='desktop'] .wordsWaiting {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  margin-inline-start: 4rem;
+}
+
+:root[data-ui='desktop'] .wordsWaiting > * {
+  flex: 0 0 24%;
+  margin-block-start: 0;
+}
+
+:root[data-ui='desktop'] .wordsWaiting > * + * {
+  flex-basis: 32%;
+  margin-inline-start: 13%;
 }
 
 /* ---- A category ---- */
