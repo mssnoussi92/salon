@@ -38,7 +38,8 @@ const isFresh = ({ builtAt, rules }: IndexFile, now: number): boolean =>
   isWithin(REUSE_MS, builtAt, now) &&
   rules?.titles === RULES.titles &&
   rules.languages === RULES.languages &&
-  rules.genres === RULES.genres;
+  rules.genres === RULES.genres &&
+  rules.themes === RULES.themes;
 
 /** The answer for an index; undefined when nothing is known of it (404). */
 export function answerOf(

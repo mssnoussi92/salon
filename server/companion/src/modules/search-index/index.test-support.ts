@@ -65,6 +65,14 @@ export function withoutRules(path: string): void {
   putTogether(path, others, content);
 }
 
+/** The file as the release before US-72's PR 5 left it: rules that say nothing of a list's name. */
+export function withoutThemes(path: string): void {
+  const { header, content } = takenApart(path);
+  const { themes, ...rules } = header.rules ?? {};
+  if (themes === undefined) throw new Error('withoutThemes: it says none');
+  putTogether(path, { ...header, rules }, content);
+}
+
 /**
  * The file as the release before the facts left it, staging's own: format 1, and rules that say
  * nothing of the genres. index-format.test.ts holds it to what that release wrote (F7).

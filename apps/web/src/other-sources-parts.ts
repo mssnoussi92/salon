@@ -125,6 +125,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     account: services.account,
     choices: (libraryKey) => household?.loaded()?.languages.of(libraryKey) ?? null,
     ...(index === undefined ? {} : { index }),
+    playback: playback.state,
     clock,
     log,
   });
