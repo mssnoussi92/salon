@@ -122,18 +122,14 @@ export class Race {
       }
       return false;
     }
-    if (press !== null && press.action === action) {
-      // Some remotes don't flag their repeats: a second `down` with no `up` before it is one.
-      const again = remote.ups && !press.over && now - press.seen <= RACE.silenceMs;
-      if (phase === 'repeat' || again) {
-        remote.repeats = true;
-        press.seen = now;
-        if (!press.over && this.timer === undefined && this.frame === 0) {
-          this.due = Math.max(this.due, now);
-          this.plan(now);
-        }
-        return true;
+    if (phase === 'repeat' && press?.action === action) {
+      remote.repeats = true;
+      press.seen = now;
+      if (!press.over && this.timer === undefined && this.frame === 0) {
+        this.due = Math.max(this.due, now);
+        this.plan(now);
       }
+      return true;
     }
     if (phase === 'repeat') remote.repeats = true;
     else this.stop();
