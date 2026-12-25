@@ -1230,8 +1230,8 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     it.each(OTHER_SOURCES_MODES)(
       'its file’s format, not that of the film on screen (%s, CHORE-CARDS-20)',
       async (mode) => {
-        const inMkv = { ...theirs, item: { ...theirs.item, container: 'mkv' } };
-        const [film] = CARD.sources;
+        const [film, , there] = CARD.sources as [AccountItem, AccountItem, AccountItem];
+        const inMkv = { ...there, item: { ...there.item, container: 'mkv' } };
         const opened = filmContextOf(FILMS, 1);
         const s = await start(
           { ...CARD, sources: [film, inMkv] },
