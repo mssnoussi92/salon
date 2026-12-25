@@ -54,6 +54,7 @@ export interface GroupedPartsDeps
   /** salon-library's repository (CORE-08): the other hosts' choices and libraries. */
   readonly records: GroupedLiveDeps['records'] &
     AccountsLibraryDeps['records'] &
+    CardLibraryDeps['records'] &
     LibraryLanguagesDeps['library'];
   /** Who takes part, whether they show together, and the account a record plays from (CORE-19e). */
   readonly view: GroupedTitlesDeps['view'] &
@@ -100,6 +101,7 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   const cards = createCardLibrary({
     library,
     positions: deps.library,
+    records,
     memory,
     episodes,
     view: deps.view,
