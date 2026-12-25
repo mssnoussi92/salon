@@ -109,6 +109,36 @@ function CategoryWaiting() {
   );
 }
 
+/**
+ * The open category is in view when the screen opens (05 §4.6), third row like the list's own moves. The
+ * list goes only where the focus goes, and the focus starts on the rail only while the channels load:
+ * with the channels there at once it would stay at the top. Once, then the rail is the hand's.
+ */
+function useOpenInView<E extends LiveEntry, R>(
+  model: LiveTv<E, R>,
+  shown: readonly E[],
+  layout: ListLayout,
+): { readonly current: HTMLElement | null } {
+  const nav = useRef<HTMLElement>(null);
+  const placed = useRef(false);
+  const selected = useStore(model.selected);
+  useLayoutEffect(() => {
+    const scroller = nav.current?.querySelector<HTMLElement>(`.${styles.scroller ?? ''}`);
+    const index = selected === null ? -1 : shown.indexOf(selected);
+    if (placed.current || index === -1 || scroller === null || scroller === undefined) return;
+    placed.current = true;
+    const pitch = layout.tileSize + layout.gap;
+    const start = layout.padding.start + index * pitch;
+    const { scrollTop, clientHeight } = scroller;
+    if (start >= scrollTop && start + pitch <= scrollTop + clientHeight) return;
+    // At once, as the list's own first place: its style makes every other write glide.
+    scroller.style.scrollBehavior = 'auto';
+    scroller.scrollTop = (index - layout.anchor.linesBefore) * pitch;
+    scroller.style.scrollBehavior = '';
+  }, [selected, shown, layout]);
+  return nav;
+}
+
 /** The categories beside the channels: the Fold's first page, the start of the laptop's table. */
 export function CategoryRail<E extends LiveEntry, R>(
   props: ModelProps<E, R> & {
@@ -145,8 +175,10 @@ export function CategoryRail<E extends LiveEntry, R>(
     return true;
   };
   const label = t('live.categories');
+  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
+  const nav = useOpenInView(model, shown, layout);
   return (
-    <nav class={cx(styles.rail, touch && styles.toFoot)} aria-label={label} {...press}>
+    <nav ref={nav} class={cx(styles.rail, touch && styles.toFoot)} aria-label={label} {...press}>
       <div class={styles.fill}>
         <VirtualList
           id="rail"
@@ -157,7 +189,7 @@ export function CategoryRail<E extends LiveEntry, R>(
           Tile={Tile}
           Placeholder={CategoryWaiting}
           label={label}
-          layout={touch ? TOUCH_LIST : LAPTOP_LIST}
+          layout={layout}
           class={styles.scroller ?? ''}
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
