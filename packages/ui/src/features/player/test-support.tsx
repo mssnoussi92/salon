@@ -50,6 +50,7 @@ import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
+import { filmPagePart } from './film-page-part.ts';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 import { sheetsPart } from './sheets.ts';
@@ -59,7 +60,9 @@ export { settle };
 // The player's chunks, before the tests of every file that imports this support (CHORE-FLAKE-9).
 warmUp(
   () => import('./player-screen.tsx'),
-  () => import('./live-part.ts'),
+  () => import('./table-part.ts'),
+  () => import('./guide-part.ts'),
+  () => filmPagePart.load(),
   () => import('./touch.ts'),
   () => sheetsPart.load(),
   loadRace,

@@ -1,54 +1,35 @@
-// The player's controls (US-42; 05 §4.11.1, §4.11.4, §8.2 PlayerControls): the top bar (‹ Close,
-// the title, and on the desktop Full screen where the browser has it), and for a film the seek row
-// (elapsed, the seek bar, remaining) and the transport (−10 s, play/pause, +10 s). Full screen is a
-// round ⤢ button as the others (CHORE-UI-9): on the phone where 05 §4.11.4 draws it, at the end of
-// a film's seek row and of a live channel's bottom row; never on TV. Live has no seek bar and
-// no pause (05 §4.11.3): its overlay names the channel, and offers Play only after the platform
-// paused it. Always in the page and faded by the stylesheet, so a hidden control can't take the
+// The player's controls on the TV (US-42; 05 §4.11.1, §8.2 PlayerControls), and the parts that the tables of the
+// other devices share with it (./table-controls.tsx, UI-18): the top bar (‹ Close, the title), and for a
+// film the seek row (elapsed, the seek bar, remaining) and the transport (−10 s, play/pause, +10 s). Live
+// has no seek bar and no pause (05 §4.11.3): its overlay names the channel, and offers Play only after the
+// platform paused it. Always in the page and faded by the stylesheet, so a hidden control can't take the
 // focus or a tap (visibility), and the screen moves the focus out when they hide (05 §5.3 rule 6).
-// The layout follows the device (`:root[data-ui]`): the transport sits in the centre on touch.
-// The audio and subtitle menus (US-44a, US-44b; 05 §4.11.1, §4.11.3, §4.11.4): on TV and the
-// desktop, "Audio: Français ▾" then "Subtitles: Off ▾" at the end of a film's button row, and on a
-// live channel's bottom row, which Right on the picture reaches (UX-9's info panel, its track
-// part); on the phone, an icon each in the top bar. Each shows only when the engine has something
+// The audio and subtitle menus (US-44a, US-44b; 05 §4.11.1, §4.11.3, §4.18): "Audio: Français ▾" then
+// "Subtitles: Off ▾" at the end of a film's button row, and on a live channel's bottom row, which Right on
+// the picture reaches (UX-9's info panel, its track part). Each shows only when the engine has something
 // to choose: Audio with two audio tracks or more, Subtitles with one text track (US-44 AC1–AC3).
-// A live channel opened from a list has ▲ ▼ at the start of that bottom row (US-20; 05 §4.11.4),
-// in every mode: the mouse, the finger and the LG pointer zap with them, keys with Up/Down. The
-// List button after them opens the channel list over the video (US-21 AC1; 05 §4.11.4, §5.6), as
-// OK on the picture does. "◄ Last channel" follows once there is a channel to go back to (US-22;
-// 05 §4.11.4 "◄ Previous", §5.6), as Left on the picture does; on touch it has an icon of its own
-// (OD-19), and on a phone upright (under 600 px) that icon only, named for screen readers: its word
-// pushed Full screen off a 412 px screen (BUG-PLY-14).
-// An episode with a next one known has **Next episode** (US-36; 05 §4.11.1, §4.11.4): after the
-// menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone
-// (its icon only under 600 px, for the same reason).
-// By keys the end of that row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order
-// they appear (CHORE-PLAYER-12: fixed places, `TRANSPORT_ORDER`).
-// A film with a list has **Previous** and **Next** there too (US-70; 05 §4.11.8, ./film-steps.tsx),
-// round buttons before Full screen on the phone; they stay while the film they opened starts, the
-// bottom row with them, and in a failed film's row.
+// A live channel opened from a list has ▲ ▼ at the start of that bottom row (US-20): the LG pointer zaps
+// with them, keys with Up/Down. The List button after them opens the channel list over the video (US-21
+// AC1), as OK on the picture does. "◄ Last channel" follows once there is a channel to go back to (US-22),
+// as Left on the picture does.
+// An episode with a next one known has **Next episode** (US-36) after the menus. By keys the end of that
+// row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order they appear (CHORE-PLAYER-12:
+// fixed places, `TRANSPORT_ORDER`). A film with a list has **Previous** and **Next** there too (US-70;
+// 05 §4.11.8, ./film-steps.tsx); they stay while the film they opened starts, the bottom row with them, and
+// in a failed film's row.
 // Once a film or an episode ended and the card names what comes next (./next-card.tsx), only the
 // top bar's ‹ Close and title stay (`ended`).
-// Where the device has a file picker (PLY-07a), a film's or an episode's Subtitles menu is always
-// there, with "Load a subtitle file…" and the file's timing (`files`, ../tracks/track-menu.tsx).
-// ⋯ More (US-45d; 05 §4.11.1, §4.11.4) ends a film's button row and a live channel's row on TV and
-// the desktop, and the phone's top bar: Open in another app (an Android phone or tablet), Copy
-// stream link (the desktop), where the device offers them.
+// ⋯ More (US-45d; 05 §4.11.1) ends a film's button row and a live channel's row.
 // When the playback fails, the controls stay (US-51c; OD-14 item 3): the failure's panel sits
 // between the top bar and the bottom row, just above the row, never over it. A live channel keeps
-// its row (▲ ▼, List, Last channel); a film or an episode keeps ‹ Close, Full screen and Next
-// episode, in a row of its own. Nothing to seek, pause or choose once the stream is gone: the
-// phone's Audio and Subtitles buttons go. ⋯ More stays (CHORE-PLAYER-13): another app or the link
-// of the item that failed, whose panel stays through them (BUG-PLY-12), and Other sources; at the
-// end of the failed film's row and of the live row on TV and the desktop, in the phone's top bar.
+// its row (▲ ▼, List, Last channel); a film or an episode keeps ‹ Close and Next episode, in a row of its
+// own. Nothing to seek, pause or choose once the stream is gone. ⋯ More stays (CHORE-PLAYER-13): the item
+// that failed, whose panel stays through them (BUG-PLY-12), and Other sources.
 // By keys the column goes top bar, panel, row: Up and Down move between them, Down from the panel
 // enters a live row at ▲ ▼, and Back from the row goes to the panel, whose Back leaves. A stopped
 // channel's panel ("Playback stopped") sits there too, over the same row (BUG-PLY-13): the
 // controller keeps the channel to zap from after another app or a copied link; nothing for ⋯ More
 // to act on there, so it isn't.
-// A live channel on the phone, the Fold and the laptop has the live table instead of that row
-// (UI-18; ./live-table.tsx): its words and its keys are there, the top keeps the round keys alone, and
-// ⋯ More opens the options sheet (J6). The TV keeps the row above.
 // Other sources (US-65; 05 §4.11.7), with two or more saved accounts: the title carries the source
 // line (" · ‹nickname›"), and ⋯ More ends with **Other sources**, the sheet, while something starts,
 // plays or has failed (the panel has Other sources… too while the policy handles the failure).
@@ -86,8 +67,9 @@ import {
   type TrackKind,
 } from '../tracks/track-menu.tsx';
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
+import { FilmSeek } from './film-seek.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
-import type { LiveLayout } from './live-layout.ts';
+import type { TableLayout } from './table-layout.ts';
 import type { MoreMenu } from './more.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
@@ -112,7 +94,7 @@ interface PlayerButtonProps {
 }
 
 /** A round icon button over the video, at the player's icon size (05 §2.10: 40 TV px). */
-function PlayerButton(props: PlayerButtonProps) {
+export function PlayerButton(props: PlayerButtonProps) {
   const { id, icon, label, onPress, big = false, focus, expanded, popup = 'menu' } = props;
   const ref = useFocusItem(id, focus);
   return (
@@ -150,20 +132,11 @@ export interface MoreMenuControl {
   open(): void;
 }
 
-/** The live table, on the phone, the Fold and the laptop (UI-18). */
-interface TablePlace {
-  readonly layout: LiveLayout;
-  /** Its options sheet; null when it would be empty. */
-  readonly more: MoreMenuControl | null;
-  readonly table: ComponentChildren;
-}
-
 export interface ControlsProps {
   readonly model: PlayerModel;
   readonly view: PlayerView;
   readonly shown: boolean;
   readonly host: KeyHost;
-  readonly fullscreen: FullscreenControl;
   /** The Subtitles menu's file rows, on a film where the device has a file picker (PLY-07a). */
   readonly files?: FileRows | undefined;
   /**
@@ -174,7 +147,6 @@ export interface ControlsProps {
   readonly panel?: ComponentChildren;
   /** The item ended and the card says what comes next (US-35, US-70): the top bar alone. */
   readonly ended?: boolean;
-  readonly place?: TablePlace | null;
 }
 
 /**
@@ -203,39 +175,26 @@ const stayOnDown = (event: InputEvent): ActionResult =>
  * The controls have a bottom row under the panel (the row's own rules, below); `stopped`: under a
  * stopped channel's panel, where ⋯ More isn't.
  */
-function useRowBelow(model: PlayerModel, fullscreen: FullscreenControl, stopped: boolean): boolean {
+function useRowBelow(model: PlayerModel, stopped: boolean): boolean {
   const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
   const next = useStore(model.next) !== null;
   const films = useFilmsBeside(model);
   const more = useRowMore(model, stopped);
   return model.live
-    ? hasLiveRow(model, tracks, last, fullscreen, stopped)
-    : next ||
-        films.previous !== null ||
-        films.next !== null ||
-        more ||
-        fullscreenBelow(model, fullscreen);
+    ? hasLiveRow(model, tracks, last, stopped)
+    : next || films.previous !== null || films.next !== null || more;
 }
 
 export function Controls(props: ControlsProps) {
-  const { model, view, shown, host, fullscreen, files, panel, ended = false, place = null } = props;
+  const { model, view, shown, host, files, panel, ended = false } = props;
   const { t } = useTranslator();
   const film = !model.live;
   const playing = view.s === 'playing' ? view : null;
   // A film another one's Next or Previous opened keeps the row while it starts (US-70).
   const starting = useStore(model.stepped) && view.s === 'starting';
-  // Nothing to choose once the stream is gone (US-51c). ⋯ More stays under a failure
-  // (CHORE-PLAYER-13), not under a stop's panel, where nothing is left to act on.
-  const menus = model.uiMode === 'touch' && panel === undefined && !ended;
-  const topMore =
-    model.uiMode === 'touch' && !ended && (panel === undefined || view.s === 'failed');
   return (
-    <div
-      class={styles.overlay}
-      data-shown={shown ? '' : undefined}
-      data-live={place === null ? undefined : place.layout}
-    >
+    <div class={styles.overlay} data-shown={shown ? '' : undefined}>
       <FocusZone
         id="controls"
         layout="column"
@@ -252,84 +211,49 @@ export function Controls(props: ControlsProps) {
             label={t('player.close')}
             onPress={() => model.leave()}
           />
-          {place === null ? <Title model={model} /> : <span class={styles.topGap} />}
-          {menus &&
-            MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
-          {topMore &&
-            (place === null ? (
-              <MoreButton model={model} />
-            ) : (
-              place.more !== null && <MoreKey more={place.more} order={1} />
-            ))}
-          {model.uiMode !== 'touch' && place === null && (
-            <FullscreenButton fullscreen={fullscreen} />
-          )}
+          <Title model={model} />
         </FocusZone>
         {panel !== undefined && (
-          <PanelDock model={model} fullscreen={fullscreen} stopped={view.s === 'stopped'}>
+          <PanelDock model={model} stopped={view.s === 'stopped'}>
             {panel}
           </PanelDock>
         )}
-        {film && (playing !== null || starting) && (
+        {film && (playing !== null || starting) && !ended && (
           <FilmControls
             model={model}
             paused={playing?.paused === true}
             buffering={starting || playing?.buffering === true}
             host={host}
             files={files}
-            fullscreen={fullscreen}
           />
         )}
-        {!film && playing?.paused === true && (
-          <Centre>
-            <PlayerButton
-              id="resume"
-              icon="play"
-              label={t('player.play')}
-              onPress={() => model.play()}
-              big
-            />
-          </Centre>
-        )}
-        {film && view.s === 'failed' && <FailedFilmRow model={model} fullscreen={fullscreen} />}
-        {place?.table}
-        {!film && place === null && (
-          <LiveRow
-            model={model}
-            fullscreen={fullscreen}
-            under={panelUp(view)}
-            stopped={view.s === 'stopped'}
-          />
-        )}
+        {!film && playing?.paused === true && <Resume model={model} />}
+        {film && view.s === 'failed' && <FailedFilmRow model={model} />}
+        {!film && <LiveRow model={model} under={panelUp(view)} stopped={view.s === 'stopped'} />}
       </FocusZone>
     </div>
   );
 }
 
-/**
- * Full screen (05 §4.11.4 "⤢"): a round button as ‹ Close and the phone's menus, named for what it
- * does now; where the browser has the Fullscreen API (not the iPhone, not TV mode).
- */
-function FullscreenButton({ fullscreen }: { readonly fullscreen: FullscreenControl }) {
+/** A channel that the platform paused: Play in the middle (no pause on live, 05 §4.11.3). */
+export function Resume({ model }: { readonly model: PlayerModel }) {
   const { t } = useTranslator();
-  if (!fullscreen.enabled) return null;
   return (
-    <PlayerButton
-      id="fullscreen"
-      icon={fullscreen.on ? 'fullscreen-exit' : 'fullscreen'}
-      label={t(fullscreen.on ? 'player.fullscreen.exit' : 'player.fullscreen')}
-      onPress={() => fullscreen.toggle()}
-    />
+    <Centre>
+      <PlayerButton
+        id="resume"
+        icon="play"
+        label={t('player.play')}
+        onPress={() => model.play()}
+        big
+      />
+    </Centre>
   );
 }
 
-/** On the phone, Full screen ends a film's seek row and a live channel's bottom row (05 §4.11.4). */
-const fullscreenBelow = (model: PlayerModel, fullscreen: FullscreenControl): boolean =>
-  model.uiMode === 'touch' && fullscreen.enabled;
-
 /** A live channel's actions row: the track menus on TV and the desktop (the phone's are on top). */
 const hasRowActions = (model: PlayerModel, tracks: PlaybackTracks): boolean =>
-  model.uiMode !== 'touch' && hasLiveActions(tracks);
+  hasLiveActions(tracks);
 
 /** The live row's buttons at its start: ▲ ▼, List, Last channel (`last`: one to go back to). */
 const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
@@ -346,9 +270,7 @@ const NO_RUN: ReadableStore<OtherSourcesState> = writable({ s: 'idle' });
  * channel's panel (`stopped`, BUG-PLY-13): nothing plays or failed there for it to act on.
  */
 export const hasRowMore = (model: PlayerModel, stopped = false): boolean =>
-  !stopped &&
-  model.uiMode !== 'touch' &&
-  (model.external.get().length > 0 || model.sources?.several.get() === true);
+  !stopped && (model.external.get().length > 0 || model.sources?.several.get() === true);
 
 /** `hasRowMore`, followed: the row shows ⋯ when the device's kinds or the saved accounts change. */
 function useRowMore(model: PlayerModel, stopped: boolean): boolean {
@@ -366,14 +288,10 @@ export const hasLiveRow = (
   model: PlayerModel,
   tracks: PlaybackTracks,
   last: boolean,
-  fullscreen: FullscreenControl,
   stopped = false,
 ): boolean =>
   model.live &&
-  (hasZapButtons(model, last) ||
-    hasRowActions(model, tracks) ||
-    hasRowMore(model, stopped) ||
-    fullscreenBelow(model, fullscreen));
+  (hasZapButtons(model, last) || hasRowActions(model, tracks) || hasRowMore(model, stopped));
 
 /**
  * A live channel's bottom row (05 §4.11.3, §4.11.4): ▲ ▼ at the start when it has a list (US-20),
@@ -387,19 +305,17 @@ export const hasLiveRow = (
  */
 function LiveRow(props: {
   readonly model: PlayerModel;
-  readonly fullscreen: FullscreenControl;
   readonly under: boolean;
   readonly stopped: boolean;
 }) {
-  const { model, fullscreen, under, stopped } = props;
+  const { model, under, stopped } = props;
   const { engine, scoped } = useFocusEngine();
   const sheets = useSheets();
   const actions = hasRowActions(model, useStore(model.tracks));
   const last = useStore(model.lastWatched) !== null;
   const zap = hasZapButtons(model, last);
-  const full = fullscreenBelow(model, fullscreen);
   const more = useRowMore(model, stopped);
-  if (!zap && !actions && !more && !full) return null;
+  if (!zap && !actions && !more) return null;
   // Right on the picture enters at the actions (UX-9); Down from a panel at ▲ ▼ (US-51c).
   const entry = zap && (under || (!actions && !more)) ? 'zap' : 'actions';
   return (
@@ -426,18 +342,13 @@ function LiveRow(props: {
             {more && <MoreButton model={model} />}
           </FocusZone>
         )}
-        {full && (
-          <span class={styles.fullEnd}>
-            <FullscreenButton fullscreen={fullscreen} />
-          </span>
-        )}
       </FocusZone>
     </div>
   );
 }
 
 /** The panel is longer than its room (a phone held sideways): a chevron says so, until its end. */
-function ScrollHint() {
+export function ScrollHint() {
   const mark = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const hint = mark.current;
@@ -466,12 +377,11 @@ function ScrollHint() {
 /** The panel in the controls' column (US-51c), above the bottom row when there is one. */
 function PanelDock(props: {
   readonly model: PlayerModel;
-  readonly fullscreen: FullscreenControl;
   /** A stopped channel's panel (BUG-PLY-13), not a failure's: no ⋯ More in the row under it. */
   readonly stopped: boolean;
   readonly children: ComponentChildren;
 }) {
-  const below = useRowBelow(props.model, props.fullscreen, props.stopped);
+  const below = useRowBelow(props.model, props.stopped);
   const { scoped } = useFocusEngine();
   // Other sources' part under the panel (US-65) is its last part while it shows: Down goes from
   // the panel's actions to the offers, then to Other sources…, and stays there.
@@ -502,15 +412,10 @@ function PanelDock(props: {
  * transport (CHORE-PLAYER-13; the phone's is in the top bar); nothing to seek or pause once the
  * stream is gone. None when it would be empty. Back from it goes to the panel above.
  */
-function FailedFilmRow(props: {
-  readonly model: PlayerModel;
-  readonly fullscreen: FullscreenControl;
-}) {
-  const { model, fullscreen } = props;
+function FailedFilmRow({ model }: { readonly model: PlayerModel }) {
   const { engine, scoped } = useFocusEngine();
   const sheets = useSheets();
-  const full = fullscreenBelow(model, fullscreen);
-  if (!useRowBelow(model, fullscreen, false)) return null;
+  if (!useRowBelow(model, false)) return null;
   return (
     <div class={styles.bottom}>
       <FocusZone
@@ -527,8 +432,7 @@ function FailedFilmRow(props: {
         <span class={styles.fullEnd}>
           <NextEpisode model={model} />
           <FilmSteps model={model} />
-          {full && <FullscreenButton fullscreen={fullscreen} />}
-          {model.uiMode !== 'touch' && <MoreButton model={model} order={TRANSPORT_ORDER.more} />}
+          <MoreButton model={model} order={TRANSPORT_ORDER.more} />
         </span>
       </FocusZone>
     </div>
@@ -605,10 +509,7 @@ function LastChannelButton(props: { readonly model: PlayerModel; readonly title:
       aria-label={t('player.channel.last.to', props.title)}
       onClick={() => props.model.zapBack('button')}
     >
-      <Icon
-        name={props.model.uiMode === 'touch' ? 'last-channel' : 'chevron-start'}
-        size="feature"
-      />
+      <Icon name="chevron-start" size="feature" />
       <span class={styles.pillWord}>{t('player.channel.last')}</span>
     </button>
   );
@@ -659,24 +560,6 @@ function TrackMenus(props: TrackMenusProps & { readonly ordered?: boolean }) {
   );
 }
 
-/** A menu's trigger in the phone's top bar: an icon named with what is on now (05 §4.11.4). */
-function TrackButton({ model, kind, files }: TrackMenusProps & { readonly kind: TrackKind }) {
-  const { t } = useTranslator();
-  const app = useApp();
-  const sheets = useSheets();
-  const rows = kind === 'text' ? files : undefined;
-  const menu = useTrackMenu({ kind, tracks: model.tracks, files: rows });
-  if (!menu.shown) return null;
-  return (
-    <PlayerButton
-      id={kind === 'text' ? 'subtitles' : 'audio'}
-      icon={kind === 'text' ? 'subtitles' : 'audio'}
-      label={t(kind === 'text' ? 'tracks.subtitles.now' : 'tracks.audio.now', menu.value.text)}
-      onPress={() => sheets.open((part) => part.openTracks(app, model, kind, rows))}
-    />
-  );
-}
-
 function Centre({ children }: { readonly children: ComponentChildren }) {
   return <div class={styles.centre}>{children}</div>;
 }
@@ -707,6 +590,36 @@ function Title({ model }: { readonly model: PlayerModel }) {
   );
 }
 
+/** −10 s, play or pause, +10 s (05 §4.11.1). */
+export function Transport({ model, paused }: { readonly model: PlayerModel; paused: boolean }) {
+  const { t } = useTranslator();
+  return (
+    <>
+      <PlayerButton
+        id="back10"
+        icon="skip-back-10"
+        label={t('player.back10')}
+        onPress={() => model.skip(-SKIP_SEC)}
+        big
+      />
+      <PlayerButton
+        id="toggle"
+        icon={paused ? 'play' : 'pause'}
+        label={t(paused ? 'player.play' : 'player.pause')}
+        onPress={() => model.togglePause()}
+        big
+      />
+      <PlayerButton
+        id="forward10"
+        icon="skip-forward-10"
+        label={t('player.forward10')}
+        onPress={() => model.skip(SKIP_SEC)}
+        big
+      />
+    </>
+  );
+}
+
 interface FilmControlsProps {
   readonly model: PlayerModel;
   readonly paused: boolean;
@@ -714,7 +627,6 @@ interface FilmControlsProps {
   readonly buffering: boolean;
   readonly host: KeyHost;
   readonly files: FileRows | undefined;
-  readonly fullscreen: FullscreenControl;
 }
 
 function FilmControls(props: FilmControlsProps) {
@@ -731,22 +643,7 @@ function FilmControls(props: FilmControlsProps) {
           {clockOf(time.position)}
         </span>
         <div class={styles.seekBar}>
-          <SeekBar
-            id="seek"
-            label={t('player.seek')}
-            position={time.position}
-            duration={time.duration}
-            buffered={time.buffered}
-            valueText={t(
-              'player.seek.value',
-              format.duration(time.position * 1000),
-              format.duration(time.duration * 1000),
-            )}
-            timeLabel={clockOf(time.position)}
-            buffering={buffering}
-            onScrub={(sec, phase) => model.scrub(sec, phase)}
-            focus={{ onAction: (event) => handleKey(host, event, 'seek') }}
-          />
+          <FilmSeek host={host} buffering={buffering} />
         </div>
         <span
           class={cx(styles.clock, styles.remaining, UTILITY_CLASSES.tabularNums)}
@@ -754,43 +651,18 @@ function FilmControls(props: FilmControlsProps) {
         >
           {remaining}
         </span>
-        {model.uiMode === 'touch' && <NextEpisode model={model} />}
-        {model.uiMode === 'touch' && <FilmSteps model={model} />}
-        {fullscreenBelow(model, props.fullscreen) && (
-          <FullscreenButton fullscreen={props.fullscreen} />
-        )}
       </div>
       <FocusZone id="transport" layout="row" class={styles.transport} defaultChild="toggle">
         {/* The transport stays in the middle; the menus sit at the end of the row (TV, desktop). */}
         <div class={styles.side} />
         <div class={styles.buttons}>
-          <PlayerButton
-            id="back10"
-            icon="skip-back-10"
-            label={t('player.back10')}
-            onPress={() => model.skip(-SKIP_SEC)}
-            big
-          />
-          <PlayerButton
-            id="toggle"
-            icon={paused ? 'play' : 'pause'}
-            label={t(paused ? 'player.play' : 'player.pause')}
-            onPress={() => model.togglePause()}
-            big
-          />
-          <PlayerButton
-            id="forward10"
-            icon="skip-forward-10"
-            label={t('player.forward10')}
-            onPress={() => model.skip(SKIP_SEC)}
-            big
-          />
+          <Transport model={model} paused={paused} />
         </div>
         <div ref={end} class={cx(styles.side, styles.end)}>
-          {model.uiMode !== 'touch' && <TrackMenus model={model} files={files} ordered />}
-          {model.uiMode !== 'touch' && <NextEpisode model={model} order={TRANSPORT_ORDER.next} />}
-          {model.uiMode !== 'touch' && <FilmSteps model={model} order={TRANSPORT_ORDER.next} />}
-          {model.uiMode !== 'touch' && <MoreButton model={model} order={TRANSPORT_ORDER.more} />}
+          <TrackMenus model={model} files={files} ordered />
+          <NextEpisode model={model} order={TRANSPORT_ORDER.next} />
+          <FilmSteps model={model} order={TRANSPORT_ORDER.next} />
+          <MoreButton model={model} order={TRANSPORT_ORDER.more} />
         </div>
       </FocusZone>
     </div>
@@ -820,14 +692,18 @@ function MoreButton({
   return more === null ? null : <MoreKey more={more} order={order} />;
 }
 
-/**
- * ⋯ More's menu, or the options sheet of a live channel (J6; UI-18) on touch and the laptop: null when
- * it would hold nothing.
- */
+/** The options sheet (J6; UI-18) in the menu's place, on touch and the laptop. */
+export interface MoreOptions {
+  /** A failure's technical line (05 §4.14.1 Details); null while something plays. */
+  readonly details: string | null;
+  readonly files: FileRows | undefined;
+}
+
+/** ⋯ More's menu on the TV, or the options sheet: null when it would hold nothing. */
 export function useMore(
   model: PlayerModel,
   sheets: Sheets,
-  options = false,
+  options: MoreOptions | null = null,
 ): MoreMenuControl | null {
   const app = useApp();
   const kinds = useStore(model.external);
@@ -841,7 +717,13 @@ export function useMore(
     after.current = null;
     act?.();
   }, [expanded]);
-  const own = options && (model.guide?.stars === true || hasLiveActions(tracks));
+  const { library } = app.services;
+  const own =
+    options !== null &&
+    (options.details !== null ||
+      (model.live
+        ? model.guide?.stars === true || hasLiveActions(tracks)
+        : model.playable && library !== undefined));
   if (kinds.length === 0 && !several && !own) return null;
   const menu: MoreMenu = {
     shown: setExpanded,
@@ -851,9 +733,12 @@ export function useMore(
   };
   return {
     expanded,
-    popup: options ? 'dialog' : 'menu',
+    popup: options === null ? 'menu' : 'dialog',
     open: () =>
-      sheets.open((part) => (options ? part.openOptions : part.openMore)(app, model, menu)),
+      sheets.open((part) => {
+        if (options === null) part.openMore(app, model, menu);
+        else part.openOptions(app, model, menu, options);
+      }),
   };
 }
 
@@ -862,7 +747,8 @@ export function useMore(
  * Next episode before it register later, once the engine reports tracks or the next episode is known;
  * the engine orders siblings by `order` (omitted: 0), then by registration.
  */
-function MoreKey({ more, order }: { readonly more: MoreMenuControl; readonly order: number }) {
+export function MoreKey(props: { readonly more: MoreMenuControl; readonly order: number }) {
+  const { more, order } = props;
   const { t } = useTranslator();
   return (
     <PlayerButton

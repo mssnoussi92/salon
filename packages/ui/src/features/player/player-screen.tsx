@@ -38,7 +38,7 @@
 // It takes the focus when the controls are hidden or nothing plays, and stands in for the end's
 // panel, under the top bar. Previous and Next film keep the focus from film to film (05 §4.11.8);
 // at the end of the list the chip says so.
-// A live channel on the phone, the Fold and the laptop (UI-18; ./live-layout.ts, ./live-table.tsx): the
+// A live channel on the phone, the Fold and the laptop (UI-18; ./table-layout.ts, ./live-table.tsx): the
 // picture stands still at the place its layout gives it, the words and the keys are on the live table,
 // which is the banner too, and on the upright Fold the table and the channel list are always there and
 // dim after 8 s (J17): the first touch then only lights them, except a swipe on the picture, which
@@ -46,10 +46,9 @@
 // Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
 // menus and the toasts beside it, and they must show there too (US-35 AC3).
 import { writable, type ReadableStore } from '@salon/core/ports';
-import type { ComponentChildren, JSX } from 'preact';
+import type { ComponentChildren, JSX, RefObject } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
-import { ErrorPanel } from '../../components/feedback.tsx';
 import { Spinner } from '../../components/spinner.tsx';
 import { Thread } from '../../components/thread.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -60,9 +59,6 @@ import { accountScreen } from '../../shell/account-page.tsx';
 import type { PageAccount, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
-import { AboutAccount, AppErrorPanel } from '../errors/index.ts';
-import { codeOf } from '../series-detail/episodes.ts';
-import { appKindOf } from '../stream-link/kinds.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
@@ -72,26 +68,27 @@ import {
   hasLiveActions,
   hasLiveRow,
   hasRowMore,
-  useMore,
   type FullscreenControl,
+  type MoreMenuControl,
 } from './controls.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
+import { filmPagePart } from './film-page-part.ts';
 import type { FilmEdge } from './films.ts';
 import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
 import { createKeyHintCount, type HintMemory } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
 import { KeyHint } from './key-hint.tsx';
-import { useDim, useLiveLayout } from './live-layout.ts';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
-import type { NextElsewhere } from './next-elsewhere.ts';
+import { FailurePanel, StoppedPanel } from './panels.tsx';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import type { ScreenParts } from './screen-parts.ts';
 import { SheetsContext, useNewSheets, useSheets } from './sheets.ts';
-import { SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
+import { SourceNotice, SourceOffers } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
+import { useDim, useTableLayout } from './table-layout.ts';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
@@ -102,8 +99,6 @@ const ignore = (): void => undefined;
 const NO_GUIDE = writable<GuidePanel>('closed');
 /** An episode's, or a channel's: no films beside it. */
 const NO_EDGE = writable<FilmEdge | null>(null);
-/** One saved account: no next episode in another. */
-const NOT_ELSEWHERE = writable<NextElsewhere | null>(null);
 /** TV and the desktop: no gestures, so no slow double-tap to wait for. */
 const NOT_SETTLING = writable(false);
 
@@ -384,125 +379,6 @@ function EdgeChip({ model }: { readonly model: PlayerModel }) {
   );
 }
 
-/**
- * The panel when nothing plays any more (05 §4.14.1, §4.11.6). An episode with a next one offers it
- * (US-36): first, and named, once the episode ended; after Play again when it was stopped from
- * elsewhere (the page hidden), so OK never skips what is left. A film, or the last episode, that
- * played to its end says so (CHORE-UI-9), Back first: OK goes back to its page, never starts it all
- * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped". The next
- * episode's or film's card comes in its place while there is one (./next-card.tsx).
- * After the last episode of the account that plays, the next one that only another account has is
- * offered, with that account's name (CORE-20, ./next-elsewhere.ts): first, with the focus, when it
- * is known as the panel comes; last, the focus where it is, when it comes later, so OK never starts
- * what nobody has read.
- */
-function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: boolean }) {
-  const { model, ended } = props;
-  const { t } = useTranslator();
-  const { engine, scoped } = useFocusEngine();
-  const { dialogOpen } = useApp().overlays;
-  const next = useStore(model.next);
-  const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
-  const soon = next === null && there?.soon === true;
-  const wasSoon = useRef(false);
-  // The panel is a new one then, and again when that offer goes (the account has its own next one
-  // after all): what had the focus went with the old one. It is entered on its first action, as the
-  // screen enters every panel.
-  useLayoutEffect(() => {
-    if ((soon || wasSoon.current) && !dialogOpen.get()) engine.focus(scoped('panel'));
-    wasSoon.current = soon;
-  }, [soon, dialogOpen, engine, scoped]);
-  const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
-  const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
-  const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
-  let title = t('player.stopped');
-  let sentence = t('player.stopped.sentence');
-  let actions = next === null ? [again, back] : [again, onward, back];
-  if (ended && next !== null) {
-    const code = codeOf(next.episode);
-    title = t('player.next.title', code, next.ctx.item.name === code ? '' : next.ctx.item.name);
-    sentence = t('player.ended.sentence');
-    actions = [onward, again, back];
-  } else if (there !== null) {
-    const onwardThere = { ...onward, onPress: () => model.sources?.playNext() };
-    title = t('player.next.elsewhere', there.code, there.nickname);
-    sentence = t('player.ended.sentence');
-    actions = soon ? [onwardThere, again, back] : [back, again, onwardThere];
-  } else if (ended) {
-    title = t(model.episode ? 'player.ended.episode' : 'player.ended.film');
-    sentence = t('player.ended.released');
-    actions = [back, again];
-  }
-  return (
-    <ErrorPanel
-      key={soon ? 'offer' : 'stop'}
-      id="panel"
-      icon="info"
-      alert={false}
-      title={title}
-      sentence={sentence}
-      actions={actions}
-      // A channel's sits over its row, as a failure's does (BUG-PLY-13).
-      compact={model.live}
-    />
-  );
-}
-
-/**
- * A failure's panel, above the controls' bottom row (US-51c; 05 §4.14.1, §4.14.2): the kit's
- * compact panel, so a phone held sideways keeps its rows in view.
- */
-function FailurePanel(props: {
-  readonly model: PlayerModel;
-  readonly view: Extract<PlayerView, { readonly s: 'failed' }>;
-}) {
-  const { model, view } = props;
-  const { t } = useTranslator();
-  const app = useApp();
-  const sheets = useSheets();
-  const container = useStore(model.container);
-  const leave = (): void => model.leave();
-  // The error table's words and actions (US-51a): Try again when there is something to play, Back
-  // always. "This video stopped" after a first frame (BUG-SEEK-1). Copy stream link where the
-  // table offers another app (a format this device can't play) and the device has it (US-45a);
-  // there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
-  // (US-51b). The account's facts and the offline wait are the panel's (../errors). Next channel
-  // (US-24 AC2; 05 §4.14.2 "Try again · Next channel · Back"): a channel opened from a list zaps on
-  // from its panel, as ▲ in the row under it does. Open in another app in Copy stream link's place
-  // on an Android phone or tablet (US-45d). VLC and the CHiQ's bridge (US-45b, c) and Switch
-  // account (US-07) show once their items pass them here.
-  const copyLink = view.external?.includes('copy-link') === true;
-  const external = appKindOf(view.external) ?? (copyLink ? 'copy-link' : undefined);
-  const nextChannel = model.canZap ? { 'next-channel': () => model.zap(1, 'button') } : {};
-  const on = model.playable
-    ? { retry: () => model.retry(), ...nextChannel, back: leave }
-    : { back: leave };
-  return (
-    <AboutAccount id={model.elsewhere()}>
-      <AppErrorPanel
-        id="panel"
-        compact
-        error={view.error}
-        context={{
-          live: model.live,
-          afterPlay: view.afterPlay === true,
-          ...(container === undefined ? {} : { container }),
-        }}
-        on={
-          external === undefined
-            ? on
-            : {
-                ...on,
-                'open-external': () =>
-                  sheets.open((part) => part.openExternal(model, app, external)),
-              }
-        }
-        labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
-      />
-    </AboutAccount>
-  );
-}
-
 type PointerHandler = JSX.PointerEventHandler<HTMLButtonElement>;
 
 /** A click's `pointerType` where it has one: Chrome 92 and later send clicks as pointer events. */
@@ -639,14 +515,14 @@ function PlayerScreenView({
   const view = useStore(model.view);
   const shown = useStore(model.controls);
   const Guide = parts.guide?.Guide;
-  const LiveTable = parts.table;
+  const TableControls = parts.table?.TableControls;
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
   const fullscreen = useFullscreen(model.uiMode !== 'tv');
-  const placed = useLiveLayout(model, fullscreen.on);
-  const layout = LiveTable === undefined ? null : placed;
-  // The upright Fold's list is on the page (J17): no panel over the picture, whatever it shows.
+  const placed = useTableLayout(model, fullscreen.on);
+  const layout = TableControls === undefined ? null : placed;
+  // The upright Fold's second page is always there (J17): no panel over the picture, whatever it shows.
   const docked = layout === 'fold';
   const panelOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
   const guideOpen = panelOpen && !docked;
@@ -660,17 +536,19 @@ function PlayerScreenView({
   const film = !model.live;
   const phase = view.s;
   useCueLift(root, `${phase} ${String(shown)} ${String(layout)}`);
-  const more = useMore(model, sheets, true);
-  const options = useRef(more);
-  options.current = more;
+  /** The options sheet of a channel, as the table's part opens it (./table-controls.tsx). */
+  const options = useRef<MoreMenuControl | null>(null);
+  /** Where the last key sent the focus as the controls showed: the seek bar, or the keys (J7). */
+  const wanted = useRef<'seek' | 'film-row'>('seek');
   const host = useMemo<KeyHost>(
     () => ({
       model,
-      focusSeek() {
+      focusSeek(keys = false) {
         const now = model.view.get().s;
         // The seek bar shows while a film stepped to starts too (US-70).
         if (film && (now === 'playing' || (now === 'starting' && model.stepped.get()))) {
-          engine.focus(scoped('seek'));
+          wanted.current = keys ? 'film-row' : 'seek';
+          engine.focus(scoped(wanted.current));
         }
       },
       focusActions() {
@@ -718,7 +596,10 @@ function PlayerScreenView({
   // the film stepped to shows its controls while it starts, so the focus is theirs then too.
   const underPanel = panelUp(view);
   const controlsUp = underPanel ? null : shown;
-  const card = useNextCard(model, view);
+  // The end of a film is the wall and the table where there is one, not a card (05 §4.11.2).
+  const named = useNextCard(model, view);
+  const card = layout !== null && named === 'film' ? null : named;
+  const halted = underPanel && card === null;
   const cardTakes = card !== null && (underPanel || !shown);
   const beside = useFilmsBeside(model);
   const rowUp = useStore(model.stepped) && phase === 'starting';
@@ -772,11 +653,14 @@ function PlayerScreenView({
       }
       const fromCard = card === null && held?.startsWith(scoped('card-')) === true;
       const loose = fromPanel || fromCard || at === picture || at === undefined;
-      if (film && loose) engine.focus(scoped('seek'));
+      if (film && loose) engine.focus(scoped(fromPanel ? 'seek' : wanted.current));
       else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
         engine.focus(picture);
       }
-    } else if (at !== picture) engine.focus(picture);
+    } else {
+      wanted.current = 'seek';
+      if (at !== picture) engine.focus(picture);
+    }
     // `held` belongs to the render that changed one of these; alone it says nothing new.
   }, [
     engine,
@@ -801,14 +685,12 @@ function PlayerScreenView({
     onAction: (event) => handleKey(host, event, 'picture'),
     onBack: () => sheets.cancel() || model.onBack(),
   });
-  const failed = view.s === 'failed' ? view : null;
-  const stopped = view.s === 'stopped' ? view : null;
   const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
-  const raised = !underPanel && shown && hasLiveRow(model, tracks, last, fullscreen);
+  const raised = !underPanel && shown && hasLiveRow(model, tracks, last);
   const banner = useStore(model.banner) !== null;
   // The live table: with the controls, by itself after a zap, always on the upright Fold.
-  const tableOn = docked || (!guideOpen && (underPanel || shown || banner));
+  const tableOn = docked || (!guideOpen && (underPanel || shown || (model.live && banner)));
   const calm = view.s === 'playing' && !view.paused && !view.muted && view.buffering !== true;
   const { dim, light } = useDim(docked && calm && !covered && !panelOpen);
   /** The touch that lit the page: its click presses nothing. */
@@ -826,8 +708,11 @@ function PlayerScreenView({
       leave={() => model.leave()}
     />
   );
-  // The title carries the account (US-65): on the phone a line of its own, the chips lower by it.
-  const sourced = useSourceName(model) !== null;
+  const filmPage = useStore(filmPagePart.views);
+  const paged = docked && film;
+  useEffect(() => {
+    if (paged) filmPagePart.load().catch(ignore);
+  }, [paged]);
   return (
     <SheetsContext.Provider value={sheets}>
       <section
@@ -837,8 +722,9 @@ function PlayerScreenView({
         data-controls={shown && !underPanel ? '' : undefined}
         data-settling={settling ? '' : undefined}
         data-card={card === null ? undefined : ''}
-        data-source={sourced ? '' : undefined}
-        data-live={layout ?? undefined}
+        data-halt={halted && layout !== null ? '' : undefined}
+        data-layout={layout ?? undefined}
+        data-live={model.live ? '' : undefined}
         data-dim={dim ? '' : undefined}
         onPointerMove={(event) => {
           // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
@@ -868,6 +754,8 @@ function PlayerScreenView({
           onAction={(event) => {
             model.input();
             light();
+            // A touch whose click never came leaves nothing behind it.
+            lit.current = false;
             // Stop leaves from anywhere, a panel too (05 §6.2), and CH± goes on to another film from
             // the panel of a film that was stopped (US-70 AC1).
             if (event.action !== 'stop') return filmKey(model, event);
@@ -891,66 +779,36 @@ function PlayerScreenView({
             {...touchHandlers(touch)}
           />
           {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
-          {stopped !== null && film && card === null && (
-            <div ref={panelBox} class={styles.panel}>
-              <StoppedPanel model={model} ended={stopped.ended === true} />
-            </div>
-          )}
-          {(stopped === null || !film || card !== null) && (
-            <Controls
+          {TableControls !== undefined && layout !== null ? (
+            <TableControls
               model={model}
               view={view}
-              // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
-              // (BUG-PLY-13); the channel list covers them.
+              layout={layout}
               shown={underPanel ? !guideOpen : shown || docked}
-              place={
-                layout === null || LiveTable === undefined
-                  ? null
-                  : {
-                      layout,
-                      more: stopped === null ? more : null,
-                      table: (
-                        <LiveTable
-                          model={model}
-                          view={view}
-                          layout={layout}
-                          on={tableOn}
-                          fullscreen={fullscreen}
-                          more={stopped === null ? more : null}
-                        >
-                          {docked && list}
-                        </LiveTable>
-                      ),
-                    }
-              }
+              on={tableOn}
+              halted={halted}
+              box={dockBox}
               host={host}
               fullscreen={fullscreen}
               files={picker.rows}
-              ended={stopped !== null && card !== null}
-              panel={
-                !underPanel || card !== null ? undefined : (
-                  <div ref={dockBox}>
-                    {failed !== null ? (
-                      <FailurePanel model={model} view={failed} />
-                    ) : (
-                      <StoppedPanel model={model} ended={false} />
-                    )}
-                    {failed !== null && model.sources !== null && (
-                      <SourceOffers
-                        sources={model.sources}
-                        openSheet={() =>
-                          sheets.open((part) => part.openSourcesSheet(overlays, model))
-                        }
-                      />
-                    )}
-                  </div>
-                )
-              }
+              options={options}
+            >
+              {docked && (film ? filmPage !== null && <filmPage.FilmPage model={model} /> : list)}
+            </TableControls>
+          ) : (
+            <TvControls
+              model={model}
+              view={view}
+              shown={underPanel ? !guideOpen : shown}
+              host={host}
+              files={picker.rows}
+              card={card !== null}
+              boxes={{ panel: panelBox, dock: dockBox }}
             />
           )}
           <div class={styles.statusBar} role="status">
             {model.sources !== null && <SourceNotice sources={model.sources} />}
-            <StatusChip model={model} view={view} said={layout !== null && tableOn} />
+            <StatusChip model={model} view={view} said={layout !== null && model.live && tableOn} />
             <EdgeChip model={model} />
           </div>
           <div class={styles.autoBar} role="status">
@@ -971,6 +829,62 @@ function PlayerScreenView({
         </FocusZone>
       </section>
     </SheetsContext.Provider>
+  );
+}
+
+/**
+ * The TV's controls and panels: a stopped film's panel in the picture's place, every other one in the
+ * controls (US-51c, BUG-PLY-13).
+ */
+function TvControls(props: {
+  readonly model: PlayerModel;
+  readonly view: PlayerView;
+  readonly shown: boolean;
+  readonly host: KeyHost;
+  readonly files: FileRows | undefined;
+  /** A card says what comes next. */
+  readonly card: boolean;
+  readonly boxes: Readonly<Record<'panel' | 'dock', RefObject<HTMLDivElement>>>;
+}) {
+  const { model, view, card, boxes } = props;
+  const sheets = useSheets();
+  const { overlays } = useApp();
+  const stopped = view.s === 'stopped' ? view : null;
+  if (stopped !== null && !model.live && !card) {
+    return (
+      <div ref={boxes.panel} class={styles.panel}>
+        <StoppedPanel model={model} ended={stopped.ended === true} />
+      </div>
+    );
+  }
+  return (
+    <Controls
+      model={model}
+      view={view}
+      // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
+      // (BUG-PLY-13); the channel list covers them.
+      shown={props.shown}
+      host={props.host}
+      files={props.files}
+      ended={stopped !== null && card}
+      panel={
+        !panelUp(view) || card ? undefined : (
+          <div ref={boxes.dock}>
+            {view.s === 'failed' ? (
+              <FailurePanel model={model} view={view} />
+            ) : (
+              <StoppedPanel model={model} ended={false} />
+            )}
+            {view.s === 'failed' && model.sources !== null && (
+              <SourceOffers
+                sources={model.sources}
+                openSheet={() => sheets.open((part) => part.openSourcesSheet(overlays, model))}
+              />
+            )}
+          </div>
+        )
+      }
+    />
   );
 }
 

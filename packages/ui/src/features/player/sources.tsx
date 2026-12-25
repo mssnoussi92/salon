@@ -17,13 +17,15 @@
 // The sheet, from ⋯ More or from Other sources… on the panel, is a part of its own
 // (./sources-sheet.tsx, CHORE-SIZE-18). Choosing a copy plays it through the policy (the lease lets
 // the playing or failed stream go first); the notice and the source line follow.
-import type { FailedPlay } from '@salon/core/app';
+import type { AccountView, FailedPlay, SourceCandidate } from '@salon/core/app';
+import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { Spinner } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
@@ -36,6 +38,7 @@ import {
   copyLabel,
   nicknameOf,
   type PlayerSourcesModel,
+  type SourcesRun,
 } from './sources-model.ts';
 import styles from './sources.module.css';
 
@@ -46,6 +49,54 @@ export const SOURCES_LAST = 'sources-more';
 
 /** The offers the panel has room for: one an account, the failed copy's own too. */
 const PLACES = 3;
+
+type Line = NonNullable<ReturnType<PlayerSourcesModel['lineOf']>>;
+type Accounts = readonly AccountView[];
+
+/** The policy's line in words (05 §4.11.7; CORE-21): what it does, or what it found. Null with offers. */
+export function sourceWords(
+  run: SourcesRun,
+  { line, accounts: ids }: Line,
+  accounts: Accounts,
+  t: Translator['t'],
+): string | null {
+  const name = (id: AccountId): string => nicknameOf(accounts, id);
+  switch (line) {
+    case 'looking':
+      return t('player.sources.looking');
+    case 'trying': {
+      if (run.s === 'trying' && run.version === true) return t('player.sources.version.next');
+      return ids[0] === undefined ? null : t('player.sources.trying', name(ids[0]));
+    }
+    case 'not-found':
+      return t('player.sources.none');
+    case 'partly':
+      return t('player.sources.partly');
+    case 'unsure':
+      return t('player.sources.unsure');
+    case 'also-tried':
+      return t('player.sources.tried', ids.map((id) => isolate(name(id))).join(', '));
+    case 'offers':
+      return null;
+  }
+}
+
+/** An offer's words: the account it plays from, and why it isn't a sure match (05 §4.11.7). */
+export function offerWords(
+  run: SourcesRun,
+  offer: SourceCandidate,
+  accounts: Accounts,
+  t: Translator['t'],
+): string {
+  const { ctx } = run.failure;
+  const label = copyLabel(offer, ctx.origin ?? ctx);
+  // The failed copy's own account: another version, known by the card (CORE-20).
+  const words =
+    offer.accountId === ctx.accountId
+      ? t('player.sources.version')
+      : t('player.sources.offer', nicknameOf(accounts, offer.accountId));
+  return label === null ? words : `${words} · ${t(COPY_LABEL_KEYS[label])}`;
+}
 
 /**
  * The panel's part under its actions (05 §4.11.7 "Ask me", "Switch automatically"), while the
@@ -66,42 +117,20 @@ export function SourceOffers(props: {
     still.current = run.failure;
   }
   if (run.s === 'idle' || line === null) return null;
-  const name = (id: (typeof line.accounts)[number]): string => nicknameOf(accounts, id);
   const offers = run.s === 'offers' ? run.offers : [];
-  const origin = run.failure.ctx.origin ?? run.failure.ctx;
-  let words: string | null = null;
-  if (line.line === 'looking') words = t('player.sources.looking');
-  else if (line.line === 'trying' && line.accounts[0] !== undefined) {
-    words =
-      run.s === 'trying' && run.version === true
-        ? t('player.sources.version.next')
-        : t('player.sources.trying', name(line.accounts[0]));
-  } else if (line.line === 'not-found') words = t('player.sources.none');
-  else if (line.line === 'partly') words = t('player.sources.partly');
-  else if (line.line === 'unsure') words = t('player.sources.unsure');
-  else if (line.line === 'also-tried') {
-    words = t('player.sources.tried', line.accounts.map((id) => isolate(name(id))).join(', '));
-  }
+  const words = sourceWords(run, line, accounts, t);
   const busy = line.line === 'looking' || line.line === 'trying';
   const isStill = still.current === run.failure;
   const places = Math.min(PLACES, accounts.length);
-  const keys = offers.map((offer, i) => {
-    const label = copyLabel(offer, origin);
-    // The failed copy's own account: another version, known by the card (CORE-20).
-    const own = offer.accountId === run.failure.ctx.accountId;
-    const words = own
-      ? t('player.sources.version')
-      : t('player.sources.offer', name(offer.accountId));
-    return (
-      <Button
-        key={`${offer.accountId}-${offer.itemKey}`}
-        id={`offer-${String(i)}`}
-        label={label === null ? words : `${words} · ${t(COPY_LABEL_KEYS[label])}`}
-        onPress={() => sources.choose(offer)}
-        class={styles.offer}
-      />
-    );
-  });
+  const keys = offers.map((offer, i) => (
+    <Button
+      key={`${offer.accountId}-${offer.itemKey}`}
+      id={`offer-${String(i)}`}
+      label={offerWords(run, offer, accounts, t)}
+      onPress={() => sources.choose(offer)}
+      class={styles.offer}
+    />
+  ));
   return (
     <div class={cx(styles.offers, isStill && styles.still)}>
       <FocusZone id="sources" layout="column" class={styles.choices} order={1}>

@@ -11,7 +11,7 @@ import statesCss from '../../styles/states.css?raw';
 import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { tracksEn } from '../tracks/messages.en.ts';
-import { DIM_AFTER_MS } from './live-layout.ts';
+import { DIM_AFTER_MS } from './table-layout.ts';
 import { answer, openLive, playingLive, TRACKS } from './live-table.test-support.tsx';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';

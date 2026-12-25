@@ -2,10 +2,12 @@
 // and opens them): the menus of sound and subtitles, ⋯ More, the sheet of the other sources, the
 // stream's link and another app. Each opens in the shell's overlay layer, so nothing here is in the
 // player's own tree.
+import type { PlaybackTrack } from '@salon/core/ports';
 import type { AppContext } from '../../shell/types.ts';
 import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import type { FileRows, TrackKind } from '../tracks/track-menu.tsx';
 import { openTrackMenu } from '../tracks/track-panel.tsx';
+import { openTrackSheet } from '../tracks/track-sheet.tsx';
 import { openExternal } from './external.ts';
 import type { MoreMenu } from './more.ts';
 import { openOptions } from './options-sheet.tsx';
@@ -14,20 +16,21 @@ import { openSourcesSheet } from './sources-sheet.tsx';
 
 export { openExternal, openOptions, openSourcesSheet };
 
-/** The menu of the sound or the subtitles, on the item on screen (05 §4.11.1, §4.11.4). */
+/** The TV's menu of the sound or the subtitles; elsewhere the sheet of both (05 §4.11.1, §4.11.4). */
 export function openTracks(
   app: AppContext,
   model: PlayerModel,
   kind: TrackKind,
   files: FileRows | undefined,
 ): void {
-  openTrackMenu(app.overlays, {
+  const spec = {
     kind,
     tracks: model.tracks,
     files,
-    onChoose: (track) => model.chooseTrack(track),
-    place: model.uiMode === 'touch' ? 'sheet' : 'popover',
-  });
+    onChoose: (track: PlaybackTrack | null) => model.chooseTrack(track),
+  };
+  if (model.uiMode === 'tv') openTrackMenu(app.overlays, spec);
+  else openTrackSheet(app.overlays, spec);
 }
 
 /**
@@ -61,7 +64,7 @@ export function openMore(app: AppContext, model: PlayerModel, menu: MoreMenu): v
   openActionMenu(app.overlays, {
     id: 'player-more',
     title: model.channel.get()?.title ?? model.heading.get(),
-    sheet: model.uiMode === 'touch',
+    sheet: false,
     onClose: () => menu.shown(false),
     actions: [...actions, ...sources],
   });

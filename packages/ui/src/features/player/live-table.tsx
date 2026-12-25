@@ -11,7 +11,7 @@
 //   The block of the channel opens the options sheet, as Right does.
 // The TV has its own row and banner still (./controls.tsx, ./banner.tsx).
 import type { ChannelBanner } from '@salon/core/ports';
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { cx } from '../../components/control.ts';
 import { EndsAt, minuteOf } from '../../components/ends-at.tsx';
 import { Plate } from '../../components/plate.tsx';
@@ -19,18 +19,20 @@ import { Spinner } from '../../components/spinner.tsx';
 import { Thread } from '../../components/thread.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { Icon, type IconName } from '../../icons/index.ts';
+import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
-import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
+import { FocusZone, useFocusItem } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { nowNextAt, progressAt } from '../live/programmes.ts';
 import type { FullscreenControl, MoreMenuControl } from './controls.tsx';
-import type { LiveLayout } from './live-layout.ts';
-import styles from './live-table.module.css';
-import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
+import type { Halt } from './halt.tsx';
+import { TableFrame } from './table-frame.tsx';
+import { FullKey, Key, MoreKey } from './table-keys.tsx';
+import { isTall, type TableLayout } from './table-layout.ts';
+import styles from './table.module.css';
+import type { PlayerModel, PlayerView } from './player-model.ts';
 import playerStyles from './player.module.css';
-import { useSheets } from './sheets.ts';
 import { SourceLine } from './sources.tsx';
 
 const { tabularNums, truncate, visuallyHidden } = UTILITY_CLASSES;
@@ -39,18 +41,19 @@ const CONTROL = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 export interface LiveTableProps {
   readonly model: PlayerModel;
   readonly view: PlayerView;
-  readonly layout: LiveLayout;
+  readonly layout: TableLayout;
   /** On screen: with the controls, or by itself after a zap. */
   readonly on: boolean;
   readonly fullscreen: FullscreenControl;
   /** The options sheet (J6): the laptop's block opens it; null when it would be empty. */
   readonly more: MoreMenuControl | null;
+  /** Nothing plays: what the table says and offers, over the same keys (05 §4.14). */
+  readonly halt: Halt | null;
+  /** Where its first keys are, for the screen's focus. */
+  readonly box: RefObject<HTMLDivElement>;
   /** The Fold's second page: the channel list. */
   readonly children?: ComponentChildren;
 }
-
-/** The table with the plate and the keys under one another; else one low line (`.tall`, `.low`). */
-const isTall = (layout: LiveLayout): boolean => layout === 'upright' || layout === 'fold';
 
 /** The channel on screen and its programmes now. */
 function useOnAir(model: PlayerModel) {
@@ -100,33 +103,6 @@ function ChannelLine({ model }: { readonly model: PlayerModel }) {
   );
 }
 
-interface KeyProps {
-  readonly id: string;
-  readonly icon: IconName;
-  readonly label: string;
-  /** The word on the key; without it, a round key. */
-  readonly word?: string;
-  readonly order?: number;
-  readonly onPress: () => void;
-}
-
-/** A key of the table: its icon, and its word where there is room for one. */
-function Key({ id, icon, label, word, order, onPress }: KeyProps) {
-  const ref = useFocusItem(id, order === undefined ? {} : { order });
-  return (
-    <button
-      ref={ref}
-      type="button"
-      class={cx(styles.key, word === undefined && styles.round, ...CONTROL)}
-      aria-label={label}
-      onClick={onPress}
-    >
-      <Icon name={icon} />
-      {word !== undefined && <span class={cx(styles.word, truncate)}>{word}</span>}
-    </button>
-  );
-}
-
 function ListKey({ model, words }: { readonly model: PlayerModel; readonly words: boolean }) {
   const { t } = useTranslator();
   return (
@@ -141,27 +117,16 @@ function ListKey({ model, words }: { readonly model: PlayerModel; readonly words
   );
 }
 
-function FullKey(props: { readonly fullscreen: FullscreenControl; readonly words: boolean }) {
-  const { fullscreen, words } = props;
-  const { t } = useTranslator();
-  return (
-    <Key
-      id="fullscreen"
-      icon={fullscreen.on ? 'fullscreen-exit' : 'fullscreen'}
-      label={t(fullscreen.on ? 'player.fullscreen.exit' : 'player.fullscreen')}
-      {...(words ? { word: t('player.fullscreen') } : {})}
-      order={4}
-      onPress={() => fullscreen.toggle()}
-    />
-  );
-}
-
 /** Back to the channel watched before (US-22): its plate, never cut, and its name. */
-function LastKey(props: { readonly model: PlayerModel; readonly last: ChannelBanner }) {
-  const { model, last } = props;
+function LastKey(props: {
+  readonly model: PlayerModel;
+  readonly last: ChannelBanner;
+  /** The laptop's, while a channel plays: a plate with its name under it. */
+  readonly plate?: boolean;
+}) {
+  const { model, last, plate: laptop = false } = props;
   const { t } = useTranslator();
   const ref = useFocusItem('last-channel', { order: 1 });
-  const laptop = model.uiMode === 'desktop';
   return (
     <button
       ref={ref}
@@ -325,7 +290,7 @@ function Laptop({ model, view, fullscreen, more }: LiveTableProps) {
   const beside = useStore(model.beside);
   return (
     <>
-      <div class={styles.start}>{last !== null && <LastKey model={model} last={last} />}</div>
+      <div class={styles.start}>{last !== null && <LastKey model={model} last={last} plate />}</div>
       <FocusZone id="middle" layout="column" order={2} class={styles.middle} defaultChild="more">
         <div class={styles.beside}>
           {model.canZap && <Neighbour model={model} step={1} to={beside.up} />}
@@ -384,47 +349,48 @@ function Said({ model, on }: { readonly model: PlayerModel; readonly on: boolean
   );
 }
 
-export function LiveTable(props: LiveTableProps) {
-  const { model, layout, on } = props;
-  const { engine, scoped } = useFocusEngine();
-  const sheets = useSheets();
-  const laptop = layout === 'laptop';
+/** The channel's keys while nothing plays: in the places they have on touch, and here with ⋯ More. */
+function LaptopKeys({ model, fullscreen, more }: LiveTableProps) {
+  const last = useStore(model.lastWatched);
   return (
-    <div
-      class={cx(
-        playerStyles.slot,
-        styles.table,
-        styles[layout],
-        !laptop && (isTall(layout) ? styles.tall : styles.low),
-      )}
-      data-on={on ? '' : undefined}
-      // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).
-      data-covers={laptop || layout === 'side' ? '' : undefined}
+    <>
+      {model.guide !== null && <ListKey model={model} words />}
+      {model.canZap && <Rocker model={model} lying />}
+      {last !== null && <LastKey model={model} last={last} plate={false} />}
+      {more !== null && <MoreKey more={more} order={7} />}
+      {fullscreen.enabled && <FullKey fullscreen={fullscreen} words={false} order={8} />}
+    </>
+  );
+}
+
+export function LiveTable(props: LiveTableProps) {
+  const { model, view, layout, on, halt } = props;
+  const laptop = layout === 'laptop';
+  const plays = laptop && halt === null;
+  return (
+    <TableFrame
+      id="live-row"
+      model={model}
+      view={view}
+      layout={layout}
+      on={on}
+      halt={halt}
+      box={props.box}
+      words={!laptop && <TouchWords {...props} />}
+      keysClass={cx(playerStyles.liveRow, plays && styles.block3)}
+      {...(plays ? { entry: 'middle' } : {})}
+      keys={
+        plays ? (
+          <Laptop {...props} />
+        ) : laptop ? (
+          <LaptopKeys {...props} />
+        ) : (
+          <TouchKeys {...props} />
+        )
+      }
+      after={<Said model={model} on={on} />}
     >
-      <div class={styles.page}>
-        {!laptop && <TouchWords {...props} />}
-        <FocusZone
-          id="live-row"
-          layout="row"
-          class={cx(playerStyles.liveRow, styles.keys)}
-          order={2}
-          {...(laptop ? { defaultChild: 'middle' } : {})}
-          onAction={(event) =>
-            // Under a panel the focus stays in the last part of the controls (US-51c).
-            event.action === 'down' && !laptop && panelUp(model.view.get()) ? true : undefined
-          }
-          onBack={() => {
-            if (!sheets.cancel()) {
-              engine.focus(scoped(panelUp(model.view.get()) ? 'panel' : 'picture'));
-            }
-            return true;
-          }}
-        >
-          {laptop ? <Laptop {...props} /> : <TouchKeys {...props} />}
-        </FocusZone>
-      </div>
       {props.children}
-      <Said model={model} on={on} />
-    </div>
+    </TableFrame>
   );
 }

@@ -329,25 +329,6 @@
   display: none;
 }
 
-/* Full screen on the phone (CHORE-UI-9; UX §4.11.4 "⤢"): the round button at the end of a film's
-   seek row, after the time left (and Next episode), and at the inline end of a live channel's
-   bottom row, apart from ▲ ▼, List and Last channel. */
-.seekRow > .button {
-  margin-inline-start: var(--space-3);
-}
-
-.fullEnd {
-  display: flex;
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-3);
-}
-
-/* A failed episode's row (US-51c): Next episode, then the phone's Full screen. */
-.fullEnd > * + * {
-  margin-inline-start: var(--space-3);
-}
-
 /* A failure's panel (US-51c; OD-14 item 3): over the controls' bottom row rather than in place of
    the player, in the middle, on the live banner's card (the 05 §4.14.2 wireframe's box). The auto
    margin puts it just above the row, or above the safe area's foot when there is none. On a short
@@ -805,12 +786,7 @@
   padding-block-start: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-top));
 }
 
-:root[data-ui='touch'] .bottom {
-  padding-block-end: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
-}
-
 :root[data-ui='touch'] .top,
-:root[data-ui='touch'] .bottom,
 :root[data-ui='touch'] .cardBar {
   padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start));
   padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end));
@@ -830,208 +806,16 @@
   margin-block-start: var(--safe-area-top);
 }
 
-/* The phone and the tablet (UX §4.11.4): −10 s, play/pause and +10 s in the centre, 64 pt; the
-   other targets at least 44 pt (--control-height is 48 px there). `.bottom` isn't positioned, so
-   the transport is placed in the overlay. */
-:root[data-ui='touch'] .transport {
-  position: absolute;
-  top: 50%;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  right: 0;
-  justify-content: center;
-  margin-block-start: 0;
-  transform: translateY(-50%);
-}
-
-/* On the phone the menus are in the top bar (UX §4.11.4): the transport alone, in the middle. */
-:root[data-ui='touch'] .side {
-  display: none;
-}
-
-:root[data-ui='touch'] .buttons {
-  margin-inline-start: 0;
-  margin-inline-end: 0;
-}
-
-:root[data-ui='touch'] .buttons > * + * {
-  margin-inline-start: var(--space-8);
-}
-
-:root[data-ui='touch'] .big {
-  inline-size: 4rem;
-  block-size: 4rem;
-}
-
-/* Phone portrait (UX §3.1: under 600 px wide). The top bar keeps its buttons on one row (‹, then
-   Audio and Subtitles at the end) and the title gets a line of its own under them, so
-   the menus never squeeze the name and the Live chip out (US-44b). The state chip and the automatic
-   line move down by that line. UI-06 / PLT-02 put the title under the 16:9 video (UX §4.11.4).
-   `<=` lowers to `max-width`; `<` would lower to an MQ4 `not (min-width)` older engines drop. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .top {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .title {
-    order: 1;
-    flex-basis: 100%;
-    margin-block-start: var(--space-3);
-    margin-inline-start: 0;
-    margin-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .title + * {
-    margin-inline-start: auto;
-  }
-
-  /* Two or more saved accounts (`data-source`; US-65, BUG-PLY-14): the account has a line of its own
-     under the name, so both read at 344 px wide: beside the name it was cut to a few letters. Its dot
-     goes with the line it separated. */
-  :root[data-ui='touch'] .player[data-source] .title {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .player[data-source] .name {
-    flex: 1 1 0;
-    max-inline-size: max-content;
-    margin-inline-end: var(--space-3);
-  }
-
-  :root[data-ui='touch'] .titleSource {
-    max-inline-size: 100%;
-    font-size: var(--type-secondary-size);
-    line-height: var(--type-secondary-line);
-    flex-basis: 100%;
-    order: 1;
-    margin-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .titleSource > [aria-hidden] {
-    display: none;
-  }
-
-  /* A film's seek bar has the row's whole width above its times (UI-06b): between them and ⤢ it
-     had about 116 px at 344 wide. The elapsed time starts the line under it; the time left, Next
-     episode and ⤢ end it. */
-  :root[data-ui='touch'] .seekRow {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .seekRow > .seekBar {
-    flex-basis: 100%;
-    order: -1;
-    margin-block-end: var(--space-2);
-    margin-inline-start: 0;
-    margin-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .seekRow > .remaining {
-    margin-inline-start: auto;
-  }
-
-  /* A film's Previous and Next keep their icons only; their names still say it (UX §2.10). */
-  :root[data-ui='touch'] .pill {
-    inline-size: var(--control-height);
-    padding-inline-start: 0;
-    padding-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .pillWord {
-    display: none;
-  }
-
-  /* Next episode as well (CHORE-PLAYER-15): its French words sent ⤢ to a second line. The kit's
-     button in the round buttons' look; its words stay its name, for screen readers. */
-  :root[data-ui='touch'] .next {
-    --focus-ring-radius: var(--radius-pill);
-
-    position: relative;
-    inline-size: var(--control-height);
-    min-inline-size: 0;
-    padding-inline-start: 0;
-    padding-inline-end: 0;
-    border-color: transparent;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-scrim);
-  }
-
-  :root[data-ui='touch'] .next > :last-child {
-    position: absolute;
-    overflow: hidden;
-    inline-size: 1px;
-    block-size: 1px;
-    white-space: nowrap;
-    clip-path: inset(50%);
-  }
-
-  :root[data-ui='touch'] .statusBar {
-    top: calc(
-      var(--page-margin-block) + var(--control-height) + var(--space-3) + var(--type-title-2-line) +
-        var(--space-7)
-    );
-  }
-
-  /* What comes next (US-35, US-70; UX §4.11.2, the phone's wireframes): across the screen, the
-     buttons sharing its width, a film's first one on a line of its own. */
-  :root[data-ui='touch'] .card {
-    flex-basis: 100%;
-    max-inline-size: none;
-  }
-
-  :root[data-ui='touch'] .cardButton {
-    flex: 1 1 auto;
-  }
-
-  :root[data-ui='touch'] .cardButton:nth-last-child(3) {
-    flex-basis: 100%;
-  }
-
-  :root[data-ui='touch'] .cardFoot {
-    display: none;
-  }
-
-  :root[data-ui='touch'] .autoBar {
-    top: calc(
-      var(--page-margin-block) + 2 * var(--control-height) + var(--space-3) +
-        var(--type-title-2-line) + var(--space-7)
-    );
-  }
-
-  /* The account's line under the title (above) moves the chips down by it. */
-  :root[data-ui='touch'] .player[data-source] .statusBar,
-  :root[data-ui='touch'] .player[data-source] .autoBar {
-    margin-block-start: calc(var(--safe-area-top) + var(--type-secondary-line));
-  }
-}
-
-/* A phone held sideways: the controls' transport and the card (US-35) share its height, so each
-   takes its half of the width. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
-@media (height <= 499px) {
-  :root[data-ui='touch'] .cardBar[data-raised] .card {
-    max-inline-size: calc(50% - var(--space-2));
-  }
-
-  :root[data-ui='touch'] .player[data-card] .transport {
-    /* stylelint-disable-next-line logical-css/require-logical-properties -- the half beside the card */
-    right: 50%;
-  }
-}
-
-/* A live channel on the phone, the Fold and the laptop (UI-18; UX §4.11.4). The words and the keys are on
-   the live table (live-table.module.css), which comes and goes apart from the round keys at the top: the
+/* The phone, the Fold and the laptop (UI-18; UX §4.11.4). The words and the keys are on the table
+   (table.module.css), which comes and goes apart from the round keys at the top: the
    layer stays, its parts fade. Nothing is painted over the picture but the keys' own plates (UX §3.7). */
-.overlay[data-live] {
+.overlay[data-layout] {
   opacity: 1;
   visibility: visible;
 }
 
-.overlay[data-live] .top,
-.overlay[data-live] .failure,
-.overlay[data-live] .centre,
+.overlay[data-layout] .top,
+.overlay[data-layout] .centre,
 .slot {
   opacity: 0;
   visibility: hidden;
@@ -1040,7 +824,7 @@
     visibility 0s linear var(--motion-base);
 }
 
-.overlay[data-live] .top {
+.overlay[data-layout] .top {
   padding-block-start: var(--space-4);
   padding-block-end: 0;
   background-image: none;
@@ -1050,23 +834,18 @@
   flex: 1 1 auto;
 }
 
-/* The panel stands over the table, in the room between it and the round keys. */
-.overlay[data-live] .failure {
-  margin-block-end: calc(var(--table-room) + var(--space-3));
-}
-
-.player[data-live='laptop'] {
+.player[data-layout='laptop'] {
   --table-room: 12.25rem;
 }
 
-.player[data-live='laptop'] .statusBar,
-.player[data-live='laptop'] .autoBar {
+.player[data-layout='laptop'] .statusBar,
+.player[data-layout='laptop'] .autoBar {
   top: calc(var(--control-height) + var(--space-6));
 }
 
 /* A phone upright: the picture in 16:9 at one place in every state, higher than the middle of the room
    over the table (UX §4.11.4's picture: 232 of 915). A short screen gives it what the table leaves. */
-.player[data-live='upright'] {
+.player[data-layout='upright'] {
   --table-room: calc(22.25rem + var(--safe-area-bottom));
   --picture-top: calc(
     4.75rem + var(--safe-area-top) +
@@ -1082,93 +861,92 @@
 }
 
 /* The Fold upright: a strip of 64 px, then the picture. */
-.player[data-live='fold'] {
+.player[data-layout='fold'] {
   --table-room: calc(var(--viewport-block-size) - 4rem - var(--safe-area-top) - 56.25vw);
   --picture-top: calc(4rem + var(--safe-area-top));
 }
 
-.player[data-live='fold'] .top {
+.player[data-layout='fold'] .top {
   padding-block-start: calc(var(--space-2) + var(--safe-area-top));
 }
 
 /* A tablet wider than tall: the picture across the top. */
-.player[data-live='turned'] {
+.player[data-layout='turned'] {
   --table-room: calc(var(--viewport-block-size) - 56.25vw);
   --picture-top: 0px;
 }
 
-.player[data-live='upright'] .stage,
-.player[data-live='fold'] .stage,
-.player[data-live='turned'] .stage {
+.player[data-layout='upright'] .stage,
+.player[data-layout='fold'] .stage,
+.player[data-layout='turned'] .stage {
   top: var(--picture-top);
   bottom: auto;
   block-size: 56.25vw;
 }
 
-.player[data-live='turned'] .stage {
+.player[data-layout='turned'] .stage {
   max-block-size: calc(var(--viewport-block-size) - 8.5rem - var(--safe-area-bottom));
 }
 
-:root[data-ui='touch'] .player[data-live] .statusBar,
-:root[data-ui='touch'] .player[data-live] .autoBar {
+:root[data-ui='touch'] .player[data-layout] .statusBar,
+:root[data-ui='touch'] .player[data-layout] .autoBar {
   top: var(--space-5);
 }
 
-:root[data-ui='touch'] .player[data-live='upright'] .statusBar,
-:root[data-ui='touch'] .player[data-live='upright'] .autoBar,
-:root[data-ui='touch'] .player[data-live='fold'] .statusBar,
-:root[data-ui='touch'] .player[data-live='fold'] .autoBar {
+:root[data-ui='touch'] .player[data-layout='upright'] .statusBar,
+:root[data-ui='touch'] .player[data-layout='upright'] .autoBar,
+:root[data-ui='touch'] .player[data-layout='fold'] .statusBar,
+:root[data-ui='touch'] .player[data-layout='fold'] .autoBar {
   top: calc(var(--picture-top) + var(--space-3));
   margin-block-start: 0;
 }
 
 /* The line after an automatic choice, clear of the state's chip. */
-:root[data-ui='touch'] .player[data-live] .autoBar {
+:root[data-ui='touch'] .player[data-layout] .autoBar {
   margin-block-start: calc(var(--safe-area-top) + var(--control-height));
 }
 
 /* A phone sideways, the Fold in full screen: the whole height; the round keys stand in the bands beside
    the picture, Back at the start, the others one under another at the end, or on the picture without
    bands. */
-.player[data-live='side'] {
+.player[data-layout='side'] {
   --table-room: calc(7.75rem + var(--safe-area-bottom));
 }
 
-.player[data-live='side'] .top {
+.player[data-layout='side'] .top {
   position: relative;
   align-items: flex-start;
 }
 
-.player[data-live='side'] .top > .button {
+.player[data-layout='side'] .top > .button {
   margin-block-start: 0;
   margin-inline-start: 0;
 }
 
-.player[data-live='side'] .top > .topGap ~ .button {
+.player[data-layout='side'] .top > .topGap ~ .button {
   position: absolute;
   top: calc(var(--space-4) + var(--safe-area-top));
   /* stylelint-disable-next-line logical-css/require-logical-properties -- mirrored below */
   right: calc(var(--page-margin-inline) + var(--safe-area-end));
 }
 
-[dir='rtl'] .player[data-live='side'] .top > .topGap ~ .button {
+[dir='rtl'] .player[data-layout='side'] .top > .topGap ~ .button {
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the end, right to left */
   right: auto;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the end, right to left */
   left: calc(var(--page-margin-inline) + var(--safe-area-end));
 }
 
-.player[data-live='side'] .top > .topGap + .button + .button {
+.player[data-layout='side'] .top > .topGap + .button + .button {
   margin-block-start: 3.75rem;
 }
 
-.player[data-live='side'] .top > .topGap + .button + .button + .button {
+.player[data-layout='side'] .top > .topGap + .button + .button + .button {
   margin-block-start: 7.5rem;
 }
 
-.overlay[data-live][data-shown] .top,
-.overlay[data-live][data-shown] .failure,
-.overlay[data-live][data-shown] .centre,
+.overlay[data-layout][data-shown] .top,
+.overlay[data-layout][data-shown] .centre,
 .slot[data-on] {
   opacity: 1;
   visibility: visible;
@@ -1196,7 +974,52 @@
   pointer-events: none;
 }
 
-/* The live table's keys answer while it is on screen by itself too, after a zap. */
-.player:not([data-settling]) .overlay[data-live] .slot[data-on] button {
+/* The table's keys answer while it is on screen by itself too, after a zap. */
+.player:not([data-settling]) .overlay[data-layout] .slot[data-on] button {
   pointer-events: auto;
+}
+
+/* Nothing plays (UX §4.14): the shell's wall and its lamp show through, the picture is out of the way,
+   and what is longer than its room scrolls under a finger. */
+.player[data-halt] {
+  background-color: transparent;
+  pointer-events: none;
+}
+
+.player[data-halt] .stage {
+  visibility: hidden;
+}
+
+.player[data-halt] .slot[data-on] {
+  pointer-events: auto;
+}
+
+.player[data-halt][data-layout='side'] .top {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+/* The next episode's card (UX §4.11.2): under the picture on an upright phone, over its foot elsewhere. */
+.player[data-layout] .cardBar,
+.player[data-layout] .cardBar[data-raised] {
+  bottom: calc(var(--table-room, 0px) + var(--space-2));
+}
+
+.player[data-layout='upright']:not([data-live]) {
+  --table-room: calc(19.25rem + var(--safe-area-bottom));
+}
+
+.player[data-layout='upright'] .card {
+  flex: 1 1 100%;
+  max-inline-size: none;
+}
+
+.player[data-layout='upright'] .cardButton:first-child {
+  flex: 1 1 auto;
+}
+
+.player[data-layout='upright'] .cardButton {
+  white-space: nowrap;
 }
