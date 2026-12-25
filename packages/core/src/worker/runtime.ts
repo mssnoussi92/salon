@@ -49,6 +49,7 @@ import type { CatalogueRepository, DataClient, IndexPlace } from '../data/index.
 import {
   createCachedSearch,
   createCatalogueRepository,
+  createFirstAnswers,
   createIndexPages,
   createRequestScheduler,
   createTagRules,
@@ -113,8 +114,9 @@ function createProvider<Config>(
 export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   const { clock, log, limits, storage, deleteDatabase } = deps;
   const sources = deps.sources ?? [xtreamDataFactory];
+  const answers = createFirstAnswers(deps.transport, clock);
   const http = createRequestScheduler({
-    transport: deps.transport,
+    transport: answers.transport,
     clock,
     log,
     ...(deps.random === undefined ? {} : { random: deps.random }),
@@ -125,6 +127,15 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     log,
     role: 'device',
     maxCategoryBytes: limits.maxCategoryBytes,
+  };
+  /** The same scheduler, asked once each time (`answerWithinMs`): the source's own options can't say it. */
+  const onceDeps: SourceDeps = {
+    ...sourceDeps,
+    http: {
+      kind: http.kind,
+      canSetRestrictedHeaders: http.canSetRestrictedHeaders,
+      send: (request) => http.send({ ...request, retry: 'never' }),
+    },
   };
   const budget =
     limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
@@ -166,10 +177,11 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     config: unknown,
     secrets: SourceSecrets,
     op: OperationId,
+    from = sourceDeps,
   ): SourceProvider {
     const factory = sources.find((candidate) => candidate.type === sourceType);
     if (factory === undefined) throw fail('UNKNOWN', op);
-    return createProvider(factory, config, secrets, sourceDeps, op);
+    return createProvider(factory, config, secrets, from, op);
   }
 
   function opened(accountId: AccountId, op: OperationId): Session {
@@ -194,7 +206,9 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   return {
     async openSession(request) {
       const { accountId } = request;
-      const provider = providerFor(request.sourceType, request.config, request.secrets, 'start');
+      const { sourceType, config, secrets } = request;
+      const provider = providerFor(sourceType, config, secrets, 'start');
+      let once: SourceProvider | undefined;
       endSession(accountId);
       const ticket = {};
       opening.set(accountId, ticket);
@@ -212,6 +226,8 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
       const catalogue = createCatalogueRepository({
         accountId,
         source: provider,
+        firstAnswer: answers.wait,
+        sourceOnce: () => (once ??= providerFor(sourceType, config, secrets, 'start', onceDeps)),
         db,
         clock,
         log,
@@ -229,7 +245,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
       });
       sessions.set(accountId, { provider, catalogue, secrets: provider.secretsForRedaction() });
       publishSecrets();
-      log.info('data session opened', { sourceType: request.sourceType });
+      log.info('data session opened', { sourceType });
       return provider.capabilities();
     },
 
