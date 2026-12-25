@@ -1,17 +1,18 @@
 // Live TV's category options (US-63b; US-48 AC1–AC3; 05 §4.6, §4.16, §5.8): ⋯ Category options in
-// the toolbar (keys, the mouse) and the phone's header row, a right click on a rail category, a
-// long press in the phone's category sheet; Hide this category writes the override through
+// the TV's toolbar, on a category's row on the laptop and in the phone's title line, a right click on
+// a rail category, a long press in the phone's category sheet; Hide this category writes the override through
 // CORE-18b's ContentLanguageService, selects the next category and says where it comes back.
 // Favourites has none. The real shell, focus engine and virtualiser; placeholders only.
 import { createContentLanguageService, type ContentLanguageService } from '@salon/core/app';
 import { writable } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { LONG_PRESS_MS } from '../home/long-press.ts';
+import { headerEn } from '../../shell/header/messages.en.ts';
 import { languagesEn } from '../languages/messages.en.ts';
 import { languagesFr } from '../languages/messages.fr.ts';
 import { LIBRARY, memoryLibrary, type MemoryLibrary } from '../languages/test-support.tsx';
 import { manualClock } from '../player/test-support.tsx';
-import { LONG_PRESS_MS } from './live-screen.tsx';
 import { liveEn } from './messages.en.ts';
 import {
   cached,
@@ -203,35 +204,33 @@ describe('the mouse (05 §4.16)', () => {
     const { l, prefs } = await start({ uiMode: 'desktop' });
     sync(() => options(l)?.click());
     await settle();
-    expect(options(l)?.getAttribute('aria-expanded')).toBe('true');
+    expect(menuTitle()).toBe('Category 1');
     sync(() => menuItem(languagesEn['languages.options.cancel']).click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(options(l)?.getAttribute('aria-expanded')).toBe('false');
     expect(prefs.overrides().size).toBe(0);
   });
 });
 
 describe('touch (05 §5.8)', () => {
-  it('⋯ in the header row opens the sheet with Hide alone; a tap hides the category', async () => {
+  it('⋯ in the title line opens the sheet: how many channels, and Hide; a tap hides the category', async () => {
     const { l, prefs } = await start({ uiMode: 'touch' });
-    sync(() => options(l)?.click());
-    await settle();
-    expect(menuTitle()).toBe('Category 1');
-    expect(menuItems()).toEqual([languagesEn['languages.options.hide']]);
-    sync(() => menuItem(languagesEn['languages.options.hide']).click());
-    await settle();
-    expect(prefs.overrides().get('live:100')).toBe('hide');
-    expect(l.host.querySelector('main button[aria-haspopup="menu"]')?.textContent).toContain(
-      'Category 2',
+    const more = [...l.host.querySelectorAll<HTMLButtonElement>('header button')].find(
+      (each) => each.getAttribute('aria-label') === headerEn['header.more'],
     );
+    sync(() => more?.click());
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Category 1'));
+    expect(dialog()?.textContent).toContain('5 channels');
+    sync(() => l.button(languagesEn['languages.options.hide']).click());
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(prefs.overrides().get('live:100')).toBe('hide');
+    expect(l.heading()).toBe('Category 2 · 5 channels');
   });
 
   it('a long press on a category in the sheet closes it and opens that category’s options', async () => {
     const { l, prefs } = await start({ uiMode: 'touch' });
-    sync(() =>
-      l.host.querySelector<HTMLButtonElement>('main button[aria-haspopup="menu"]')?.click(),
-    );
+    sync(() => l.button(liveEn['live.category.all']).click());
     await settle();
     const row = [...(dialog()?.querySelectorAll('[data-focus-index]') ?? [])].find(
       (each) => each.textContent === 'Category 2',
@@ -254,10 +253,8 @@ describe('touch (05 §5.8)', () => {
     sync(() => hide.click());
     await settle();
     expect(prefs.overrides().get('live:101')).toBe('hide');
-    // Not the selected one: Category ▾ keeps Category 1.
-    expect(l.host.querySelector('main button[aria-haspopup="menu"]')?.textContent).toContain(
-      'Category 1',
-    );
+    // Not the selected one: Category 1 stays open.
+    expect(l.heading()).toContain('Category 1');
   });
 });
 

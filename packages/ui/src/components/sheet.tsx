@@ -16,6 +16,8 @@ export interface SheetProps {
   /** The title's element ID: give the same to `openDialog({ labelledBy })`. */
   readonly titleId: string;
   readonly title: string;
+  /** Before the title: a channel's plate (05 §4.6). */
+  readonly art?: ComponentChildren;
   /** The ✕: closes it, as Back does. */
   readonly onClose: () => void;
   /** The local focus ID entered first (the chosen option); default the ✕. */
@@ -110,12 +112,13 @@ export function Sheet(props: SheetProps) {
     >
       <div
         ref={drag.ref}
-        class={styles.grab}
+        class={cx(styles.grab, props.art !== undefined && styles.withArt)}
         onPointerDown={drag.onPointerDown}
         onPointerMove={drag.onPointerMove}
         onPointerUp={drag.onPointerUp}
         onPointerCancel={drag.onPointerCancel}
       >
+        {props.art}
         <h2 id={props.titleId} class={cx(styles.title, styles.sheetTitle)}>
           {props.title}
         </h2>

@@ -26,7 +26,7 @@ import {
   type LiveOptions,
 } from './test-support.tsx';
 import { SLOW_MS } from './live-view.ts';
-import { tvHalf } from './tv-half.ts';
+import { viewOf } from './views.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -79,8 +79,8 @@ const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-f
 
 describe('who gets it', () => {
   it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
-    // The first test of the file: nothing has loaded the TV's half, so it is the screen that asks for it.
-    expect(tvHalf.views.get()).toBeNull();
+    // The first test of the file: nothing has loaded the TV's look, so it is the screen that asks for it.
+    expect(viewOf('tv').views.get()).toBeNull();
     const l = await startLive({ setup: standard, uiMode: 'desktop' });
     l.press('left');
     l.press('down');
@@ -95,7 +95,7 @@ describe('who gets it', () => {
       await l.open('/live');
     };
     await choose('tv');
-    await vi.waitFor(() => expect(tvHalf.views.get()).not.toBeNull());
+    await vi.waitFor(() => expect(viewOf('tv').views.get()).not.toBeNull());
     await settle();
     expect(stage(l, 'words')).not.toBeNull();
     expect([l.heading(), l.focused()]).toEqual(['Category 2 · 40 channels', 'channels-101']);

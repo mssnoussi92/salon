@@ -125,7 +125,7 @@ export function SideSheet(props: SideSheetProps) {
   ));
   if (touch) {
     return (
-      <Sheet {...{ id, titleId, title, defaultChild }} onClose={props.onClose}>
+      <Sheet {...{ id, titleId, title, art, defaultChild }} onClose={props.onClose}>
         {list}
       </Sheet>
     );

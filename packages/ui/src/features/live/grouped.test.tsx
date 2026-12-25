@@ -5,11 +5,11 @@
 // the zap list each row plays with, and Favourites across the libraries.
 import type { GroupedChannels, GroupedRail } from '@salon/core/app';
 import { fail } from '@salon/core/domain';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spokenText } from '../../components/test-support.tsx';
-import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
+import { LONG_PRESS_MS } from '../home/long-press.ts';
 import { languagesEn } from '../languages/messages.en.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
@@ -23,7 +23,6 @@ import {
   SPARE,
   type FakeAccounts,
 } from './grouped.test-support.ts';
-import { LONG_PRESS_MS } from './live-screen.tsx';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
@@ -88,6 +87,8 @@ function own(catalogue: FakeCatalogue): void {
 /** Bidi isolates are for the eye only. */
 const plain = (text: string): string => text.replace(/[\u2066-\u2069]/g, '');
 const main = (l: Live): string => plain(l.host.querySelector('main')?.textContent ?? '');
+/** The page with the laptop's wall over it. */
+const page = (l: Live): string => plain(l.host.textContent ?? '');
 const heading = (l: Live): string => plain(l.heading() ?? '');
 const railNames = (l: Live): (string | null)[] =>
   [...l.host.querySelectorAll('main nav [data-focus-index]')].map((each) => each.textContent);
@@ -96,6 +97,14 @@ const statuses = (l: Live): string[] =>
     plain(each.textContent ?? ''),
   );
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
+/** The row of the sheet whose words are `text`. */
+const line = (text: string): HTMLElement => {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(
+    (each) => plain(each.textContent ?? '') === text,
+  );
+  if (found === undefined) throw new Error(`no "${text}" in the sheet`);
+  return found;
+};
 /** What the player was last asked to play. */
 const playing = (l: Live): unknown => l.playback.play.mock.lastCall?.[0];
 const lastRoute = (l: Live): string | undefined => l.writes[l.writes.length - 1];
@@ -132,8 +141,7 @@ describe('TV and desktop', () => {
       }),
     );
     expect(plain(spokenText(l.row('Channel 1')))).toBe('1001 Channel 1 , also on Backup');
-    expect(plain(spokenText(l.row('Channel 2')))).toBe('3002 Channel 2');
-    expect(l.row('Channel 2').textContent).toContain('2 sources');
+    expect(plain(spokenText(l.row('Channel 2')))).toBe('3002 Channel 2 , 2 sources');
   });
 
   it('a row of the TV says how many sources it has, and on which accounts; OK plays the first (AC3)', async () => {
@@ -306,10 +314,10 @@ describe.each(['touch', 'tv', 'desktop'] as const)(
       await settle();
       expect(heading(l)).toBe('News · 3 channels · 3 accounts');
       expect(loading(l)).toEqual([liveEn['live.awaiting']]);
-      // The way to the other entries: the Category button on the phone, the rail elsewhere.
+      // The way to the other entries: the chips on the phone, the rail elsewhere.
       const way =
         uiMode === 'touch'
-          ? (l.host.querySelector('main button[aria-haspopup="menu"]')?.textContent ?? '')
+          ? (l.host.querySelector('[data-focus-id$="/slot"]')?.textContent ?? '')
           : railNames(l).join('|');
       expect(plain(way)).toContain('News');
       expect(l.focused()).toBe('channels-en%20news');
@@ -427,7 +435,7 @@ describe('the accounts left out (AC2)', () => {
     });
     accounts.lists.channels.mockRejectedValue(fail('AUTH_REFUSED', 'load-category'));
     const l = await start(accounts);
-    expect(main(l)).toContain('From “Backup”');
+    expect(page(l)).toContain('From “Backup”');
     sync(() => l.button(labelFor('replace')).click());
     await settle();
     expect(lastRoute(l)).toBe(`#/accounts/${BACKUP.id}/replace`);
@@ -438,7 +446,7 @@ describe('the accounts left out (AC2)', () => {
     accounts.lists.rail.mockRejectedValue(fail('PROVIDER_DOWN', 'load-categories'));
     const l = await start(accounts);
     expect(l.host.querySelector('main nav')).toBeNull();
-    expect(main(l)).toContain('From “Trial Monday”');
+    expect(page(l)).toContain('From “Trial Monday”');
     accounts.lists.rail.mockResolvedValue(RAIL);
     accounts.lists.channels.mockResolvedValue(ROWS);
     sync(() => l.button(labelFor('retry')).click());
@@ -449,14 +457,17 @@ describe('the accounts left out (AC2)', () => {
 });
 
 describe('touch', () => {
-  it('Category ▾, the short count with the long one for screen readers, the entries in the sheet', async () => {
-    // Under 600 wide: the phone's layout.
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      media: query,
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+  /** A long press on `text`'s row; then the finger lifts and touches the sheet. */
+  async function hold(l: Live, text: string): Promise<void> {
+    const target = l.row(text);
+    touch('pointerdown', target);
+    l.clock.advance(LONG_PRESS_MS);
+    await settle();
+    touch('pointerup', target);
+    touch('pointerdown', dialog() ?? target);
+  }
+
+  it('the chips, the short count with the long one for screen readers, the entries in the sheet', async () => {
     const l = await start(answering(), { uiMode: 'touch' });
     const count = [...l.host.querySelectorAll('main p')].find((p) =>
       p.textContent?.includes('acc.'),
@@ -464,9 +475,8 @@ describe('touch', () => {
     expect(count?.textContent).toBe('3 channels · 3 acc.3 channels · 3 accounts');
     expect(count === undefined ? '' : spokenText(count)).toBe('3 channels · 3 accounts');
     expect(heading(l)).toBe('News · 3 channels · 3 accounts');
-    const category = l.host.querySelector<HTMLButtonElement>('main button[aria-haspopup="menu"]');
-    expect(category?.textContent).toContain('News');
-    sync(() => category?.click());
+    expect(l.button('News').getAttribute('aria-current')).toBe('true');
+    sync(() => l.button(liveEn['live.category.all']).click());
     await settle();
     sync(() => l.row('Cinema').click());
     await settle();
@@ -474,29 +484,22 @@ describe('touch', () => {
     expect(heading(l)).toContain('Cinema');
   });
 
-  it('a tap plays; a long press names the sources in the row’s menu', async () => {
+  it('a row says how many accounts have it, and which others', async () => {
     const l = await start(answering(), { uiMode: 'touch' });
-    const first = l.row('Channel 1');
-    touch('pointerdown', first);
-    l.clock.advance(LONG_PRESS_MS);
-    await settle();
-    expect(plain(dialog()?.textContent ?? '')).toContain('SourcesTrial Monday (plays first)Backup');
-    touch('pointerup', first);
-    touch('pointerdown', dialog() ?? first);
-    sync(() => l.button(liveEn['live.menu.watch']).click());
-    await settle();
-    expect(lastRoute(l)).toBe('#/play/live/1001');
+    expect(plain(spokenText(l.row('Channel 1')))).toBe('1001 Channel 1 , also on Backup');
+    expect(plain(l.row('Channel 1').textContent ?? '')).toContain('Channel 12');
+    expect(plain(l.row('Channel 2').textContent ?? '')).toBe('C21002Channel 2');
   });
 
-  it('the row’s menu chooses its source: "Play from “Backup”" plays Backup’s copy (US-67b)', async () => {
+  it('a long press: the sheet names the sources on one row, which opens their list (US-67b)', async () => {
     const l = await start(answering(), { uiMode: 'touch' });
-    const first = l.row('Channel 1');
-    touch('pointerdown', first);
-    l.clock.advance(LONG_PRESS_MS);
+    await hold(l, 'Channel 1');
+    expect(plain(dialog()?.textContent ?? '')).toContain(
+      'SourcesTrial Monday (plays first) • Backup',
+    );
+    sync(() => line('SourcesTrial Monday (plays first) • Backup').click());
     await settle();
-    touch('pointerup', first);
-    touch('pointerdown', dialog() ?? first);
-    sync(() => l.button(liveEn['live.menu.from']('Backup')).click());
+    sync(() => line('Backup').click());
     await settle();
     expect(dialog()).toBeNull();
     expect(lastRoute(l)).toBe(`#/play/live/2001?acc=${BACKUP.id}`);
@@ -505,6 +508,29 @@ describe('touch', () => {
       item: { id: '2001' },
       zapList: { index: 0 },
     });
+  });
+
+  it('Back in the list of sources comes back to the channel’s sheet', async () => {
+    const l = await start(answering(), { uiMode: 'touch' });
+    await hold(l, 'Channel 1');
+    sync(() => line('SourcesTrial Monday (plays first) • Backup').click());
+    await settle();
+    l.press('back');
+    await settle();
+    expect(l.button(liveEn['live.sheet.add'])).toBeDefined();
+    l.press('back');
+    await settle();
+    expect(dialog()).toBeNull();
+  });
+
+  it('the Fold opened: one row per account at once, the first says that it plays first', async () => {
+    const l = await start(answering(), { uiMode: 'touch', viewport: { width: 884, height: 1104 } });
+    expect(railNames(l)).toEqual(['News', 'Sports', 'Cinema']);
+    await hold(l, 'Channel 1');
+    sync(() => line('Trial Monday(plays first)').click());
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(playing(l)).toMatchObject({ accountId: MONDAY.id, item: { id: '1001' } });
   });
 });
 
@@ -559,16 +585,15 @@ describe('the zap list and the source chooser (US-67b)', () => {
     expect(l.index()).toBe(2);
   });
 
-  it('a right click opens the row’s menu; its account’s second copy plays from it', async () => {
+  it('a right click opens the channel’s sheet; its account’s second copy plays from it', async () => {
     const l = await start(answering());
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
     sync(() => l.row('Channel 3').dispatchEvent(menu));
     await settle();
     expect(menu.defaultPrevented).toBe(true);
-    const from = liveEn['live.menu.from']('Spare');
     // Spare has it twice: each line names its channel.
-    expect(l.button(`${from} · ${isolate('Channel 3')}`)).toBeDefined();
-    sync(() => l.button(`${from} · ${isolate('Channel 3 HD')}`).click());
+    expect(line('SpareChannel 3')).toBeDefined();
+    sync(() => line('SpareChannel 3 HD').click());
     await settle();
     expect(lastRoute(l)).toBe(`#/play/live/3004?acc=${SPARE.id}`);
     // The chosen copy stands in its row's place; the others play their first source.
@@ -579,13 +604,13 @@ describe('the zap list and the source chooser (US-67b)', () => {
     ]);
   });
 
-  it('a row with one source has no "Play from" line', async () => {
+  it('a row with one source: the sheet has no Sources', async () => {
     const l = await start(answering());
-    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
-    sync(() => l.row('Channel 2').dispatchEvent(menu));
+    l.press('down');
+    l.press('right');
     await settle();
-    expect(dialog()?.textContent).toContain(liveEn['live.menu.watch']);
-    expect(plain(dialog()?.textContent ?? '')).not.toContain('Play from');
+    expect(l.button(liveEn['live.sheet.add'])).toBeDefined();
+    expect(dialog()?.textContent).not.toContain(liveEn['live.sources.title'](1));
   });
 });
 
@@ -598,9 +623,12 @@ describe('Favourites across the accounts (US-67b)', () => {
     const l = await start(accounts);
     expect(railNames(l)).toEqual([liveEn['live.favourites'], 'News', 'Sports', 'Cinema']);
     expect(heading(l)).toBe(`${liveEn['live.favourites']} · 2 channels · 3 accounts`);
-    expect(l.row('Channel 3').textContent).toContain('3 sources');
+    expect(plain(spokenText(l.row('Channel 3')))).toBe('2003 Channel 3 , also on Spare');
     expect(accounts.lists.channels).not.toHaveBeenCalled();
-    expect(() => l.button(languagesEn['languages.options'])).toThrow();
+    const [favourites, news] = l.host.querySelectorAll('main nav li');
+    const options = `[aria-label="${languagesEn['languages.options']}"]`;
+    expect(news?.querySelector(options)).not.toBeNull();
+    expect(favourites?.querySelector(options)).toBeNull();
     sync(() => l.row('Channel 1').click());
     await settle();
     expect(playing(l)).toMatchObject({
@@ -617,16 +645,16 @@ describe('Favourites across the accounts (US-67b)', () => {
 });
 
 describe('one account’s Live TV (AC7)', () => {
-  it('not grouped under All accounts: its own screen, "From “‹nickname›”" above the toolbar', async () => {
+  it('not grouped under All accounts: its own screen, "From “‹nickname›”" over the list', async () => {
     const accounts = fakeAccounts([MONDAY, BACKUP], { grouped: false });
     const l = await start(accounts, { setup: own });
     expect(railNames(l)).toEqual(['Category 1', 'Category 2']);
     expect(heading(l)).toBe('Category 1 · 4 channels');
-    expect(main(l)).toContain('From “Trial Monday”');
+    expect(page(l)).toContain('From “Trial Monday”');
     expect(accounts.lists.rail).not.toHaveBeenCalled();
     // One account chosen (the chooser's): as before, with no line.
     sync(() => accounts.view.set('one'));
-    expect(main(l)).not.toContain('From');
+    expect(page(l)).not.toContain('From');
   });
 
   it('an account that stops taking part while the screen is open: the other’s, in place', async () => {
@@ -636,7 +664,7 @@ describe('one account’s Live TV (AC7)', () => {
     sync(() => accounts.grouped.set(false));
     await settle();
     expect(railNames(l)).toEqual(['Category 1', 'Category 2']);
-    expect(main(l)).toContain('From “Trial Monday”');
+    expect(page(l)).toContain('From “Trial Monday”');
     l.press('down');
     expect(l.focused()).toBeDefined();
   });
@@ -644,7 +672,7 @@ describe('one account’s Live TV (AC7)', () => {
   it('one saved account: exactly as before', async () => {
     const l = await startLive({ setup: own });
     expect(heading(l)).toBe('Category 1 · 4 channels');
-    expect(main(l)).not.toContain('From');
+    expect(page(l)).not.toContain('From');
     expect(statuses(l)).toEqual([]);
   });
 });
@@ -664,12 +692,14 @@ describe('French', () => {
     expect(liveFr['live.accounts.short'](2)).toBe('2 cptes');
   });
 
-  it('the row’s source chooser', async () => {
+  it('the sources in the channel’s sheet', async () => {
     const l = await start(answering(), { uiMode: 'touch', locale: 'fr-FR' });
     const first = l.row('Channel 1');
     touch('pointerdown', first);
     l.clock.advance(LONG_PRESS_MS);
     await settle();
-    expect(plain(dialog()?.textContent ?? '')).toContain('Lire depuis «\u00a0Backup\u00a0»');
+    expect(plain(dialog()?.textContent ?? '')).toContain(
+      'SourcesTrial Monday (lue en premier) • Backup',
+    );
   });
 });
