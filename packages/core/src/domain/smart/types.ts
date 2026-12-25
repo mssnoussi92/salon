@@ -6,6 +6,8 @@
 // backup, and it says "the last 3 years". `SmartWhere` is what one index is asked: absolute, so the
 // companion needs no calendar and keeps nothing.
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
+import type { TrackLang } from '../language-prefs.ts';
+import type { SalonCategoryId, SalonView } from '../salon/category.ts';
 
 /** Films or series, never both: they have rails, IDs and lists of their own. No channels. */
 export type SmartKind = Exclude<CatalogueKind, 'live'>;
@@ -85,17 +87,24 @@ export interface SmartCategory {
   readonly filter: SmartFilter;
 }
 
-/** The device setting `smart.categories`: no account, no host, nothing of a provider but the names left out. */
+/**
+ * The device setting `smart.categories`: no account, no host, nothing of a provider but the names left
+ * out. What it says of Salon's own list (US-72) is read whole by `salonChoicesOf` (core/app/salon).
+ */
 export interface SmartCategories {
   /** In the order they were made: after the presets on the rail. At most 20. */
   readonly own: readonly SmartCategory[];
-  /** Presets taken off the rail. */
-  readonly hidden: readonly PresetId[];
+  /** Taken off the rail: presets, and entries of Salon's own list (US-72; ADR-0024 §7). */
+  readonly hidden: readonly (PresetId | SalonCategoryId)[];
   /**
    * The rows of Home, by ID: two at most. Absent: nobody chose yet, and Home has the recent films in
    * the household's first language. Empty: no row.
    */
   readonly home?: readonly string[];
+  /** The list that the sections open with (US-72). Absent: nobody chose, and it is Salon's. */
+  readonly view?: SalonView;
+  /** The order of the languages in Salon's list, each once. Absent: Arabic, French, English. */
+  readonly languages?: readonly TrackLang[];
 }
 
 /**
