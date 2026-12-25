@@ -145,7 +145,7 @@ async function offered(
   p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
   const failure = { ctx, error, external: [] };
   const say: Say = async (next) => {
-    p.act(() => state.set({ ...next, failure } as Run));
+    p.act(() => state.set({ ...next, failure }));
     await atRest();
   };
   await say(first);
@@ -273,16 +273,21 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
         playerFr['player.sources.more'],
       ]);
       const seen = new Map(first);
+      const wrong: string[] = [];
       for (const next of others) {
         await p.say(next);
         for (const key of keysOf(p)) {
           const [now, before] = [box(key), seen.get(key)];
-          if (before === undefined) {
-            // One that comes takes the place of nothing that was there.
-            for (const other of seen.values()) expect(isOver(now, other)).toBe(false);
-            seen.set(key, now);
-          } else expect([now.left, now.top]).toEqual([before.left, before.top]);
+          // One that comes takes the place of nothing that was there.
+          if (before === undefined && [...seen.values()].some((one) => isOver(now, one))) {
+            wrong.push(`${key.textContent} covers another's place`);
+          }
+          if (before !== undefined && (now.left !== before.left || now.top !== before.top)) {
+            wrong.push(`${key.textContent} moved by ${String(now.top - before.top)}`);
+          }
+          seen.set(key, now);
         }
+        expect(wrong).toEqual([]);
         for (const key of first.keys()) expect(key.isConnected).toBe(true);
       }
     });
