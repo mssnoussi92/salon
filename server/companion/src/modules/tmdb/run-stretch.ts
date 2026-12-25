@@ -8,8 +8,11 @@ import type { FileProblem, IndexFiles } from '../search-index/types.ts';
 import { createEndSwitch, endWorker, type EndSwitch } from '../search-index/worker-end.ts';
 import type { FilledFile, StretchEnd, StretchOrder } from './stretch.ts';
 
-/** Beside the indexes in memory, and never beside a build (ADR-0011 §6). */
-export const STRETCH_HEAP_MB = { old: 80, young: 16 } as const;
+/**
+ * Beside the indexes in memory, and never beside a build (ADR-0011 §6). V8 rounds the young part: 16
+ * would be 24, so above the limit that the worker looks for, and no stretch would run.
+ */
+export const STRETCH_HEAP_MB = { old: 80, young: 24 } as const;
 
 /** The companion has 4 s to stop, and a build waits for this too. */
 export const STOP_MS = 3_000;

@@ -3,11 +3,12 @@
 // whether it is good. A backup doesn't have it: after a restore it is missing, and the start's
 // warning, `health` and Diagnostics say so.
 //
-// It is read when a stretch of a pass starts (modules/tmdb/passes.ts), and kept nowhere here.
-import { accessSync, constants, readFileSync, statSync } from 'node:fs';
+// It is read when a stretch of a pass starts (modules/tmdb/passes.ts) and when its state is asked, and
+// kept nowhere here.
+import { readFileSync } from 'node:fs';
 
 /**
- * `present`: a file that this companion can read, and that isn't empty. `refused`: TMDB said no to it,
+ * `present`: a file that this companion can read, and that isn't blank. `refused`: TMDB said no to it,
  * the last time it was asked.
  */
 export type TmdbKeyState = 'present' | 'missing' | 'refused';
@@ -22,28 +23,19 @@ export interface TmdbKey {
   accepted(): void;
 }
 
-function isThere(file: string): boolean {
-  try {
-    accessSync(file, constants.R_OK);
-    const found = statSync(file);
-    return found.isFile() && found.size > 0;
-  } catch {
-    return false;
-  }
-}
-
 export function createTmdbKey(file: string): TmdbKey {
   let isRefused = false;
+  const read = (): string | undefined => {
+    try {
+      // A file ends with a line, and a header can't.
+      return readFileSync(file, 'utf8').trim() || undefined;
+    } catch {
+      return undefined;
+    }
+  };
   return {
-    state: () => (!isThere(file) ? 'missing' : isRefused ? 'refused' : 'present'),
-    read() {
-      try {
-        // A file ends with a line, and a header can't.
-        return readFileSync(file, 'utf8').trim() || undefined;
-      } catch {
-        return undefined;
-      }
-    },
+    state: () => (read() === undefined ? 'missing' : isRefused ? 'refused' : 'present'),
+    read,
     refused() {
       isRefused = true;
     },

@@ -59,7 +59,11 @@ export function jumpingClock(from: number): Clock & { spend(ms: number): void } 
  * Their numbers with the English word for each, from the two genre pages of the public documentation
  * (2026-12-25), and where it goes.
  */
-export const GENRE_TABLE: readonly (readonly [number: number, word: string, ours: readonly GenreId[]])[] = [
+export const GENRE_TABLE: readonly (readonly [
+  number: number,
+  word: string,
+  ours: readonly GenreId[],
+])[] = [
   [28, 'Action', ['action']],
   [12, 'Adventure', ['action']],
   [16, 'Animation', ['animation']],

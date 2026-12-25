@@ -41,7 +41,10 @@ describe('their lists of today, against the table', () => {
 
   it('are two requests, and nothing is unknown or changed when they are the documentation’s', async () => {
     const { client, asked } = clientOf([]);
-    expect(await checkGenres(client, never)).toEqual({ ok: true, value: { unknown: 0, changed: 0 } });
+    expect(await checkGenres(client, never)).toEqual({
+      ok: true,
+      value: { unknown: 0, changed: 0 },
+    });
     expect(asked).toEqual([
       '/3/genre/movie/list?language=en-US',
       '/3/genre/tv/list?language=en-US',
@@ -49,7 +52,11 @@ describe('their lists of today, against the table', () => {
   });
 
   it('counts a number that the table doesn’t have, and one that means something else', async () => {
-    const more = [{ id: 4_001, name: 'Drama' }, { id: 35, name: 'Horror' }, { id: 10770, name: 'War' }];
+    const more = [
+      { id: 4_001, name: 'Drama' },
+      { id: 35, name: 'Horror' },
+      { id: 10770, name: 'War' },
+    ];
     expect(await checkGenres(listing(...more), never)).toEqual({
       ok: true,
       value: { unknown: 1, changed: 2 },
@@ -63,7 +70,10 @@ describe('their lists of today, against the table', () => {
     expect(await checkGenres({ get: () => Promise.resolve(refused) }, never)).toEqual(refused);
     for (const value of [null, {}, { genres: 'x' }]) {
       const client = { get: () => Promise.resolve({ ok: true, value } as const) };
-      expect(await checkGenres(client, never)).toEqual({ ok: false, error: { code: 'bad-answer' } });
+      expect(await checkGenres(client, never)).toEqual({
+        ok: false,
+        error: { code: 'bad-answer' },
+      });
     }
   });
 });

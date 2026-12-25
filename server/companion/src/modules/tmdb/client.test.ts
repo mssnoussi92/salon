@@ -16,13 +16,7 @@ import {
 } from './client.ts';
 import { lookUp } from './look-up.ts';
 import { questionOf } from './question.ts';
-import {
-  mockTmdb,
-  startMockTmdb,
-  testClock,
-  TOKEN,
-  type MockServer,
-} from './tmdb.test-support.ts';
+import { mockTmdb, startMockTmdb, testClock, TOKEN, type MockServer } from './tmdb.test-support.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
