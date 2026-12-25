@@ -24,6 +24,7 @@
   --color-bg-surface-1: var(--color-key-low);
   --table-lead: var(--space-6);
   --screen-block-size: calc(var(--viewport-block-size) - var(--table-top) - var(--table-lead));
+  --page-block-size: var(--screen-block-size);
 
   position: relative;
   min-block-size: calc(var(--viewport-block-size) - var(--table-top));

@@ -15,8 +15,9 @@ title's line and the table (§5).
   words with `useWall(…)`. A screen that does neither gets the plain stage: the line, then its page on
   the table. Nothing else: a screen draws no background, no title over the table and no light.
 - **The screen is the table:** `<main>` has the table's matter, its two round corners and its lit edge,
-  and starts at the table's edge. `--screen-block-size` is what is left of the window under it. The
-  document scrolls; the line stays, with the wall behind it.
+  and starts at the table's edge. `--screen-block-size` is what is left of the window under it. A page
+  that has no header on a TV writes `var(--page-block-size, 100vh)`: the same room, which only this
+  stage sets. The document scrolls; the line stays, with the wall behind it.
 - **The keys and the page:** the engine never scrolls. A list has its own reveal; a page of controls
   gives its zone `reveal={pageReveal}` (`shell/page-reveal.ts`). The wall's keys and the line bring the
   page back to its top, and a new screen starts there.

@@ -7,7 +7,7 @@
    at least the screen's box (`--screen-block-size`), without it the viewport ---- */
 .page {
   min-block-size: var(--screen-block-size, 100vh);
-  padding-block-start: calc(var(--page-margin-block) + var(--space-6));
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6) - var(--table-lead, 0rem));
   padding-block-end: calc(var(--page-margin-block) + var(--space-8));
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
