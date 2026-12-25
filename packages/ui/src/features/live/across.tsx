@@ -63,9 +63,8 @@ export function useOtherSources(sources: readonly ChannelSource[]): readonly Oth
 }
 
 /**
- * A row's sources in the order they play, a line each, the first "(plays first)" (05 §4.6): the
- * information column's (TV) and the row's menu (touch). An account that has the channel more than
- * once says which one: "Backup · Channel A HD".
+ * A row's sources in the order they play, a line each, the first "(plays first)" (05 §4.6): the row's
+ * menu. An account that has the channel more than once says which one: "Backup · Channel A HD".
  */
 export function Sources(props: {
   readonly sources: readonly ChannelSource[];

@@ -6,6 +6,7 @@ import type { ItemSummary } from '@salon/core/domain';
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
+import { SLOW_MS } from '../live/live-view.ts';
 import { MOVIES, SERIES } from './index.ts';
 import {
   ACCOUNT,
@@ -25,7 +26,6 @@ import {
   type BrowseOptions,
   type FakeCatalogue,
 } from './test-support.tsx';
-import './tv-screen.ts';
 
 let dom: Dom;
 beforeEach(() => {
@@ -44,12 +44,14 @@ function lists(list: readonly ItemSummary[] = films(40)): FakeCatalogue {
 }
 
 const onTv = (options: BrowseOptions = {}): Promise<Browse> =>
-  startBrowse({ uiMode: 'tv', tvStage: true, catalogue: lists(), ...options });
+  startBrowse({ uiMode: 'tv', catalogue: lists(), ...options });
 
 const stage = (b: Browse, part: string): HTMLElement | null =>
   b.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
 const wall = (b: Browse): string[] =>
   [...(stage(b, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+const heading = (b: Browse): string | null | undefined =>
+  b.host.querySelector('main h1')?.textContent;
 const name = (b: Browse, index: number): string | null | undefined =>
   b
     .posters()
@@ -57,7 +59,7 @@ const name = (b: Browse, index: number): string | null | undefined =>
     ?.getAttribute('aria-label');
 
 describe('who gets it', () => {
-  it('a TV whose root asks for it: the stage, and posters named by what they are', async () => {
+  it('a TV: the stage, and posters named by what they are', async () => {
     const b = await onTv();
     expect(stage(b, 'behind')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('films');
@@ -72,14 +74,27 @@ describe('who gets it', () => {
     expect(name(b, 0)).toContain('Series 1');
   });
 
-  it.each([
-    ['a TV whose root does not', { uiMode: 'tv', tvStage: false }],
-    ['a desktop', { uiMode: 'desktop', tvStage: true }],
-    ['a phone', { uiMode: 'touch', tvStage: true }],
-  ] satisfies [string, BrowseOptions][])('not %s', async (_who, options) => {
-    const b = await startBrowse({ catalogue: lists(), ...options });
+  it.each(['desktop', 'touch'] as const)('not the %s layout', async (uiMode) => {
+    const b = await startBrowse({ catalogue: lists(), uiMode });
     expect(stage(b, 'behind')).toBeNull();
     expect(b.posters().length).toBeGreaterThan(0);
+  });
+
+  it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
+    const b = await startBrowse({ catalogue: lists(), uiMode: 'desktop' });
+    b.press('down');
+    b.press('ok');
+    b.press('ok', 'up');
+    await settle();
+    expect(b.focused()).toContain('101');
+    sync(() => void b.shell.context.ui.choose('tv').catch(() => undefined));
+    await settle();
+    expect(stage(b, 'behind')).not.toBeNull();
+    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
+    sync(() => void b.shell.context.ui.choose('desktop').catch(() => undefined));
+    await settle();
+    expect(stage(b, 'behind')).toBeNull();
+    expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);
   });
 });
 
@@ -156,14 +171,17 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     expect(b.index()).toBe(0);
   });
 
-  it('today’s wall on a TV: 350 ms after the press, as before', async () => {
-    const b = await onTv({ tvStage: false });
-    opened(b);
+  it('Right once it is slow: to its Cancel; Up from there is Sort', async () => {
+    const b = await onTv();
+    b.catalogue.items.mockReturnValue(deferred<never>().promise);
     b.press('down');
-    sync(() => b.clock.advance(349));
-    expect(opened(b)).toEqual([]);
-    sync(() => b.clock.advance(1));
-    expect(opened(b)).toEqual(['101']);
+    b.press('down', 'up');
+    sync(() => b.clock.advance(300));
+    sync(() => b.clock.advance(SLOW_MS));
+    b.press('right');
+    expect(b.focused()).toBe('cancel');
+    b.press('up');
+    expect(b.focused()).toBe('sort');
   });
 });
 

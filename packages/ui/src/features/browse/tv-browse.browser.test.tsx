@@ -24,7 +24,6 @@ import {
   stopBrowses,
   type Browse,
 } from './test-support.tsx';
-import './tv-screen.ts';
 
 const LATIN = 'An example film with a long title that goes on and on';
 /** "The film of the example, and its long title": the same length, near enough. */
@@ -60,7 +59,7 @@ it.each([
   catalogue.items.mockResolvedValue(
     cached([film('1', { name: title, title, year: 2026, rating: 7.4 })]),
   );
-  const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
+  const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
   b.press('right');
   for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -91,7 +90,7 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
   const catalogue = fakeCatalogue();
   catalogue.categories.mockResolvedValue(cached(categories(1)));
   catalogue.items.mockResolvedValue(cached(films(30)));
-  const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
+  const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
   for (const key of ['right', 'right', 'down'] as const) b.press(key);
   await atRest();
@@ -170,7 +169,6 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     }
     const b = await startBrowse({
       uiMode: 'tv',
-      tvStage: true,
       locale: 'fr-FR',
       ...(accounts === undefined ? { catalogue } : { accounts }),
     });
@@ -275,7 +273,7 @@ it('by hand: the wall follows a finger to the px, the wheel a line a notch (CHOR
   const catalogue = fakeCatalogue();
   catalogue.categories.mockResolvedValue(cached(categories(20)));
   catalogue.items.mockResolvedValue(cached(films(60)));
-  const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
+  const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
   await atRest();
   const tops = (): number[] =>

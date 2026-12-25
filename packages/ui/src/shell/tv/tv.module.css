@@ -407,6 +407,16 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* "2 sources" (05 §4.6): of what is on, or of the name, it takes the end. */
+.sources {
+  display: none;
+  flex: none;
+  inline-size: 7rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  text-align: end;
+}
+
 .ends {
   flex: none;
   inline-size: 11.5rem;
@@ -493,6 +503,10 @@
   color: var(--color-text-inverse-soft);
 }
 
+.linen .sources {
+  color: inherit;
+}
+
 .linen .programme,
 .linen .star {
   color: var(--color-text-inverse);
@@ -505,6 +519,18 @@
 
 .channel[data-bare] .programme {
   display: none;
+}
+
+.channel[data-sources] .sources {
+  display: block;
+}
+
+.channel[data-sources] .programme {
+  inline-size: 27rem;
+}
+
+.channel[data-sources][data-bare] .name {
+  inline-size: 45.75rem;
 }
 
 /* On the star: the row under it is as it was. */

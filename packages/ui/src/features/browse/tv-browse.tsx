@@ -22,7 +22,7 @@ import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/ind
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
 import { isFavourites } from '../live/lists.ts';
 import type { BrowseModel } from './browse-view.ts';
-import { markerOf, type Marker } from './markers.ts';
+import { markerOf, progressFacts, type Marker } from './markers.ts';
 
 export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
@@ -220,7 +220,8 @@ export function BrowseStage({ model }: { readonly model: BrowseModel }) {
 const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as const;
 
 /**
- * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, its language chips;
+ * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, "Watched" or how much
+ * of it is left (05 §2.3: in words where there is room), its language chips;
  * with the remote on the categories, the open one and how many titles it has. In the toolbar's row, before
  * its choices: however many and long they are, the words end before them, and the title is what gives way.
  */
@@ -253,6 +254,17 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       if (on.rating !== undefined && on.rating > 0) {
         facts.push(t('browse.wall.rating', format.number(Math.round(on.rating * 10) / 10)));
       }
+      const key = model.badgeKey(on);
+      const { progress } = (key === null ? undefined : model.badges.get()?.get(key)) ?? {};
+      if (progress === 'watched') facts.push(t('components.watched'));
+      if (progress === 'inProgress') {
+        // Its record is read for this one title only: the posters read the index.
+        const record = model.progressOf(on);
+        const left = record === undefined ? undefined : progressFacts(record).leftMs;
+        facts.push(
+          left === undefined ? t('components.inprogress') : t('browse.left', format.duration(left)),
+        );
+      }
       return { title: on.title, facts: facts.join(', '), chips: model.chips.get().all(on) };
     };
   }, [model, engine, scoped, t, format]);
@@ -269,9 +281,14 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
     host.current?.append(board.node);
     const follow = (): void => board.say(words);
     follow();
-    const stops = [engine.focused, model.selected, model.list, model.items, model.chips].map(
-      (store: ReadableStore<unknown>) => store.subscribe(follow),
-    );
+    const stops = [
+      engine.focused,
+      model.selected,
+      model.list,
+      model.items,
+      model.chips,
+      model.badges,
+    ].map((store: ReadableStore<unknown>) => store.subscribe(follow));
     return () => {
       stops.forEach((stop) => stop());
       board.leave();

@@ -106,7 +106,7 @@ describe('the screen (05 §4.6)', () => {
       liveEn['live.categories'],
     );
     // Desktop has no information column (a click plays at once).
-    expect(l.info()).toBeUndefined();
+    expect(l.wall()).toBeUndefined();
   });
 
   it('the route’s category opens it: /live/c/:catId', async () => {
@@ -281,10 +281,10 @@ describe('the information column (TV)', () => {
         guide(catalogue);
       },
     });
-    expect(l.info()).toContain('Channel 1');
+    expect(l.wall()).toContain('Channel 1');
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    const info = l.info() ?? '';
+    const info = l.wall() ?? '';
     expect(info).toContain(liveEn['live.now']);
     expect(info).toContain('Show 1');
     expect(info).toContain(liveEn['live.next']);
@@ -296,20 +296,20 @@ describe('the information column (TV)', () => {
     expect(channelRows(l)[1]?.textContent).toContain('Show 2');
 
     l.press('down');
-    expect(l.info()).toContain('Show 2');
+    expect(l.wall()).toContain('Show 2');
     l.clock.advance(10 * MINUTE);
-    expect(l.info()).toMatch(/20\smin left/);
+    expect(l.wall()).toMatch(/20\smin left/);
     l.press('left');
-    expect(l.info()).toContain('Channel 2');
-    expect(l.info()).not.toContain(liveEn['live.watch']);
+    expect(l.wall()).toContain('Channel 2');
+    expect(l.wall()).not.toContain(liveEn['live.watch']);
   });
 
   it('a channel without guide data shows no programme lines', async () => {
     const l = await startLive({ uiMode: 'tv', setup: standard });
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    expect(l.info()).toContain('Channel 1');
-    expect(l.info()).not.toContain(liveEn['live.now']);
+    expect(l.wall()).toContain('Channel 1');
+    expect(l.wall()).not.toContain(liveEn['live.now']);
   });
 });
 
@@ -712,7 +712,7 @@ describe('French', () => {
     );
     l.clock.advance(EPG_DELAY_MS);
     await settle();
-    expect(l.info()).toContain(liveFr['live.now']);
-    expect(l.info()).toContain(liveFr['live.watch']);
+    expect(l.wall()).toContain(liveFr['live.now']);
+    expect(l.wall()).toContain(liveFr['live.watch']);
   });
 });

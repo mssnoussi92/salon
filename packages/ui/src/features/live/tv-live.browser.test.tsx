@@ -16,7 +16,6 @@ import { atRest } from '../../shell/test-support.tsx';
 import { BACKUP, fakeAccounts, group, MONDAY, row, source, SPARE } from './grouped.test-support.ts';
 import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
 import type { Live } from './test-support.tsx';
-import './tv-screen.ts';
 
 const LATIN = 'Example channel';
 /** "Example channel", with letters that go below the line. */
@@ -44,7 +43,6 @@ async function onTv(names: readonly string[], dir: 'ltr' | 'rtl' = 'ltr'): Promi
   });
   const l = await startLive({
     uiMode: 'tv',
-    tvStage: true,
     setup: (catalogue) => {
       catalogue.categories.mockResolvedValue(cached(categories(1)));
       catalogue.items.mockResolvedValue(cached(items));
@@ -76,7 +74,7 @@ async function together(
     ),
     notes: [],
   });
-  const l = await startLive({ uiMode: 'tv', tvStage: true, accounts });
+  const l = await startLive({ uiMode: 'tv', accounts });
   await settle();
   for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   return l;
