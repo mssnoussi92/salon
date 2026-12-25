@@ -34,6 +34,7 @@ import {
   tileAt,
   tiles,
   twinOf,
+  twinsMade,
   track,
   trackWrites,
   unmount,
@@ -766,13 +767,13 @@ describe('§6 the render window', () => {
       expect([withKey.get(VirtualView) ?? 0, withKey.get(NameTile) ?? 0]).toEqual([0, 0]);
       // The frame that shows the move renders nothing either; the next one shifts the window.
       expect(diffs(dom.frames).get(VirtualView) ?? 0).toBe(0);
+      const twins = twinsMade.count;
       const after = diffs(dom.frames);
       const fresh = indexes(host).filter((index) => !before.has(index)).length;
       expect(fresh).toBeLessThanOrEqual(G.columns);
       expect(after.get(VirtualView) ?? 0).toBe(fresh > 0 && !painting.on ? 1 : 0);
       // A painted twin renders once more when it is made (test-support.tsx).
-      const made = painting.on ? tiles(host).length - before.size : 0;
-      expect(after.get(NameTile) ?? 0).toBe(fresh + made);
+      expect(after.get(NameTile) ?? 0).toBe(fresh + twinsMade.count - twins);
       if (fresh > 0) shifts += 1;
       expect(dom.queuedFrames()).toBe(0);
     }

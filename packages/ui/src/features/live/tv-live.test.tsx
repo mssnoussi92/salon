@@ -388,11 +388,13 @@ describe('the rows and the wall', () => {
 
   it('the next category’s rows, made of the last one’s, are what they would be made new', async () => {
     const image = (n: string): string => `http://provider.example:8080/${n}.png`;
-    // The last one's channels are all in Favourites, on air, with a logo; of the next, every other has one.
+    // The last one's channels are all in Favourites, on air, numbered, with a logo; of the next, every other
+    // has a logo, and no number.
     const last = channels(40).map((row) => ({ ...row, image: image(row.id) }));
     const next = channels(30, 201).map((row, i) => {
-      const { num: _num, ...bare } = row;
-      return i % 2 === 0 ? { ...bare, image: image(row.id) } : row;
+      if (i % 2 === 1) return row;
+      const { kind, id, name, title, categoryIds } = row;
+      return { kind, id, name, title, categoryIds, image: image(id) };
     });
     const drawn = async (before: typeof last): Promise<readonly unknown[]> => {
       const l = await onTv({

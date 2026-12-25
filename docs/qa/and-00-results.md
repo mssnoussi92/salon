@@ -118,18 +118,22 @@ All processes of the app, in MB. Google's limit is 280 for a TV of **1 GB**; thi
 | Categories | 391 to 402 | 52 to 86 ms |
 
 - **The lists pass, the effects cost nothing** (flat is as slow). The wall is just over the limit over a video, where no wall stands today. The rail's figure is the category that opened under the next press: `UI-21`'s brief, §5d.
-- **The video,** five minutes, by the decoder's count: **41 frames dropped, 2.7 per 1,000; alone, none.** Fails (limit: 1 more). Two freezes of the page, 2.2 s and 0.3. Every web page of these measures has some (the bare one 1.3 and 2.3 s, the first page 4.4), Compose and the film alone none. Cause unknown.
+- **The video,** five minutes, by the decoder's count: **41 frames dropped, 2.7 per 1,000; alone, none.** Fails (limit: 1 more). Two freezes of the page, 2.2 s and 0.3. Every web page of these measures has some (the bare one 1.3 and 2.3 s, the first page 4.4), Compose and the film alone none. Probably the tool's own readings over a web page: part 5.
 - **Memory:** 305 MB at most, under the 350 of ADR-0021 §1.5.
 - **The tool's pace:** a press every 400 ms, and a category opened 300 ms after each: just before the next one. Most of its categories were empty; a full one costs more to open.
 
-**Part 5, two hours of the rebuilt page over the video:** under way on 2026-12-25.
+**Part 5, two hours of the rebuilt page over the video** (the same day; a press every 400 ms, list and wall in turn). It passes every row:
 
-| | |
-|---|---|
-| Frames dropped by the decoder, per 1,000 | *to come* |
-| Freezes of the page | *to come* |
-| Memory, from the first to the last reading | *to come* |
-| Failures of the player, heat | *to come* |
+| | | Limit |
+|---|---|---|
+| Frames dropped by the decoder | 42 of 360,000: 0.1 per 1,000; the film alone, 0 | 1 more |
+| In the first five minutes, in the last | 0, 0 | 1 per 1,000 more at the end |
+| The film played | 99.9 % | 98 % |
+| Memory, 46 readings | 311 MB at most; 298 in the second hour | 350 MB |
+| Failures of the player, app stopped by Android, heat | none | none |
+
+- **Nothing grows, and part 4's lost frames don't come back:** at its rate, two hours would have cost about 1,000. This time the tool didn't read the film's layer and the composer, every 2 s and every 30, and the focus never walked among the stars. The likely cause is those readings on top of a web page (Compose and the film alone took them without a loss), UNVERIFIED.
+- **Not known:** when the 42 fell, in one freeze or in many (the report has the total, and the first and last five minutes); freezes of the page, which only the readings left out would show.
 
 ## What the owner said
 - **Which answers better?** Compose, against today's page. The bare page wasn't shown. With the real remote: page 268 / 433 ms, Compose 39 / 57.
