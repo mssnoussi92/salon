@@ -21,7 +21,6 @@ export const searchFr = {
   'search.part.movie': 'Films',
   'search.part.series': 'Séries',
   'search.all': (n: number) => `Tout voir (${String(n)})`,
-  'search.all.of': (n: number, group: string) => `Tout voir (${String(n)})\u00a0: ${group}`,
   'search.found': (live: number, movie: number, series: number) =>
     [
       plural('fr', live, { one: '# chaîne', other: '# chaînes' }),

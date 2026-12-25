@@ -22,8 +22,6 @@ export const searchEn = {
   'search.part.series': 'Series',
   /** Beside a group's title on touch: it chooses the group's filter. */
   'search.all': (n: number) => `Show all ${String(n)}`,
-  /** The same for screen readers, which don't see whose it is. */
-  'search.all.of': (n: number, group: string) => `Show all ${String(n)}: ${group}`,
   /** Read out once the results are there (05 §7.3). */
   'search.found': (live: number, movie: number, series: number) =>
     [
