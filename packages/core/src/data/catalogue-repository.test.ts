@@ -64,6 +64,7 @@ interface Options {
   /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
   readonly maxCategoryBytes?: number | null;
   readonly listRefused?: ListRefused;
+  readonly sourceOnce?: FakeSource;
 }
 
 async function setup(o: Options = {}) {
@@ -84,6 +85,7 @@ async function setup(o: Options = {}) {
     ...(o.languageRules === undefined ? {} : { languageRules: o.languageRules }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
     ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
+    ...(o.sourceOnce === undefined ? {} : { sourceOnce: () => o.sourceOnce ?? fake }),
   });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
@@ -457,6 +459,47 @@ describe('time to live and revalidation', () => {
     await repo.categories('movie');
     await flush();
     expect(usageRows(storage)[0]?.lastUsedAt).toBe(NOW + MINUTE);
+  });
+});
+
+describe('retry: never (CORE-21b)', () => {
+  it('asks the source that never retries, and gives an old entry with nothing refreshed behind', async () => {
+    const sourceOnce = new FakeSource();
+    const { clock, source, repo } = await setup({ sourceOnce });
+    await repo.categories('movie', { retry: 'never', priority: 'visible' });
+    await flush();
+    clock.advance(CATALOGUE_TTL_MS.categories + 1);
+    const old = await repo.categories('movie', { retry: 'never' });
+    expect(old).toMatchObject({ stale: true, origin: 'cache', fetchedAt: NOW });
+    await flush();
+    expect(sourceOnce.calls.map((c) => [c.method, c.opts?.priority])).toEqual([
+      ['listCategories', 'visible'],
+    ]);
+    const fresh = await repo.categories('movie', { retry: 'never', forceRefresh: true });
+    expect(fresh).toMatchObject({ stale: false, origin: 'network' });
+    expect(sourceOnce.count('listCategories')).toBe(2);
+    expect(source.calls).toEqual([]);
+  });
+
+  it('is never shared with a caller that may wait for the retries, but joins that one’s request', async () => {
+    const sourceOnce = new FakeSource();
+    const { source, repo } = await setup({ sourceOnce });
+    sourceOnce.holding = true;
+    sourceOnce.failures.set('listItems', fail('PROVIDER_UNREACHABLE', 'load-category'));
+    source.holding = true;
+    source.items.set('7', films(2));
+    const look = failureOf(repo.items('movie', '7', { retry: 'never' }));
+    await flush();
+    const list = repo.items('movie', '7');
+    await flush();
+    const later = repo.items('movie', '7', { retry: 'never' });
+    await flush();
+    expect([sourceOnce.count('listItems'), source.count('listItems')]).toEqual([1, 1]);
+    sourceOnce.release();
+    source.release();
+    expect(await look).toEqual({ code: 'PROVIDER_UNREACHABLE', op: 'load-category' });
+    expect((await list).data).toHaveLength(2);
+    expect((await later).data).toHaveLength(2);
   });
 });
 

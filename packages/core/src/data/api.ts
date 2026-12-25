@@ -59,6 +59,12 @@ export interface LoadOpts {
   /** Leaving a screen aborts its `user` and `visible` requests; background ones finish (03 §4.3). */
   readonly signal?: AbortSignal;
   readonly forceRefresh?: boolean;
+  /**
+   * `never`: the network is asked once, and a saved answer past its TTL is returned as it is, with
+   * nothing refreshed behind (CORE-21b). For a look through many accounts, some of which may be dead.
+   * Absent: the retries of 03 §6.2.
+   */
+  readonly retry?: 'never';
 }
 
 /**

@@ -681,7 +681,8 @@ The Data API types (`core/data/api.ts`) are a TL contract inside L2's folder. Ev
 **The RPC's method table** (`CORE-02`, TL, #32). Both ends share one table. A row's op names only the `UNKNOWN` failure of an aborted, lost or unknown call: `openSession` → `start`; `closeSession` → `switch-account`; `checkDraft` and `checkAccount` → `check-account`; `resolvePlayback` → `play`; `categories` → `load-categories`; `items` → `load-category`; `movieDetail` and `seriesDetail` → `load-detail`; `nowNext` → `load-epg`; `clear` → `clear-cache`. Arguments and results are typed by the table, not schema-checked: both ends come from one build and the port is our own worker. Only the envelopes are checked.
 ```ts
 interface Cached<T> { data: T; fetchedAt: number; stale: boolean; origin: 'cache' | 'network' }
-interface LoadOpts { priority?: RequestPriority; signal?: AbortSignal; forceRefresh?: boolean }
+interface LoadOpts { priority?: RequestPriority; signal?: AbortSignal; forceRefresh?: boolean;
+  retry?: 'never' }                                                                // once, nothing refreshed behind (CORE-21b)
 
 /** What a revalidation event is about, so a screen model can tell whether it concerns the list it shows. */
 type CacheRef =

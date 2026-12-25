@@ -106,6 +106,8 @@ export interface CatalogueRepositoryDeps {
   readonly accountId: AccountId;
   /** The session's provider; its transport is the data runtime's RequestScheduler. */
   readonly source: CatalogueSource;
+  /** The same one, whose requests are never retried (`LoadOpts.retry`). Absent: `source`. */
+  readonly sourceOnce?: () => CatalogueSource;
   /** `salon-cache`, from `openCatalogueCache`. Shared by every session of the data runtime. */
   readonly db: Db;
   readonly clock: Clock;
@@ -166,7 +168,7 @@ interface EntrySpec<T> extends EntryAddress {
   readonly flights: SharedFlights<Fetched<T>>;
   /** A shallow check of what storage handed back. */
   readonly isData: (value: unknown) => value is T;
-  readonly fetch: (o: SourceCallOpts) => Promise<T>;
+  readonly fetch: (o: SourceCallOpts, from: CatalogueSource) => Promise<T>;
   /** What the byte guard refused, from elsewhere; undefined: the refusal stands. */
   readonly fetchRefused?: (o: SourceCallOpts) => Promise<T | undefined>;
   /**
@@ -273,7 +275,7 @@ function seriesTitled(detail: SeriesDetail, storedBy: number | undefined): Serie
 }
 
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
-  const { accountId, source, db, clock, log, listRefused } = deps;
+  const { accountId, source, sourceOnce, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
   const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
@@ -617,12 +619,13 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   async function fetchEntry<T>(
     spec: EntrySpec<T>,
     o: SourceCallOpts,
+    from: CatalogueSource,
     marked: AppFailure | undefined,
   ): Promise<Fetched<T>> {
     let data: T;
     try {
       if (marked !== undefined) throw marked;
-      data = await spec.fetch(o);
+      data = await spec.fetch(o, from);
     } catch (caught) {
       const failure = asFailure(caught, spec.op);
       const isTooLarge = failure.error.code === 'CATEGORY_TOO_LARGE';
@@ -641,13 +644,14 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   function startFlight<T>(
     spec: EntrySpec<T>,
     signal: AbortSignal,
-    priority: RequestPriority | undefined,
+    { priority, retry }: LoadOpts,
     previousHash: string | undefined,
     marked?: AppFailure,
   ): Flight<Fetched<T>> {
     const startedIn = generation;
     const call = { signal, ...(priority === undefined ? {} : { priority }) };
-    const data = fetchEntry(spec, call, marked);
+    const from = retry === 'never' ? (sourceOnce?.() ?? source) : source;
+    const data = fetchEntry(spec, call, from, marked);
     const done = data.then(
       (fetched) => {
         // The category fits now. This session's marker goes at once, whatever the write does:
@@ -678,9 +682,12 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     marked?: AppFailure,
   ): Promise<Cached<T>> {
     const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
+    const key = entryKey(spec);
+    // Whoever may wait for the retries doesn't share a request that has none; the other way is fine.
+    const isApart = o.retry === 'never' && !spec.flights.has(key);
     const fetched = await spec.flights.join(
-      entryKey(spec),
-      (signal) => startFlight(spec, signal, o.priority, previousHash, marked),
+      isApart ? `once|${key}` : key,
+      (signal) => startFlight(spec, signal, o, previousHash, marked),
       caller,
     );
     return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
@@ -691,7 +698,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     const key = entryKey(spec);
     if (spec.flights.pin(key)) return;
     spec.flights
-      .join(key, (signal) => startFlight(spec, signal, 'background', previousHash), { op: spec.op })
+      .join(key, (signal) => startFlight(spec, signal, { priority: 'background' }, previousHash), {
+        op: spec.op,
+      })
       .then(noop, (caught: unknown) => {
         // 03 §4.3: the stale entry stays. The next stale read tries again.
         if (disposed) return;
@@ -722,7 +731,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           return refreshFirst(spec, o, entry);
         }
         const stale = isOlder(entry.fetchedAt, now, spec.ttlMs);
-        if (stale && oversize === undefined) revalidate(spec, entry.hash);
+        if (stale && oversize === undefined && o.retry !== 'never') revalidate(spec, entry.hash);
         touch(spec, entry, now);
         return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
       }
@@ -773,7 +782,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'categories', kind },
     flights: flights.categories,
     isData: isList,
-    fetch: async (call) => tag(await source.listCategories(kind, call)),
+    fetch: async (call, from) => tag(await from.listCategories(kind, call)),
     rules: { version: rules.dataVersion, apply: tag },
   });
 
@@ -786,9 +795,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'items', kind, categoryId },
     flights: flights.items,
     isData: isList,
-    async fetch(call) {
+    async fetch(call, from) {
       const items: ItemSummary[] = [];
-      for await (const page of source.listItems(kind, categoryId, call)) {
+      for await (const page of from.listItems(kind, categoryId, call)) {
         for (const item of page) items.push(item);
       }
       return items;
@@ -872,8 +881,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           ref: { store: 'movie-detail', id },
           flights: flights.movie,
           isData: isDetail,
-          fetch: (call) =>
-            source.getMovieDetail?.(id, call) ??
+          fetch: (call, from) =>
+            from.getMovieDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
           rules: { version: TITLE_RULES.dataVersion, apply: movieTitled },
         },
@@ -893,8 +902,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           ref: { store: 'series-detail', id },
           flights: flights.series,
           isData: isDetail,
-          fetch: (call) =>
-            source.getSeriesDetail?.(id, call) ??
+          fetch: (call, from) =>
+            from.getSeriesDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
           rules: { version: TITLE_RULES.dataVersion, apply: seriesTitled },
         },

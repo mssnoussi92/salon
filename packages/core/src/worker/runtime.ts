@@ -122,6 +122,15 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     role: 'device',
     maxCategoryBytes: limits.maxCategoryBytes,
   };
+  /** The same scheduler, asked once each time (`LoadOpts.retry`): the source's own options can't say it. */
+  const onceDeps: SourceDeps = {
+    ...sourceDeps,
+    http: {
+      kind: http.kind,
+      canSetRestrictedHeaders: http.canSetRestrictedHeaders,
+      send: (request) => http.send({ ...request, retry: 'never' }),
+    },
+  };
   const budget =
     limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
   const search = createCachedSearch({ clock, log });
@@ -161,10 +170,11 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     config: unknown,
     secrets: SourceSecrets,
     op: OperationId,
+    from = sourceDeps,
   ): SourceProvider {
     const factory = sources.find((candidate) => candidate.type === sourceType);
     if (factory === undefined) throw fail('UNKNOWN', op);
-    return createProvider(factory, config, secrets, sourceDeps, op);
+    return createProvider(factory, config, secrets, from, op);
   }
 
   function opened(accountId: AccountId, op: OperationId): Session {
@@ -189,7 +199,9 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   return {
     async openSession(request) {
       const { accountId } = request;
-      const provider = providerFor(request.sourceType, request.config, request.secrets, 'start');
+      const { sourceType, config, secrets } = request;
+      const provider = providerFor(sourceType, config, secrets, 'start');
+      let once: SourceProvider | undefined;
       endSession(accountId);
       const ticket = {};
       opening.set(accountId, ticket);
@@ -207,6 +219,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
       const catalogue = createCatalogueRepository({
         accountId,
         source: provider,
+        sourceOnce: () => (once ??= providerFor(sourceType, config, secrets, 'start', onceDeps)),
         db,
         clock,
         log,
@@ -223,7 +236,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
       });
       sessions.set(accountId, { provider, catalogue, secrets: provider.secretsForRedaction() });
       publishSecrets();
-      log.info('data session opened', { sourceType: request.sourceType });
+      log.info('data session opened', { sourceType });
       return provider.capabilities();
     },
 
