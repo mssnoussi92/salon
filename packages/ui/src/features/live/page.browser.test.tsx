@@ -218,6 +218,25 @@ describe('a household’s 1,400 categories', () => {
   });
 });
 
+describe('the categories’ sheet', () => {
+  it.each(['phone', 'small', 'sideways'] as const)(
+    'on the %s: as high as the screen lets it, the first categories over an open one near the top',
+    async (size) => {
+      const l = await open(size, 40, 1);
+      sync(() => l.button(liveFr['live.category.all']).click());
+      await atRest();
+      const dialog = document.querySelector('[role="dialog"]');
+      const list = box(byClass(dialog ?? document, styles, 'sheetList'));
+      const all = [...(dialog?.querySelectorAll('[role="listitem"], li') ?? [])];
+      expect(all[0]?.textContent).toBe('Category 1');
+      expect(box(all[0]).top).toBeGreaterThanOrEqual(list.top);
+      // Down to the foot of the screen, and nothing over it.
+      expect(list.bottom).toBeLessThanOrEqual(SIZES[size][1]);
+      expect(list.bottom).toBeGreaterThan(SIZES[size][1] - 40);
+    },
+  );
+});
+
 describe('a channel’s sheet', () => {
   it.each(['phone', 'small', 'sideways', 'fold', 'laptop'] as const)(
     'on the %s: its plate, a long Arabic name and the close key side by side',

@@ -5,9 +5,8 @@
 // the zap list each row plays with, and Favourites across the libraries.
 import type { GroupedChannels, GroupedRail } from '@salon/core/app';
 import { fail } from '@salon/core/domain';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spokenText } from '../../components/test-support.tsx';
-import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { LONG_PRESS_MS } from '../home/long-press.ts';

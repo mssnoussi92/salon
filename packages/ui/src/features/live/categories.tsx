@@ -175,6 +175,8 @@ const SHEET_ALL = `${CATEGORY_SHEET}.list`;
 const SHEET_FOUND = `${CATEGORY_SHEET}.found`;
 /** The kit's sheet is at most this share of the viewport's height, when it says nothing else. */
 const SHEET_SHARE = 0.9;
+/** About what the sheet has over its list, in CSS px: until it is measured. */
+const OVER_LIST = 160;
 
 /** Whether a category's name, as shown, holds what was typed, whatever the case and accents. */
 function matcher(
@@ -192,20 +194,24 @@ function matcher(
 
 /**
  * The block size of the sheet's list box, in CSS px, for a full-height sheet (05 §4.6): what the sheet's
- * maximum leaves under its handle, header and filter field. Measured once, when the sheet is laid out with
- * the box still empty, then again when the window's size changes (a rotation, the Fold opened). Never from
- * the matches: typing doesn't move the field or the rows, and the matches stay at the top, above the
- * phone's keyboard. Null until measured.
+ * maximum leaves under its handle, header and filter field. Near enough before the first layout, because
+ * the list takes its first place in it, with the open category in the third row; then measured once, and
+ * again when the window's size changes (a rotation, the Fold opened). Never from the matches: typing
+ * doesn't move the field or the rows, and the matches stay at the top, above the phone's keyboard.
  */
-function useSheetRoom(box: { readonly current: HTMLElement | null }): number | null {
-  const [room, setRoom] = useState<number | null>(null);
+function useSheetRoom(box: { readonly current: HTMLElement | null }): number {
+  const [room, setRoom] = useState(() =>
+    Math.max(0, Math.floor(innerHeight * SHEET_SHARE) - OVER_LIST),
+  );
   useLayoutEffect(() => {
     const element = box.current;
+    const body = element?.parentElement ?? null;
     // The sheet: the nearest focus zone the box sits in (the filter field is beside the box).
-    const sheet = element?.parentElement?.closest<HTMLElement>('[data-focus-id]') ?? null;
-    if (element === null || sheet === null) return undefined;
-    // The handle, the header, the filter field and the padding: all but the empty box.
-    const chrome = sheet.offsetHeight - element.offsetHeight;
+    const sheet = body?.closest<HTMLElement>('[data-focus-id]') ?? null;
+    if (element === null || body === null || sheet === null) return undefined;
+    // The handle, the header, the filter field and the padding: all but the box, which may overflow.
+    const chrome =
+      sheet.offsetHeight - body.offsetHeight + (body.scrollHeight - element.offsetHeight);
     const measure = (): void => {
       const most = parseFloat(getComputedStyle(sheet).maxHeight);
       const tallest = Number.isFinite(most) ? most : innerHeight * SHEET_SHARE;
@@ -279,12 +285,7 @@ function CategorySheet<E extends LiveEntry, R>(
           autoComplete="off"
         />
       </div>
-      <div
-        ref={box}
-        class={styles.sheetList}
-        style={{ blockSize: `${String(room ?? 0)}px` }}
-        {...press}
-      >
+      <div ref={box} class={styles.sheetList} style={{ blockSize: `${String(room)}px` }} {...press}>
         {shown.length === 0 ? (
           <p class={styles.noMatch}>{t('live.filter.none', typed.trim())}</p>
         ) : (

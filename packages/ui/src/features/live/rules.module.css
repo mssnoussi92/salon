@@ -1,5 +1,6 @@
 /* Live TV's lines and panels in the list's place (05 §4.14, §4.15), the same on both looks. Each screen
    gives `--ring-room`, the room its rows keep for their ring. */
+
 /* One line over the list while it loads (05 §4.15.1). */
 .status {
   display: flex;

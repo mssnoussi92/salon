@@ -113,7 +113,7 @@
 
 /* What scrolls keeps the table's room after its last row: the core measures the box without it. */
 .toFoot .scroller {
-  padding-block-end: var(--under, 0rem);
+  padding-block-end: var(--under, 0);
 }
 
 /* The bar of the laptop is thin and shows with the mouse; touch has none. */
@@ -198,7 +198,7 @@
   block-size: 100%;
   padding-block-start: 0;
   padding-block-end: 0;
-  padding-inline-start: var(--row-start, 0rem);
+  padding-inline-start: var(--row-start, 0);
   padding-inline-end: 0;
   border: 0;
   border-radius: var(--radius-md);
@@ -254,7 +254,8 @@
 }
 
 /* The narrowest phones keep the room for the channel's name: its sheet says the accounts. */
-@media (max-width: 379px) {
+/* stylelint-disable-next-line media-feature-range-notation -- the older form on purpose, as in shell/desktop/desktop.module.css */
+@media (max-width: 379.98px) {
   .sources {
     display: none;
   }
@@ -393,46 +394,6 @@
   font-size: var(--type-secondary-size);
 }
 
-:root[data-ui='desktop'] .star,
-:root[data-ui='desktop'] .more {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  color: var(--color-text-secondary);
-  opacity: 0;
-}
-
-:root[data-ui='desktop'] .row,
-:root[data-ui='desktop'] .entry {
-  border-radius: var(--radius-md);
-}
-
-/* A category's name has the whole row; its ⋯ takes its place under the mouse or with the focus. */
-:root[data-ui='desktop'] .entry > .more {
-  display: none;
-}
-
-@media (hover: hover) {
-  :root[data-ui='desktop'] .row:hover,
-  :root[data-ui='desktop'] .entry:hover {
-    background-color: var(--color-key-low);
-  }
-
-  :root[data-ui='desktop'] .row:hover > .star,
-  :root[data-ui='desktop'] .row:hover > .more,
-  :root[data-ui='desktop'] .entry:hover > .more {
-    display: flex;
-    opacity: 1;
-  }
-}
-
-:root[data-ui='desktop'] .star.starOn,
-:root[data-ui='desktop'] .row:focus-within > .star,
-:root[data-ui='desktop'] .row:focus-within > .more,
-:root[data-ui='desktop'] .entry:focus-within > .more {
-  display: flex;
-  opacity: 1;
-}
-
 .waiting {
   cursor: default;
 }
@@ -483,15 +444,10 @@
   display: none;
 }
 
-/* Touch: the open one is a key (05 §4.6). */
+/* The open one: on touch it is a key too (05 §4.6). */
 .entryOpen > .entryKey {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
-}
-
-:root[data-ui='touch'] .entryOpen > .entryKey {
-  background-image: var(--matter-key);
-  box-shadow: var(--key-edge);
 }
 
 /* The laptop: the lamp's dot before it, in the place every row keeps for it. */
@@ -505,6 +461,11 @@
   font-size: var(--type-body-size);
 }
 
+:root[data-ui='touch'] .entryOpen > .entryKey {
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+}
+
 :root[data-ui='desktop'] .dot {
   display: block;
   flex: none;
@@ -516,6 +477,47 @@
 
 :root[data-ui='desktop'] .entryOpen .dot {
   background-color: var(--color-accent);
+}
+
+/* ---- What the mouse and the keyboard show on the laptop ---- */
+:root[data-ui='desktop'] .star,
+:root[data-ui='desktop'] .more {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-text-secondary);
+  opacity: 0;
+}
+
+:root[data-ui='desktop'] .row,
+:root[data-ui='desktop'] .entry {
+  border-radius: var(--radius-md);
+}
+
+/* A category's name has the whole row; its ⋯ takes its place under the mouse or with the focus. */
+:root[data-ui='desktop'] .entry > .more {
+  display: none;
+}
+
+@media (hover: hover) {
+  :root[data-ui='desktop'] .row:hover,
+  :root[data-ui='desktop'] .entry:hover {
+    background-color: var(--color-key-low);
+  }
+
+  :root[data-ui='desktop'] .row:hover > .star,
+  :root[data-ui='desktop'] .row:hover > .more,
+  :root[data-ui='desktop'] .entry:hover > .more {
+    display: flex;
+    opacity: 1;
+  }
+}
+
+:root[data-ui='desktop'] .star.starOn,
+:root[data-ui='desktop'] .row:focus-within > .star,
+:root[data-ui='desktop'] .row:focus-within > .more,
+:root[data-ui='desktop'] .entry:focus-within > .more {
+  display: flex;
+  opacity: 1;
 }
 
 /* ---- The chips in the table's slot (05 §2.16) ---- */
