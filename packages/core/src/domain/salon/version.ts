@@ -5,7 +5,8 @@ import { LANGUAGE_RULES_VERSION } from '../language/words.ts';
 
 /**
  * Raised by every change of themes.ts or read.ts, and of what they read with: the genres' words, the
- * quality marks, the adult words (tagger.test.ts holds those versions).
+ * quality marks, the adult words. tagger.test.ts fails until it is, with the versions of what is borrowed
+ * and a hash of what each version stores.
  */
 export const THEME_RULES_VERSION = 2;
 
