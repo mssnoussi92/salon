@@ -164,8 +164,8 @@ describe("the wall's words and ⋯ (05 §3.6)", () => {
       if (more === null || line.parentElement === null) throw new Error('no ⋯ or no words');
       const [words, key] = [line.parentElement, more].map((each) => each.getBoundingClientRect());
       if (words === undefined || key === undefined) throw new Error('no boxes');
-      if (dir === 'ltr') expect(words.right).toBeLessThan(key.left);
-      else expect(words.left).toBeGreaterThan(key.right);
+      const between = dir === 'ltr' ? key.left - words.right : words.left - key.right;
+      expect(between).toBeGreaterThan(0);
       stopLive();
     }
   });
