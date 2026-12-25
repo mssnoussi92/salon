@@ -4,15 +4,19 @@
 export { languageChips } from './chips.ts';
 export { classifyCategory } from './classify.ts';
 export { CONTENT_LANGUAGE_RULES } from './rules.ts';
+export { createCategoryTagger } from './tagger.ts';
+export { LANGUAGE_RULES_VERSION } from './words.ts';
 export {
   LANGUAGE_RULE_KINDS,
   type CategoryClassification,
+  type CategoryTagger,
   type ContentLanguageRules,
   type LanguageNameTag,
   type LanguagePhrases,
   type LanguageRuleKind,
   type LanguageRuleMatch,
   type MarkerTag,
+  type TagCategories,
 } from './types.ts';
 export {
   DEFAULT_CONTENT_LANGUAGES,

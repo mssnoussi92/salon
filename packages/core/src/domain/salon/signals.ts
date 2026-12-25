@@ -1,8 +1,8 @@
 // The two signals that may say the language of a list whose name doesn't (US-72; ADR-0024 §4), and
 // their thresholds. Pure. For now only the count tries them; US-72 PR 2b turns on those that are right
 // 95 times in 100.
-import { readItemSignals } from '../language/classify.ts';
-import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
+import { readItemSignals } from '../language/name-reader.ts';
+import { NAME_RULES } from '../language/words.ts';
 import { groupsOf } from './read.ts';
 import type { LanguageSignal, SalonGroup } from './types.ts';
 
@@ -57,6 +57,6 @@ export function placeOf(
 /** What the names of a list's titles or channels say: a code in front, or a marker. */
 export const voicesOfItems = (names: readonly string[]): Voices =>
   names.reduce((voices, name) => {
-    const words = readItemSignals(name, CONTENT_LANGUAGE_RULES);
+    const words = readItemSignals(name, NAME_RULES);
     return withVoice(voices, groupsOf(words.flatMap(({ match }) => match?.tag ?? [])));
   }, NO_VOICE);

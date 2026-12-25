@@ -7,7 +7,13 @@
 // Placeholders only (AGENTS.md rule 2).
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, NOW } from '../../data/catalogue.test-support.ts';
-import { itemKeyOf, type AccountStatus, type ItemSummary } from '../../domain/index.ts';
+import { RETRY_MS } from '../../data/tag-rules.ts';
+import {
+  itemKeyOf,
+  type AccountStatus,
+  type CategoryTagger,
+  type ItemSummary,
+} from '../../domain/index.ts';
 import { ACTIVE, HOUR } from '../accounts/accounts.test-support.ts';
 import {
   BANNED,
@@ -17,6 +23,7 @@ import {
   setupFinder,
   UNKNOWN_STATUS,
   type TestFinder,
+  lateTagger,
 } from './finder.test-support.ts';
 import { FINDER_LIMITS } from './limits.ts';
 import type { AccountSearch, FinderLimits, FindOrigin, FindRun } from './types.ts';
@@ -71,6 +78,7 @@ interface Setup {
   readonly catalogues?: Readonly<Record<number, FixtureCatalogue>>;
   readonly statuses?: Readonly<Record<number, AccountStatus>>;
   readonly limits?: Partial<FinderLimits>;
+  readonly tagger?: CategoryTagger;
 }
 
 async function setup(o: Setup = {}): Promise<TestFinder> {
@@ -554,6 +562,22 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       INFO_B,
       INFO_C,
     ]);
+  });
+
+  it('categories tagged after they were read (the rules came late) are compared by their tags', async () => {
+    const tagger = lateTagger();
+    const t = await setup({ accounts: [1, 2], tagger });
+    t.transport.failing.add('2:get_live_categories');
+    const origin = await originOf(t, ...INFO);
+    expect(await done(t.finder.find(origin, { mode: 'all' }))).toEqual([
+      '2:failed PROVIDER_DOWN load-categories',
+    ]);
+    tagger.works = true;
+    t.clock.advance(RETRY_MS.first);
+    await flush();
+    t.transport.failing.clear();
+    // Account 1's list is the same answer, of the same time; account 2's has its tags from the start.
+    expect(await done(t.finder.find(origin, { mode: 'all' }))).toEqual([INFO_B]);
   });
 
   it('F14: `exclude` leaves those accounts out entirely', async () => {

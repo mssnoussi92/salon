@@ -78,6 +78,9 @@ const OX = film('Ox (2009)');
 const VOSTFR = film('Larkhollow (2021) VOSTFR');
 const TURKISH = film('Larkhollow (2021) [TR]');
 const SANDS = film('AR | مدينة الرمال', 2023);
+/** Two that name no language, on a shelf whose name isn't sure either, and on one of Tunisian films. */
+const HARBOUR = film('Low Harbour (2020)');
+const ORCHARD = film('Last Orchard');
 const PALMS = show('FR: Example Palms (2022)', [3]);
 const MINE = panel({
   live: [shelf('FR • SPORT', { id: 71, name: 'FR: Channel A HD' })],
@@ -85,6 +88,8 @@ const MINE = panel({
     shelf('FR • CINEMA', LARKHOLLOW, SUBTITLED, UNSTATED, OX),
     shelf('FR | CLASSICS', CLASSIC, VOSTFR),
     shelf('VOD | ACTION', TURKISH),
+    shelf('EN 2024', HARBOUR),
+    shelf('TN | FILMS', ORCHARD),
     shelf('AR • CINEMA', SANDS),
     shelf('EN • XXX', film('Late Larkhollow (2021)')),
   ],
@@ -281,8 +286,8 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     const { find, originOf } = await setup();
     expect(await find(await originOf('movie', SUBTITLED.name))).toEqual([
       // Which of the two films it is, nobody can say.
-      '2: Larkhollow (1984) FHD (likely) + ✅ Larkhollow (2021) FR HD (differs)',
-      '3: FR - Larkhollow 2021 (differs)',
+      '2: Larkhollow (1984) FHD (likely) + ✅ Larkhollow (2021) FR HD (likely)',
+      '3: FR - Larkhollow 2021 (likely)',
       '4: Larkhollow (likely)',
     ]);
   });
@@ -305,10 +310,10 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
       return row?.state === 'found' ? row.candidates.map(({ level }) => level) : row?.state;
     };
 
-    it('a language: the Arabic copy isn’t sure, nor the French one, in categories of other names', async () => {
+    it('a language that both lists do say: the French copy is sure, the Arabic one another version', async () => {
       const arabic = shelf('VOD | AR - ACTION', film('Larkhollow (2021)'));
       const french = shelf('VOD | FR - ACTION', film('Larkhollow 2021 HD'));
-      expect(await inAccount2(UNSTATED.name, arabic, french)).toEqual(['likely', 'likely']);
+      expect(await inAccount2(UNSTATED.name, arabic, french)).toEqual(['exact', 'differs']);
     });
 
     it('a year: it may be the remake', async () => {
@@ -340,6 +345,24 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
       current?.close();
       const classics = shelf('FR | CLASSICS', film('FR: Larkhollow'));
       expect(await inAccount2(CLASSIC.name, classics)).toEqual(['exact']);
+    });
+
+    it('a list whose language isn’t sure names none, on either side (CORE-18c)', async () => {
+      const unsure = ['EN 2024 HD', 'IT EXAMPLE', 'MULTI | FILMS'].map((name) =>
+        shelf(name, film('Low Harbour (2020)')),
+      );
+      expect(await inAccount2(HARBOUR.name, ...unsure)).toEqual(['likely', 'likely', 'likely']);
+      const french = shelf('FR | FILMS', film('Low Harbour (2020)'));
+      expect(await inAccount2(HARBOUR.name, french)).toEqual(['likely']);
+      const unsureToo = shelf('IT EXAMPLE', film('Larkhollow (2021)'));
+      expect(await inAccount2(UNSTATED.name, unsureToo)).toEqual(['likely']);
+    });
+
+    it.each([
+      ['another country’s vouches for nothing', 'EG | FILMS', 'likely'],
+      ['the same country’s vouches for it, however it is written', 'TUNISIA • FILMS', 'exact'],
+    ])('a category of the same words: %s (AM-48)', async (_, on, level) => {
+      expect(await inAccount2(ORCHARD.name, shelf(on, film('Last Orchard')))).toEqual([level]);
     });
 
     it('both said, and the same: sure, whatever the category', async () => {

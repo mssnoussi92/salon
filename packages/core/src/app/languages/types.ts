@@ -130,6 +130,12 @@ export interface ContentLanguageService {
    * ID and the item's own tags. An `episode` follows its series' categories.
    */
   isItemVisible(kind: ItemKind, item: VisibilityItem): boolean;
+  /**
+   * An item that the person chose with the star, or has begun (US-16 AC5): as `isItemVisible`, but the
+   * languages alone never hide it. They are read in a category's name, which may be read wrong. So it
+   * is hidden by the adult rule, and when nothing shows it and one of its categories was hidden by hand.
+   */
+  isRecordVisible(kind: ItemKind, item: VisibilityItem): boolean;
   /** The review list of a section, over the CatalogueService's categories. */
   review(kind: CatalogueKind, o?: LoadOpts): Promise<ReviewSection>;
   /** The review list of a section's categories, at once (counts within 100 ms, US-63 AC5). */

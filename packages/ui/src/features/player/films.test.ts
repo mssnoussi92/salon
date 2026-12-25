@@ -189,7 +189,7 @@ describe('a film from outside its grid: its own category (AC2)', () => {
     const adult = { ...three, adult: true };
     const languages = {
       ...fakeLanguages(),
-      isItemVisible: (_kind: unknown, item: { readonly adult?: boolean }) => item.adult !== true,
+      isRecordVisible: (_kind: unknown, item: { readonly adult?: boolean }) => item.adult !== true,
     } as unknown as ContentLanguageService;
     const shown = setUp(contextOf(one), { items: [one, adult, two], languages });
     shown.films.read();

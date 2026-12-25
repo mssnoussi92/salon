@@ -38,6 +38,7 @@ import {
   type CategoryPref,
   type CategoryVisibility,
   type ContentLanguageSelection,
+  type ItemKind,
   type LibraryKey,
   type ReviewGroup,
   type SourcePrefs,
@@ -51,6 +52,7 @@ import type {
   ContentLanguageState,
   ReviewRow,
   ReviewSection,
+  VisibilityItem,
 } from './types.ts';
 
 type Overrides = ContentLanguageState['overrides'];
@@ -62,6 +64,12 @@ interface SeenList {
   /** The overrides `matched` was computed from: recomputed when they change. */
   prefs: readonly CategoryPref[] | undefined;
   matched: ReadonlyMap<string, CategoryPref>;
+}
+
+/** What the visibility rule reads of one of an item's categories. */
+interface CategoryFacts {
+  readonly facts: VisibilityFacts;
+  readonly override: CategoryVisibility | undefined;
 }
 
 const noOverrides = (): Overrides => ({ live: [], movie: [], series: [] });
@@ -278,6 +286,25 @@ export function createContentLanguageService(
     return matchOverrides(list, prefs).get(category.id);
   }
 
+  /** What the rule reads of each of an item's categories; of the item alone, when it names none. */
+  function factsOfItem(kind: ItemKind, item: VisibilityItem): readonly CategoryFacts[] {
+    const section: CatalogueKind = kind === 'episode' ? 'series' : kind;
+    const own: VisibilityFacts = { adult: false, langTags: item.langTags ?? [] };
+    const ids = item.categoryIds ?? [];
+    if (ids.length === 0) return [{ facts: own, override: undefined }];
+    const seen = lists[section];
+    return ids.map((id) => {
+      const category = seen?.byId.get(id);
+      if (seen !== undefined && category !== undefined) {
+        const override = matchedIn(section, seen).get(id)?.visibility;
+        return { facts: factsOf(category), override };
+      }
+      // A library row keeps the IDs it was saved with, and an override its own: by ID only.
+      const stored = state.get().overrides[section].find((pref) => pref.categoryId === id);
+      return { facts: own, override: stored?.visibility };
+    });
+  }
+
   const service: ContentLanguageService = {
     selection,
     // Read-only to callers: `set` and `update` stay here.
@@ -310,27 +337,21 @@ export function createContentLanguageService(
 
     isItemVisible(kind, item) {
       follow();
-      const s = state.get();
-      if (item.adult === true && !s.showAdult) return false;
-      const section: CatalogueKind = kind === 'episode' ? 'series' : kind;
-      const tags = item.langTags ?? [];
-      const ids = item.categoryIds ?? [];
-      if (ids.length === 0) {
-        const facts: VisibilityFacts = { adult: false, langTags: tags };
-        return isCategoryVisible(facts, s.selection, undefined, s.showAdult);
-      }
-      const seen = lists[section];
-      return ids.some((id) => {
-        const category = seen?.byId.get(id);
-        if (seen !== undefined && category !== undefined) {
-          const override = matchedIn(section, seen).get(id)?.visibility;
-          return isCategoryVisible(factsOf(category), s.selection, override, s.showAdult);
-        }
-        // A library row keeps the IDs it was saved with, and an override its own: by ID only.
-        const stored = s.overrides[section].find((pref) => pref.categoryId === id);
-        const facts: VisibilityFacts = { adult: false, langTags: tags };
-        return isCategoryVisible(facts, s.selection, stored?.visibility, s.showAdult);
-      });
+      const { selection: languages, showAdult } = state.get();
+      if (item.adult === true && !showAdult) return false;
+      return factsOfItem(kind, item).some(({ facts, override }) =>
+        isCategoryVisible(facts, languages, override, showAdult),
+      );
+    },
+
+    isRecordVisible(kind, item) {
+      if (service.isItemVisible(kind, item)) return true;
+      const { selection: languages, showAdult } = state.get();
+      if (item.adult === true && !showAdult) return false;
+      // As if no language had been read in the name of any.
+      return factsOfItem(kind, item).every(({ facts, override }) =>
+        isCategoryVisible({ ...facts, langTags: [] }, languages, override, showAdult),
+      );
     },
 
     async review(kind, o) {

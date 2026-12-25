@@ -40,7 +40,7 @@
 //   `changed` revalidation of that account's lists of the kind comes first, its library's choices
 //   change, or (no sure copy found) it has another index now. Nothing found although it had an index,
 //   and not for sure: not kept, so the next lookup asks it again. `forget` drops an account's.
-//   Category keys are memoised per account, kind and `fetchedAt`.
+//   Category keys are memoised per account, kind and list.
 // - An account that didn't answer, or refused (`SILENT_CODES`), isn't asked again for `silentMs` by a
 //   lookup that nobody asked for (`skipSilent`), counted from the end of the one that asked it: its row
 //   is that failure. An answer, or a newer check that says Active, ends it.
@@ -83,6 +83,7 @@ import {
 import { episodeItem } from './episode-item.ts';
 import { FINDER_LIMITS, SILENT_CODES } from './limits.ts';
 import { linked } from './linked.ts';
+import { isSameList } from './same-list.ts';
 import { inServerLanes } from './server-lanes.ts';
 import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import { outOf } from './taking-part.ts';
@@ -128,7 +129,7 @@ interface Silence {
 
 /** One account's category keys of one kind, as last read. */
 interface KeyMemo {
-  readonly fetchedAt: number;
+  readonly list: Cached<Category[]>;
   readonly keys: ReadonlyMap<string, CategoryMatchKey | null>;
 }
 
@@ -299,7 +300,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     watching.delete(accountId);
   }
 
-  /** The category keys of a list, computed once per account, kind and `fetchedAt`. */
+  /** The category keys of a list, computed once per account, kind and list. */
   function keysOf(
     id: AccountId,
     kind: CatalogueKind,
@@ -307,11 +308,11 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   ): ReadonlyMap<string, CategoryMatchKey | null> {
     const at = `${id}|${kind}`;
     const memo = keyMemo.get(at);
-    if (memo !== undefined && memo.fetchedAt === list.fetchedAt) return memo.keys;
+    if (memo !== undefined && isSameList(memo.list, list)) return memo.keys;
     const keys = new Map(
       list.data.map((category) => [category.id, categoryKeyOf(category, rules)]),
     );
-    keyMemo.set(at, { fetchedAt: list.fetchedAt, keys });
+    keyMemo.set(at, { list, keys });
     return keys;
   }
 
