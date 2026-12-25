@@ -123,6 +123,20 @@
   background-image: var(--matter-wall);
 }
 
+/* Over a page's own window (05 §4.8): no ground, and what lies between the keys takes no tap. */
+.over {
+  pointer-events: none;
+}
+
+.over::before,
+.over::after {
+  display: none;
+}
+
+.over .round {
+  pointer-events: auto;
+}
+
 .lineKeys {
   display: flex;
   align-items: center;
@@ -316,6 +330,14 @@
 .withTabs .slot {
   margin-block-start: 0.625rem;
   margin-block-end: var(--space-1);
+}
+
+/* A second line of small keys, an equal part each (05 §4.8). */
+.under {
+  display: flex;
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
 }
 
 /* The main key: the lamp's three stops and ink words, one per screen (05 §2.16). */

@@ -190,6 +190,11 @@ export interface TitleLine {
   readonly title: string;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
+  /**
+   * The page's window rises under the line, on a phone (05 §4.8, §4.9): only its round keys stand over it.
+   * The page takes it away once its own title has gone up under the line.
+   */
+  readonly over?: boolean;
 }
 
 /**
@@ -199,6 +204,8 @@ export interface TitleLine {
 export interface SlotKey {
   readonly id: string;
   readonly label: string;
+  /** What a reader hears where it says more than the label: "Resume from 42:10" (05 §4.8). */
+  readonly name?: string;
   /** At the key's end: "ends at 22:06". */
   readonly note?: string;
   /** 0 to 1: the thread along the key's foot. */
@@ -212,6 +219,8 @@ export interface TableSlot {
   readonly main?: SlotKey;
   /** The rest: chips, the last channel's plate, icons over their words. */
   readonly others?: ComponentChildren;
+  /** On a line under the main key, a phone held upright only: icons over their words (05 §4.8). */
+  readonly under?: ComponentChildren;
 }
 
 /** One mounted `use…` call's place among the calls of its kind. */

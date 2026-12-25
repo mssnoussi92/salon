@@ -8,19 +8,14 @@
 // - Moving through the seasons shows their episodes at once (the data is loaded); OK goes into them.
 // - The details fail, or there is no episode: the panel lies in the row's place (05 §4.14.1, §4.15.2).
 import type { Episode, ItemSummary } from '@salon/core/domain';
-import { derived } from '@salon/core/ports';
-import type { FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useMemo, useRef } from 'preact/hooks';
 import { EpisodeCard } from '../../components/cards.tsx';
 import { Tab } from '../../components/choice.tsx';
-import { minuteOf } from '../../components/ends-at.tsx';
-import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
-import type { SideSheetRow } from '../../components/side-sheet.tsx';
+import { EmptyState } from '../../components/feedback.tsx';
 import { Skeleton } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
-import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { WallSays } from '../../shell/stage/types.ts';
 import { useStage, useWall } from '../../shell/stage/use-stage.ts';
@@ -28,22 +23,33 @@ import { useStore } from '../../shell/use-store.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { markerOf, progressFacts } from '../browse/markers.ts';
-import { takenOff } from '../browse/raw-name.ts';
+import { markerOf } from '../browse/markers.ts';
 import { AppErrorPanel } from '../errors/index.ts';
-import { openAbout, type AboutFacts } from '../movie-detail/about.tsx';
 import { FavouriteButton } from '../movie-detail/favourite-button.tsx';
 import { useFocusLine } from '../movie-detail/focus-line.ts';
-import { rawNameOf, shownText, tagsOf } from '../movie-detail/meta.ts';
+import { shownText } from '../movie-detail/meta.ts';
+import { MoreKey } from '../movie-detail/more-sheet.tsx';
 import { badgeProps } from '../movie-detail/playability.ts';
-import { MoreKey } from '../movie-detail/tv-more.tsx';
 import { knownFacts, lineOf, pictureOf, WallChips } from '../movie-detail/wall-words.tsx';
 import { SubtitleNotice } from '../tracks/notice.tsx';
 import { codeOf, episodeFacts } from './episodes.ts';
 import type { DetailState, SeriesDetailModel } from './series-detail-model.ts';
+import {
+  detailOf,
+  episodeKey,
+  Gone,
+  LIST,
+  listIdOf,
+  seasonIdOf,
+  tabReveal,
+  useAbout,
+  useEpisodeLine,
+  useMoreRows,
+  usePanelFocus,
+  useSeasonFollow,
+  useSeasonName,
+} from './series-parts.tsx';
 import styles from './tv-series.module.css';
-
-const detailOf = (state: DetailState) => (state.s === 'ready' ? state.detail : null);
 
 /** The cards, in TV px (05 §4.9): 400 × 225, the one before the focused one still in sight. */
 const RING = 24;
@@ -57,21 +63,6 @@ const EPISODES: ListLayout = {
   padding: { start: RING, end: 96 + RING, cross: RING },
   anchor: { linesBefore: 1, peek: 0, stillLines: 0 },
 };
-
-const LIST = 'episodes-';
-/** One list a season, each with its own place (UI-04 §5). */
-const listIdOf = (season: number | null): string => `${LIST}${String(season ?? 'none')}`;
-const seasonIdOf = (season: number): string => `season-${String(season)}`;
-const episodeKey = (episode: Episode): string => episode.id;
-
-/** What is left of an episode in ms: of a started one from its place, else all of it; undefined: unknown. */
-function leftOf(model: SeriesDetailModel, episode: Episode): number | undefined {
-  const record = model.progressOf(episode);
-  const key = model.badgeKey(episode);
-  const started = key !== null && model.badges.get()?.get(key).progress === 'inProgress';
-  const left = started && record !== undefined ? progressFacts(record).leftMs : undefined;
-  return left ?? episodeFacts(episode).durationMs;
-}
 
 function episodeTile(model: SeriesDetailModel) {
   return function EpisodeTile({ item, control }: TileProps<Episode>) {
@@ -108,41 +99,6 @@ function EpisodePlaceholder() {
   return <Skeleton class={styles.waiting} />;
 }
 
-/** The two sheets of More: the series', and the episode's the remote is on. */
-function useAbout(model: SeriesDetailModel) {
-  const { t, format } = useTranslator();
-  const { overlays } = useApp();
-  const account = useAccountName();
-  return {
-    series: () =>
-      openAbout(
-        overlays,
-        derived(
-          [model.item, model.detail, model.chips],
-          ([item, state, languages]): AboutFacts => ({
-            title: item?.title ?? '',
-            plot: shownText(detailOf(state)?.plot),
-            languages,
-            tags: tagsOf(item === null ? [] : takenOff(item).tags, null),
-            rawName: rawNameOf(item),
-            account,
-          }),
-        ),
-      ),
-    episode: (episode: Episode) => {
-      const { title, plot } = episodeFacts(episode);
-      const name = t('show.episode.untitled', format.number(episode.number));
-      openAbout(
-        overlays,
-        derived([model.item], (): AboutFacts => ({
-          title: lineOf(name, title === undefined ? undefined : isolate(title)),
-          plot,
-        })),
-      );
-    },
-  };
-}
-
 /** The wall's keys (05 §4.9). They stand outside this screen's own focus scope, in the frame's. */
 function WallKeys(props: {
   readonly model: SeriesDetailModel;
@@ -150,59 +106,12 @@ function WallKeys(props: {
   readonly current: Episode | undefined;
   readonly about: ReturnType<typeof useAbout>;
 }) {
-  const { t } = useTranslator();
-  const { model, current, about } = props;
-  const started = useStore(model.started);
-  const key = current === undefined ? null : model.badgeKey(current);
-  const rows: SideSheetRow[] = [];
-  if (current !== undefined && episodeFacts(current).plot !== undefined) {
-    rows.push({
-      id: 'episode',
-      label: t('show.about.episode'),
-      icon: 'info',
-      onPress: () => about.episode(current),
-    });
-  }
-  rows.push({ id: 'about', label: t('show.about'), icon: 'series', onPress: about.series });
-  if (current !== undefined && key !== null && started.includes(key)) {
-    rows.push({
-      id: 'startover',
-      label: t('movie.fromstart'),
-      icon: 'refresh',
-      onPress: () => void model.startOver(current),
-    });
-  }
-  if (started.length > 0) {
-    rows.push({
-      id: 'remove',
-      label: t('movie.continue.remove'),
-      icon: 'close',
-      onPress: () => void model.removeFromContinue(),
-    });
-  }
+  const rows = useMoreRows(props);
   return (
     <>
-      <FavouriteButton favourite={model.favourite} />
+      <FavouriteButton favourite={props.model.favourite} />
       <MoreKey sheet="show-more" title={props.item?.title ?? ''} rows={rows} />
     </>
-  );
-}
-
-/** "Episode 4, The Fourth Episode, ends at 21:32" (05 §4.9); no hour for an unknown length. */
-function useEpisodeLine(
-  model: SeriesDetailModel,
-  current: Episode | undefined,
-): string | undefined {
-  const { t, format } = useTranslator();
-  const now = useStore(minuteOf(useApp().clock));
-  useStore(model.badges);
-  if (current === undefined) return undefined;
-  const { title } = episodeFacts(current);
-  const left = leftOf(model, current);
-  return lineOf(
-    t('show.episode.untitled', format.number(current.number)),
-    title === undefined ? undefined : isolate(title),
-    left === undefined ? undefined : t('home.ends', format.time(now + left)),
   );
 }
 
@@ -240,12 +149,6 @@ function useSeriesWall(props: {
   };
 }
 
-/** "Season 2", "Specials". */
-function useSeasonName(): (number: number) => string {
-  const { t, format } = useTranslator();
-  return (number) => (number === 0 ? t('show.specials') : t('show.season', format.number(number)));
-}
-
 /**
  * The seasons in one line: the focus on one shows it, OK or Up goes into its episodes. More of them than the
  * line holds move under the focus.
@@ -256,24 +159,7 @@ function Seasons({ model }: { readonly model: SeriesDetailModel }) {
   const { engine, scoped } = useFocusEngine();
   const seasons = useStore(model.seasons);
   const season = useStore(model.season);
-  useLayoutEffect(
-    () =>
-      engine.focused.subscribe((at) => {
-        const on = model.seasons.get().find(({ number }) => at?.id === scoped(seasonIdOf(number)));
-        if (on !== undefined) model.selectSeason(on.number);
-      }),
-    [engine, scoped, model],
-  );
-  const reveal = (at: FocusTarget): void => {
-    const tab = document.querySelector(`[data-focus-id="${at.id}"]`);
-    const line = tab?.parentElement;
-    if (tab == null || line == null) return;
-    const [to, box] = [tab.getBoundingClientRect(), line.getBoundingClientRect()];
-    // The ring keeps its room.
-    const room = to.height / 2;
-    if (to.left - room < box.left) line.scrollLeft += to.left - room - box.left;
-    else if (to.right + room > box.right) line.scrollLeft += to.right + room - box.right;
-  };
+  useSeasonFollow(model);
   return (
     <FocusZone
       id="seasons"
@@ -281,7 +167,7 @@ function Seasons({ model }: { readonly model: SeriesDetailModel }) {
       order={1}
       rememberLast={false}
       {...(season === null ? {} : { defaultChild: seasonIdOf(season) })}
-      reveal={reveal}
+      reveal={tabReveal}
       class={styles.seasons}
     >
       <div class={styles.tabs} role="tablist" aria-label={t('show.seasons')}>
@@ -365,25 +251,6 @@ function useCurrent(model: SeriesDetailModel): Episode | undefined {
     : episodes[model.entryIndex()];
 }
 
-/**
- * The focus goes to a panel that takes the row's place, unless a key took it to the wall; and back to the row
- * when Try again takes the panel away, where it waits for the episodes.
- */
-function usePanelFocus(shown: boolean): void {
-  const { engine, scope, scoped } = useFocusEngine();
-  const was = useRef(false);
-  useLayoutEffect(() => {
-    if (!shown) {
-      if (was.current) engine.focus(scoped('lists'));
-      was.current = false;
-      return;
-    }
-    was.current = true;
-    const at = engine.focused.get();
-    if (at === null || !at.id.startsWith(`${scope}/wall/`)) engine.focus(scoped('extra'));
-  }, [engine, scope, scoped, shown]);
-}
-
 function Series({ model }: { readonly model: SeriesDetailModel }) {
   const { t } = useTranslator();
   const item = useStore(model.item);
@@ -423,41 +290,10 @@ function Series({ model }: { readonly model: SeriesDetailModel }) {
   );
 }
 
-/** Nothing to show (05 §4.14): the page didn't load, or the provider has no such series. */
-function Gone(props: {
-  readonly model: SeriesDetailModel;
-  readonly state: Exclude<DetailState, { s: 'loading' }>;
-}) {
-  const { t } = useTranslator();
-  const { model, state } = props;
-  useStage({ tableTop: 134, light: 'series' });
-  usePanelFocus(true);
-  return (
-    <FocusZone id="extra" layout="column" class={styles.gone}>
-      {state.s === 'failed' ? (
-        <AppErrorPanel
-          id="panel"
-          error={state.error}
-          title={t('show.failed.page')}
-          on={{ retry: () => model.retry(), back: () => model.back() }}
-        />
-      ) : (
-        <ErrorPanel
-          id="panel"
-          icon="info"
-          title={t('show.removed')}
-          sentence={t('show.removed.sentence')}
-          actions={[{ id: 'removed-back', label: t('show.back'), onPress: () => model.back() }]}
-        />
-      )}
-    </FocusZone>
-  );
-}
-
 /** S13 on the TV. */
 export function TvSeries({ model }: { readonly model: SeriesDetailModel }) {
   const item = useStore(model.item);
   const state = useStore(model.detail);
-  if (item === null && state.s !== 'loading') return <Gone model={model} state={state} />;
+  if (item === null && state.s !== 'loading') return <Gone model={model} state={state} class={styles.gone} />;
   return <Series model={model} />;
 }

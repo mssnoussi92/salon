@@ -1,13 +1,13 @@
-// More on the TV's pages of a film and of a series (UI-16; 05 §4.8, §4.9): the last key, and the side sheet
-// with the rare actions. A row closes the sheet and acts once it has gone, so that More has the focus back
-// and is the opener of what the row opens.
+// More on the pages of a film and of a series (UI-16; 05 §4.8, §4.9): the side sheet with the rare actions,
+// from the last key of the TV and the laptop, and from the title line's ⋯ on touch. A row closes the sheet
+// and acts once it has gone, so that More has the focus back and is the opener of what the row opens.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { SideSheet, type SideSheetRow } from '../../components/side-sheet.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 
-export interface MoreKeyProps {
+export interface MoreProps {
   /** The sheet's focus ID, and the prefix of its rows'. */
   readonly sheet: string;
   /** The film's or the series' name. */
@@ -15,8 +15,8 @@ export interface MoreKeyProps {
   readonly rows: readonly SideSheetRow[];
 }
 
-export function MoreKey({ sheet, title, rows }: MoreKeyProps) {
-  const { t } = useTranslator();
+/** Whether the sheet is open, and what opens it. */
+export function useMore({ sheet, title, rows }: MoreProps) {
   const { overlays } = useApp();
   const [open, setOpen] = useState(false);
   const chosen = useRef<(() => void) | null>(null);
@@ -26,7 +26,7 @@ export function MoreKey({ sheet, title, rows }: MoreKeyProps) {
     chosen.current = null;
     act?.();
   }, [open]);
-  const onPress = (): void => {
+  const onOpen = (): void => {
     const titleId = `${sheet}-title`;
     setOpen(true);
     overlays.openDialog({
@@ -54,6 +54,12 @@ export function MoreKey({ sheet, title, rows }: MoreKeyProps) {
       ),
     });
   };
+  return { open, onOpen };
+}
+
+export function MoreKey(props: MoreProps) {
+  const { t } = useTranslator();
+  const { open, onOpen } = useMore(props);
   return (
     <Button
       id="options"
@@ -62,7 +68,7 @@ export function MoreKey({ sheet, title, rows }: MoreKeyProps) {
       icon="more"
       haspopup="dialog"
       expanded={open}
-      onPress={onPress}
+      onPress={onOpen}
     />
   );
 }

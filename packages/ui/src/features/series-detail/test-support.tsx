@@ -63,7 +63,10 @@ export { settle, sync };
 warmUp(
   () => import('./series-detail-screen.tsx'),
   () => import('./tv-series.tsx'),
+  () => import('./page-series.tsx'),
   () => import('../../shell/tv/tv-frame.tsx'),
+  () => import('../../shell/touch/touch-stage.tsx'),
+  () => import('../../shell/desktop/desktop-stage.tsx'),
   loadRace,
 );
 
@@ -261,8 +264,8 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [seriesFeature({ session: { active }, player, details: feature }), feature, player],
-    // The TV's page has its words and its plot's stop on the frame's wall: the frame comes with the header.
-    ...(uiMode === 'tv' ? { header: { account: { active: writable(null) } } } : {}),
+    // The pages have their words and keys on the frame (wall, title line, slot): it comes with the header.
+    header: { account: { active: writable(null) } },
     root: options.root ?? '/series',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,

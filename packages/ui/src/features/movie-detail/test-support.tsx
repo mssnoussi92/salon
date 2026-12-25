@@ -76,7 +76,10 @@ export { settle, sync };
 warmUp(
   () => import('./movie-detail-screen.tsx'),
   () => import('./tv-film.tsx'),
+  () => import('./page-film.tsx'),
   () => import('../../shell/tv/tv-frame.tsx'),
+  () => import('../../shell/touch/touch-stage.tsx'),
+  () => import('../../shell/desktop/desktop-stage.tsx'),
 );
 
 export interface DetailCatalogue extends FakeCatalogue {
@@ -333,8 +336,8 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [moviesFeature({ session: { active }, player, details: feature }), feature, player],
-    // The TV's page has its words and its plot's stop on the frame's wall: the frame comes with the header.
-    ...(uiMode === 'tv' ? { header: { account: { active: writable(null) } } } : {}),
+    // The pages have their words and keys on the frame (wall, title line, slot): it comes with the header.
+    header: { account: { active: writable(null) } },
     root: options.root ?? '/movies',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,

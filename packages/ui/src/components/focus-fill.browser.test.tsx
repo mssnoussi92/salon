@@ -18,7 +18,6 @@ import {
   CategoryRow,
   ChannelRow,
   CheckRow,
-  EpisodeRow,
   OrderRow,
   SettingsRow,
 } from './rows.tsx';
@@ -152,14 +151,6 @@ function everyControl(): Kit {
         favourite={false}
       />
       <ChannelRow control={control} star={control} number="102" name="Example Two" favourite />
-      <EpisodeRow
-        control={control}
-        title="1. Example"
-        duration="48 min"
-        plot="An example plot."
-        progress={0.5}
-        progressText="24:00 of 48:00"
-      />
       <CategoryRow control={control} name="Favourites" icon="star-filled" selected />
       <AccountRow
         control={control}
