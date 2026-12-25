@@ -91,12 +91,17 @@ export const accountsFr = {
   'accounts.switcher.manage': 'Gérer les comptes…',
 
   'accounts.chooser.all': 'Tous les comptes',
+  'accounts.chooser.show': 'Afficher',
   'accounts.chooser.all.line': 'Tous les comptes enregistrés ensemble',
   'accounts.chooser.shown': 'affiché',
   'accounts.chooser.out': 'Exclu de Tous les comptes',
 
+  'accounts.line.ends': (left: string) => `Ce compte se termine dans ${left}`,
+  'accounts.line.ends.named': (name: string, left: string) => `« ${name} » se termine dans ${left}`,
+  'accounts.line.ended': 'Ce compte a expiré',
+  'accounts.line.ended.named': (name: string) => `« ${name} » a expiré`,
+
   'accounts.banner.expiring': (left: string) => `Ce compte expire dans ${left}.`,
-  'accounts.banner.expiring.short': (left: string) => `Expire dans ${left}.`,
   'accounts.banner.expired': (when: string) => `Ce compte a expiré le ${when}.`,
   'accounts.banner.expired.unknown': 'Le fournisseur indique que ce compte a expiré.',
   'accounts.banner.expiring.named': (name: string, left: string) =>
@@ -105,7 +110,7 @@ export const accountsFr = {
     `« ${name} » a expiré. Ses chaînes et ses films sont exclus jusqu’à ce que vous remplaciez ses identifiants.`,
   'accounts.banner.replace': 'Remplacer',
   'accounts.banner.switch': 'Changer de compte',
-  'accounts.banner.switch.short': 'Changer',
+  'accounts.banner.later': 'Pas maintenant',
 
   'accounts.error.ok': 'OK',
 

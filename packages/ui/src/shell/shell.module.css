@@ -10,12 +10,9 @@
   --header-block-size: 0rem;
   --nav-block-end-size: 0rem;
   --nav-inline-start-size: 0rem;
-
-  /* The room the banners take above Home on the TV (CORE-13, US-09; below), 0 without them. */
-  --banner-block-size: 0rem;
   --screen-block-size: calc(
     var(--viewport-block-size) - var(--header-block-size, 0rem) - var(--nav-block-end-size, 0rem) +
-      var(--page-margin-block) - var(--banner-block-size, 0rem)
+      var(--page-margin-block)
   );
 
   position: relative;
@@ -65,45 +62,18 @@
   padding-inline-end: var(--safe-area-end);
 }
 
-/* ---- The banners at the top of Home (05 §4.5 item 1, §4.14.1 "Banner"): the account's (US-09)
-   and "Update available" (CORE-13), the kit's Banner, full width inside the page margins, between
-   the top line and the screen. On touch and the desktop they are in the page's flow and scroll away
-   with Home, and the screen follows them with its own top margin. Two banners stand a step apart. ---- */
-.bannerHost {
+/* ---- Touch: the one line at the top of Home (05 §4.5 items 4 and 5), under the title and in the page's
+   flow: it scrolls away with Home, and the screen follows it with its own top margin. On the TV and the
+   laptop it stands on the wall (stage/wall.module.css). ---- */
+.noticeHost {
   padding-block-start: var(--header-block-size, 0);
   padding-block-end: var(--space-5);
   padding-inline-start: calc(var(--nav-inline-start-size, 0rem) + var(--page-margin-inline));
   padding-inline-end: calc(var(--safe-area-end) + var(--page-margin-inline));
 }
 
-.bannerHost > * + * {
-  margin-block-start: var(--space-3);
-}
-
-:root[data-ui='touch'] .withBanner > .screen {
+:root[data-ui='touch'] .withNotice > .screen {
   padding-block-start: 0;
-}
-
-/* TV: one line each (a button's height and the banner's padding and edge), at the top of the table;
-   Home's box starts under them and is shorter by as much, so its rows still end where the TV does. */
-:root[data-ui='tv'] .withBanner {
-  --banner-line-size: calc(var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width));
-  --banner-block-size: calc(1.375rem + var(--banner-line-size, 0rem));
-}
-
-:root[data-ui='tv'] .twoBanners {
-  --banner-line-size: calc(
-    2 * (var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width)) + var(--space-3)
-  );
-}
-
-:root[data-ui='tv'] .bannerHost {
-  position: absolute;
-  top: 9.75rem;
-  z-index: var(--z-raised);
-  box-sizing: border-box;
-  inline-size: 100%;
-  padding-block-end: 0;
 }
 
 /* A screen that didn't load: the kit's ErrorPanel in place (05 §4.14.1), inside the safe area. */
@@ -128,30 +98,6 @@
   align-items: center;
   justify-content: center;
   background-color: var(--color-veil-sheet);
-}
-
-/* A popover under the control that names the accounts' view (05 §4.4), whose place the top line writes
-   (`--popover-start`), and inside the page's margins: `--popover-inline` is its width
-   (features/accounts). */
-.topEnd {
-  --popover-inline: 26rem;
-
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding-block-start: 4.5rem;
-  padding-inline-start: max(
-    var(--page-margin-inline),
-    min(
-      calc(var(--popover-start, 100vw) - var(--space-5)),
-      calc(100vw - var(--popover-inline) - var(--page-margin-inline))
-    )
-  );
-}
-
-:root[data-ui='tv'] .topEnd {
-  --popover-inline: 38rem;
-
-  padding-block-start: 7.5rem;
 }
 
 /* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end; on touch at

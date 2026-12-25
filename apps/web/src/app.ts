@@ -139,7 +139,7 @@ import {
   createShell,
   diagnosticsPage,
   engineFocusKeeper,
-  expiryBanner,
+  expiryLine,
   headerAccountsView,
   HOME_PATH,
   homeFeature,
@@ -829,9 +829,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     home: HOME_PATH,
     welcome: WELCOME_PATH,
   };
-  // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕; under
-  // All accounts up to two, each naming its account (US-69). It comes with Home's chunk.
-  const expiry = expiryBanner(accountsDeps);
   // Every poster and logo loads through one queue, at the size its use needs on this screen.
   const imageScreen = watchImageScreen(browser.window, ui.mode);
   // The screens' lists and their first images, timed for the perf log (CORE-14).
@@ -893,7 +890,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { accounts: { takingPart: several.view.takingPart, zap } }),
-        banner: expiry,
+        expiry: expiryLine(accountsDeps),
       }),
       liveFeature({
         session,
@@ -987,7 +984,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // check card's Switch account. With two or more saved accounts it names the view (US-69).
     header: { account: { ...session.header, several: headerAccountsView(accountsDeps) } },
     switcher: accountSwitcher(accountsDeps),
-    banner: expiry.banner,
     // A route may name another saved account (`?acc=`, US-69; ADR-0020 §12).
     ...(several === undefined ? {} : { accounts: several.pages }),
     // An error about the account in use offers its replace form (US-08) and its Status (US-50).

@@ -521,7 +521,7 @@ describe('the table (05 §2.13, §3.1, §3.5)', () => {
 });
 
 describe('the notice under the title (05 §4.5 item 4)', () => {
-  it('one line that opens what the screen says; not on TV', async () => {
+  it('one line that opens what the screen says, on the TV too', async () => {
     viewport(412, 915);
     const says = await start();
     const onOpen = vi.fn();
@@ -534,7 +534,7 @@ describe('the notice under the title (05 §4.5 item 4)', () => {
     s.stop();
     const tv = await start({ mode: 'tv' });
     sync(() => tv.home.set({ notice }));
-    expect(s.button(notice.text)).toBeUndefined();
+    expect(s.button(notice.text)).toBeDefined();
   });
 });
 

@@ -203,58 +203,22 @@
   inline-size: 40rem;
 }
 
-/* ---- The account switcher (S06; US-07; 05 §4.4): a popover under the header's account chip on TV
-   and desktop (a panel in the middle from a screen's Switch account), the kit's Sheet on the phone.
-   Its rows are the manager's phone rows in UI-04's list, as tall as its rows (the view sets the
-   box's height) up to the room the title and the rows under it leave, half the screen at least:
-   All accounts and three accounts show whole at 1366 × 768 and 360 × 780; the ring's room on both sides so they line up with the title;
-   then a line, Add account and Manage accounts…. ---- */
-.popover {
-  --ring-room: 0.5rem;
-
-  display: flex;
-  flex-direction: column;
-  inline-size: 26rem;
-  max-inline-size: calc(100vw - 2 * var(--page-margin-inline));
-  padding-block-start: var(--space-5);
-  padding-block-end: var(--space-5);
-  padding-inline-start: var(--space-5);
-  padding-inline-end: var(--space-5);
-  border: var(--edge-width) solid var(--color-line-subtle);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-surface-2);
-  box-shadow: var(--shadow-raised);
-}
-
-:root[data-ui='tv'] .popover {
-  --ring-room: 1rem;
-
-  inline-size: 38rem;
-}
-
-.popoverTitle {
+/* ---- The account switcher on touch (S06; US-07; 05 §4.4): the kit's Sheet, its rows the manager's phone
+   rows, 96 px each, in the sheet's own page; then a line, Add account and Manage accounts…. The TV and the
+   laptop: components/side-sheet.module.css. ---- */
+.rows {
   margin-block-start: 0;
-  margin-block-end: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  line-height: var(--type-label-line);
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
 }
 
-.switcherList {
-  position: relative;
-  flex: none;
-  max-block-size: max(50vh, calc(100vh - 17rem));
-  margin-inline-start: calc(-1 * var(--ring-room, 0rem));
-  margin-inline-end: calc(-1 * var(--ring-room, 0rem));
+.rowSlot {
+  block-size: 6rem;
 }
 
-:root[data-ui='tv'] .switcherList {
-  max-block-size: max(50vh, calc(100vh - 26rem));
-}
-
-:root[data-ui='touch'] .switcherList {
-  max-block-size: max(50vh, calc(var(--viewport-block-size) * 0.9 - 17.5rem));
+.rowSlot + .rowSlot {
+  margin-block-start: var(--space-2);
 }
 
 /* The chooser's first row (US-69; 05 §4.4): "◫ All accounts" over its line, as the kit's account
@@ -322,18 +286,6 @@
   flex: none;
   margin-inline-start: var(--space-3);
   color: var(--color-accent);
-}
-
-/* On the TV's white focus fill the line takes the inverse colour, like the other rows' (05 §2.8),
-   and the icon's disc the fill's own. */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .allRow:global(.is-focused) .allLine {
-  color: inherit;
-}
-
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .allRow:global(.is-focused) .allIcon {
-  background-color: transparent;
 }
 
 .switcherActions {

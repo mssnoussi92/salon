@@ -1,18 +1,18 @@
-// The expiry banner's rules (US-09 AC4, US-07 AC3; NOTIF-01; 05 §4.5 item 1, §4.14.1 "Banner"):
-// framework-free, so they are tested without a view. The banner is about the account in use,
+// The expiry line's rules (US-09 AC4, US-07 AC3; NOTIF-01; 05 §4.5 item 4):
+// framework-free, so they are tested without a view. It is about the account in use,
 // whatever the number of saved accounts (OD-11): a switch puts the new account's state in its
 // place. It reads the root's saved accounts, whose countdowns CORE-11a republishes as minutes pass
 // (by the provider's clock, US-09 AC3), so it comes on its own when the 6 h or the 1 h mark passes.
 // - It has something to say while the account in use has under 6 h left (warning), under 1 h
 //   (danger), or has expired: its countdown ran out, or the provider says so (US-07 AC3).
-// - ✕ hides it until the next start, or until the 1 h mark (AC4); an account that then expires
-//   shows it again, with the expired words (US-07 AC3: nothing fails silently). What ✕ hid is kept
+// - Not now hides it until the next start, or until the 1 h mark (AC4); an account that then expires
+//   shows it again, with the expired words (US-07 AC3: nothing fails silently). What it hid is kept
 //   in memory for the page's life, by account and expiry date: new details with another date
 //   (US-08's Replace keeps the account's ID, or a renewal) are news of their own.
 // - **Switch account** is offered while another saved account is Active (US-51 AC2; 05 §4.14.2).
-// - Under All accounts, while two or more take part (US-69 AC6; ADR-0020 §9.6; 05 §4.5): up to two,
-//   each naming its account: the account in use's once it has expired, then the taking-part
-//   account that expires soonest, under 6 h (CORE-19e's facts). ✕ hides each by the same rules. No
+// - Under All accounts, while two or more take part (US-69 AC6; ADR-0020 §9.6; 05 §4.5): the
+//   most urgent shows, the next takes its place: the account in use's once it has expired, then the taking-part
+//   account that expires soonest, under 6 h (CORE-19e's facts). Not now hides each by the same rules. No
 //   Switch account: the other accounts already show.
 import type { Countdown } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
@@ -21,12 +21,12 @@ import { hasExpired } from '../../shell/header/expiry.ts';
 import type { ChooserView, ManagedAccount, SavedAccounts } from './types.ts';
 import { usable } from './usable.ts';
 
-/** What a banner says about an account: the one in use, or under All accounts the one it names. */
+/** What the line and its sheet say about an account: the one in use, or under All accounts the one named. */
 export type ExpiryNotice =
   | {
       readonly kind: 'expiring';
       readonly id: AccountId;
-      /** Under All accounts: the nickname the banner names it by. */
+      /** Under All accounts: the nickname the sheet names it by. */
       readonly name?: string;
       /** Under 6 h (amber) or under 1 h (red), by the provider's clock. */
       readonly countdown: Countdown & { readonly band: 'warning' | 'danger' };
@@ -41,17 +41,17 @@ export type ExpiryNotice =
 
 export interface ExpiryBannerModel {
   /**
-   * The banners, most urgent first: the account in use's, or none when there's nothing to say (or ✕
-   * hid it); under All accounts at most two.
+   * Most urgent first: the account in use's, or none when there's nothing to say (or Not now hid it);
+   * under All accounts at most two. The line says the first.
    */
   readonly notices: ReadableStore<readonly ExpiryNotice[]>;
   /** Another saved account is Active: Switch account is offered, but not under All accounts. */
   readonly canSwitch: ReadableStore<boolean>;
-  /** ✕ on an account's: hidden until the next start, the 1 h mark or the expiry, whichever is first. */
+  /** Not now on an account's: hidden until the next start, the 1 h mark or the expiry, whichever is first. */
   dismiss(id: AccountId): void;
 }
 
-/** How urgent: ✕ hides the banner until it gets more urgent than when it was pressed. */
+/** How urgent: Not now hides the line until it gets more urgent than when it was pressed. */
 const URGENCY = { warning: 1, danger: 2, expired: 3 } as const;
 type Urgency = keyof typeof URGENCY;
 
@@ -61,7 +61,7 @@ function urgencyOf(account: ManagedAccount): Urgency | null {
   return band === 'warning' || band === 'danger' ? band : null;
 }
 
-/** What ✕ hid is the account's notice for this expiry date only. */
+/** What it hid is the account's notice for this expiry date only. */
 const hiddenKey = (account: ManagedAccount): string =>
   `${account.id} ${String(account.status.expiresAt)}`;
 
@@ -101,7 +101,7 @@ export function createExpiryBanner(
   /** CORE-19e's view; absent: the account in use's banner alone. */
   view: Pick<ChooserView, 'together' | 'expiry'> = NOT_TOGETHER,
 ): ExpiryBannerModel {
-  /** ✕ pressed: the urgency it hid, by account and expiry date. */
+  /** Not now pressed: the urgency it hid, by account and expiry date. */
   const hidden = writable<ReadonlyMap<string, number>>(new Map());
   const notices = derived(
     [accounts.list, hidden, view.together, view.expiry],

@@ -46,7 +46,7 @@ chunk of its own, loaded with the first screen's (`src/shell/around.ts`).
 
 **The line's parts, on both:**
 
-- **The accounts control** opens the switcher in a popover under it. On every device the popover closes
+- **The accounts control** opens the switcher: a side sheet on the TV, a popover or a side sheet on the laptop (by its length), a sheet on touch. On every device it closes
   as Back does on a click or tap outside it (its scrim), the focus back on its key; a sheet closes the
   same way, or with ✕ or a drag down. A press on any scrim leaves the focus in the dialog.
 - **The tabs:** Home, Live TV, Movies, Series and Settings (`TOP_SECTIONS` in `sections.ts`). A tab is selected **on focus**, 350 ms after the focus lands
@@ -83,7 +83,7 @@ chunk of its own, loaded with the first screen's (`src/shell/around.ts`).
   rotation, the Fold opening); `TABLET_QUERY` is the touch tablet's.
 - **Two or more saved accounts** (US-69; ADR-0020 §9; `HeaderAccount.several`, null with one): the
   control names the view, "All accounts" or the nickname. Under All accounts its mark is the
-  account's that expires soonest, named for a screen reader and in the banner.
+  account's that expires soonest, named for a screen reader and in Home's line.
 - **Focus:** the header is its own `FocusScope` (`header`, order -1), above the screen's. Up from
   the screen's first line reaches the tabs; Back from a screen never lands on a tab, because the
   navigation saves the leaving screen's own scope.
@@ -214,7 +214,7 @@ nothing yet.
   disappears without a box showing.
 - **`Window`** gives itself its size (05 §2.14) and draws its words at once; its picture is a chunk. It
   draws nothing on a phone held sideways, its words included: the screen says them another way there.
-- **Keys and the focus:** the order is the line, the banners, the screen, the table. Up from the line
+- **Keys and the focus:** the order is the top line, the notice's line, the screen, the table. Up from the line
   goes round to the tabs, which stand at the other end of a long page.
 - **Weight:** the first download has `entry.ts` and `tabs.ts` alone. The views come in one chunk, which
   a screen's loading waits for on touch (`navigation.ts`, `around`), so the first paint has them;
