@@ -192,7 +192,7 @@ export const TitlesRequestSchema = v.strictObject({
   limit: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
 });
 
-/** A title found. Not its `genre`: that one is the server's, and no device keeps it. */
+/** A title found. Not its `genre` or `tmdbId`: those are the server's, and no device keeps them. */
 const HitSchema = v.object({
   kind: v.picklist(CATALOGUE_KINDS),
   id: v.string(),
