@@ -1,9 +1,6 @@
-// The desktop header's lines in a real Chromium with the real stylesheets (UI-06a review): the
-// shell keeps 7.5 rem for the narrow window's two lines, so the strip must never wrap onto a third
-// over the screen, as it did under about 450 px with the default nickname (a phone switched to
-// Desktop: a tap meant for the screen's first button landed on a header tab). happy-dom lays
-// nothing out, so header.test.tsx checks the strip's contents and this file its boxes.
-// Placeholders only: a nickname on `.example`, no provider.
+// The Staging badge in a real Chromium with the real stylesheets (CHORE-UI-8): in the TV's header
+// while it shows, a tag at the top edge everywhere else. Placeholders only: a nickname on `.example`,
+// no provider.
 import type { Countdown } from '@salon/core/app';
 import { writable, type Clock, type UiMode } from '@salon/core/ports';
 import { createFocusEngine } from '@salon/focus';
@@ -17,6 +14,7 @@ import { createShell, type Shell } from '../create-shell.ts';
 import { FocusZone } from '../focus/index.ts';
 import { engineFocusKeeper } from '../focus-keeper.ts';
 import { defineScreen } from '../screen.ts';
+import { settle } from '../test-support.tsx';
 import type { FeatureModule, HeaderAccountView, ScreenModel } from '../types.ts';
 import { bindUiModeRoot, createUiMode } from '../ui-mode.ts';
 import baseCss from '../../styles/base.css?raw';
@@ -29,10 +27,6 @@ import styles from './header.module.css';
 const NICKNAME = 'a-household-provider-with-a-long-name.example 2026-12-11';
 const NOW = new Date(2026, 11, 11, 21, 40, 30).getTime();
 const WARNING: Countdown = { band: 'warning', minutesLeft: 312 };
-/** "23 h 41 min": the longest the expiry chip says. */
-const LONGEST: Countdown = { band: 'week', minutesLeft: 23 * 60 + 41 };
-/** An account's last minute: "less than a minute", and "< 1 min" where the strip is narrow. */
-const LAST: Countdown = { band: 'danger', minutesLeft: 0 };
 
 const sync = (fn: () => void): void => void act(fn);
 
@@ -44,7 +38,6 @@ const clock: Clock = {
 
 const model = (): ScreenModel => ({ dispose: () => undefined });
 
-/** A browse screen's first line: the button a tap under the header must reach. */
 const features: FeatureModule[] = [
   {
     id: 'layout',
@@ -68,7 +61,7 @@ const features: FeatureModule[] = [
           ),
       },
       {
-        // A film's page: no header, ‹ Back at the top start (05 §4.8).
+        // A film's page: no sections, ‹ Back at the top start (05 §4.8).
         pattern: '/page',
         load: () =>
           Promise.resolve(
@@ -89,12 +82,10 @@ const features: FeatureModule[] = [
 ];
 
 let i18n: I18n;
-let french: I18n;
 let shell: Shell | undefined;
 let unbind: (() => void) | undefined;
 beforeAll(async () => {
   i18n = await createI18n({ deviceLanguage: 'en-GB' });
-  french = await createI18n({ deviceLanguage: 'fr-FR' });
   // The global stylesheet (`@salon/ui/styles.css`, its four parts in its order), ahead of the
   // CSS Modules as the composition root has it; Vite injects the modules themselves.
   const global = document.createElement('style');
@@ -115,15 +106,7 @@ const frames = async (): Promise<void> => {
   }
 };
 
-async function start(
-  staging: boolean,
-  countdown: Countdown,
-  mode: UiMode = 'desktop',
-  root = '/home',
-  /** Two or more saved accounts: the view the chip names (US-69). */
-  several: 'all' | 'one' | null = null,
-  words: I18n = i18n,
-): Promise<HTMLElement> {
+async function start(mode: UiMode, root = '/home'): Promise<HTMLElement> {
   const element = document.createElement('div');
   document.body.append(element);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
@@ -133,29 +116,17 @@ async function start(
     nickname: NICKNAME,
     maskedHost: 'http://a-h•••:8080',
     status: { state: 'active', expiresAt: NOW + 312 * 60_000, checkedAt: 0 },
-    countdown,
+    countdown: WARNING,
     checking: false,
   };
   const created = createShell({
-    env: { staging },
+    env: { staging: true },
     clock,
-    i18n: words,
+    i18n,
     ui,
     features,
     root,
-    header: {
-      account: {
-        active: writable(account),
-        ...(several === null
-          ? {}
-          : {
-              several: writable({
-                view: several,
-                expiry: several === 'all' ? { nickname: NICKNAME, countdown } : null,
-              }),
-            }),
-      },
-    },
+    header: { account: { active: writable(account) } },
     address: { read: () => '', write: () => undefined },
     engine,
     focus: engineFocusKeeper(engine, document),
@@ -165,180 +136,6 @@ async function start(
   await frames();
   return element;
 }
-
-interface Boxes {
-  readonly header: DOMRect;
-  readonly brand: DOMRect;
-  readonly staging: DOMRect;
-  readonly status: DOMRect;
-  readonly nav: DOMRect;
-  readonly chip: DOMRect;
-  readonly category: DOMRect;
-  /** What a tap at the top edge of the screen's first button hits. */
-  readonly hit: Element | null;
-}
-
-function boxes(element: HTMLElement): Boxes {
-  const box = (selector: string): DOMRect => {
-    const found = element.querySelector(selector);
-    if (found === null) throw new Error(`no ${selector}`);
-    return found.getBoundingClientRect();
-  };
-  const category = box('main button');
-  return {
-    header: box('header'),
-    brand: box(`header .${styles['brand'] ?? 'none'}`),
-    staging: box(`header .${styles['staging'] ?? 'none'}`),
-    status: box(`header .${styles['status'] ?? 'none'}`),
-    nav: box('header nav'),
-    chip: box('header [aria-haspopup="dialog"]'),
-    category,
-    hit: document.elementFromPoint(category.left + category.width / 2, category.top + 1),
-  };
-}
-
-/** The strip on one line and the header within its room at `width` (see the file's comment). */
-async function expectStripHolds(
-  width: number,
-  several: 'all' | 'one' | null = null,
-): Promise<void> {
-  await page.viewport(width, 800);
-  const element = await start(true, WARNING, 'desktop', '/home', several);
-  const at = boxes(element);
-  // The strip is one line: the chips beside the wordmark, the tabs right under them.
-  expect(Math.round(at.status.top)).toBe(Math.round(at.brand.top));
-  expect(at.nav.top).toBeGreaterThanOrEqual(at.status.bottom - 1);
-  expect(at.chip.bottom).toBeLessThanOrEqual(at.nav.top + 1);
-  // Two lines of 56 px and the edge: within the 7.5 rem (120 px) the shell keeps for them.
-  expect(at.header.height).toBeLessThanOrEqual(120);
-  // The screen starts below the header, and a tap there reaches it, not a tab.
-  expect(at.category.top).toBeGreaterThanOrEqual(at.header.bottom);
-  expect(element.querySelector('main')?.contains(at.hit)).toBe(true);
-  // The account chip stays whole and inside the window.
-  expect(at.chip.right).toBeLessThanOrEqual(width);
-  expect(at.chip.left).toBeGreaterThanOrEqual(at.brand.left);
-  // The Staging badge shows whole beside the wordmark, or not at all: never cut in half.
-  const shown = at.staging.right <= at.brand.right + 0.5 && at.staging.bottom <= at.brand.bottom;
-  expect(shown || at.staging.top >= at.brand.bottom).toBe(true);
-}
-
-describe('the narrow desktop header keeps two lines (UI-06a)', () => {
-  // From the widest window that gets two lines to the narrowest phone, with Staging and the
-  // expiry chip, the longest the strip gets.
-  for (const width of [1023, 800, 700, 600, 599, 460, 440, 412, 360, 320]) {
-    it(`${width} px: the strip on one line, the tabs under it, the screen below both`, async () => {
-      await expectStripHolds(width);
-    });
-  }
-
-  // Two or more saved accounts (US-69): under 600 px the chip has words too.
-  for (const width of [1023, 600, 599, 412, 360, 320]) {
-    it(`${width} px with several accounts: the same, whichever view the chip names`, async () => {
-      await expectStripHolds(width, 'all');
-      sync(() => shell?.unmount());
-      document.body.replaceChildren();
-      await expectStripHolds(width, 'one');
-    });
-  }
-
-  // The system font differs by device (CI's Linux font is wider than a phone's): the same with
-  // every letter of the header 15 % of an em further apart.
-  for (const width of [600, 412, 360, 320]) {
-    it(`${width} px in a wide font: the same`, async () => {
-      const wide = document.createElement('style');
-      wide.textContent = 'header { letter-spacing: 0.15em; }';
-      document.head.append(wide);
-      try {
-        await expectStripHolds(width);
-      } finally {
-        wide.remove();
-      }
-    });
-  }
-
-  it('600 px and wider: the nickname cut to the room left; under 600, the account icon', async () => {
-    await page.viewport(700, 800);
-    let element = await start(false, { band: 'later', minutesLeft: 20_000 });
-    const name = element.querySelector<HTMLElement>(`.${styles['chipName'] ?? 'none'}`);
-    expect(name?.textContent).toBe(NICKNAME);
-    expect((name?.scrollWidth ?? 0) > (name?.clientWidth ?? 0)).toBe(true);
-    sync(() => shell?.unmount());
-    document.body.replaceChildren();
-    await page.viewport(412, 800);
-    element = await start(false, { band: 'later', minutesLeft: 20_000 });
-    const chip = element.querySelector('header [aria-haspopup="dialog"]');
-    expect(chip?.getAttribute('aria-label')).toBe(`Account: ${NICKNAME}`);
-    expect(Math.round(chip?.getBoundingClientRect().width ?? 0)).toBe(40);
-  });
-});
-
-describe('the narrow desktop strip with several accounts (US-69; 05 §4.4, §4.5)', () => {
-  /** The view's words cut to an ellipsis: a long nickname may be, "All" and "Tous" never. */
-  const cut = (element: HTMLElement): boolean => {
-    const name = element.querySelector(`header .${styles['chipName'] ?? 'none'}`);
-    if (name === null) throw new Error('no view on the chip');
-    return name.scrollWidth > name.clientWidth;
-  };
-
-  afterEach(() => document.documentElement.style.removeProperty('--font-family-base'));
-
-  // A phone switched to Desktop.
-  for (const [language, all, i18nOf] of [
-    ['English', 'All', () => i18n],
-    ['French', 'Tous', () => french],
-  ] as const) {
-    it(`in ${language}: "${all}" whole from 360 px`, async () => {
-      // Liberation Sans is as wide as Arial, and about as wide as a phone's Roboto.
-      document.documentElement.style.setProperty(
-        '--font-family-base',
-        "'Roboto', 'Liberation Sans', 'Arial', sans-serif",
-      );
-      for (const width of [412, 375, 360]) {
-        await page.viewport(width, 800);
-        for (const countdown of [WARNING, LONGEST, LAST]) {
-          const element = await start(true, countdown, 'desktop', '/home', 'all', i18nOf());
-          expect(element.querySelector('[aria-haspopup="dialog"]')?.textContent).toBe(all);
-          expect(cut(element)).toBe(false);
-          sync(() => shell?.unmount());
-          document.body.replaceChildren();
-        }
-      }
-    });
-  }
-});
-
-describe('the wide desktop header keeps one line (CHORE-UI-8)', () => {
-  const header = (element: HTMLElement): HTMLElement => {
-    const found = element.querySelector('header');
-    if (found === null) throw new Error('no header');
-    return found;
-  };
-
-  afterEach(() => document.documentElement.removeAttribute('data-input'));
-
-  it('1366 px with the keyboard in use: one line, though the focus ring reaches past Settings', async () => {
-    // The keyboard draws every control's ring, unseen until focused, 6 px around it
-    // (focus-ring.css): at Settings, the nav's last tab, it runs past the nav. Counting it took
-    // the header to two lines at the first key press that changed the section, for good.
-    document.documentElement.setAttribute('data-input', 'keys');
-    await page.viewport(1366, 768);
-    const element = await start(false, { band: 'later', minutesLeft: 20_000 });
-    const nav = header(element).querySelector('nav');
-    expect(header(element).classList.contains(styles['oneLine'] ?? 'none')).toBe(true);
-    expect((nav?.scrollWidth ?? 0) > (nav?.clientWidth ?? 0)).toBe(true);
-    // The account chip keeps to the page's margin.
-    const chip = element.querySelector('header [aria-haspopup="dialog"]');
-    expect(chip?.getBoundingClientRect().right).toBeLessThanOrEqual(1366 - 48 + 0.5);
-  });
-
-  it('a line too narrow for its tabs still takes two (the expiry chip, Staging, a long nickname)', async () => {
-    document.documentElement.setAttribute('data-input', 'keys');
-    await page.viewport(1100, 768);
-    const element = await start(true, WARNING);
-    await frames();
-    expect(header(element).classList.contains(styles['twoLines'] ?? 'none')).toBe(true);
-  });
-});
 
 /**
  * 05 §2.4's least type for a badge, the label tokens': 13 px semibold on the phone and the desktop,
@@ -356,11 +153,10 @@ const MODES = [
   ['tv', 1920, 1080],
 ] as const;
 
-describe('the Staging badge on a screen without the header (CHORE-UI-8)', () => {
+describe('the Staging badge one level down (CHORE-UI-8)', () => {
   async function badgeOn(mode: UiMode, width: number, height: number) {
     await page.viewport(width, height);
-    const element = await start(true, WARNING, mode, '/page');
-    expect(element.querySelector('header')).toBeNull();
+    const element = await start(mode, '/page');
     const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
     if (badge === undefined) throw new Error('no badge');
     expectBadgeType(badge, mode);
@@ -369,7 +165,7 @@ describe('the Staging badge on a screen without the header (CHORE-UI-8)', () => 
   }
 
   // A small tab at the top, in the middle: inside the band above every screen's first control
-  // (16 px on the desktop, the TV's 54 px safe area), never over ‹ Back. On the desktop it hangs
+  // (16 px on the laptop, whose line's keys start at 22, the TV's 54 px safe area), never over ‹ Back. On the desktop it hangs
   // from the edge; on TV it sits 16 TV px down, out of the strip a TV that crops its edges would
   // hide.
   for (const [mode, width, height] of MODES) {
@@ -406,15 +202,26 @@ describe('the Staging badge on a screen without the header (CHORE-UI-8)', () => 
   }
 });
 
-describe('the Staging badge in the header (CHORE-UI-8)', () => {
-  for (const [mode, width, height] of MODES) {
-    it(`${mode} ${String(width)} px: a badge's type beside the wordmark`, async () => {
-      await page.viewport(width, height);
-      const element = await start(true, WARNING, mode);
-      const badge = element.querySelector(`header .${styles['staging'] ?? 'none'}`);
-      if (badge === null) throw new Error('no badge');
-      expect(badge.textContent).toBe('Staging');
-      expectBadgeType(badge, mode);
-    });
-  }
+describe('the Staging badge in a section', () => {
+  it('TV: a badge’s type beside the wordmark', async () => {
+    await page.viewport(1920, 1080);
+    const element = await start('tv');
+    const badge = element.querySelector(`header .${styles['staging'] ?? 'none'}`);
+    if (badge === null) throw new Error('no badge');
+    expect(badge.textContent).toBe('Staging');
+    expectBadgeType(badge, 'tv');
+  });
+
+  it('the laptop: the same tag as elsewhere, over the line’s keys', async () => {
+    await page.viewport(1366, 768);
+    const element = await start('desktop');
+    await settle();
+    expect(element.querySelector('header')?.textContent).not.toContain('Staging');
+    const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
+    const keys = [...element.querySelectorAll('header button')].map(
+      (key) => key.getBoundingClientRect().top,
+    );
+    expect(keys).toHaveLength(6);
+    expect(badge?.getBoundingClientRect().bottom).toBeLessThanOrEqual(Math.min(...keys));
+  });
 });

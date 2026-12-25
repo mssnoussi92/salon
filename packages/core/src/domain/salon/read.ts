@@ -207,6 +207,8 @@ const isWord = (word: string): boolean => word.length > 1 && !NUMBER.test(word);
 
 /** A reading, and whether a word or a mark of the name gave its theme. */
 export interface NameReading {
+  /** The category's own tags, as `classifyCategory` gives them. */
+  readonly langTags: readonly LangTag[];
   readonly reading: CategoryReading;
   /** False: `general` and `other` are only what is left. */
   readonly saysTheme: boolean;
@@ -218,7 +220,7 @@ export function readName(name: string, kind: CatalogueKind): NameReading {
   const groups = groupsOf(tags);
   if (isAdultCategory(name, ADULT_KEYWORD_RULES.keywords)) {
     const nothing = { years: [], countries: [], matched: [], unread: [] };
-    return { reading: { groups, themes: ['adult'], ...nothing }, saysTheme: true };
+    return { langTags: tags, reading: { groups, themes: ['adult'], ...nothing }, saysTheme: true };
   }
 
   const parts = partsOf(name);
@@ -260,6 +262,7 @@ export function readName(name: string, kind: CatalogueKind): NameReading {
   const said = THEMES_OF[kind].filter((id) => themes.has(id));
   const isUnknown = unread.size > 0 || phrases.size + tags.length + years.length === 0;
   return {
+    langTags: tags,
     reading: {
       groups,
       themes: said.length > 0 ? said : [isUnknown ? 'other' : 'general'],

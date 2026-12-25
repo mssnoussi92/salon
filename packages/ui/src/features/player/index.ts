@@ -84,6 +84,8 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
     routes: [
       {
         pattern: '/play/:kind/:id',
+        // The picture fills the screen: no wall and no table around it.
+        stage: { tableTop: 744, light: 'off' },
         reload: reloadPathOf,
         load: async (ctx) => {
           const loaded = await screen.load(ctx);

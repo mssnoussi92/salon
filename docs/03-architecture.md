@@ -529,7 +529,11 @@ type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 interface FieldError { field: string; code: 'required' | 'invalid' | 'too-long' }   // the UI words it (US-02 AC4)
 
 interface Category { kind: CatalogueKind; id: string; name: string; parentId?: string; order: number; adult: boolean;
-  langTags: LangTag[] }                 // set in the worker by classifyCategory; [] = not sure
+  langTags: LangTag[];                  // set in the worker by classifyCategory; [] = not sure
+  about?: CategoryAbout }               // set with langTags (US-72, ADR-0024 §3); absent: nobody has read it
+/** What the name says for Salon's own categories, by our IDs. The shape is domain/salon's own: a row that the
+ *  reader gains later is optional, and is no change of this contract. */
+interface CategoryAbout { groups: SalonGroup[]; themes: ThemeId[]; years: number[]; countries: CountryId[] }
 
 /** Compact item: everything a grid tile, a channel row or a search result needs. */
 interface ItemSummary {
@@ -1831,7 +1835,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 
 | Store | keyPath | Indexes | Content |
 |---|---|---|---|
-| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags), rulesVersion, fetchedAt, hash, bytes }` |
+| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags and about), rulesVersion (one number for the languages' and the themes' rules), fetchedAt, hash, bytes }` |
 | `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (films, series: the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
 | `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail, with the title rules' `rulesVersion` |
 | `epg` | [`accountId`,`channelId`] | — | Now/next, 5 min |
@@ -1940,7 +1944,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.
-- The content-language rules carry their own `dataVersion`. A change re-classifies on the next category load; nothing is migrated, and user overrides are kept. The title rules (`TITLE_RULES`) do the same for cached films and series (§4.3).
+- The content-language rules carry their own `dataVersion`, and so do the themes of Salon's own categories (US-72). A change of either re-reads the stored names on the next category load, with no request; nothing is migrated, and user overrides are kept. The stored list has one `rulesVersion` for the two: the languages' in the thousands, the themes' in the rest (2001). The title rules (`TITLE_RULES`) do the same for cached films and series (§4.3).
 
 ---
 

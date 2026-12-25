@@ -11,6 +11,7 @@
 // Left out on purpose: an English word as a sign of an English film (every provider writes in
 // English); names of services and networks; "24/7", "VIP" and the like, which say how a list is sold.
 import type { ThemeRule, ThemeRules } from './types.ts';
+import { THEME_RULES_VERSION } from './version.ts';
 
 const NEW: ThemeRule = {
   en: ['New', 'New releases', 'Latest', 'Recent', 'Recently added', 'Just added'],
@@ -103,7 +104,7 @@ const LINKS = [
 ];
 
 export const THEME_RULES: ThemeRules = {
-  dataVersion: 1,
+  dataVersion: THEME_RULES_VERSION,
   themes: {
     live: {
       general: {

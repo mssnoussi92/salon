@@ -82,6 +82,25 @@ export default defineConfig(({ command }) => {
       assetsInlineLimit: 0,
       // tools/check-budgets.ts measures gzip sizes; skipping Vite's own report saves laptop time.
       reportCompressedSize: false,
+      // Two parts of the kit stay one chunk each, though a chunk may use half of one: the pictures
+      // (artwork, ornament, plate, thread; lazy), and the buttons with their icons (first download).
+      // The laptop's frame and window (UI-13b) would cut them in five, 1 KB of stylesheets dearer:
+      // each file restarts gzip, and one under 1 KB isn't compressed.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            // Only the parts themselves: what they import stays where it is.
+            includeDependenciesRecursively: false,
+            groups: [
+              {
+                name: 'pictures',
+                test: /\/ui\/src\/components\/(?:artwork|ornament|picture|plate|thread)\./,
+              },
+              { name: 'button', test: /\/ui\/src\/(?:icons\/|components\/(?:button|spinner)\.)/ },
+            ],
+          },
+        },
+      },
       // In kB minified, not gzip. Above the lazy hls.js chunk (the full build, about 590 kB, 04
       // §4.1; PLY-01d), whose warning G8 would make an error; tools/check-budgets.ts holds every
       // other chunk to its gzip budget (60 KB lazy, 150 KB first download).

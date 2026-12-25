@@ -2,8 +2,9 @@
 // over a screen, what a route's `touchLight` says to the stage, and the import of the rest, the chunk
 // touch-stage.tsx. A TV and a laptop never load it. On touch a screen waits for it
 // (navigation.ts `around`), so nothing moves when it comes: both are asked for at once.
-import { derived, writable, type ReadableStore } from '@salon/core/ports';
+import { derived, type ReadableStore } from '@salon/core/ports';
 import type { HeaderModel } from '../header/header-model.ts';
+import { lazyPart } from '../lazy-part.ts';
 import { PLAIN_STAGE } from '../stage/stage-store.ts';
 import type { StageControl, StageSpec } from '../stage/types.ts';
 import type { TouchLight } from '../types.ts';
@@ -26,23 +27,9 @@ export function stageOfTouch(
   });
 }
 
-type TouchStage = typeof import('./touch-stage.tsx');
-
-const loaded = writable<TouchStage | null>(null);
-let loading: Promise<void> | undefined;
+const part = lazyPart(() => import('./touch-stage.tsx'));
 
 /** The chunk's views once they are there. */
-export const touchStage: ReadableStore<TouchStage | null> = loaded;
+export const touchStage = part.views;
 
-const fetched = async (): Promise<void> => loaded.set(await import('./touch-stage.tsx'));
-
-/** Loads the chunk once; one that didn't come is asked for again the next time. */
-export function loadTouchStage(): Promise<void> {
-  // Caught here and not on the import itself, as the player's sheets are (features/player/sheets.ts):
-  // a stylesheet that fails goes past a handler there, and no screen would open again.
-  loading ??= fetched().catch((error: unknown) => {
-    loading = undefined;
-    throw error;
-  });
-  return loading;
-}
+export const loadTouchStage = part.load;
