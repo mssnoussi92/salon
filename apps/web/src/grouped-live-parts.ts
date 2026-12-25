@@ -70,8 +70,10 @@ export interface GroupedParts {
   readonly cards: CardLibrary;
   readonly cardMemory: CardMemory;
   readonly episodes: CardEpisodes;
-  /** The same choices, for Settings → Content languages (US-68). */
+  /** The same choices, for Settings → Content languages (US-68) and Search (US-37). */
   readonly languages: LibraryLanguages;
+  /** The turns at the pool all of this takes, and Search with it. */
+  readonly turns: GroupedLiveDeps['turns'];
   dispose(): void;
 }
 
@@ -118,6 +120,7 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     cardMemory: memory,
     episodes,
     languages,
+    turns,
     dispose() {
       stopFollowing();
       library.dispose();

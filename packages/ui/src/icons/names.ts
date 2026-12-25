@@ -58,6 +58,8 @@ export const ICON_NAMES = [
   'fullscreen-exit',
   // The accounts that have a channel (UI-17; UX §4.6): the Sources row of its sheet.
   'sources',
+  // Search (US-37): it doesn't mirror (UX §7.8).
+  'search',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

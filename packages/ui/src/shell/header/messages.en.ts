@@ -1,12 +1,13 @@
 // The header's words in English (UI-07; 05 UX-5, §2.3, §4.4, §4.15.2, §7.6). The tabs are 05's
 // section names; buttons and tabs never truncate.
 export const headerEn = {
-  /** The tabs (05 UX-5): "Home · Live TV · Movies · Series · Settings". */
+  /** The tabs (05 UX-5): "Home · Live TV · Movies · Series · Settings", and Search (US-37). */
   'header.tab.home': 'Home',
   'header.tab.live': 'Live TV',
   'header.tab.movies': 'Movies',
   'header.tab.series': 'Series',
   'header.tab.settings': 'Settings',
+  'header.tab.search': 'Search',
   /** The tab band's accessible name (05 §7.3). */
   'header.sections': 'Sections',
 

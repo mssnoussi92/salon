@@ -15,6 +15,7 @@ import {
   episode,
   fakeCatalogue,
   fakeLibrary,
+  fakeDetails,
   fakePlayer,
   inProgress,
   lastOfEachSeries,
@@ -74,7 +75,11 @@ function setUp(
     navigation: { navigate: vi.fn(() => true) },
     services: { catalogue: catalogue.service, library: library.service },
   } as unknown as AppContext;
-  const model = createHomeModel(ctx, { account: writable(ACCOUNT), player }, memory);
+  const model = createHomeModel(
+    ctx,
+    { account: writable(ACCOUNT), player, details: fakeDetails() },
+    memory,
+  );
   const upNext = () => {
     const row = model.rows.get().find((r) => r.id === 'upnext');
     return row?.id === 'upnext' ? row.items : [];
@@ -385,7 +390,7 @@ describe('OK on a card (US-34 AC2)', () => {
       navigation: { navigate: vi.fn() },
       services: { catalogue: catalogue.service, library: library.service },
     } as unknown as AppContext;
-    const model = createHomeModel(ctx, { account: writable(null), player });
+    const model = createHomeModel(ctx, { account: writable(null), player, details: fakeDetails() });
     await tick();
     const row = model.rows.get().find((r) => r.id === 'upnext');
     const card = row?.id === 'upnext' ? row.items[0] : undefined;
@@ -431,6 +436,31 @@ describe('Home waits for Up next before it draws its rows', () => {
     s.release();
     await tick();
     expect(s.upNext()).toHaveLength(2);
+  });
+
+  it('a late one never takes the first place of "Continue" while Home is on screen (UI-14)', async () => {
+    const begun = [inProgress('movie', '1', { updatedAt: 3 })];
+    const s = setUp({
+      continueWatching: begun,
+      records: [played(episode('40', 1, 1), WATCHED, 9)],
+      details: [seriesDetail('40')],
+      hold: true,
+    });
+    s.clock.advance(UP_NEXT_WAIT_MS);
+    expect(s.model.loaded.get()).toBe(true);
+    s.release();
+    await tick();
+    const [first, second] = s.model.continued.get();
+    expect(first).toBe(begun[0]);
+    expect(second).toBe(s.upNext()[0]);
+    // The next visit has it at its date: the last thing watched.
+    const again = createHomeModel(
+      s.ctx,
+      { account: writable(ACCOUNT), player: s.player, details: fakeDetails() },
+      s.memory,
+    );
+    await tick();
+    expect(again.continued.get()).toEqual([s.upNext()[0], begun[0]]);
   });
 
   it('a slow library: the wait starts once it is read', async () => {

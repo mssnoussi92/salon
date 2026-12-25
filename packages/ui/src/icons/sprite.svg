@@ -244,6 +244,12 @@
     <path fill="none" stroke="currentColor" d="m3 12.6 9 5 9-5"/>
     <path fill="none" stroke="currentColor" stroke-opacity=".3" d="m3 16.9 9 5 9-5"/>
   </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m2 10.3a8.3 8.3 0 1016.6 0A8.3 8.3 0 102 10.3z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m6 3.2a8.3 8.3 0 0111.5 11.2C16.7 9 12.8 4.8 6 3.2z"/>
+    <path d="m2.05 9.6A8.3 8.3 0 1111 18.55 7.59 7.59 0 102.05 9.6z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m17.3 17.3L21 21"/>
+  </symbol>
   <symbol id="mark" viewBox="27 27 54 54">
     <path d="M30.5 73V53.5a23.5 23.5 0 0 1 47 0V73a5 5 0 0 1 -10 0V53.5a13.5 13.5 0 0 0 -27 0V73a5 5 0 0 1 -10 0z"/>
     <path fill="var(--lit)" d="M44.2 67.8a9.8 9.8 0 1 0 19.6 0a9.8 9.8 0 1 0 -19.6 0z"/>

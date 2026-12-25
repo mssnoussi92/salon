@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { build } from 'vite';
+import { build, preprocessCSS, resolveConfig } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { filePrefix, shortClassNames, shortNames } from './short-class-names.ts';
 
@@ -116,6 +116,27 @@ describe('shortClassNames', () => {
     const swapped = SOURCES[main].replace(/(import a.*?;) (import b.*?;)/, '$2 $1');
     expect(swapped).not.toBe(SOURCES[main]);
     expect((await buildApp({ ...SOURCES, [main]: swapped })).map).toEqual(first.map);
+  });
+
+  // A file's hash that starts with a hyphen and a digit was `.-\35 L…__css__box` in the stylesheet: one
+  // file in 400, another one in each folder the repository stands in (US-37).
+  it('asks for long names that no file’s hash makes CSS escape', async () => {
+    const config = await resolveConfig(
+      {
+        configFile: false,
+        logLevel: 'silent',
+        plugins: shortClassNames('/', ''),
+        css: { transformer: 'lightningcss' },
+      },
+      'build',
+    );
+    const built = await Promise.all(
+      Array.from({ length: 3000 }, (_, i) =>
+        preprocessCSS('.box { color: red; }', `/file${String(i)}.module.css`, config),
+      ),
+    );
+    expect(built.map(({ code }) => code).filter((code) => code.includes('\\'))).toEqual([]);
+    expect(built[0]?.code).toMatch(/^\.c[\w-]+__css__box/);
   });
 
   it('refuses a module stylesheet from anywhere else, and a name it did not see', async () => {

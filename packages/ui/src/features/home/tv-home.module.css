@@ -1,0 +1,101 @@
+/* The TV's Home (US-16; 05 §3.2, §3.3, §4.5, §5.3 rule 4), as it was before the new look; loaded on the
+   TV alone. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). The kit's cards keep their own
+   look (05 §8.3); this sheet places them. The rails' sizes come from their layouts (tv-layouts.ts)
+   through two custom properties on each rail's box: --rail-block and --rail-pad-start. */
+
+/* The page under the header (UI-07), with the safe area's margins: a clipped viewport the size of the
+   screen's box, whose track moves by one transform (05 §2.9). The page itself never scrolls. */
+.page {
+  overflow: hidden;
+  block-size: var(--screen-block-size, 100vh);
+  padding-block-start: var(--page-margin-block);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* The sections' offsets are measured from the track (their offsetParent). */
+.track {
+  position: relative;
+  transition: transform var(--motion-base) var(--ease-out);
+  will-change: transform;
+}
+
+/* ---- A row: its title, then its rail ---- */
+.section + .section {
+  margin-block-start: var(--space-6);
+}
+
+/* The rail's 24 TV px of ring room already sit between the title and the cards. */
+.rowTitle {
+  margin-block-end: 0;
+}
+
+/* The rail's box: as tall as its cards and their ring room, from just before the page margin (its
+   first card under the title) to the screen's inline end, so the next card shows cut at the edge. */
+.rail {
+  block-size: var(--rail-block);
+  margin-inline-start: calc(-1 * var(--rail-pad-start));
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+}
+
+/* ---- The browse tiles: 256 × 144 TV px in one line (05 §3.3) ---- */
+
+/* The focused tile's ring and scale need room above it (05 §2.8). */
+.tilesTitle {
+  margin-block-end: var(--space-5);
+}
+
+/* Each tile keeps its own space: no flexbox gap. */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tile {
+  display: flex;
+  inline-size: 16rem;
+  margin-block-end: var(--space-5);
+  margin-inline-end: var(--space-5);
+}
+
+.tile > * {
+  min-block-size: 9rem;
+}
+
+/* "Favourites and anything you start watching will appear here." (05 §4.15.2), under the tiles. */
+.hint {
+  display: flex;
+  align-items: center;
+  max-inline-size: var(--measure-plot);
+  margin-block-start: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.hint > svg {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.hintText {
+  margin-inline-start: var(--space-3);
+}
+
+/* ---- The library still reading after 500 ms: a row's skeleton (05 §4.15.1) ---- */
+.titleSkeleton {
+  max-inline-size: 16rem;
+  margin-block-end: var(--space-3);
+}
+
+.skeletonRail {
+  display: flex;
+  overflow: hidden;
+  padding-inline-start: var(--rail-pad-start);
+}
+
+.skeletonCard {
+  display: block;
+  flex: 0 0 auto;
+  margin-inline-end: var(--space-4);
+}

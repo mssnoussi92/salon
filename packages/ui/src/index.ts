@@ -16,6 +16,7 @@ export * from './features/live/index.ts';
 export * from './features/movie-detail/index.ts';
 export * from './features/onboarding/index.ts';
 export * from './features/player/index.ts';
+export * from './features/search/index.ts';
 export * from './features/series-detail/index.ts';
 export * from './features/settings/index.ts';
 export * from './features/stream-link/index.ts';
