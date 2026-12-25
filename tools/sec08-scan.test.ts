@@ -337,16 +337,22 @@ function captureOutput(): void {
 describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () => {
   const ZERO = '0'.repeat(40);
   const ADDRESS = '192.168.7.23';
+  let remote: string;
 
   beforeEach(() => {
     captureOutput();
+    remote = mkdtempSync(join(tmpdir(), 'salon-sec08-remote-'));
+    git('init', '-q', '--bare', remote);
     git('init', '-q', '-b', 'main');
     git('config', 'user.name', 'test');
     git('config', 'user.email', '1+someone@users.noreply.github.com');
     commit({ 'a.md': 'one\n' });
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('push', '-q', remote, 'main');
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(remote, { recursive: true, force: true });
+  });
 
   /** Commits these files and gives the first figures of the commit, as a finding shows them. */
   function commit(files: Record<string, string | Buffer>, ...args: string[]): string {
@@ -357,7 +363,7 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
   }
   function scanRefs(...refs: string[]): number {
     const lines = refs.map((ref) => `${ref} ${git('rev-parse', ref)} refs/heads/x ${ZERO}\n`);
-    return mainPush(['origin'], root, lines.join(''));
+    return mainPush([remote], root, lines.join(''));
   }
   /** The findings printed, once it is sure that none of them prints what it found. */
   function findings(): string[] {
@@ -381,7 +387,7 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
     commit({ 'b.md': 'y', 'c.md': 'x' });
     expect(scanRefs('main')).toBe(0);
     expect(out).toContain('clean (2 new commits, 3 versions of files)');
-    expect(mainPush(['origin'], root, `(delete) ${ZERO} refs/heads/x ${'1'.repeat(40)}\n`)).toBe(0);
+    expect(mainPush([remote], root, `(delete) ${ZERO} refs/heads/x ${'1'.repeat(40)}\n`)).toBe(0);
     expect(out).toContain('clean (0 new commits, 0 versions of files)');
   });
 
@@ -390,7 +396,7 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
     commit({ 'a.md': 'x\n' });
     git('checkout', '-q', 'main');
     commit({ 'a.md': 'main\n', 'main.md': `peer ${ADDRESS}` });
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('push', '-q', remote, 'main');
     git('checkout', '-q', 'x');
     git('merge', '-q', '-s', 'ours', '--no-commit', 'main');
     write({ 'a.md': `x and main, ${ADDRESS}\n`, 'main.md': `peer ${ADDRESS}` });
@@ -440,11 +446,74 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
 
   it("reads a file's name without printing it, and what the file holds", () => {
     const id = commit({ [`notes-${ADDRESS}.md`]: 'see /home/alice/x' });
+    const file = git('rev-parse', `HEAD:notes-${ADDRESS}.md`).slice(0, 12);
     expect(scanRefs('main')).toBe(1);
     expect(findings()).toEqual([
       `${id}  a file's name  private-address`,
-      `${id}  (the file above):1:5  home-path`,
+      `${id}  (file ${file}):1:5  home-path`,
     ]);
+  });
+
+  it("reads a submodule's path, not its content", () => {
+    git('update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub/${ADDRESS}`);
+    git('commit', '-q', '--no-gpg-sign', '-m', 'test');
+    const id = git('rev-parse', 'HEAD').slice(0, 12);
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([`${id}  a file's name  private-address`]);
+  });
+
+  it.each<[string, string, string, string[]]>([
+    ['a host', PLANTED_HOST, `"http://${PLANTED_HOST}/x"`, ["a file's name  host", 'host']],
+    ['a host and its port', `${PLANTED_HOST}:8080`, 'fine', ["a file's name  host"]],
+    ["a part of a host's name", 'Planted-Host', `"http://${PLANTED_HOST}/x"`, ['host']],
+    ['a user name', FAKE_USER, `{"username":"${FAKE_USER}"}`, ['credential']],
+    ['a person', 'alice', 'see /home/alice/x and http://provider.example/', ['home-path']],
+  ])("never prints a fixture's folder that is named after %s", (_name, folder, content, rule) => {
+    const path = `packages/test-fixtures/${folder}/a.json`;
+    commit({ [path]: content });
+    const file = git('rev-parse', `HEAD:${path}`).slice(0, 12);
+    expect(scanRefs('main')).toBe(1);
+    const lines = findings();
+    expect(lines).toHaveLength(rule.length);
+    for (const [i, end] of rule.entries()) expect(lines[i]).toMatch(new RegExp(`${end}$`));
+    expect(lines.at(-1)?.includes(`(file ${file}):1:`)).toBe(content !== 'fine');
+    expect(err.toLowerCase()).not.toContain(folder.toLowerCase());
+  });
+
+  it("prints a fixture's path when it tells nothing", () => {
+    const id = commit({ 'packages/test-fixtures/provider.example/a.json': `peer ${ADDRESS}` });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  packages/test-fixtures/provider.example/a.json:1:6  private-address`,
+    ]);
+  });
+
+  it('reads UTF-16, and refuses a text file that it can not read', () => {
+    const text = `\ufeffone\npeer ${ADDRESS}\n`;
+    const id = commit({
+      'a.md': Buffer.from(text, 'utf16le'),
+      'b.md': Buffer.from(text, 'utf16le').swap16(),
+      'c.md': Buffer.from(text.slice(1), 'utf16le'),
+      'd.ts': Buffer.from(`\0 peer ${ADDRESS}`),
+      Caddyfile: Buffer.from(`\0 peer ${ADDRESS}`),
+      'e.webp': Buffer.from(`\0 peer ${ADDRESS}`),
+    });
+    expect(scanRefs('main')).toBe(1);
+    expect(findings()).toEqual([
+      `${id}  Caddyfile:1:1  unreadable`,
+      `${id}  a.md:2:6  private-address`,
+      `${id}  b.md:2:6  private-address`,
+      `${id}  c.md:1:1  unreadable`,
+      `${id}  d.ts:1:1  unreadable`,
+    ]);
+  });
+
+  it('refuses a badly formed author', () => {
+    const tree = git('rev-parse', 'HEAD^{tree}');
+    write({ '.git/raw': `tree ${tree}\nauthor jane@laptop\ncommitter x <> 1 +0000\n\ntest\n` });
+    const id = git('hash-object', '-t', 'commit', '-w', '--literally', '.git/raw');
+    expect(mainPush([remote], root, `x ${id} refs/heads/x ${ZERO}\n`)).toBe(1);
+    expect(findings()).toEqual([`${id.slice(0, 12)}  the commit's header  email`]);
   });
 
   it('prints no control character of a name', () => {
@@ -462,7 +531,7 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
     err = '';
     const head = git('rev-parse', 'HEAD');
     const line = `HEAD^{/two words} ${head} refs/heads/fix-${ADDRESS} ${ZERO}\n`;
-    expect(mainPush(['origin'], root, line)).toBe(1);
+    expect(mainPush([remote], root, line)).toBe(1);
     expect(findings()).toEqual([`${head.slice(0, 12)}  the ref's name  private-address`]);
   });
 
@@ -497,10 +566,24 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
     expect(scanRefs('main')).toBe(1);
   });
 
-  it("reads what another remote has: that one isn't public", () => {
+  it('believes the remote, not the tracking refs, about what it has', () => {
     commit({ 'b.md': `peer ${ADDRESS}` });
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('update-ref', 'refs/remotes/archive/main', 'HEAD');
     expect(scanRefs('main')).toBe(1);
+    git('push', '-q', remote, 'main:refs/pull/1/head');
+    expect(scanRefs('main')).toBe(0);
+  });
+
+  it('reads more, not less, when the remote has commits that are not here', () => {
+    commit({ 'b.md': 'x' });
+    git('push', '-q', remote, 'main');
+    git('reset', '-q', '--hard', 'HEAD~1');
+    git('reflog', 'expire', '--expire=now', '--all');
+    git('gc', '-q', '--prune=now');
+    commit({ 'c.md': 'x' });
+    expect(scanRefs('main')).toBe(0);
+    expect(out).toContain('clean (2 new commits, 2 versions of files)');
   });
 
   it("answers 2, never clean, when it can't read what is pushed", () => {
@@ -510,8 +593,11 @@ describe('mainPush: every commit that a push would publish (CHORE-SEC-22)', () =
       `refs/tags/x ${blob} refs/tags/x ${ZERO}\n`,
       'refs/heads/x\n',
     ]) {
-      expect(mainPush(['origin'], root, line)).toBe(2);
+      expect(mainPush([remote], root, line)).toBe(2);
     }
+    const line = `x ${git('rev-parse', 'HEAD')} refs/heads/x ${ZERO}\n`;
+    expect(mainPush([`${remote}-gone`], root, line)).toBe(2);
+    expect(err).toContain('git ls-remote failed');
     expect(mainPush([], root, '')).toBe(2);
     expect(mainPush([''], root, '')).toBe(2);
     expect(out).toBe('');

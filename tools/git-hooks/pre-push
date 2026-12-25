@@ -38,11 +38,12 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
   GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_NAMESPACE
 
 # Always and first, wherever the other checks run: they read the files that are checked out, but the
-# repository is public (OD-12) and a push publishes every commit of every ref it names.
+# repository is public (OD-12) and a push publishes every commit of every ref it names. The remote is
+# asked what it has already ($2, its address): no answer refuses the push.
 # The scanner is the one beside this hook: core.hooksPath may name another checkout than the one that
 # pushes, whose own tools may be too old. It works on the current directory's repository.
 here=$(dirname "$0")
-printf '%s' "$pushed" | pnpm exec node "$here/../sec08-scan.ts" push "$1"
+printf '%s' "$pushed" | pnpm exec node "$here/../sec08-scan.ts" push "$2"
 
 # SALON_BUILD_BOX=1: the same checks on the build container (OD-18, docs/06 §1.8).
 #   A slot is free: all of them there.

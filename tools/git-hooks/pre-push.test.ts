@@ -25,7 +25,7 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const PLANTED = ['192', '168', '7', '23'].join('.');
 
 // What the hook runs, as the stand-ins record it.
-const PUSHED = 'sec08 push origin';
+const PUSHED = 'sec08 push ../remote.git';
 const HERE = 'pnpm verify:fast';
 const FREE = 'build-box --free';
 const THERE = 'build-box -- pnpm verify:fast';
@@ -145,13 +145,13 @@ function run(command: string, args: string[], world: World, input = '', env = {}
     },
   });
   const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
-  return { status: result.status, stderr: result.stderr, calls };
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
 }
 
-/** `git push origin <args>` with the hook. */
-function push(args: string[], world: World = {}) {
+/** `git push origin <args>` with the hook, or to another name or address of the same remote. */
+function push(args: string[], world: World = {}, remote = 'origin') {
   const hooks = `core.hooksPath=${join(base, 'main checkout/tools/git-hooks')}`;
-  return run('git', ['-c', hooks, 'push', 'origin', ...args], world);
+  return run('git', ['-c', hooks, 'push', remote, ...args], world);
 }
 
 /** The commit a ref has on the remote, or ''. */
@@ -255,14 +255,60 @@ describe('tools/git-hooks/pre-push: SEC-08 on what is pushed', () => {
     expect(push(['feat/x']).status).toBe(0);
   });
 
-  it('reads every commit when nothing of the remote is known here', () => {
+  it("refuses what a folder's clone calls its origin, once origin is the public remote", () => {
+    // The clone's origin/main and origin/feat/x are the folder's own branches, never pushed.
     const id = commit({ 'edited.ts': `peer ${PLANTED}` });
     commit({ 'edited.ts': 'fine' });
+    git('clone', '-q', '.', '../clone');
+    repo = join(base, 'clone');
+    git('remote', 'set-url', 'origin', '../remote.git');
+    const result = push(['feat/x']);
+    expectRefused(result, 'feat/x', `${id.slice(0, 12)}  edited.ts:1:6  private-address`);
+  });
+
+  it.each(['refs/remotes/origin/feat/x', 'refs/remotes/origin/other/main'])(
+    'refuses what %s names here and the remote never had',
+    (tracking) => {
+      const id = commit({ 'edited.ts': `peer ${PLANTED}` });
+      git('update-ref', tracking, id);
+      const result = push(['feat/x']);
+      expectRefused(result, 'feat/x', `${id.slice(0, 12)}  edited.ts:1:6  private-address`);
+    },
+  );
+
+  it('reads only what is new in a push by address, and without tracking refs', () => {
     git('update-ref', '-d', 'refs/remotes/origin/main');
-    expectRefused(push(['feat/x']), 'feat/x', `${id.slice(0, 12)}  edited.ts:1:6`);
-    git('reset', '-q', '--hard', 'main');
+    git('remote', 'remove', 'origin');
     commit({ 'edited.ts': 'fine' });
-    expect(push(['feat/x']).status).toBe(0);
+    const result = push(['feat/x'], {}, '../remote.git');
+    expect(result.status).toBe(0);
+    expect(result.stdout + result.stderr).toContain('clean (1 new commits, 1 versions of files)');
+  });
+
+  it("lets a push through when the remote's main is newer than here", () => {
+    git('clone', '-q', '-b', 'main', '../remote.git', '../other');
+    repo = join(base, 'other');
+    commit({ 'kept.ts': 'newer' });
+    git('push', '-q', 'origin', 'main');
+    repo = join(base, 'repo');
+    commit({ 'edited.ts': 'fine' });
+    const result = push(['feat/x']);
+    expect(result.status).toBe(0);
+    // Nothing that the remote has is here: the first commit is read again.
+    expect(result.stdout + result.stderr).toContain('clean (2 new commits, 4 versions of files)');
+  });
+
+  it("refuses the push when the remote doesn't answer", () => {
+    commit({ 'edited.ts': 'fine' });
+    const { status, stderr, calls } = run(
+      'sh',
+      [join(base, 'main checkout/tools/git-hooks/pre-push'), 'origin', '../gone.git'],
+      {},
+      `refs/heads/feat/x ${git('rev-parse', 'HEAD')} refs/heads/feat/x ${'0'.repeat(40)}\n`,
+    );
+    expect(status).toBe(2);
+    expect(stderr).toContain('git ls-remote failed');
+    expect(calls).toEqual(['sec08 push ../gone.git']);
   });
 });
 
