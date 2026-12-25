@@ -39,6 +39,7 @@ const capabilities = {
     handoff: true,
     searchIndex: true,
     titles: false,
+    salonTitles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -91,10 +92,12 @@ describe('schemas match their port types', () => {
     expectTypeOf<Out<typeof TitlesPageSchema>>().toExtend<TitlesPage>();
     type Titles = Out<typeof TitlesRequestSchema>;
     expectTypeOf<keyof TitlesRequest>().toEqualTypeOf<keyof Titles>();
-    expectTypeOf<keyof TitlesRequest['where']>().toEqualTypeOf<keyof Titles['where']>();
+    type Where = NonNullable<TitlesRequest['where']>;
+    expectTypeOf<keyof Where>().toEqualTypeOf<keyof NonNullable<Titles['where']>>();
     type Page = Out<typeof TitlesPageSchema>;
     expectTypeOf<keyof TitlesPage>().toEqualTypeOf<keyof Page>();
     expectTypeOf<Omit<Hit, 'rank'>>().toEqualTypeOf<Page['items'][number]>();
+    expectTypeOf<NonNullable<TitlesPage['genres']>>().toExtend<NonNullable<Page['genres']>>();
   });
 });
 
@@ -124,6 +127,25 @@ describe('ServerCapabilitiesSchema (CORE-12)', () => {
     expect(parseWith(ServerCapabilitiesSchema, wrong)).toEqual({
       ok: false,
       error: ['features.titles'],
+    });
+  });
+
+  it('reads a body without `salonTitles` as a companion that can’t answer Salon’s categories (US-72)', () => {
+    // What staging says today: the route of the smart categories, and nothing of the rest.
+    const { salonTitles, ...older } = { ...capabilities.features, titles: true };
+    expect(salonTitles).toBe(false);
+    const read = (features: object) =>
+      parseWith(ServerCapabilitiesSchema, { ...capabilities, features });
+    expect(read(older)).toMatchObject({
+      ok: true,
+      value: { features: { titles: true, salonTitles: false } },
+    });
+    expect(read({ ...older, salonTitles: true })).toMatchObject({
+      value: { features: { titles: true, salonTitles: true } },
+    });
+    expect(read({ ...older, salonTitles: 1 })).toEqual({
+      ok: false,
+      error: ['features.salonTitles'],
     });
   });
 
@@ -547,7 +569,7 @@ describe('TitlesRequestSchema (US-64; ADR-0011 §2)', () => {
 
   it.each([
     ['channels', { kind: 'live' }, 'kind'],
-    ['no filter', { where: undefined }, 'where'],
+    ['no word on a filter', { where: undefined }, 'where'],
     ['half a point', { where: { ratingMin: 7.5 } }, 'where.ratingMin'],
     ['a rating that no title is believed to have', { where: { ratingMin: 10 } }, 'where.ratingMin'],
     ['years that move', { where: { yearFrom: { last: 3 } } }, 'where.yearFrom'],
@@ -574,6 +596,57 @@ describe('TitlesRequestSchema (US-64; ADR-0011 §2)', () => {
   it('names a list once, however many of its entries are wrong', () => {
     const genres = Array.from({ length: 10_000 }, () => 'talk');
     expect(errorOf({ ...request, where: { genres } })).toEqual(['where.genres']);
+  });
+});
+
+describe('TitlesRequestSchema: what Salon’s own categories ask (US-72; ADR-0024 §6)', () => {
+  const request = {
+    kind: 'movie',
+    where: { languages: ['fr'], genres: ['action'] },
+    alsoIn: ['7', '12'],
+    excludeCategoryIds: ['1'],
+    includeAdultItems: false,
+    offset: 0,
+    limit: 100,
+  };
+  const read = (more: object) => parseWith(TitlesRequestSchema, { ...request, ...more });
+  const idsOf = (count: number, first = 1_000_000) =>
+    Array.from({ length: count }, (_, at) => String(first + at));
+
+  it.each<[string, object]>([
+    ['a language and a genre, and the lists that say it', {}],
+    ['a language where no list says the theme', { alsoIn: [] }],
+    ['a theme that only names say: those lists and no other title', { where: null }],
+    ['a language not said', { where: { genres: ['action'] }, unsaid: true }],
+    ['a year with its genres', { where: { yearFrom: 2026, yearTo: 2026 }, countGenres: true }],
+    ['its next page, which counts nothing', { offset: 100, countGenres: false }],
+    [
+      'the adult entry: its lists, and the titles marked adult in the others',
+      { where: null, alsoMarkedAdult: true, includeAdultItems: true },
+    ],
+    // No title can be in the answer, and an empty page says so.
+    ['nothing at all', { where: null, alsoIn: [] }],
+  ])('takes %s, as it is', (_, more) => {
+    expect(read(more)).toStrictEqual({ ok: true, value: { ...request, ...more } });
+  });
+
+  it('takes 1,000 categories, and not one more', () => {
+    expect(read({ alsoIn: idsOf(1_000) }).ok).toBe(true);
+    expect(read({ alsoIn: idsOf(1_001) })).toEqual({ ok: false, error: ['alsoIn'] });
+  });
+
+  it.each<[string, object, string]>([
+    ['categories that aren’t a list', { alsoIn: '7' }, 'alsoIn'],
+    ['an ID that is a number', { alsoIn: [7] }, 'alsoIn'],
+    ['an ID longer than a source’s', { alsoIn: ['x'.repeat(65)] }, 'alsoIn'],
+    ['null for no categories', { alsoIn: null }, 'alsoIn'],
+    ['a language said', { unsaid: false }, 'unsaid'],
+    ['no marked titles', { alsoMarkedAdult: false }, 'alsoMarkedAdult'],
+    ['the genres to count', { countGenres: ['comedy'] }, 'countGenres'],
+    ['a condition inside `where`', { where: { unsaid: true } }, 'where.unsaid'],
+    ['a part that nobody knows', { alsoNamed: ['Comedy'] }, 'alsoNamed'],
+  ])('refuses %s, naming the field once', (_, wrong, field) => {
+    expect(read(wrong)).toEqual({ ok: false, error: [field] });
   });
 });
 
@@ -605,8 +678,23 @@ describe('TitlesPageSchema (US-64)', () => {
     });
   });
 
+  it('reads how many titles each genre has, and drops a genre this build doesn’t know (US-72)', () => {
+    const genres = { comedy: 120, 'science-fiction': 0 };
+    for (const [given, value] of [
+      [genres, genres],
+      [{ ...genres, cooking: 4 }, genres],
+      [{}, {}],
+    ]) {
+      expect(parseWith(TitlesPageSchema, { ...page, genres: given })).toStrictEqual({
+        ok: true,
+        value: { ...page, genres: value },
+      });
+    }
+  });
+
   it.each([
     ['a title without its ID', { items: [film, { ...film, id: undefined }] }, 'items.1.id'],
+    ['a count that is none', { genres: { comedy: 'many' } }, 'genres.comedy'],
     ['no total', { total: undefined }, 'total'],
     ['no time of the build', { builtAt: undefined }, 'builtAt'],
   ])('refuses %s, naming the field', (_, wrong, field) => {

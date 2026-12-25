@@ -7,6 +7,7 @@
 import * as v from 'valibot';
 import {
   CATALOGUE_KINDS,
+  GENRE_IDS,
   LANG_TAGS,
   SOURCE_TYPES,
   foldWords,
@@ -32,6 +33,7 @@ export const ServerCapabilitiesSchema = v.object({
     handoff: v.boolean(),
     searchIndex: v.boolean(),
     titles: v.exactOptional(v.boolean(), false),
+    salonTitles: v.exactOptional(v.boolean(), false),
     relay: v.boolean(),
     sync: v.boolean(),
     catalogueCache: v.boolean(),
@@ -179,13 +181,24 @@ export const CategoryPageQuerySchema = v.object({
 });
 
 /**
- * `POST /api/v1/index/<indexId>/titles` (US-64). Strict, as the filter is: a condition that this
+ * One account's categories that say one entry of Salon's (US-72). The largest account measured has 458
+ * categories in all, so this many with IDs of 7 digits take 10 KB of the body's 64.
+ */
+const MOST_ALSO_IN = 1_000;
+
+/**
+ * `POST /api/v1/index/<indexId>/titles` (US-64, US-72). Strict, as the filter is: a condition that this
  * companion doesn't know is refused, not passed over, or its answer would be another filter's. The
- * number of categories has no limit of its own, as in a search.
+ * number of hidden categories has no limit of its own, as in a search. Whether this companion answers
+ * what Salon's categories ask is `features.salonTitles`' to say, not the schema's.
  */
 export const TitlesRequestSchema = v.strictObject({
   kind: v.picklist(['movie', 'series']),
-  where: SmartWhereSchema,
+  where: v.nullable(SmartWhereSchema),
+  alsoIn: v.exactOptional(listOf(isCategoryId, MOST_ALSO_IN)),
+  alsoMarkedAdult: v.exactOptional(v.literal(true)),
+  unsaid: v.exactOptional(v.literal(true)),
+  countGenres: v.exactOptional(v.boolean()),
   excludeCategoryIds: CategoryIdsSchema,
   includeAdultItems: v.boolean(),
   offset: v.pipe(v.number(), v.integer(), v.minValue(0)),
@@ -227,9 +240,13 @@ export const SearchResultsSchema = v.object({
   }),
 });
 
-/** A page of titles that meet a filter (US-64), as hits without a rank. Unknown keys are dropped. */
+/**
+ * A page of titles that meet a filter (US-64), as hits without a rank. Unknown keys are dropped, and
+ * so is a genre that this build doesn't know: it has no name for it.
+ */
 export const TitlesPageSchema = v.object({
   items: v.array(v.omit(HitSchema, ['rank'])),
   total: v.number(),
   builtAt: v.number(),
+  genres: v.exactOptional(v.object(v.entriesFromList(GENRE_IDS, v.exactOptional(v.number())))),
 });

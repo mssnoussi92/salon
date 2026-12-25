@@ -6,6 +6,7 @@
 import type {
   CatalogueKind,
   ErrorCode,
+  GenreId,
   IndexId,
   ItemSummary,
   LangTag,
@@ -30,6 +31,11 @@ export interface ServerCapabilities {
      * as "no index": the schema makes an absent one false, and then nothing is asked.
      */
     readonly titles: boolean;
+    /**
+     * `index.titles` also answers what Salon's own categories ask (US-72): `where: null` and the
+     * optional parts of {@link TitlesRequest}. Absent is false, as for `titles`.
+     */
+    readonly salonTitles: boolean;
     readonly relay: boolean;
     readonly sync: boolean;
     readonly catalogueCache: boolean;
@@ -124,12 +130,42 @@ export interface SearchResults {
 }
 
 /**
- * `POST /api/v1/index/<indexId>/titles` (US-64): a smart category's filter, asked of one index. One
- * index a request, as a search: the companion never learns which accounts belong together.
+ * `POST /api/v1/index/<indexId>/titles`: a smart category's filter (US-64), or one of Salon's own
+ * categories (US-72; ADR-0024 §6), asked of one index. One index a request, as a search: the companion
+ * never learns which accounts belong together.
+ *
+ * What the household hides goes first (`excludeCategoryIds`, `includeAdultItems`). Of the rest, a title
+ * is in when it meets `where`, **or** is in a category of `alsoIn`, **or** is one that
+ * `alsoMarkedAdult` asks for. When nothing can be, the answer is an empty page, not a refusal.
+ *
+ * `where: null` and the optional parts are for Salon's categories, and asked only while
+ * `features.salonTitles` is true. A companion that can't answer one refuses the request (400): an
+ * answer without it would be another category's.
  */
 export interface TitlesRequest {
   readonly kind: SmartKind;
-  readonly where: SmartWhere;
+  /** Null: no title by a filter (`{}` would be the whole catalogue). */
+  readonly where: SmartWhere | null;
+  /**
+   * This account's categories whose names say the entry, 1,000 at most: a title in one of them is in,
+   * whatever `where` says of it. One that is in `excludeCategoryIds` too gives nothing.
+   */
+  readonly alsoIn?: readonly string[];
+  /**
+   * The adult entry's, beside the adult categories in `alsoIn`: the titles that the provider marks as
+   * adult one by one, in whatever category. No other entry has them, so they would be nowhere. With
+   * `includeAdultItems`, which leaves them out when it is false.
+   */
+  readonly alsoMarkedAdult?: true;
+  /**
+   * Only titles that nothing says a language of, neither a category nor a mark of their own: "Action,
+   * language not said" also has those of lists with unknown names, by the title's own genre. In a
+   * category of `alsoIn`, one marked with a language outside the household's (`other`) stays: `where`
+   * can't ask for that language, so no other entry would find it.
+   */
+  readonly unsaid?: true;
+  /** The answer then says how many titles each genre has: the rows under a year. For a first page. */
+  readonly countGenres?: boolean;
   /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
   readonly excludeCategoryIds: readonly string[];
   readonly includeAdultItems: boolean;
@@ -150,6 +186,11 @@ export interface TitlesPage {
   readonly total: number;
   /** Epoch ms. Another one than the page before had: the index was built again in between. */
   readonly builtAt: number;
+  /**
+   * Only for `countGenres`: how many of the `total` titles each genre has. One with two genres counts
+   * in both, and a genre without a title isn't there.
+   */
+  readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
 }
 
 /** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
