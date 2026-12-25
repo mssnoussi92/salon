@@ -1,7 +1,7 @@
 // The answers of several accounts as one list (CORE-16; DESIGN.md §5, §6; US-37 AC1; US-38 AC4;
 // ADR-0020 §4.6, §13), pure: the order, the same title shown once by the rule of the grids, and a list
 // that keeps still under the focus of a remote control.
-import type { CatalogueKind, MatchingRules } from '../../domain/index.ts';
+import type { CatalogueKind, ItemMatchingRules } from '../../domain/index.ts';
 import { createCardJoin, keyCopies } from '../sources/cards/join.ts';
 import { mergeSources } from '../sources/grouping.ts';
 import type { AccountItem } from '../sources/types.ts';
@@ -13,7 +13,7 @@ export interface CardsOptions {
   readonly together: boolean;
   /** Cards at most, counted after grouping. */
   readonly limit: number;
-  readonly rules?: MatchingRules;
+  readonly rules?: ItemMatchingRules;
 }
 
 /** Where a hit stands among those of all the accounts. */
@@ -39,7 +39,7 @@ const idOf = ({ accountId, item }: AccountItem): string => `${accountId}|${item.
 function groupsOf(
   kind: CatalogueKind,
   answers: readonly (readonly FoundItem[])[],
-  rules?: MatchingRules,
+  rules?: ItemMatchingRules,
 ): (readonly AccountItem[])[] {
   const accounts = answers.map((found) => found.map(({ source }) => source));
   if (kind === 'live') return mergeSources(accounts.flat(), rules).map(({ sources }) => sources);

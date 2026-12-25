@@ -6,7 +6,7 @@
 // (no quality word is dropped from a category name) and a partial name never merges.
 import { LANG_TAGS } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
-import { MATCHING_RULES } from './rules.ts';
+import { MATCHING_RULES } from './all-rules.ts';
 import type { CategoryKeyInput, CategoryMatchKey, MatchingRules } from './types.ts';
 
 /**

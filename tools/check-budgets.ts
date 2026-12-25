@@ -3,6 +3,7 @@
 // PERF-12; FND-08). It reads the Vite manifest of dist/web:
 //   - first download: the entry chunks, their static imports and the data worker     ≤ 150 KB
 //   - each lazy chunk (a dynamic import) with the static imports it adds               ≤ 60 KB
+//   - the categories' language rules, a file of the data worker's (CORE-18c)           ≤ 12 KB
 //   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
 //   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
@@ -29,6 +30,7 @@ const KB = 1000;
 export const BUDGETS = {
   firstDownloadJs: 150 * KB,
   lazyChunk: 60 * KB,
+  categoryRules: 12 * KB,
   entryCss: 15 * KB,
   css: 45 * KB,
   images: 50 * KB,
@@ -45,6 +47,8 @@ export interface LazyPart {
   readonly text: string;
   /** The screen it is a part of, by its chunk's name: it is kept out of that chunk too. */
   readonly partOf?: string;
+  /** A file that the data worker loads: no chunk of the manifest, so it is found and measured by its name. */
+  readonly file?: { readonly name: RegExp; readonly label: string; readonly budget: number };
 }
 /**
  * Modules that load with the screens that use them, never with the first download (CHORE-SIZE-17).
@@ -69,7 +73,15 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
   // The categories' language rules, which the data worker loads with the first list (CORE-18c): a
   // country as it writes itself.
-  { source: 'packages/core/src/domain/language/category-rules.ts', text: 'Magyarország' },
+  {
+    source: 'packages/core/src/domain/language/category-rules.ts',
+    text: 'Magyarország',
+    file: {
+      name: /(^|\/)category-tagger-[^/]*\.js$/,
+      label: 'category rules, with the first list',
+      budget: BUDGETS.categoryRules,
+    },
+  },
   // The player's parts (CHORE-SIZE-18). The channel list, a channel's alone: its second panel.
   {
     source: 'packages/ui/src/features/player/guide.tsx',
@@ -181,7 +193,13 @@ export function measureBudgets(
   );
   const holds = (files: readonly string[], text: string) =>
     files.some((file) => texts.get(file)?.includes(text) === true);
-  for (const { source, text, partOf } of parts) {
+  const workerParts: Measure[] = [];
+  for (const { source, text, partOf, file } of parts) {
+    if (file !== undefined) {
+      const files = [...texts.keys()].filter((name) => file.name.test(name));
+      if (files.length === 0) problems.push(`${source}: no file of the build is ${file.name}`);
+      else workerParts.push({ label: file.label, bytes: sum(files), budget: file.budget });
+    }
     if (!holds([...texts.keys()], text)) {
       problems.push(`${source}: its text “${text}” is in no file of the build; name another one`);
     }
@@ -232,6 +250,7 @@ export function measureBudgets(
       bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images, ...latin]),
       budget: BUDGETS.firstLoad,
     },
+    ...workerParts,
     // Its presence is tools/check-web-build.ts's to check; this is its size.
     ...(existsSync(join(dir, LICENCES_FILE))
       ? [{ label: 'licence list', bytes: size(LICENCES_FILE), budget: BUDGETS.licences }]

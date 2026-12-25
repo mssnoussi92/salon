@@ -11,7 +11,8 @@ import { foldWords } from '../text/normalise.ts';
 import { categoryKeyOf } from './category-key.ts';
 import { compareEpisodeCopies, compareItems, rankCandidates } from './compare.ts';
 import { itemFactsOf } from './item-facts.ts';
-import { MATCH_RULES, MATCHING_RULES } from './rules.ts';
+import { MATCHING_RULES } from './all-rules.ts';
+import { ITEM_MATCHING_RULES, MATCH_RULES } from './rules.ts';
 import {
   MATCH_LEVELS,
   type CategoryKeyInput,
@@ -86,6 +87,9 @@ describe('the functions CORE-19b writes (ADR-0020 §2.1–§2.3)', () => {
     ] = [categoryKeyOf, itemFactsOf, compareItems, compareEpisodeCopies, rankCandidates];
     expect(shapes).toHaveLength(5);
     expect(MATCHING_RULES).toEqual({ language: CONTENT_LANGUAGE_RULES, match: MATCH_RULES });
+    // An item is read by the shared half of the same rules.
+    expect(CONTENT_LANGUAGE_RULES).toMatchObject(ITEM_MATCHING_RULES.language);
+    expect(ITEM_MATCHING_RULES.match).toBe(MATCH_RULES);
     expectTypeOf<keyof EpisodeMatchFacts>().toEqualTypeOf<'series' | 'season' | 'number'>();
   });
 });
@@ -402,10 +406,10 @@ const SCRIPT_CATEGORY_CASES: readonly CategoryCase[] = [
   },
   {
     kind: 'series',
-    a: { name: 'مسلسلات تركية [مترجم]', tags: ['sub', 'other'] },
+    a: { name: 'مسلسلات تركية [مترجم]', tags: ['ar', 'sub', 'other'] },
     b: { name: 'Turkish Series [مترجم]', tags: ['sub', 'other'] },
     same: false,
-    why: 'the same tags but other topic words in two names: two keys',
+    why: 'a list named in Arabic is Arabic too, and its topic words are others: two keys',
   },
   {
     kind: 'live',
