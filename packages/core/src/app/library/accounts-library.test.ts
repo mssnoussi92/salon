@@ -396,7 +396,7 @@ describe('the account a card plays from, and who takes part (ADR-0020 §10.4)', 
 describe('each library under its own choices (ADR-0020 §10.3)', () => {
   const NIGHT = { adult: true } as const;
 
-  it('its adult switch, a category it hides and its languages; a change shows at once', async () => {
+  it('its adult switch and a category it hides, never its languages; a change shows at once', async () => {
     const t = await setup({
       seed: async (s) => {
         await seeded([
@@ -426,7 +426,7 @@ describe('each library under its own choices (ADR-0020 §10.3)', () => {
         });
       },
     });
-    expect(await rows(t)).toMatchObject({ going: ['2:21'], films: ['1:12', '3:33'] });
+    expect(await rows(t)).toMatchObject({ going: ['2:21'], films: ['1:12', '2:23', '3:33'] });
     await t.choices.of(t.key(2)).setShowAdult(false);
     await t.languages.setShowAdult(true);
     expect(cards(t, t.all.continueWatching.get())).toEqual(['1:11']);
@@ -914,7 +914,7 @@ describe('every record, and every saved account (CORE-20; sources/cards/DESIGN.m
   const HIDDEN = seeded([
     [1, ['film', '11', 10]],
     [3, ['film', '31', 40, { adult: true }]],
-    [3, ['star', 'movie', '39', { categoryIds: ['7'], langTags: ['other'] }]],
+    [3, ['star', 'movie', '39', { adult: true }]],
     [2, ['star', 'series', '29', { adult: true }]],
   ]);
 

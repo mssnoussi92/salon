@@ -41,5 +41,7 @@ export type { RequestPolicy } from './request-policy.ts';
 export { createRequestScheduler, MAX_CONCURRENT_REQUESTS } from './request-scheduler.ts';
 export type { RequestSchedulerDeps } from './request-scheduler.ts';
 export { createCachedSearch } from './search-cached.ts';
+export { createTagRules } from './tag-rules.ts';
+export type { TagRules, TagRulesDeps } from './tag-rules.ts';
 export { upgradeInSteps } from './upgrade.ts';
 export type { UpgradeStep } from './upgrade.ts';

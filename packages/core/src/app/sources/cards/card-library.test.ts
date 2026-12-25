@@ -11,6 +11,7 @@ import {
   itemKeyOf,
   splitItemKey,
   type AccountStatus,
+  type Category,
   type LibraryKey,
   type LibrarySnapshot,
   type ProgressInput,
@@ -481,12 +482,11 @@ describe('the star', () => {
       ...(await t.library.repo.favourites(t.key(2))),
       ...(await t.library.repo.progress(t.key(2))),
     ];
-    // Without them, that library's language choices would have nothing to go by.
     expect(kept.map(({ snapshot }) => snapshot.langTags)).toEqual([['fr'], ['fr']]);
+    // That library's switches don't take them off (US-16 AC5).
     await t.all.ready();
     await t.choices.of(t.key(2)).setSelection({ fr: false, ar: true, en: true, sub: true });
-    expect(t.row(t.cards.favourites.movie.get())).toEqual(['1:11']);
-    expect(t.row(t.cards.continueWatching.get())).toEqual(['1:11@40']);
+    expect(t.row(t.cards.favourites.movie.get())).toEqual(['1:11 2:21']);
   });
 
   it('taken off reaches an account that takes part and didn’t answer: no copy on the card', async () => {
@@ -1437,22 +1437,28 @@ describe('an adult title stays hidden wherever its record goes (ADR-0020 §10.3)
 });
 
 describe('what its library’s choices hide is taken off with the others', () => {
-  const FRENCH = { fr: true, ar: false, en: false, sub: false };
-  const EVERY = { fr: true, ar: true, en: true, sub: true };
+  const UNTICKED: Category = {
+    kind: 'movie',
+    id: '8',
+    name: 'Example',
+    order: 8,
+    adult: false,
+    langTags: [],
+  };
 
-  /** A film and an episode in three accounts; the third’s are English, which its library hides. */
+  /** A film in three accounts; the third’s is in a category that its library hides, by hand. */
   async function hidden() {
     const t = await setup();
     const film = [
       t.copy(1, 'Larkhollow (2021)', { id: '11' }),
       t.copy(2, 'Larkhollow (2021)', { id: '21' }),
-      t.copy(3, 'Larkhollow (2021)', { id: '31', tags: ['en'] }),
+      t.copy(3, 'Larkhollow (2021)', { id: '31', categoryIds: ['8'] }),
     ] as const;
     for (const one of film) {
       await t.starred(one);
       await t.at(one, 40);
     }
-    await t.choices.of(t.key(3)).setSelection(FRENCH);
+    await t.choices.of(t.key(3)).setOverride('movie', UNTICKED, 'hide');
     await t.all.ready();
     expect(t.row(t.cards.favourites.movie.get())).toEqual(['1:11 2:21']);
     expect(t.row(t.cards.continueWatching.get())).toEqual(['2:21@40 1:11@40']);
@@ -1464,14 +1470,14 @@ describe('what its library’s choices hide is taken off with the others', () =>
     const { t, film, card } = await hidden();
     await t.cards.star(card, film[0], false);
     for (const n of [1, 2, 3]) expect(await t.stars(n)).toEqual([]);
-    await t.choices.of(t.key(3)).setSelection(EVERY);
+    await t.choices.of(t.key(3)).setOverride('movie', UNTICKED, null);
     await t.cards.opened(cardOf(...film));
     for (const n of [1, 2, 3]) expect(await t.stars(n)).toEqual([]);
   });
 
   it('L35 a place in Continue watching too, and no other title’s', async () => {
     const { t, film, card } = await hidden();
-    const other = t.copy(3, 'Larkhollow (1984)', { id: '39', tags: ['en'] });
+    const other = t.copy(3, 'Larkhollow (1984)', { id: '39', categoryIds: ['8'] });
     await t.at(other, 10);
     const [row] = t.cards.continueWatching.get();
     if (row === undefined) throw new Error('one title');
@@ -1483,7 +1489,7 @@ describe('what its library’s choices hide is taken off with the others', () =>
     ]);
     // The stars stay.
     expect(await t.stars(3)).toEqual(['31']);
-    await t.choices.of(t.key(3)).setSelection(EVERY);
+    await t.choices.of(t.key(3)).setOverride('movie', UNTICKED, null);
     expect(t.cards.begun(card)).toBeNull();
     await t.cards.opened(cardOf(...film));
     expect(await t.minutes(1)).toEqual({});
@@ -1491,11 +1497,11 @@ describe('what its library’s choices hide is taken off with the others', () =>
 
   it('a star put on, or a title opened, doesn’t count what is hidden', async () => {
     const { t, film } = await hidden();
-    const french = t.copy(3, 'Larkhollow FHD (2021)', { id: '32', tags: ['fr'] });
-    await t.cards.star(cardOf(film[0], film[1], french), film[0], true);
+    const shown = t.copy(3, 'Larkhollow FHD (2021)', { id: '32' });
+    await t.cards.star(cardOf(film[0], film[1], shown), film[0], true);
     // The one that shows there, so that the library has it if the others go.
     expect(await t.stars(3)).toEqual(['31', '32']);
-    await t.cards.star(cardOf(film[0], film[1], french), film[0], false);
+    await t.cards.star(cardOf(film[0], film[1], shown), film[0], false);
     expect(await t.stars(3)).toEqual([]);
   });
 });

@@ -5,12 +5,12 @@
 // (ADR-0020 §3.3): a card may hold a French and an English copy, and the player still never changes
 // the language alone.
 import { LANG_TAGS, type ItemSummary, type LangTag } from '../catalogue.ts';
-import { readItemSignals } from '../language/classify.ts';
+import { readItemSignals } from '../language/name-reader.ts';
 import { cleanTitle } from '../text/clean-title.ts';
 import { foldWords } from '../text/normalise.ts';
 import { itemFactsOf } from './item-facts.ts';
-import { MATCHING_RULES } from './rules.ts';
-import type { ItemMatchFacts, MatchingRules } from './types.ts';
+import { ITEM_MATCHING_RULES } from './rules.ts';
+import type { ItemMatchFacts, ItemMatchingRules } from './types.ts';
 
 /** What a card reads of a copy: its raw name, and the title and the year its list shows. */
 export type CardItem = Pick<ItemSummary, 'kind' | 'name' | 'title' | 'year'>;
@@ -42,7 +42,7 @@ const MARKERS: readonly LangTag[] = ['sub', 'dub-ar'];
  */
 export function nameLanguagesOf(
   { name, title, year }: CardItem,
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): readonly LangTag[] {
   const words = readItemSignals(name, rules.language);
   const said = new Set(words.flatMap(({ match }) => match?.tag ?? []));
@@ -62,7 +62,7 @@ export function nameLanguagesOf(
 export function copyLanguagesOf(
   item: CardItem,
   categoryTags: readonly LangTag[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): readonly LangTag[] {
   const said = nameLanguagesOf(item, rules);
   if (said.some((tag) => !MARKERS.includes(tag))) return said;
@@ -72,7 +72,7 @@ export function copyLanguagesOf(
 /** The title and the year that the lists show, read by the words of ADR-0020 §2.2 once more. */
 function shownFactsOf(
   { kind, title, year }: CardItem,
-  rules: MatchingRules,
+  rules: ItemMatchingRules,
 ): ItemMatchFacts | null {
   const shown = { kind, name: title, ...(year === undefined ? {} : { year }) };
   return itemFactsOf(shown, [], rules);
@@ -85,7 +85,7 @@ function shownFactsOf(
 export function titleFactsOf(
   item: CardItem,
   categoryTags: readonly LangTag[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): ItemMatchFacts | null {
   const facts = shownFactsOf(item, rules);
   return facts === null
@@ -108,7 +108,7 @@ export function titleFactsOf(
 export function cardMatchOf(
   item: CardItem,
   categoryTags: readonly LangTag[],
-  rules: MatchingRules = MATCHING_RULES,
+  rules: ItemMatchingRules = ITEM_MATCHING_RULES,
 ): CardMatch | null {
   const { kind, title, year } = item;
   const facts = shownFactsOf(item, rules);
