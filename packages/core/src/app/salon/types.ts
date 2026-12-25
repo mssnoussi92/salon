@@ -1,6 +1,7 @@
 // Salon's own categories over every account (US-72; ADR-0024): the shapes that the services and the
 // screens share. L3's own (core/app, not contracts). ./entries.ts makes the entries of a rail, ./rails.ts
-// the rail while the accounts answer (PR 2b); the reading of an entry comes with PR 3a and 3b. What an
+// the rail while the accounts answer (PR 2b); ./live-reading.ts
+// reads an entry of Live TV (PR 3a); films and series come with PR 3b. What an
 // index is asked for an entry is the contract's `TitlesRequest` (core/ports, US-72 PR 4).
 //
 // Privacy: an entry holds providers' names of categories, as the rails do today. Logs carry counts,
@@ -9,6 +10,7 @@ import type {
   AccountId,
   AppError,
   CatalogueKind,
+  Category,
   CountryId,
   PlatformId,
   SalonCategory,
@@ -20,7 +22,12 @@ import type {
 } from '../../domain/index.ts';
 import type { ReadableStore } from '../../ports/index.ts';
 import type { MemberRef } from '../sources/grouping.ts';
-import type { CategoryGroup, CategoryGroupMember, GroupNote } from '../sources/types.ts';
+import type {
+  CategoryGroup,
+  CategoryGroupMember,
+  GroupedChannel,
+  GroupNote,
+} from '../sources/types.ts';
 
 /** The rows under the entry that is open: the filter of OD-29 item 3, in the rail. */
 export type Narrowing =
@@ -152,6 +159,11 @@ export interface SalonRails {
    * as for `hold`: the one left last, or the one that the channel playing was chosen in.
    */
   open(open?: SalonCategoryId | null): SalonRailVisit;
+  /**
+   * Every category of the account as a rail last read it, the hidden ones too; empty before, and once
+   * its server is another one: what tells two accounts with the same lists (./same-lists.ts).
+   */
+  categories(id: AccountId): readonly Category[];
   dispose(): void;
 }
 
@@ -164,8 +176,8 @@ export interface ServerMember {
    */
   readonly server: SourceKey;
   /**
-   * The first account of that server found to have the same lists as this one, or this one itself
-   * (ADR-0024 §5.1): equal category IDs and names, then one list with the same streams.
+   * The first account of that server with the same categories, IDs and names, or this one itself. Only a
+   * list that both were asked for tells whether what is in them is the same too (./same-lists.ts).
    */
   readonly listsOf: AccountId;
 }
@@ -174,37 +186,100 @@ export interface ServerMember {
 export interface ListRead {
   readonly member: CategoryGroupMember;
   /**
-   * The same category (ID and name) of the accounts whose lists are the same (`listsOf`). They
-   * aren't asked. Each gives the same streams under its own login, after `member`'s.
+   * The same category (ID and name) of the accounts whose categories are the same (`listsOf`). Once
+   * their lists are known to be the same they aren't asked: each gives the same streams under its own
+   * login, after `member`'s. Until then, or when they differ, each is asked after `member`.
    */
   readonly twins: readonly CategoryGroupMember[];
 }
 
 /**
  * The visible members in the order they are asked: the first list of the server in use, the first of
- * each other server in the accounts' order, then the second ones. Pure, so the same accounts give the
- * same order of rows each time.
+ * each other server in the accounts' order, then the second ones; on a server, the accounts whose
+ * categories differ take turns. Pure, so the same accounts give the same order of rows each time.
  */
 export type PlanReads = (members: readonly ServerMember[]) => readonly ListRead[];
 
 /** What the foot of a list says while an entry isn't whole: "31 lists of 104". */
 export interface ReadingState {
+  /** Those whose channels are in the rows, those of a twin too. */
   readonly read: number;
   readonly lists: number;
   /**
    * - `coming`: the rest is read by itself, while the entry stays open (channels);
+   * - `paused`: something plays, so no more is read by itself until it ends (channels);
    * - `below`: it is read when the person nears the end (films and series, without an index);
    * - `over`: the bound is reached, the rest is in the provider's categories;
-   * - `none`: it is whole. Only then can it be sorted, and only then is the count a total.
+   * - `none`: nothing more comes. Only then can it be sorted. The count is a total when `read` is
+   *   `lists`; else the notes name the accounts whose lists didn't come.
    */
-  readonly rest: 'coming' | 'below' | 'over' | 'none';
+  readonly rest: 'coming' | 'paused' | 'below' | 'over' | 'none';
+}
+
+/** Live TV: an entry that is read (./live-reading.ts). */
+export type SalonChannelsState =
+  /** No channel is here yet. */
+  | { readonly s: 'loading' }
+  | {
+      readonly s: 'ready';
+      /**
+       * One for each channel, in the order of the plan. **A list that comes adds rows at the end, or a
+       * source to a row that is there: none moves.** Each state has an array of its own, so the one
+       * there was when a channel was chosen is what CH+ goes through.
+       */
+      readonly rows: readonly GroupedChannel[];
+      readonly reading: ReadingState;
+      /** The accounts of which a list didn't come, each with its first reason. */
+      readonly notes: readonly GroupNote[];
+    }
+  /** No list came: the first account that was asked, and why. */
+  | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
+
+/** An entry of Live TV that is open. Once another is opened, it does nothing any more. */
+export interface SalonChannelsVisit {
+  readonly state: ReadableStore<SalonChannelsState>;
+  /**
+   * The same entry, as the rail has it now: an account that answered late has brought lists, or the
+   * household has hidden some. What was read stays; the channels of a list that is gone leave.
+   */
+  update(lists: CategoryGroup): void;
+  /** Asks again for the lists that didn't come. */
+  retry(): void;
+  /** The entry is left: nothing more is asked. Opened again, it goes on where it was. */
+  close(): void;
+}
+
+/** The channels of Salon's entries (./live-reading.ts). */
+export interface SalonChannels {
+  /**
+   * The entry stayed open (`SalonEntry.lists`), or a row under it (`SalonRow.lists`): its lists alone
+   * are asked, from now. The screen waits for the focus to rest before it calls this, as it does for
+   * a provider's category.
+   */
+  open(lists: CategoryGroup): SalonChannelsVisit;
+  dispose(): void;
 }
 
 export interface ReadingLimits {
   /** One list at a time a server, and this many servers. */
   readonly serversAtOnce: number;
-  /** A list that hasn't answered after this lets the next one's rows go first. */
+  /**
+   * A list that hasn't answered after this lets the next one's rows go first. A server that hasn't
+   * begun to answer gives its place away too, and is asked again after all the others.
+   */
   readonly overtakeAfterMs: number;
+  /** What it has to begin to answer then, the second and last time. */
+  readonly lastAnswerMs: number;
+  /**
+   * `LoadOpts.answerWithinMs` of its other lists after that: they are asked for because the device's cache
+   * may have them, which takes the time it needs. The request that one without a copy sends isn't waited for.
+   */
+  readonly cacheAnswerMs: number;
+  /** What was learnt of two accounts' lists being the same or not, and an entry that was left. */
+  readonly keptForMs: number;
+  /** Channels whose names are read in one task: at most so many, and for so long. */
+  readonly sliceItems: number;
+  readonly sliceMs: number;
   /** Films and series, without an index: the next list is asked this many cards before the end. */
   readonly aheadCards: number;
   /** Cards of an entry that indexes answer. */
