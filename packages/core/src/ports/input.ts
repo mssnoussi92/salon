@@ -42,7 +42,9 @@ export type InputAction = (typeof INPUT_ACTIONS)[number];
 /**
  * The ways Back can reach the page (05 §6.1: "as a key, as a history change, or both"): a history
  * step caught by the trap (`popstate`), a key that `KeyMapProfile.keys` maps to `back` (`keydown`:
- * `kc:461` on the LG, Escape on desktop), or the launcher's bridge (`native-event`, SalonHost).
+ * `kc:461` on the LG, Escape on desktop), or an app's bridge (`native-event`: the `back` message of the
+ * Android app, ports/native.ts; SalonHost). The Android app takes it that way only, and its input
+ * source has no history trap (ADR-0006 §4, ADR-0021 §6).
  */
 export const BACK_DELIVERIES = ['popstate', 'keydown', 'native-event'] as const;
 export type BackDelivery = (typeof BACK_DELIVERIES)[number];

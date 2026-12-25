@@ -310,7 +310,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ACC-12 | Stalker portal source | W | Later | Needs native HTTP or a server proxy |
 | ACC-13 | Trial journal | W | Later | |
 | ACC-14 | [MOONSHOT] One catalogue across several providers | W | v0.1 lite → companion | (amended 2026-12-20, OD-14, OD-15) v0.1 lite: the account chooser with **All accounts** by default, grouped Live TV, Home from every account, one rail across the accounts for Movies and Series (US-67, US-68, US-69; [ADR-0020](adr/0020-several-accounts-together.md)). ~~One card per title waits for the companion (OD-14 step 3).~~ (amended 2026-12-23, OD-23) The search of v0.2 covers every account that takes part, from its first day (US-37). (amended 2026-12-23, OD-24) One card per film and per series comes in v0.2, on the device (US-71). |
-| ACC-15 | Protected credential storage | M | v0.1 → Later | v0.1: the browser's storage for the app's address, with honest limits (§5.6). Later: Android Keystore in a native APK, and a server vault if approved. |
+| ACC-15 | Protected credential storage | M | v0.1 → Android app | v0.1: the browser's storage for the app's address, with honest limits (§5.6). (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) In the Android app: Android's Keystore, before its first real install (`AND-03b`). A server vault, if approved: Later. |
 
 #### Navigation and remote input (NAV)
 | ID | Feature | Pri | Release | Notes |
@@ -319,7 +319,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | NAV-02 | Consistent Back key | M | v0.1 | An app-managed screen stack plus one history "trap" entry (US-12, ADR-0006). Includes "Back jumps to the top of a long grid" (US-12 AC5). |
 | NAV-03 | Magic Remote pointer | M | v0.1 | |
 | NAV-04 | Colour-key shortcuts | S | Later (was R2) | UNVERIFIED whether browsers deliver these keys |
-| NAV-05 | Media keys | S | v0.1 | Where the browser or the `DIST-07` launcher delivers them |
+| NAV-05 | Media keys | S | v0.1 | Where the browser or the Android app delivers them |
 | NAV-06 | Fast scrolling | S | v0.2 lite → Later | v0.2: scrolling speeds up while a key is held. Later: A–Z letter rail. ("Back jumps to the top" moved to `NAV-02`, US-12 AC5.) |
 | NAV-07 | Global quick menu | C | Later (was R2) | |
 | NAV-08 | Touch gestures | C | v0.1 lite → Later (OD-14 item 2) | (amended 2026-12-20) v0.1 lite: in the player, double-tap to seek, a vertical swipe for the volume, a sideways swipe on live (US-42c). Swipe down to close and pinch stay Later. |
@@ -455,7 +455,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ID | Feature | Pri | Release | Notes |
 |---|---|---|---|---|
 | PLY-01 | Player controls, the same on every device | M | v0.1 | |
-| PLY-02 | Native Android TV player (Media3) | S | Later (was R2) | Ships with a native APK (`DIST-01`) |
+| PLY-02 | Android's own player (Media3) | S | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) In the Android app, on the TV, the phone and the tablet, under the same screens: more formats, Dolby sound where the device decodes it, the languages inside a film (`AND-04`) |
 | PLY-03 | Web playback engine | M | v0.1 | |
 | PLY-04 | Audio tracks | S | v0.1 | Only where the playback engine exposes tracks (§6). Late on the cut list (§3.5). |
 | PLY-05 | Built-in subtitles | M | v0.1 | **Not cuttable** (OD-01). Needed when subtitles are separate tracks; burned-in subtitles need nothing. G0a checks which. |
@@ -466,7 +466,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PLY-10 | Playback speed | W | Later | Not supported on LG |
 | PLY-11 | Sleep timer | C | Later (was R2) | |
 | PLY-12 | Picture-in-picture | C | Later (was R2) | |
-| PLY-13 | Open in an external player | M | v0.1 | VLC on the iPhone; an Android "open with" request through the `DIST-07` launcher on the CHiQ; copying the link on desktop |
+| PLY-13 | Open in an external player | M | v0.1 | VLC on the iPhone; an Android "open with" request on Android, from the browser or from the app; copying the link on desktop |
 | PLY-14 | Recovery from stalls and expired tokens | M | v0.1 | |
 | PLY-15 | Stats overlay | C | Later (was R2) | In v0.1, `DIAG-10` records the timings |
 | PLY-16 | AirPlay / Cast | C | Later (was R2) | |
@@ -544,7 +544,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SET-03 | Home server settings | S | Later (was R2) | |
 | SET-04 | Data and privacy | S | v0.1 | |
 | SET-05 | About and legal | M | v0.1 | |
-| SET-06 | App updates | C | Later (was R2) | For a native APK. The web app updates itself (`SRV-20`). |
+| SET-06 | App updates | C | Android app, step 2 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) The Android app sees a new version on the home server and hands it to Android (`AND-08`). The web app updates itself (`SRV-20`). |
 | SET-07 | Advanced settings | C | Later (was R3) | |
 | SET-08 | What's new | C | Later (was R3) | |
 | DIAG-01 | Account status | M | v0.1 | |
@@ -612,13 +612,13 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SEC-06 | App lock | C | Later (was R3) | |
 | SEC-07 | Third-party keys kept on the server | C | Later (was R3) | |
 | **SEC-08** (new) | **Content-free build check:** the build fails if it contains hostnames outside an allowed list, anything that looks like a credential, or images other than the app's own icons | M | v0.1 | |
-| DIST-01 | Android TV APK (thin shell + Media3) | S | Later (was R2) | |
+| DIST-01 | Salon's Android app on the TV | S | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) One app for the TV, the phone and the tablet: the same screens, Android's own player under them, open with the home server off (US-18 AC5) |
 | DIST-02 | Packaged LG app (`.ipk`) | C | Later; v0.1 cond. | Comes forward only if the LG browser fails a G0a go criterion (§9.1, OD-02 D-9): a thin packaged shell that opens the hosted origin, plus `SRV-14`. About 3 + 2 agent-days and 30 minutes of owner setup (UNVERIFIED estimate). |
 | DIST-03 | iPhone Home Screen app | M | v0.1 | |
-| DIST-04 | Android phone/tablet | C | Later | |
+| DIST-04 | The same app on an Android phone or tablet | C | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) With picture-in-picture and sound only from step 2 (`AND-09`) |
 | DIST-05 | Future platforms | W | Later | |
 | **DIST-06** (new) | **Opening the app on the TVs, at a fixed address:** a stable LAN address and tailnet name, a shortcut on each TV, and setup notes | M | v0.1 | |
-| **DIST-07** (new) | **CHiQ WebView launcher:** a tiny APK that opens one Salon address, entered once (the production address for the household; the staging address for G0b and QA), in a full-screen WebView and never navigates the page anywhere else. It passes remote keys and Back to the page, hands streams to other apps (VLC), shows a "server unreachable" screen and has a launcher banner. It bundles no app code, no address and no native player. | M | v0.1 | **The default CHiQ route** (OD-02 D-2). The unsigned APK is built in GitHub Actions (D-3) and signed on the laptop (needs a JDK, OD-05; two offline copies of the keystore). A TV browser becomes the fallback only if G0a shows one passes every CHiQ check. About 2 days. |
+| **DIST-07** (new) | ~~WebView launcher for the TV~~ | — | Dropped | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) Never built: the Android app (`DIST-01`) takes over its duties. **Where this document still names the launcher, read that app;** where it says that the launcher holds no code or shows "Can't reach the Salon server", that no longer applies: the app has its own files and opens without the server. |
 
 **Sizes.** **v0.1:** 85 IDs (69 Must, 16 Should), plus `I18N-06` if G0a calls for it, and `DIST-02` with `SRV-14` if the LG browser fails a go criterion (D-9). About 30 of them are enablers backed by the non-functional requirements (PERF, SEC, A11Y, I18N, SRV) or take a day or less each. **v0.2:** 10 IDs (7 Must, 3 Should). (amended 2026-12-21, OD-16, OD-17) `ONB-05` and `SRV-19` are built in round 14, and `MOV-14` (Should) is new in v0.1. (amended, OD-03) The old R1 had 91 IDs: search, the phone handoff, export/import, fast scrolling and the device report moved to v0.2, while the language work (OD-01), the French menus and the CHiQ launcher moved in.
 
@@ -791,17 +791,17 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC1** (C-10) The production app has one fixed address per network, with **no port in the URL**: `http://<server-lan-address>/` on the LAN (the TVs use it) and `http://salon.<tailnet>.ts.net/` on the tailnet (the iPhone and the laptop). Neither changes when the server or the router restarts. The staging copy answers on port `8080` at the same two names. It's for testing with the QA account only, and no household device bookmarks it.
 - **AC2** Setup notes cover each TV:
   - LG: open the address in the web browser and pin it to the TV's Home launcher, if the browser offers that (UNVERIFIED, G0a)
-  - CHiQ: install the `DIST-07` launcher, the default route (OD-02 D-2). A TV browser is used instead only if G0a shows one passes every CHiQ check (§9.1).
+  - Android TV: install Salon's Android app (AC5). A TV browser only until then.
 - **AC3** Given a device always uses the same address, then its accounts and library survive server restarts and app updates.
 - **AC4** The iPhone uses the **tailnet address both at home and away**, so it has one origin and one storage. Tailscale stays on (VPN On Demand, OD-02 D-15).
-- **AC5** (`DIST-07`) The CHiQ launcher:
-  - appears on the Android TV home screen with a banner, and opens the stored Salon address full screen. The address is entered once and nothing is baked into the build; the household uses the production address, G0b and QA use the staging address (D-8).
-  - allows plain HTTP to any host, because the provider's API, its stream hosts (after the 302) and its posters are plain HTTP on hosts the user types and that change. The page itself stays on the stored address: the launcher refuses to navigate the page to any other address, and its `SalonHost` bridge answers only while the page is on that address. (amended 2026-12-07: "plain HTTP for that one host only" would block playback, because Android applies that rule to every request the WebView makes)
-  - passes every remote key Android delivers to the page, including Back and the media keys; a long press on Home still leaves the app
+- **AC5** (`DIST-01`, `DIST-04`) (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) The Android app, one for the TV, the phone and the tablet:
+  - appears on the Android TV home screen with a banner, and opens Salon full screen from its own files, **with the home server on or off**. It asks for the server's address when a feature needs it (search in every account, the phone-to-TV code); nothing is baked into the build.
+  - allows plain HTTP to any host, because the provider's API, its stream hosts (after the 302) and its posters are plain HTTP on hosts the user types and that change. **The one exception is the page's own address,** which nobody on the network may answer for. The page never leaves it, and the app's bridge answers only there.
+  - gives the page every remote key Android delivers, including Back and the media keys, each press once; a long press on Home still leaves the app
+  - plays with Android's own player (`PLY-02`), one stream at a time, and closes the stream by itself if the page hasn't done it 2 s after the app is hidden (US-47)
   - hands a stream to another app (VLC) when the page asks (`PLY-13`)
-  - shows "Can't reach the Salon server" with **Try again** when the address doesn't answer
-  - contains no app code and no player, so updating the web app never needs a new APK
-- **AC6** The launcher's unsigned APK is built in CI (GitHub Actions, OD-02 D-3) and signed on the laptop with a key that has two offline copies (OD-02 D-2). No IDE is needed.
+  - never takes its screens from the network: a new version of Salon is a new APK (`SET-06`)
+- **AC6** The app's unsigned APK is built in CI (GitHub Actions, OD-02 D-3) and signed on the laptop with a key that has two offline copies (OD-02 D-2). No IDE is needed.
 
 ### E3 — Live TV
 
@@ -1075,7 +1075,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-47 · Release the connection — `PLY-27` (M)
 *As the household, we want a device that isn't being watched to free the account's single stream.*
-- **AC1** Given playback, when the page is hidden (another app opened, the TV switched input, the screen locked, the tab hidden), then the stream stops and the player lets go of its source **within 2 s**. A film or episode position is saved first.
+- **AC1** Given playback, when the page is hidden (another app opened, the TV switched input, the screen locked, the tab hidden), then the stream stops and the player lets go of its source **within 2 s**. A film or episode position is saved first. (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) **On a phone or a tablet, the Android app has two exceptions:** the film goes on in the picture-in-picture window, or by its **sound only** when the person asked for that. Either still counts as the account's one stream. Never on a TV.
 - **AC2** Given live playback with **no input for 4 h**, then "Still watching?" appears. If nobody answers within 60 s, playback stops.
 - **AC3** Leaving the player with Back always stops the stream and lets go of the source. Coming back to the player starts again with a fresh URL.
 - **AC4** Once playback has stopped, the network log shows no further requests to stream URLs.
@@ -1527,7 +1527,7 @@ These describe **what** the architecture must make possible. The architect decid
 | Device | v0.1 | v0.2 | Later |
 |---|---|---|---|
 | **LG webOS TV** | The web app in the **LG web browser**, at the LAN address, pinned to the TV's Home if the browser allows it. **If the LG browser fails a G0a go criterion:** the packaged `.ipk` shell (`DIST-02`) comes forward, with Developer Mode kept alive (`SRV-14`) (OD-02 D-9). | Same | Packaged `.ipk` through Developer Mode (`DIST-02`, `SRV-14`), if it hasn't come forward already |
-| **CHiQ Android TV** | The web app inside the **`DIST-07` WebView launcher** at the LAN address (OD-02 D-2). A TV browser only if G0a shows one passes every CHiQ check. | Same | **Native APK with the Media3 player** (`DIST-01`, `PLY-02`). The app is inside the APK, so the main features work when the server is off. |
+| **Android TV** | (amended 2026-12-25, OD-22, ADR-0021) The web app in a TV browser | **Salon's Android app** (`DIST-01`, `PLY-02`, US-18 AC5): the same screens in it, Android's own player under them, and the main features work when the server is off | Same |
 | **iPhone** | **Safari Home Screen app** at the tailnet address, at home and away, after both TVs | Same, plus login on the TV from the phone (it sends) | Plus the relay for MKV (`SRV-02`) and sync |
 | **Laptop / desktop** | Any recent browser (LAN or tailnet) | Same | Same |
 

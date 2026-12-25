@@ -125,12 +125,11 @@ describe('createWebExternalPlayer: the options (US-45a, US-45d)', () => {
     }
   });
 
-  it('the iPhone, the CHiQ launcher, the APK and the LG: nothing yet (US-45b, US-45c, DIST-01)', () => {
+  it('the iPhone, the CHiQ launcher and the LG: nothing yet (US-45b, US-45c)', () => {
     const families: readonly DeviceFamily[] = [
       'ios-safari',
       'ios-standalone',
       'android-launcher',
-      'android-apk',
       'lg-webos-browser',
       'lg-webos-app',
     ];
@@ -265,7 +264,7 @@ describe('createWebExternalPlayer: open (US-45d; PRD US-45 AC1, AC2)', () => {
         'failed',
       );
     }
-    for (const family of ['desktop-chromium', 'android-apk', 'android-launcher'] as const) {
+    for (const family of ['desktop-chromium', 'android-launcher'] as const) {
       await expect(portFor(family, r).open('android-intent', AVI, { title: 'F' })).resolves.toBe(
         'failed',
       );
