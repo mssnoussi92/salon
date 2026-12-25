@@ -153,9 +153,35 @@ function Title({ text, small }: { readonly text: string; readonly small: boolean
   );
 }
 
-/** The sheet of the category's choices, a chunk of its own: no screen needs it before a tap on ⋯. */
+/** As long as the player's (features/player/sheets.ts): two sentences to read. */
+const NOT_LOADED_MS = 8_000;
+
+const fetched = async () => (await import('./choices-sheet.tsx')).openChoicesSheet;
+
+/** The last tap on ⋯, a new object each time: an older one's answer finds it replaced. */
+let tapped: object | null = null;
+
+/**
+ * The sheet of the category's choices, a chunk of its own: no screen needs it before a tap on ⋯. One
+ * that doesn't come is what it is for the player's sheets: a toast in the same words, and the next tap
+ * asks again. The handler isn't on the import itself: a stylesheet that fails goes past it (entry.ts).
+ */
 function openChoices(app: AppContext): void {
-  void import('./choices-sheet.tsx').then((m) => m.openChoicesSheet(app));
+  const mine = {};
+  tapped = mine;
+  fetched().then(
+    (open) => {
+      if (tapped === mine) open(app);
+    },
+    () => {
+      // Nothing to say either once the screen that offered them is gone.
+      if (tapped !== mine || (app.stage?.parts.choices.get() ?? null) === null) return;
+      app.overlays.showToast({
+        text: app.i18n.translator.get().t('player.sheets.unloaded'),
+        durationMs: NOT_LOADED_MS,
+      });
+    },
+  );
 }
 
 export function TitleLine({

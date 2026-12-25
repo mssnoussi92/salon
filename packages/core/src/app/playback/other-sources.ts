@@ -598,6 +598,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * isn't here: an evening of zapping never leaves the player, and a channel's source comes back.
    */
   const failedHere = new Set<string>();
+  /** Those whose account was only in use elsewhere: left out while its busy mark lasts, no longer. */
+  const busyHere = new Set<string>();
 
   const set = (next: OtherSourcesState): void => {
     state.set(next);
@@ -650,16 +652,22 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     out.delete(id);
   }
 
-  const hasFailed = (copy: CopyKey): boolean => failedHere.has(copyId(copy));
+  /** Not to be started by itself, now. */
+  const hasFailed = (copy: CopyKey): boolean =>
+    failedHere.has(copyId(copy)) ||
+    (busyHere.has(copyId(copy)) && busy.get().includes(copy.accountId));
 
   /**
-   * Every failed state seen: the copy, unless the device had no network (that says nothing of it), the
-   * busy mark (any mode, for the list) and the out mark (`auto`).
+   * Every failed state seen: the copy, unless the device had no network or its account was in use
+   * elsewhere (neither says anything of it), the busy mark (any mode, for the list) and the out mark
+   * (`auto`).
    */
   function noteFailure(st: Failed): void {
     if (!several()) return;
     const { code } = st.error;
-    if (st.ctx.item.kind !== 'live' && code !== 'DEVICE_OFFLINE') failedHere.add(copyId(st.ctx));
+    if (st.ctx.item.kind !== 'live' && code !== 'DEVICE_OFFLINE') {
+      (code === 'ACCOUNT_BUSY' ? busyHere : failedHere).add(copyId(st.ctx));
+    }
     if (code === 'ACCOUNT_BUSY') markBusy(st.ctx.accountId);
     if (mode.get() === 'auto' && ACCOUNT_WIDE_FAILURES.includes(code)) {
       markOut(st.ctx.accountId, code);
@@ -1417,6 +1425,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
     leave() {
       failedHere.clear();
+      busyHere.clear();
     },
 
     dispose() {
