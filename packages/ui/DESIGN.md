@@ -155,7 +155,7 @@ What a screen gets without asking, and the few rules that keep it so:
 - **Colours are roles.** A screen names a token by what it paints (`--color-text-secondary`,
   `--color-bg-surface-1`, `--matter-table`), never a value. All values are plain literals in one
   file, `src/styles/tokens.css`; the wall's gradient is on `body`. `--wall-light` and `data-lamp`
-  hold the lamp's light, which nothing paints yet (`UI-13b`, `UI-13c`).
+  hold the lamp's light, which touch paints (§5) and the laptop and the TV don't yet (`UI-13b`).
 - **The focus** is two classes from `FOCUS_RING_CLASSES`: `ring` + `scale` for a picture, `ring` +
   `fill` for a control of words. On TV the fill redefines every mark token to ink on the control, so
   a dot, a thread, a star or a chip inside needs no rule of its own, and one with a colour of its
@@ -181,8 +181,9 @@ What a screen gets without asking, and the few rules that keep it so:
 
 ## 5. The touch stage (UI-13c; 05 §2.12 to §2.14, §3.6, §4.4)
 What stands around a screen on the phone and the Fold: `src/shell/touch/`, drawn by the shell. The
-calls a screen makes, and their types, are `src/shell/stage/`'s, reviewed in `UI-13b`'s design and
-shared with the TV's stage; on TV and on the desktop they do nothing yet.
+calls a screen makes, and their types, are `src/shell/stage/`'s, frozen for touch and for the laptop
+with `UI-13b`'s design and provisional for the TV (its `DESIGN.md`); on TV and on the desktop they do
+nothing yet.
 
 - **What a screen says** (`stage/use-stage.ts`), each as long as it is mounted, the last one said wins:
   `useTitleLine({ title, onMore? })`, the title and ⋯; `useCategoryChoices`, ⋯ that opens a sheet of
