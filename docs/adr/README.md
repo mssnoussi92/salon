@@ -43,6 +43,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
 | [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured (`AND-00`), its lists are rebuilt on the web first (AM-30, AM-44); the bridge's contract (AM-47) |
 | [0023](0023-tv-screens-in-compose.md) | The TV's screens: web lists rebuilt first, Compose over our TypeScript core as plan B | Proposed (2026-12-24); its order is the owner's (OD-28); the prototype `UI-21`, measured on the TV, closes it |
+| [0024](0024-salon-categories.md) | Salon's own categories: a language and a theme over every account; TMDB on the home server for what the provider leaves empty | Proposed (2026-12-25); what to do is the owner's (OD-29), how is the design of `US-72` and `CMP-06` |
 
 **Numbering:** the next free number is **0025** (0022 is taken by the draft #88, 0024 by `US-72`'s design).
 
@@ -103,6 +104,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-45 | 0011 | 2026-12-24. A smart category whose list stays on screen asks for the indexes that are missing, as Search does when it opens, by the same rules and with the same code. The owner decided it (OD-27). Drafted by BE-2, and accepted by the TL on 2026-12-24 | OD-27; `US-64` PR 3; `packages/core/src/app/smart/DESIGN.md` §6 |
 | AM-46 | 0012 | 2026-12-24. One handoff carries 1 to 40 accounts instead of 20, and the `PUT` body may have 64 KB instead of 32: a household has 22. Made and accepted by the TL | `CHORE-SEND-19` |
 | AM-47 | 0001, 0002, 0005, 0006, 0009, 0013, 0018, 0021 | 2026-12-25. What ADR-0021 changes in the others is written in their own texts: the way of the downloads (0001), `apps/android` and `packages/platform-android` (0002), `presentation: 'underlay'` and the second lock (0005), no history trap in the app (0006), one Android app instead of the launcher and the Capacitor APK (0009), the baseline holds in the app's page (0013), its exit path is the web's only (0018). ADR-0021 §4 and §5 are made exact by the contract. No decision is reversed that ADR-0021 hadn't. Drafted by the TL; accepted when `AND-01`'s pull request is approved | `AND-01`; `packages/core/src/ports/native.ts` |
+| AM-49 | 0001 | 2026-12-25. Item 5: one third party at run time, TMDB, asked by the home server only, with the owner's key: a film's title, its year or its TMDB number leaves the house, and nothing else. Without a key nothing is asked. In force with ADR-0024 | OD-29 item 3; `CMP-06` |
 
 ## Template
 ```markdown

@@ -1,6 +1,6 @@
 # ADR-0001: Content-free, household-only player
 
-- **Status:** Accepted (2026-12-07). The Product Owner decided this in PRD §7; the architect recorded it here. Item 7 amended on 2026-12-22 ([OD-21](../decisions-log.md)).
+- **Status:** Accepted (2026-12-07). The Product Owner decided this in PRD §7; the architect recorded it here. Item 7 amended on 2026-12-22 ([OD-21](../decisions-log.md)), item 5 on 2026-12-25 ([OD-29](../decisions-log.md)).
 - **Related:** PRD §7 (L1–L9), `SEC-01`, `SEC-03`, `SEC-05`, `SEC-08`, ADR-0003, ADR-0010, ADR-0018
 
 ## Context
@@ -14,7 +14,7 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
    - One account is never fanned out to several viewers.
    - The relay (Later) opens at most **one upstream stream per account** and **stores nothing**.
 4. **No circumvention.** No DRM removal, no geo-unblocking, no credential sharing. Provider tokens are followed normally, never stripped or rewritten.
-5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`).
+5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`). (amended 2026-12-25, [OD-29](../decisions-log.md): one exception, the film database TMDB, asked by the home server and never by a device, with the owner's own key. A title, its year or its TMDB number leaves the house, nothing else; without a key nothing is asked: [ADR-0024](0024-salon-categories.md) §9.)
 6. **A disclaimer** on the first-launch screen and in About.
 7. **Recording stays parked.** It contradicts "the relay stores nothing". (amended 2026-12-22, [OD-21](../decisions-log.md): films and episodes may be kept on the phone, on the phone only, for the household's own use; nothing is kept on the server. The way is the Android app, on a phone or a tablet: [ADR-0021](0021-android-app.md) §8.)
 
@@ -33,3 +33,4 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
 | 2026-12-07 | Status set to Accepted after the owner's answers. Product name Salon. "R2 relay" becomes "the relay (Later)". Decision 2 now covers the content-language keyword rules. | OD-02, OD-03, OD-04, ADR-0019 |
 | 2026-12-22 | Item 7: films and episodes may be kept on the phone, on the phone only (`MOV-13`); recording stays parked. | OD-21 |
 | 2026-12-25 | Item 7 names the way: the Android app's downloads, in its private storage, never on a TV (ADR-0021 §8). No rule changes. | `AND-01`; OD-22; ADR-0021; AM-47 |
+| 2026-12-25 | Item 5: one exception, TMDB, asked by the home server only. In force when ADR-0024 is accepted. | AM-49; OD-29 item 3; ADR-0024 §9 |
