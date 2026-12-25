@@ -1779,6 +1779,120 @@ describe('another server first (CORE-21)', () => {
     expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [inD, inB, inC] });
   });
 
+  describe('offers, as they are found (CORE-21b)', () => {
+    /** The finder's rows, told by the test; one account is looked in until `end`. */
+    async function telling() {
+      const last: AccountSearch = { state: 'looking', accountId: idOf(7) };
+      const results = writable<readonly AccountSearch[]>([last]);
+      let end = (): void => undefined;
+      const signals: (AbortSignal | undefined)[] = [];
+      const find = (_: FindOrigin, { signal }: FindOpts): FindRun => {
+        signals.push(signal);
+        return {
+          results,
+          done: new Promise((resolve) => {
+            end = () => {
+              results.set(results.get().filter((row) => row !== last));
+              resolve(results.get());
+            };
+          }),
+        };
+      };
+      const t = await setup({
+        accounts: [...ABCD(), view(E, 5), view(idOf(6), 6)],
+        deps: { finder: { find } },
+      });
+      await failsToStart(t, mine);
+      const tell = async (...copies: SourceCandidate[]): Promise<void> => {
+        const rows = copies.map((copy): AccountSearch => {
+          return { state: 'found', accountId: copy.accountId, candidates: [copy] };
+        });
+        results.set([...rows, ...results.get()]);
+        await settle();
+      };
+      const shown = () => {
+        const st = stateOf(t);
+        return st.s === 'offers' ? [st.offers, st.looking === true] : st.s;
+      };
+      return { t, tell, shown, signals, end: () => (end(), settle()) };
+    }
+    const at = (id: AccountId, level: MatchLevel = 'exact') => copyOf(item, id, { level });
+
+    it('one keeps its place whatever comes; the last place waits for a sure copy, which ends the look', async () => {
+      const { t, tell, shown, signals } = await telling();
+      expect(stateOf(t)).toMatchObject({ s: 'looking', offering: true });
+      await tell(at(E, 'likely'));
+      expect(shown()).toEqual([[at(E, 'likely')], true]);
+      await tell(at(D, 'differs'));
+      await tell(at(C, 'likely'));
+      expect(shown()).toEqual([[at(E, 'likely'), at(D, 'differs')], true]);
+      await tell(at(B));
+      const offers = [at(E, 'likely'), at(D, 'differs'), at(B)];
+      expect(shown()).toEqual([offers, false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+      const states = t.seen.length;
+      // A fourth: nothing changes on the screen.
+      await tell(at(idOf(6)));
+      expect(t.seen).toHaveLength(states);
+    });
+
+    it('only Ask me’s look brings offers one by one', async () => {
+      const auto = await setup({ mode: 'auto' });
+      const row = await setup({ deps: { sourcesOf: () => [at(B)] } });
+      for (const [t, ctx] of [
+        [auto, mine],
+        [row, ch(0)],
+      ] as const) {
+        const offering: unknown[] = [];
+        t.policy.state.subscribe((st) => {
+          if (st.s === 'looking') offering.push(st.offering);
+        });
+        await failsToStart(t, ctx);
+        expect(offering).toEqual([undefined]);
+      }
+    });
+
+    it('three of them: the look ends; it goes on when the one chosen doesn’t play', async () => {
+      const { t, tell, shown, signals } = await telling();
+      await tell(at(B), at(C), at(D));
+      expect(shown()).toEqual([[at(B), at(C), at(D)], false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+      void t.policy.choose(at(C));
+      await settle();
+      await copyFails(t, t.vod);
+      expect(shown()).toEqual([[at(B), at(D)], true]);
+      await tell(at(E));
+      expect(shown()).toEqual([[at(B), at(D), at(E)], false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+    });
+
+    it('once every account has answered, the places left go to the best', async () => {
+      const { tell, shown, end } = await telling();
+      await tell(at(B, 'differs'));
+      await tell(at(C, 'differs'));
+      await tell(at(D, 'differs'));
+      await tell(at(E, 'likely'));
+      expect(shown()).toEqual([[at(B, 'differs'), at(C, 'differs')], true]);
+      await end();
+      const offers = [at(B, 'differs'), at(C, 'differs'), at(E, 'likely')];
+      expect(shown()).toEqual([offers, false]);
+    });
+  });
+
+  it.each([
+    ['the one named 4K first', film('501'), 'C'],
+    ['but not after a 4K one that failed', { ...film('501'), name: 'Film 501 UHD' }, 'B'],
+  ])('auto: of two sure copies on other servers, %s', async (_, failing, best) => {
+    const t = await setup({ mode: 'auto', accounts: ABCD() });
+    const in4K = copyOf(failing, C);
+    const plain = copyOf({ ...failing, name: 'Film 501' }, B);
+    t.finder.answer({ state: 'found', accountId: B, candidates: [plain] });
+    const named = { ...in4K, item: { ...in4K.item, name: 'Film 501 4K' } };
+    t.finder.answer({ state: 'found', accountId: C, candidates: [named] });
+    await failsToStart(t, vodContext(failing));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: best === 'C' ? C : B });
+  });
+
   it('auto, a grouped channel: its row’s source on another server is tried first', async () => {
     const [near, far] = [besideMine(B, channel(1)), copyOf(channel(1), C)];
     const t = await setup({ mode: 'auto', deps: { sourcesOf: () => [near, far] } });
@@ -3199,13 +3313,17 @@ describe('the copies of a card (CORE-20)', () => {
       await copyFails(t, t.vod);
       const failure = { ctx: { itemKey: mineIn4K.itemKey } };
       expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(inSd)], failure });
-      // The others are found while the next one is tried: they are there when it fails.
+      // Nothing is asked beside a start (CORE-21b): the look stops, and goes on when it fails.
       void t.policy.choose(chosen(inSd));
       await settle();
+      expect(lastOf(t.finder.calls)?.opts.signal?.aborted).toBe(true);
       t.finder.releaseHeld();
       await settle();
       expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: A });
       await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'looking', failure });
+      t.finder.releaseHeld();
+      await settle();
       expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [chosen(inB)], failure });
       // Nobody's place was taken: the first copy is the one that Try again plays.
       void t.policy.retryOrigin();
