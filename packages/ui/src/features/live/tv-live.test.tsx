@@ -199,6 +199,9 @@ describe('the rows and the wall', () => {
     expect(document.activeElement).toBe(focusedRow(l));
     expect(wall(l)[0]).toBe('Channel 2');
     expect(l.host.querySelectorAll('main .is-focused')).toHaveLength(1);
+    // The row and its star again, on the focus's layer: no Tab stop in what a screen reader isn't told of.
+    const copies = [...l.host.querySelectorAll('main [aria-hidden="true"] button')];
+    expect(copies.map((copy) => copy.getAttribute('tabindex'))).toEqual(['-1', '-1']);
   });
 
   it('what is on: in the row and on the wall, with when it ends and what comes next', async () => {

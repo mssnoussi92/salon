@@ -221,6 +221,22 @@ describe('the TV’s rebuilt lists (UI-21): 20 steps a second', () => {
     }
   });
 
+  it('a lost key-up runs on for half a second, ten steps at the most, and the first repeat may be late', () => {
+    const t = track(20_000, 10, BRISK);
+    t.hold(3_000, 50);
+    const { length } = t.moves;
+    t.pass(5_000);
+    expect(t.moves.length - length).toBeLessThanOrEqual(BRISK.silenceMs / BRISK.stepMs);
+    expect(t.rest).toHaveBeenCalledTimes(1);
+    // The next hold, on a remote whose first repeat comes 700 ms after the press: a step, a stop, on.
+    const before = t.moves.length;
+    t.send('down', 'down');
+    t.pass(700);
+    expect(t.moves.length - before).toBeLessThanOrEqual(1);
+    t.pass(1_000, (at) => at % 50 === 0 && t.send('down', 'repeat'));
+    expect(t.moves.length - before).toBeGreaterThan(8);
+  });
+
   it('any list is crossed in under 12 s here too, and no step comes after the key-up', () => {
     for (const [lines, screen] of [
       [167, 2],

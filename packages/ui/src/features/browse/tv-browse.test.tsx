@@ -164,6 +164,10 @@ describe('the posters and the wall', () => {
     const copies = [...b.host.querySelectorAll('main [aria-hidden="true"] [data-part="poster"]')];
     expect(copies).toHaveLength(1);
     expect(copies[0]?.textContent).toContain('Film 1');
+    // No Tab stop in what a screen reader isn't told of.
+    expect(
+      b.host.querySelectorAll('main [aria-hidden="true"] button:not([tabindex="-1"])'),
+    ).toHaveLength(0);
   });
 
   it('films with no picture: a poster used again has the title of its own film', async () => {

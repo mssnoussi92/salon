@@ -19,6 +19,7 @@ import type { HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
+import { PLAIN_STAGE } from './stage/stage-store.ts';
 import type { StageControl } from './stage/types.ts';
 import { loadTouchStage, touchStage, useHasTitleLine } from './touch/entry.ts';
 import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
@@ -125,7 +126,7 @@ function HeaderFrame(props: {
   const layout = useHeaderLayout(mode, frame);
   const touch = mode === 'touch';
   // The TV's rebuilt screens stand on the stage (UI-21): the header is the wall's top line (05 §3.2).
-  const staged = useStore(stage.now).tableTop !== 134 && mode === 'tv';
+  const staged = useStore(stage.now).tableTop !== PLAIN_STAGE.tableTop && mode === 'tv';
   // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
   useEffect(() => {
     if (touch) loadTouchStage().catch(() => undefined);

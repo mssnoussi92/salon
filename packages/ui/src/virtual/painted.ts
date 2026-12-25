@@ -166,6 +166,8 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
       node.classList.add(styles.focus ?? '');
       node.setAttribute('aria-hidden', 'true');
       node.style.visibility = 'hidden';
+      // A picture of the tile: the keyboard's Tab stops at the tile itself.
+      node.querySelectorAll('button').forEach((copy) => (copy.tabIndex = -1));
     }
     this.unfollow = list.engine.focused.subscribe(() => this.follow());
     this.unwatch = painter.watch?.(() => this.redraw());

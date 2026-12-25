@@ -27,17 +27,19 @@ export const RACE = {
 export interface Rhythm {
   readonly easeMs: number;
   readonly stepMs: number;
+  /** A remote that repeats, silent for so long: its key-up was lost. Ten steps at the most. */
+  readonly silenceMs: number;
 }
 
 /** Eight steps a second, from the first to the last. */
-const EVEN: Rhythm = { easeMs: 0, stepMs: RACE.stepMs };
+const EVEN: Rhythm = { easeMs: 0, stepMs: RACE.stepMs, silenceMs: RACE.silenceMs };
 
 /**
  * The TV's rebuilt lists' (`VirtualProps.brisk`), tried from 2026-12-25; the owner judges. They can draw
  * 20 steps a second, which the eye takes for a movement; the first half second stays slow enough to stop
  * on a line.
  */
-export const BRISK: Rhythm = { easeMs: 500, stepMs: 50 };
+export const BRISK: Rhythm = { easeMs: 500, stepMs: 50, silenceMs: 500 };
 
 /**
  * How many lines a step takes, `heldMs` after the press, in a list of `lines` lines. `sinceMs` after the
@@ -182,7 +184,7 @@ export class Race {
     // Still held? A remote that repeats says so; one that doesn't is believed once it has said when a
     // key is let go. Otherwise the race waits for a repeat: a remote that never says it can't run the
     // list away.
-    if (remote.repeats ? now - press.seen > RACE.silenceMs : !remote.ups) {
+    if (remote.repeats ? now - press.seen > this.rhythm.silenceMs : !remote.ups) {
       if (press.ran) track.rest();
       press.ran = false;
       return;
