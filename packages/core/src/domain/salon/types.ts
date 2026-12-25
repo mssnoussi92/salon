@@ -178,7 +178,7 @@ export interface ThemeRules {
   /**
    * These words and those of `platform` give way to another theme that the name says: the comedies of a
    * platform are looked for among the comedies, and `beIN Movies` is no sport. But not to a theme of
-   * `besides`, which says when a list came or how it looks: the list is then in both.
+   * `besides`, which says when a list came, or how it is: the list is then in both.
    */
   readonly yielding: { readonly words: readonly string[]; readonly besides: readonly ThemeId[] };
   /**

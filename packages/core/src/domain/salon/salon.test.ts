@@ -95,7 +95,9 @@ describe('the words', () => {
     const own = platform === undefined ? [] : [...platform.en, ...platform.fr, ...platform.ar];
     const services = [...own, ...Object.values(platforms).flat()];
     expect(ordinary.filter((word) => !services.includes(word))).toEqual([]);
-    expect(yielding.words.filter((word) => !themes.live.sport?.en.includes(word))).toEqual([]);
+    const { sport } = themes.live;
+    const sports = sport === undefined ? [] : [...sport.en, ...sport.ar];
+    expect(yielding.words.filter((word) => !sports.includes(word))).toEqual([]);
     expect(Object.keys(platforms).sort()).toEqual([...PLATFORM_IDS].sort());
   });
 
@@ -315,7 +317,7 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
     ];
     const liveOnly = [
       ...['League', 'Ligue', 'Liga', 'Champions', 'Formula', 'Fight', 'Fights', 'Serie A'],
-      ...['beIN', 'SSC', 'Al Kass', 'AL-KASS', 'Viaplay'],
+      ...['beIN', 'بي ان', 'SSC', 'Al Kass', 'AL-KASS', 'الكأس', 'Viaplay'],
     ];
     for (const word of [...both, ...liveOnly, 'Arts martiaux']) {
       expect(themes(word, 'live'), word).toEqual(['sport']);
@@ -390,6 +392,9 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
       platforms: ['netflix'],
     });
     expect(themes('AR | Shahid Ramadan', 'series')).toEqual(['ramadan']);
+    // "Shows" may only mean its series.
+    expect(themes('EN | Netflix Shows', 'series')).toEqual(['platform', 'shows']);
+    expect(themes('EN | Netflix TV Shows', 'series')).toEqual(['platform']);
   });
 
   it('W3 a name that only looks like a platform is none', () => {

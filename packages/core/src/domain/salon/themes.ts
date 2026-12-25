@@ -23,7 +23,7 @@ const NEW: ThemeRule = {
     ...['Nouveauté', 'Nouveautés', 'Nouveau', 'Nouveaux', 'Récents'],
     ...['Derniers ajouts', 'Dernières sorties'],
   ],
-  ar: ['جديد', 'أحدث', 'حديث', 'مضاف حديثا', 'مضاف', 'أضيف', 'أضيفت', 'يعرض الآن'],
+  ar: ['جديد', 'أحدث', 'حديث', 'مضاف حديثا', 'مضاف', 'أضيف', 'أضيفت', 'حديثا', 'يعرض الآن'],
 };
 /** Of a channel and of a film. What a film may also be called ("League", "Fight") is in `live` only. */
 const SPORT = {
@@ -178,7 +178,8 @@ export const THEME_RULES: ThemeRules = {
           ...['Martial arts', 'beIN', 'SSC', 'Al Kass', 'Viaplay'],
         ],
         fr: [...SPORT.fr, 'Ligue', 'Arts martiaux'],
-        ar: SPORT.ar,
+        // The second is Al Kass, and any cup.
+        ar: [...SPORT.ar, 'بي إن', 'كأس'],
       },
       cinema: {
         en: ['Cinema', 'Movie', 'Movies', 'Film', 'Films', 'Series'],
@@ -267,8 +268,9 @@ export const THEME_RULES: ThemeRules = {
     ...['Showtime', 'Discovery', 'Original', 'Originals', 'Originaux', 'Originales', 'أصلي'],
   ],
   yielding: {
-    words: ['beIN', 'Viaplay'],
-    besides: ['news', 'events', 'new', 'saga', 'uhd', 'dubbed'],
+    words: ['beIN', 'بي إن', 'Viaplay'],
+    // In English a service's "shows" are often its series.
+    besides: ['news', 'events', 'new', 'saga', 'uhd', 'shows', 'dubbed'],
   },
   // The codes are those of the language rules, version 2 (`CORE-18c`): version 1 reads fewer.
   countries: {
