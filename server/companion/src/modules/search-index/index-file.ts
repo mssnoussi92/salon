@@ -23,8 +23,17 @@ import {
   type SearchEngine,
   type SearchRow,
 } from '@salon/core/search';
-import { FACT_LISTS, factOf, packFacts, type TitleFact, type TitleFacts } from './facts.ts';
+import {
+  FACT_LISTS,
+  factOf,
+  filledFrom,
+  packFacts,
+  type AddedTitle,
+  type TitleFact,
+  type TitleFacts,
+} from './facts.ts';
 import { langTagsAmong } from './lang-tags.ts';
+import { listFactsAmong } from './list-facts.ts';
 import {
   FILE_FORMAT,
   FORMAT_WITHOUT_FACTS,
@@ -128,9 +137,10 @@ export function checkCategories(categories: readonly Category[]): void {
 export interface IndexFileMaker {
   /**
    * The login and the account's host are taken out before (build.ts; `withoutHost`). Throws when the
-   * titles are too much for the memory. Gives the numbers that the file will have of the title.
+   * titles are too much for the memory. Gives the numbers that the file will have of the title, beside
+   * those that the title gives alone.
    */
-  add(kind: CatalogueKind, item: ItemSummary): TitleFact;
+  add(kind: CatalogueKind, item: ItemSummary): AddedTitle;
   /**
    * Writes the whole file, new, readable by the companion's user alone, and on the disk when this
    * resolves. Rejects when the disk refuses, and when a limit is passed: a file that could not be
@@ -141,8 +151,9 @@ export interface IndexFileMaker {
 }
 
 /**
- * `categories`: of the titles to come, with their language tags. `room`: how much memory there is, in
- * bytes, when it is asked. `unbroken`: in the build's worker, for each member (worker-end.ts).
+ * `categories`: of the titles to come, with their names and their language tags. `room`: how much
+ * memory there is, in bytes, when it is asked. `unbroken`: in the build's worker, for each member
+ * (worker-end.ts).
  */
 export function createIndexFileMaker(
   categories: readonly Category[],
@@ -154,6 +165,7 @@ export function createIndexFileMaker(
   const titlesIn = new Map<string, number>();
   const categoryKey = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
   const langTagsOf = langTagsAmong(categories);
+  const listFactsOf = listFactsAmong(categories);
   const rows: SearchRow[] = [];
   const facts: TitleFact[] = [];
   const blocks: Buffer[] = [];
@@ -173,8 +185,9 @@ export function createIndexFileMaker(
         titlesIn.set(key, (titlesIn.get(key) ?? 0) + 1);
       }
       rows.push(searchRowOf(kind, item));
-      const fact = factOf(item, langTagsOf(kind, item));
-      facts.push(fact);
+      const own = factOf(item, langTagsOf(kind, item));
+      const kept = filledFrom(own, listFactsOf(kind, item));
+      facts.push(kept);
       const line = `${JSON.stringify(rowOf(kind, item))}\n`;
       lines.push(line);
       letters += line.length;
@@ -182,7 +195,7 @@ export function createIndexFileMaker(
         throw tooHeavy('load-category');
       }
       if (lines.length === ITEMS_PER_BLOCK) closeBlock();
-      return fact;
+      return { own, kept };
     },
 
     async write(partFile, builtAt) {
