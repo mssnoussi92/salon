@@ -106,6 +106,7 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
       pool: { hold } as never,
       activeId: writable<AccountId | null>(A),
       account: () => undefined,
+      replacedSince: () => false,
       keepIndexRef: () => Promise.resolve(),
     },
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),

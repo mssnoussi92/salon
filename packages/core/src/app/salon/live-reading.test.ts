@@ -227,7 +227,7 @@ describe('accounts with the same lists', () => {
     const { t, channels, lists } = await setup({ 1: LISTS, 2: LISTS }, { servers: { 2: 1 } });
     const visit = channels.open(await lists());
     await passing(t, 1_000);
-    const last = readyIn(visit).rows.at(-1);
+    const last = readyIn(visit).rows.slice(-1)[0];
     expect(last?.sources.map(({ accountId }) => t.number(accountId))).toEqual([1, 2]);
     expect(asked(t)).not.toContain('2:2');
     // CH+ goes to the first source, as everywhere.
@@ -406,7 +406,7 @@ describe('the order and the pace', () => {
     expect(asked(t)).toEqual(['1:1', '1:2']);
     playback.set({ s: 'starting' });
     await passing(t, 3_000);
-    expect(t.transport.requests.at(-1)).toMatchObject({
+    expect(t.transport.requests.slice(-1)[0]).toMatchObject({
       call: 'get_live_streams:2',
       aborted: true,
     });
@@ -418,7 +418,7 @@ describe('the order and the pace', () => {
     visit.close();
     await passing(t, 3_000);
     const before = asked(t).length;
-    expect(t.transport.requests.at(-1)).toMatchObject({ aborted: true });
+    expect(t.transport.requests.slice(-1)[0]).toMatchObject({ aborted: true });
     const again = channels.open(group);
     // What was read is there at once.
     expect(readyIn(again).rows).toHaveLength(2);
@@ -499,6 +499,24 @@ describe('the order and the pace', () => {
     expect(asked(t)).toEqual(['1:1', '1:2', '1:3']);
     expect(readyIn(visit).rows).toHaveLength(40);
     expect(readyIn(visit).reading).toEqual({ read: 2, lists: 6, rest: 'over' });
+  });
+
+  it('the bound is reached while a server is slow: what has come doesn’t wait for what isn’t asked', async () => {
+    const panel = (n: number): Panel =>
+      Object.fromEntries(
+        Array.from({ length: 4 }, (_, at) => [
+          `FR | SPORT ${String(at + 1)}`,
+          Array.from({ length: 20 }, (_x, i) => `Example ${String(n * 1_000 + at * 20 + i)}`),
+        ]),
+      );
+    const { t, channels, lists } = await setup({ 1: panel(1), 2: panel(2) }, { maxChannels: 50 });
+    const group = await lists();
+    t.transport.pace = (n) => (n === 1 ? 900 : 0);
+    const visit = channels.open(group);
+    await passing(t, 3_000);
+    expect(asked(t)).toEqual(['1:1', '2:1', '2:2', '2:3']);
+    expect(readyIn(visit).rows).toHaveLength(40);
+    expect(readyIn(visit).reading).toEqual({ read: 2, lists: 8, rest: 'over' });
   });
 
   it('a first list that is larger than the bound is there whole', async () => {

@@ -196,6 +196,10 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     const mayAsk = ({ server }: Part): boolean =>
       !isPlaying() || !parts.some((part) => part.server === server && hasCome(part));
 
+    /** Those that have come reach the bound: no more is asked. */
+    const isEnough = (): boolean =>
+      parts.reduce((sum, { items }) => sum + (items?.length ?? 0), 0) >= maxChannels;
+
     // --- What the screen draws ------------------------------------------------------------------
     function readingNow(): ReadingState {
       const left = parts.filter(isLeft);
@@ -291,10 +295,11 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
 
     /** The next list that has its place now: none is before it that may still come soon. */
     function nextIn(): Part | undefined {
+      const isAsking = !isEnough();
       for (const part of parts) {
         if (part.s === 'here' && (part.twinOf === null || part.twinOf.s === 'in')) return part;
         const { isSlow, isLast } = serverOf(part.server);
-        const isAwaited = part.s === 'asked' || (part.s === 'todo' && mayAsk(part));
+        const isAwaited = part.s === 'asked' || (part.s === 'todo' && isAsking && mayAsk(part));
         if (isAwaited && !isSlow && !isLast) return undefined;
       }
       return undefined;
@@ -418,7 +423,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     }
 
     async function ask(part: Part): Promise<void> {
-      const { accountId, category, libraryKey } = part.member;
+      const { accountId, category } = part.member;
       const how = serverOf(part.server);
       const stop = new AbortController();
       const { signal } = stop;
@@ -479,9 +484,8 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     function askMore(): void {
       const isFree = (part: Part): boolean =>
         part.s === 'todo' && !serverOf(part.server).busy && mayAsk(part);
-      const come = parts.reduce((sum, { items }) => sum + (items?.length ?? 0), 0);
       const busy = (): number => [...servers.values()].filter((how) => how.busy).length;
-      while (!isOver && come < maxChannels && busy() < limits.serversAtOnce) {
+      while (!isOver && !isEnough() && busy() < limits.serversAtOnce) {
         const free = parts.filter(isFree);
         const part = free.find(({ server }) => !serverOf(server).isLast) ?? free[0];
         if (part === undefined) break;

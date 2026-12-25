@@ -237,6 +237,7 @@ export interface TestAccounts extends TestLibrary {
   readonly activeId: AccountServices['activeId'];
   /** The saved account records, as the pool reads them (CORE-19e's views read each library). */
   readonly account: AccountServices['account'];
+  readonly replacedSince: AccountServices['replacedSince'];
   /** What the companion said of an account's index (CORE-16). */
   readonly keepIndexRef: AccountServices['keepIndexRef'];
   readonly events: string[];
