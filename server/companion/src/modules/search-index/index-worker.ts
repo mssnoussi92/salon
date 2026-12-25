@@ -12,9 +12,10 @@ import {
   HEAP_LIMIT_BYTES,
   HEAP_MB,
   type BuildEnd,
-  type BuildInput,
+  type WorkerInput,
   type WorkerMessage,
 } from './types.ts';
+import { createUnbroken } from './worker-end.ts';
 
 const say = (message: WorkerMessage): void => {
   parentPort?.postMessage(message);
@@ -30,10 +31,11 @@ function room(): number {
 }
 
 function build(): Promise<BuildEnd> {
-  const { ownNetworks, allowLoopback, ...order } = workerData as BuildInput;
+  const { ownNetworks, allowLoopback, endSwitch, ...order } = workerData as WorkerInput;
   const rule = { ownNetworks, allowLoopback };
-  const transport = createOutboundTransport({ rule, clock, room });
-  return buildIndex(order, { transport, clock, say, room });
+  const unbroken = createUnbroken(endSwitch, () => process.exit());
+  const transport = createOutboundTransport({ rule, clock, room, unbroken });
+  return buildIndex(order, { transport, clock, say, room, unbroken });
 }
 
 // With a heap that may grow past its share, one large catalogue would take the whole companion with

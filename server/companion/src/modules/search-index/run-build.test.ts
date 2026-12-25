@@ -294,6 +294,46 @@ describe('its end', () => {
     expect(inFolder()).toEqual([]);
   });
 
+  it.each(['stop', 'the limit'] as const)(
+    'B18 lets the worker finish the stream that it makes: %s',
+    async (how) => {
+      const made = join(folder, 'made');
+      const module = JSON.stringify(new URL('./worker-end.ts', import.meta.url));
+      program.file = pathToFileURL(join(folder, 'program.mjs'));
+      writeFileSync(
+        program.file,
+        `import { writeFileSync } from 'node:fs';
+        import { parentPort, workerData } from 'node:worker_threads';
+        import { createUnbroken } from ${module};
+        const unbroken = createUnbroken(workerData.endSwitch, () => process.exit());
+        unbroken(() => {
+          ${say('movie')}
+          for (const from = Date.now(); Date.now() < from + 300; );
+          writeFileSync(${JSON.stringify(made)}, '');
+        });
+        writeFileSync(${JSON.stringify(partFile)}, 'it went on');
+        for (;;);`,
+      );
+      let reach: () => void = () => undefined;
+      const clock = {
+        after(_ms: number, reached: () => void) {
+          reach = reached;
+          return () => undefined;
+        },
+      };
+      const { ended, stop, steps } = start({ port: 9 }, clock);
+      await expect.poll(() => steps, { ...SOON, interval: 1 }).toEqual(['movie']);
+      expect(inFolder()).not.toContain(basename(made));
+      if (how === 'stop') stop();
+      else reach();
+      const end = await ended;
+      expect(end === 'stopped' || (!end.ok && end.error.details)).toBe(
+        how === 'stop' ? true : 'timeout',
+      );
+      expect(inFolder().sort()).toEqual([basename(made), 'program.mjs']);
+    },
+  );
+
   it('B13 stops by itself after 5 minutes', async () => {
     const panel = await panelOf({ ...FILMS, get_vod_streams: hang });
     const limits: { readonly ms: number; readonly reach: () => void }[] = [];

@@ -34,6 +34,7 @@ import {
 } from '@salon/core/ports';
 import { mayConnect, type AddressRule } from './address.ts';
 import { Scales, tooHeavy } from './weigh.ts';
+import type { Unbroken } from './worker-end.ts';
 
 const API_PATH = '/player_api.php';
 const MAX_REDIRECTS = 3;
@@ -61,6 +62,8 @@ export interface OutboundDeps {
   readonly addressesOf?: AddressesOf;
   /** How much memory there is for an answer, its text and its values, when it begins to come. */
   readonly room: () => number;
+  /** For each gunzip stream: the worker must not be ended in the middle of making one. */
+  readonly unbroken: Unbroken;
 }
 
 const nothing = (): void => undefined;
@@ -127,15 +130,22 @@ function retryAfterMs(value: string | undefined, now: number): number | undefine
 async function textOf(
   response: IncomingMessage,
   request: HttpRequest,
-  room: number,
+  { room: roomNow, unbroken }: OutboundDeps,
 ): Promise<string> {
+  const room = roomNow();
   const limit = Math.min(request.maxBytes ?? MAX_TEXT_BYTES, MAX_TEXT_BYTES);
   const zipped = response.headers['content-encoding']?.toLowerCase() === 'gzip';
   await once(response, 'readable');
   // Nothing at all is no gzip, whatever the headers say: a bare 503 keeps its status.
   const isEmpty = response.readableLength === 0;
   const body: Readable =
-    zipped && !isEmpty ? pipeline(response, createGunzip(), nothing) : response;
+    zipped && !isEmpty
+      ? pipeline(
+          response,
+          unbroken(() => createGunzip()),
+          nothing,
+        )
+      : response;
   const decoder = new TextDecoder();
   const scales = new Scales();
   let bytes = 0;
@@ -179,7 +189,7 @@ async function ask(
     if (REDIRECTS.includes(status) && headers.location !== undefined) {
       return allowed(URL.parse(headers.location, url), op, deps.rule, url);
     }
-    const text = await textOf(response, request, deps.room());
+    const text = await textOf(response, request, deps);
     const contentType = headers['content-type'];
     const retryAfter = retryAfterMs(headers['retry-after'], deps.clock.now());
     return {

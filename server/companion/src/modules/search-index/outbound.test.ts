@@ -29,6 +29,7 @@ import {
   MAX_TEXT_BYTES,
   SMALL_TIMEOUT_MS,
 } from './outbound.ts';
+import type { Unbroken } from './worker-end.ts';
 
 const LOGIN = 'username=USER&password=PASS';
 const HOME = '192.0.2.7';
@@ -37,6 +38,8 @@ const SERVER: AddressRule = { ...PUBLIC, allowLoopback: false };
 
 /** Memory enough for any answer; G13 has less. */
 const roomy = (): number => Infinity;
+/** Nobody ends this thread (worker-end.ts). */
+const unbroken: Unbroken = (make) => make();
 
 const undo: (() => unknown)[] = [];
 afterEach(async () => {
@@ -81,7 +84,7 @@ function guard({
   room?: () => number;
 } = {}) {
   const { addressesOf } = names;
-  const transport = createOutboundTransport({ rule, clock, addressesOf, room });
+  const transport = createOutboundTransport({ rule, clock, addressesOf, room, unbroken });
   return { transport, names, clock };
 }
 
@@ -531,7 +534,13 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
     expect(await failed).toEqual({ ...TIMEOUT, op: SMALL });
 
     const addressesOf = vi.fn(() => new Promise<never>(() => undefined));
-    const stuck = createOutboundTransport({ rule: PUBLIC, clock, addressesOf, room: roomy });
+    const stuck = createOutboundTransport({
+      rule: PUBLIC,
+      clock,
+      addressesOf,
+      room: roomy,
+      unbroken,
+    });
     const waiting = failure(read(stuck, api('provider.example', port)));
     await expect.poll(() => addressesOf.mock.calls.length, SOON).toBe(1);
     clock.pass(LIST_TIMEOUT_MS);
@@ -746,7 +755,7 @@ const realClock: Clock = {
 async function titlesOf(mock: MockProvider, rule: AddressRule): Promise<number[]> {
   const nobody = () => undefined;
   const log: Logger = { debug: nobody, info: nobody, warn: nobody, error: nobody };
-  const transport = createOutboundTransport({ rule, clock: realClock, room: roomy });
+  const transport = createOutboundTransport({ rule, clock: realClock, room: roomy, unbroken });
   const http = createRequestScheduler({ transport, clock: realClock, log });
   const source = createXtreamProvider(
     { config: { baseUrl: mock.url }, secrets: mock.credentials },
