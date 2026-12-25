@@ -13,11 +13,11 @@ The home server (from v0.2) has to apply **exactly the same** Xtream normalisati
 
 ## Decision
 1. **One Git monorepo with workspaces** (pnpm, ADR-0015). The GitHub repository is `salon`, public since OD-12 (private under OD-02 D-3; the history before the switch is in the private `salon-archive`); the local checkout folder stays `familytv/`.
-   - Packages: `packages/core`, `packages/focus`, `packages/ui`, `packages/platform-web`, `packages/test-fixtures`; later `platform-capacitor` and `platform-webos`.
-   - Applications: `apps/web` (v0.1), `apps/android-launcher` (v0.1, the default CHiQ route, `DIST-07`), `apps/android-tv` (Later), `apps/webos` (Later).
+   - Packages: `packages/core`, `packages/focus`, `packages/ui`, `packages/platform-web`, `packages/test-fixtures`; `platform-android` with `AND-03`; later `platform-webos`.
+   - Applications: `apps/web` (v0.1), `apps/android` (one Android app for the TV, the phone and the tablet, ADR-0021; with `AND-02`), `apps/webos` (Later).
    - Server: `server/companion` (v0.2), `server/relay` (Later).
    - Also `infra/` and `tools/` (including the hand-written G0a probe in `tools/gate0-probe/`, which has no build step and imports nothing from the workspace).
-2. **TypeScript everywhere, including the server (Node LTS).** Package scope `@salon/`. The server imports `@salon/core/sources/xtream`, `@salon/core/domain` and `@salon/core/search` directly.
+2. **TypeScript everywhere, including the server (Node LTS).** Package scope `@salon/`. The server imports `@salon/core/sources/xtream`, `@salon/core/domain` and `@salon/core/search` directly. **One exception: `apps/android` is Kotlin** (ADR-0021 §1). It holds no screen and no rule of the product; what it and the page say to each other is typed in `core/ports/native.ts`, and both languages test the same samples.
 3. **`packages/core` is framework-free and platform-free.**
    - Its `tsconfig` has no `DOM` lib, and it uses no globals except standard ECMAScript.
    - It contains the domain (including the content-language classifier), ports, sources, data, app services, the stores contract and the capability data.
@@ -50,3 +50,4 @@ The home server (from v0.2) has to apply **exactly the same** Xtream normalisati
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Package scope `@salon/` (was `@ftv/`), repository `salon`. Release names v0.1 / v0.2 / Later. `apps/android-launcher` is a v0.1 app (default CHiQ route), no longer conditional. `tools/gate0-probe/` is hand-written with no build. The core also holds the content-language classifier. | OD-02 D-2, OD-03, OD-04, CTO M-1, M-6, ADR-0019 |
+| 2026-12-25 | `apps/android` and `packages/platform-android` replace three planned packages that were never made: `apps/android-launcher`, `apps/android-tv`, `packages/platform-capacitor`. Kotlin enters the repository, in `apps/android` only. | `AND-01`; OD-22; ADR-0021; AM-47 |

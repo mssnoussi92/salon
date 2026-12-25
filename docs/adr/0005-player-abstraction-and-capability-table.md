@@ -22,9 +22,10 @@
    - It owns recovery: re-resolve the original URL, then reload at the saved position, waiting 1, 2 and then 4 s.
    - It owns resume saving (every 10 s, and on pause, Back, error and hidden) and the idle timeouts.
    - It owns **track selection** (decision 7).
+   - **In the Android app the lease has a second lock,** in the app itself (ADR-0021 §4): one player, the old stream closed before the next one opens, whatever the page says or if the page is gone.
 2. **The `PlayerEngine` port** (signatures in architecture §3.4.5):
-   - Implementations: `html5` (v0.1), `hlsjs` (v0.1, lazy), `mpegts` (optional, Later), `media3` (Later).
-   - Each factory declares `presentation: 'embedded' | 'native-fullscreen'`, so a Media3 Activity fits without changing the controller.
+   - Implementations: `html5` (v0.1), `hlsjs` (v0.1, lazy), `mpegts` (optional, Later), `media3` (the Android app, `AND-04`).
+   - Each factory declares `presentation: 'embedded' | 'underlay' | 'native-fullscreen'`, which the controller never looks at. **`underlay`** is the Android app's: the picture is under a transparent page, there is no `<video>`, and `VideoHost` stands for a rectangle (ADR-0021 §4).
    - Engines are **lazy chunks**, never in the first download.
 3. **Playback routes.** A route is `{ via: direct | relay | external, engine?, external? }`. The relay is **not an engine**: it turns the source into a same-origin HLS URL, which an engine then plays.
 4. **A capability table as data** in `core/capabilities`:
@@ -48,7 +49,7 @@
   - The same UI controls work on every device.
   - Language preferences work without any provider metadata.
 - **Negative:**
-  - A `native-fullscreen` engine (Media3 Activity) can't show the web overlays (channel list, autoplay-next card). A later spike decides whether to use the Activity for VOD only, or a native surface under a transparent WebView (risk AR17).
+  - A `native-fullscreen` engine (a player in its own Activity) can't show the web overlays (channel list, autoplay-next card). So it is only the way out, for a device where a page over the picture costs frames (ADR-0021 §1.5); the app's player is an `underlay`.
   - The settle delay adds to zap time (PRD refinement A1).
   - Track selection happens a moment after the first frame on some engines; the first second may play the default track.
   - UNVERIFIED: whether switching to an alternate audio rendition in hls.js opens a request the provider counts as a second connection (checked in G0b with the connection-counting mock first, then on the real provider).
@@ -66,3 +67,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. LG browser format support marked UNVERIFIED until G0-1, and LG rules may not be `verified` before then. New decision 7: track preferences (FR → AR → EN audio; AR → FR → EN subtitles), applied after load per engine, with category language tags as the hint. Capability profiles also carry device limits and the data runtime. Release names (v0.1, Later). | CTO C-13, m-7, m-11, M-4; OD-01; OD-03; ADR-0019 |
+| 2026-12-25 | Media3 comes now, in the Android app: `presentation` gains `underlay`, `VideoHost` may stand for a rectangle, and the lease has a second lock in the app. `PlayerEngine` doesn't change. Closes AR17. | `AND-01`; OD-22; ADR-0021; AM-47 |

@@ -1,6 +1,7 @@
 // The transport sources use, and the RequestScheduler that wraps it (03 §3.4.2, §6.2;
 // ADR-0004 §4, §7). Contract file (CORE-01): a change needs an ADR.
-// v0.1: browser fetch. Later: native HTTP in an APK, a companion proxy (Stalker, HTTPS mode).
+// v0.1: browser fetch. In the Android app: `native`, through `/native/` and `http.send`
+// (ports/native.ts, ADR-0021 §3). Later: a companion proxy (Stalker, HTTPS mode).
 import type { OperationId } from '../domain/index.ts';
 
 /** Lanes, served in this order (03 §6.2). */
