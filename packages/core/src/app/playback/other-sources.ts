@@ -218,7 +218,8 @@ export type OtherSourcesState =
 /**
  * Why "Not in your other accounts" would be saying too much (CORE-21): `unsure`, copies were found
  * that `auto` doesn't play by itself, because their year or language isn't known (the list has them);
- * `partly`, an account couldn't be searched whole, didn't answer, or was left out.
+ * `partly`, an account couldn't be searched whole, didn't answer, or was left out. Always for a
+ * channel: only the categories of the same name are read for it.
  */
 type OtherSourcesDoubt = 'unsure' | 'partly';
 
@@ -1040,7 +1041,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   /** `none`, and what may still be true (CORE-21). */
   function endWithNone(r: Run): void {
-    const { failure, tried, doubt } = r;
+    const { failure, tried } = r;
+    // After a try, the words are the names of those tried.
+    const doubt = tried.length === 0 ? r.doubt : undefined;
     set({ s: 'none', failure, tried: [...tried], ...(doubt === undefined ? {} : { doubt }) });
   }
 
@@ -1251,6 +1254,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       finding: how === 'ask',
       attempts: 0,
       refused: [],
+      ...(origin.item.kind === 'live' ? { doubt: 'partly' } : {}),
     };
     noteRefusal(r, st);
     run = r;
@@ -1470,7 +1474,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
         const searches = others.map((view): AccountSearch => {
           const copies = byLevel(sources.filter((source) => source.accountId === view.id));
           if (copies.length > 0) return { state: 'found', accountId: view.id, candidates: copies };
-          if (takesPart(view)) return { state: 'not-found', accountId: view.id };
+          if (takesPart(view)) return { state: 'not-found', accountId: view.id, partly: true };
           const expired = view.status.state === 'expired' || view.countdown.band === 'expired';
           return { state: 'skipped', accountId: view.id, why: expired ? 'expired' : 'disabled' };
         });

@@ -10,7 +10,7 @@ export {
   type CardItem,
   type CardMatch,
 } from './card.ts';
-export { compareEpisodeCopies, compareItems, rankCandidates } from './compare.ts';
+export { compareEpisodeCopies, compareItems, rankCandidates, shareLanguage } from './compare.ts';
 export { itemFactsOf } from './item-facts.ts';
 export { MATCH_RULES, MATCHING_RULES } from './rules.ts';
 export {

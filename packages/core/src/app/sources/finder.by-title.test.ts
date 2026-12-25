@@ -75,13 +75,16 @@ const SUBTITLED = film('Larkhollow [VOSTFR]');
 const UNSTATED = film('Larkhollow (2021)');
 const CLASSIC = film('FR: Larkhollow');
 const OX = film('Ox (2009)');
+const VOSTFR = film('Larkhollow (2021) VOSTFR');
+const TURKISH = film('Larkhollow (2021) [TR]');
 const SANDS = film('AR | مدينة الرمال', 2023);
 const PALMS = show('FR: Example Palms (2022)', [3]);
 const MINE = panel({
   live: [shelf('FR • SPORT', { id: 71, name: 'FR: Channel A HD' })],
   vod: [
     shelf('FR • CINEMA', LARKHOLLOW, SUBTITLED, UNSTATED, OX),
-    shelf('FR | CLASSICS', CLASSIC),
+    shelf('FR | CLASSICS', CLASSIC, VOSTFR),
+    shelf('VOD | ACTION', TURKISH),
     shelf('AR • CINEMA', SANDS),
     shelf('EN • XXX', film('Late Larkhollow (2021)')),
   ],
@@ -313,6 +316,24 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
       expect(await inAccount2(CLASSIC.name, films)).toEqual(['likely']);
     });
 
+    it.each([
+      ['Arabic', 'AR | أفلام', 'Larkhollow (2021) [مترجم]'],
+      ['English', 'EN | MOVIES', 'Larkhollow (2021) English Sub'],
+      ['Arabic, in a category of no language,', 'Latest Ar Movies', 'Larkhollow (2021) [مترجم]'],
+    ])('subtitles: %s ones don’t replace French ones by themselves', async (_, on, name) => {
+      expect(await inAccount2(VOSTFR.name, shelf(on, film(name)))).toEqual(['likely']);
+    });
+
+    it('nor French ones the same, in another French category: sure', async () => {
+      const french = shelf('FR | FILMS 2024', film('Larkhollow 2021 VOSTFR HD'));
+      expect(await inAccount2(VOSTFR.name, french)).toEqual(['exact']);
+    });
+
+    it('a language that is neither French, Arabic nor English: it may be another one', async () => {
+      const hindi = shelf('Latest Movies', film('Larkhollow (2021) (Hindi)'));
+      expect(await inAccount2(TURKISH.name, hindi)).toEqual(['likely']);
+    });
+
     it('a category named as the film’s own vouches for it, as before', async () => {
       const cinema = shelf('FR • CINEMA', film('Larkhollow (2021)'));
       expect(await inAccount2(UNSTATED.name, cinema)).toEqual(['exact']);
@@ -373,12 +394,12 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     expect(t.sent(2)).toHaveLength(2);
   });
 
-  it('a channel is looked for in the categories alone, and never says "in part"', async () => {
+  it('a channel is looked for in the categories of the same name alone, so always "in part"', async () => {
     const { home, find, originOf } = await setup();
     expect(await find(await originOf('live', 'FR: Channel A HD'))).toEqual([
-      '2: not-found',
-      '3: not-found',
-      '4: not-found',
+      '2: not-found, partly',
+      '3: not-found, partly',
+      '4: not-found, partly',
     ]);
     expect(home.asked).toEqual([]);
   });
@@ -480,6 +501,15 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     const [row] = await t.finder.find(late, { mode: 'all' }).done;
     expect(row).toMatchObject({ state: 'found', candidates: [{ item: { adult: true } }] });
     expect(lastOf(home.requests)?.includeAdultItems).toBe(true);
+  });
+
+  it('an account whose list of categories comes back empty wasn’t looked at, though its index is asked', async () => {
+    const { home, find, originOf } = await setup({
+      ...{ accounts: [1, 2], built: PANELS },
+      panels: { ...PANELS, 2: panel({}) },
+    });
+    expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found, partly']);
+    expect(home.asked).toEqual(['2: larkhollow']);
   });
 
   it('an account that shows no category is not asked', async () => {
@@ -624,7 +654,10 @@ describe('an account that doesn’t answer', () => {
 
   /** Account 2's provider fails with `code`, and it was looked in once. */
   async function silent(code: ErrorCode = 'PROVIDER_DOWN') {
-    const household = await setup({ accounts: [1, 2, 3], panels: { ...PANELS, 3: panel({}) } });
+    const household = await setup({
+      accounts: [1, 2, 3],
+      panels: { ...PANELS, 3: panel({ vod: [shelf('VOD', NEXT)] }) },
+    });
     const { t, find, originOf } = household;
     const origin = await originOf('movie', LARKHOLLOW.name);
     t.transport.failWith = code;
@@ -663,6 +696,14 @@ describe('an account that doesn’t answer', () => {
     t.views.update((views) =>
       views.map((view) => ({ ...view, status: { ...view.status, checkedAt: t.clock.now() + 1 } })),
     );
+    expect(await again()).toBe('2: failed, asked');
+  });
+
+  it('nor does it wait when its login was put right (`forget`)', async () => {
+    const { t, again } = await silent('AUTH_REFUSED');
+    t.finder.forget(t.id(3));
+    expect(await again()).toBe('2: failed, not asked');
+    t.finder.forget(t.id(2));
     expect(await again()).toBe('2: failed, asked');
   });
 

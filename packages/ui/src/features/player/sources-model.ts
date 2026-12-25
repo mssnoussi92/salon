@@ -21,7 +21,7 @@ import {
   type SourceAccountRow,
   type SourceCandidate,
 } from '@salon/core/app';
-import { itemFactsOf, type AccountId, type ItemKey } from '@salon/core/domain';
+import { itemFactsOf, shareLanguage, type AccountId, type ItemKey } from '@salon/core/domain';
 import type { ChannelBanner, PlaybackState, PlayContext, ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
@@ -84,9 +84,9 @@ export const COPY_LABEL_KEYS = {
 
 /**
  * Why a copy isn't a sure match (CORE-19b's levels, matching/compare.ts): `differs` is another
- * language version; `likely` is a year unknown on one side, or on both when each says the language
- * ("Year unknown"), else the language facts of one side or both empty ("Language not stated"), worked
- * out again from both names, years and category tags. An
+ * language version; `likely` is a year unknown on one side, or on both when they name the same language
+ * ("Year unknown"), else no language that both name ("Language not stated"; two that say only
+ * "subtitled" too), worked out again from both names, years and category tags. An
  * episode's facts are its series' (not on the candidate): "Language not stated", the likelier
  * reason (UNVERIFIED with real catalogues). Null for a sure match.
  */
@@ -102,9 +102,8 @@ export function copyLabel(
   const mine = itemFactsOf(origin.item, origin.langHint ?? []);
   const theirs = itemFactsOf(candidate.item, candidate.langHint);
   if (mine === null || theirs === null) return 'language';
-  const isSaid = mine.langFacts.length > 0 && theirs.langFacts.length > 0;
   const isOneYear = (mine.year === undefined) !== (theirs.year === undefined);
-  return isSaid || isOneYear ? 'year' : 'language';
+  return isOneYear || shareLanguage(mine, theirs) ? 'year' : 'language';
 }
 
 /** An account's nickname as screens show it (US-10); '' while the account is unknown here. */

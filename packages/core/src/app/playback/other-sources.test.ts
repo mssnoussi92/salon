@@ -1318,8 +1318,10 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
       s: 'none',
       failure: { ctx: ch(0), error: appError('STREAM_FAILED', 'play'), external: ['copy-link'] },
       tried: [],
+      // A channel is never said to be nowhere (CORE-21).
+      doubt: 'partly',
     });
-    expect(lineOf(stateOf(t))).toEqual({ line: 'not-found', accounts: [] });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
   });
 
   it('B3: ask: choose(offer) plays it like an automatic try (lease, origin, position)', async () => {
@@ -1577,9 +1579,9 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     await playing(t, ch(0));
     const list = t.policy.list(new AbortController().signal);
     await expect(list?.done).resolves.toEqual([
-      { accountId: B, copies: [], word: 'not-found', busy: false },
+      { accountId: B, copies: [], word: 'partly', busy: false },
       { accountId: C, copies: [fromC], word: null, busy: false },
-      { accountId: D, copies: [], word: 'not-found', busy: false },
+      { accountId: D, copies: [], word: 'partly', busy: false },
       { accountId: E, copies: [], word: 'expired', busy: false },
     ]);
     expect(t.finder.calls).toEqual([]);
@@ -1665,6 +1667,15 @@ describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
       await failsToStart(t, vodContext(film()));
       expect(stateOf(t)).not.toHaveProperty('doubt');
       expect(lineOf(stateOf(t))?.line).toBe('not-found');
+    });
+
+    it.each([
+      ['by the finder', {}],
+      ['by the row of Live TV', { deps: { sourcesOf: () => [] } }],
+    ])('a channel is never said to be nowhere, looked for %s', async (_, more) => {
+      const t = await setup({ mode, ...more });
+      await failsToStart(t, ch(0));
+      expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
     });
   });
 

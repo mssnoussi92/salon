@@ -216,10 +216,11 @@ export type AccountSearch =
       readonly state: 'not-found';
       readonly accountId: AccountId;
       /**
-       * A film, a series or an episode: only a part of the account was looked at, so it may have a copy
-       * all the same (CORE-21). It has no index; its index is old, didn't answer, gave as many titles as
-       * an answer holds, or has the title in a category that isn't on the account's list; or it has
-       * several series of this title, and only the best was looked in for the episode.
+       * Only a part of the account was looked at, so it may have a copy all the same (CORE-21): always for
+       * a channel, which is looked for in the categories of the same name alone. Else it has no index; its
+       * index is old, didn't answer, gave as many titles as an answer holds, or has the title in a
+       * category that isn't on the account's list; or it has several series of this title, and only the
+       * best was looked in for the episode.
        */
       readonly partly?: true;
     }

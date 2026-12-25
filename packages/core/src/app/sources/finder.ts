@@ -14,7 +14,7 @@
 //   episode, then the best matched series' detail and the episode at the same season and number,
 //   never by its title. Never another category, never `listAllItems`, never a build (OD-23, OD-27).
 // - Nothing found, and no index that is up to date has said so with a whole answer: `partly`, because
-//   the account may have a copy all the same. A channel's lookup says nothing of the kind.
+//   the account may have a copy all the same. So always for a channel, which asks no index.
 // - What the account's library hides (US-63; its adult switch, US-49) is no source: a category it
 //   hides isn't read, whatever the view (CORE-20).
 // - A film or a series that its raw name doesn't match is read as the cards read it, by the title
@@ -314,9 +314,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
 
     /** `isWhole`: the whole account was looked at. */
     const missing = (accountId: AccountId, isWhole: boolean): Answer =>
-      isWhole || kind === 'live'
-        ? { state: 'not-found', accountId }
-        : { state: 'not-found', accountId, partly: true };
+      isWhole ? { state: 'not-found', accountId } : { state: 'not-found', accountId, partly: true };
 
     function show(row: AccountSearch): AccountSearch {
       results.update((list) => list.map((old) => (old.accountId === row.accountId ? row : old)));

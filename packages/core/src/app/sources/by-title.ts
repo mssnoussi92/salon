@@ -10,13 +10,14 @@
 // adult title is never a copy of one that isn't.
 //
 // Two things a category of the same name vouches for, and a whole account doesn't (ADR-0020 §2.3): that
-// two copies which say no language are in the same one, and that two of no year are the same film.
+// two copies which name no language are in the same one, and that two of no year are the same film.
 //
 // Never logged: the words, the titles, whose index it is (rule 12).
 import {
   isCategoryVisible,
   itemFactsOf,
   rankCandidates,
+  shareLanguage,
   titleFactsOf,
   type Account,
   type CatalogueKind,
@@ -56,14 +57,10 @@ export interface Match {
   readonly langHint: readonly LangTag[];
 }
 
-/** Equal facts say it is the same copy, whatever the category: they give a year and a language. */
-const isStated = ({ year, langFacts }: ItemMatchFacts): boolean =>
-  year !== undefined && langFacts.length > 0;
-
 /**
  * The items that are the origin's, by their raw names, then as a card reads the others. `isAlike`: one
- * of the item's categories is named as one of the origin's. Without that, two that are equal because
- * neither says its language, or neither its year, are `likely` (ADR-0020 §2.3).
+ * of the item's categories is named as one of the origin's. Without that, two are `exact` only when both
+ * give the year and name the same language, else `likely` (ADR-0020 §2.3).
  */
 export function ranked(
   { facts, title }: OriginFacts,
@@ -73,28 +70,37 @@ export function ranked(
   isAlike: (item: ItemSummary) => boolean,
 ): readonly Match[] {
   if (facts === null) return [];
+  const rawFacts = (item: ItemSummary): ItemMatchFacts | null =>
+    itemFactsOf(item, tagsOf(item), rules);
+  const shownFacts = (item: ItemSummary): ItemMatchFacts | null =>
+    titleFactsOf(item, tagsOf(item), rules);
   const matches = (
     origin: ItemMatchFacts,
     list: readonly RankedCandidate<ItemSummary>[],
+    factsOf: typeof rawFacts,
   ): Match[] =>
     list.map(({ candidate, level }) => {
-      const isSure = level !== 'exact' || isStated(origin) || isAlike(candidate);
+      const isStated = (): boolean => {
+        const theirs = factsOf(candidate);
+        return origin.year !== undefined && theirs !== null && shareLanguage(origin, theirs);
+      };
+      const isSure = level !== 'exact' || isAlike(candidate) || isStated();
       return { item: candidate, level: isSure ? level : 'likely', langHint: tagsOf(candidate) };
     });
   // The second reading costs as much again: for the names that hold the title's first word.
   const word = title?.key.split(' ')[0];
   const others: ItemSummary[] = [];
   const byName = rankCandidates(facts, items, (item) => {
-    const raw = itemFactsOf(item, tagsOf(item), rules);
+    const raw = rawFacts(item);
     if (raw !== null && raw.key !== facts.key && word !== undefined && raw.key.includes(word)) {
       others.push(item);
     }
     return raw;
   });
-  if (title === null || others.length === 0) return matches(facts, byName);
-  const byTitle = rankCandidates(title, others, (item) => titleFactsOf(item, tagsOf(item), rules));
+  if (title === null || others.length === 0) return matches(facts, byName, rawFacts);
+  const byTitle = rankCandidates(title, others, shownFacts);
   // In the order they came again, as the finder sorts them by their level alone.
-  return [...matches(facts, byName), ...matches(title, byTitle)].sort(
+  return [...matches(facts, byName, rawFacts), ...matches(title, byTitle, shownFacts)].sort(
     (a, b) => items.indexOf(a.item) - items.indexOf(b.item),
   );
 }
@@ -118,7 +124,8 @@ interface TitleAnswer {
   readonly matches: readonly Match[];
   /**
    * The index has no other copy: its answer wasn't cut, and it left out none whose category isn't on the
-   * account's list yet (nobody can say whether the library hides it).
+   * account's list yet (nobody can say whether the library hides it). Never when that list is empty, as
+   * a panel that is ill gives it.
    */
   readonly isAll: boolean;
 }
@@ -147,7 +154,8 @@ export async function matchesByTitle(question: TitleQuestion): Promise<TitleAnsw
     if (isShown(category)) shown.add(category.id);
     else hidden.push(category.id);
   }
-  if (shown.size === 0) return { matches: [], isAll: true };
+  const isListEmpty = categories.length === 0;
+  if (shown.size === 0 && !isListEmpty) return { matches: [], isAll: true };
 
   const answer = await index.search(
     account.id,
@@ -185,5 +193,6 @@ export async function matchesByTitle(question: TitleQuestion): Promise<TitleAnsw
   }
   const matching = (items: readonly ItemSummary[]): readonly Match[] =>
     ranked(wanted, items, (item) => tags.get(item) ?? [], rules, isAlike);
-  return { matches: matching(mayPlay), isAll: !isCut(hits) && matching(unlisted).length === 0 };
+  const isAll = !isListEmpty && !isCut(hits) && matching(unlisted).length === 0;
+  return { matches: matching(mayPlay), isAll };
 }
