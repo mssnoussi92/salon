@@ -47,6 +47,7 @@ const PATHS: Readonly<Record<TopSection, string>> = {
   movies: '/movies',
   series: '/series',
   settings: '/settings',
+  search: '/search',
 };
 
 /** 12:00:30 on a day: the first tick comes 30 s later. */
