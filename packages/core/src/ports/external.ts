@@ -4,7 +4,8 @@ import type { PlaybackSource } from './source.ts';
 
 /**
  * iPhone → VLC (`vlc-x-callback`); CHiQ → the launcher bridge (`SalonHost.openExternal`) or an
- * `intent:` URL from a browser; desktop → copy the link into a selectable field.
+ * `intent:` URL from a browser; desktop → copy the link into a selectable field. In the Android app
+ * `android-intent` goes through its bridge (`app.openExternal`, ports/native.ts), not an address.
  * All four stay: OD-08 default; revisit after the owner's device test (G0-2, G0-3). Which kind
  * works on which route is profile data (PLT-03); a kind that doesn't is left out of that profile's
  * routes and hidden (US-45b). `copy-link` stays the second live route where hls.js may lack CORS

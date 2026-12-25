@@ -13,6 +13,7 @@ export * from './input.ts';
 export * from './launcher.ts';
 export * from './lifecycle.ts';
 export * from './logger.ts';
+export * from './native.ts';
 export * from './platform.ts';
 export * from './playback.ts';
 export * from './player.ts';

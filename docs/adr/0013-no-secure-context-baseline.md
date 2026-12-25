@@ -16,9 +16,10 @@
    - There's no offline shell: content-hashed assets plus the HTTP cache, and `/version.json` for updates.
    - Copying uses a selectable text field.
    - Storage failures are handled through `QuotaExceededError` and an eviction canary.
+   - **The Android app's page is one of these platforms** (ADR-0021 §2): it lives at an `http` address too, so the rules above hold there word for word. What Android itself offers (the Keystore, a screen that stays on, saving a file) comes by messages (`core/ports/native.ts`), never through a secure-context API.
 2. **Detect before use.** Any API that may be missing (Media Session, Fullscreen, `requestVideoFrameCallback`, `requestIdleCallback`, `audioTracks`) is reached only through a feature check, with a fallback. The lint rule `salon/no-secure-context-api` flags secure-context-only APIs.
 3. **Build floor:**
-   - JS output is lowered for `chrome 79` and `ios_saf 16` (iOS version confirmed by the G0a probe's user agent).
+   - JS output is lowered for `chrome 79` and `ios_saf 16` (iOS version confirmed by the G0a probe's user agent). The Android app needs WebView 83 for its bridge (ADR-0021 §5); the code it shares keeps the floor of 79.
    - No blanket polyfill bundle. Targeted polyfills are added only for APIs we actually use.
    - CSS sticks to features Chromium 79 supports (architecture §1.3 table): logical **longhands** or a build-time transform for the shorthands, grid `gap`, and a focus ring driven by a class.
    - The build fails if the output contains syntax newer than the target (es-check, ADR-0015).
@@ -29,7 +30,7 @@
 ## Consequences
 - **Positive:** one predictable baseline for all devices; no "works on desktop, breaks on the TV" surprises; the HTTP-only provider works directly.
 - **Negative:**
-  - No offline start: when the server is off, the web app can't load (accepted, Q13).
+  - No offline start: when the server is off, the web app can't load (accepted, Q13). The Android app can: its files are in the APK.
   - No Web Push.
   - Encryption of local data would be theatre, so it isn't done (PRD S2).
   - A few CSS conveniences are off-limits.
@@ -44,3 +45,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. The floor is confirmed by the G0a probe's user agent instead of an owner answer (D-7). HTTPS is no longer just "parked": the revisit trigger points to ADR-0018. Lint rule renamed `salon/…`. Product name Salon. | OD-02 D-7, D-14; OD-04; CTO M-8, m-12 |
+| 2026-12-25 | The baseline holds in the Android app's page too, and that page's floor is WebView 83. No rule changes. | `AND-01`; OD-22; ADR-0021; AM-47 |
