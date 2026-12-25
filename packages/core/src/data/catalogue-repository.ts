@@ -72,6 +72,7 @@ import {
   type UsageRecord,
 } from './catalogue-cache.ts';
 import { contentHash } from './content-hash.ts';
+import { NO_ANSWER, type FirstAnswers } from './first-answer.ts';
 import type { ListRefused } from './index-pages.ts';
 import { createNowNextLoader } from './now-next.ts';
 import type { CachedSearch, SearchableCache } from './search-cached.ts';
@@ -107,8 +108,10 @@ export interface CatalogueRepositoryDeps {
   readonly accountId: AccountId;
   /** The session's provider; its transport is the data runtime's RequestScheduler. */
   readonly source: CatalogueSource;
-  /** The same one, whose requests are never retried (`LoadOpts.retry`). Absent: `source`. */
+  /** The same one, whose requests are never retried (`LoadOpts.answerWithinMs`). Absent: `source`. */
   readonly sourceOnce?: () => CatalogueSource;
+  /** When a request has gone without an answer (`FirstAnswers.wait`). Absent: nobody can say. */
+  readonly firstAnswer?: FirstAnswers['wait'];
   /** `salon-cache`, from `openCatalogueCache`. Shared by every session of the data runtime. */
   readonly db: Db;
   readonly clock: Clock;
@@ -246,6 +249,10 @@ function measure(data: unknown): { readonly hash: string; readonly bytes: number
 function asFailure(caught: unknown, op: OperationId): AppFailure {
   return caught instanceof AppFailure ? caught : new AppFailure(toAppError(caught, op));
 }
+
+/** `LoadOpts.answerWithinMs`, the one place that reads it: 0, negative or not finite is ignored. */
+const answerWait = ({ answerWithinMs: ms }: LoadOpts): number | undefined =>
+  ms !== undefined && Number.isFinite(ms) && ms > 0 ? ms : undefined;
 
 function throwIfAborted(signal: AbortSignal | undefined, op: OperationId): void {
   if (signal?.aborted === true) throw fail('UNKNOWN', op);
@@ -676,13 +683,14 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   function startFlight<T>(
     spec: EntrySpec<T>,
     signal: AbortSignal,
-    { priority, retry }: LoadOpts,
+    o: LoadOpts,
     previousHash: string | undefined,
     marked?: AppFailure,
   ): Flight<Fetched<T>> {
     const startedIn = generation;
-    const call = { signal, ...(priority === undefined ? {} : { priority }) };
-    const from = retry === 'never' ? (sourceOnce?.() ?? source) : source;
+    const call = { signal, ...(o.priority === undefined ? {} : { priority: o.priority }) };
+    const isOnce = answerWait(o) !== undefined;
+    const from = isOnce ? (sourceOnce?.() ?? source) : source;
     const data = fetchEntry(spec, call, from, marked);
     const done = data.then(
       (fetched) => {
@@ -704,7 +712,38 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         await markOversize(spec, approxBytes);
       },
     );
-    return { data, done };
+    return { data, done, isOnce };
+  }
+
+  /** Joins the read for a caller that waits so long for its answer to begin, and then leaves alone. */
+  async function joinWithin<T>(
+    ms: number,
+    spec: EntrySpec<T>,
+    start: (signal: AbortSignal) => Flight<Fetched<T>>,
+    signal: AbortSignal | undefined,
+  ): Promise<Fetched<T>> {
+    const key = entryKey(spec);
+    const mine = new AbortController();
+    const leave = (): void => mine.abort();
+    signal?.addEventListener('abort', leave, { once: true });
+    const fetched = spec.flights.join(key, start, { signal: mine.signal, op: spec.op });
+    const flight = spec.flights.at(key);
+    let isLate = false;
+    const stop =
+      flight === undefined
+        ? noop
+        : (deps.firstAnswer?.(flight.signal, ms, () => {
+            isLate = true;
+            leave();
+          }) ?? noop);
+    try {
+      return await fetched;
+    } catch (caught) {
+      throw isLate ? fail('PROVIDER_UNREACHABLE', spec.op, { details: NO_ANSWER }) : caught;
+    } finally {
+      stop();
+      signal?.removeEventListener('abort', leave);
+    }
   }
 
   async function fromNetwork<T>(
@@ -713,15 +752,26 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     previousHash: string | undefined,
     marked?: AppFailure,
   ): Promise<Cached<T>> {
-    const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
+    const { signal } = o;
+    const caller = signal === undefined ? { op: spec.op } : { signal, op: spec.op };
     const key = entryKey(spec);
-    // Whoever may wait for the retries doesn't share a request that has none; the other way is fine.
-    const isApart = o.retry === 'never' && !spec.flights.has(key);
-    const fetched = await spec.flights.join(
-      isApart ? `once|${key}` : key,
-      (signal) => startFlight(spec, signal, o, previousHash, marked),
-      caller,
-    );
+    const start = (within: AbortSignal): Flight<Fetched<T>> =>
+      startFlight(spec, within, o, previousHash, marked);
+    const wait = answerWait(o);
+    const isOthers = wait === undefined && spec.flights.at(key)?.isOnce === true;
+    let fetched: Fetched<T>;
+    try {
+      fetched = await (wait === undefined
+        ? spec.flights.join(key, start, caller)
+        : joinWithin(wait, spec, start, signal));
+    } catch (caught) {
+      const { code } = toAppError(caught, spec.op);
+      if (!isOthers || disposed || signal?.aborted === true || code === 'CATEGORY_TOO_LARGE') {
+        throw caught;
+      }
+      // The read of a look was asked once: this caller asks for itself, with the retries.
+      fetched = await spec.flights.join(`again|${key}`, start, caller);
+    }
     return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
   }
 
@@ -763,7 +813,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           return refreshFirst(spec, o, entry);
         }
         const stale = isOlder(entry.fetchedAt, now, spec.ttlMs);
-        if (stale && oversize === undefined && o.retry !== 'never') revalidate(spec, entry.hash);
+        if (stale && oversize === undefined && answerWait(o) === undefined) {
+          revalidate(spec, entry.hash);
+        }
         touch(spec, entry, now);
         return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
       }

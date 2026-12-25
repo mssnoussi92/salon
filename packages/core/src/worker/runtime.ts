@@ -49,6 +49,7 @@ import type { CatalogueRepository, DataClient, IndexPlace } from '../data/index.
 import {
   createCachedSearch,
   createCatalogueRepository,
+  createFirstAnswers,
   createIndexPages,
   createRequestScheduler,
   createTagRules,
@@ -113,8 +114,9 @@ function createProvider<Config>(
 export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   const { clock, log, limits, storage, deleteDatabase } = deps;
   const sources = deps.sources ?? [xtreamDataFactory];
+  const answers = createFirstAnswers(deps.transport, clock);
   const http = createRequestScheduler({
-    transport: deps.transport,
+    transport: answers.transport,
     clock,
     log,
     ...(deps.random === undefined ? {} : { random: deps.random }),
@@ -126,7 +128,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     role: 'device',
     maxCategoryBytes: limits.maxCategoryBytes,
   };
-  /** The same scheduler, asked once each time (`LoadOpts.retry`): the source's own options can't say it. */
+  /** The same scheduler, asked once each time (`answerWithinMs`): the source's own options can't say it. */
   const onceDeps: SourceDeps = {
     ...sourceDeps,
     http: {
@@ -224,6 +226,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
       const catalogue = createCatalogueRepository({
         accountId,
         source: provider,
+        firstAnswer: answers.wait,
         sourceOnce: () => (once ??= providerFor(sourceType, config, secrets, 'start', onceDeps)),
         db,
         clock,

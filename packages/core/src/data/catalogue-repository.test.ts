@@ -680,44 +680,47 @@ describe('time to live and revalidation', () => {
   });
 });
 
-describe('retry: never (CORE-21b)', () => {
+describe('answerWithinMs (CORE-21b; its times are in worker/answer-within.test.ts)', () => {
   it('asks the source that never retries, and gives an old entry with nothing refreshed behind', async () => {
     const sourceOnce = new FakeSource();
     const { clock, source, repo } = await setup({ sourceOnce });
-    await repo.categories('movie', { retry: 'never', priority: 'visible' });
+    const answerWithinMs = 6_000;
+    await repo.categories('movie', { answerWithinMs, priority: 'visible' });
     await flush();
     clock.advance(CATALOGUE_TTL_MS.categories + 1);
-    const old = await repo.categories('movie', { retry: 'never' });
+    const old = await repo.categories('movie', { answerWithinMs });
     expect(old).toMatchObject({ stale: true, origin: 'cache', fetchedAt: NOW });
     await flush();
     expect(sourceOnce.calls.map((c) => [c.method, c.opts?.priority])).toEqual([
       ['listCategories', 'visible'],
     ]);
-    const fresh = await repo.categories('movie', { retry: 'never', forceRefresh: true });
+    const fresh = await repo.categories('movie', { answerWithinMs, forceRefresh: true });
     expect(fresh).toMatchObject({ stale: false, origin: 'network' });
     expect(sourceOnce.count('listCategories')).toBe(2);
     expect(source.calls).toEqual([]);
   });
 
-  it('is never shared with a caller that may wait for the retries, but joins that one’s request', async () => {
-    const sourceOnce = new FakeSource();
-    const { source, repo } = await setup({ sourceOnce });
-    sourceOnce.holding = true;
-    sourceOnce.failures.set('listItems', fail('PROVIDER_UNREACHABLE', 'load-category'));
-    source.holding = true;
-    source.items.set('7', films(2));
-    const look = failureOf(repo.items('movie', '7', { retry: 'never' }));
-    await flush();
-    const list = repo.items('movie', '7');
-    await flush();
-    const later = repo.items('movie', '7', { retry: 'never' });
-    await flush();
-    expect([sourceOnce.count('listItems'), source.count('listItems')]).toEqual([1, 1]);
-    sourceOnce.release();
-    source.release();
-    expect(await look).toEqual({ code: 'PROVIDER_UNREACHABLE', op: 'load-category' });
-    expect((await list).data).toHaveLength(2);
-    expect((await later).data).toHaveLength(2);
+  it('a page that joined its read asks again when it fails, but not past the byte guard', async () => {
+    for (const [code, asked] of [
+      ['PROVIDER_UNREACHABLE', 1],
+      ['CATEGORY_TOO_LARGE', 0],
+    ] as const) {
+      const sourceOnce = new FakeSource();
+      const { source, repo } = await setup({ sourceOnce });
+      sourceOnce.holding = true;
+      sourceOnce.failures.set('listItems', fail(code, 'load-category'));
+      source.items.set('7', films(2));
+      const look = failureOf(repo.items('movie', '7', { answerWithinMs: 6_000 }));
+      await flush();
+      const page = repo.items('movie', '7').then(
+        ({ data }) => data.length,
+        () => 'failed',
+      );
+      await flush();
+      sourceOnce.release();
+      expect(await look).toMatchObject({ code });
+      expect([await page, source.count('listItems')]).toEqual([asked === 1 ? 2 : 'failed', asked]);
+    }
   });
 });
 

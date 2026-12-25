@@ -359,7 +359,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   function find(origin: FindOrigin, o: FindOpts): FindRun {
     const { mode, signal } = o;
     const startedAt = clock.monotonic();
-    const load: LoadOpts = { priority: o.priority ?? 'visible', retry: 'never' };
+    const load: LoadOpts = { priority: o.priority ?? 'visible', answerWithinMs: limits.answerMs };
     const kind = kindOf(origin);
     const originKey = originKeyOf(origin);
     const exclude = o.exclude ?? [];
