@@ -618,7 +618,12 @@ function Content({ model }: { readonly model: HomeModel }) {
   const back = (): boolean => {
     const [start] = rows;
     const at = engine.focused.get();
-    if (start === undefined || start === 'tiles' || at === null) return false;
+    if (start === undefined || at === null) return false;
+    if (start === 'tiles') {
+      if (at.id === scoped('tile.live')) return false;
+      engine.focus(scoped('tile.live'));
+      return true;
+    }
     const channel = shown[0]?.asked.key ?? '';
     if (start === 'evening') {
       if (eveningPart(at.id.slice(scoped('').length))?.key === channel) return false;

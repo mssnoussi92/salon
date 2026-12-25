@@ -101,6 +101,15 @@ describe('a first-time household (05 §4.5 item 3)', () => {
     await vi.waitFor(() => expect(s.path()).toBe('/movies'));
   });
 
+  it('Back goes to the first tile before it leaves (05 §5.2 row 10)', async () => {
+    const s = await startHome();
+    s.press('right');
+    s.press('right');
+    s.press('back');
+    expect(s.focused()).toBe('s/tile.live');
+    expect(s.path()).toBe('/home');
+  });
+
   it('Up reaches the top line, whose focus leaves the wall as it is', async () => {
     const s = await startHome({ at: EVENING });
     s.press('up');
