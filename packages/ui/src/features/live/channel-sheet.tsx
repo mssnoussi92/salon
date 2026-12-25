@@ -209,7 +209,7 @@ function Evening({ lines }: { readonly lines: readonly EveningLine[] }) {
           {...(past === undefined ? {} : { style: { '--past': past.toFixed(4) } })}
         >
           <span class={cx(styles.eveningHours, UTILITY_CLASSES.tabularNums)}>
-            {t('live.span', format.time(start), format.time(end))}
+            {t('live.sheet.span', format.time(start), format.time(end))}
           </span>
           <ProviderText as="span" text={title} class={styles.eveningTitle} />
         </li>

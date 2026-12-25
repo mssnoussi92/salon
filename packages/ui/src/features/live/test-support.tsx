@@ -404,6 +404,8 @@ export interface LiveOptions {
   readonly open?: string | null;
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
+  /** The device's clock as the app starts, epoch ms; default 0. */
+  readonly at?: number;
   /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
   readonly tvStage?: boolean;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
@@ -437,7 +439,8 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   );
   const catalogue = fakeCatalogue();
   options.setup?.(catalogue);
-  const clock = manualClock();
+  const ticks = manualClock();
+  const clock: ManualClock = { ...ticks, now: () => (options.at ?? 0) + ticks.now() };
   // It zaps as the controller does (US-20): the player's Up/Down reach it.
   const playback = fakePlayback(clock);
   const store =

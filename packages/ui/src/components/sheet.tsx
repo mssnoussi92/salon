@@ -112,7 +112,7 @@ export function Sheet(props: SheetProps) {
     >
       <div
         ref={drag.ref}
-        class={styles.grab}
+        class={cx(styles.grab, props.art !== undefined && styles.withArt)}
         onPointerDown={drag.onPointerDown}
         onPointerMove={drag.onPointerMove}
         onPointerUp={drag.onPointerUp}

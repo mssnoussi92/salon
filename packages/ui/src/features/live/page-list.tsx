@@ -94,7 +94,7 @@ function Sources({ sources }: Pick<RowSays, 'sources'>): ComponentChildren {
   return (
     <>
       <span class={cx(styles.sources, tabularNums)} aria-hidden="true">
-        <Icon name="sources" />
+        <Icon name="sources" size="inline" />
         {String(sources.count)}
       </span>
       <span class={visuallyHidden}>{sources.spoken}</span>
@@ -132,7 +132,7 @@ function touchTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
               <Sources sources={sources} />
               {on !== undefined && (
                 <span class={cx(styles.ends, tabularNums)}>
-                  {t('live.ends', format.time(on.end))}
+                  {t('live.ends.at', format.time(on.end))}
                 </span>
               )}
             </span>
@@ -181,7 +181,7 @@ function laptopTile<E extends LiveEntry, R>(model: LiveTv<E, R>, open: (row: R) 
             {on !== undefined && <ProviderText text={on.title} />}
           </span>
           <span class={cx(styles.ends, tabularNums)}>
-            {on !== undefined && t('live.ends', format.time(on.end))}
+            {on !== undefined && t('live.ends.at', format.time(on.end))}
           </span>
           {model.across !== undefined && (
             <span class={styles.sourcesPlace}>

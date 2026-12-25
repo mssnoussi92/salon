@@ -251,7 +251,6 @@
 
 .sources > svg {
   margin-inline-end: 0.25rem;
-  font-size: 1rem;
 }
 
 /* The narrowest phones keep the room for the channel's name: its sheet says the accounts. */
@@ -340,7 +339,6 @@
   border-radius: var(--radius-pill);
   background-color: transparent;
   color: var(--color-text-primary);
-  font-size: 1.5rem;
   cursor: pointer;
 }
 
@@ -400,7 +398,6 @@
   inline-size: 2.5rem;
   block-size: 2.5rem;
   color: var(--color-text-secondary);
-  font-size: 1.25rem;
   opacity: 0;
 }
 
@@ -471,9 +468,7 @@
 }
 
 .entryKey > svg {
-  flex: none;
   margin-inline-end: var(--space-2);
-  font-size: 1.25rem;
 }
 
 .entryName {
@@ -489,8 +484,7 @@
 }
 
 /* Touch: the open one is a key (05 §4.6). */
-.entryOpen > .entryKey,
-.chipOpen {
+.entryOpen > .entryKey {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
 }
@@ -594,14 +588,14 @@
 }
 
 .chip > svg {
-  flex: none;
   margin-inline-end: var(--space-2);
-  font-size: 1.25rem;
 }
 
-.chipOpen {
+.chip.chipOpen {
   background-image: var(--matter-key);
   box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .all {
@@ -625,7 +619,6 @@
   background-image: var(--matter-key);
   box-shadow: var(--key-edge);
   color: var(--color-text-primary);
-  font-size: 1.5rem;
   cursor: pointer;
 }
 
@@ -681,11 +674,6 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
-}
-
-.sourcesRow > svg {
-  flex: none;
-  font-size: 1.5rem;
 }
 
 .sourcesWords {

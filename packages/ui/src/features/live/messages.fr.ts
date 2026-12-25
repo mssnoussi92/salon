@@ -35,6 +35,7 @@ export const liveFr = {
   'live.left': (time: string) => `Il reste ${time}`,
   'live.watch': 'Appuyez sur OK pour regarder',
   'live.ends': (time: string) => `fin à ${time}`,
+  'live.ends.at': (time: string) => `fin à ${time}`,
   'live.wall': (channel: string, time: string) => `${channel}, fin à ${time}.`,
   'live.wall.next': (title: string) => `Ensuite, ${title}`,
 
@@ -50,6 +51,7 @@ export const liveFr = {
   'live.sheet.open': (channel: string) => `Options de ${isolate(channel)}`,
   'live.sheet.tonight': 'Ce soir',
   'live.sheet.today': 'Aujourd’hui',
+  'live.sheet.span': (from: string, to: string) => `${from} – ${to}`,
 
   'live.loading': (name: string) => `Chargement de ${isolate(name)}…`,
   'live.loading.categories': 'Chargement des catégories…',

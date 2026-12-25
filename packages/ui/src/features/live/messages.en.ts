@@ -51,6 +51,8 @@ export const liveEn = {
   'live.watch': 'Press OK to watch',
   /** The TV (UI-21; 05 §3.2, §4.6): a row's end, and the wall's line under what is on. */
   'live.ends': (time: string) => `ends ${time}`,
+  /** The same at the end of a row of the page (05 §2.15, §2.16). */
+  'live.ends.at': (time: string) => `ends at ${time}`,
   'live.wall': (channel: string, time: string) => `${channel}, ends at ${time}.`,
   'live.wall.next': (title: string) => `Next, ${title}`,
 
@@ -69,9 +71,10 @@ export const liveEn = {
   'live.sheet.add': 'Add to Favourites',
   'live.sheet.remove': 'Remove from Favourites',
   'live.sheet.open': (channel: string) => `Options for ${isolate(channel)}`,
-  /** Over its evening: from 18:00, and before (05 §2.17). */
+  /** Over its evening: from 18:00, and before (05 §2.17); then a programme's two hours. */
   'live.sheet.tonight': 'Tonight',
   'live.sheet.today': 'Today',
+  'live.sheet.span': (from: string, to: string) => `${from} – ${to}`,
 
   /** 05 §4.15.1: after 500 ms, and after 8 s. */
   'live.loading': (name: string) => `Loading ${isolate(name)}…`,
