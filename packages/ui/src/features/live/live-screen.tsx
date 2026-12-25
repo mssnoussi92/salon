@@ -454,6 +454,7 @@ function ChannelArea<E extends LiveEntry, R>(
   );
   const pillText = usePillText(mode === 'tv');
   const press = useLongPress(model);
+  const layout = tv === null ? CHANNEL_LIST[mode] : tv.TV_CHANNELS;
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) {
     return (
@@ -466,7 +467,7 @@ function ChannelArea<E extends LiveEntry, R>(
     <div
       class={styles.listArea}
       {...(shown && model.across !== undefined
-        ? { style: { maxBlockSize: listExtent(CHANNEL_LIST[mode], channels.length) } }
+        ? { style: { maxBlockSize: listExtent(layout, channels.length) } }
         : {})}
       {...press}
     >
@@ -481,7 +482,7 @@ function ChannelArea<E extends LiveEntry, R>(
           Tile={Tile}
           Placeholder={ChannelPlaceholder}
           label={{ labelledBy: titleId }}
-          layout={tv === null ? CHANNEL_LIST[mode] : tv.TV_CHANNELS}
+          layout={layout}
           {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
           onScrolled={onScrolled}

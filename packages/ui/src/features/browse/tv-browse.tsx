@@ -175,10 +175,13 @@ export function posters(
     {
       tile: poster,
       focus() {
-        // The poster again, larger, in its frame: over its neighbours. The halo under them all.
+        // The poster again, larger, in its frame: over its neighbours. The halo under them all, larger
+        // than a tile, so inside the layer, which the painter makes a tile's size.
         const [under, over] = made(
           <>
-            <div class={tvStyles.halo} data-look="halo" />
+            <div>
+              <div class={tvStyles.halo} data-look="halo" />
+            </div>
             <div class={tvStyles.lit}>
               <div class={tvStyles.whole}>
                 <div class={tvStyles.frame} />

@@ -13,6 +13,7 @@ import {
   categories,
   fakeCatalogue,
   film,
+  films,
   settle,
   startBrowse,
   stopBrowses,
@@ -76,4 +77,25 @@ it.each([
     expect(whole.scrollWidth).toBeLessThanOrEqual(whole.clientWidth);
   }
   expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+});
+
+it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster in its middle (05 §2.8)", async () => {
+  await page.viewport(1920, 1080);
+  document.documentElement.setAttribute('data-ui', 'tv');
+  const catalogue = fakeCatalogue();
+  catalogue.categories.mockResolvedValue(cached(categories(1)));
+  catalogue.items.mockResolvedValue(cached(films(30)));
+  const b = await startBrowse({ uiMode: 'tv', tvStage: true, catalogue });
+  await settle();
+  for (const key of ['right', 'right', 'down'] as const) b.press(key);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const poster = document.activeElement;
+  const halo = b.host.querySelector("[data-look='halo']");
+  if (poster === null || halo === null) throw new Error('no poster under the focus, or no halo');
+  const [of, light] = [box(poster), box(halo)];
+  expect(of.width).toBeCloseTo(206, 0);
+  expect(light.width / of.width).toBeCloseTo(1.7, 2);
+  expect(light.height / of.height).toBeCloseTo(2.2, 2);
+  expect(Math.abs((light.left + light.right) / 2 - (of.left + of.right) / 2)).toBeLessThan(1);
+  expect(Math.abs((light.top + light.bottom) / 2 - (of.top + of.bottom) / 2)).toBeLessThan(1);
 });

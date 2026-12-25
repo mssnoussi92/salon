@@ -10,6 +10,7 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { BACKUP, fakeAccounts, group, MONDAY, row, source, SPARE } from './grouped.test-support.ts';
 import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
 import type { Live } from './test-support.tsx';
 import './tv-screen.ts';
@@ -46,6 +47,24 @@ async function onTv(names: readonly string[], dir: 'ltr' | 'rtl' = 'ltr'): Promi
       catalogue.items.mockResolvedValue(cached(items));
     },
   });
+  await settle();
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  return l;
+}
+
+/** The same under All accounts, `count` channels in the entry. */
+async function together(count: number): Promise<Live> {
+  await page.viewport(1920, 1080);
+  const accounts = fakeAccounts();
+  accounts.lists.rail.mockResolvedValue({
+    groups: [group('News', 1, [MONDAY, BACKUP, SPARE])],
+    notes: [],
+  });
+  accounts.lists.channels.mockResolvedValue({
+    rows: Array.from({ length: count }, (_, i) => row(source(i + 1, MONDAY))),
+    notes: [],
+  });
+  const l = await startLive({ uiMode: 'tv', tvStage: true, accounts });
   await settle();
   for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   return l;
@@ -140,5 +159,34 @@ describe('the star under the focus (05 §2.8)', () => {
     expect(getComputedStyle(star).color).toBe(getComputedStyle(ink).color);
     const mark = [...star.children].filter((each) => getComputedStyle(each).display !== 'none');
     expect(mark).toHaveLength(1);
+  });
+});
+
+describe('a list under All accounts, its foot under it (05 §4.6)', () => {
+  const box = (l: Live, name: string): DOMRect => l.row(name).getBoundingClientRect();
+  /** Down, `times` times, and the slide's time after each: where the first row is then. */
+  async function down(l: Live, times: number): Promise<number[]> {
+    const tops: number[] = [];
+    for (let i = 0; i < times; i++) {
+      l.press('down');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      tops.push(Math.round(box(l, 'Channel 1').top));
+    }
+    return tops;
+  }
+
+  it('five channels: the list is as tall as they are, and stands still under the focus', async () => {
+    const l = await together(5);
+    const start = Math.round(box(l, 'Channel 1').top);
+    const list = l.host.querySelector("main [style*='max-block-size']");
+    if (list === null) throw new Error('no list with a foot');
+    expect(box(l, 'Channel 5').bottom).toBeLessThanOrEqual(list.getBoundingClientRect().bottom);
+    expect(await down(l, 4)).toEqual([start, start, start, start]);
+  });
+
+  it('twenty: from the third slot on they move, a row a press', async () => {
+    const l = await together(20);
+    const start = Math.round(box(l, 'Channel 1').top);
+    expect(await down(l, 4)).toEqual([start, start, start - 92, start - 184]);
   });
 });
