@@ -1,0 +1,422 @@
+/* Search (S14; US-37; 05 §3.1, §3.6, §4.10) on the design tokens (UI-02a). Logical longhands only, no
+   flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top, bottom, left and right, the same
+   in both writing directions. The kit's cards, rows and tabs keep their own look (05 §8.3); this sheet
+   holds the field, which is Search's own, and places the rest. */
+
+/* The page keeps the screen's box: the field stays, the results scroll under it in their own. */
+.page {
+  display: flex;
+  flex-direction: column;
+  block-size: var(--screen-block-size, 100vh);
+  padding-block-start: var(--page-margin-block);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+.column {
+  --screen-block-size: initial;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* ---- The field ---- */
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-block-end: var(--space-4);
+}
+
+:root[data-ui='touch'] .head {
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-3);
+}
+
+:root[data-ui='tv'] .head {
+  padding-block-end: var(--space-5);
+}
+
+.field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+/* On the wall, at the end of the title's line. */
+:root[data-ui='desktop'] .field {
+  inline-size: 26rem;
+  max-inline-size: 100%;
+}
+
+:root[data-ui='tv'] .field {
+  max-inline-size: 60rem;
+}
+
+.box {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: var(--edge-width) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-secondary);
+  cursor: text;
+}
+
+/* Editing: the edge takes the lamp's colour (05 §2.8). */
+.box:focus-within {
+  border-color: var(--color-accent);
+}
+
+:root[data-ui='desktop'] .box {
+  min-block-size: 2.75rem;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only: Chromium 79 has it */
+:root[data-ui='tv'] .box:focus-within:not(:focus) {
+  border-color: var(--focus-ring-color);
+  box-shadow: inset 0 0 0 0.1875rem var(--focus-ring-color);
+}
+
+.box > svg {
+  flex: none;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  text-overflow: ellipsis;
+  outline: none;
+}
+
+/* The hint is the interface's, whatever the way the text itself runs. */
+.input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* ✕: a finger's target, its cross on the pill's own end. */
+.clear {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-height);
+  block-size: calc(var(--control-height) - 2 * var(--edge-width));
+  margin-inline-end: calc(-1 * var(--space-4));
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.clear:hover {
+  color: var(--color-text-primary);
+}
+
+/* A search that takes time: a thread of light runs along the field's foot. */
+.busy {
+  position: absolute;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides, see the header */
+  left: var(--space-5);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides, see the header */
+  right: var(--space-5);
+  overflow: hidden;
+  block-size: 2px;
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.running {
+  opacity: 1;
+}
+
+.running::before {
+  display: block;
+  inline-size: 30%;
+  block-size: 100%;
+  background-color: var(--color-accent);
+  content: '';
+  animation: along 1200ms linear infinite;
+}
+
+@keyframes along {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(334%);
+  }
+}
+
+/* Low effects (a TV) and reduced motion: the whole thread, still. */
+:root[data-effects='low'] .running::before {
+  inline-size: 100%;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running::before {
+    inline-size: 100%;
+    animation: none;
+  }
+}
+
+.cancel {
+  flex: none;
+  margin-inline-start: var(--space-1);
+  margin-inline-end: calc(-1 * var(--space-4));
+}
+
+.cancel > button {
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+}
+
+/* ---- The filter: in the table's slot on a phone held upright and on the Fold; beside the field on a
+   phone held sideways; at the head of the laptop's table ---- */
+
+.parts {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.keys {
+  display: flex;
+  align-items: center;
+}
+
+:root[data-ui='desktop'] .keys {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+/* The first channels, as Live TV's rows (the groups under All). */
+.rows > * {
+  block-size: 3.75rem;
+}
+
+.rows > * + * {
+  margin-block-start: var(--space-1);
+}
+
+/* The four take the slot's whole width, each as wide as its word asks, so that they hold on one line at
+   344 px in French. */
+:root[data-ui='touch'] .keys > * {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-3);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  white-space: nowrap;
+}
+
+[data-screen='landscape'] .parts {
+  flex: none;
+  margin-inline-start: var(--space-3);
+}
+
+/* ---- What is not searched whole: one line under the field ---- */
+
+.status {
+  padding-block-end: var(--space-3);
+}
+
+.unsaid {
+  visibility: hidden;
+}
+
+/* ---- The results: a box of their own, to the page's edges ---- */
+
+.results {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: hidden auto;
+  margin-inline-start: calc(-1 * var(--page-margin-inline));
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  overscroll-behavior: contain;
+}
+
+/* The room of a ring over the first group. */
+:root[data-ui='tv'] .results {
+  scroll-padding-block: var(--space-5);
+}
+
+.groups {
+  padding-block-end: var(--space-7);
+}
+
+.group + .group {
+  margin-block-start: var(--space-5);
+}
+
+:root[data-ui='tv'] .group + .group {
+  margin-block-start: var(--space-4);
+}
+
+.groupLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--control-height);
+}
+
+:root[data-ui='desktop'] .groupLine {
+  min-block-size: 0;
+  margin-block-end: var(--space-1);
+}
+
+.groupTitle {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.count {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* "Show all 50", its word on the page's end margin. */
+.all {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--space-4));
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  color: var(--color-accent);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* A rail's box, as Home's: from just before the page's margin to the screen's end, so that the next card
+   shows cut at the edge (home.module.css). */
+.rail {
+  block-size: var(--rail-block);
+  margin-inline-start: calc(-1 * var(--rail-pad-start));
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+}
+
+/* The laptop: room under the cards for the rail's own scrollbar, which a mouse needs. */
+:root[data-ui='desktop'] .rail {
+  block-size: calc(var(--rail-block) + var(--space-4));
+}
+
+.railViewport {
+  scroll-padding-inline-start: var(--rail-pad-start);
+}
+
+/* A vertical swipe or wheel that starts on a rail scrolls the results (home.module.css says why). */
+.rail > .railViewport {
+  overscroll-behavior-block: auto;
+  overscroll-behavior-inline: contain;
+}
+
+/* ---- One kind, whole: its list scrolls, not the box ---- */
+
+.whole {
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden;
+}
+
+.whole > .status {
+  flex: none;
+}
+
+.whole > .groups {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding-block-end: 0;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: 0;
+}
+
+/* The desktop grid keeps 8 px around its tiles for the keyboard's ring; the TV's, 16. */
+:root[data-ui='desktop'] .fill {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: -0.5rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: -0.5rem;
+}
+
+:root[data-ui='tv'] .fill {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: -1rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: -1rem;
+}
+
+/* ---- Before the first letters ---- */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block-start: var(--space-8);
+}
+
+.startIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-accent);
+}
+
+:root[data-ui='tv'] .startIcon {
+  inline-size: 6rem;
+  block-size: 6rem;
+}
+
+[data-screen='landscape'] .start {
+  padding-block-start: var(--space-3);
+}
