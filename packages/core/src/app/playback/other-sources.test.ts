@@ -1818,9 +1818,9 @@ describe('another server first (CORE-21)', () => {
     }
     const at = (id: AccountId, level: MatchLevel = 'exact') => copyOf(item, id, { level });
 
-    it('one keeps its place whatever comes; the last place waits for a sure copy', async () => {
-      const { t, tell, shown, end } = await telling();
-      expect(shown()).toBe('looking');
+    it('one keeps its place whatever comes; the last place waits for a sure copy, which ends the look', async () => {
+      const { t, tell, shown, signals } = await telling();
+      expect(stateOf(t)).toMatchObject({ s: 'looking', offering: true });
       await tell(at(E, 'likely'));
       expect(shown()).toEqual([[at(E, 'likely')], true]);
       await tell(at(D, 'differs'));
@@ -1828,16 +1828,31 @@ describe('another server first (CORE-21)', () => {
       expect(shown()).toEqual([[at(E, 'likely'), at(D, 'differs')], true]);
       await tell(at(B));
       const offers = [at(E, 'likely'), at(D, 'differs'), at(B)];
-      expect(shown()).toEqual([offers, true]);
+      expect(shown()).toEqual([offers, false]);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
       const states = t.seen.length;
       // A fourth: nothing changes on the screen.
       await tell(at(idOf(6)));
       expect(t.seen).toHaveLength(states);
-      await end();
-      expect(shown()).toEqual([offers, false]);
     });
 
-    it('three sure ones: the look ends; it goes on when the one chosen doesn’t play', async () => {
+    it('only Ask me’s look brings offers one by one', async () => {
+      const auto = await setup({ mode: 'auto' });
+      const row = await setup({ deps: { sourcesOf: () => [at(B)] } });
+      for (const [t, ctx] of [
+        [auto, mine],
+        [row, ch(0)],
+      ] as const) {
+        const offering: unknown[] = [];
+        t.policy.state.subscribe((st) => {
+          if (st.s === 'looking') offering.push(st.offering);
+        });
+        await failsToStart(t, ctx);
+        expect(offering).toEqual([undefined]);
+      }
+    });
+
+    it('three of them: the look ends; it goes on when the one chosen doesn’t play', async () => {
       const { t, tell, shown, signals } = await telling();
       await tell(at(B), at(C), at(D));
       expect(shown()).toEqual([[at(B), at(C), at(D)], false]);

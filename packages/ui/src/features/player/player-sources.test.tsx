@@ -374,16 +374,15 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     expect(spare).toBeGreaterThan(backup);
     expect(shown.indexOf(playerEn['player.sources.more'])).toBeGreaterThan(spare);
     expect(p.focused()).toBe('retry');
-    // Down from the actions reaches the first offer, then Other sources…, then back up.
-    p.press('down');
-    expect(p.focused()).toBe('offer-0');
-    p.press('right');
-    expect(p.focused()).toBe('offer-1');
-    p.press('down');
-    expect(p.focused()).toBe('sources-more');
-    p.press('up');
-    p.press('up');
-    expect(p.focused()).toBe('retry');
+    // One under the other: Down from the actions reaches them in order, then Other sources….
+    for (const id of ['offer-0', 'offer-1', 'sources-more']) {
+      p.press('down');
+      expect(p.focused()).toBe(id);
+    }
+    for (const id of ['offer-1', 'offer-0', 'retry']) {
+      p.press('up');
+      expect(p.focused()).toBe(id);
+    }
   });
 
   it('each offer comes as soon as it is found, after those there; Back stops the look (CORE-21b)', async () => {

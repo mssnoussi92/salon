@@ -31,7 +31,9 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { labelFor } from '../errors/test-support.ts';
 import { playerFr } from './messages.fr.ts';
+import player from './player.module.css';
 import sheetStyles from './sources.module.css';
 import { contextOf, FILM, startPlayer, stopPlayers, type Player } from './test-support.tsx';
 
@@ -50,6 +52,7 @@ const A = contextOf(FILM).accountId;
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
 const B = idOf(7);
 const C = idOf(8);
+const D = idOf(9);
 
 function view(id: AccountId, order: number, nickname: string): AccountView {
   return {
@@ -83,15 +86,20 @@ function copyOf(id: AccountId, level: SourceCandidate['level'] = 'exact'): Sourc
 
 const OFFERS = [copyOf(B), copyOf(C, 'likely')];
 
-/** Changes what the policy offers, `looking` for others or not. */
-type Offer = (offers: readonly SourceCandidate[], looking: boolean) => Promise<void>;
+type Run = Extract<OtherSourcesState, { readonly failure: unknown }>;
+type WithoutFailure<S> = S extends unknown ? Omit<S, 'failure'> : never;
+/** A state of the failure's run, without the failure. */
+type Shown = WithoutFailure<Run>;
+/** What the policy says next of this failure. */
+type Say = (next: Shown) => Promise<void>;
 
-/** The film failed on Trial Monday in `mode` at `width` × `height`; the policy offers two copies. */
+/** The film failed on Trial Monday in `mode` at `width` × `height`; by default two copies are offered. */
 async function offered(
   mode: UiMode,
   width: number,
   height: number,
-): Promise<Player & { readonly offer: Offer }> {
+  first: Shown = { s: 'offers', offers: OFFERS },
+): Promise<Player & { readonly say: Say }> {
   await browser.viewport(width, height);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
   document.documentElement.setAttribute('data-ui', mode);
@@ -109,7 +117,12 @@ async function offered(
     sources: () => ({
       state,
       notice: writable(null),
-      accounts: writable([view(A, 1, 'Trial Monday'), view(B, 2, 'Backup'), view(C, 3, 'Spare')]),
+      accounts: writable([
+        view(A, 1, 'Trial Monday'),
+        view(B, 2, 'Backup'),
+        view(C, 3, 'Spare'),
+        view(D, 4, 'Third'),
+      ]),
       lineOf,
       listWith,
       list: () => {
@@ -131,18 +144,12 @@ async function offered(
   p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
   p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
   const failure = { ctx, error, external: [] };
-  const offer: Offer = async (offers, looking) => {
-    p.act(() =>
-      state.set(
-        offers.length === 0
-          ? { s: 'looking', failure }
-          : { s: 'offers', failure, offers, ...(looking ? { looking } : {}) },
-      ),
-    );
+  const say: Say = async (next) => {
+    p.act(() => state.set({ ...next, failure } as Run));
     await atRest();
   };
-  await offer(OFFERS, false);
-  return { ...p, offer };
+  await say(first);
+  return { ...p, say };
 }
 
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
@@ -206,29 +213,98 @@ describe('the failure panel’s offers on touch: each as wide as the next', () =
   }
 });
 
-describe('offers that come one by one (CORE-21b): what is there stays where it is', () => {
+describe('offers that come one by one (CORE-21b): nothing on the panel moves, from its first moment', () => {
+  const THREE = [...OFFERS, copyOf(D)];
+  const ASK: Shown = { s: 'looking', offering: true };
+  /** The first moment, and what may come after it while the panel stays. */
+  const LOOKS: readonly (readonly [name: string, states: readonly [Shown, ...Shown[]]])[] = [
+    [
+      'three offers',
+      [
+        ASK,
+        { s: 'offers', offers: THREE.slice(0, 1), looking: true },
+        { s: 'offers', offers: OFFERS, looking: true },
+        { s: 'offers', offers: THREE },
+      ],
+    ],
+    [
+      'one offer',
+      [
+        ASK,
+        { s: 'offers', offers: THREE.slice(0, 1), looking: true },
+        { s: 'offers', offers: THREE.slice(0, 1) },
+      ],
+    ],
+    ['no offer', [ASK, { s: 'none', tried: [], doubt: 'partly' }]],
+    ['Automatically, not found', [{ s: 'looking' }, { s: 'none', tried: [] }]],
+    ['Automatically, partly', [{ s: 'looking' }, { s: 'none', tried: [], doubt: 'partly' }]],
+    ['Automatically, unsure', [{ s: 'looking' }, { s: 'none', tried: [], doubt: 'unsure' }]],
+    ['Automatically, tried', [{ s: 'looking' }, { s: 'none', tried: [B, C, D] }]],
+  ];
+  const keysOf = (p: Player): HTMLElement[] => [
+    ...p.host.querySelectorAll<HTMLElement>(`.${player.failure ?? 'none'} button`),
+  ];
+  const isOver = (one: DOMRect, other: DOMRect): boolean =>
+    one.left < other.right - 0.5 &&
+    other.left < one.right - 0.5 &&
+    one.top < other.bottom - 0.5 &&
+    other.top < one.bottom - 0.5;
+
   for (const [mode, width, height] of [
+    // The closed Fold, a phone, the open Fold, a phone held sideways.
     ['touch', 344, 882],
+    ['touch', 390, 844],
+    ['touch', 390, 700],
+    ['touch', 360, 640],
     ['touch', 884, 1104],
     ['touch', 915, 412],
     ['desktop', 1366, 768],
     ['tv', 1920, 1080],
   ] as const) {
-    it(`${mode} ${String(width)}×${String(height)}`, async () => {
-      const p = await offered(mode, width, height);
-      const words = [playerFr['player.sources.offer']('Backup'), playerFr['player.sources.more']];
-      const places = (): number[] =>
-        words.flatMap((label) => {
-          const { left, top } = box(p.button(label));
-          return [left, top];
-        });
-      await p.offer([], true);
-      await p.offer(OFFERS.slice(0, 1), true);
-      const first = places();
-      await p.offer(OFFERS, true);
-      expect(places()).toEqual(first);
-      await p.offer(OFFERS, false);
-      expect(places()).toEqual(first);
+    it.each(LOOKS)(`${mode} ${String(width)}×${String(height)}: %s`, async (_, states) => {
+      const [start, ...others] = states;
+      const p = await offered(mode, width, height, start);
+      const words = labelFor('retry', 'fr');
+      const first = new Map(keysOf(p).map((key) => [key, box(key)]));
+      expect([...first.keys()].map((key) => key.textContent)).toEqual([
+        words,
+        expect.any(String),
+        expect.any(String),
+        playerFr['player.sources.more'],
+      ]);
+      const seen = new Map(first);
+      for (const next of others) {
+        await p.say(next);
+        for (const key of keysOf(p)) {
+          const [now, before] = [box(key), seen.get(key)];
+          if (before === undefined) {
+            // One that comes takes the place of nothing that was there.
+            for (const other of seen.values()) expect(isOver(now, other)).toBe(false);
+            seen.set(key, now);
+          } else expect([now.left, now.top]).toEqual([before.left, before.top]);
+        }
+        for (const key of first.keys()) expect(key.isConnected).toBe(true);
+      }
+    });
+  }
+});
+
+describe('a phone held upright, whose panel may be longer than its screen (CORE-21b)', () => {
+  for (const [width, height] of [
+    [344, 882],
+    [390, 844],
+    [390, 700],
+  ] as const) {
+    it(`${String(width)}×${String(height)}: Other sources… is in sight while Salon looks, the offers under it`, async () => {
+      const p = await offered('touch', width, height, { s: 'looking', offering: true });
+      const card = p.host.querySelector(`.${player.failure ?? 'none'}`);
+      if (card === null) throw new Error('no panel');
+      const more = box(p.button(playerFr['player.sources.more']));
+      expect(more.bottom).toBeLessThanOrEqual(box(card).bottom);
+      await p.say({ s: 'offers', offers: OFFERS, looking: true });
+      for (const offer of offerButtons(p)) {
+        expect(box(offer).top).toBeGreaterThanOrEqual(more.bottom);
+      }
     });
   }
 });

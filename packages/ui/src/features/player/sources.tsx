@@ -7,7 +7,9 @@
 //   one of these states. The panel's first action keeps the focus while they arrive: Down reaches the
 //   offers, then Other sources…, then the bottom row. A row of buttons on TV and the desktop, one under
 //   the other when they come one by one; on touch, the phone's and the tablet's, full-width buttons one
-//   above the other, and on a phone held sideways one row of equal widths;
+//   above the other, and on a phone held sideways one row of equal widths. When they come one by one the
+//   panel has their room from the start, the line in the first place that is free: nothing in it moves
+//   under a finger, whatever the look brings, as long as that failure is there (CORE-21b);
 // - the notice (`SourceNotice`), "Now playing from “‹nickname›”", 4 s at the top, passive, never
 //   focused, read politely by screen readers (the status bar's live region);
 // - the source line (`SourceLine`), " · ‹nickname›" after the title in secondary text, under it
@@ -42,7 +44,7 @@ const NO_NAME: ReadableStore<string | null> = writable(null);
 /** Other sources… on the panel: the last control of the failure's part (Down stays there). */
 export const SOURCES_LAST = 'sources-more';
 
-/** The offers the panel has room for. */
+/** The offers the panel has room for: one an account, the failed copy's own too. */
 const PLACES = 3;
 
 /**
@@ -58,9 +60,11 @@ export function SourceOffers(props: {
   const run = useStore(sources.run);
   const accounts = useStore(sources.accounts);
   const line = sources.lineOf(run);
-  // An offer came while others may follow: nothing moves under a finger or the focus until the run ends.
+  // Offers come into this failure's panel, or may: nothing moves in it until another one.
   const still = useRef<FailedPlay | null>(null);
-  if (run.s === 'offers' && run.looking === true) still.current = run.failure;
+  if ((run.s === 'looking' && run.offering) || (run.s === 'offers' && run.looking)) {
+    still.current = run.failure;
+  }
   if (run.s === 'idle' || line === null) return null;
   const name = (id: (typeof line.accounts)[number]): string => nicknameOf(accounts, id);
   const offers = run.s === 'offers' ? run.offers : [];
@@ -79,44 +83,42 @@ export function SourceOffers(props: {
     words = t('player.sources.tried', line.accounts.map((id) => isolate(name(id))).join(', '));
   }
   const busy = line.line === 'looking' || line.line === 'trying';
-  const isStill = run.s === 'offers' && still.current === run.failure;
-  const empty = isStill ? Math.max(0, PLACES - offers.length) : 0;
+  const isStill = still.current === run.failure;
+  const places = Math.min(PLACES, accounts.length);
+  const keys = offers.map((offer, i) => {
+    const label = copyLabel(offer, origin);
+    // The failed copy's own account: another version, known by the card (CORE-20).
+    const own = offer.accountId === run.failure.ctx.accountId;
+    const words = own
+      ? t('player.sources.version')
+      : t('player.sources.offer', name(offer.accountId));
+    return (
+      <Button
+        key={`${offer.accountId}-${offer.itemKey}`}
+        id={`offer-${String(i)}`}
+        label={label === null ? words : `${words} · ${t(COPY_LABEL_KEYS[label])}`}
+        onPress={() => sources.choose(offer)}
+        class={styles.offer}
+      />
+    );
+  });
   return (
     <div class={cx(styles.offers, isStill && styles.still)}>
-      <p class={styles.line} role="status">
-        {words !== null && busy && <Spinner size="inline" delayed={false} />}
-        {words !== null && <span>{words}</span>}
-      </p>
       <FocusZone id="sources" layout="column" class={styles.choices} order={1}>
-        {offers.length > 0 && (
-          <FocusZone
-            id="offers"
-            layout={isStill ? 'column' : 'row'}
-            class={styles.row}
-            rememberLast={false}
-          >
-            {offers.map((offer, i) => {
-              const label = copyLabel(offer, origin);
-              // The failed copy's own account: another version, known by the card (CORE-20).
-              const own = offer.accountId === run.failure.ctx.accountId;
-              const words = own
-                ? t('player.sources.version')
-                : t('player.sources.offer', name(offer.accountId));
-              return (
-                <Button
-                  key={`${offer.accountId}-${offer.itemKey}`}
-                  id={`offer-${String(i)}`}
-                  label={label === null ? words : `${words} · ${t(COPY_LABEL_KEYS[label])}`}
-                  onPress={() => sources.choose(offer)}
-                  class={styles.offer}
-                />
-              );
-            })}
-            {Array.from({ length: empty }, (_, i) => (
-              <span key={i} class={styles.place} aria-hidden="true" />
+        <div class={styles.places} data-places={isStill ? places : undefined}>
+          {offers.length > 0 &&
+            (isStill ? (
+              <div class={styles.row}>{keys}</div>
+            ) : (
+              <FocusZone id="offers" layout="row" class={styles.row} rememberLast={false}>
+                {keys}
+              </FocusZone>
             ))}
-          </FocusZone>
-        )}
+          <p class={styles.line} role="status">
+            {words !== null && busy && <Spinner size="inline" delayed={false} />}
+            {words !== null && <span>{words}</span>}
+          </p>
+        </div>
         <Button
           id={SOURCES_LAST}
           label={t('player.sources.more')}

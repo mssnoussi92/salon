@@ -183,7 +183,8 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  * is doing about a failure. Every state but `idle` carries the run's `failure`, which the panel
  * words instead of the controller's `failed` state.
  * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
- * - `looking`: "Looking in your other accounts…";
+ * - `looking`: "Looking in your other accounts…"; `offering` (`ask`): what is found comes into the panel
+ *   as `offers`, so it keeps their place from the start (CORE-21b);
  * - `trying` (`auto`, and an offer or a list row chosen during a run): "Trying ‹nickname›…", the
  *   try's number of at most `maxTries`; `version`: a copy of the account that failed ("Another
  *   version takes over", CORE-20);
@@ -197,7 +198,7 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  */
 export type OtherSourcesState =
   | { readonly s: 'idle' }
-  | { readonly s: 'looking'; readonly failure: FailedPlay }
+  | { readonly s: 'looking'; readonly failure: FailedPlay; readonly offering?: true }
   | {
       readonly s: 'trying';
       readonly failure: FailedPlay;
@@ -1121,8 +1122,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       r.candidates = [...r.candidates, ...more];
       if (isLast) return;
       showOffers(r);
-      if (r.offers.length < limits.maxOffers || !r.offers.every((c) => c.level === 'exact')) return;
-      // Nothing that comes now would be shown.
+      // With every place taken, nothing that comes now would be shown.
+      if (r.offers.length < limits.maxOffers) return;
       r.ac.abort();
       r.isFull = true;
       endLook(r);
@@ -1173,7 +1174,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     r.offers = offers;
     if (isSame) return;
     if (offers.length === 0 && finding) {
-      set({ s: 'looking', failure });
+      set({ s: 'looking', failure, offering: true });
       return;
     }
     log.info('other sources: offers', { offers: offers.length });
@@ -1345,7 +1346,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     };
     noteRefusal(r, st);
     run = r;
-    set({ s: 'looking', failure: r.failure });
+    // A grouped row's sources are known: they come all at once.
+    const isOffering = how === 'ask' && rowSources(ctx, origin) === null;
+    set({ s: 'looking', failure: r.failure, ...(isOffering ? { offering: true } : {}) });
     log.info('other sources: looking', { mode: how, kind: origin.item.kind, code });
     void (how === 'ask' ? offer(r) : switchOver(r));
   }
