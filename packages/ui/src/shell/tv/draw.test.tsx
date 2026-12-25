@@ -112,6 +112,23 @@ describe('a tile’s picture', () => {
     expect(missing).toHaveBeenLastCalledWith(true);
   });
 
+  it('the next item has none either, or the same one that failed: said again, for its own title', () => {
+    const { loads, missing, tile, copy, copyMissing } = pictures();
+    tile.show('');
+    copy.follow(tile);
+    missing.mockClear();
+    copyMissing.mockClear();
+    tile.show(undefined);
+    expect(missing.mock.calls).toEqual([[true]]);
+    expect(copyMissing.mock.calls).toEqual([[true]]);
+    tile.show('http://images.example/5.jpg');
+    loads[0]?.end(false);
+    missing.mockClear();
+    tile.show('http://images.example/5.jpg');
+    expect(missing.mock.calls).toEqual([[true]]);
+    expect(loads).toHaveLength(1);
+  });
+
   it('the copy shows the tile’s once it is there, and loads nothing itself', () => {
     const { loads, tile, copy, copyImg, copyMissing } = pictures();
     tile.show('http://images.example/3.jpg');

@@ -110,6 +110,25 @@ describe('the posters and the wall', () => {
     expect(copies[0]?.textContent).toContain('Film 1');
   });
 
+  it('films with no picture: a poster used again has the title of its own film', async () => {
+    const b = await onTv({ catalogue: lists(films(90)) });
+    b.press('right');
+    for (let row = 1; row < 15; row += 1) {
+      b.press('down');
+      expect(b.index()).toBe(row * 6);
+      // Those in a line that waits to be used again are hidden, and empty.
+      const drawn = b.posters().filter((poster) => poster.closest('[hidden]') === null);
+      expect(drawn.length).toBeGreaterThan(11);
+      for (const poster of drawn) {
+        const own = `Film ${String(Number(poster.dataset['focusIndex']) + 1)}`;
+        expect([own, poster.textContent]).toEqual([own, own]);
+      }
+      expect(b.host.querySelector('[data-part="grown"]')?.textContent).toBe(
+        `Film ${String(row * 6 + 1)}`,
+      );
+    }
+  });
+
   it('a watched film and one in progress say so in their names', async () => {
     const key = (id: string) => itemKeyOf(ACCOUNT.libraryKey, 'movie', id);
     const library = fakeLibrary(
