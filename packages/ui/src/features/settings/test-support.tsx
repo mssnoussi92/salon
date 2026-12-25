@@ -5,11 +5,7 @@
 // and privacy's actions (US-53) and the export and import service (US-41). Imported by tests only:
 // happy-dom's (settings.test.tsx and the others) and a real Chromium's
 // (settings-layout.browser.test.tsx, which leaves out `width`).
-import {
-  type BackupService,
-  type ImportReport,
-  type OtherSourcesMode,
-} from '@salon/core/app';
+import { type BackupService, type ImportReport, type OtherSourcesMode } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import {
   writable,
