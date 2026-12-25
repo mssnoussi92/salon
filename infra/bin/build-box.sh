@@ -75,6 +75,25 @@ SSH=(ssh -F none -a -x -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o Conne
 box=builder@$BUILD_IP
 remote() { "${SSH[@]}" "$box" "$@" 9>&-; } # 9 is the lock below: not for children
 
+if [ "$free" = 1 ]; then
+	# The locks of salon-build-run. One that doesn't exist yet is a free slot, and isn't created here.
+	# -s: two callers that ask at the same moment don't take each other for a command.
+	# timeout: ssh gives up on a dead connection, not on a container whose shell is stuck.
+	rc=0
+	# shellcheck disable=SC2016 # expanded on the container
+	timeout 20 "${SSH[@]}" "$box" 'n=$(cat /etc/salon-build-slots 2>/dev/null || echo 2); i=0
+		while [ "$i" -lt "$n" ]; do
+			i=$((i + 1)) lock=.salon-build/slot.$i
+			[ -e "$lock" ] || exit 0
+			flock -sn "$lock" true && exit 0
+		done
+		exit '"$BUSY" </dev/null 2>/dev/null || rc=$?
+	case $rc in
+	0 | "$BUSY") exit "$rc" ;;
+	esac
+	echo "build-box: the build container didn't say if a slot is free: run this on the laptop" >&2
+	exit "$UNREACHABLE"
+fi
 if ! remote true 2>/dev/null; then
 	echo "build-box: the build container doesn't answer: run this on the laptop" >&2
 	exit "$UNREACHABLE"
@@ -83,24 +102,6 @@ if [ "$status" = 1 ]; then
 	# shellcheck disable=SC2016 # expanded on the container
 	remote 'uptime; free -m | sed -n 2p; df -h / | tail -1; echo "slots: $(cat /etc/salon-build-slots)"; ls -1 work | wc -l | sed "s/$/ work trees/"'
 	exit 0
-fi
-if [ "$free" = 1 ]; then
-	# The locks of salon-build-run. One that doesn't exist yet is a free slot, and isn't created here.
-	# -s: two callers that ask at the same moment don't take each other for a command.
-	rc=0
-	# shellcheck disable=SC2016 # expanded on the container
-	remote 'n=$(cat /etc/salon-build-slots 2>/dev/null || echo 2); i=0
-		while [ "$i" -lt "$n" ]; do
-			i=$((i + 1)) lock=.salon-build/slot.$i
-			[ -e "$lock" ] || exit 0
-			flock -sn "$lock" true && exit 0
-		done
-		exit '"$BUSY" || rc=$?
-	case $rc in
-	0 | "$BUSY") exit "$rc" ;;
-	esac
-	echo "build-box: the build container didn't say if a slot is free: run this on the laptop" >&2
-	exit "$UNREACHABLE"
 fi
 
 for p in "${get[@]}"; do

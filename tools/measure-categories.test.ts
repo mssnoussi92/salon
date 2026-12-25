@@ -78,7 +78,7 @@ describe('what it prints', () => {
     for (const word of [
       'zorblax',
       'example',
-      'foreign',
+      'زوربلاكس',
       'quexill',
       'murnow',
       'plimsey',
