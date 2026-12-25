@@ -7,7 +7,7 @@ import { toAppError, type CategoryTagger, type TagCategories } from '../domain/i
 import type { Clock, Logger, Unsubscribe } from '../ports/index.ts';
 
 /**
- * How long a list may wait, from the start of the first load. The file is 10 KB from the server that
+ * How long a list may wait, from the start of the first load. The file is 15 KB from the server that
  * the app itself comes from: past this, something is wrong with it.
  */
 export const WAIT_MS = 3_000;

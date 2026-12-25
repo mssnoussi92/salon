@@ -6,7 +6,10 @@ import type { Category } from '../../domain/index.ts';
 
 type CategoryList = Pick<Cached<Category[]>, 'data' | 'fetchedAt'>;
 
-/** The same answer, with the same tags. */
+/**
+ * The same answer, with the same tags, so the same keys. What the names say besides
+ * (`Category.about`) may still have come since: whoever keeps the list with its keys takes the new one.
+ */
 export const isSameList = (a: CategoryList, b: CategoryList): boolean =>
   a.fetchedAt === b.fetchedAt &&
   a.data.length === b.data.length &&
