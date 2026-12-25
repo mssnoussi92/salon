@@ -6,7 +6,7 @@
 | Lane, author | L1 Toolchain and infra; OPS |
 | Reviewer | A different agent |
 | Brief written by, date | OPS for the orchestrator, 2026-12-25 |
-| Status | In review |
+| Status | In review (PR #183) |
 
 ## Goal
 The repository is public (OD-12), so a push publishes. SEC-08 read the files that were checked out, and the review of #178 pushed two things past it to a local remote: an address in one commit that the next commit removes, and a branch that wasn't checked out. CI never sees the first, and sees the second only once it is public.
