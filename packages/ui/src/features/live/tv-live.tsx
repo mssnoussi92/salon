@@ -93,8 +93,12 @@ export function channelRows<E extends LiveEntry, R>(
             />
           </span>
           <span class={cx(tvStyles.number, tabularNums)} data-part="number" />
-          <bdi dir="auto" class={cx(tvStyles.name, truncate)} data-part="name" />
-          <bdi dir="auto" class={cx(tvStyles.programme, truncate)} data-part="programme" />
+          <span class={tvStyles.name}>
+            <bdi dir="auto" class={truncate} data-part="name" />
+          </span>
+          <span class={tvStyles.programme}>
+            <bdi dir="auto" class={truncate} data-part="programme" />
+          </span>
           <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
           <span class={visuallyHidden} data-part="also" />
         </button>
