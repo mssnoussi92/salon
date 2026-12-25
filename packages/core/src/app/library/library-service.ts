@@ -56,7 +56,7 @@ import {
   isOneOf,
   isRecord,
   isText,
-  keepBackdrop,
+  keepKnown,
   keepPlace,
 } from './records.ts';
 import type {
@@ -261,11 +261,11 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     records.update((n) => n + 1);
   }
 
-  /** The record in memory in place of the item's earlier one, whose backdrop and place it keeps. */
+  /** The record in memory in place of the item's earlier one, with what only that one says. */
   function remember(record: Progress): void {
     const { itemKey } = record;
     const before = memory.progress.get(itemKey);
-    const snapshot = keepBackdrop(record.snapshot, before?.snapshot);
+    const snapshot = keepKnown(record.snapshot, before?.snapshot);
     memory.progress.set(itemKey, keepPlace({ ...record, snapshot }, before));
   }
 
@@ -590,7 +590,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
             itemKey,
             libraryKey: item.libraryKey,
             kind: item.kind,
-            snapshot: keepBackdrop(snapshot, before?.snapshot),
+            snapshot: keepKnown(snapshot, before?.snapshot),
             addedAt: before?.addedAt ?? now,
             updatedAt: now,
           };
