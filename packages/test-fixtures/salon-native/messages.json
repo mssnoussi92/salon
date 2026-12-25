@@ -1,0 +1,437 @@
+{
+  "about": "The SalonNative bridge, protocol 1 (packages/core/src/ports/native.ts; ADR-0021 section 5). One valid sample of each message at least, and messages that must be refused with the code beside them. The TypeScript tests and the Kotlin tests both read this file: a sample changes with the contract only. 'text' is a message as it arrives; 'message' is the same as an object.",
+  "protocol": 1,
+  "page": {
+    "valid": [
+      {
+        "type": "hello",
+        "id": 1,
+        "protocol": { "oldest": 1, "newest": 1 },
+        "buildId": "20270101-0000-abcdef0"
+      },
+      {
+        "type": "player.load",
+        "id": 2,
+        "seq": 1,
+        "url": "http://provider.example:8080/live/USER/PASS/101.m3u8",
+        "mode": "live",
+        "container": "m3u8"
+      },
+      {
+        "type": "player.load",
+        "id": 3,
+        "seq": 2,
+        "url": "http://provider.example:8080/movie/USER/PASS/202.mkv",
+        "mode": "vod",
+        "container": "mkv",
+        "startAtSec": 1312.5,
+        "muted": true
+      },
+      { "type": "player.play", "id": 4, "seq": 2 },
+      { "type": "player.pause", "id": 5, "seq": 2 },
+      { "type": "player.seek", "id": 6, "seq": 2, "sec": 600 },
+      { "type": "player.mute", "id": 7, "seq": 2, "muted": false },
+      { "type": "player.selectAudio", "id": 8, "seq": 2, "track": "audio:1" },
+      { "type": "player.selectText", "id": 9, "seq": 2, "track": "text:0" },
+      { "type": "player.selectText", "id": 10, "seq": 2, "track": null },
+      { "type": "player.release", "id": 11, "seq": 2 },
+      {
+        "type": "player.layout",
+        "id": 12,
+        "rect": null,
+        "fit": "contain",
+        "subtitles": { "lift": 0, "size": 100 }
+      },
+      {
+        "type": "player.layout",
+        "id": 13,
+        "rect": { "x": 0, "y": -24, "w": 1080, "h": 608 },
+        "fit": "cover",
+        "subtitles": { "lift": 140, "size": 125 }
+      },
+      {
+        "type": "session.meta",
+        "id": 14,
+        "title": "Example film",
+        "line": "2 h 04",
+        "live": false
+      },
+      { "type": "session.meta", "id": 15, "title": "Channel 101", "live": true },
+      { "type": "session.mode", "id": 16, "onLeave": "picture-in-picture" },
+      { "type": "session.mode", "id": 17, "onLeave": "sound-only", "now": true },
+      {
+        "type": "http.send",
+        "id": 18,
+        "request": "w-7",
+        "method": "PUT",
+        "url": "http://192.0.2.10/api/v1/handoff/ABCD",
+        "headers": { "Content-Type": "application/json", "X-Poll-Token": "TOKEN" },
+        "body": "{\"v\":2}",
+        "timeoutMs": 8000,
+        "maxBytes": 65536
+      },
+      { "type": "http.abort", "id": 19, "request": "w-7" },
+      { "type": "secrets.get", "id": 20, "account": "00112233445566778899aabbccddeeff" },
+      {
+        "type": "secrets.set",
+        "id": 21,
+        "account": "00112233445566778899aabbccddeeff",
+        "secrets": { "username": "USER", "password": "PASS" }
+      },
+      { "type": "secrets.delete", "id": 22, "account": "00112233445566778899aabbccddeeff" },
+      { "type": "secrets.clear", "id": 23 },
+      { "type": "library.save", "id": 24, "copy": "{\"format\":\"salon-export\",\"version\":1}" },
+      { "type": "library.load", "id": 25 },
+      {
+        "type": "app.openExternal",
+        "id": 26,
+        "url": "http://provider.example:8080/movie/USER/PASS/202.mkv",
+        "mimeType": "video/x-matroska",
+        "title": "Example film"
+      },
+      {
+        "type": "app.saveFile",
+        "id": 27,
+        "name": "salon-2027-01-01.json",
+        "mimeType": "application/json",
+        "text": "{\"format\":\"salon-export\",\"version\":1}"
+      },
+      { "type": "app.exit", "id": 28 },
+      { "type": "error", "id": 29, "to": 4, "code": "invalid", "fields": ["durationSec"] },
+      { "type": "error", "id": 30, "code": "malformed" }
+    ],
+    "refused": [
+      { "why": "not JSON", "text": "player.play", "code": "malformed" },
+      { "why": "a list", "text": "[1]", "code": "malformed" },
+      {
+        "why": "no id: the error can't say to which",
+        "text": "{\"type\":\"player.play\",\"seq\":1}",
+        "code": "malformed"
+      },
+      {
+        "why": "an id of 0",
+        "text": "{\"type\":\"player.play\",\"id\":0,\"seq\":1}",
+        "code": "malformed"
+      },
+      { "why": "no type", "message": { "id": 31, "seq": 1 }, "to": 31, "code": "malformed" },
+      {
+        "why": "an unknown type",
+        "message": { "type": "player.rewind", "id": 32, "seq": 1 },
+        "to": 32,
+        "code": "unknown-type"
+      },
+      {
+        "why": "a name every object has",
+        "message": { "type": "constructor", "id": 33 },
+        "to": 33,
+        "code": "unknown-type"
+      },
+      {
+        "why": "the app's own message",
+        "message": { "type": "player.playing", "id": 34, "seq": 1 },
+        "to": 34,
+        "code": "unknown-type"
+      },
+      {
+        "why": "kept for AND-12",
+        "message": { "type": "downloads.list", "id": 35 },
+        "to": 35,
+        "code": "unsupported"
+      },
+      {
+        "why": "kept for AND-08",
+        "message": { "type": "app.update", "id": 36 },
+        "to": 36,
+        "code": "unsupported"
+      },
+      {
+        "why": "a load of nothing",
+        "message": { "type": "player.load", "id": 37, "mode": "live", "container": "m3u8" },
+        "to": 37,
+        "code": "invalid",
+        "fields": ["seq", "url"]
+      },
+      {
+        "why": "a file of the device",
+        "message": {
+          "type": "player.load",
+          "id": 38,
+          "seq": 3,
+          "url": "file:///data/USER",
+          "mode": "vod",
+          "container": "mp4"
+        },
+        "to": 38,
+        "code": "invalid",
+        "fields": ["url"]
+      },
+      {
+        "why": "an intent",
+        "message": {
+          "type": "app.openExternal",
+          "id": 39,
+          "url": "intent://provider.example/USER/PASS#Intent;end",
+          "mimeType": "video/mp4",
+          "title": "Example film"
+        },
+        "to": 39,
+        "code": "invalid",
+        "fields": ["url"]
+      },
+      {
+        "why": "a GET goes through /native/",
+        "message": {
+          "type": "http.send",
+          "id": 40,
+          "request": "w-8",
+          "method": "GET",
+          "url": "http://192.0.2.10/api/v1/version",
+          "timeoutMs": 8000
+        },
+        "to": 40,
+        "code": "invalid",
+        "fields": ["method"]
+      },
+      {
+        "why": "a header that isn't on the list",
+        "message": {
+          "type": "http.send",
+          "id": 41,
+          "request": "w-9",
+          "method": "POST",
+          "url": "http://192.0.2.10/api/v1/index/builds",
+          "headers": { "Host": "PASS" },
+          "timeoutMs": 8000
+        },
+        "to": 41,
+        "code": "invalid",
+        "fields": ["headers.Host"]
+      },
+      {
+        "why": "a path, not a name",
+        "message": {
+          "type": "app.saveFile",
+          "id": 42,
+          "name": "../library.json",
+          "mimeType": "application/json",
+          "text": "PASS"
+        },
+        "to": 42,
+        "code": "invalid",
+        "fields": ["name"]
+      },
+      {
+        "why": "an account that isn't one",
+        "message": {
+          "type": "secrets.set",
+          "id": 43,
+          "account": "USER",
+          "secrets": { "password": 5 }
+        },
+        "to": 43,
+        "code": "invalid",
+        "fields": ["account", "secrets.password"]
+      },
+      {
+        "why": "half a pixel",
+        "message": {
+          "type": "player.layout",
+          "id": 44,
+          "rect": { "x": 0.5, "y": 0, "w": 100, "h": 100 },
+          "fit": "contain",
+          "subtitles": { "lift": 0, "size": 100 }
+        },
+        "to": 44,
+        "code": "invalid",
+        "fields": ["rect.x"]
+      },
+      {
+        "why": "a range upside down",
+        "message": {
+          "type": "hello",
+          "id": 45,
+          "protocol": { "oldest": 2, "newest": 1 },
+          "buildId": "b"
+        },
+        "to": 45,
+        "code": "invalid",
+        "fields": ["protocol"]
+      }
+    ]
+  },
+  "app": {
+    "valid": [
+      {
+        "type": "hello.ok",
+        "id": 1,
+        "to": 1,
+        "protocol": { "oldest": 1, "newest": 1 },
+        "app": { "versionName": "1.0.0", "versionCode": 515000 },
+        "sdkInt": 30,
+        "ui": "tv",
+        "memory": { "totalMb": 1536, "lowRam": true },
+        "features": ["open-external", "save-file"],
+        "decoders": {
+          "video": [{ "codec": "h264", "maxHeight": 2160 }, { "codec": "mpeg2" }],
+          "audio": ["aac", "ac3", "eac3"]
+        },
+        "outputs": { "audio": [] }
+      },
+      { "type": "insets", "id": 2, "top": 96, "right": 0, "bottom": 63, "left": 0 },
+      {
+        "type": "player.tracks",
+        "id": 3,
+        "seq": 2,
+        "audio": [
+          { "id": "audio:0", "lang": "en", "isDefault": true, "playable": false },
+          { "id": "audio:1", "lang": "fr", "label": "French" }
+        ],
+        "text": [{ "id": "text:0", "lang": "ar" }]
+      },
+      { "type": "player.firstFrame", "id": 4, "seq": 2 },
+      { "type": "player.playing", "id": 5, "seq": 2 },
+      {
+        "type": "player.time",
+        "id": 6,
+        "seq": 2,
+        "sec": 1313.25,
+        "durationSec": 7440,
+        "buffered": { "fromSec": 1300, "toSec": 1360 }
+      },
+      { "type": "player.time", "id": 7, "seq": 1, "sec": 12 },
+      { "type": "player.stalled", "id": 8, "seq": 2 },
+      { "type": "player.paused", "id": 9, "seq": 2 },
+      { "type": "player.ended", "id": 10, "seq": 2 },
+      {
+        "type": "player.error",
+        "id": 11,
+        "seq": 2,
+        "kind": "http",
+        "httpStatus": 403,
+        "code": 2004
+      },
+      { "type": "player.error", "id": 12, "seq": 2, "kind": "decode", "soundAlone": true },
+      { "type": "player.released", "id": 13, "seq": 2 },
+      { "type": "media", "id": 14, "command": "pause" },
+      { "type": "media", "id": 15, "command": "seek", "sec": 90 },
+      {
+        "type": "http.answer",
+        "id": 16,
+        "to": 18,
+        "result": {
+          "ok": true,
+          "status": 429,
+          "finalUrl": "http://192.0.2.10/api/v1/handoff/ABCD",
+          "contentType": "application/json",
+          "retryAfter": "3",
+          "body": "{}"
+        }
+      },
+      {
+        "type": "http.answer",
+        "id": 17,
+        "to": 18,
+        "result": { "ok": false, "failure": "too-large", "approxBytes": 70000 }
+      },
+      {
+        "type": "secrets.value",
+        "id": 18,
+        "to": 20,
+        "secrets": { "username": "USER", "password": "PASS" }
+      },
+      { "type": "secrets.value", "id": 19, "to": 20, "secrets": null },
+      { "type": "ok", "id": 20, "to": 21 },
+      { "type": "library.copy", "id": 21, "to": 25, "copy": null },
+      {
+        "type": "library.copy",
+        "id": 22,
+        "to": 25,
+        "copy": "{\"format\":\"salon-export\",\"version\":1}"
+      },
+      { "type": "key", "id": 23, "action": "channelUp", "phase": "down" },
+      { "type": "back", "id": 24 },
+      { "type": "lifecycle", "id": 25, "state": "hidden", "playsOn": false },
+      { "type": "lifecycle", "id": 26, "state": "small", "playsOn": true },
+      { "type": "error", "id": 27, "to": 31, "code": "malformed" }
+    ],
+    "refused": [
+      {
+        "why": "an unknown type",
+        "message": { "type": "volume", "id": 28 },
+        "to": 28,
+        "code": "unknown-type"
+      },
+      {
+        "why": "the page's own message",
+        "message": { "type": "app.exit", "id": 29 },
+        "to": 29,
+        "code": "unknown-type"
+      },
+      {
+        "why": "kept for AND-12",
+        "message": { "type": "downloads.changed", "id": 30 },
+        "to": 30,
+        "code": "unsupported"
+      },
+      {
+        "why": "an event of no load",
+        "message": { "type": "player.playing", "id": 31 },
+        "to": 31,
+        "code": "invalid",
+        "fields": ["seq"]
+      },
+      {
+        "why": "an answer to nothing",
+        "message": { "type": "secrets.value", "id": 32, "secrets": { "password": "PASS" } },
+        "to": 32,
+        "code": "invalid",
+        "fields": ["to"]
+      },
+      {
+        "why": "a kind of error the port doesn't have",
+        "message": {
+          "type": "player.error",
+          "id": 33,
+          "seq": 2,
+          "kind": "http://provider.example/USER"
+        },
+        "to": 33,
+        "code": "invalid",
+        "fields": ["kind"]
+      },
+      {
+        "why": "a command the media session doesn't have",
+        "message": { "type": "media", "id": 34, "command": "load" },
+        "to": 34,
+        "code": "invalid",
+        "fields": ["command"]
+      },
+      {
+        "why": "a key that isn't an action",
+        "message": { "type": "key", "id": 35, "action": "volumeUp", "phase": "down" },
+        "to": 35,
+        "code": "invalid",
+        "fields": ["action"]
+      },
+      {
+        "why": "neither a TV nor a phone",
+        "message": {
+          "type": "hello.ok",
+          "id": 36,
+          "to": 1,
+          "protocol": { "oldest": 1, "newest": 1 },
+          "app": { "versionName": "1.0.0", "versionCode": 1 },
+          "sdkInt": 30,
+          "ui": "car",
+          "memory": { "totalMb": 1024, "lowRam": true },
+          "features": [],
+          "decoders": { "video": [], "audio": [] },
+          "outputs": { "audio": [] }
+        },
+        "to": 36,
+        "code": "invalid",
+        "fields": ["ui"]
+      }
+    ]
+  }
+}
