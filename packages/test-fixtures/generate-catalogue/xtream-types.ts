@@ -25,6 +25,9 @@ export interface XtreamLiveStream {
   thumbnail: string;
 }
 
+/** The title's number in TMDB, in the ways panels write it, and "none" in as many (CMP-06). */
+export type XtreamTmdb = number | string | null;
+
 export interface XtreamVodStream {
   num: number;
   name: string;
@@ -41,7 +44,7 @@ export interface XtreamVodStream {
   container_extension: string;
   custom_sid: string;
   direct_source: string;
-  tmdb: string;
+  tmdb: XtreamTmdb;
 }
 
 export interface XtreamSeries {
@@ -63,7 +66,7 @@ export interface XtreamSeries {
   rating_5based: number;
   backdrop_path: string[];
   youtube_trailer: string;
-  tmdb: string;
+  tmdb: XtreamTmdb;
   episode_run_time: string;
   category_id: string;
   category_ids: number[];
@@ -161,7 +164,7 @@ export interface XtreamSeriesInfo {
     rating_5based: number;
     backdrop_path: string[];
     youtube_trailer: string;
-    tmdb: string;
+    tmdb: XtreamTmdb;
     episode_run_time: string;
     category_id: string;
     category_ids: number[];

@@ -2,7 +2,7 @@
 // ADR-0004 §3; research §2.3, §2.7). One entry at a time: an entry that isn't an object, has no
 // usable ID or name, or repeats an ID is a broken item, which the caller skips and counts
 // (`DATA_PARTIAL` in the log); it never breaks a list. Fields outside the domain model
-// (`direct_source`, `custom_sid`, `tmdb`, …) are never read.
+// (`direct_source`, `custom_sid`, …) are never read, and on a device neither are `genre` and `tmdb`.
 import {
   itemTitleOf,
   type CatalogueKind,
@@ -134,6 +134,19 @@ export function readRating(fields: Fields): number | undefined {
     : undefined;
 }
 
+/** TMDB's numbers are `int32` (its public documentation of a film's, read on 2026-12-25). */
+const MAX_TMDB_ID = 2 ** 31 - 1;
+
+/**
+ * `tmdb`: a whole number from 1 on, as a number or as its digits. A panel writes `""`, `null`, `0` or
+ * `"0"` for a title without one. Anything else says nothing either: a fraction, a word, an address, or
+ * IMDb's number (`tt…`). Whether it is this title's is the match's to say (CMP-06 §3).
+ */
+function readTmdbId(value: unknown): number | undefined {
+  const id = readCount(value);
+  return id !== undefined && id > 0 && id <= MAX_TMDB_ID ? id : undefined;
+}
+
 /**
  * The category asked for first (none for a detail's own item or the server's whole list), then
  * the item's own `category_id` and `category_ids` (XUI), as strings without repeats.
@@ -170,8 +183,11 @@ function addTitleFields(item: MutableItem, fields: Fields, role: SourceDeps['rol
   if (year !== undefined) item.year = year;
   const rating = readRating(fields);
   if (rating !== undefined) item.rating = rating;
-  const genre = role === 'server' ? readText(fields['genre']) : undefined;
+  if (role !== 'server') return;
+  const genre = readText(fields['genre']);
   if (genre !== undefined) item.genre = genre;
+  const tmdbId = readTmdbId(fields['tmdb']);
+  if (tmdbId !== undefined) item.tmdbId = tmdbId;
 }
 
 /**
@@ -182,8 +198,8 @@ function addTitleFields(item: MutableItem, fields: Fields, role: SourceDeps['rol
  * `name` is the raw name. `title` is it for a channel; for a film or a series it is the clean title
  * (US-29b) of the provider's own `title`, else of the name, and `year` is the provider's, else the
  * one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
- * episode). A film's or a series' `genre`, as the list writes it, is for the home server's index
- * alone (US-64): no device's list or cache grows by it.
+ * episode). A film's or a series' `genre`, as the list writes it, and its TMDB number are for the home
+ * server alone (US-64, CMP-06): no device's list or cache grows by them.
  */
 export function readItem(
   kind: CatalogueKind,
