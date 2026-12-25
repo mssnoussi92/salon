@@ -7,6 +7,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES } from '../../styles/index.ts';
 import styles from './settings.module.css';
+import logo from './tmdb-logo.svg';
 
 /** TMDB's own words, which its terms ask for: never translated, never changed (CMP-06 §9). */
 const TMDB_NOTICE =
@@ -30,7 +31,8 @@ export function FilmDatabaseCard({ id }: { readonly id: string }) {
         <p id={titleId} class={styles.filmsTitle}>
           {t('diagnostics.fact.films')}
         </p>
-        {/* CMP-06 5b: TMDB's logo, at the line's end, smaller than Salon's own mark (US-73 AC6). */}
+        {/* TMDB's own file, never changed: SEC-08 knows it by its hash (ADR-0001 §1). */}
+        <img class={styles.filmsLogo} src={logo} alt="TMDB" />
       </div>
       <p class={styles.filmsText}>{t('settings.films.use')}</p>
       <p class={styles.filmsText} lang="en" dir="ltr">

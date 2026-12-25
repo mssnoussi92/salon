@@ -11,6 +11,7 @@ import {
   type SettingsHarness,
   type SettingsOptions,
 } from './test-support.tsx';
+import logo from './tmdb-logo.svg';
 
 afterEach(stopSettings);
 
@@ -55,13 +56,30 @@ describe('with a key on the home server', () => {
       await about({ uiMode });
       expect(lines()).toEqual([
         'Film database',
-        'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text.',
+        'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
         NOTICE,
         'www.themoviedb.org',
       ]);
       expect(card()?.parentElement?.lastElementChild).toBe(card());
+      // TMDB's logo, named, at the end of the title's line.
+      const images = document.querySelectorAll<HTMLImageElement>('main img');
+      expect(images).toHaveLength(1);
+      expect(images[0]?.getAttribute('src')).toBe(logo);
+      expect(images[0]?.alt).toBe('TMDB');
+      expect(images[0]?.hasAttribute('style')).toBe(false);
+      expect(images[0]?.previousElementSibling?.textContent).toBe('Film database');
+      expect(images[0]?.nextElementSibling).toBeNull();
       // Text, not a link.
       expect(document.querySelector('main a')).toBeNull();
+    },
+  );
+
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    '%s: the same with a key that is refused',
+    async (uiMode) => {
+      await about({ uiMode, health: saying('refused') });
+      expect(lines()).toContain(NOTICE);
+      expect(card()?.querySelectorAll('img[alt="TMDB"]')).toHaveLength(1);
     },
   );
 
@@ -69,7 +87,7 @@ describe('with a key on the home server', () => {
     await about({ uiMode: 'touch', locale: 'fr-FR' });
     expect(lines()).toEqual([
       'Base de films',
-      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte.',
+      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
       NOTICE,
       'www.themoviedb.org',
     ]);

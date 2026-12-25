@@ -438,3 +438,45 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
     });
   }
 });
+
+describe('About’s Film database card: TMDB’s logo (CMP-06, US-73 AC6)', () => {
+  for (const [mode, locale, width, height] of [
+    ['touch', 'fr-FR', 360, 740],
+    ['touch', 'en-GB', 884, 1000],
+    ['desktop', 'fr-FR', 1366, 768],
+    ['tv', 'fr-FR', 1920, 1080],
+    ['tv', 'en-GB', 1366, 650],
+  ] as const) {
+    it(`${mode} ${String(width)}×${String(height)}: whole, at the end of the title’s line, smaller than Salon’s mark`, async () => {
+      await browser.viewport(width, height);
+      await startSettings({
+        uiMode: mode,
+        locale,
+        open: '/about',
+        licences: () => Promise.resolve<unknown>(LICENCES_BODY),
+        health: () => Promise.resolve<unknown>({ tmdbKey: 'present' }),
+      });
+      await atRest();
+      const logo = document.querySelector<HTMLImageElement>('main img[alt="TMDB"]');
+      const card = logo?.closest('section');
+      const title = logo?.previousElementSibling;
+      const mark = [...document.querySelectorAll('main p')].find((p) => p.textContent === 'Salon');
+      if (!logo || !card || !title || !mark) throw new Error('no card, logo or mark');
+      await logo.decode();
+      const box = logo.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(mark);
+      const word = text.getBoundingClientRect();
+      // The wordmark's letters are about 0.7 of its type size high; its box is a whole line.
+      const letters = 0.7 * Number.parseFloat(getComputedStyle(mark).fontSize);
+      expect(box.width).toBeLessThan(word.width);
+      expect(box.height).toBeLessThan(letters);
+      expect(box.width / box.height).toBeCloseTo(logo.naturalWidth / logo.naturalHeight, 0);
+      const line = title.getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(line.right);
+      expect(box.top + box.height / 2).toBeCloseTo(line.top + line.height / 2, 0);
+      expect(box.right).toBeLessThan(card.getBoundingClientRect().right);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
+});
