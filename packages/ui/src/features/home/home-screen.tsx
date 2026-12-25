@@ -7,8 +7,7 @@
 //   on its remembered card; Up from the first row reaches the tabs. Back is the shell's: "Leave
 //   Salon?" (a rail scrolled sideways goes back to its first card first, UI-04).
 // - Anchored scrolling (05 §5.3 rule 4): the focused row sits at the top of the content area, the
-//   first row where it starts. TV moves the page's track by one transform and slides the header
-//   away below the first row (05 §3.2); desktop keys scroll the page there. The rows' positions are
+//   first row where it starts. TV moves the page's track by one transform; desktop keys scroll the page there. The rows' positions are
 //   measured once per layout, never on a key press (04 §7.3). Touch scrolls natively, rails sideways
 //   with snapping (05 §5.8); a tap plays or opens.
 // - Continue watching (US-40): OK or a tap resumes at once (05 §4.5). On touch each card carries a
@@ -37,10 +36,9 @@ import { Icon } from '../../icons/index.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { sectionDef } from '../../shell/header/sections.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
-import { HEADER_SLIDE_REM, layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
+import { layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { TABLET_QUERY, useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -474,13 +472,6 @@ interface Measured {
   readonly rootPx: number;
 }
 
-/**
- * TV: the header's slide (11rem) leaves the screen's top 2rem above the safe area (12.375rem down
- * the header, less the slide and the 3.375rem margin, 05 §3.2), so a row below the first stops
- * 2rem short of its place to sit at the top of the content area, inside the safe area.
- */
-const COLLAPSED_LEAD_REM = 2;
-
 /** TV: the page's end stops at the safe area, 54 px above the screen's bottom (05 §3.2). */
 const SAFE_AREA_REM = 3.375;
 
@@ -488,7 +479,6 @@ const SAFE_AREA_REM = 3.375;
 function Content({ model, mode }: { readonly model: HomeModel; readonly mode: UiMode }) {
   const rows = useStore(model.rows);
   const screen = useRailScreen(mode);
-  const slide = useHeaderSlide();
   const { engine, scope, scoped } = useFocusEngine();
   const track = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<string, HTMLElement>());
@@ -508,7 +498,7 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
   const order = keys.join(' ');
 
   // What the anchored scrolling knows: the measure, the focused section, whether it was placed; on
-  // TV how far the page is moved up in all (the header's slide, then the track) and whether by hand.
+  // TV how far the page is moved up and whether by hand.
   const state = useRef<{
     measured: Measured | null;
     focused: string | undefined;
@@ -517,8 +507,8 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     y: number;
     byHand: boolean;
   }>({ measured: null, focused: undefined, placed: false, flushed: '', y: 0, byHand: false });
-  const latest = useRef({ mode, slide });
-  latest.current = { mode, slide };
+  const latest = useRef(mode);
+  latest.current = mode;
 
   /** Puts section `key` at the top of the content area; `instant` keeps a place (no slide). */
   const place = useRef((key: string, instant: boolean): void => {
@@ -529,13 +519,10 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     const index = m.keys.indexOf(key);
     if (index === -1) return;
     const delta = (m.tops[index] ?? 0) - (m.tops[0] ?? 0);
-    const { mode: now, slide: slideHeader } = latest.current;
-    if (now === 'tv') {
-      slideHeader(index > 0);
-      const offset =
-        index === 0 ? 0 : Math.max(0, Math.round(delta - COLLAPSED_LEAD_REM * m.rootPx));
+    if (latest.current === 'tv') {
+      const offset = Math.max(0, Math.round(delta));
       const first = instant || !s.placed;
-      s.y = index === 0 ? 0 : HEADER_SLIDE_REM * m.rootPx + offset;
+      s.y = offset;
       s.byHand = false;
       element.style.transition = first ? 'none' : '';
       element.style.transform = offset === 0 ? '' : `translateY(${String(-offset)}px)`;
@@ -581,7 +568,7 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
         rootPx,
       };
       const { focused, byHand } = s;
-      if (focused !== undefined && !byHand && latest.current.mode === 'tv') place(focused, true);
+      if (focused !== undefined && !byHand && latest.current === 'tv') place(focused, true);
     };
     measure();
     if (typeof ResizeObserver !== 'function') return undefined;
@@ -601,8 +588,7 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     // `keys` is read through `order`, its string; `place` and `scoped` are stable.
   }, [order, screen, mode]);
 
-  // TV, by hand (CHORE-SCREEN-20): px, not sections, until the next key. The header's slide is the
-  // first of them, as on every page under it (page-scroll.ts).
+  // TV, by hand (CHORE-SCREEN-20): px, not sections, until the next key.
   const move = (px: number, transition: string): boolean => {
     const s = state.current;
     const element = track.current;
@@ -612,16 +598,14 @@ function Content({ model, mode }: { readonly model: HomeModel; readonly mode: Ui
     const max = Math.max(s.y, end - window.innerHeight);
     const y = Math.max(0, Math.min(s.y + px, max));
     if (y === s.y) return false;
-    // A focus in the header would keep it there, over the page (05 §3.2).
+    // A focus in the top line would keep the next arrow there, over a page that has moved.
     if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
       engine.focus(scope, { source: 'pointer' });
     }
     s.y = y;
     s.byHand = true;
-    slide(y > 0);
-    const own = Math.max(0, y - HEADER_SLIDE_REM * rootPx);
     element.style.transition = transition;
-    element.style.transform = own === 0 ? '' : `translateY(${String(-own)}px)`;
+    element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
     return true;
   };
   const follow = (): void => {

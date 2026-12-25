@@ -1,19 +1,12 @@
 // The header's state (UI-07; 05 UX-5, §3.2, §5.4): framework-free, so its rules are tested without
 // a view. It follows the navigation's section (the selected tab), selects a tab 350 ms after the
 // focus lands on it (keys or the LG pointer) and keeps the focus there, moves into the content at
-// once on OK or Down, ticks the clock each minute, and slides the header away in TV mode while the
-// screen's list is past its first line and the focus isn't in the header.
-import { derived, writable } from '@salon/core/app';
+// once on OK or Down, and ticks the clock each minute.
+import { writable } from '@salon/core/app';
 import type { Clock, ReadableStore, Unsubscribe } from '@salon/core/ports';
 import type { FocusEngine, FocusSource } from '@salon/focus';
-import { screenScope, type NavigationController } from '../navigation.ts';
-import type {
-  HeaderAccountsView,
-  HeaderAccountView,
-  HeaderControl,
-  HeaderOptions,
-  TopSection,
-} from '../types.ts';
+import type { NavigationController } from '../navigation.ts';
+import type { HeaderAccountsView, HeaderAccountView, HeaderOptions, TopSection } from '../types.ts';
 import { sectionDef, TOP_SECTIONS } from './sections.ts';
 
 /** The header's focus scope: its IDs are `header/…`, apart from every screen's (`s<n>/…`). On touch, the title's line. */
@@ -23,9 +16,9 @@ export const HEADER_SCOPE = 'header';
 export const TABLE_SCOPE = 'table';
 
 /**
- * The scope of the banner under the header at the top of Home ("Update available", CORE-13; 05
- * §4.5), between the header's and the screen's: Up from Home's first row reaches it, Up again the
- * tabs (05 §5.4). The focus there keeps the header in view, as the header's own does.
+ * The scope of the banner under the top line at the top of Home ("Update available", CORE-13; 05
+ * §4.5), between the line's and the screen's: Up from Home's first row reaches it, Up again the
+ * tabs (05 §5.4).
  */
 export const BANNER_SCOPE = 'banner';
 
@@ -44,31 +37,20 @@ export function tabOf(id: string | undefined): TopSection | undefined {
   return TOP_SECTIONS.find((section) => section.id === name)?.id;
 }
 
-const inScope = (id: string, scope: string): boolean => id === scope || id.startsWith(`${scope}/`);
-
-/** In the header, or in the banner under it: TV keeps both in view (05 §3.2). */
-const inHeader = (id: string | undefined): boolean =>
-  id !== undefined && (inScope(id, HEADER_SCOPE) || inScope(id, BANNER_SCOPE));
-
 export interface HeaderModelOptions extends HeaderOptions {
   readonly clock: Clock;
   readonly engine: Pick<FocusEngine, 'focused'>;
-  readonly navigation: Pick<
-    NavigationController,
-    'section' | 'path' | 'screen' | 'navigate' | 'focusScreen'
-  >;
+  readonly navigation: Pick<NavigationController, 'section' | 'path' | 'navigate' | 'focusScreen'>;
 }
 
-export interface HeaderModel extends HeaderControl {
-  /** The selected tab: the top screen's section; null hides the header (Welcome, a detail page, the player). */
+export interface HeaderModel {
+  /** The selected tab: the top screen's section; null: a screen that has none (Welcome, a detail page, the player). */
   readonly section: ReadableStore<TopSection | null>;
   /** The clock's time, epoch ms, renewed as each minute starts. */
   readonly now: ReadableStore<number>;
   readonly account: ReadableStore<HeaderAccountView | null>;
   /** The view the chip names with two or more saved accounts (US-69); null with one. */
   readonly several: ReadableStore<HeaderAccountsView | null>;
-  /** TV: both lines slid up out of view (05 §3.2). The view ignores it in the other modes. */
-  readonly collapsed: ReadableStore<boolean>;
   /** A tab got the focus: by keys or the pointer, it is selected after 350 ms unless the focus moves on. */
   focused(section: TopSection, source: FocusSource): void;
   /**
@@ -116,26 +98,11 @@ export function createHeaderModel(options: HeaderModelOptions): HeaderModel {
     else navigation.navigate(path);
   };
 
-  // The slide: a screen's list reports leaving its first line; the top screen's report counts.
-  const scrolled = writable(false);
-  let shownKey = navigation.screen.get().key;
-  const stopScreen = navigation.screen.subscribe((state) => {
-    if (state.key === shownKey) return;
-    shownKey = state.key;
-    scrolled.set(false);
-  });
-  const focusInHeader = derived([engine.focused], ([target]) => inHeader(target?.id));
-  const collapsed = derived(
-    [scrolled, focusInHeader],
-    ([isScrolled, inside]) => isScrolled && !inside,
-  );
-
   return {
     section: navigation.section,
     now,
     account: options.account.active,
     several: options.account.several ?? writable(null),
-    collapsed,
 
     focused(section, source) {
       cancel();
@@ -159,15 +126,10 @@ export function createHeaderModel(options: HeaderModelOptions): HeaderModel {
       return true;
     },
 
-    scrolled(scope, value) {
-      if (scope === screenScope(navigation.screen.get().key)) scrolled.set(value);
-    },
-
     dispose() {
       cancel();
       stopClock();
       stopFocus();
-      stopScreen();
     },
   };
 }

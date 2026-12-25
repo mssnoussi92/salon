@@ -213,8 +213,8 @@ export interface NavigateOptions {
   readonly keepFocus?: boolean;
 }
 
-/** What Back did (US-12): closed a dialog, popped a screen, or asked "Leave Salon?" at the root. */
-export type BackOutcome = 'overlay' | 'screen' | 'root';
+/** What Back did (US-12): closed a dialog, went to the top line (05 §5.2 row 7), popped a screen, or asked "Leave Salon?" at the root. */
+export type BackOutcome = 'overlay' | 'top-line' | 'screen' | 'root';
 
 /**
  * The app's own navigation stack (ADR-0006 §4). The top screen is mirrored into the address bar
@@ -458,15 +458,6 @@ export interface HeaderOptions {
   readonly account: HeaderAccount;
 }
 
-/**
- * The header as screens see it (UI-07; 05 §3.2): a list or grid tells it when it leaves its first
- * line, and in TV mode both header lines slide away. `useHeaderSlide()` in a view does it.
- */
-export interface HeaderControl {
-  /** `scope`: the reporting screen's (only the top screen counts); `scrolled`: it is past its first line. */
-  scrolled(scope: string, scrolled: boolean): void;
-}
-
 /** What the root hands to every screen model and, through `useApp()`, to views (04 §2.3). */
 export interface AppContext {
   readonly env: AppEnv;
@@ -481,9 +472,12 @@ export interface AppContext {
   readonly ui: UiModeControl;
   readonly video: VideoSlot;
   readonly navigation: Navigation;
+  /**
+   * Whether Back goes to the top line from where the focus is (05 §5.2 row 7): a list then moves its view
+   * to its top and leaves the key to the shell. Absent: it never does (a test's shell).
+   */
+  readonly climbs?: () => boolean;
   readonly overlays: Overlays;
-  /** Absent when the shell has no header (a test's shell). */
-  readonly header?: HeaderControl;
   /**
    * The stage's stores (UI-13b): a screen writes them with `useTitleLine`, `useTableSlot` and the other
    * hooks of shell/stage, never directly. Absent: the hooks do nothing (a test's shell). On touch the

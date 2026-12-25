@@ -14,7 +14,7 @@ import { useApp } from '../context.ts';
 import { FocusScope, FocusZone } from '../focus/index.ts';
 import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, tabId, type HeaderModel } from '../header/header-model.ts';
-import { useSwitcher, useTabKeys } from '../header/header.tsx';
+import { useSwitcher, useTabKeys } from '../header/controls.ts';
 import { TOP_SECTIONS } from '../header/sections.ts';
 import type { HeaderAccountsView, HeaderAccountView, TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
@@ -33,6 +33,8 @@ export interface LineLook {
   readonly accountsWords: string | undefined;
   /** The TV's: words that stand there only while the remote is on the control (05 §4.4). */
   readonly onFocus?: string | undefined;
+  /** The TV's, with one account chosen of several: its name stays, on a ground of its own over the light. */
+  readonly named?: string | undefined;
   readonly mark: string | undefined;
   readonly danger: string | undefined;
   readonly clock: string | undefined;
@@ -127,6 +129,7 @@ function Accounts(
       type="button"
       class={cx(
         look.accounts,
+        chosen && look.named,
         FOCUS_RING_CLASSES.ring,
         onFocus !== undefined && FOCUS_RING_CLASSES.fill,
         INTERACTION_CLASSES.control,

@@ -13,7 +13,7 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
 import { useApp, useUiMode } from '../context.ts';
 import { FocusScope, FocusZone } from '../focus/index.ts';
 import { TABLE_SCOPE, tabId, type HeaderModel } from '../header/header-model.ts';
-import { useTabKeys } from '../header/header.tsx';
+import { useTabKeys } from '../header/controls.ts';
 import type { SlotKey, StageControl, TableSlot } from '../stage/types.ts';
 import { useMediaQuery, useTouchLayout } from '../touch-layout.ts';
 import type { TopSection } from '../types.ts';

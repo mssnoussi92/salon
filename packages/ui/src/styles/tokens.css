@@ -43,7 +43,8 @@
      `on-mark` on a fill made of a mark's colour (a status chip): ink, linen inside a focused control
      (focus-ring.css), where the mark itself is ink. */
   --color-text-primary: #fff3ec;
-  --color-text-secondary: #e9c3d6;
+  --color-text-on-wall: #e9c3d6;
+  --color-text-secondary: var(--color-text-on-wall);
   --color-text-tertiary: #b08cb6;
   --color-text-on-table: #c9bdf2;
   --color-text-disabled: #7d6884;

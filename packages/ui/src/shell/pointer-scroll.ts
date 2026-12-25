@@ -80,7 +80,7 @@ interface Finger {
   y: number;
 }
 
-/** Listens to the whole screen: the header over the page, and the margins beside it, count too. */
+/** Listens to the whole screen: the top line over the page, and the margins beside it, count too. */
 function listen(
   clock: Pick<Clock, 'after'>,
   covered: () => boolean,
@@ -227,15 +227,10 @@ export function usePointerScroll(page: Moved): void {
   }, [tv, clock, overlays]);
 }
 
-/** How far the TV header's slide moves the screen up, in rem (shell.module.css `.collapsed`). */
-export const HEADER_SLIDE_REM = 11;
-
 /**
- * The page's top in the document as laid out, in px: 0 on a page of its own; on a top-level screen
- * the header's room less the page margin (UI-07), as the header is fixed over the screen's top and
- * the page's top padding keeps the focus clear of it; on the laptop the table's top (UI-13b). No
- * transform counts (the TV's shift, the header's slide), so a shift or a slide under way never skews
- * the view.
+ * The page's top in the document as laid out, in px: on the TV and the laptop from the table's edge
+ * (UI-13b), on touch from the title's line. No transform counts (the TV's shift), so a shift under way
+ * never skews the view.
  */
 export function layoutTop(page: HTMLElement): number {
   let top = 0;

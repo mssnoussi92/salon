@@ -16,14 +16,13 @@ import { AppContextProvider, useUiMode } from './context.ts';
 import { desktopStage } from './desktop/entry.ts';
 import { FocusProvider, FocusScope } from './focus/index.ts';
 import { SCOPE_ATTRIBUTE } from './focus-keeper.ts';
-import { Header } from './header/header.tsx';
 import type { HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
-import { PLAIN_STAGE } from './stage/stage-store.ts';
 import type { StageControl } from './stage/types.ts';
 import { touchStage, useHasTitleLine } from './touch/entry.ts';
+import { tvFrame } from './tv/entry.ts';
 import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
 import { BannerHost, UpdateBanner } from './update-banner.tsx';
 import { useStore } from './use-store.ts';
@@ -55,7 +54,7 @@ export function ShellView(props: ShellViewProps) {
             {context.env.staging && <StagingBadge />}
           </div>
         ) : (
-          <HeaderFrame
+          <Frame
             header={header}
             stage={stage}
             navigation={navigation}
@@ -66,7 +65,7 @@ export function ShellView(props: ShellViewProps) {
           >
             {screen}
             <OverlayHost overlays={overlays} />
-          </HeaderFrame>
+          </Frame>
         )}
       </FocusProvider>
     </AppContextProvider>
@@ -84,21 +83,19 @@ const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => un
 const NOWHERE: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
 /**
- * The shell with what stands around a screen. TV: the header above a screen of its section, the space
- * it takes kept at the top (`--header-block-size`), and the screen slid up with it while it is
- * collapsed. The laptop (UI-13b): the wall with its line, over the screen, which its stylesheet makes
- * the table (desktop/). Touch (UI-13c): the title's line at the top, the table at the foot
+ * The shell with what stands around a screen, by mode, each in a chunk of its own (around.ts). The TV
+ * and the laptop (UI-13b): the wall with its top line, and the table, which is the screen itself
+ * (tv/, desktop/). Touch (UI-13c): the title's line at the top, the table at the foot
  * (`--nav-block-end-size`) or, on a phone held sideways, at the inline start
- * (`--nav-inline-start-size`), the lamp's light behind the page. One frame for every mode, its
+ * (`--nav-inline-start-size`), the lamp's light behind the page. One element for every mode, its
  * children at fixed places, so a change of mode or of size keeps the screen (US-15 AC4).
- * The Staging badge goes into the TV's header while it shows (it would sit on the header's tabs);
- * elsewhere it hangs from the top edge, above every screen's first control, on touch down the side.
- * The banners at the top of Home sit between the header and the screen, in the page's flow, and
- * slide away with the header in TV mode: the accounts' (US-09; US-69: up to two under All accounts)
- * while they have something to say and Home is the top screen, then "Update available" (CORE-13)
- * when the UpdateService offers it (on Home only); most urgent first, two at most (05 §4.5).
+ * The Staging badge hangs from the top edge, above every screen's first control, on touch down the side.
+ * The banners at the top of Home sit between the top line and the screen: the accounts' (US-09;
+ * US-69: up to two under All accounts) while they have something to say and Home is the top screen,
+ * then "Update available" (CORE-13) when the UpdateService offers it (on Home only); most urgent
+ * first, two at most (05 §4.5).
  */
-function HeaderFrame(props: {
+function Frame(props: {
   readonly header: HeaderModel;
   readonly stage: StageControl;
   readonly navigation: NavigationController;
@@ -111,7 +108,6 @@ function HeaderFrame(props: {
   const { header, stage, navigation } = props;
   const word = navigation.touchLight;
   const section = useStore(header.section);
-  const collapsed = useStore(header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
   const own = useStore(props.banner ?? NO_BANNER);
   const said = useStore(own?.count ?? NOTHING);
@@ -119,16 +115,13 @@ function HeaderFrame(props: {
   const mode = useUiMode();
   const touch = mode === 'touch';
   const tv = mode === 'tv';
-  // The TV's rebuilt screens stand on the stage (UI-21): the header is the wall's top line (05 §3.2).
-  const staged = useStore(stage.now).tableTop !== PLAIN_STAGE.tableTop;
-  // The header's room and the banner's are CSS there; on the laptop the wall is in the page.
-  const kept = tv || touch;
   // A screen waited for its mode's chunk; a device switched to another mode asks for it now.
   useEffect(() => {
-    loadAround(mode)?.catch(() => undefined);
+    loadAround(mode).catch(() => undefined);
   }, [mode]);
   const around = useStore(touch ? touchStage : NOWHERE);
   const laptop = useStore(mode === 'desktop' ? desktopStage : NOWHERE);
+  const television = useStore(tv ? tvFrame : NOWHERE);
   const notice = useStore(touch ? stage.parts.notice : NOWHERE);
   const hasLine = useHasTitleLine(header, stage);
   const shown = touch ? hasLine : section !== null;
@@ -141,14 +134,15 @@ function HeaderFrame(props: {
     <div
       class={cx(
         styles.shell,
-        shown && kept && styles.withHeader,
-        shown && collapsed && styles.collapsed,
-        banners > 0 && kept && styles.withBanner,
+        shown && touch && styles.withHeader,
+        banners > 0 && styles.withBanner,
         banners > 1 && styles.twoBanners,
       )}
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
-      {tv && <Header model={header} oneLine={staged} />}
+      {television !== null && (
+        <television.TvFrame model={header} stage={stage} navigation={navigation} />
+      )}
       {laptop !== null && (
         <laptop.DesktopStage model={header} stage={stage} navigation={navigation} />
       )}
@@ -162,7 +156,7 @@ function HeaderFrame(props: {
       )}
       {props.children}
       {around !== null && <around.TouchTable model={header} stage={stage} />}
-      {props.staging && !(tv && shown) && <StagingBadge />}
+      {props.staging && <StagingBadge />}
     </div>
   );
 }

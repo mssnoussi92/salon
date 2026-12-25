@@ -186,7 +186,7 @@ function PanedSettings({ model, mode }: { readonly model: SettingsModel; readonl
   const { t } = useTranslator();
   // Another section's pane is another page to measure.
   useStore(model.selected);
-  const { page, reveal } = usePageReveal(mode, { underHeader: true });
+  const { page, reveal } = usePageReveal(mode);
   return (
     <div class={styles.page} ref={page}>
       <FocusZone id="page" layout="column" defaultChild="panes" reveal={reveal}>

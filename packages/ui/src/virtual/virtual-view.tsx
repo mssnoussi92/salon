@@ -173,6 +173,8 @@ class Core<T> implements PaintedList<T> {
   /** The geometry is newer than the last render: its columns and sizes are the component's to give. */
   stale = false;
   images: ImagePipeline | undefined;
+  /** Whether Back is the shell's from here (05 §5.2 row 7): the TV's Live TV, Movies and Series. */
+  climbs: (() => boolean) | undefined;
   carry = 0;
   /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
   frame = 0;
@@ -576,10 +578,18 @@ class Core<T> implements PaintedList<T> {
     this.frame = 0;
   }
 
-  /** The feature's Back first, then Back to the start (US-12 AC5). */
+  /**
+   * The feature's Back first, then Back to the start (US-12 AC5). Where Back goes to the top line only the
+   * view goes to its top: the list keeps its place, and Down leads there again (05 §5.2 row 7).
+   */
   readonly back = (at: FocusTarget): boolean => {
     if (this.props.onBack?.(at) === true) return true;
     if (!this.scrolled) return false;
+    if (this.climbs?.() === true) {
+      this.write(0, false, 0);
+      this.refresh();
+      return false;
+    }
     const now = this.engine.focused.get();
     this.engine.focus(this.list, { index: 0 });
     // Already there, and the wheel or a finger took the view away: the engine reveals nothing then.
@@ -828,12 +838,13 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
   const { engine, scoped } = useFocusEngine();
   const [, setVersion] = useState(0);
   const ref = useRef<Core<T> | null>(null);
-  const { clock } = useApp();
+  const { clock, climbs } = useApp();
   if (ref.current === null) {
     ref.current = new Core<T>(engine, clock, () => setVersion((n) => n + 1));
   }
   const core = ref.current;
   core.images = useImagePipeline();
+  core.climbs = climbs;
   core.props = props;
   core.list = scoped(props.id);
   const second = props.type === 'column' ? props.second : undefined;

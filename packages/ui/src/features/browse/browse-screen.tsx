@@ -37,7 +37,6 @@ import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useImagePipeline, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery, useTouchLayout, type TouchLayout } from '../../shell/touch-layout.ts';
 import { useStage } from '../../shell/stage/use-stage.ts';
@@ -487,8 +486,6 @@ function Panel(props: {
 /** The TV's half of the screen (UI-21): its chunk, or null in the other modes and without it. */
 type TvBrowse = typeof import('./tv-browse.tsx');
 
-const NO_SLIDE = (): void => undefined;
-
 /** The TV's painter of these posters (UI-21), once its half of the screen is there. */
 function usePaintedWall(model: BrowseModel, tv: TvBrowse | null) {
   const app = useApp();
@@ -520,25 +517,7 @@ function GridArea(props: {
   const Tile = useMemo(() => posterTile(model), [model]);
   const touchLayout = useTouchLayout(mode);
   const painted = usePaintedWall(model, tv);
-  const headerSlides = useHeaderSlide();
-  // Over the TV's stage the top line stays (UI-21; 05 §3.2).
-  const slide = tv === null ? headerSlides : NO_SLIDE;
-  // The TV header follows the grid on screen: a new grid starts at its top (05 §3.2).
-  const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
-  const onScrolled = useMemo(
-    () => (scrolled: boolean) => {
-      reported.current = { id: model.gridId.get(), scrolled };
-      slide(scrolled);
-    },
-    [model, slide],
-  );
   const shown = list.s === 'ready' && items.length > 0;
-  useLayoutEffect(() => {
-    if (reported.current?.id !== gridId && reported.current?.scrolled === true) {
-      reported.current = null;
-      slide(false);
-    }
-  }, [gridId, shown, slide]);
   // A later visit (05 §4.7): the focus goes to the remembered poster once the grid is there,
   // unless it has left the screen (a header tab) or an arrow has moved it (`arrowDrops`). The
   // first list to settle spends it: with no poster (an emptied Favourites, a failure, a cancel)
@@ -590,7 +569,6 @@ function GridArea(props: {
           }
           {...(painted === undefined ? {} : { painted })}
           entryIndex={() => model.entryIndex()}
-          onScrolled={onScrolled}
           brisk={tv !== null}
           byHand={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
@@ -849,7 +827,6 @@ function PanedBrowse({ model, mode, restore, tv, from }: LayoutProps) {
   const place = tv?.TV_PLACES;
   return (
     <div class={place === undefined ? styles.page : place.page}>
-      {tv !== null && <tv.BrowseStage model={model} />}
       <FocusZone
         id="page"
         layout="row"

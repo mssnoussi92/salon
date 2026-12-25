@@ -16,7 +16,6 @@ import type { I18n } from '../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from './create-shell.ts';
 import { FocusZone } from './focus/index.ts';
 import { engineFocusKeeper } from './focus-keeper.ts';
-import { useHeaderSlide } from './header/header.tsx';
 import type { HeaderModel } from './header/header-model.ts';
 import { defineScreen } from './screen.ts';
 import styles from './shell.module.css';
@@ -36,23 +35,14 @@ interface CtxModel extends ScreenModel {
 }
 const modelOf = (ctx: AppContext): CtxModel => ({ ctx, dispose: () => undefined });
 
-/** A list that tells the header it left its first line (UI-04 `onScrolled`), and opens a dialog. */
-function Row() {
-  const slide = useHeaderSlide();
-  return (
-    <FocusZone id="row" layout="row">
-      <Button id="a" label="A" />
-      <Button id="scroll" label="Scroll" onPress={() => slide(true)} />
-    </FocusZone>
-  );
-}
-
 const home = defineScreen({
   createModel: modelOf,
   View: ({ model }: ScreenProps<CtxModel>) => (
     <section>
       <h1>Home</h1>
-      <Row />
+      <FocusZone id="row" layout="row">
+        <Button id="a" label="A" />
+      </FocusZone>
       <Button
         id="open"
         label="Open"
@@ -218,18 +208,6 @@ describe('"Update available" at the top of Home (05 §4.5, §4.14.1, §4.16)', (
       sync(() => shell?.unmount());
       document.body.replaceChildren();
     }
-  });
-
-  it('TV: the focus on it keeps the header in view, as the header’s own does (05 §3.2)', async () => {
-    const s = await start();
-    const header = s.shell.context.header as HeaderModel;
-    s.press('right');
-    s.press('ok');
-    expect(header.collapsed.get()).toBe(true);
-    s.press('left');
-    s.press('up');
-    expect(s.focused()).toBe('banner/update.reload');
-    expect(header.collapsed.get()).toBe(false);
   });
 
   it('hidden from screen readers while a dialog covers the page, as the screen is', async () => {

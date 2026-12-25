@@ -4,15 +4,14 @@
 // because the focus never scrolls natively (packages/focus dom.ts). The places are measured after
 // a render, a resize or a change of the page's size, never in `reveal`: the engine's contract is no
 // layout read there. About's Open-source licences page, Settings with About (US-54) and Diagnostics
-// move the same way, with `usePageReveal`; Settings sits under the header, whose room the page keeps.
+// move the same way, with `usePageReveal`.
 // On TV a finger, the wheel and the cursor at the screen's edge move it too (CHORE-SCREEN-20).
 import type { UiMode } from '@salon/core/ports';
 import { FOCUS_ID_ATTRIBUTE, type FocusSource, type FocusTarget } from '@salon/focus';
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useFocusEngine } from '../../shell/focus/index.ts';
-import { useHeaderSlide } from '../../shell/header/header.tsx';
-import { HEADER_SLIDE_REM, layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
+import { layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
 
 /** A focusable's top and bottom, in px from the page's top. */
 interface Place {
@@ -73,13 +72,6 @@ function measurePage(page: HTMLElement, view: number, list: HTMLElement | null):
 
 export interface PageRevealOptions {
   /**
-   * The page sits under the header (a top-level screen: Settings, UI-07). On TV a move slides the
-   * header away first, as a list leaving its first line does (05 §3.2): the page gains its room and
-   * moves up with the screen; the page's own transform does the rest. A move back to the top brings
-   * the header back.
-   */
-  readonly underHeader?: boolean;
-  /**
    * The box of a list in the page (UI-04; Diagnostics' logs). The list moves its rows inside it, and
    * they come and go: each is revealed by the whole box.
    */
@@ -105,15 +97,11 @@ export interface PageRevealOptions {
  */
 export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
   const { engine, scope } = useFocusEngine();
-  const slideHeader = useHeaderSlide();
   const { list, placeOf } = options;
-  const underHeader = options.underHeader === true;
   const page = useRef<HTMLDivElement>(null);
   const places = useRef<PagePlaces | null>(null);
-  /** How far the page is moved up in all, in px: the header's slide, then the page's transform. */
+  /** How far the page is moved up, in px. */
   const shift = useRef(0);
-  /** The header's slide in px, measured with the places (TV px scale with the width, UX-2). */
-  const slide = useRef(0);
   /** The focus the last `reveal` brought into view by keys or by the app (not a pointer's). */
   const revealed = useRef<FocusTarget | null>(null);
   /** On the desktop, the focus the app restored, which the next measure scrolls the window to. */
@@ -128,13 +116,10 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
     at !== null && engine.focused.get()?.id === at.id;
   const write = (y: number): void => {
     shift.current = y;
-    const sliding = underHeader && mode === 'tv' && y > 0;
-    if (underHeader) slideHeader(sliding);
-    const own = sliding ? Math.max(0, y - slide.current) : y;
     const element = page.current;
     if (element === null) return;
     element.style.transition = byHand.current;
-    element.style.transform = own === 0 ? '' : `translateY(${String(-own)}px)`;
+    element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
   };
   const measure = (): void => {
     const element = page.current;
@@ -149,10 +134,6 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
       restored.current = null;
       if (hasFocus(at)) window.scrollTo(0, shiftFor(known, placeIn(known, at), window.pageYOffset));
       return;
-    }
-    if (underHeader) {
-      const rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 0;
-      slide.current = HEADER_SLIDE_REM * rootPx;
     }
     const at = revealed.current;
     if (hasFocus(at)) write(shiftFor(known, placeIn(known, at), shift.current));
@@ -206,10 +187,6 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
     if (known === null) return false;
     const y = Math.max(0, Math.min(shift.current + px, known.end - known.view));
     if (y === shift.current) return false;
-    // A focus in the header would keep it there, over the page (05 §3.2).
-    if (underHeader && engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
-      engine.focus(scope, { source: 'pointer' });
-    }
     revealed.current = null;
     byHand.current = transition;
     write(y);
@@ -220,7 +197,7 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
     const at = engine.focused.get();
     if (at?.id.startsWith(`${scope}/`) === true) reveal(at, 'keys');
     else {
-      // Up to the header: it comes back over the page's top.
+      // Up to the top line: the page's top is under it.
       byHand.current = '';
       write(0);
     }

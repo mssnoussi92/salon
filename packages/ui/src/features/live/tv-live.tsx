@@ -16,7 +16,7 @@ import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { made, part, TilePicture, TV_WINDOW, words } from '../../shell/tv/draw.tsx';
-import { TV_PLACES, TvStage, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
+import { TV_PLACES, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
 import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
@@ -219,9 +219,6 @@ function together(stores: readonly ReadableStore<unknown>[], changed: () => void
     cancelAnimationFrame(frame);
   };
 }
-
-/** Behind the page: the wall, the lamp at the window's edge, the table. */
-export const LiveStage = () => <TvStage light="live" tableTop={376} />;
 
 /**
  * The wall of Live TV (05 §4.6): what is on the channel the remote is on, or its name; with the remote

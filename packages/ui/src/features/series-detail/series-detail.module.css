@@ -36,7 +36,7 @@
   --compact-room: calc(var(--type-title-2-line) + var(--space-5));
 
   overflow: hidden;
-  block-size: 100vh;
+  block-size: var(--screen-block-size, 100vh);
   min-block-size: 0;
   padding-block-start: var(--page-margin-block);
   padding-block-end: var(--page-margin-block);
