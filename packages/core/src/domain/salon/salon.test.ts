@@ -157,16 +157,12 @@ const readAs = ({ name, kind }: NameCase) => expected({ name, kind, ...readCateg
 
 describe('the reader (ADR-0024 §3)', () => {
   it('N1 it reads each name of the table: groups, themes, years, countries', () => {
-    for (const one of NAMES) expect(readAs(one), one.name).toEqual(expected(one));
+    // CORE-18c is version 2 of the language rules: the second table starts with it.
+    const isAfter18c = CONTENT_LANGUAGE_RULES.dataVersion >= 2;
+    for (const one of [...NAMES, ...(isAfter18c ? NAMES_AFTER_CORE_18C : [])]) {
+      expect(readAs(one), one.name).toEqual(expected(one));
+    }
   });
-
-  // CORE-18c is version 2 of the language rules: these start with it.
-  it.runIf(CONTENT_LANGUAGE_RULES.dataVersion >= 2)(
-    'N1 the same, in the shapes that CORE-18c reads',
-    () => {
-      for (const one of NAMES_AFTER_CORE_18C) expect(readAs(one), one.name).toEqual(expected(one));
-    },
-  );
 
   it('N2 a name always has a group and a theme: an unknown one is `unsaid` and `other`', () => {
     for (const kind of CATALOGUE_KINDS) {
@@ -189,8 +185,7 @@ describe('the reader (ADR-0024 §3)', () => {
         expect(groups).toHaveLength(1);
       }
       // A word that says nothing here, or a year, is known all the same: no pile of "others".
-      for (const name of ['HD', '2026', 'Multi 4K HEVC', 'All']) {
-        if (kind === 'movie' && name.includes('4K')) continue;
+      for (const name of ['HD', '2026', 'Multi HEVC', 'All']) {
         expect(readCategory(name, kind), `${kind} "${name}"`).toMatchObject({
           groups: ['unsaid'],
           themes: ['general'],

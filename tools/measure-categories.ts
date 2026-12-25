@@ -43,7 +43,7 @@ const KIND_OF: Readonly<Record<string, CatalogueKind>> = {
 };
 
 /** Where a file is, or would be: its links followed. A link to nothing is refused, not followed. */
-function placeOf(file: string): string {
+function locate(file: string): string {
   const path = resolve(file);
   if (existsSync(path)) return realpathSync(path);
   if (lstatSync(path, { throwIfNoEntry: false }) !== undefined || !existsSync(dirname(path))) {
@@ -158,8 +158,8 @@ function run(args: readonly string[]): readonly string[] {
   }
   const [file, ...more] = parsed.positionals;
   if (file === undefined || more.length > 0) throw new Refusal(USAGE);
-  const input = placeOf(file);
-  const output = parsed.values.unread === undefined ? undefined : placeOf(parsed.values.unread);
+  const input = locate(file);
+  const output = parsed.values.unread === undefined ? undefined : locate(parsed.values.unread);
   if (isInRepository(input)) throw new Refusal('the input is inside a git repository');
   if (output !== undefined && isInRepository(output)) {
     throw new Refusal('the file for --unread is inside a git repository');

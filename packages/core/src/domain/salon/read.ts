@@ -109,7 +109,10 @@ function formsOf(word: string): readonly string[] {
   const forms = [word];
   if (word.startsWith(AND)) forms.push(word.slice(AND.length));
   if (word.startsWith(FOR_THE)) forms.push(word.slice(FOR_THE.length));
-  for (const form of [...forms]) forms.push(withoutArticle(form) ?? form);
+  for (const form of [...forms]) {
+    const bare = withoutArticle(form);
+    if (bare !== undefined) forms.push(bare);
+  }
   for (const form of [...forms]) if (form.endsWith(FEMININE)) forms.push(form.slice(0, -1));
   return forms;
 }
@@ -231,7 +234,7 @@ export function readName(name: string, kind: CatalogueKind): NameReading {
     }
     // A country is no language of a film, so the rules left it (ADR-0019 §1 rule 4). They know it all
     // the same: read as a channels' list, it is no unknown word.
-    if (left.length === 0) continue;
+    if (!left.some(isWord)) continue;
     const known = classifyCategory(left.join(' '), 'live', CONTENT_LANGUAGE_RULES);
     for (const { phrase } of known.matched) phrases.add(phrase);
     for (const word of known.unclaimed.filter(isWord)) unread.add(word);
