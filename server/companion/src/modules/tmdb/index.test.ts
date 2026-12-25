@@ -68,6 +68,16 @@ describe('the film database', () => {
     await films.close();
   });
 
+  it('on, and its worker always breaks off: what can’t be kept goes all the same', async () => {
+    mkdirSync(tmdb());
+    // No format of ours: its age can't be read.
+    writeFileSync(tmdb('answers.bin'), 'of another time');
+    const { films } = setup();
+    await films.open();
+    await films.close();
+    expect(readdirSync(tmdb())).toEqual([]);
+  });
+
   it('off: all that came from it is deleted at the start, and nothing else', async () => {
     const B = 'b'.repeat(32) as IndexId;
     await putIndex(files, A, [item('movie', '1', 'Fog')]);

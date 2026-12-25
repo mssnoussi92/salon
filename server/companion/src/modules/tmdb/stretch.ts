@@ -55,7 +55,7 @@ type StretchWhy =
   | 'done'
   /** The hour is over, or all that a stretch can hold was asked. */
   | 'hour'
-  /** TMDB asked for a long wait: `waitMs`. */
+  /** TMDB asked for a long wait. */
   | 'wait'
   | 'failures'
   | 'refused'
@@ -88,6 +88,7 @@ export interface StretchCounts extends LackCounts {
 
 export interface StretchEnd {
   readonly why: StretchWhy;
+  /** What is left of the wait that TMDB asked for, whatever ended the stretch. */
   readonly waitMs?: number;
   readonly failed: readonly string[];
   readonly failuresInRow: number;
@@ -125,7 +126,8 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   const from = clock.monotonic();
   const failed = new Set(order.failed);
   let failuresInRow = order.failuresInRow;
-  let waitMs: number | undefined;
+  /** TMDB's own word, on the clock that never goes back. */
+  let notBefore = -Infinity;
   const written = new Set<IndexId>();
   const counts = {
     ...noLackCounts(),
@@ -189,12 +191,11 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     if (failure.code === 'refused') return 'refused';
     counts.failed += 1;
     failuresInRow += 1;
-    if (failuresInRow >= MOST_FAILURES) return 'failures';
     const wait = failure.code === 'limited' ? failure.waitMs : 0;
-    if (wait > LONGEST_PAUSE_MS) {
-      waitMs = wait;
-      return 'wait';
-    }
+    // Before anything ends the stretch: the next one has another client, which knows of no wait.
+    if (wait > 0) notBefore = clock.monotonic() + wait;
+    if (failuresInRow >= MOST_FAILURES) return 'failures';
+    if (wait > LONGEST_PAUSE_MS) return 'wait';
     await pause(clock, Math.max(AFTER_FAILURE_MS, wait), signal);
     return undefined;
   }
@@ -264,9 +265,10 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   }
   // What a stop leaves out, the next stretch puts in first of all.
   if (counts.matched > 0 && !signal.aborted) await look();
+  const waitMs = Math.ceil(notBefore - clock.monotonic());
   return {
     why,
-    ...(waitMs === undefined ? {} : { waitMs }),
+    ...(waitMs > 0 ? { waitMs } : {}),
     failed: [...failed],
     failuresInRow,
     counts: { ...counts, files: order.indexes.length, written: written.size },
