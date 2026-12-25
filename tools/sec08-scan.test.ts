@@ -3,7 +3,15 @@
 // The repository mode (OD-12) allowlists this file: its LAN addresses, tailnet names, home
 // folders and e-mail addresses are planted on purpose.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +31,10 @@ import {
 const PLANTED_HOST = 'planted-host.sec08-test.net';
 const FAKE_USER = 'fake-user';
 const FAKE_PASS = 'fake-pass-123';
+/** TMDB's logo, as it is in the app: the one image of others' that a build may hold (ADR-0001 §1). */
+const TMDB_LOGO = readFileSync(
+  new URL('../packages/ui/src/features/settings/tmdb-logo.svg', import.meta.url),
+);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48]);
 
 let root: string;
@@ -143,6 +155,26 @@ describe('scanTree: images', () => {
     expect(rules(scan({ 'assets/logo.png': Buffer.concat([PNG, PNG]) }, 'dist', icons))).toEqual([
       'image',
     ]);
+  });
+
+  it("accepts TMDB's logo in the build, by its hash, gzipped too", () => {
+    const files = { 'assets/tmdb-logo-x1.svg': TMDB_LOGO, 'b.svg.gz': gzipSync(TMDB_LOGO) };
+    expect(scan(files, 'dist')).toEqual([]);
+  });
+
+  it("refuses TMDB's logo with one byte changed, another logo of its name, and it in the fixtures", () => {
+    const text = TMDB_LOGO.toString('utf8');
+    const other = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9v9H0z"/></svg>';
+    const changed = {
+      'recoloured/tmdb-logo-x1.svg': text.replace('#90cea1', '#90cea2'),
+      'newline/tmdb-logo-x1.svg': `${text}\n`,
+      'newline/tmdb-logo-x1.svg.gz': gzipSync(`${text}\n`),
+      'other/tmdb-logo-x1.svg': other,
+      'other/tmdb-logo-x1.png': PNG,
+    };
+    expect(rules(scan(changed, 'dist'))).toEqual(['image', 'image', 'image', 'image', 'image']);
+    rmSync(join(root, 'tree'), { recursive: true });
+    expect(rules(scan({ 'tmdb-logo.svg': TMDB_LOGO }, 'fixtures'))).toEqual(['image']);
   });
 
   it('rejects any image in the fixtures, by extension or by content', () => {

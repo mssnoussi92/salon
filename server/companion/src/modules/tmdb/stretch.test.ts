@@ -274,6 +274,38 @@ describe('a failure', () => {
     expect(await withGenre()).toBe(1);
   });
 
+  it.each([HOUR, 30_000])(
+    'the fifth in a row is a 429: its wait of %i ms is told all the same',
+    async (waitMs) => {
+      await putIndex(files, A, films(2));
+      const limited = () => tmdb({ before: () => ({ code: 'limited', waitMs }) }).client;
+      const end = await stretch(limited(), { failuresInRow: 4 });
+      expect(end).toMatchObject({ why: 'failures', waitMs, failuresInRow: 5 });
+      // Also when it is the genres that were asked for.
+      const genres = await stretch(limited(), { failuresInRow: 4, checkGenres: true });
+      expect(genres).toMatchObject({ why: 'failures', waitMs, counts: { asked: 0 } });
+    },
+  );
+
+  it('what is left of a short wait is told when a build stops it, and nothing once it is over', async () => {
+    await putIndex(files, A, films(2));
+    const stop = new AbortController();
+    const { client } = tmdb({
+      before: () => {
+        queueMicrotask(() => {
+          stop.abort();
+        });
+        return { code: 'limited', waitMs: 30_000 };
+      },
+    });
+    const end = await stretch(client, {}, stop.signal);
+    expect(end).toMatchObject({ why: 'stopped', waitMs: 30_000 });
+    const over = tmdb({
+      before: (at) => (at === 0 ? { code: 'limited', waitMs: 30_000 } : undefined),
+    });
+    expect(await stretch(over.client)).not.toHaveProperty('waitMs');
+  });
+
   it('a refused key ends it at once, and is no failure of a title', async () => {
     await putIndex(files, A, films(3));
     const { client, asked } = tmdb({ before: () => ({ code: 'refused' }) });

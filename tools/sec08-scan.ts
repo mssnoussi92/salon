@@ -4,7 +4,8 @@
 //     or tailnet IPv4 address, or a tailnet name (*.ts.net),
 //   - something that looks like a credential: a user name or password in a URL, an Xtream stream
 //     path or query, a credential field, a secret in an env line, a known token or key format,
-//   - an image other than the app's own icons (build) or any image at all (fixtures),
+//   - an image other than the app's own icons and ALLOWED_IMAGES (build) or any image at all
+//     (fixtures),
 //   - playlist data, or catalogue data in the build.
 // The `repo` mode is the privacy check of the public repository (OD-12, CHORE-PUBLIC-1): every
 // tracked text file (git ls-files) must be free of household details, that is LAN and tailnet
@@ -102,7 +103,21 @@ export const ALLOWED_HOSTS: readonly AllowedHost[] = [
   },
 ];
 
-/** The app's own icons: the only images a build may hold (by content). */
+interface AllowedImage {
+  /** SHA-256 of the whole file: one changed byte makes it another image. */
+  readonly sha256: string;
+  readonly why: string;
+}
+
+/** The images in a build that aren't the app's own icons, each by its hash. Additions need an ADR. */
+export const ALLOWED_IMAGES: readonly AllowedImage[] = [
+  {
+    sha256: '8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c',
+    why: "TMDB's logo, in About, which its terms ask for (ADR-0001 §1, OD-29; US-73 AC6)",
+  },
+];
+
+/** The app's own icons, by content: with ALLOWED_IMAGES, the only images a build may hold. */
 export const ICON_ROOTS: readonly string[] = ['apps/web/public', 'packages/ui/src/icons'];
 /** The web app and the companion server (CMP-01), whose node_modules are the lockfile's packages. */
 export const DIST_DIRS: readonly string[] = ['dist/web', 'dist/companion'];
@@ -443,6 +458,8 @@ function isImage(path: string, bytes: Buffer): boolean {
 
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
+const isAllowedImage = (hash: string) => ALLOWED_IMAGES.some((image) => image.sha256 === hash);
+
 /** Content hashes of every file under the icon folders that exist. */
 export function iconHashes(roots: readonly string[]): Set<string> {
   const hashes = new Set<string>();
@@ -504,8 +521,11 @@ function scanTreeFile(
     const image = { file, line: 1, column: 1, rule: 'image' } as const;
     if (target === 'fixtures') {
       findings.push({ ...image, detail: 'an image in the fixtures' });
-    } else if (!icons.has(sha256(bytes))) {
-      findings.push({ ...image, detail: "an image that is not one of the app's own icons" });
+    } else {
+      const hash = sha256(bytes);
+      if (!icons.has(hash) && !isAllowedImage(hash)) {
+        findings.push({ ...image, detail: "an image that is not one of the app's own icons" });
+      }
     }
     if (!name.toLowerCase().endsWith('.svg')) return findings;
   }
