@@ -13,6 +13,7 @@ import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
 import { readItemSignals } from '../language/name-reader.ts';
+import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import { GENRE_RULES } from '../smart/genre-rules.ts';
@@ -251,27 +252,29 @@ function yearsOf(words: readonly string[]): readonly number[] {
 /** A number says nothing, and nor does a letter alone: `d’action`, `Kid’s`, `H.265`. */
 const isWord = (word: string): boolean => word.length > 1 && !NUMBER.test(word);
 
-/**
- * Raised letters and digits (`⁴ᴷ`, `⁶⁰ᶠᵖˢ`), which providers write qualities in and the text normaliser
- * leaves alone (ADR-0019 §7), and the small capitals that Unicode has for some of them (`ⱽᶦˢᶦᵒⁿ`).
- */
+/** Raised letters and digits: with those, `⁴ᴷ` is one word. `withPlainLetters` has no digits. */
 const RAISED =
   /[\u00B2\u00B3\u00B9\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D9B-\u1DBF\u2070-\u207F\u2C7D]+/g;
-const SMALL_CAPITALS = /[ɪʟɴᴜ]/g;
 
-/** The name with those as plain ones, each run a word of its own: `Example⁴ᴷ` is "Example 4K". */
+/**
+ * The name with its styled letters and digits as plain ones, as the language rules read it; each
+ * raised run is a word of its own (`Example⁴ᴷ` is "Example 4K"). Raised ones first: some of them are
+ * small capitals once plain (`ⱽᶦˢᶦᵒⁿ`).
+ */
 const withPlainMarks = (name: string): string =>
-  name
-    .replace(RAISED, (run) => ` ${run.normalize('NFKC')} `)
-    .replace(SMALL_CAPITALS, (letter) => 'ILNU'.charAt('ɪʟɴᴜ'.indexOf(letter)));
+  withPlainLetters(name.replace(RAISED, (run) => ` ${run.normalize('NFKC')} `));
 
-/** Does a marker say subtitled, and not after `ThemeRules.not` (`غير مترجم`)? */
-function saysSubtitled(name: string, { not }: ThemeRules): boolean {
-  const words = readItemSignals(name, CONTENT_LANGUAGE_RULES);
-  return words.some(({ match }, at) => {
-    const before = at === 0 ? [] : formsOf((words[at - 1] as (typeof words)[number]).word);
-    return match?.tag === 'sub' && !before.some((word) => not.includes(word));
+/** Does each of the name's markers of subtitles, one at least, follow a `not` (`غير مترجم`)? */
+function isNotSubtitled(plain: string, { not }: ThemeRules): boolean {
+  const words = readItemSignals(plain, CONTENT_LANGUAGE_RULES);
+  // The word before each marker; a marker of several words is one match.
+  const before = words.flatMap(({ match }, at) => {
+    const last = words[at - 1];
+    return match?.tag === 'sub' && match !== last?.match ? [last?.word ?? ''] : [];
   });
+  return (
+    before.length > 0 && before.every((word) => formsOf(word).some((one) => not.includes(one)))
+  );
 }
 
 const NOTHING_LEFT = { matched: [], unclaimed: [] };
@@ -322,7 +325,8 @@ export interface NameReading {
 export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES): NameReading {
   const own = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
   const { matched } = own;
-  const isNegated = own.tags.includes('sub') && !saysSubtitled(name, rules);
+  const plain = withPlainMarks(name);
+  const isNegated = own.tags.includes('sub') && isNotSubtitled(plain, rules);
   const tags = isNegated ? own.tags.filter((tag) => tag !== 'sub') : own.tags;
   const groups = groupsOf(tags);
   if (isAdultCategory(name, ADULT_KEYWORD_RULES.keywords)) {
@@ -330,7 +334,6 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
     return { reading: { groups, themes: ['adult'], ...nothing }, saysTheme: true };
   }
 
-  const plain = withPlainMarks(name);
   const { unclaimed } =
     plain === name ? own : classifyCategory(plain, kind, CONTENT_LANGUAGE_RULES);
   const parts = partsOf(plain);

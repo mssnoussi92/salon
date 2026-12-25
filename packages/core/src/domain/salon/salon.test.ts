@@ -494,6 +494,35 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
     expect(readCategory('FR | غير مثال', 'movie').unread).toEqual(['مثال']);
   });
 
+  it('W7 only that word does: a marker in styled letters says subtitled, as its tag does', () => {
+    for (const name of [
+      ...['Films ᵛᵒˢᵗ', 'Films ˢᵘᵇ', 'Films ᴠᴏꜱᴛ', 'Films ＶＯＳＴ', 'Films 🅂🅄🄱', 'Films 𝐕𝐎𝐒𝐓𝐅𝐑'],
+      ...['Films Multi-Sub', 'Films [مترجم]'],
+    ]) {
+      expect(classifyCategory(name, 'movie', CONTENT_LANGUAGE_RULES).tags, name).toEqual(['sub']);
+      expect(readCategory(name, 'movie'), name).toMatchObject({
+        groups: ['sub'],
+        themes: ['general'],
+        unread: [],
+      });
+    }
+    expect(readCategory('EN | ˢᵘᵇ', 'movie').groups).toEqual(['en', 'sub']);
+    // Of a marker of several words, the word before the first one counts.
+    expect(readCategory('Films غير English Sub', 'movie').groups).toEqual(['unsaid']);
+  });
+
+  it('reads a theme, a country and a year in styled letters, in their own part of the name', () => {
+    expect(readCategory('AR | ᴀᴄᴛɪᴏɴ | ᴛᴜɴɪꜱɪᴀ ２０２６', 'movie')).toMatchObject({
+      groups: ['ar'],
+      themes: ['action'],
+      years: [2026],
+      countries: ['tn'],
+      unread: [],
+    });
+    // `Prime` counts alone in its part, whatever the other one says (W3).
+    expect(readCategory('ᴘʀɪᴍᴇ | Example', 'movie').platforms).toEqual(['prime']);
+  });
+
   it('W8 an actor’s films and a broadcaster’s channels stay in `other`, by their own names', () => {
     for (const [name, kind] of [
       ['AR | أفلام زوربلاكس', 'movie'],
