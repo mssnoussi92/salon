@@ -1,22 +1,26 @@
 // Diagnostics (S18; US-52a, US-52b; PRD US-52 AC1–AC5; 05 §4.13, §4.15.2, §5.4, §5.8): a lazy screen at
 // `/diagnostics`, opened from Settings' row. Top to bottom, as 05 §4.13's wireframe: ‹ Back (not on
 // TV) and the title, with **Show report as text** at the line's end (TV, desktop; under the table
-// on the phone, as in the wireframe); the facts (app and build, interface, the rules' versions,
-// the device data, the browser, the screen, the plays, where the logs are kept); what the browser
-// says it plays and **Test the keys** (US-52b, device-report.tsx); the performance table (P50, P90
+// on the phone, as in the wireframe) and, on TV, **Test the keys** before it (CHORE-SCREEN-20: in
+// sight as the page opens, for a browser whose arrows never reach the page); the facts (app and
+// build, interface, the rules' versions, the device data, the browser, the screen, the plays, where
+// the logs are kept); what the browser says it plays, with **Test the keys** under it on the desktop
+// and the phone (US-52b, device-report.tsx); the performance table (P50, P90
 // and the app's share per event type over the last 50 events, or 05 §4.15.2's line before any);
 // then the three logs (timings, keys, errors), newest first, in UI-04's virtual list under
 // segmented tabs, which follow what arrives while the page is open.
-// - Keys (TV, desktop): ‹ Back and Show report as text (the first focus, 05 §5.4) on the first
-//   line · Test the keys · the tabs · the list. On TV the page moves with the focus by one transform
-//   (the document never scrolls there), with the keys on the desktop the window scrolls; the list
-//   scrolls itself.
+// - Keys (TV, desktop): ‹ Back, Test the keys (TV) and Show report as text (the first focus, 05
+//   §5.4) on the first line · the formats' list (TV: it takes the focus, so that one Down shows it
+//   whole) or Test the keys · the tabs · the list. On TV the page moves with the focus by one
+//   transform (the document never scrolls there), with the keys on the desktop the window scrolls
+//   (page-scroll.ts); the list scrolls itself.
 // - Mouse and touch: the window scrolls the page, the list its rows; a tap on a tab shows its log.
+//   On TV a finger, the wheel and the cursor at the screen's edge move the page.
 // - The report opens over the page (05 §4.16's frame; the kit's Sheet on the phone): a read-only
 //   text area to select and copy (US-52 AC4; no Clipboard API), Up and Down scroll it on TV.
 import { PERF_EVENT_TYPES, type PerfSummary } from '@salon/core/app';
 import type { InputEvent, UiMode } from '@salon/core/ports';
-import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
+import type { ActionResult } from '@salon/focus';
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -36,8 +40,15 @@ import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout, type Padding } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { layoutTop, measurePage, shiftFor, type PagePlaces } from '../tracks/page-scroll.ts';
-import { DeviceFormats, FactLine, FORMATS_ZONE, KEY_TEST_BUTTON } from './device-report.tsx';
+import { usePageReveal } from '../tracks/page-scroll.ts';
+import {
+  DeviceFormats,
+  FactLine,
+  FORMATS_LIST,
+  FORMATS_ZONE,
+  KEY_TEST_BUTTON,
+  KeyTestButton,
+} from './device-report.tsx';
 import { createDiagnosticsModel, type DiagnosticsModel } from './diagnostics-model.ts';
 import styles from './diagnostics.module.css';
 import { factsOf } from './facts.ts';
@@ -102,85 +113,6 @@ const TAB_NAME = {
   keys: 'diagnostics.tab.keys',
   errors: 'diagnostics.tab.errors',
 } as const;
-
-/** The logs list's box, in the page's places: where every row of every tab is revealed. */
-const LIST_BOX = 'diagnostics:list-box';
-
-/** The page's places (page-scroll.ts), with the logs list's box when a list shows. */
-function measurePlaces(page: HTMLElement, list: HTMLElement | null, view: number): PagePlaces {
-  const known = measurePage(page, view);
-  if (list === null) return known;
-  const origin = page.getBoundingClientRect().top;
-  const box = list.getBoundingClientRect();
-  const items = new Map(known.items);
-  items.set(LIST_BOX, { top: box.top - origin, bottom: box.bottom - origin });
-  return { ...known, items };
-}
-
-/**
- * The page's `reveal` (05 §5.3 rule 4), as the Audio and subtitles page does it: on TV one
- * transform on the page, with the keys on the desktop the window's scroll; a pointer or a finger
- * already shows what it touches. `reveal` reads no layout: the places are measured after each of
- * the page's renders (a tab change: the page follows `model.tab`), whenever its content changes
- * size (05 §4.15.2's line replaced by the table, a log's empty line by its list, the facts
- * loaded), and on a resize. A log's row takes the whole list box's place, as UI-04's list moves
- * its rows inside it and its rows come and go; the logs' zone while the box isn't measured yet.
- * Test the keys takes the place of its whole section when the screen holds it, so that one picture
- * of the screen has every format (US-52b).
- */
-function usePageReveal(mode: UiMode, zones: { readonly formats: string; readonly logs: string }) {
-  const page = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const places = useRef<PagePlaces | null>(null);
-  const shift = useRef(0);
-  const write = (y: number): void => {
-    shift.current = y;
-    const element = page.current;
-    if (element !== null) element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
-  };
-  // Measures, and keeps the TV's shift inside the page as it is now (a shorter log, a resize).
-  const measure = (): void => {
-    const element = page.current;
-    if (element === null) return;
-    const known = measurePlaces(element, list.current, window.innerHeight - layoutTop(element));
-    places.current = known;
-    if (mode === 'tv') write(Math.max(0, Math.min(shift.current, known.end - known.view)));
-  };
-  const latest = useRef(measure);
-  latest.current = measure;
-  useLayoutEffect(() => {
-    latest.current();
-  });
-  useLayoutEffect(() => {
-    const again = (): void => {
-      latest.current();
-    };
-    window.addEventListener('resize', again);
-    const box = content.current;
-    const observer =
-      box === null || typeof ResizeObserver !== 'function' ? null : new ResizeObserver(again);
-    if (box !== null) observer?.observe(box);
-    return () => {
-      window.removeEventListener('resize', again);
-      observer?.disconnect();
-    };
-  }, []);
-  const reveal = (at: FocusTarget, source: FocusSource): void => {
-    const known = places.current;
-    if (known === null || source === 'pointer' || mode === 'touch') return;
-    let id = at.id;
-    if (at.index !== undefined) id = known.items.has(LIST_BOX) ? LIST_BOX : zones.logs;
-    else if (id.endsWith(`/${KEY_TEST_BUTTON}`)) {
-      const box = known.items.get(zones.formats);
-      const fits = box !== undefined && box.bottom - box.top + 2 * known.margin <= known.view;
-      if (fits) id = zones.formats;
-    }
-    if (mode === 'tv') write(shiftFor(known, id, shift.current));
-    else if (source === 'keys') window.scrollTo(0, shiftFor(known, id, window.pageYOffset));
-  };
-  return { page, content, list, reveal };
-}
 
 /** Re-renders on a resize: the window's size is one of the facts. */
 function useResized(): void {
@@ -620,9 +552,19 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
   // A tab change renders the page again, so its places are measured with the new log's (reveal).
   useStore(model.tab);
   const { scoped } = useFocusEngine();
-  const { page, content, list, reveal } = usePageReveal(mode, {
-    formats: scoped(FORMATS_ZONE),
-    logs: scoped('logs'),
+  const list = useRef<HTMLDivElement>(null);
+  // The formats' list on TV, and Test the keys under it elsewhere, take the place of their whole
+  // section when the screen holds it, so that one picture of the screen has every format (US-52b).
+  // Not Test the keys on TV: it is on the title's line there, out of the section.
+  const closesFormats = scoped(mode === 'tv' ? FORMATS_LIST : KEY_TEST_BUTTON);
+  const { page, reveal } = usePageReveal(mode, {
+    list,
+    placeOf: ({ id }, { items, margin, view }) => {
+      if (id !== closesFormats) return id;
+      const section = scoped(FORMATS_ZONE);
+      const box = items.get(section);
+      return box !== undefined && box.bottom - box.top + 2 * margin <= view ? section : id;
+    },
   });
   const openReport = (): void => {
     const text = model.report();
@@ -650,7 +592,7 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
   return (
     <div class={styles.page} ref={page}>
       <FocusZone id="page" layout="column" defaultChild={touch ? 'report' : 'top'} reveal={reveal}>
-        <div class={styles.content} ref={content}>
+        <div class={styles.content}>
           <FocusZone id="top" layout="row" order={0} defaultChild="report" class={styles.top}>
             {/* ‹ Back where there's a pointer or a finger (05 P4, §5.6); TV has its Back key. */}
             {mode !== 'tv' && (
@@ -666,6 +608,11 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
               </div>
             )}
             <h1 class={styles.title}>{t('diagnostics.title')}</h1>
+            {mode === 'tv' && (
+              <div class={styles.reportTop}>
+                <KeyTestButton model={model} order={1} />
+              </div>
+            )}
             {!touch && <div class={styles.reportTop}>{report}</div>}
           </FocusZone>
           <Facts model={model} />

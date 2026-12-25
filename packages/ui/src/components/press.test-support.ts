@@ -1,5 +1,6 @@
 // Real presses in a real Chromium, for the browser tests of what a press may move (CHORE-FORM-16,
-// -17; 05 §4.2): the mouse and a finger through the DevTools protocol, as the system sends them.
+// -17; 05 §4.2) and of the TV's pages moved without the arrows (CHORE-SCREEN-20): the mouse, its
+// wheel and a finger through the DevTools protocol, as the system sends them.
 // Imported by browser tests only.
 import { expect } from 'vitest';
 import { cdp } from 'vitest/browser';
@@ -65,6 +66,33 @@ export const letGo = (by: Pointer, at: At): Promise<unknown> =>
   by === 'mouse'
     ? mouse('mouseReleased', at)
     : cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+/** The finger that is down moves to `to`, as a drag does, in steps from `from`. */
+export async function dragTo(from: At, to: At, steps = 8): Promise<void> {
+  for (let i = 1; i <= steps; i += 1) {
+    const part = (a: number, b: number): number => a + ((b - a) * i) / steps;
+    const at = { x: part(from.x, to.x), y: part(from.y, to.y) };
+    await cdp().send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+  }
+}
+
+/** A finger laid on `from`, dragged to `to` and lifted; all at rest. */
+export async function swipe(from: At, to: At): Promise<void> {
+  await pressDown('finger', from);
+  await dragTo(from, to);
+  await letGo('finger', to);
+  await atRest();
+}
+
+/** A place on the screen, as shares of its width and height. */
+export function onScreen(x: number, y: number): At {
+  const { left, top } = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  return { x: left + window.innerWidth * x, y: top + window.innerHeight * y };
+}
+
+/** The wheel turned over `at`, by `px`: 100 a notch, down when positive. */
+export const wheelOver = (at: At, px: number): Promise<unknown> =>
+  cdp().send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: px });
 
 /** Where the owner fills in a form: the TV and the laptop with a mouse, the folded phone by hand. */
 export const LAYOUTS = [

@@ -544,7 +544,7 @@ The family is still decided by the UI mode and the size, not by the device: the 
 - **Safe area: 5 % per edge,** that is 96 TV px left and right and 54 TV px top and bottom (PRD §5.3). Text and anything focusable stay inside; the top line's band starts at 48, its words sit below 54. The wall, the table, the window, video and a grid's cut last row may bleed to the edges.
 - **4K:** the interface is the 1080p one scaled up. Images keep the 1080p sizes (PRD §5.1), so posters look slightly soft on a 4K panel. That is accepted in exchange for memory.
 - **Short viewports:** a TV browser may keep its own toolbar on screen. Layouts must tolerate a viewport shorter than 16:9. The table takes the height that is left under `--table-top`; nothing is positioned from a fixed 1080 px. TV mode asks for full screen (Fullscreen API) at the first OK press where the browser allows it. UNVERIFIED (G0-1): the viewport size the LG browser reports on 1080p and 4K panels, and whether it allows full screen.
-- **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. Salon's Android app has none: its page gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6).
+- **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. Salon's Android app has none: its page gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6), and a page longer than the screen moves at the screen's upper and lower edges. Others turn the D-pad into a finger: a drag moves the page.
 
 **The grammar of every TV screen: the wall (top) says what the remote is on; the table (bottom) holds what one chooses from; a side sheet holds one more choice and closes with Back.**
 
@@ -2600,7 +2600,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Content | **Content languages** ›, with a summary ("Français, العربية, English, Subtitled · 214 of 351 shown") · **Show adult categories** (switch, off) · **Adult keywords** › | Content languages opens S20 in its Settings variant (§4.12.1, §4.17). "A PIN to protect this setting comes in a later version." (US-49 AC2). (amended 2026-12-07, OD-01) The **Hidden categories** and **Categories by prefix** rows are gone: showing and hiding categories both happen in the review list of S20 |
 | Display | **Interface language:** Automatic · English · Français · **Interface mode:** Automatic (TV) · TV · Touch · Desktop | §4.12.3 (`I18N-02`, US-61 AC2) and `NAV-13`. Both keep the current screen (US-15 AC4) |
 | Data and privacy | **Export library**, with its box · **Import library** (v0.2, `LIB-08`; phone and desktop only, a TV shows neither) · **Clear catalogue cache** · **Clear watch progress** · **Remove all accounts from this device** · **Reset app** | Export and Import: below the table (US-41). Each destructive row opens a confirmation that says what will be lost, with **Cancel** focused (US-53) |
-| Diagnostics | Opens S18 | |
+| Diagnostics | **Open diagnostics** › (S18), with its hint: "Formats played, key test, response times and last errors." | The row doesn't repeat the section's name (`CHORE-SCREEN-20`) |
 | About | Name, version and build date, the disclaimer, open-source licences, "Salon sends nothing to anyone except your provider and your home server." | US-54 |
 
 **Rules**
@@ -2857,21 +2857,22 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 ### 4.13 Diagnostics (S18) and Account status (S08)
 **Purpose:** let the owner see what the device and the account can do, without exposing secrets (US-50, US-52).
 
-**The look** (OD-22): the plain stage. Rows of facts, the name in secondary words at the start and the value at its side in primary ones; one key (Check now, Show report) at the top end. No wall, no window, no ornament: these are the only screens that look like a form.
+**The look** (OD-22): the plain stage. Rows of facts, the name in secondary words at the start and the value at its side in primary ones; the page's keys (Check now, Show report; Test the keys on TV) at the top end. No wall, no window, no ornament: these are the only screens that look like a form.
 
 **Account status rows:** status · expiry date and countdown · trial · connections (active only when the provider sends it, G0-13) · allowed formats · created date · server time zone and time · last checked. **Check now** works at most once every 30 s and says when it's available again. The host and username are partly hidden; the password never appears (US-50 AC2).
 
 **Diagnostics rows (v0.1, US-52 AC1–AC4):** app version and build date · UI mode (and whether it was automatic) · interface language (and whether it was automatic) · **content-language rules version** (US-63 AC14) · the **performance log** summary (P50, P90 and the app's share per event type, from the last 50 events) · **Show report as text** (a selectable text block; nothing is uploaded, US-52 AC4).
 
 **v0.2 adds the device report** (`DIAG-05`, US-52 AC5): browser identification · screen size and pixel ratio · formats the browser says it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3; each "Yes", "No", "The browser isn't sure" or "Not known", then "may stutter" when the browser says so and "Salon expects yes/no" when Salon's own table believes the opposite) · the browser's engine and version, touch or not · the playback engine used last · **the key test**. Built as `US-52b` (2026-12-24):
-- **One picture has it.** The formats are 14 lines in the facts' own box, in two columns wherever each has 20 rem (TV, laptop, the open Fold), and Down to **Test the keys** under them brings the whole section on screen with the device's facts above it. The text report has the browser's exact answers too.
-- **Test the keys** opens the report's panel (the kit's sheet on touch): one sentence, the profile and the engine, then the last keys, newest first (28 on TV, 20 on a laptop, 8 on touch): the key's name, "→" and what Salon does with it, or "no action", and its codes (the code's name only when it isn't the key's). The box has the focus, and no key does anything there but show: the arrows and OK can't leave it by accident, **Back always leaves it**, and it closes by itself after 30 seconds without a key, for a remote whose Back Salon doesn't know. **Close** is for the mouse, the sheet's ✕ for a finger. The focus then comes back to **Test the keys**.
+- **One picture has it.** The formats are 14 lines in the facts' own box, in two columns wherever each has 20 rem (TV, laptop, the open Fold), and Down to **Test the keys** under them brings the whole section on screen with the device's facts above it; on TV the box itself takes the focus for that. The text report has the browser's exact answers too.
+- **Test the keys** is under the formats, and on TV on the title's line, before **Show report as text** (`CHORE-SCREEN-20`): in sight as the page opens, because the browser one wants to test may give the page no arrow. It opens the report's panel (the kit's sheet on touch): one sentence, the profile and the engine, then the last keys, newest first (28 on TV, 20 on a laptop, 8 on touch): the key's name, "→" and what Salon does with it, or "no action", and its codes (the code's name only when it isn't the key's). The box has the focus, and no key does anything there but show: the arrows and OK can't leave it by accident, **Back always leaves it**, and it closes by itself after 30 seconds without a key, for a remote whose Back Salon doesn't know. **Close** is for the mouse, the sheet's ✕ for a finger. The focus then comes back to **Test the keys**.
 - **Only the test records keys** (US-52 AC5): the Keys tab says so while it is empty.
 
 ```text
 ┌─ TV · Diagnostics (v0.1) ────────────────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ Diagnostics                                                                                      │
+│                                                                     ╔══════════════════════════╗ │
+│ Diagnostics                                    ( Test the keys )    ║  Show report as text     ║ │
+│                                                                     ╚══════════════════════════╝ │
 │ App            Salon 0.1.0 · built 2026-12-20                                                    │
 │ Interface      Mode: TV (automatic) · Language: English (automatic)                              │
 │ Content rules  Version 3 · 351 categories classified                                             │
@@ -2882,10 +2883,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 │ Zap to first frame                    2.4 s     3.9 s     0.1 s                                  │
 │ Film: Play to first frame             3.1 s     5.0 s     0.3 s                                  │
 │ Open a category                       0.4 s     0.9 s     0.2 s                                  │
-│ ╔══════════════════════════╗                                                                     │
-│ ║  Show report as text     ║                                                                     │
-│ ╚══════════════════════════╝                                                                     │
-│ v0.2 (US-52b), between the facts and the table: What this browser says it plays, Test the keys   │
+│ v0.2 (US-52b), between the facts and the table: What this browser says it plays                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -3557,7 +3555,7 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Search (v0.2) | field · result rails | The field (keyboard closed) | Down from the field → the first non-empty rail · Up from the first rail → field · Up from the field → tabs | Results → field; field → Home |
 | Settings | sections · pane | The list of sections, on the one open last (the first time: Accounts) | Right or OK → pane · toward inline-start from the pane → sections | Pane → sections; sections → Home |
 | Audio and subtitles | one list (3 sound rows, the switch, 3 subtitle rows) · row buttons | The first sound row | Up/Down through the list · Right → Move up → Move down · Left back to the row (§4.12.2) | Previous screen |
-| Diagnostics, Status, About | rows · buttons | The main button (Show report, Check now) or the first row | — | Previous screen |
+| Diagnostics, Status, About | rows · buttons | The main button (Show report, Check now) or the first row | Diagnostics on TV: Left from Show report → Test the keys · Down → the formats' box → the logs' tabs → the list | Previous screen |
 | Dialog | buttons | The safe default (Stay, Cancel, Continue) | Focus is trapped inside (US-11 AC3) | Close = Cancel |
 | Players | see §4.11.1 and §4.11.3 | Seek bar (VOD) · none (live) | — | §5.2 rows 3–5 |
 | Player, nothing plays (US-51c, §4.14) | one line of keys: what can be done for this, then the way to something else. The line of sources over it takes no focus | **Choose the source** when other accounts are asked; else it isn't there, and **Try again** (or the condition's own first action, §4.14.2) | Left/Right along the keys · **Up/Down change channel** (a film: nothing) | Leaves the player |
@@ -3623,8 +3621,9 @@ stateDiagram-v2
 
 ### 5.6 LG Magic Remote pointer
 - **Hover = focus.** Pointing at an element focuses it with the normal signs (§2.8); there is never a separate hover look, so two elements never look focused (US-13 AC2).
-- **Click = OK. Wheel = vertical scroll** of the list or grid under the pointer, one row per notch. Horizontal rails show **‹ › paddles** at their ends, but only in pointer mode, because a wheel can't scroll sideways.
+- **Click = OK. Wheel = vertical scroll** of the list or grid under the pointer, one row per notch, then of the page. Horizontal rails show **‹ › paddles** at their ends, but only in pointer mode, because a wheel can't scroll sideways.
 - **Content moving under a still pointer doesn't steal the focus.** Only real pointer movement changes the focus, so a scrolling rail doesn't make the focus jump.
+- **A page longer than the TV's screen moves without the arrows too** (`CHORE-SCREEN-20`; Settings and its pages, Diagnostics, Home): by the wheel, by a finger's drag (the page follows it, and its lift presses nothing), and by the cursor held for 0.3 s in the upper or lower 5 % of the screen, where no control rests: it glides, half a screen a second, until the cursor leaves the edge or presses, a key comes, or the page ends. The header slides away first and comes back at the top, as with the arrows. The focus stays where it is; the next arrow goes on from it and shows it. The list in a page turns the same way, a row at a time. UNVERIFIED: which of these a TV's browser sends.
 - **Switching modes:** the first arrow press after pointing continues from the item the pointer was on (US-13 AC2). UNVERIFIED (G0-1): whether webOS delivers that first key or swallows it while hiding the cursor.
 - **Targets** are at least 64×64 TV px. Every screen that relies on the Back key also shows **‹ Back** at the top-start in pointer mode, so the pointer alone can do everything (US-13 AC3).
 - **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button in pointer mode (−10, play/pause, +10, Next episode, Previous film, Next film, Channel list, Previous channel).

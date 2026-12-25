@@ -105,7 +105,7 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 **Zapping** goes through the rows there were when the channel was chosen, and starts over at the end (US-20).
 
 ### 6. Films and series with the home server's index
-- **The index answers by title,** newest first, a page of 100 at a time, 2,000 cards at most (US-64 has 500 for its filters; a proposal). An entry asks for its language and its genres, **and for the titles of the categories whose names say it** (`alsoIn`, new in the contract). A theme that no genre says (4K, collections, sport) asks for those categories only, and "language not said" for the titles that no category and no mark says a language of (`unsaid`, new too).
+- **The index answers by title,** newest first, a page of 100 at a time, 2,000 cards at most (US-64 has 500 for its filters; a proposal). An entry asks for its language and its genres, **and for the titles of the categories whose names say it** (`alsoIn`, new in the contract). A theme that no genre says (4K, collections, sport) asks for those categories only, and "language not said" for the titles that no category and no mark says a language of (`unsaid`, new too). `unsaid` narrows the genres, never the lists of `alsoIn`: a title marked `FR - …` in a list called `ACTION` is in "French, action" by its mark, and stays in "Action, language not said" with its list. Taken out there, it would be in no entry when French is off.
 - **A category's name gives its genre** to the titles that have none, when the index is built. The companion runs the same code as the device.
 - **The years** ask for the title's own year, and in one language for both. The year in a list's name counts only for a title without one. **The genres** under a year are those that the first page counted.
 - **One index is enough for accounts that have the same lists** (§5.1); any others have one each.
@@ -148,7 +148,7 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
-- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (`alsoIn`, `unsaid`, the genre counts, genres from names; TMDB's numbers in the index), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (genres from names; TMDB's numbers in the index; `alsoIn`, `unsaid` and the genre counts are there since PR 4, AM-52), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
 - **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.
@@ -171,3 +171,4 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 | 2026-12-25 | Accepted, with the owner's two answers: the Arab countries are rows under the open entry (§2); opening Movies or Series may start the preparation of a catalogue, once a day a server at most (§6). | OD-30 |
 | 2026-12-25 | §3: a list whose name says no language keeps its country; the reader's time, measured on the laptop. §8: the tool's name. | `US-72` PR 1 |
 | 2026-12-25 | §9: the language that a title is asked for in; the size of what is kept, now measured. | `CMP-06` PR 2 |
+| 2026-12-25 | §6: `unsaid` made exact, from the contract of the pages. | `US-72` PR 4; AM-52 |

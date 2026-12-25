@@ -6,6 +6,11 @@ import type { TitlesRequest } from '@salon/core/ports';
 import type { PackedRows } from '@salon/core/search';
 import { bitsOf, yearByte, type TitleFacts } from './facts.ts';
 
+/** A smart category's filter: all that this route answers yet. */
+export interface FilterRequest extends TitlesRequest {
+  readonly where: SmartWhere;
+}
+
 export interface PickedTitles {
   /** Of the page, as `OpenIndex.itemsAt` takes them. */
   readonly positions: readonly number[];
@@ -30,7 +35,7 @@ export function pickTitles(
   { ranges, placeOf, positions }: Pick<PackedRows, 'ranges' | 'placeOf' | 'positions'>,
   facts: TitleFacts,
   shown: Uint8Array,
-  { kind, where, offset, limit }: Pick<TitlesRequest, 'kind' | 'where' | 'offset' | 'limit'>,
+  { kind, where, offset, limit }: Pick<FilterRequest, 'kind' | 'where' | 'offset' | 'limit'>,
 ): PickedTitles {
   const { rating, from, to, needsYear, languages, genres } = limitsOf(where);
   const page: number[] = [];
