@@ -283,12 +283,36 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
             wrong.push(`${key.textContent} covers another's place`);
           }
           if (before !== undefined && (now.left !== before.left || now.top !== before.top)) {
-            wrong.push(`${key.textContent} moved by ${String(now.top - before.top)}`);
+            const [across, down] = [now.left - before.left, now.top - before.top];
+            wrong.push(`${key.textContent} moved by ${String(across)}, ${String(down)}`);
           }
           seen.set(key, now);
         }
         expect(wrong).toEqual([]);
         for (const key of first.keys()) expect(key.isConnected).toBe(true);
+      }
+    });
+  }
+});
+
+describe('offers centred on the panel (CORE-21b): a wider one beside them moves them by nothing', () => {
+  // In a box as wide as its widest key, a new key moved the others by 1/64 px, with some fonts only.
+  for (const [mode, width, height] of [
+    ['desktop', 1366, 768],
+    ['tv', 1920, 1080],
+  ] as const) {
+    it(`${mode} ${String(width)}×${String(height)}: whatever the letters’ width`, async () => {
+      const p = await offered(mode, width, height, { s: 'looking', offering: true });
+      const letters = document.createElement('style');
+      p.host.append(letters);
+      for (let step = 0; step < 20; step++) {
+        letters.textContent = `button, p { letter-spacing: ${String(step * 0.026)}px !important; }`;
+        await p.say({ s: 'offers', offers: OFFERS.slice(0, 1), looking: true });
+        const key = p.host.querySelector(`.${sheetStyles.offer ?? 'none'}`);
+        if (key === null) throw new Error('no offer');
+        const alone = box(key).left;
+        await p.say({ s: 'offers', offers: OFFERS });
+        expect(box(key).left).toBe(alone);
       }
     });
   }

@@ -77,7 +77,10 @@
   margin-block-start: var(--space-2);
 }
 
+/* As wide as the panel, not as its widest key or the line: a new one would move the others' middle by
+   a part of a pixel. */
 .still .places {
+  align-self: stretch;
   min-block-size: calc(3 * (var(--place) + var(--space-2)));
 }
 
