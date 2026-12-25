@@ -110,13 +110,15 @@ describe('the key of the film database (CMP-06)', () => {
     expect(JSON.stringify(later.first)).not.toContain('PASS');
   });
 
-  it('a build whose About has no notice says that it asks nothing (US-73 AC6)', async () => {
+  it('a build whose About lacks the notice or the logo says that it asks nothing (US-73 AC6)', async () => {
     const file = join(dir, 'tmdb.token');
     writeFileSync(file, 'PASS\n');
     const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: file };
     const { first, log } = await run(settings, undefined, false);
     expect(first).toMatchObject({ tmdbKey: 'present' });
-    expect(log).toContain('About has no notice of the film database: this build asks it nothing');
+    expect(log).toContain(
+      "About lacks the film database's notice or logo: this build asks it nothing",
+    );
   });
 
   it('an empty file and a folder are no key', async () => {

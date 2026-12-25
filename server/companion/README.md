@@ -91,7 +91,7 @@ Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5
 | `SALON_INDEX_DIR` | The folder of the search indexes. Made at the first start, 0700, when the folder around it is there |
 | `SALON_INDEX_DISK_BUDGET_MB` | The room they may take: above it the longest unused goes first |
 | `SALON_INDEX_HMAC_KEY_FILE` | The file with the key that signs their IDs, 32 bytes or more. With a new key every index is built again |
-| `SALON_TMDB` | 1: the film database TMDB is used (`CMP-06`), by a release whose About has its notice. Absent, empty or 0: off, and what came from it is deleted at the start |
+| `SALON_TMDB` | 1: the film database TMDB is used (`CMP-06`), by a release whose About has its notice and logo. Absent, empty or 0: off, and what came from it is deleted at the start |
 | `SALON_TMDB_TOKEN_FILE` | Read with 1 only: the file with its key, which the owner types with `salon-tmdb-key`. Missing: a warning at each start and in `health`, and the companion runs |
 
 Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit), `SALON_STATE_DIR`, `SALON_QA_SINK` (`GZ-02`).

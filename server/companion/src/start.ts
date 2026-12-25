@@ -50,7 +50,7 @@ export async function start({
       warn('the key of the film database is missing: runbook step E3');
     }
     if (!hasTmdbNotice)
-      warn('About has no notice of the film database: this build asks it nothing');
+      warn("About lacks the film database's notice or logo: this build asks it nothing");
   }
   return {
     port: (app.server.address() as AddressInfo).port,

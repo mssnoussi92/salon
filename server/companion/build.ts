@@ -51,5 +51,5 @@ await build(stretchConfig);
 copyFileSync(VERSION, join(OUT, 'version.json'));
 process.stdout.write(
   'companion: dist/companion is built' +
-    (hasNotice ? '\n' : ', and asks TMDB nothing: About has no notice of it (CMP-06)\n'),
+    (hasNotice ? '\n' : ', and asks TMDB nothing: About lacks its notice or its logo (CMP-06)\n'),
 );
