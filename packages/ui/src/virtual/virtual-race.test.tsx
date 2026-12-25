@@ -129,7 +129,7 @@ const pill = (host: HTMLElement): string | undefined =>
 const passing = (host: HTMLElement): number[] =>
   indexes(host).filter((index) => tileAt(host, index)?.querySelector('[data-passing]') !== null);
 /** Those of them that are told a key races past: painted tiles, never Preact's (DESIGN.md §18). */
-const told = (these: readonly number[]): readonly number[] => (painting.on ? these : []);
+const told = (these: number[]): number[] => (painting.on ? these : []);
 /** The indexes on screen. */
 function onScreen(host: HTMLElement, count: number): number[] {
   const { start, end } = visibleLines(-shift(track(host)).y, count, G);
