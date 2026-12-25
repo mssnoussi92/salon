@@ -112,7 +112,7 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly autoplay: ReadableStore<boolean>;
   /** The next episode starts by itself, or doesn't, from now on, on this device. */
   setAutoplay(on: boolean): void;
-  /** Playback → When a stream fails (US-66): the policy's choice, Ask me until changed. */
+  /** Playback → When a stream fails (US-66): the policy's choice, Switch automatically until changed (J9). */
   readonly otherSources: ReadableStore<OtherSourcesMode>;
   /** Applies the choice at once and keeps it on this device; announced once it is stored. */
   chooseOtherSources(mode: OtherSourcesMode): void;

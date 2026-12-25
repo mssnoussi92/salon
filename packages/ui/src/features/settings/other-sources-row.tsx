@@ -1,6 +1,6 @@
 // Playback → When a stream fails (US-66; 05 §4.12.4, ADR-0020 §3.1): the other-sources policy's
-// device setting (PLY-28) as a radio group of three rows, Switch automatically · Ask me (the
-// default) · Do nothing, each with its help line under its name. The filled circle carries the
+// device setting (PLY-28) as a radio group of three rows, Switch automatically (the
+// default, J9) · Ask me · Do nothing, each with its help line under its name. The filled circle carries the
 // choice, never colour alone (05 §2.8, §7.5); each row is a `radio` whose name is its choice and
 // whose description is its help line, in a `radiogroup` named by the title, so a screen reader
 // says "When a stream fails" and then "Ask me, selected". OK, a click and a tap choose at once (no

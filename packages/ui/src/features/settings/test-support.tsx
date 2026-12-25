@@ -6,7 +6,6 @@
 // happy-dom's (settings.test.tsx and the others) and a real Chromium's
 // (settings-layout.browser.test.tsx, which leaves out `width`).
 import {
-  DEFAULT_OTHER_SOURCES_MODE,
   type BackupService,
   type ImportReport,
   type OtherSourcesMode,
@@ -144,7 +143,7 @@ export interface FakeOtherSources extends SettingsOtherSources {
 }
 
 /**
- * Ask me (the policy's default) and two saved accounts by default ("Trial Monday" in use, then
+ * Ask me, the middle row, and two saved accounts by default ("Trial Monday" in use, then
  * "Backup": made-up nicknames); a choice applies at once, as `OtherSources.setMode` does.
  */
 export function fakeOtherSources(
@@ -152,7 +151,7 @@ export function fakeOtherSources(
     account(1, { nickname: 'Trial Monday', isActive: true }),
     account(2, { nickname: 'Backup' }),
   ]),
-  mode: OtherSourcesMode = DEFAULT_OTHER_SOURCES_MODE,
+  mode: OtherSourcesMode = 'ask',
 ): FakeOtherSources {
   const store = writable<OtherSourcesMode>(mode);
   const calls = vi.fn<(mode: OtherSourcesMode) => void>();

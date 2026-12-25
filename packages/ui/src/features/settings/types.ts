@@ -50,7 +50,7 @@ export interface SettingsAutoplay {
 
 /**
  * Playback → When a stream fails (US-66; ADR-0020 §3.1, 05 §4.12.4): the other-sources policy's
- * device setting (PLY-28, `playback.otherSources`): Switch automatically, Ask me (the default) or
+ * device setting (PLY-28, `playback.otherSources`): Switch automatically (the default), Ask me or
  * Do nothing. The group shows with two or more saved accounts (US-66 AC1, AC3).
  */
 export interface SettingsOtherSources {

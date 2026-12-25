@@ -2313,7 +2313,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 
 
 #### 4.11.7 Sources (two or more saved accounts)
-**Purpose:** when a film, an episode or a channel fails on one account, play it from another saved account, with the household seeing which (US-65, OD-14 item 1, [ADR-0020](adr/0020-several-accounts-together.md) §3). Settings → Playback → **When a stream fails** chooses how (§4.12): **Switch automatically** (the default, J9: the app gets it with `CHORE-PLAYER-16`, and a household that has chosen keeps its choice), **Ask me** or **Do nothing**. Nothing here shows with one saved account, or for another app (VLC, Copy link).
+**Purpose:** when a film, an episode or a channel fails on one account, play it from another saved account, with the household seeing which (US-65, OD-14 item 1, [ADR-0020](adr/0020-several-accounts-together.md) §3). Settings → Playback → **When a stream fails** chooses how (§4.12): **Switch automatically** (the default, J9; a household that has chosen keeps its choice), **Ask me** or **Do nothing**. Nothing here shows with one saved account, or for another app (VLC, Copy link).
 
 **Rules**
 - **It starts after the same-account tries** (US-24's three, US-46's), on the failures another account can help with: the stream failed, the title was removed, the account is busy (in use elsewhere), expired, disabled or refused, the provider is down or unreachable, the format can't play here. Never when this device is offline.
