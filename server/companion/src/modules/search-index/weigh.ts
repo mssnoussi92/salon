@@ -292,8 +292,9 @@ export class Scales {
       ...{ letters, isWideText, values, depth, digits, expectsKey },
       ...{ isInString, isKey, isEscaped, isWide, following, length, hash },
     };
-    // The text is there beside its bytes for a moment, then beside its values. Neither text nor bytes
-    // count for the heap's own limit when they are long; for the memory of the process, all of it does.
+    // The text is there beside its bytes for a moment, then beside its values. Long ones aren't in the
+    // heap, but the process holds them all the same. Letters of three bytes weigh a little more than
+    // this as bytes: a list of 77 MB of them is built at 229 MB.
     const text = isWideText ? letters * 2 : letters;
     return text + Math.max(text, values);
   }

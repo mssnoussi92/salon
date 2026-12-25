@@ -1,4 +1,4 @@
-// The engine's collector, asked for (CMP-03b, CHORE-CMP-20; DESIGN.md §7): both are flags and options
+// The engine's collector, asked for (CMP-03b, CHORE-CMP-20; DESIGN.md §12): both are flags and options
 // of V8 that a Node update could change.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

@@ -129,8 +129,8 @@ const GROWTH_BYTES = MB;
 /**
  * Weighed while it is read: the source parses what this gives, whatever it is. Its bytes gather
  * outside the engine's heap, in one piece that grows where it is, become the text in one step, and
- * are gone before anything is parsed. A text put together from pieces would be there twice, in one
- * piece and in pieces that nobody has collected yet: 48 MB more for the longest list (DESIGN.md §7).
+ * are gone before anything is parsed. A text put together from pieces is there twice when it is made
+ * one: up to 20 MB more at the build's peak (DESIGN.md §12).
  */
 async function textOf(
   response: IncomingMessage,
