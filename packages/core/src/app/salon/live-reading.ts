@@ -123,7 +123,7 @@ interface Entry {
   readonly key: string;
   readonly startedAt: number;
   /** It shows a list that is out of date, and was left before the new one came. */
-  isOld(): boolean;
+  readonly isOld: () => boolean;
   open(lists: CategoryGroup): SalonChannelsVisit;
   /** Lets everything go. */
   drop(): void;
