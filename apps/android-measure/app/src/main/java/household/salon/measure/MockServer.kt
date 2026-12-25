@@ -111,13 +111,16 @@ class MockServer : Service() {
             category == null -> "$action.json"
             else -> "$action.$category.json"
         }
-        val bytes = try {
-            if (name.contains('/')) null else assets.open("mock/$name").use { it.readBytes() }
-        } catch (_: IOException) {
-            null
-        } ?: "[]".toByteArray()
+        // The made-up categories have the same few channels, all of them (prepare.ts).
+        val bytes = stored(name) ?: stored("$action.small.json") ?: "[]".toByteArray()
         head(out, "200 OK", "application/json", bytes.size.toLong())
         out.write(bytes)
+    }
+
+    private fun stored(name: String): ByteArray? = try {
+        if (name.contains('/')) null else assets.open("mock/$name").use { it.readBytes() }
+    } catch (_: IOException) {
+        null
     }
 
     /**

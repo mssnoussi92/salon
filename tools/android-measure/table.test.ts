@@ -10,6 +10,7 @@ import {
   presentedFrames,
   print,
   printFloor,
+  printOpen,
   printRebuilt,
 } from './table.ts';
 
@@ -483,5 +484,59 @@ describe('parts 4 and 5', () => {
   test('an app that shows another page than the rebuilt one: not measured', () => {
     const report = run('4-idle-next-1', 'page', [{ what: 'move', screen: 'list', ms: 60 }]);
     expect(new Results(report, '').rebuilt()).toEqual([]);
+  });
+});
+
+describe('part 6', () => {
+  const over = (name: string, dropped: number, more: readonly object[] = []): string => {
+    const token = `6-over-${name}-1`;
+    const at = { token, step: 'steady' };
+    return [
+      line({ ...at, what: 'page', look: name === 'none' ? 'page' : 'next' }),
+      ...more.map((one) => line({ ...at, ...one })),
+      line({ ...at, what: 'frames', seconds: 300, dropped, shown: 15_000 - dropped }),
+      line({ ...at, what: 'state', value: 'done' }),
+    ].join('');
+  };
+  const rowOf = (rows: readonly Row[], what: string): Row | undefined =>
+    rows.find((row) => row.what.includes(what));
+
+  test('nothing of it: no table', () => {
+    expect(new Results('', '').open()).toEqual([]);
+  });
+
+  test('the frames against the film alone, and who stood still at the same moment', () => {
+    const late = (where: string, ms: number, at: number) => ({ what: 'late', where, ms, at });
+    const rows = new Results(
+      over('none', 0) +
+        over('quiet', 3, [
+          late('page', 2_100, 10_000),
+          late('worker', 2_000, 10_020),
+          late('task', 250, 20_000),
+          { what: 'trim', level: 10, at: 9_000 },
+        ]) +
+        over('read', 45),
+      '',
+    ).open();
+    expect(rowOf(rows, 'film alone, nothing')?.ok).toBeNull();
+    expect(rowOf(rows, 'over it, nothing read')?.ok).toBe(true);
+    expect(rowOf(rows, 'with every reading')?.ok).toBe(false);
+    const still = rows.filter((row) => row.what.startsWith('Stood still'));
+    expect(still.map((row) => row.value)).toEqual([
+      'none',
+      '2: page 2100 + worker 2000; task 250; memory asked back: 10',
+      'none',
+    ]);
+    expect(printOpen(rows)).toContain('One run of each');
+  });
+
+  test('how the web view hands a held key over', () => {
+    const at = { token: '6-rail-fast-1', step: 'focus' };
+    const report =
+      line({ ...at, what: 'flags', value: { down: 400, repeat: 0, up: 103 } }) +
+      line({ ...at, what: 'state', value: 'done' });
+    expect(rowOf(new Results(report, '').open(), 'web view')?.value).toBe(
+      '400 presses, 0 flagged as repeats, 103 key-ups',
+    );
   });
 });

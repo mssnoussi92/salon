@@ -25,7 +25,7 @@ const SMALL_ITEMS = 60;
 /** What several accounts together have (UI-21): the rail beside the channels is as long as theirs. */
 const LIVE_CATEGORIES = 1_800;
 const KINDS = ['News', 'Sports', 'Kids', 'Cinema', 'Music', 'Regional', 'Series', 'Culture'];
-/** The catalogue's own first, then made-up ones, all empty: they are there for the rail. */
+/** The catalogue's own first, then made-up ones, which all have the same channels (`small`). */
 function manyCategories<T extends object>(own: readonly T[]): readonly object[] {
   const more = Array.from({ length: LIVE_CATEGORIES - own.length }, (_, at) => ({
     category_id: String(100_001 + at),
@@ -84,6 +84,12 @@ for (const { category_id: id } of catalogue.liveCategories().slice(0, SMALL_CATE
   const streams = catalogue.liveStreams(id);
   save(`get_live_streams.${id}.json`, id === largeLiveCategoryId ? streams : small(streams));
 }
+// What every other category answers (MockServer.kt): opening one costs what a real one does.
+const some = catalogue
+  .liveCategories()
+  .slice(0, SMALL_CATEGORIES)
+  .find(({ category_id: id }) => id !== largeLiveCategoryId);
+save('get_live_streams.small.json', small(catalogue.liveStreams(some?.category_id ?? '')));
 for (const { category_id: id } of catalogue.vodCategories().slice(0, SMALL_CATEGORIES)) {
   const streams = catalogue.vodStreams(id);
   save(`get_vod_streams.${id}.json`, id === largeVodCategoryId ? streams : small(streams));

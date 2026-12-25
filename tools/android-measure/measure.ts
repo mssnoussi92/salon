@@ -8,6 +8,7 @@
 //        build on the TV is replaced by this one; the results of parts 1 and 2 are kept, on both
 //   … --part 4 [--apk <file>]   the lists and walls drawn again for the TV (UI-21), as part 3
 //   … --part 5 [--apk <file>]   the same page for 2 hours over the video, as part 2
+//   … --part 6 [--apk <file>]   what 4 and 5 left open (UI-21b), as part 3
 //   … --collect           fetches the files and prints the table
 //   … --remove            the same, then uninstalls the app and disconnects
 //   --out <folder>        in place of ~/salon-mesure; never inside a git repository
@@ -27,7 +28,7 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
-import { Results, major, print, printFloor, printRebuilt } from './table.ts';
+import { Results, major, print, printFloor, printOpen, printRebuilt } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const { values } = parseArgs({
@@ -193,7 +194,7 @@ function install(adb: Adb, apk: string): void {
  * The parts that need no person, and the first app that knows the pages of each (build.gradle.kts): an
  * older one would show another page instead. App 3 has the rebuilt lists with their first held arrow.
  */
-const LOOKS_APP: Readonly<Record<string, number>> = { 3: 2, 4: 4, 5: 4 };
+const LOOKS_APP: Readonly<Record<string, number>> = { 3: 2, 4: 4, 5: 4, 6: 5 };
 
 /** These parts are for this very file: any other build on the TV is replaced, the results stay there. */
 async function renew(adb: Adb, apk: string, part: string): Promise<void> {
@@ -225,7 +226,7 @@ async function found(adb: Adb): Promise<void> {
 async function free(adb: Adb): Promise<void> {
   await found(adb);
   const runs = (): boolean =>
-    ['setup', 'feel', '1', '2', '3', '4', '5'].some((part) => adb.part(part) === 'running');
+    ['setup', 'feel', '1', '2', '3', '4', '5', '6'].some((part) => adb.part(part) === 'running');
   // A part that was just stopped needs a second or two to put its things away.
   for (let tries = 0; tries < 15 && adb.busy() && !runs(); tries += 1) await sleep(1_000);
   if (adb.busy()) {
@@ -243,6 +244,7 @@ const NAMES: Readonly<Record<string, string>> = {
   3: 'La partie 3',
   4: 'La partie 4',
   5: 'La partie 5',
+  6: 'La partie 6',
 };
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -415,9 +417,11 @@ async function tables(adb: Adb): Promise<boolean> {
     const rows = results.rows(exact);
     const floor = results.floor();
     const rebuilt = results.rebuilt();
+    const open = results.open();
     const more = [
       ...(floor.length === 0 ? [] : [printFloor(floor)]),
       ...(rebuilt.length === 0 ? [] : [printRebuilt(rebuilt)]),
+      ...(open.length === 0 ? [] : [printOpen(open)]),
     ];
     writeFileSync(
       join(out, `${name}.txt`),
@@ -425,7 +429,7 @@ async function tables(adb: Adb): Promise<boolean> {
     );
     writeFileSync(
       join(out, `${name}.json`),
-      `${JSON.stringify({ rows, events, part3: floor, part4: rebuilt }, null, 2)}\n`,
+      `${JSON.stringify({ rows, events, part3: floor, part4: rebuilt, part6: open }, null, 2)}\n`,
     );
   }
   return true;
@@ -495,7 +499,7 @@ if (values.collect || values.remove) {
   }
 } else if (values.part !== undefined) {
   const part = values.part;
-  if (!['1', '2', '3', '4', '5'].includes(part)) stop('--part 1, 2, 3, 4 ou 5.');
+  if (!['1', '2', '3', '4', '5', '6'].includes(part)) stop('--part 1, 2, 3, 4, 5 ou 6.');
   await allowed(adb);
   if (!adb.shell(`cat ${TV_DIR}/partsetup.done`).includes('checks')) {
     stop("L'application n'est pas prête sur cette télé : commence par la commande sans option.");
@@ -508,6 +512,7 @@ if (values.collect || values.remove) {
     3: 'La partie 3 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
     4: 'La partie 4 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
     5: 'La partie 5 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
+    6: 'La partie 6 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
   };
   say(started[part] ?? '');
 } else {

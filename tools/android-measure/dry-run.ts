@@ -2,7 +2,7 @@
 // figures mean nothing; it shows that every step runs, and that the awkward cases are harmless:
 // the person stops in the middle, the screen goes dark, the network drops, the app is already
 // there, the TV is started again and part 2 comes a day later, part 3 brings another build of the
-// app, parts 4 and 5 follow with the same one, everything is removed at the end.
+// app, parts 4 to 6 follow with the same one, everything is removed at the end.
 //   node tools/android-measure/dry-run.ts --apk <file> --out <folder> [--port 5554] [--full]
 // It talks to an emulator only, and reaches it as measure.ts reaches the TV: by address.
 import { spawn } from 'node:child_process';
@@ -379,18 +379,36 @@ log(`part 5 took ${String(Math.round((Date.now() - partFive) / 60_000))} min`);
 check(adb.part('5') === 'done' && steps('5').includes('long'), 'part 5 is complete');
 check(steps() + steps('2') === former, 'parts 1 and 2 are complete, as before');
 
+log('== Part 6: what is left open');
+await measure('--part', '6', '--apk', apk);
+const partSix = Date.now();
+await alone('6', 2_100);
+log(`part 6 took ${String(Math.round((Date.now() - partSix) / 60_000))} min`);
+check(adb.part('6') === 'done', 'part 6 is complete');
+const open = ['signin', 'over-quiet', 'over-read', 'over-none'].concat([
+  'rail-fast',
+  'rail-slow',
+  'pictures-next',
+  'pictures-nopics',
+]);
+check(
+  steps('6').split('\n').sort().join() === open.sort().join(),
+  'each of its eight steps is done, once',
+);
+
 log('== The end');
 // An installation that was cut leaves the app's file behind.
 adb.shell(`touch ${PUSHED}`);
 check((await measure('--remove')).code === 0, 'the table, then the app is removed');
 const table = readFileSync(join(out, 'public/resultat.txt'), 'utf8');
 const full = readFileSync(join(out, 'resultat-complet.txt'), 'utf8');
-const [, floor = '', later = ''] = table.split(/^Parts? 3: |^Parts 4 and 5: /m);
+const [, floor = '', later = '', last = ''] = table.split(/^Part 3: |^Parts 4 and 5: |^Part 6: /m);
 check(floor !== '' && !floor.includes('not measured'), 'the table of part 3 has all its figures');
 check(
   later !== '' && !later.includes('not measured'),
   'the table of parts 4 and 5 has all its figures',
 );
+check(last !== '' && !last.includes('not measured'), 'the table of part 6 has all its figures');
 check(!full.includes(address) && !table.includes(address), 'no address in the tables');
 check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView version');
 check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');

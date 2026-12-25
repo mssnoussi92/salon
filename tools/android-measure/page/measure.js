@@ -1,7 +1,8 @@
 // AND-00 (never merged): the measuring app's eyes and hands inside Salon's page. It is added to the
 // production build's index.html before Salon starts. It says where the focus is, signs in to the
 // app's own mock provider (USER / PASS on the loopback) and opens the two large categories.
-// The clock is the app's: this file never measures a time.
+// The clock is the app's: this file never measures a time, but for the moments when the page itself
+// stands still (part 6, `beat`).
 (() => {
   'use strict';
   const app = window.SalonMeasure;
@@ -15,6 +16,13 @@
     sheet.rel = 'stylesheet';
     sheet.href = `/measure-${less}.css`;
     document.head.append(sheet);
+  }
+  // Part 6: the same page whose pictures never come. Nothing is asked for, decoded or drawn.
+  if (less === 'nopics') {
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      get: () => '',
+      set: () => undefined,
+    });
   }
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,6 +72,43 @@
     attributeFilter: ['data-focus-index'],
   });
 
+  // How a held key reaches the page: Android counts its repeats, the web view may not say so.
+  const keys = { down: 0, repeat: 0, up: 0 };
+  const count = (event) => {
+    if (!event.key.startsWith('Arrow')) return;
+    keys[event.type === 'keyup' ? 'up' : event.repeat ? 'repeat' : 'down'] += 1;
+  };
+  document.addEventListener('keydown', count, true);
+  document.addEventListener('keyup', count, true);
+
+  /**
+   * Ten beats a second on the page's own thread, and on another one of its process: a beat that comes
+   * more than 200 ms late is told, with the wall's clock, as the app tells its own. And each task of more
+   * than 200 ms: a page that is late without one was not at work, it was kept waiting.
+   */
+  const beat = () => {
+    const every = 100;
+    let before = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      const ms = Math.round(now - before - every);
+      if (ms > 200) say({ what: 'late', where: 'page', ms, at: Date.now() });
+      before = now;
+    }, every);
+    const worker = new Worker('/measure-beat.js');
+    worker.onmessage = ({ data }) => say({ what: 'late', where: 'worker', ...data });
+    if (typeof PerformanceObserver === 'function') {
+      new PerformanceObserver((list) => {
+        for (const task of list.getEntries()) {
+          if (task.duration < 200) continue;
+          const at = Math.round(performance.timeOrigin + task.startTime + task.duration);
+          say({ what: 'late', where: 'task', ms: Math.round(task.duration), at });
+        }
+      }).observe({ entryTypes: ['longtask'] });
+    }
+    return 'beating';
+  };
+
   const type = (name, value) => {
     const field = node(`/${name}`);
     const input = field.matches('input') ? field : field.querySelector('input');
@@ -82,6 +127,8 @@
     where: () => Promise.resolve(where()),
     watch: () => Promise.resolve(window.SalonCosts.watch()),
     costs: () => Promise.resolve(window.SalonCosts.read()),
+    beat: () => Promise.resolve(beat()),
+    flags: () => Promise.resolve({ ...keys }),
 
     /** Welcome, the form, the account's check, the languages, Home. */
     signIn: async ({ server, user, pass }) => {

@@ -641,6 +641,105 @@ export class Results {
     return measured([...rows, long, ...heat]);
   }
 
+  /** When something stood still for more than 200 ms, and who: the ones of one moment together. */
+  private stood(step: string): string {
+    const late = this.of(step, 'late')
+      .map((line) => ({
+        at: number(line.at) ?? 0,
+        ms: number(line.ms) ?? 0,
+        where: words(line.where),
+      }))
+      .sort((a, b) => a.at - b.at);
+    const moments: { at: number; ms: number; who: Map<string, number> }[] = [];
+    for (const { at, ms, where } of late) {
+      const last = moments.at(-1);
+      // Each tells the end of its own wait: the same moment when the two waits overlap.
+      const same = last !== undefined && at - ms <= last.at;
+      const moment = same ? last : { at, ms: 0, who: new Map<string, number>() };
+      if (!same) moments.push(moment);
+      moment.at = Math.max(moment.at, at);
+      moment.ms = Math.max(moment.ms, ms);
+      moment.who.set(where, Math.max(moment.who.get(where) ?? 0, ms));
+    }
+    const each = [...moments]
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 6)
+      .map(({ who }) => [...who].map(([where, ms]) => `${where} ${String(ms)}`).join(' + '));
+    return moments.length === 0 ? 'none' : `${String(moments.length)}: ${each.join('; ')}`;
+  }
+
+  /** Part 6: what parts 4 and 5 left open (UI-21b). */
+  open(): Row[] {
+    const rows: Row[] = [];
+    const alone = this.of('6-over-none', 'frames').at(-1);
+    const own = lostOf(alone);
+    for (const [name, look, label] of [
+      ['none', 'next', 'the film alone, nothing read'],
+      ['quiet', 'next', 'rebuilt page over it, nothing read'],
+      ['read', 'next', 'rebuilt page over it, with every reading'],
+    ] as const) {
+      const step = `6-over-${name}`;
+      const run = name === 'none' ? alone : this.seen(step, look, 'frames').at(-1);
+      const lost = lostOf(run);
+      rows.push({
+        row: '2',
+        what: `Frames dropped by the decoder, 5 minutes: ${label}`,
+        value:
+          run === undefined || lost === null
+            ? 'not measured'
+            : `${String(run.dropped)}, ${lost.toFixed(1)} per 1,000${share(run)}`,
+        limit: name === 'none' ? '' : '≤ 1 per 1,000 more',
+        ok:
+          name === 'none' || lost === null || own === null || !whole(run) ? null : lost - own <= 1,
+      });
+      if (run !== undefined) {
+        const trims = this.of(step, 'trim').map((line) => String(line.level));
+        rows.push({
+          row: '2',
+          what: `Stood still for more than 200 ms, ms: ${label}`,
+          value: `${this.stood(step)}${trims.length === 0 ? '' : `; memory asked back: ${trims.join(', ')}`}`,
+          limit: '',
+          ok: null,
+        });
+      }
+    }
+    for (const [name, label] of [
+      ['fast', 'a press every 400 ms'],
+      ['slow', 'every 1,500 ms, so that each category opens'],
+    ] as const) {
+      const of = (what: string): ReportLine[] => this.seen(`6-rail-${name}`, 'next', what);
+      const of_ = `rebuilt page, 1,800 full categories, over the video, ${label}`;
+      rows.push(focusRow(of_, of('move')));
+      if (name === 'fast') rows.push(heldRow(of_, of('hold')));
+    }
+    for (const screen of BOTH) {
+      for (const [look, label] of [
+        ['next', 'with its pictures'],
+        ['nopics', 'whose pictures never come'],
+      ] as const) {
+        const step = `6-pictures-${look}`;
+        const of = (what: string): ReportLine[] =>
+          this.seen(step, look, what).filter((line) => line.screen === screen);
+        const name = `rebuilt page ${label}, ${SCREENS[screen]}, over the video`;
+        rows.push(focusRow(name, of('move')));
+        const told = this.costs(name, of('move'), of('costs').at(-1)?.value);
+        if (told !== null) rows.push(told);
+      }
+    }
+    const flags = this.of('6-rail-fast', 'flags').at(-1)?.value;
+    if (flags !== undefined && flags !== null) {
+      const { down, repeat, up } = flags as Readonly<Record<string, number>>;
+      rows.push({
+        row: '1b',
+        what: 'How the web view gives the keys to the page',
+        value: `${String(down)} presses, ${String(repeat)} flagged as repeats, ${String(up)} key-ups`,
+        limit: '',
+        ok: null,
+      });
+    }
+    return measured(rows);
+  }
+
   /** Where a page's time goes, in medians: by the app's clock, then by the page's own. */
   private costs(name: string, moves: readonly ReportLine[], value: unknown): Row | null {
     if (value === undefined || value === null) return null;
@@ -1016,6 +1115,14 @@ const REBUILT_LIMITS = [
   'Memory: the app and its renderer. In the 2 hours it is read every 2 minutes and a half, in turn on the list and on the wall.',
 ];
 
+const OPEN_LIMITS = [
+  '5 minutes each: an arrow every 400 ms, on the rows of the channels, then on the films. One run of each: a freeze that comes twice in 5 minutes can miss one of them.',
+  '"Every reading": the frames of the film’s layer every 2 s, the composer every 30, the memory every 60, as in parts 4 and 5.',
+  '"Stood still": page, worker and app beat ten times a second; "task" is a piece of work of the page. The page late without a task: it was kept waiting.',
+  'Each made-up category has the same 60 channels; those of part 4 were empty.',
+  'Pictures that never come: nothing is asked for, decoded or drawn; the plate and the poster stay flat.',
+];
+
 const text = (rows: readonly Row[]): string[] =>
   rows.map(
     ({ row, what, value, limit, ok }) =>
@@ -1042,6 +1149,17 @@ export const printRebuilt = (rows: readonly Row[]): string =>
     '',
     'Limits:',
     ...REBUILT_LIMITS.map((limit) => `  ${limit}`),
+  ].join('\n');
+
+/** Part 6's. */
+export const printOpen = (rows: readonly Row[]): string =>
+  [
+    'Part 6: what parts 4 and 5 left open (UI-21b)',
+    '',
+    ...text(rows),
+    '',
+    'Limits:',
+    ...OPEN_LIMITS.map((limit) => `  ${limit}`),
   ].join('\n');
 
 /** The table as text, for the terminal and result.txt. */

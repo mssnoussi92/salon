@@ -60,6 +60,7 @@ const ENDS = {
   3: 'running',
   4: 'running',
   5: 'running',
+  6: 'running',
 };
 const KNOWN: Tv = {
   link: 'none',
@@ -70,7 +71,7 @@ const KNOWN: Tv = {
   files: {},
   app: false,
   sum: '',
-  version: 4,
+  version: 5,
   keepsApp: false,
   ends: ENDS,
   report: PREPARED + done('feel-feel-1'),
@@ -300,13 +301,14 @@ describe('parts 4 and 5', () => {
   test.each([
     ['4', '30 minutes au plus'],
     ['5', '2 heures'],
+    ['6', '30 minutes au plus'],
   ])('part %s: the new app takes the place of the one that is there', (part, words) => {
     const { code, text, calls, files } = run4(part, { files: READY, app: true });
     expect(text).toContain(`La partie ${part} tourne : ${words}`);
     expect(code).toBe(0);
     expect(calls.join('\n')).toContain('install --no-streaming');
     // The account goes with the former app: each of these parts signs in again.
-    for (const of of ['3', '4', '5']) {
+    for (const of of ['3', '4', '5', '6']) {
       expect(calls.join('\n')).toContain(`/^signin$/d' ${DIR}/part${of}.done`);
     }
     expect(files).toEqual(expect.arrayContaining(Object.keys(READY)));
@@ -319,6 +321,12 @@ describe('parts 4 and 5', () => {
     const { code, text } = run4('4', { files: READY, version });
     expect(code).toBe(1);
     expect(text).toContain("elle n'a pas la partie 4");
+  });
+
+  test('the app of part 5 does not know part 6', () => {
+    const { code, text } = run4('6', { files: READY, version: 4 });
+    expect(code).toBe(1);
+    expect(text).toContain("elle n'a pas la partie 6");
   });
 
   test('--collect says how each part that was started ended', () => {

@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // 2: part 3 (measure.ts looks at it, an app without the bare page can't do that part).
-        versionCode = 4
-        versionName = "4"
+        versionCode = 5
+        versionName = "5"
     }
     buildTypes {
         release {

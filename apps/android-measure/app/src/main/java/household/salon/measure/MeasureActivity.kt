@@ -348,11 +348,12 @@ class MeasureActivity : ComponentActivity() {
         }
     }
 
-    /** One arrow every 400 ms, 100 times; then one that is held, five times. */
+    /** One arrow every 400 ms (`pace`), 100 times; then one that is held, five times. */
     private suspend fun arrows(stage: Stage, kind: String, screen: String, overVideo: Boolean) {
         // Part 3 asks the page what its own clock says, too.
         val page = (stage as? PageStage)?.takeIf { intent.getBooleanExtra("costs", false) }
         page?.ask("watch")
+        val pace = intent.getIntExtra("pace", 400)
         repeat(intent.getIntExtra("moves", 100)) {
             val start = SystemClock.uptimeMillis()
             val shown = move(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -366,13 +367,15 @@ class MeasureActivity : ComponentActivity() {
                 "ready" to shown?.ready,
                 "ms" to shown?.at,
             )
-            delay((start + 400 - SystemClock.uptimeMillis()).coerceAtLeast(1))
+            delay((start + pace - SystemClock.uptimeMillis()).coerceAtLeast(1))
         }
         if (page != null) {
             delay(500)
             report.line("costs", "kind" to kind, "screen" to screen, "video" to overVideo, "value" to page.ask("costs"))
         }
         repeat(intent.getIntExtra("holds", 5)) { hold(stage, kind, screen, overVideo) }
+        // Does the web view say that a repeat is one? Counted by the page, over these keys.
+        if (page != null) report.line("flags", "value" to page.ask("flags"))
     }
 
     /** An arrow held down: 100 keys, one every 50 ms as Android repeats them, late ones at once. */
@@ -434,6 +437,11 @@ class MeasureActivity : ComponentActivity() {
         val picture = video()
         val stage = show(if (kind == "none") "page" else kind, "list", overVideo = true)
         if (kind == "none") stage.view.visibility = View.INVISIBLE
+        if (intent.getBooleanExtra("beat", false)) {
+            // A hidden page's timers are slowed down: only the app's own beat beside the film alone.
+            if (kind != "none") (stage as? PageStage)?.ask("beat")
+            beat()
+        }
         delay(5_000)
         val before = picture.counters()
         val start = SystemClock.uptimeMillis()
@@ -458,6 +466,28 @@ class MeasureActivity : ComponentActivity() {
             if (windows > 1 && at == windows - 1) frames("frames-last", kind, from, here, picture.counters())
         }
         frames("frames", kind, start, before, picture.counters())
+    }
+
+    /** Part 6: this app's own thread, ten times a second; the page and a worker of it do the same. */
+    private fun beat() {
+        lifecycleScope.launch {
+            var last = SystemClock.uptimeMillis()
+            while (!over) {
+                delay(BEAT_MS)
+                val now = SystemClock.uptimeMillis()
+                if (now - last > LATE_MS) {
+                    report.line("late", "where" to "app", "ms" to now - last - BEAT_MS, "at" to System.currentTimeMillis())
+                }
+                last = now
+            }
+        }
+    }
+
+    /** Android asks for memory back: a page that stands still may be waiting for it. */
+    @Deprecated("Deprecated in Java")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        report.line("trim", "level" to level, "at" to System.currentTimeMillis())
     }
 
     private fun frames(what: String, kind: String, start: Long, before: Counters, after: Counters) {
@@ -514,6 +544,8 @@ class MeasureActivity : ComponentActivity() {
     private companion object {
         const val HELD = 100
         const val REPEAT_MS = 50L
+        const val BEAT_MS = 100L
+        const val LATE_MS = 300L
         var processSeen = false
     }
 }

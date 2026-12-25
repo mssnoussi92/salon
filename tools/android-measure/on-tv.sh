@@ -3,7 +3,7 @@
 # is gone. It starts the app once per step, waits for the app's `state`, and takes what only the
 # shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting: only
 # the log level of this app's two tags, which --remove or the next start of the TV clears.
-#   sh on-tv.sh setup|feel|1|2|3|4|5 [short]      (feel goes on with part 1 by itself)
+#   sh on-tv.sh setup|feel|1|2|3|4|5|6 [short]      (feel goes on with part 1 by itself)
 # Using the TV (Home, Back, another app, the power key) stops the part: the app says `stopped`, or
 # this script sees it between two steps, and ends. A later run of the same part does the steps that
 # are missing.
@@ -22,7 +22,7 @@ else
   RUN=300; LONG=7200; WINDOW=300; MOVES=100; HOLDS=5; COLD=10; ZAPS=20; AWAY=20
 fi
 
-# Parts 3 and 4 have an end: 30 minutes, whatever happens (seconds since the TV started; 0: no end).
+# Parts 3, 4 and 6 have an end: 30 minutes, whatever happens (seconds since the TV started; 0: no end).
 END=0
 LIMIT=1800
 
@@ -379,6 +379,28 @@ rail() { # look
   floor_step "rail-$1" "$((MOVES + 30))" 300 "" focus --es kind "$1" --es screen rail \
     --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$((HOLDS < 3 ? HOLDS : 3))"
 }
+# Part 6: what parts 4 and 5 left open (UI-21b). The film alone, and the page over it on its rows, both
+# without a reading of this script; the same page with all of them: do the readings lose the frames?
+# Meanwhile the page, a worker of it and the app say when they stood still (`beat`). Then the rail with
+# full categories, at the plan's pace and at one that lets each category open; then what pictures cost.
+over() { # name, look, watch
+  floor_step "over-$1" "$((RUN + 20))" "$((RUN + 200))" "$3" steady --es kind "$2" --ei seconds "$RUN" --ez beat true
+}
+open_questions() {
+  END="$((PART_START + LIMIT))"
+  do_step signin 180 "" signin
+  over quiet next ""
+  over read next frames
+  over none none ""
+  floor_step rail-fast "$((MOVES + 30))" 300 "" focus --es kind next --es screen rail \
+    --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$((HOLDS < 3 ? HOLDS : 3))"
+  floor_step rail-slow "$((MOVES + 20))" 300 "" focus --es kind next --es screen rail \
+    --ez video true --ez costs true --ei moves "$((MOVES / 2))" --ei pace 1500 --ei holds 0
+  for look_ in next nopics; do
+    floor_step "pictures-$look_" "$((MOVES + 50))" 400 "" focus --es kind "$look_" --es screen list,wall \
+      --ez video true --ez costs true --ei moves "$MOVES" --ei holds 1
+  done
+}
 steady() { do_step "steady-$1" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN"; }
 
 PART_START="$(($(now) / 1000))"
@@ -412,6 +434,7 @@ steps() {
       ;;
     3) floors ;;
     4) rebuilt ;;
+    6) open_questions ;;
     5)
       do_step signin 180 "" signin &&
         do_step long "$((LONG + 300))" both steady --es kind next --ei seconds "$LONG" --ei window "$WINDOW"

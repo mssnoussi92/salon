@@ -33,7 +33,8 @@ const val PAGE_ORIGIN = "http://appassets.androidplatform.net"
  * Which page: Salon as it was before UI-21, the web build's switch off; the same with everything costly
  * taken off (page/measure-light.css); a page of our own that does as little as it can (page/bare.js);
  * the lists and walls drawn again for the TV (UI-21), the build's switch on; the same without the
- * parts of the look that cost something (page/measure-flat.css). All but the first get their pictures
+ * parts of the look that cost something (page/measure-flat.css); the same whose pictures never come
+ * (page/measure.js). All but the first get their pictures
  * at the size they are shown ([Small]).
  */
 enum class Look(val address: String, val small: Boolean) {
@@ -42,6 +43,7 @@ enum class Look(val address: String, val small: Boolean) {
     BARE("/bare.html", true),
     NEXT("/?ui=tv&stage=on", true),
     FLAT("/?ui=tv&stage=on&measure=flat", true),
+    NOPICS("/?ui=tv&stage=on&measure=nopics", true),
 }
 
 /** The production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
@@ -134,6 +136,9 @@ class PageStage(
             "done" -> waiting.remove(json.getString("id"))?.complete(json.opt("value"))
             "failed" -> waiting.remove(json.getString("id"))
                 ?.completeExceptionally(IllegalStateException(json.optString("value")))
+            "late" -> report.line(
+                "late", "where" to json.get("where"), "ms" to json.get("ms"), "at" to json.get("at"),
+            )
             else -> report.line("page-says", "value" to json)
         }
     }
