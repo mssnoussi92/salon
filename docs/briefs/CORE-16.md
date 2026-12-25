@@ -8,7 +8,7 @@
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design merged (#102). Implementation: PR 1 to 4 merged (#106, #112, #117, #118), PR 5 with `US-37` (§6) |
+| Status | Design merged (#102). Implementation: PR 1 to 4 merged (#106, #112, #117, #118), PR 5 in review with `US-37` (#176, §6) |
 
 ## 1. Goal
 Someone types a few letters and finds a channel, a film or a series in every account the household has, without knowing which account has it. The companion can build and hold an index per account (`CMP-03a`, `CMP-03b`). This item is the device's side: when to ask for an index, whom to ask for results, how to make one list of several answers, and what to do for an account that has no index yet.
