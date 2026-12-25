@@ -43,8 +43,9 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
 | [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured (`AND-00`), its lists are rebuilt on the web first (AM-30, AM-44) |
 | [0023](0023-tv-screens-in-compose.md) | The TV's screens: web lists rebuilt first, Compose over our TypeScript core as plan B | Proposed (2026-12-24); its order is the owner's (OD-28); the prototype `UI-21`, measured on the TV, closes it |
+| [0024](0024-salon-categories.md) | Salon's own categories: a language and a theme over every account; TMDB on the home server for what the provider leaves empty | Proposed (2026-12-25); what to do is the owner's (OD-29), how is the design of `US-72` and `CMP-06` |
 
-**Numbering:** the next free number is **0024** (0022 is taken by the draft #88).
+**Numbering:** the next free number is **0025** (0022 is taken by the draft #88, 0024 by `US-72`'s design).
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.
@@ -102,6 +103,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-44 | 0021 | 2026-12-24. `AND-00` has measured the TV; nobody passes every row. §1.5: the way out is now `UI-21` (the TV's lists and walls rebuilt on the web), then Compose. Two limits are set by us: 350 MB on this TV, on the highest reading of two hours (280 stays for a TV of 1 GB), and the frames by the decoder's count. Only `AND-01` and `INF-4a` may start before `UI-21`'s result. Drafted by the TL; accepted by the orchestrator. The texts that wait for `AND-01` (AM-30) still do | OD-28; `docs/qa/and-00-results.md`; ADR-0023 |
 | AM-45 | 0011 | 2026-12-24. A smart category whose list stays on screen asks for the indexes that are missing, as Search does when it opens, by the same rules and with the same code. The owner decided it (OD-27). Drafted by BE-2 | OD-27; `US-64` PR 3; `packages/core/src/app/smart/DESIGN.md` §6 |
 | AM-46 | 0012 | 2026-12-24. One handoff carries 1 to 40 accounts instead of 20, and the `PUT` body may have 64 KB instead of 32: a household has 22. Made and accepted by the TL | `CHORE-SEND-19` |
+| AM-? | 0001 | 2026-12-25. Item 5: one third party at run time, TMDB, asked by the home server only, with the owner's key: a film's title, its year or its TMDB number leaves the house, and nothing else. Without a key nothing is asked. In force with ADR-0024 | OD-29 item 3; `CMP-06` |
 
 ## Template
 ```markdown
