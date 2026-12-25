@@ -309,9 +309,12 @@ describe('what changes behind a rail', () => {
     const { t, start } = await setup(THREE);
     const visit = start().open();
     await passing(t, 0);
+    const drawn: string[] = [];
+    visit.state.subscribe(() => drawn.push(idsOn(railIn(visit)).join()));
     t.use(2);
     await passing(t, 0);
-    expect(idsOn(railIn(visit))).toEqual(ALL);
+    // Also not while the choices of its library are read again.
+    expect([...new Set(drawn)]).toEqual([ALL.join()]);
     expect(namesIn(railIn(visit), 'live/fr/sport')).toEqual(['FR | SPORT HD', 'FR | SPORT']);
   });
 
@@ -370,6 +373,18 @@ describe('the choices about the rail', () => {
     }
     // Its list is where the providers' categories have it.
     expect(railOf(t, await t.grouped.rail())).toContain('AR | SPORT: 3:301');
+  });
+
+  it('draws nothing again when another entry is open and none folds', async () => {
+    const { t, start } = await setup(THREE);
+    t.transport.pace = (n) => (n === 3 ? 'never' : 0);
+    const visit = start().open('live/fr/sport');
+    await passing(t, drawEveryMs);
+    const before = visit.state.get();
+    visit.hold('live/fr/news');
+    visit.hold(null);
+    // Nothing folds here: the same rail, and nothing is drawn again.
+    expect(visit.state.get()).toBe(before);
   });
 
   it('puts the languages in the household’s order at once', async () => {
