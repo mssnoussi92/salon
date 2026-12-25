@@ -1,6 +1,6 @@
 // What the names of its lists say of a film or a series (US-72 PR 5; ADR-0024 §6): the genre, for a
-// title that gives none, and the year, for a film without one. Read once a build, by the devices' own
-// reader (`readCategory`), so a list that a device puts under "comedy" gives comedies here.
+// title that gives none, and the year, for a film without one. Each name is read once a build, by the
+// devices' own reader (`readCategory`), so a list that a device puts under "comedy" gives comedies here.
 //
 //   'FR | Comédies'        comedy
 //   'EN | Drama, Romance'  drama, romance
@@ -40,8 +40,14 @@ function genresIn(kind: CatalogueKind, themes: readonly ThemeId[], phrases: read
   });
 }
 
+/**
+ * A name has a few words. The reader goes over them again for each one, so a name of a megabyte, which
+ * a header has room for, would take the build's five minutes.
+ */
+const MOST_NAME_LETTERS = 200;
+
 function factsOfName(kind: CatalogueKind, name: string): ListFacts {
-  const { themes, matched, years } = readCategory(name, kind);
+  const { themes, matched, years } = readCategory(name.slice(0, MOST_NAME_LETTERS), kind);
   return {
     genres: bitsOf(GENRE_IDS, genresIn(kind, themes, matched)),
     // Films alone have entries by year (ADR-0024 §2). "2025-2026" doesn't say which of the two.
@@ -51,20 +57,29 @@ function factsOfName(kind: CatalogueKind, name: string): ListFacts {
 
 /**
  * Gives what the names of a title's lists say among these categories: the genres of all of them, and
- * the year when they say one and the same. 0: nothing.
+ * the year when they say one and the same. 0: nothing. A name is read when a title of its list comes:
+ * one without titles never is.
  */
 export function listFactsAmong(
   categories: readonly Pick<Category, 'kind' | 'id' | 'name'>[],
 ): (kind: CatalogueKind, item: Pick<ItemSummary, 'categoryIds'>) => ListFacts {
-  const factsIn = new Map<string, ListFacts>();
-  for (const { kind, id, name } of categories) {
-    // Nothing asks an index for channels by genre or by year (`SmartKind`).
-    if (kind === 'live') continue;
-    const facts = factsOfName(kind, name);
-    if (facts.genres + facts.years > 0) factsIn.set(`${kind}:${id}`, facts);
-  }
+  const keyOf = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
+  const names = new Map(categories.map(({ kind, id, name }) => [keyOf(kind, id), name]));
+  const read = new Map<string, ListFacts>();
+  const factsIn = (kind: CatalogueKind, id: string): ListFacts => {
+    const key = keyOf(kind, id);
+    let facts = read.get(key);
+    if (facts === undefined) {
+      const name = names.get(key);
+      facts = name === undefined ? NOTHING : factsOfName(kind, name);
+      read.set(key, facts);
+    }
+    return facts;
+  };
   return (kind, { categoryIds }) => {
-    const said = categoryIds.map((id) => factsIn.get(`${kind}:${id}`) ?? NOTHING);
+    // Nothing asks an index for channels by genre or by year (`SmartKind`).
+    if (kind === 'live') return NOTHING;
+    const said = categoryIds.map((id) => factsIn(kind, id));
     const years = new Set(said.map((one) => one.years).filter((year) => year > 0));
     const [year = 0] = years.size === 1 ? years : [];
     return { years: year, genres: said.reduce((all, one) => all | one.genres, 0) };

@@ -1,4 +1,4 @@
-# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`): design
+# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`, `US-72`): design
 
 What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
@@ -13,8 +13,9 @@ What the companion does between "a device sends an account's login" and "a file 
 | `rows.ts` | both | Format 2: the header, an item's row, the host taken out | here, tested |
 | `index-file.ts` | both | Writes a file; opens one: header, matcher, facts, a block of items | here, tested |
 | `facts.ts` | both | What a smart category asks of a title, as numbers: rating, year, languages, genres (`US-64`); and the counts for the log | here, tested |
+| `list-facts.ts` | worker | The genre and the year that the names of a title's lists say, for one that says none (`US-72`): pure | here, tested |
 | `lang-tags.ts` | both | The languages of a title, for a result's chips and for the facts: pure | here, tested |
-| `pick-titles.ts` | main | The titles that meet a filter, newest first, in one pass over the facts: pure | here, tested |
+| `pick-titles.ts` | main | The titles that meet a filter or are in the lists asked for, newest first, in one pass over the facts, and how many each genre has: pure | here, tested |
 | `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | here, tested |
 | `weigh.ts` | worker | What an answer, and the matcher's rows, will take of the memory: pure (`CHORE-CMP-16`) | here, tested |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | here, tested |
@@ -25,11 +26,11 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
-| `titles.ts` | main | One page of a smart category: `pick-titles.ts` over what the household sees, as the contract has it (§12) | here, tested |
+| `titles.ts` | main | One page of a smart category, or of one of Salon's own: `pick-titles.ts` over what the household sees, as the contract has it (§12) | here, tested |
 | `pages.ts` | main | One page of a category, in the provider's order (§12) | here, tested |
 | `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
-The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex` and `features.titles` on. No device calls anything here before `CORE-16`.
+The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex`, `features.titles` and `features.salonTitles` on. No device calls anything here before `CORE-16`.
 
 ## 2. The API
 
@@ -83,14 +84,20 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 1. **a line of JSON:** the format, `builtAt`, the versions of the rules that made it, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
 2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
-3. **the facts** (`US-64`; `facts.ts`), four gzip members: a title's rating, year, languages and genres as numbers, 5 bytes in all, in the order of the matcher's rows. The header has each one's size under its name. What they mean, and why these, is in [`core/app/smart/DESIGN.md`](../../../../../packages/core/src/app/smart/DESIGN.md) §3 and §4;
+3. **the facts** (`US-64`; `facts.ts`), four gzip members: a title's rating, year, languages and genres as numbers, 5 bytes in all, in the order of the matcher's rows. The header has each one's size under its name. What they mean, and why these, is in [`core/app/smart/DESIGN.md`](../../../../../packages/core/src/app/smart/DESIGN.md) §3 and §4. Where a title says no genre or no year, its lists' names may (below);
 4. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
 - **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do; it holds the facts and the order of their bits too (N7b). A file of another format is removed at the start; the device finds a 404 and asks for a build.
 - **Format 1 is the exception:** it is this file without the facts, with the same words and the same layout, and F7 holds that too. So such a file answers the search and the pages until its account's next build, and only a smart category finds no index there: `/titles` answers 404, and the file stays. Removing it would have taken the search away until a build ended well, for something that no screen shows. The exception ends with the next change of the words or the layout: `FORMAT_WITHOUT_FACTS` goes then.
 - **A list of facts that is missing, or not as long as the titles,** makes a file of format 2 broken (N3). One with a name that this build doesn't know is passed over and never read (N4): a later list needs no format 3, and after a return to an older release the files stay.
-- **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`), of the categories' language tags (`CONTENT_LANGUAGE_RULES`) and of the genres' words (`GENRE_RULES`, `US-64`). The genres' change the facts alone. The others change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, without the genres' alone, as any of format 1, or with something else in their place, is an old one too, never a broken one.
+- **What the names of its lists say of a title** (`US-72` PR 5; `list-facts.ts`, N9). A film in `FR | Comédies` that says no genre gets that one, and one in `FILMS 2026` that says no year gets 2026. The devices' own reader reads the names (`readCategory`), once a build, so a list that a device puts under "comedy" gives comedies here.
+  - *What it costs:* a name is read when the first title of its list comes, and its first 200 letters only. 0.05 to 0.1 ms each on the laptop, so under 0.1 s for the largest account measured. Without the two limits, 20,000 names without a title took 1 s, and one name of 300,000 letters 5.7 s, 64 times what one of 30,000 took: a broken panel could have used up the build's five minutes.
+  - *The genre* is the one whose word is in the name, else the one that the theme is by itself (`Polars`: crime; `Cartoons`: family). A theme that is no genre gives none, and an adult list is read no further. In several lists, a title gets the genres of all of them.
+  - *The year* is a film's only, when the name has one year and the title's lists don't say two. A series' list of 2026 has the new seasons of old ones.
+  - **It is there to find a title by, and nothing else:** the item in the file stays as the provider wrote it, so no device is told that year, and the log counts apart what came from a name (§11).
+  - **The order is one line of code, `filledFrom`** (`facts.ts`): the title itself, then its lists' names, then TMDB. **That is the place for `CMP-06`'s PR 4,** which fills what is still 0 in a finished file at night. What it asks TMDB with is the item's own year, never the facts': a list's year isn't sure enough to match a film by.
+- **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`), of the categories' language tags (`CONTENT_LANGUAGE_RULES`), of the genres' words (`GENRE_RULES`, `US-64`) and of what a list's name says (`THEME_RULES`, `US-72`). The last two change the facts alone. **A file made by an older version of the themes is built again, not read again:** it has the names, but the facts of a title no longer say which of them were its own. Until a device asks for that build it answers with what it has. The first two change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, without the genres' alone, as any of format 1, without the themes', as any made before `US-72`'s PR 5, or with something else in their place, is an old one too, never a broken one.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
 - **Opening one never throws, and says why there is no index.** `other-format` and `broken` (cut, damaged, sizes that don't add up): the file can go. `unreadable`: the disk refused, and the file may be good. A block is unzipped when a title of it is asked for, so a damaged one is found then: that search fails as `broken`, too.
 - **A mistake of ours is not the file's** (`CHORE-SEARCH-17`). `broken` removes the file, and a household would download its catalogue again for it. What tells them apart: whatever the file says is checked when it is opened, the matcher's positions against its counts too, so afterwards a position that no title has can only come from our own code. `itemsAt` throws then, before it reads anything: that request gets a 500 and a line in the log, and the file stays (F9, R12). What fails while a block is read is still the file's.
@@ -202,7 +209,7 @@ One line when a build starts and one when it ends, with the source's own between
 
 ```
 index build started   index=3f2a9c01
-index titles read     index=3f2a9c01 kind=movie titles=71234 rating=60120 ratingNotBelieved=310 rating7=20450 rating8=6120 year=65400 genre=0 genreUnknown=0
+index titles read     index=3f2a9c01 kind=movie titles=71234 rating=60120 ratingNotBelieved=310 rating7=20450 rating8=6120 year=65400 genre=0 genreUnknown=0 yearOfList=1200 genreOfList=30100
 index build ended     index=3f2a9c01 ok=true ms=48213 live=6000 movie=71234 series=8573 skipped=12 bytes=3984211
 index build ended     index=3f2a9c01 ok=false ms=90112 step=movie code=PROVIDER_UNREACHABLE status=504
 index opened          index=3f2a9c01 ms=41 bytes=9355264
@@ -211,7 +218,7 @@ index file lost       index=3f2a9c01 problem=broken
 
 A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `too-heavy` a list that is not too long but needs too much memory (§6), and `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `step` is the last one the worker said, also when it ends without a word: out of memory, crashed, or ended after the 5 minutes. The failure's own `op`, which no log line and no answer has, says the same (B17). `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
 
-**`index titles read`** (`US-64`, N8) says what a provider's lists are worth, which no tool may measure (OD-08): how many titles have a rating, one above 9.5 that no filter believes, 7 and more, 8 and more, a year, one of the 16 genres, and words that name none of them. Counts only: no title, no genre's words, no category.
+**`index titles read`** (`US-64`, N8) says what a provider's lists are worth, which no tool may measure (OD-08): how many titles have a rating, one above 9.5 that no filter believes, 7 and more, 8 and more, a year, one of the 16 genres, and words that name none of them. Of those without a year or a genre, `yearOfList` and `genreOfList` got one from the names of their lists (`US-72`, N9): what is left after them is what TMDB could still say (`CMP-06`). Counts only: no title, no genre's words, no category.
 
 Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. **Nor the query,** which is personal: a search that finds its index in memory writes no line but the request's own, and that one has the route's template. `bytes` of an opened index is what it takes in memory. `/health` counts `indexes`, `indexBuilds`, `residentIndexes` and `residentIndexMb`.
 
@@ -289,7 +296,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 - **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
 - **The limits are the search's:** a body of 64 KB, 50 KB for an answer, 600 requests a minute from one device, counted apart. A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
-- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is. **So it is for what only Salon's own categories ask** (`US-72`): the schema knows those parts since its PR 4, nothing answers them before its PR 5, and `features.salonTitles` is false until then. `filterIn` (`titles.ts`) refuses them by name, before any index is opened.
+- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
 - **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
 - **Nothing is kept from one page to the next,** and the last page takes as long as the first.
 

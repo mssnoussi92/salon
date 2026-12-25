@@ -106,6 +106,12 @@ describe('the year', () => {
   });
 });
 
+it('reads the start of a name alone, however long a broken panel makes it', () => {
+  // Whole, this one takes the reader minutes.
+  const name = `FR | ACTION ${'ab '.repeat(500_000)}2026`;
+  expect(saidBy('movie', name)).toEqual({ genres: ['action'], year: undefined });
+});
+
 it('reads a category of its own kind alone, and no list of channels', () => {
   const factsOf = listFactsAmong([
     list('live', 'FR | COMEDY'),
