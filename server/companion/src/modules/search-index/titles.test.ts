@@ -285,7 +285,7 @@ describe('P5 what it refuses', () => {
     ['a language without a chip', { where: { languages: ['other'] } }, 'where.languages'],
     ['names of categories', { leaveOut: ['FR | Concerts'] }, 'leaveOut'],
     ['categories by kind, as a search has', { excludeCategoryIds: {} }, 'excludeCategoryIds'],
-    ['a part of a newer Salon', { alsoMarkedAdult: true }, 'alsoMarkedAdult'],
+    ['a part of a newer Salon', { alsoNamed: ['Comedy'] }, 'alsoNamed'],
     ['an offset that is none', { offset: -1 }, 'offset'],
     ['more than a page', { limit: 101 }, 'limit'],
   ])('400 for %s, naming the field and not what it holds', async (_what, wrong, field) => {
@@ -451,6 +451,11 @@ describe('what Salon’s own categories ask (US-72)', () => {
       expect((await pageOf(asked, B)).total).toBe(2);
       expect((await pageOf({ ...asked, includeAdultItems: true })).total).toBe(2);
     }
+    // The adult entry has it, under the household's switch, from the account that marks it.
+    const adultEntry = filmsWhere(null, { alsoMarkedAdult: true, includeAdultItems: true });
+    expect(idsOf((await pageOf(adultEntry)).items)).toEqual(['1']);
+    expect((await pageOf(adultEntry, B)).total).toBe(0);
+    expect((await pageOf({ ...adultEntry, includeAdultItems: false })).total).toBe(0);
   });
 
   it('S5 an index of before answers all of it, by what the titles say themselves', async () => {
@@ -482,6 +487,29 @@ describe('what Salon’s own categories ask (US-72)', () => {
       builtAt: BUILT_AT,
     });
   });
+});
+
+it('S7 `features.salonTitles` is true: each part that the contract has for it is answered', async () => {
+  // A part added to the contract doesn't compile here until it is in this list: answer it first.
+  const parts: Required<
+    Omit<
+      TitlesRequest,
+      'kind' | 'where' | 'excludeCategoryIds' | 'includeAdultItems' | 'offset' | 'limit'
+    >
+  > = { alsoIn: ['1'], alsoMarkedAdult: true, unsaid: true, countGenres: true };
+  await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'], genre: 'Action' })]);
+  await start();
+  const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
+    features: unknown;
+  }>();
+  expect(features).toMatchObject({ titles: true, salonTitles: true });
+  for (const [part, value] of Object.entries(parts)) {
+    for (const where of [null, { genres: ['action'] }] as const) {
+      const answer = await ask100({ ...filmsWhere(where), [part]: value });
+      expect(answer.statusCode, part).toBe(200);
+    }
+  }
+  expect(await pageOf(filmsWhere(null, parts))).toMatchObject({ total: 1, genres: { action: 1 } });
 });
 
 /** As a device gets it: a genre's words stay on the server. */

@@ -21,13 +21,17 @@ const DOOR = {
   closed: 0,
   /** Those that meet the filter. */
   filter: 1,
-  /** All: one of their categories is asked for by its name (`alsoIn`), and isn't hidden itself. */
+  /**
+   * All: one of their categories is asked for by its name (`alsoIn`), and isn't hidden itself; or they
+   * are marked adult, and those are asked for (`alsoMarkedAdult`).
+   */
   open: 2,
 } as const;
 
 /** One of `DOOR` for each place. What the household sees is the search's own rule (`shownPlaces`). */
 function doorsOf(places: PackedRows['places'], request: TitlesRequest): Uint8Array {
-  const { kind, alsoIn = [], excludeCategoryIds, includeAdultItems } = request;
+  const { kind, alsoIn = [], alsoMarkedAdult = false } = request;
+  const { excludeCategoryIds, includeAdultItems } = request;
   const doors = shownPlaces(places, {
     excludeCategoryIds: { [kind]: excludeCategoryIds },
     includeAdultItems,
@@ -35,10 +39,11 @@ function doorsOf(places: PackedRows['places'], request: TitlesRequest): Uint8Arr
   const asked = new Set(alsoIn);
   // A title that a shown category has too stays, but not through the hidden one.
   for (const id of excludeCategoryIds) asked.delete(id);
-  if (asked.size === 0) return doors;
-  places.forEach((place, at) => {
-    if (doors[at] === DOOR.closed || place.kind !== kind) return;
-    if (place.categoryIds.some((id) => asked.has(id))) doors[at] = DOOR.open;
+  if (asked.size === 0 && !alsoMarkedAdult) return doors;
+  places.forEach(({ kind: ofKind, adult, categoryIds }, at) => {
+    if (doors[at] === DOOR.closed || ofKind !== kind) return;
+    const isMarked = alsoMarkedAdult && adult === true;
+    if (isMarked || categoryIds.some((id) => asked.has(id))) doors[at] = DOOR.open;
   });
   return doors;
 }

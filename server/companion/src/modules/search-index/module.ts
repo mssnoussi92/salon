@@ -63,7 +63,7 @@ interface OfCategory {
 
 export const index: CompanionModule = {
   name: 'index',
-  features: ['searchIndex', 'titles'],
+  features: ['searchIndex', 'titles', 'salonTitles'],
   routes(app, { config, now, counts }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {

@@ -298,6 +298,20 @@ describe('pickTitles for Salon’s own categories (US-72)', () => {
     }
   });
 
+  it('X6c `alsoMarkedAdult`: the titles marked adult one by one, in whatever list', () => {
+    const adult = { alsoMarkedAdult: true, includeAdultItems: true } as const;
+    expect(pick(null, adult).names).toEqual(['Adult, in the list']);
+    // Beside the adult lists, whose titles may be marked or not.
+    expect(pick(null, { ...adult, alsoIn: ['4'] }).names).toEqual([
+      ...['Nothing said', 'AR - Marked', 'Adult, in the list'],
+    ]);
+    // What the household hides goes first: the list it is in, and adult titles as a whole.
+    expect(pick(null, { ...adult, excludeCategoryIds: ['3'] }).names).toEqual([]);
+    expect(pick(null, { ...adult, includeAdultItems: false }).names).toEqual([]);
+    // It is no way for a title of another kind.
+    expect(pick(null, { ...adult, kind: 'series' }).names).toEqual([]);
+  });
+
   it('X7 `unsaid`: of the filter, the titles that neither a list nor a mark gives a language', () => {
     expect(pick(action, { unsaid: true }).names).toEqual(['Nothing said']);
   });
