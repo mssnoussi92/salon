@@ -142,21 +142,21 @@ async function start(options: StartOptions = {}) {
 }
 
 describe('"Update available" at the top of Home (05 §4.5, §4.14.1, §4.16)', () => {
-  it('a full-width row between the header and the screen: the sentence, Reload now and ✕; the focus stays on the screen', async () => {
+  it('a full-width row between the top line and the screen: the sentence, Reload now and ✕; the focus stays on the screen', async () => {
     const s = await start();
     const host = s.banner();
     expect(host?.textContent).toContain('A new version of Salon is ready.');
     expect(s.button('Reload now', host ?? s.element)).toBeDefined();
     expect(s.button('Close', host ?? s.element)).toBeDefined();
-    // In the page's flow: the header, the banner, then the screen.
-    expect(host?.previousElementSibling?.tagName).toBe('HEADER');
+    // In the page's order: the frame with its line, the banner, then the screen.
+    expect(host?.previousElementSibling?.querySelector('header')).not.toBeNull();
     expect(host?.nextElementSibling?.tagName).toBe('MAIN');
     expect(s.withBanner()).toBe(true);
     // Never taken (05 §4.14.1): the screen's first item has the focus.
     expect(s.focused()).toBe('s/a');
   });
 
-  it('nothing without an offer, and nowhere without the header (a detail page)', async () => {
+  it('nothing without an offer, and nowhere without the top line’s sections (a detail page)', async () => {
     const none = await start({ offer: null });
     expect(none.banner()).toBeNull();
     expect(none.withBanner()).toBe(false);

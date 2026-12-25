@@ -56,9 +56,9 @@ const name = (b: Browse, index: number): string | null | undefined =>
     ?.getAttribute('aria-label');
 
 describe('who gets it', () => {
-  it('a TV whose root asks for it: the stage, and posters named by what they are', async () => {
+  it('a TV whose root asks for it: its words on the frame, and posters named by what they are', async () => {
     const b = await onTv();
-    expect(stage(b, 'behind')).not.toBeNull();
+    expect(stage(b, 'words')).not.toBeNull();
     expect(document.documentElement.dataset['light']).toBe('films');
     expect(b.posters().length).toBeGreaterThan(11);
     expect(name(b, 0)).toContain('Film 1');
@@ -77,7 +77,7 @@ describe('who gets it', () => {
     ['a phone', { uiMode: 'touch', tvStage: true }],
   ] satisfies [string, BrowseOptions][])('not %s', async (_who, options) => {
     const b = await startBrowse({ catalogue: lists(), ...options });
-    expect(stage(b, 'behind')).toBeNull();
+    expect(stage(b, 'words')).toBeNull();
     expect(b.posters().length).toBeGreaterThan(0);
   });
 });

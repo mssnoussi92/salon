@@ -115,10 +115,10 @@ describe('the banner at the top of Home (US-09 AC4; 05 §4.5, §4.14.1)', () => 
     expect(s.button('Replace', banner ?? undefined)).toBeDefined();
     expect(s.button('Switch account', banner ?? undefined)).toBeDefined();
     expect(s.button('Close', banner ?? undefined)).toBeDefined();
-    // Between the header and the screen, in the page's flow.
-    expect(s.row()?.previousElementSibling?.tagName).toBe('HEADER');
+    // Between the frame, with its top line, and the screen.
+    expect(s.row()?.previousElementSibling?.querySelector('header')).not.toBeNull();
     expect(s.row()?.nextElementSibling?.tagName).toBe('MAIN');
-    expect(s.strip()).toContain('Expires in 5 h 12 min');
+    expect(s.strip()).toContain('ends in 5 h 12 min');
     // Never taken (05 §4.14.1).
     expect(s.focused()).toBe('first');
     // Nothing of the host or the login (US-10): the words and the chip only.
@@ -177,7 +177,7 @@ describe('the banner at the top of Home (US-09 AC4; 05 §4.5, §4.14.1)', () => 
     // Back to Trial: its banner again, nothing was dismissed.
     sync(() => void s.accounts.activate(idOf(1)));
     expect(s.banner()).not.toBeNull();
-    expect(s.strip()).toContain('Expires in 5 h 12 min');
+    expect(s.strip()).toContain('ends in 5 h 12 min');
   });
 
   it('one saved account: no Switch account (US-51 AC2), Replace only', async () => {
@@ -195,7 +195,7 @@ describe('the banner at the top of Home (US-09 AC4; 05 §4.5, §4.14.1)', () => 
     sync(() => void s.shell.context.navigation.navigate('/settings'));
     await settle();
     expect(s.row()).toBeNull();
-    expect(s.strip()).toContain('Expires in 5 h 12 min');
+    expect(s.strip()).toContain('ends in 5 h 12 min');
     sync(() => void s.shell.context.navigation.navigate('/home'));
     await settle();
     expect(s.banner()).not.toBeNull();
@@ -310,7 +310,7 @@ describe('the phone and French (05 §4.5 phone wireframe, §5.8, §7.6)', () => 
     ];
     const tv = await start(last);
     expect(tv.banner()?.textContent).toContain('This account expires in less than a minute.');
-    expect(tv.strip()).toContain('Expires in less than a minute');
+    expect(tv.strip()).toContain('ends in less than a minute');
     stopAccounts();
     const desktop = await start(last, { uiMode: 'desktop', locale: 'fr-FR' });
     expect(desktop.banner()?.textContent).toContain('Ce compte expire dans moins d’une minute.');

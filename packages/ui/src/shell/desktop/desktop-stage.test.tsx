@@ -271,7 +271,7 @@ describe('the lamp (05 §2.12)', () => {
 });
 
 describe('whose frame it is', () => {
-  it('a change of mode keeps the screen; the wall is the laptop’s alone', async () => {
+  it('a change of mode keeps the screen; the wall is the laptop’s and the TV’s', async () => {
     const { home } = await start();
     sync(() => home.set({ wall: { title: 'Example', size: 1 } }));
     const main = s.element.querySelector('main');
@@ -281,7 +281,7 @@ describe('whose frame it is', () => {
       await settle();
       expect(s.element.querySelector('main')).toBe(main);
       expect(s.item('/a')).toBe(button);
-      expect(wall() === null).toBe(mode !== 'desktop');
+      expect(wall() === null).toBe(mode === 'touch');
       expect(s.element.querySelectorAll('header')).toHaveLength(1);
     }
     expect(title()).toBe('Example');
