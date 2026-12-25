@@ -341,14 +341,12 @@ describe('errors are AppFailures without the exception text', () => {
       await resetIndexedDb();
       const small = await openWatched();
       await small.put<Row>('rows', { id: 'small', kind: 'movie', at: 1 });
-      // Random bytes: Chromium compresses IndexedDB values, so a repeated pattern would fit.
-      const payload = new Uint8Array(4 * 1024 * 1024);
-      let state = 0x2545f491;
-      for (let i = 0; i < payload.length; i += 1) {
-        state ^= state << 13;
-        state ^= state >>> 17;
-        state ^= state << 5;
-        payload[i] = state & 0xff;
+      // Random bytes: Chromium compresses IndexedDB values, so a repeated pattern would fit. Twice the
+      // quota and no more: 4 MB of them, refused twice, were most of this test's time.
+      const payload = new Uint8Array(1024 * 1024);
+      const AT_ONCE = 65_536; // the most that getRandomValues fills in one call
+      for (let at = 0; at < payload.length; at += AT_ONCE) {
+        crypto.getRandomValues(payload.subarray(at, at + AT_ONCE));
       }
       const outcome = small.tx(['rows'], 'readwrite', async (t) => {
         await t.delete('rows', 'small');
