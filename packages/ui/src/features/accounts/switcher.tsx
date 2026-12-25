@@ -317,7 +317,7 @@ function SwitcherSheet({ model, close, pick }: SwitcherProps) {
         {...(at === undefined ? {} : { defaultChild: `${SWITCHER_ID}.${keyOf(at)}` })}
       >
         {rows.length > 0 && (
-          <ul role="list" aria-label={t('accounts.list')}>
+          <ul role="list" class={styles.rows} aria-label={t('accounts.list')}>
             {rows.map((row, i) => (
               <li key={keyOf(row)} class={styles.rowSlot} {...(i === entry ? { ref: first } : {})}>
                 <TouchRow row={row} order={i} model={model} onSelect={() => pick(row)} />

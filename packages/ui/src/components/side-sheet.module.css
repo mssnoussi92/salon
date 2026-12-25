@@ -101,12 +101,19 @@
 .icon {
   display: inline-flex;
   flex: none;
-  min-inline-size: 1em;
+  min-inline-size: 1.25em;
   margin-inline-end: var(--space-3);
+}
+
+/* Room for the ring of one between the next two. */
+.row + .row {
+  margin-block-start: var(--space-1);
 }
 
 /* The label over its second line. */
 .words {
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -187,6 +194,8 @@
 }
 
 :root[data-ui='tv'] .words {
+  padding-block-start: 0;
+  padding-block-end: 0;
   min-block-size: 6rem;
   justify-content: center;
 }

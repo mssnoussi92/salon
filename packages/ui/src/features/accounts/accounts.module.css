@@ -206,6 +206,13 @@
 /* ---- The account switcher on touch (S06; US-07; 05 §4.4): the kit's Sheet, its rows the manager's phone
    rows, 96 px each, in the sheet's own page; then a line, Add account and Manage accounts…. The TV and the
    laptop: components/side-sheet.module.css. ---- */
+.rows {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
 .rowSlot {
   block-size: 6rem;
 }
