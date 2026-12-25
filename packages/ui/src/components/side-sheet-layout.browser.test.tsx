@@ -166,15 +166,19 @@ describe('from the side (05 §2.16)', () => {
       await page.viewport(width, height);
       document.dir = dir;
       await open(CHANNEL, { top: '200px', start: '300px' }, { dir });
-      const at = box(panel());
-      expect([at.width, at.top, at.height]).toEqual([420, 0, height]);
-      expect(dir === 'rtl' ? at.left : at.right).toBe(dir === 'rtl' ? 0 : width);
-      const rows = [...panel().querySelectorAll('button')];
+      const sheet = box(panel());
+      expect([sheet.width, sheet.top, sheet.height]).toEqual([420, 0, height]);
+      expect(dir === 'rtl' ? sheet.left : sheet.right).toBe(dir === 'rtl' ? 0 : width);
+      const rows = [...panel().querySelectorAll('[role$="group"] button')];
       for (const row of rows) {
-        const cut = [row, ...row.querySelectorAll('*')].filter(
-          (el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0,
+        const at = box(row);
+        const out = [...row.children].filter(
+          (el) =>
+            box(el).left < at.left ||
+            box(el).right > at.right ||
+            el.scrollWidth > el.clientWidth + 1,
         );
-        expect(cut).toEqual([]);
+        expect(out).toEqual([]);
         expect(box(row).height).toBeGreaterThanOrEqual(40);
       }
       // The tick and the value at the row's end; a long name wraps before them.

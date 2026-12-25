@@ -410,7 +410,8 @@ describe('the walls (05 §3.2, §3.6)', () => {
         // The window stands on the table's edge, at the page's end. Over the line it stands between the
         // accounts and the clock.
         const at = frame === null ? null : box(frame);
-        const over = at !== null && at.top < 66 ? box(s?.accounts()).right : 0;
+        const accounts = s?.accounts() ?? null;
+        const over = at !== null && at.top < 66 && accounts !== null ? box(accounts).right : 0;
         expect([at?.right ?? width - 48, Math.round(at?.bottom ?? edge + 2)]).toEqual([
           width - 48,
           edge + 2,
