@@ -27,7 +27,8 @@ import { createSalonRails } from './rails.ts';
 import { entryOn, idsOn, namesIn } from './salon.test-support.ts';
 import type { SalonRail, SalonRails, SalonRailVisit } from './types.ts';
 
-const { drawEveryMs, firstAnswerMs, railSettlesAfterMs } = SALON_READING;
+const { drawEveryMs, firstAnswerMs, secondAnswerMs, railSettlesAfterMs, railSettlesAtMostMs } =
+  SALON_READING;
 
 type Lists = Readonly<Record<number, readonly string[]>>;
 
@@ -185,17 +186,17 @@ describe('the rail', () => {
 
   it('E8b settled, an account that answers last adds lists to the entries there, and no entry before the next opening', async () => {
     const { t, start } = await setup({ ...THREE, 3: ['AR | SPORT', 'FR | SPORT 3'] });
-    // Too slow for the first question; the second one, with the usual time, is answered.
+    // Too slow for the first two questions; the third one, with the usual time, is answered.
     t.transport.pace = (n) => (n === 3 ? 6_000 : 0);
     const rails = start();
     const visit = rails.open();
-    await passing(t, drawEveryMs + railSettlesAfterMs);
+    await passing(t, drawEveryMs + firstAnswerMs + secondAnswerMs);
     const early = ['live/fr/news', 'live/fr/sport', 'live/en/sport'];
     expect(idsOn(railIn(visit))).toEqual(early);
     expect(railIn(visit).settled).toBe(true);
     expect(waitingIn(t, visit)).toEqual([3]);
 
-    await passing(t, 5_000);
+    await passing(t, 7_000);
     expect(idsOn(railIn(visit))).toEqual(early);
     expect(namesIn(railIn(visit), 'live/fr/sport')).toEqual([
       'FR | SPORT',
@@ -208,6 +209,69 @@ describe('the rail', () => {
     const next = rails.open();
     expect(idsOn(railIn(next))).toEqual(['live/ar/sport', ...early]);
     expect(railIn(next)).toMatchObject({ settled: true, waiting: [] });
+  });
+
+  /** 22 accounts that were never read: the last ones alone have Arabic and English. */
+  const MANY: Lists = Object.fromEntries(
+    Array.from({ length: 22 }, (_, at) => [
+      at + 1,
+      [at === 21 ? 'AR | SPORT' : at === 20 ? 'EN | SPORT' : 'FR | SPORT'],
+    ]),
+  );
+  it.each([800, 1_400, 2_000])(
+    'the first time, 22 accounts that take %i ms each are all there when it settles',
+    async (ms) => {
+      const { t, start } = await setup(MANY);
+      await t.client.catalogue(t.id(1)).clear('account');
+      t.transport.pace = () => ms;
+      const visit = start().open();
+      for (let i = 0; i < 300; i += 1) {
+        const state = visit.state.get();
+        if (state.s === 'ready' && state.rail.settled) break;
+        await passing(t, 100);
+      }
+      const rail = railIn(visit);
+      expect(rail).toMatchObject({ settled: true, notes: [], waiting: [] });
+      expect(idsOn(rail)).toEqual(['live/ar/sport', 'live/fr/sport', 'live/en/sport']);
+      expect(entryOn(rail, 'live/fr/sport').lists?.members).toHaveLength(20);
+      // The account in use has the time it needs at once.
+      expect(t.sent(1)).toEqual(['get_live_categories']);
+    },
+  );
+
+  it('one that is down among 22 slow ones keeps no other out, and holds the rail for its time only', async () => {
+    const { t, start } = await setup(MANY);
+    t.transport.pace = (n) => (n === 5 ? 'never' : 800);
+    const visit = start().open();
+    await passing(t, 12_000);
+    expect(railIn(visit).settled).toBe(true);
+    expect(idsOn(railIn(visit))).toEqual(['live/ar/sport', 'live/fr/sport', 'live/en/sport']);
+    expect(waitingIn(t, visit)).toEqual([5]);
+  });
+
+  it('settles in the end, however many are down', async () => {
+    const { t, start } = await setup(MANY);
+    t.transport.pace = (n) => (n === 1 ? 0 : 'never');
+    const visit = start().open();
+    await passing(t, drawEveryMs + railSettlesAtMostMs - 1_000);
+    expect(railIn(visit).settled).toBe(false);
+    await passing(t, 1_000);
+    expect(railIn(visit).settled).toBe(true);
+  });
+
+  it('is loading while one account is chosen and none is in use', async () => {
+    const { t, start } = await setup(THREE);
+    await t.view.setView('one');
+    const visit = start().open();
+    await passing(t, 0);
+    const inUse = t.views.get();
+    t.views.set(inUse.map((one) => ({ ...one, isActive: false })));
+    await passing(t, railSettlesAfterMs);
+    expect(visit.state.get()).toEqual({ s: 'loading' });
+    expect(start().open().state.get()).toEqual({ s: 'loading' });
+    t.views.set(inUse);
+    await passing(t, 0);
+    expect(idsOn(railIn(visit))).toEqual(['live/fr/news', 'live/fr/sport']);
   });
 
   it('waits for the rules that read the names, and settles without them in the end', async () => {
@@ -313,10 +377,15 @@ describe('what changes behind a rail', () => {
     await passing(t, 0);
     const drawn: string[] = [];
     visit.state.subscribe(() => drawn.push(idsOn(railIn(visit)).join()));
+    const lists: number[] = [];
+    visit.state.subscribe(() =>
+      lists.push(entryOn(railIn(visit), 'live/fr/sport').lists?.members.length ?? 0),
+    );
     t.use(2);
     await passing(t, 0);
-    // Also not while the choices of its library are read again.
+    // Also not while the choices of a library are read again, when its account stays as it was.
     expect([...new Set(drawn)]).toEqual([ALL.join()]);
+    expect([...new Set(lists)]).toEqual([2]);
     expect(namesIn(railIn(visit), 'live/fr/sport')).toEqual(['FR | SPORT HD', 'FR | SPORT']);
   });
 
@@ -334,7 +403,10 @@ describe('what changes behind a rail', () => {
     expect(idsOn(railIn(visit))).toEqual(ALL);
   });
 
-  it('a replaced account shows nothing of its old server', async () => {
+  it.each([
+    ['', false],
+    [', also when it keeps its library', true],
+  ])('a replaced account shows nothing of its old server%s', async (_, keepsLibrary) => {
     const { t, start } = await setup(THREE);
     const visit = start().open();
     await passing(t, 0);
@@ -344,7 +416,7 @@ describe('what changes behind a rail', () => {
       host: 'provider.example',
       port: 8099,
     });
-    t.change(3, { sourceKey, libraryKey: libraryKeyOf(sourceKey) });
+    t.change(3, { sourceKey, ...(keepsLibrary ? {} : { libraryKey: libraryKeyOf(sourceKey) }) });
     expect(idsOn(railIn(visit))).toEqual(['live/fr/news', 'live/fr/sport', 'live/en/sport']);
     expect(railIn(visit).settled).toBe(false);
     expect(waitingIn(t, visit)).toEqual([3]);
@@ -387,6 +459,27 @@ describe('the choices about the rail', () => {
     visit.hold(null);
     // Nothing folds here: the same rail, and nothing is drawn again.
     expect(visit.state.get()).toBe(before);
+  });
+
+  it('arranges nothing again for another open entry once it is settled', async () => {
+    const { t, choices } = await setup(THREE);
+    let arranged = 0;
+    const value = {
+      ...choices.value,
+      get: () => {
+        arranged += 1;
+        return choices.value.get();
+      },
+    };
+    const rails = createSalonRails('live', { ...t.deps, choices: { value }, year: () => 2026 });
+    const visit = rails.open();
+    await passing(t, drawEveryMs);
+    expect(railIn(visit).settled).toBe(true);
+    const before = arranged;
+    expect(before).toBeGreaterThan(0);
+    visit.hold('live/fr/news');
+    expect(arranged).toBe(before);
+    rails.dispose();
   });
 
   it('puts the languages in the household’s order at once', async () => {

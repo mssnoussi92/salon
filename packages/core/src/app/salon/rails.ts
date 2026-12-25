@@ -6,9 +6,13 @@
 // - Names that the device kept come first. Each account is asked once with a short limit
 //   (`LoadOpts.answerWithinMs`): a kept list answers at once whatever its age, and an account that is
 //   down gives its turn back, so the four turns never wait for the dead while others have their names
-//   here. Only then are the old lists read again behind, and the silent accounts with the usual retries.
+//   here. It asks for another turn at once, behind those that haven't had one: an old list is read again,
+//   and a silent account has longer, then the usual retries. The account in use waits for no turn, so
+//   it has the longer time from the start.
 // - So a second start has its order at once, all accounts together. A very first one has the entries of
-//   whoever answers, each in its place of the table, for `railSettlesAfterMs` from the first drawing.
+//   whoever answers, each in its place of the table, for `railSettlesAfterMs` from the first drawing,
+//   and until each account has had its longer time too, `railSettlesAtMostMs` in all: 22 accounts that
+//   take 2 s each are all there, and one that is down holds the rail for no longer than that time.
 //   What comes later joins the entries there are; an entry that it alone brings waits for the next
 //   opening, and `waiting` names its account.
 // - Settled is the visit's own: the section and the player's list have one each, over the same lists.
@@ -250,7 +254,11 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     const failed = new Map<AccountId, AppError>();
     let rail: SalonRail | undefined;
     let isSettled = false;
-    let stopSettling: Unsubscribe | undefined;
+    /** Nothing is known of them, and they may still answer in the time that the rail gives each. */
+    const unheard = new Set<AccountId>();
+    /** `railSettlesAfterMs` have gone by: it settles once nobody is unheard. */
+    let isDue = false;
+    let stopSettling: readonly Unsubscribe[] = [];
     let stopDrawing: Unsubscribe | undefined;
 
     /** Nobody is waited for: all have answered, their names were read, or they have failed. */
@@ -267,10 +275,12 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       const ids = asked.get();
       const accounts = ids.flatMap((id) => known(id) ?? []);
       const [first] = ids;
-      if (accounts.length === 0 && first !== undefined) {
+      if (accounts.length === 0) {
         rail = undefined;
-        const error = ids.every((id) => failed.has(id)) ? failed.get(first) : undefined;
-        if (error !== undefined) state.set({ s: 'failed', accountId: first, error });
+        const error = ids.every((id) => failed.has(id)) ? first && failed.get(first) : undefined;
+        // Nobody is asked when one account is chosen and none is in use, as in the middle of a switch.
+        if (first !== undefined && error !== undefined)
+          state.set({ s: 'failed', accountId: first, error });
         else if (state.get().s !== 'loading') state.set({ s: 'loading' });
         return;
       }
@@ -284,7 +294,15 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       });
       if (!isSettled) {
         if (isAllIn(ids)) settle();
-        else stopSettling ??= clock.after(limits.railSettlesAfterMs, settleNow);
+        else if (stopSettling.length === 0) {
+          stopSettling = [
+            clock.after(limits.railSettlesAfterMs, () => {
+              isDue = true;
+              if (unheard.size === 0) settleNow();
+            }),
+            clock.after(limits.railSettlesAtMostMs, settleNow),
+          ];
+        }
       }
       const isKnown = (id: AccountId): boolean =>
         accounts.some(({ accountId }) => accountId === id);
@@ -302,10 +320,15 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       state.set({ s: 'ready', rail });
     }
 
+    function forgetTimers(): void {
+      for (const stop of stopSettling) stop();
+      stopSettling = [];
+      isDue = false;
+    }
+
     function settle(): void {
       isSettled = true;
-      stopSettling?.();
-      stopSettling = undefined;
+      forgetTimers();
     }
 
     function settleNow(): void {
@@ -321,43 +344,59 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       else stopDrawing ??= clock.after(limits.drawEveryMs, draw);
     }
 
+    /** It has answered, or has had its time: the rail doesn't wait for it any more. */
+    function heard(id: AccountId): void {
+      if (unheard.delete(id) && unheard.size === 0 && isDue && !isSettled) settleNow();
+    }
+
     async function ask(id: AccountId, load: LoadOpts, isLast: boolean): Promise<boolean> {
       const { signal } = controller;
       const answer = await read(id, { ...load, signal });
       if (answer === undefined || signal.aborted) return false;
       if ('data' in answer) {
         failed.delete(id);
+        heard(id);
         drawSoon();
         return !isLast && answer.stale;
       }
       if (!isLast && MAY_ANSWER_LATER.includes(answer.code)) return true;
       logFailure(id, answer);
       failed.set(id, answer);
+      heard(id);
       drawSoon();
       return false;
     }
 
-    async function askAll(): Promise<void> {
+    /** Each question waits for a turn of its own, behind those that others asked for before. */
+    async function askInTurns(id: AccountId): Promise<void> {
+      const isInUse = deps.accounts.get().some((one) => one.isActive && one.id === id);
+      const { firstAnswerMs, secondAnswerMs } = limits;
+      for (const answerWithinMs of isInUse ? [secondAnswerMs] : [firstAnswerMs, secondAnswerMs]) {
+        if (!(await ask(id, { answerWithinMs }, false))) return;
+        // An old list: what is asked next is the new one.
+        if (known(id) !== undefined) break;
+      }
+      heard(id);
+      await ask(id, {}, true);
+    }
+
+    function askAll(): void {
+      const ids = asked.get();
+      const isKnown = (id: AccountId): boolean => known(id) !== undefined;
+      unheard.clear();
+      for (const id of ids) if (!isKnown(id)) unheard.add(id);
       // Those of whom something is on the rail already can wait.
-      const ids = [...asked.get()].sort(
-        (a, b) => Number(known(a) !== undefined) - Number(known(b) !== undefined),
-      );
-      const { signal } = controller;
-      const short = { answerWithinMs: limits.firstAnswerMs };
-      const again = await Promise.all(ids.map((id) => ask(id, short, false)));
-      if (signal.aborted) return;
-      await Promise.all(ids.filter((_, at) => again[at]).map((id) => ask(id, {}, true)));
+      for (const id of [...unheard, ...ids.filter(isKnown)]) void askInTurns(id);
     }
 
     function start(): void {
       controller.abort();
       controller = new AbortController();
       failed.clear();
-      stopSettling?.();
-      stopSettling = undefined;
+      forgetTimers();
       isSettled = false;
       draw();
-      void askAll();
+      askAll();
     }
 
     const visit: Visit = {
@@ -367,7 +406,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       hold(id) {
         if (id === open || !visits.has(visit)) return;
         open = id;
-        draw();
+        // Settled, nothing folds any more.
+        if (!isSettled) draw();
       },
       retry() {
         if (!visits.has(visit)) return;
@@ -379,7 +419,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       close() {
         leave(visit);
         controller.abort();
-        stopSettling?.();
+        forgetTimers();
         stopDrawing?.();
       },
     };
