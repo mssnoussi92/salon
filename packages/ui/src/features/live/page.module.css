@@ -1,0 +1,725 @@
+/* Live TV on the phone, the Fold and the laptop (UI-17; 05 §2.16, §3.3, §3.5, §4.6). Logical longhands
+   only, no flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top, bottom, left and right,
+   with a [dir='rtl'] rule where the side counts. The virtualiser's viewport takes its parent's size, so
+   each list sits in an absolutely placed box (.fill) inside a box of a set size. */
+.page {
+  /* The room a list keeps for the keyboard's ring (its layout's `cross`): none on touch. */
+  --ring-room: 0.5rem;
+  --foot-inset: var(--ring-room);
+
+  display: flex;
+  flex-direction: column;
+  block-size: var(--screen-block-size, 100vh);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* On touch the lists reach the screen's edges, and their rows keep the page's margin. */
+:root[data-ui='touch'] .page {
+  --ring-room: 0rem;
+  --row-start: var(--page-margin-inline);
+  --foot-inset: var(--page-margin-inline);
+
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+/* The rows go on under the table, whose round corners show them (05 §2.13); the last one still stops
+   over it. The page is longer by the table's room, and takes it back from the screen's padding. */
+:root[data-ui='touch'] .under {
+  --under: var(--nav-block-end-size, 0rem);
+
+  block-size: calc(var(--screen-block-size, 100vh) + var(--nav-block-end-size, 0rem));
+  margin-block-end: calc(-1 * var(--nav-block-end-size, 0rem));
+}
+
+/* A panel in place of the whole screen: its words keep the page's margin on touch too. */
+:root[data-ui='touch'] .panel {
+  --ring-room: var(--page-margin-inline);
+}
+
+.panes {
+  display: flex;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+:root[data-ui='desktop'] .main {
+  margin-inline-start: calc(-1 * var(--ring-room));
+  margin-inline-end: calc(-1 * var(--ring-room));
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* The Fold opened: two pages of equal width, 40 px apart; the laptop: 240 px of categories, 32 apart. */
+.rail {
+  position: relative;
+  flex: none;
+  inline-size: calc(15rem + 2 * var(--ring-room));
+  margin-inline-start: calc(-1 * var(--ring-room));
+  user-select: none;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS Safari only; the others ignore it */
+  -webkit-touch-callout: none;
+}
+
+:root[data-ui='desktop'] .both .main {
+  margin-inline-start: calc(2rem - 2 * var(--ring-room));
+}
+
+:root[data-ui='touch'] .rail {
+  inline-size: calc(50% - var(--space-5) - var(--page-margin-inline));
+  margin-inline-start: var(--page-margin-inline);
+}
+
+:root[data-ui='touch'] .both .main {
+  --row-start: 0rem;
+  --caption-start: 0rem;
+  --foot-inset: 0rem;
+
+  margin-inline-start: 2.5rem;
+}
+
+.list {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  user-select: none;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS Safari only; the others ignore it */
+  -webkit-touch-callout: none;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see the header */
+  right: 0;
+}
+
+/* What scrolls keeps the table's room after its last row: the core measures the box without it. */
+.toFoot .scroller {
+  padding-block-end: var(--under, 0rem);
+}
+
+/* The bar of the laptop is thin and shows with the mouse; touch has none. */
+:root[data-ui='touch'] .scroller,
+.strip {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
+  scrollbar-width: none;
+}
+
+:root[data-ui='touch'] .scroller::-webkit-scrollbar,
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-ui='desktop'] .scroller::-webkit-scrollbar {
+  inline-size: 0.5rem;
+}
+
+:root[data-ui='desktop'] .scroller:hover::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-3);
+}
+
+/* ---- Over the channels ---- */
+
+/* One line, there from the start: the count, whose channels, or what loads (05 §4.6, §4.15.1). It stops
+   before the lamp's light (05 §2.12: 124 px). */
+.caption {
+  flex: none;
+  overflow: hidden;
+  min-block-size: var(--type-body-line);
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--caption-start, var(--page-margin-inline));
+  padding-inline-end: 7.75rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-body-line);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:root[data-ui='touch'] .column {
+  --ring-room: var(--caption-start, var(--page-margin-inline));
+}
+
+/* The laptop: in the margin the table leaves over its rows. */
+.lead {
+  position: absolute;
+  top: calc(-1 * var(--type-body-line));
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-block-end: var(--space-3);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.barKey {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  margin-inline-end: var(--space-2);
+}
+
+/* ---- A channel ---- */
+.row {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.rowKey {
+  --focus-ring-radius: var(--radius-md);
+
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: var(--row-start, 0rem);
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rowKey > .plate,
+.plateWaiting {
+  --plate-radius: 1rem;
+
+  flex: none;
+  inline-size: 5rem;
+  block-size: 4rem;
+  padding-block-start: 0;
+}
+
+.plateWaiting {
+  border-radius: 1rem;
+}
+
+.number {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.name {
+  min-inline-size: 0;
+}
+
+.ends {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+/* Touch: the programme, its thread, then the channel's line. The document has the channel first. */
+.words,
+.wordsWaiting {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  justify-content: center;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+}
+
+.wordsWaiting {
+  flex-direction: column;
+}
+
+.wordsWaiting > * + * {
+  margin-block-start: var(--space-3);
+}
+
+.words > .programme {
+  align-self: flex-start;
+  max-inline-size: 100%;
+  font-size: var(--type-body-lg-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-body-lg-line);
+}
+
+.thread {
+  margin-block-start: 0.375rem;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  margin-block-start: 0.25rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.line > .number {
+  margin-inline-end: 0.375rem;
+}
+
+/* Without a guide: the number and the name alone, in the middle of the plate. */
+.alone > .line {
+  margin-block-start: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.alone .number {
+  margin-inline-end: var(--space-2);
+}
+
+.alone .name {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The star: a target of 48 at the row's end, as high as the row's plate and more. */
+.star,
+.more {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 4.5rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+/* The laptop: one line of 56, plate 72 × 44, and the mouse's two keys at its end. */
+:root[data-ui='desktop'] .rowKey > .plate,
+:root[data-ui='desktop'] .plateWaiting {
+  --plate-radius: 0.625rem;
+
+  inline-size: 4.5rem;
+  block-size: 2.75rem;
+  margin-inline-start: 0.375rem;
+}
+
+:root[data-ui='desktop'] .plateWaiting {
+  border-radius: 0.625rem;
+}
+
+.channel {
+  display: flex;
+  flex: 0 0 34%;
+  align-items: baseline;
+  min-inline-size: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.channel > .number {
+  inline-size: 3.25rem;
+  margin-inline-end: var(--space-3);
+  font-weight: var(--font-weight-regular);
+  text-align: end;
+}
+
+.channel + .programme {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+:root[data-ui='desktop'] .ends {
+  padding-inline-end: var(--space-2);
+  font-size: var(--type-secondary-size);
+}
+
+:root[data-ui='desktop'] .star,
+:root[data-ui='desktop'] .more {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-text-secondary);
+  font-size: 1.25rem;
+  opacity: 0;
+}
+
+:root[data-ui='desktop'] .row,
+:root[data-ui='desktop'] .entry {
+  border-radius: var(--radius-md);
+}
+
+@media (hover: hover) {
+  :root[data-ui='desktop'] .row:hover,
+  :root[data-ui='desktop'] .entry:hover {
+    background-color: var(--color-key-low);
+  }
+
+  :root[data-ui='desktop'] .row:hover > .star,
+  :root[data-ui='desktop'] .row:hover > .more,
+  :root[data-ui='desktop'] .entry:hover > .more {
+    opacity: 1;
+  }
+}
+
+:root[data-ui='desktop'] .star.starOn,
+:root[data-ui='desktop'] .row:focus-within > .star,
+:root[data-ui='desktop'] .row:focus-within > .more,
+:root[data-ui='desktop'] .entry:focus-within > .more {
+  opacity: 1;
+}
+
+.waiting {
+  cursor: default;
+}
+
+/* ---- A category ---- */
+.entry {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.entryKey {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 3rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--type-body-lg-size);
+  text-align: start;
+  cursor: pointer;
+}
+
+.entryKey > svg {
+  flex: none;
+  margin-inline-end: var(--space-2);
+  font-size: 1.25rem;
+}
+
+.entryName {
+  min-inline-size: 0;
+}
+
+.entryWaiting {
+  cursor: default;
+}
+
+.dot {
+  display: none;
+}
+
+/* Touch: the open one is a key (05 §4.6). */
+.entryOpen > .entryKey,
+.chipOpen {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+:root[data-ui='touch'] .entryOpen > .entryKey {
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+}
+
+/* The laptop: the lamp's dot before it, in the place every row keeps for it. */
+:root[data-ui='desktop'] .entryKey {
+  --focus-ring-radius: var(--radius-md);
+
+  block-size: 100%;
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--type-body-size);
+}
+
+:root[data-ui='desktop'] .dot {
+  display: block;
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+}
+
+:root[data-ui='desktop'] .entryOpen .dot {
+  background-color: var(--color-accent);
+}
+
+/* ---- The chips in the table's slot (05 §2.16) ---- */
+.chips {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: calc(-1 * var(--page-margin-inline));
+  user-select: none;
+}
+
+.chipsZone {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.strip {
+  overflow: auto hidden;
+  block-size: 3rem;
+  overscroll-behavior-inline: contain;
+}
+
+.track {
+  position: relative;
+  block-size: 100%;
+}
+
+.chip {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: absolute;
+  top: 0.125rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline start, with the [dir='rtl'] rule below */
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 2.75rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[dir='rtl'] .chip {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: auto;
+}
+
+/* 48 high under the finger, the line's whole height. */
+.chip::before {
+  position: absolute;
+  top: -0.125rem;
+  bottom: -0.125rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  right: 0;
+  content: '';
+}
+
+.chip > svg {
+  flex: none;
+  margin-inline-end: var(--space-2);
+  font-size: 1.25rem;
+}
+
+.chipOpen {
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+}
+
+.all {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  margin-inline-start: var(--space-2);
+  margin-inline-end: -0.25rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+/* ---- The categories' sheet: the filter, then the list ---- */
+.filter {
+  margin-block-end: var(--space-3);
+}
+
+/* The rows, or "No category matches": a box of a set size (the virtualiser needs one), all the full-height
+   sheet has left under the filter field (05 §4.6), whatever the filter keeps. */
+.sheetList {
+  position: relative;
+  user-select: none;
+}
+
+/* Inside the list's box: padding, not a margin, which would run out through the box's top. */
+.noMatch {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-block-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+/* ---- A channel's sheet (05 §4.6, §2.17) ---- */
+.sheetArt {
+  flex: none;
+  inline-size: 5rem;
+  margin-inline-end: var(--space-4);
+}
+
+.sheetArt > .sheetPlate {
+  --plate-radius: 1rem;
+
+  block-size: 4rem;
+  padding-block-start: 0;
+}
+
+.sourcesRow {
+  --focus-ring-radius: var(--radius-md);
+
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sourcesRow > svg {
+  flex: none;
+  font-size: 1.5rem;
+}
+
+.sourcesWords {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+  margin-inline-end: var(--space-3);
+}
+
+.sourcesNames {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.evening {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.eveningLine {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  overflow: hidden;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+/* What is on: a piece of the evening, its past in the lamp's colour (05 §2.17). Time runs from left to
+   right in both writing directions. */
+.eveningNow {
+  z-index: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.eveningNow::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- time runs left to right */
+  left: 0;
+  z-index: -1;
+  inline-size: calc(100% * var(--past, 0));
+  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  content: '';
+  opacity: 0.5;
+}
+
+.eveningHours {
+  flex: none;
+  min-inline-size: 6.5rem;
+  margin-inline-end: var(--space-3);
+}
+
+.eveningTitle {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- the one box that cuts after two lines (Chromium 79) */
+  display: -webkit-box;
+  overflow: hidden;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

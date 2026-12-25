@@ -11,6 +11,7 @@ export const liveFr = {
   'live.failed.categories': 'Impossible de charger les catégories de chaînes',
 
   'live.category': 'Catégorie',
+  'live.category.all': 'Toutes les catégories',
   'live.filter': 'Rechercher une catégorie',
   'live.filter.none': (text: string) => `Aucune catégorie ne correspond à « ${isolate(text)} ».`,
 
@@ -44,10 +45,11 @@ export const liveFr = {
   'live.favourite.added': 'Chaîne ajoutée aux favoris',
   'live.favourite.removed': 'Chaîne retirée des favoris',
   'live.favourite.unsaved': 'Impossible d’enregistrer le favori. Réessayez.',
-  'live.menu.watch': 'Regarder',
-  'live.menu.add': 'Ajouter aux favoris',
-  'live.menu.remove': 'Retirer des favoris',
-  'live.menu.from': (nickname: string) => `Lire depuis «\u00a0${isolate(nickname)}\u00a0»`,
+  'live.sheet.add': 'Ajouter aux favoris',
+  'live.sheet.remove': 'Retirer des favoris',
+  'live.sheet.open': (channel: string) => `Options de ${isolate(channel)}`,
+  'live.sheet.tonight': 'Ce soir',
+  'live.sheet.today': 'Aujourd’hui',
 
   'live.loading': (name: string) => `Chargement de ${isolate(name)}…`,
   'live.loading.categories': 'Chargement des catégories…',
