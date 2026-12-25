@@ -1,6 +1,6 @@
 # ADR-0023: The TV's screens: web lists rebuilt first, Compose as plan B
 
-- **Status:** **Proposed** (2026-12-24). The order of §2 is the owner's decision (OD-28); the technique and the limits are the orchestrator's part. The prototype's result (`UI-21`) closes this ADR one way or the other.
+- **Status:** **Accepted, closed by (a)** (2026-12-25): the rebuilt web lists pass on the owner's TV ([ADR-0021](0021-android-app.md) §1.5 has the figures), so every device keeps one interface and plan B isn't started. §4 stays as it was written, for the case where a later measure says otherwise. The order of §2 is the owner's decision (OD-28); the technique and the limits are the orchestrator's part.
 - **Related:** [AND-00's results](../qa/and-00-results.md); [ADR-0021](0021-android-app.md) §1.5 (the limits); OD-28, OD-22; ADR-0003, 0005, 0006, 0014; [05](../05-ux-design.md) §3.7, §5; 07 §6.1; `UI-13b` (#84)
 - `[n]` points to §6. **UNVERIFIED** means that nobody has measured it. MB are 1,024 KB.
 
