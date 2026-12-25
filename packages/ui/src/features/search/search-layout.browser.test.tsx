@@ -179,57 +179,60 @@ describe.each([
   [884, 1104, 'touch'],
   [882, 344, 'touch'],
   [1366, 768, 'desktop'],
-] as const)('%i × %i (%s): with nobody among them, the results start at their first', (...size) => {
-  const KINDS = ['live', 'movie', 'series'] as const;
-  const of = (make: (kind: CatalogueKind) => readonly SearchCard[]) => ({
-    live: make('live'),
-    movie: make('movie'),
-    series: make('series'),
-  });
+] as const)(
+  '%i × %i (%s): with nobody among them, the results start at their first',
+  (width, height, mode) => {
+    const KINDS = ['live', 'movie', 'series'] as const;
+    const of = (make: (kind: CatalogueKind) => readonly SearchCard[]) => ({
+      live: make('live'),
+      movie: make('movie'),
+      series: make('series'),
+    });
 
-  it('in the rails: another text, whose first was the only one, and an account that answers late', async () => {
-    const s = await start(...size);
-    const one = of((kind) => cards(kind, 1));
-    s.write('example film');
-    s.search.answer(found('example film', one));
-    await frames();
-    s.write('example');
-    const more = of((kind) => before(kind, 12, one[kind]));
-    s.search.answer(found('example', more, { busy: true }));
-    await frames();
-    for (const kind of KINDS) isAtStart(scroller(s, kind));
-    expectFirst(scroller(s, 'movie'), 'Film 101');
+    it('in the rails: another text, whose first was the only one, and an account that answers late', async () => {
+      const s = await start(width, height, mode);
+      const one = of((kind) => cards(kind, 1));
+      s.write('example film');
+      s.search.answer(found('example film', one));
+      await frames();
+      s.write('example');
+      const more = of((kind) => before(kind, 12, one[kind]));
+      s.search.answer(found('example', more, { busy: true }));
+      await frames();
+      for (const kind of KINDS) isAtStart(scroller(s, kind));
+      expectFirst(scroller(s, 'movie'), 'Film 101');
 
-    s.search.answer(
-      found(
-        'example',
-        of((kind) => before(kind, 37, more[kind], 201)),
-      ),
-    );
-    await frames();
-    for (const kind of KINDS) isAtStart(scroller(s, kind));
-    expectFirst(scroller(s, 'movie'), 'Film 201');
-  });
+      s.search.answer(
+        found(
+          'example',
+          of((kind) => before(kind, 37, more[kind], 201)),
+        ),
+      );
+      await frames();
+      for (const kind of KINDS) isAtStart(scroller(s, kind));
+      expectFirst(scroller(s, 'movie'), 'Film 201');
+    });
 
-  it.each(['live', 'movie'] as const)('in a filter’s whole list: %s', async (kind) => {
-    const s = await start(...size);
-    s.tap(s.item(`/part.${kind}`));
-    const one = cards(kind, 1);
-    s.write('example film');
-    s.search.answer(found('example film', { [kind]: one }));
-    await frames();
-    s.write('example');
-    const more = before(kind, 24, one);
-    s.search.answer(found('example', { [kind]: more }, { busy: true }));
-    await frames();
-    isAtStart(scroller(s, kind));
+    it.each(['live', 'movie'] as const)('in a filter’s whole list: %s', async (kind) => {
+      const s = await start(width, height, mode);
+      s.tap(s.item(`/part.${kind}`));
+      const one = cards(kind, 1);
+      s.write('example film');
+      s.search.answer(found('example film', { [kind]: one }));
+      await frames();
+      s.write('example');
+      const more = before(kind, 24, one);
+      s.search.answer(found('example', { [kind]: more }, { busy: true }));
+      await frames();
+      isAtStart(scroller(s, kind));
 
-    s.search.answer(found('example', { [kind]: before(kind, 25, more, 201) }));
-    await frames();
-    isAtStart(scroller(s, kind));
-    expectFirst(scroller(s, kind), `${kind === 'live' ? 'Channel' : 'Film'} 201`);
-  });
-});
+      s.search.answer(found('example', { [kind]: before(kind, 25, more, 201) }));
+      await frames();
+      isAtStart(scroller(s, kind));
+      expectFirst(scroller(s, kind), `${kind === 'live' ? 'Channel' : 'Film'} 201`);
+    });
+  },
+);
 
 // A rail of six is there whole on a phone held sideways.
 it.each([
@@ -238,8 +241,8 @@ it.each([
   [1366, 768, 'desktop'],
 ] as const)(
   '%i × %i (%s): under a finger the rail stays where it is; then nobody is there, and it starts at its first',
-  async (...size) => {
-    const s = await start(...size);
+  async (width, height, mode) => {
+    const s = await start(width, height, mode);
     s.write('example');
     const films = cards('movie', 30);
     s.search.answer(found('example', { movie: films }, { busy: true }));
@@ -278,9 +281,12 @@ it.each([
     const s = await start(...size);
     const tabs = s.tabs();
     expect(tabs).toHaveLength(5);
-    const all = tabs.map((tab) => words(tab.querySelector('span') ?? tab));
+    const all = tabs.map((tab) => words(tab.querySelector('span:last-of-type') ?? tab));
     expectInLine(all, size[0] / 2);
-    for (const { height } of all) expect(height).toBeLessThan(20);
+    for (const { width, height } of all) {
+      expect(width).toBeGreaterThan(20);
+      expect(height).toBeLessThan(20);
+    }
   },
 );
 
