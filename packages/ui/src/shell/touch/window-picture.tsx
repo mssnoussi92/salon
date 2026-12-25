@@ -39,17 +39,21 @@ function Drawing({ seed }: { readonly seed: string }) {
   );
 }
 
+/** A channel without a logo: its initials, as large as the window. */
+const Initials = ({ name }: { readonly name: string }) => (
+  <div class={styles.plate}>
+    <InitialsTile name={name} />
+  </div>
+);
+
 function ChannelPlate({ picture }: { readonly picture: WindowPicture & { kind: 'plate' } }) {
   const logo = usePicture(picture.url, 'logo');
+  if (logo.missing) return <Initials name={picture.name} />;
   return (
     <div class={styles.plate}>
-      {logo.missing ? (
-        <InitialsTile name={picture.name} />
-      ) : (
-        <div class={styles.logoBox}>
-          <QueuedImage key={logo.url} picture={logo} width={320} height={180} class={styles.logo} />
-        </div>
-      )}
+      <div class={styles.logoBox}>
+        <QueuedImage key={logo.url} picture={logo} width={320} height={180} class={styles.logo} />
+      </div>
     </div>
   );
 }
@@ -58,15 +62,11 @@ const Middle = (props: { readonly class: string | undefined; children: Component
   <div class={cx(styles.middle, props.class)}>{props.children}</div>
 );
 
-export function WindowPictureView({ picture }: { readonly picture: WindowPicture }) {
+/** What needs no request, on every device (stage/window.tsx has the laptop's pictures). */
+export function WindowDrawing({ picture }: { readonly picture: WindowPicture }) {
   switch (picture.kind) {
-    case 'backdrop':
-    case 'poster':
-      return <Photo picture={picture} />;
     case 'plate':
-      return <ChannelPlate picture={picture} />;
-    case 'ornament':
-      return <Drawing seed={picture.seed} />;
+      return <Initials name={picture.name} />;
     case 'mark':
       return (
         <Middle class={cx(styles.mark, picture.lit ? styles.lit : styles.out)}>
@@ -87,5 +87,19 @@ export function WindowPictureView({ picture }: { readonly picture: WindowPicture
           </div>
         </Middle>
       );
+    default:
+      return <Drawing seed={picture.seed} />;
+  }
+}
+
+export function WindowPictureView({ picture }: { readonly picture: WindowPicture }) {
+  switch (picture.kind) {
+    case 'backdrop':
+    case 'poster':
+      return <Photo picture={picture} />;
+    case 'plate':
+      return <ChannelPlate picture={picture} />;
+    default:
+      return <WindowDrawing picture={picture} />;
   }
 }

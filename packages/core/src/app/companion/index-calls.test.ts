@@ -183,6 +183,30 @@ describe('what is sent, once', () => {
   });
 });
 
+describe('what Salon’s own categories ask (US-72)', () => {
+  it('goes as it is, 1,000 categories too, and the genres counted come back', async () => {
+    const genres = { comedy: 12, drama: 30 };
+    const { calls, requests } = setup(answer(200, { ...PAGE, genres }));
+    const request: TitlesRequest = {
+      ...FILTER,
+      where: null,
+      alsoIn: Array.from({ length: 1_000 }, (_, at) => String(1_000_000 + at)),
+      alsoMarkedAdult: true,
+      unsaid: true,
+      countGenres: true,
+    };
+    await expect(calls.titles(INDEX, request)).resolves.toEqual({ ...PAGE, genres });
+    expect(JSON.parse(String(requests[0]?.body))).toEqual(request);
+  });
+
+  it('refused by a companion that can’t answer it: an error, and never a page', async () => {
+    const refusal = answer(400, { error: 'invalid-body', fields: ['alsoIn'] });
+    await expect(
+      setup(refusal).calls.titles(INDEX, { ...FILTER, alsoIn: ['7'] }),
+    ).rejects.toMatchObject({ error: { code: 'COMPANION_UNAVAILABLE', httpStatus: 400 } });
+  });
+});
+
 describe('what an answer means', () => {
   it('a failed build is an answer, not a refusal: its error is in the status', async () => {
     const failed = { indexId: INDEX, state: 'failed', error: 'PROVIDER_DOWN', builtAt: 1 };

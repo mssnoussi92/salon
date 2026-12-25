@@ -15,6 +15,7 @@ import {
   type TestClock,
 } from '../../data/catalogue.test-support.ts';
 import {
+  createCategoryTagger,
   fail,
   libraryKeyOf,
   sourceKeyOf,
@@ -22,15 +23,19 @@ import {
   type AccountId,
   type AccountStatus,
   type CatalogueKind,
+  type CategoryTagger,
+  type ErrorCode,
   type ItemSummary,
   type SourceSecrets,
 } from '../../domain/index.ts';
 import {
   MB,
   writable,
+  type Clock,
   type HttpRequest,
   type HttpResponse,
   type HttpTransport,
+  type Logger,
   type RequestPriority,
   type WritableStore,
 } from '../../ports/index.ts';
@@ -44,7 +49,13 @@ import type { AccountView } from '../accounts/types.ts';
 import { createSourceFinder } from './finder.ts';
 import { createSourceSessionPool } from './pool.ts';
 import { accountOf, nameOf } from './sources.test-support.ts';
-import type { FinderLimits, SourceFinder, SourceFinderDeps, SourceSessionPool } from './types.ts';
+import type {
+  FinderLimits,
+  SourceFinder,
+  SourceFinderDeps,
+  SourceSessionPool,
+  TitleIndex,
+} from './types.ts';
 
 export { nameOf };
 
@@ -96,8 +107,9 @@ class PanelsTransport implements HttpTransport {
   readonly requests: PanelRequest[] = [];
   /** `<n>:<categoryId>`: past any device's limit. */
   readonly tooLarge = new Set<string>();
-  /** `<n>:<action>`: the panel answers PROVIDER_DOWN. */
+  /** `<n>:<action>`: the panel fails with `failWith`. */
   readonly failing = new Set<string>();
+  failWith: ErrorCode = 'PROVIDER_DOWN';
   /** Requests wait while it is set, until `release()`. */
   holding = false;
   private held: { readonly record: PanelRequest; readonly go: () => void }[] = [];
@@ -127,7 +139,7 @@ class PanelsTransport implements HttpTransport {
     const run = (): Promise<HttpResponse> => {
       if (request.signal?.aborted === true) return Promise.reject(fail('UNKNOWN', request.op));
       if (this.failing.has(`${String(n)}:${action}`)) {
-        return Promise.reject(fail('PROVIDER_DOWN', request.op));
+        return Promise.reject(fail(this.failWith, request.op));
       }
       const category = params['category_id'];
       if (request.maxBytes !== undefined && this.tooLarge.has(`${String(n)}:${category ?? ''}`)) {
@@ -186,8 +198,24 @@ export interface FinderSetup {
   readonly limits?: Partial<FinderLimits>;
   /** What each library shows (CORE-20). Default: all of it. */
   readonly choices?: SourceFinderDeps['choices'];
+  /** The accounts' indexes on the home server (CORE-21). Default: none. */
+  readonly index?: (parts: { readonly clock: Clock; readonly log: Logger }) => TitleIndex;
+  /** Accounts on another one's server, by number: `{ 3: 2 }`. Default: each on its own. */
+  readonly servers?: Readonly<Record<number, number>>;
+  /** What tags the categories. Default: the rules of the app. */
+  readonly tagger?: CategoryTagger;
   /** The secrets are read some microtasks later, as from a real store. Default: at once. */
   readonly slowSecrets?: boolean;
+}
+
+/** `rules`, by default the languages' alone, which can't be loaded until `works` is true (CORE-18c). */
+export function lateTagger(rules = createCategoryTagger()): CategoryTagger & { works: boolean } {
+  const late = {
+    version: rules.version,
+    works: false,
+    load: () => (late.works ? rules.load() : Promise.reject(new Error('not here'))),
+  };
+  return late;
 }
 
 export interface TestFinder {
@@ -213,8 +241,8 @@ export interface TestFinder {
   close(): void;
 }
 
-function recordOf(n: number, order: number): Account {
-  const port = 8080 + n;
+function recordOf(n: number, order: number, server: number): Account {
+  const port = 8080 + server;
   const sourceKey = sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port });
   return {
     ...accountOf(n),
@@ -249,6 +277,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
   const clock = testClock();
   const transport = new PanelsTransport(setup.answer, clock);
   const runtime = createDataRuntime({
+    tagger: setup.tagger ?? createCategoryTagger(),
     transport,
     clock,
     log: new RecordingLogger(),
@@ -264,7 +293,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
   const records = new Map<AccountId, Account>();
   const secrets = new Map<AccountId, SourceSecrets>();
   saved.forEach((n, index) => {
-    const account = recordOf(n, index + 1);
+    const account = recordOf(n, index + 1, setup.servers?.[n] ?? n);
     records.set(account.id, account);
     const suffix = n === 1 ? '' : String(n);
     secrets.set(account.id, { username: `USER${suffix}`, password: `PASS${suffix}` });
@@ -314,6 +343,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
     log,
     ...(setup.limits === undefined ? {} : { limits: setup.limits }),
     ...(setup.choices === undefined ? {} : { choices: setup.choices }),
+    ...(setup.index === undefined ? {} : { index: setup.index({ clock, log }) }),
   });
 
   await pool.hold(id(1), 'active', 'start');

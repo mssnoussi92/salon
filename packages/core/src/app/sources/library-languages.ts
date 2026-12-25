@@ -44,7 +44,7 @@ export const choicesOf = (
     subscribe: (listener) =>
       languages.onChanged(() => listener(languages.of(libraryKey).state.get())),
   },
-  isItemVisible: (kind, item) => languages.of(libraryKey).isItemVisible(kind, item),
+  isRecordVisible: (kind, item) => languages.of(libraryKey).isRecordVisible(kind, item),
   setShowAdult: (on) => languages.of(libraryKey).setShowAdult(on),
 });
 

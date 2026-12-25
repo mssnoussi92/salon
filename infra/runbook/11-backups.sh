@@ -28,7 +28,11 @@ today=$(date +%Y_%m_%d)
 if pvesm list local --content backup | grep -q "vzdump-lxc-$CTID-$today"; then
 	ok "a backup of CT $CTID from today exists"
 else
-	vzdump "$CTID" --storage local --mode snapshot --compress zstd --notes-template 'salon bootstrap'
+	# The job's own exceptions since step E3a (docs/06 §6.1): the film database's key, what comes from
+	# it and the indexes. A new container has none of them; a later run of this step may.
+	vzdump "$CTID" --storage local --mode snapshot --compress zstd --notes-template 'salon bootstrap' \
+		--exclude-path '/etc/salon/secrets/*/tmdb.token*' \
+		--exclude-path '/var/lib/salon/*/tmdb' --exclude-path '/var/lib/salon/*/index'
 fi
 
 say "Verification"

@@ -8,9 +8,16 @@
 // (AGENTS.md rule 2).
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { failureOf, flush, NOW } from '../../data/catalogue.test-support.ts';
-import { fail, libraryKeyOf, sourceKeyOf, type SourcePrefs } from '../../domain/index.ts';
+import {
+  createCategoryReader,
+  fail,
+  libraryKeyOf,
+  sourceKeyOf,
+  type SourcePrefs,
+} from '../../domain/index.ts';
+import { RETRY_MS } from '../../data/tag-rules.ts';
 import { ACTIVE, HOUR } from '../accounts/accounts.test-support.ts';
-import { EXPIRED } from './finder.test-support.ts';
+import { EXPIRED, lateTagger } from './finder.test-support.ts';
 import {
   notesIn,
   railOf,
@@ -640,6 +647,47 @@ describe('what changes behind the screen (ADR-0020 §4; onChanged)', () => {
     await t.grouped.rail();
     await flush();
     expect(seen).toHaveLength(2);
+  });
+
+  it('the language rules came after the lists: the rail is right at once, with nothing asked again', async () => {
+    const tagger = lateTagger();
+    const t = await setup({ tagger });
+    // Nobody knows a language yet, so nothing is hidden for one.
+    expect(railOf(t, await t.grouped.rail())).not.toEqual(RAIL);
+    const { seen } = changesOf(t);
+    const asked = t.transport.requests.length;
+    tagger.works = true;
+    t.clock.advance(RETRY_MS.first);
+    await flush();
+    expect(seen).toContain('rail');
+    expect(railOf(t, await t.grouped.rail())).toEqual(RAIL);
+    expect(t.transport.requests).toHaveLength(asked);
+  });
+
+  it('what the names say came after the lists: the rail has it, also when no name says a language', async () => {
+    const tagger = lateTagger(createCategoryReader());
+    const t = await setup({ accounts: [1, 2], tagger });
+    // No language in either of account 2's names: its tags are the same before and after.
+    catalogues.set(2, {
+      live: [
+        { id: 6201, name: 'Sports', items: [] },
+        { id: 6202, name: 'Kids', items: [] },
+      ],
+    });
+    const themes = async (): Promise<unknown[]> =>
+      (await t.grouped.rail()).groups
+        .flatMap(({ members }) => members)
+        .filter(({ accountId }) => accountId === t.id(2))
+        .map(({ category }) => category.about?.themes);
+    expect(await themes()).toEqual([undefined, undefined]);
+    const { seen } = changesOf(t);
+    const asked = t.transport.requests.length;
+    tagger.works = true;
+    t.clock.advance(RETRY_MS.first);
+    await flush();
+    expect(seen).toContain('rail');
+    expect(await themes()).toEqual([['sport'], ['kids']]);
+    expect(t.transport.requests).toHaveLength(asked);
   });
 
   it("a library's choices changed: the app's for the account in use, its own for another", async () => {

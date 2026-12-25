@@ -9,7 +9,12 @@
 // - An entry's channels: its visible members' categories, one per account at a time, the accounts
 //   side by side; merged into rows (./grouping.ts, §4.6), as the favourites are (§4.7).
 // - Now/next is the source's own account's, through AccountCatalogues (§4.8), in its turn too.
-import { fail, MATCHING_RULES, type LibrarySnapshot, type Programme } from '../../domain/index.ts';
+import {
+  fail,
+  ITEM_MATCHING_RULES,
+  type LibrarySnapshot,
+  type Programme,
+} from '../../domain/index.ts';
 import { derived } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
 import { librarySnapshotOf } from '../library/snapshot.ts';
@@ -22,7 +27,7 @@ const recordOf = ({ libraryKey, item, langHint }: ChannelSource): LibrarySnapsho
   librarySnapshotOf(libraryKey, item, langHint.length === 0 ? {} : { langTags: langHint });
 
 export function createGroupedLive(deps: GroupedLiveDeps): GroupedLive {
-  const rules = deps.rules ?? MATCHING_RULES;
+  const rules = deps.rules ?? ITEM_MATCHING_RULES;
   const lists = createGroupedLists('live', deps);
   const { favourites } = lists;
   const isFavourite = ({ libraryKey, itemKey }: ChannelSource): boolean =>

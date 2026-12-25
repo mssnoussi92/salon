@@ -93,6 +93,8 @@ export const playerFr = {
   'player.sources.label.version': 'Autre version linguistique',
   'player.sources.more': 'Autres sources…',
   'player.sources.none': 'Introuvable dans vos autres comptes',
+  'player.sources.partly': 'Introuvable. Certains comptes n’ont pas pu être parcourus en entier.',
+  'player.sources.unsure': 'Peut-être dans un autre compte\u202f: voir Autres sources',
   'player.sources.trying': (nickname: string) => `Essai de «\u00a0${isolate(nickname)}\u00a0»…`,
   'player.sources.tried': (nicknames: string) => `Essayé aussi\u00a0: ${nicknames}`,
   'player.sources.notice': (nickname: string) =>
@@ -105,6 +107,7 @@ export const playerFr = {
   'player.sources.retry': 'Réessayer',
   'player.sources.word.looking': 'Recherche…',
   'player.sources.word.notfound': 'Introuvable',
+  'player.sources.word.partly': 'Pas parcouru en entier',
   'player.sources.word.toolarge': 'Trop volumineuse pour cet appareil',
   'player.sources.word.noanswer': 'Pas de réponse',
   'player.sources.word.expired': 'Expiré',

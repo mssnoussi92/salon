@@ -44,6 +44,7 @@ import { itemOfRecord } from '../library/snapshot.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
 import { lookUp } from './lookup.ts';
+import { isSameList } from './same-list.ts';
 import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import type {
   AccountItem,
@@ -189,17 +190,23 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
     return soFar();
   }
 
-  /** The account's category list with its keys, computed once per list. */
+  /**
+   * The account's category list as just read, with its keys, computed once per list. The list itself
+   * is always the new one: what its names say (`Category.about`) may have come since with no tag that
+   * changed, and the keys don't hold it.
+   */
   function memoOf(id: AccountId, list: Cached<Category[]>): Memo {
     const memo = memos.get(id);
-    if (memo !== undefined && memo.list.fetchedAt === list.fetchedAt) return memo;
-    const keys = new Map(
-      list.data.map((category) => [
-        category.id,
-        // An adult category matches only an adult one (§2.1), by its panel's flag or by its name.
-        categoryKeyOf({ ...category, adult: isAdult(category) }, rules),
-      ]),
-    );
+    const keys =
+      memo !== undefined && isSameList(memo.list, list)
+        ? memo.keys
+        : new Map(
+            list.data.map((category) => [
+              category.id,
+              // An adult category matches only an adult one (§2.1), by its panel's flag or its name.
+              categoryKeyOf({ ...category, adult: isAdult(category) }, rules),
+            ]),
+          );
     const next: Memo = { list, keys };
     memos.set(id, next);
     return next;

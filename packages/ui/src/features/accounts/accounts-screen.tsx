@@ -37,6 +37,7 @@ import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -383,8 +384,11 @@ function AccountList(props: {
       now.findIndex((account) => account.isActive),
     );
   };
+  // On TV the page is as tall as the screen: a finger and the cursor at an edge turn the list.
+  const box = useRef<HTMLDivElement>(null);
+  usePointerScroll({ list: box });
   return (
-    <div class={styles.listBox}>
+    <div ref={box} class={styles.listBox}>
       <div class={styles.fill}>
         <Rows.Provider value={context}>
           <VirtualList

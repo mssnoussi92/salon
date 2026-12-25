@@ -9,7 +9,5 @@ export type {
   SalonBlock,
   SalonEntry,
   SalonRail,
-  SalonTitlesPage,
-  SalonTitlesRequest,
   ServerMember,
 } from './types.ts';

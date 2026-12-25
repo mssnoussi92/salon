@@ -175,10 +175,13 @@ export function posters(
     {
       tile: poster,
       focus() {
-        // The poster again, larger, in its frame: over its neighbours. The halo under them all.
+        // The poster again, larger, in its frame: over its neighbours. The halo under them all, larger
+        // than a tile, so inside the layer, which the painter makes a tile's size.
         const [under, over] = made(
           <>
-            <div class={tvStyles.halo} data-look="halo" />
+            <div>
+              <div class={tvStyles.halo} data-look="halo" />
+            </div>
             <div class={tvStyles.lit}>
               <div class={tvStyles.whole}>
                 <div class={tvStyles.frame} />
@@ -218,7 +221,8 @@ const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as 
 
 /**
  * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, its language chips;
- * with the remote on the categories, the open one and how many titles it has.
+ * with the remote on the categories, the open one and how many titles it has. In the toolbar's row, before
+ * its choices: however many and long they are, the words end before them, and the title is what gives way.
  */
 export function BrowseWall({ model }: { readonly model: BrowseModel }) {
   const app = useApp();
@@ -274,5 +278,5 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       board.node.remove();
     };
   }, [app, engine, model, words]);
-  return <div ref={host} />;
+  return <div ref={host} class={tvStyles.line} />;
 }

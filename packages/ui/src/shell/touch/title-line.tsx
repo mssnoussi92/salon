@@ -5,15 +5,14 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
-import { isolate, lineDir } from '../../i18n/bidi.ts';
+import { lineDir } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
-import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { useApp } from '../context.ts';
 import { FocusScope, FocusZone, useFocusEngine } from '../focus/index.ts';
-import { accountExpiryChip, expiryChip, hasExpired } from '../header/expiry.ts';
+import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, TABLE_SCOPE, type HeaderModel } from '../header/header-model.ts';
 import { useSwitcher } from '../header/header.tsx';
 import { sectionDef } from '../header/sections.ts';
@@ -58,27 +57,6 @@ function RoundKey(props: RoundKeyProps) {
 }
 
 /**
- * The button's accessible name (05 §4.4): the view in full, then who ends and in how long, which the
- * mark on its corner doesn't say: "All accounts, “Trial Monday” ends in 23 h 41 min".
- */
-function accountsName(
-  account: HeaderAccountView,
-  several: HeaderAccountsView | null,
-  left: string | null,
-  ended: boolean,
-  { t }: Pick<Translator, 't'>,
-): string {
-  const all = several?.view === 'all';
-  const nickname = isolate(account.nickname);
-  const view = all
-    ? t('header.view.all')
-    : t(several === null ? 'header.account' : 'header.view.showing', nickname);
-  if (left === null) return view;
-  const whose = all && several.expiry !== null ? isolate(several.expiry.nickname) : null;
-  return `${view}, ${ended ? t('header.ended', whose) : t('header.ends', whose, left)}`;
-}
-
-/**
  * The accounts, one tap away from the four sections (05 §4.4): round, the view's icon alone; a pill with
  * the account's name when one of several is chosen, because one forgets that the view is narrowed. An
  * account that ends within 7 days puts a mark on its corner. It opens the accounts' sheet.
@@ -87,24 +65,16 @@ function AccountsButton(props: {
   readonly account: HeaderAccountView;
   readonly several: HeaderAccountsView | null;
 }) {
-  const translator = useTranslator();
   const { open, onOpen } = useSwitcher();
   const { account, several } = props;
-  const all = several?.view === 'all';
-  const soonest = all ? several.expiry : null;
-  const chip = all
-    ? soonest && expiryChip(soonest.countdown, translator)
-    : accountExpiryChip(account.status, account.countdown, translator);
-  const ended = all
-    ? soonest?.countdown.band === 'expired'
-    : hasExpired(account.status, account.countdown);
+  const { icon, name, mark } = accountsWords(account, several, useTranslator());
   const chosen = several?.view === 'one';
   return (
     <RoundKey
       id="account"
       order={1}
-      icon={all ? 'all-accounts' : 'account'}
-      name={accountsName(account, several, chip?.text ?? null, ended, translator)}
+      icon={icon}
+      name={name}
       open={open}
       class={cx(chosen && styles.pill)}
       onPress={onOpen}
@@ -116,9 +86,9 @@ function AccountsButton(props: {
           class={cx(styles.pillName, UTILITY_CLASSES.truncate)}
         />
       )}
-      {chip?.icon !== undefined && (
-        <span class={cx(styles.mark, chip.kind === 'danger' && styles.danger)}>
-          <Icon name={chip.icon} size="inline" />
+      {mark !== null && (
+        <span class={cx(styles.mark, mark.danger && styles.danger)}>
+          <Icon name={mark.icon} size="inline" />
         </span>
       )}
     </RoundKey>

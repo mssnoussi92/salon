@@ -24,8 +24,14 @@
 //   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
 //   recently used first, and the write retried once; then the entry stays in memory for the session
 //   and the failure is logged (03 §6.5).
-// - Content languages (ADR-0019 §1): categories are stored with `classifyCategory`'s tags and the
-//   rules' `dataVersion`; a list tagged with other rules is tagged again when it is read.
+// - Content languages (ADR-0019 §1): categories are stored with their tags and the version of the
+//   rules that gave them; a list tagged with other rules is tagged again when it is read. The rules
+//   load the first time a list needs them, and no list waits long for them (tag-rules.ts; CORE-18c).
+//   Meanwhile a stored list keeps its tags, and a new one has those of the stored list for the names
+//   that are the same; the other names have none: "not sure", which shows them. When the rules come,
+//   the lists handed out so are tagged, and `{ ref, changed: true }` says so.
+// - What a name says for Salon's own categories (`Category.about`; US-72) goes with the tags all the
+//   way: read, stored, kept and read again with them. One version stands for both (salon/version.ts).
 // - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
 //   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
 //   read, from the raw names and with no request, so an update shows at once.
@@ -36,8 +42,6 @@
 // kinds, store names, provider IDs and counts.
 import {
   AppFailure,
-  classifyCategory,
-  CONTENT_LANGUAGE_RULES,
   cleanTitle,
   fail,
   itemTitleOf,
@@ -46,7 +50,6 @@ import {
   type AccountId,
   type CatalogueKind,
   type Category,
-  type ContentLanguageRules,
   type ItemSummary,
   type MovieDetail,
   type OperationId,
@@ -76,6 +79,7 @@ import type { ListRefused } from './index-pages.ts';
 import { createNowNextLoader } from './now-next.ts';
 import type { CachedSearch, SearchableCache } from './search-cached.ts';
 import { SharedFlights, type Flight } from './shared-flights.ts';
+import type { TagRules } from './tag-rules.ts';
 
 const HOUR = 3_600_000;
 
@@ -120,8 +124,8 @@ export interface CatalogueRepositoryDeps {
   readonly maxCategoryBytes?: number;
   /** A category past the byte guard, from the account's index (CMP-05). Absent: there is none. */
   readonly listRefused?: ListRefused;
-  /** Default `CONTENT_LANGUAGE_RULES`. */
-  readonly languageRules?: ContentLanguageRules;
+  /** What gives the categories their language tags: the runtime's, for every session. */
+  readonly tagRules: TagRules;
   /** The runtime's search: it stands back while a list or a detail is read from the cache. */
   readonly search?: Pick<CachedSearch, 'after'>;
 }
@@ -176,7 +180,18 @@ interface EntrySpec<T> extends EntryAddress {
   readonly rules?: {
     readonly version: number;
     readonly apply: (data: T, storedBy: number | undefined) => T;
+    /** When what `apply` needs isn't there from the start. */
+    readonly late?: LateRules<T>;
   };
+}
+
+interface LateRules<T> {
+  /** Loads them; false: not here, for now. */
+  readonly ready: () => Promise<boolean>;
+  /** Without them: what the stored data already has of theirs, for what is the same in `data`. */
+  readonly keep: (data: T, stored: Stored<T>) => Pick<Fetched<T>, 'data' | 'rulesVersion'>;
+  /** Data with this hash was handed out without them. */
+  readonly missed: (hash: string) => void;
 }
 
 interface SaveOpts {
@@ -276,7 +291,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   const { accountId, source, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
-  const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
+  const { tagRules } = deps;
   const flights = {
     categories: new SharedFlights<Fetched<Category[]>>(),
     items: new SharedFlights<Fetched<ItemSummary[]>>(),
@@ -372,8 +387,11 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     log.warn('catalogue cache read failed', { code: toAppError(caught, op).code, op, store });
   }
 
-  /** The cached entry and the oversize marker. A failed read is logged and counts as a miss. */
-  async function lookup<T>(spec: EntrySpec<T>): Promise<Lookup<T>> {
+  /** The cached entry as it is, and the oversize marker. A failed read is logged and counts as a miss. */
+  async function read<T>(spec: EntrySpec<T>): Promise<{
+    readonly entry: Stored<T> | undefined;
+    readonly marker: OversizeRecord | undefined;
+  }> {
     const remembered = memory.get(entryKey(spec));
     let entry: Stored<T> | undefined =
       remembered !== undefined && spec.isData(remembered.data)
@@ -396,12 +414,18 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         logFailedRead(caught, spec);
       }
     }
-    if (
-      entry !== undefined &&
-      spec.rules !== undefined &&
-      entry.rulesVersion !== spec.rules.version
-    ) {
-      entry = applyRules(spec, spec.rules, entry);
+    return { entry, marker };
+  }
+
+  /** The cached entry, by today's rules, and the oversize marker while it blocks. */
+  async function lookup<T>(spec: EntrySpec<T>): Promise<Lookup<T>> {
+    const { entry: stored, marker } = await read(spec);
+    const { rules } = spec;
+    let entry = stored;
+    if (entry !== undefined && rules !== undefined && entry.rulesVersion !== rules.version) {
+      if (rules.late === undefined || (await rules.late.ready())) {
+        entry = applyRules(spec, rules, entry);
+      } else rules.late.missed(entry.hash);
     }
     const blocking = blockingMarker(marker);
     if (blocking === undefined) return entry === undefined ? {} : { entry };
@@ -411,8 +435,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   }
 
   /**
-   * Makes an entry stored by other rules again (03 §4.3) and stores it, with its `fetchedAt`. Only a
-   * stored entry can be one: what memory keeps was made by this repository's own rules.
+   * Makes an entry stored by other rules again (03 §4.3) and stores it, with its `fetchedAt`. What
+   * memory keeps was made by this repository's own rules, or before they could be loaded.
    */
   function applyRules<T>(
     spec: EntrySpec<T>,
@@ -630,12 +654,23 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       if (refused === undefined) throw failure;
       data = refused;
     }
-    return {
-      ...measure(data),
-      data,
-      fetchedAt: clock.now(),
-      ...(spec.rules === undefined ? {} : { rulesVersion: spec.rules.version }),
-    };
+    const { rules } = spec;
+    // `fetch` has applied the rules that are always there.
+    let made: Pick<Fetched<T>, 'data' | 'rulesVersion'> = rules === undefined
+      ? { data }
+      : { data, rulesVersion: rules.version };
+    let isMissed = false;
+    if (rules?.late !== undefined) {
+      if (await rules.late.ready()) made = { ...made, data: rules.apply(data, undefined) };
+      else {
+        const { entry } = await read(spec);
+        made = entry === undefined ? { data } : rules.late.keep(data, entry);
+        isMissed = made.rulesVersion !== rules.version;
+      }
+    }
+    const measured = measure(made.data);
+    if (isMissed) rules?.late?.missed(measured.hash);
+    return { ...measured, ...made, fetchedAt: clock.now() };
   }
 
   function startFlight<T>(
@@ -657,7 +692,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           ...(previousHash === undefined ? {} : { previousHash }),
           notify: true,
           generation: startedIn,
-        });
+        }).then(tagLate);
       },
       async (caught: unknown) => {
         const { code, approxBytes } = toAppError(caught, spec.op);
@@ -758,11 +793,43 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     if (typeof id !== 'string' || id === '') throw fail('UNKNOWN', op, { details: 'invalid-id' });
   }
 
-  const tag = (categories: readonly Category[]): Category[] =>
-    categories.map((category) => ({
-      ...category,
-      langTags: classifyCategory(category.name, category.kind, rules).tags,
-    }));
+  /** The category lists handed out without today's tags: the hash of the last one, by kind. */
+  const untagged = new Map<CatalogueKind, string>();
+  let stopTagRules = noop;
+
+  /** Tags them, as soon as the rules and the stored list are both here, and says so if it changes them. */
+  function tagLate(): void {
+    if (disposed || tagRules.current() === undefined) return;
+    for (const [kind, handedOut] of [...untagged]) {
+      const spec = categoriesSpec(kind);
+      lookup(spec).then(({ entry }) => {
+        // Not stored yet: the end of its save comes here again.
+        if (disposed || entry === undefined || untagged.get(kind) !== handedOut) return;
+        untagged.delete(kind);
+        if (entry.hash !== handedOut) emit(spec.ref);
+      }, noop);
+    }
+  }
+
+  function handedOutUntagged(kind: CatalogueKind, hash: string): void {
+    const isFirst = untagged.size === 0;
+    untagged.set(kind, hash);
+    if (isFirst) stopTagRules = tagRules.onLoaded(tagLate);
+  }
+
+  const tagsKept: LateRules<Category[]>['keep'] = (categories, stored) => {
+    const read = new Map(
+      stored.data.map(({ name, langTags, about }) => [
+        name,
+        about === undefined ? { langTags } : { langTags, about },
+      ]),
+    );
+    const isSame = categories.every(({ name }) => read.has(name));
+    return {
+      data: categories.map((category) => ({ ...category, ...read.get(category.name) })),
+      ...(isSame && stored.rulesVersion !== undefined ? { rulesVersion: stored.rulesVersion } : {}),
+    };
+  };
 
   const categoriesSpec = (kind: CatalogueKind): EntrySpec<Category[]> => ({
     store: 'categories',
@@ -773,8 +840,22 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ref: { store: 'categories', kind },
     flights: flights.categories,
     isData: isList,
-    fetch: async (call) => tag(await source.listCategories(kind, call)),
-    rules: { version: rules.dataVersion, apply: tag },
+    fetch: (call) => {
+      // Beside the request, not after it.
+      void tagRules.ready();
+      return source.listCategories(kind, call);
+    },
+    rules: {
+      version: tagRules.version,
+      apply: (categories) => tagRules.current()?.(categories) ?? categories,
+      late: {
+        ready: () => tagRules.ready(),
+        keep: tagsKept,
+        missed: (hash) => {
+          handedOutUntagged(kind, hash);
+        },
+      },
+    },
   });
 
   const itemsSpec = (kind: CatalogueKind, categoryId: string): EntrySpec<ItemSummary[]> => ({
@@ -922,6 +1003,8 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       memory.clear();
       memoryBytes = 0;
       markers.clear();
+      untagged.clear();
+      stopTagRules();
       nowNext.clear();
       try {
         await db.tx(ENTRY_STORES, 'readwrite', async (t) => {
@@ -945,6 +1028,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopTagRules();
       for (const shared of Object.values(flights)) shared.abortAll();
       nowNext.dispose();
       listeners.clear();

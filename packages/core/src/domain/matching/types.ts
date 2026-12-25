@@ -7,7 +7,7 @@
 // steps 1–7) and the content-language rules (ADR-0019 §1). Exact keys only: a match is never
 // guessed, partial names never merge, and every candidate says how sure it is.
 import type { Category, ItemKind, ItemSummary, LangTag } from '../catalogue.ts';
-import type { ContentLanguageRules } from '../language/types.ts';
+import type { ContentLanguageRules, NameRules } from '../language/types.ts';
 
 /**
  * How sure a candidate is (ADR-0020 §2.3), best first:
@@ -46,10 +46,15 @@ export interface MatchRules {
   readonly yearMax: number;
 }
 
-/** Both rule sets the functions read; each defaults to the shipped one. */
-export interface MatchingRules {
-  readonly language: ContentLanguageRules;
+/** What an item's name is matched by; each set defaults to the shipped one. */
+export interface ItemMatchingRules {
+  readonly language: NameRules;
   readonly match: MatchRules;
+}
+
+/** What a category's is (`categoryKeyOf`), an item's included: every rule of the languages. */
+export interface MatchingRules extends ItemMatchingRules {
+  readonly language: ContentLanguageRules;
 }
 
 /**
@@ -105,7 +110,7 @@ export type ItemFactsInput = Pick<ItemSummary, 'kind' | 'name' | 'year'>;
 export type ItemFactsOf = (
   item: ItemFactsInput,
   categoryTags: readonly LangTag[],
-  rules?: MatchingRules,
+  rules?: ItemMatchingRules,
 ) => ItemMatchFacts | null;
 
 /** `CORE-19b`'s `compareItems`: the level of a candidate against an origin of the same kind. */

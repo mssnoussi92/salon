@@ -779,7 +779,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC2** Given there's progress, then Home shows these rows in this order: Continue watching (films and episodes, newest first), Up next (series), Favourite channels, Favourite films, Favourite series. Empty rows are hidden. (amended 2026-12-22, OD-22, item 1 of the owner's choice: the favourite channels show as the evening's programmes; UX §4.5) (amended 2026-12-22, OD-22, J1 and J2 in UX §5.4: Continue watching and Up next are one row, "Continue", one list by date, the last thing watched first; a next episode takes the date its series was last watched. On the TV and the laptop the channel watched last joins it, never further than second; on the phone and the Fold that channel stands in the slot at the foot instead. On the TV Down opens the evening at once)
 - **AC3** Home is usable within **2.5 s (P50)** of a launch with a warm cache, on the reference TV.
 - **AC4** Rows show only items from the active account's provider host. Rows draw from saved details (name, poster, duration), so they don't need to load categories.
-- **AC5** Rows leave out items from categories that the language choices (US-63) or the adult rule (US-49) hide.
+- **AC5** Rows leave out items from categories that the language choices (US-63) or the adult rule (US-49) hide. (amended 2026-12-25, `CORE-18c`, AM-48: what I starred or began stays, on Home and in Favourites, whatever language Salon reads in its category's name. Only a category that I unticked myself, the adult rule and my choice of accounts take it away)
 
 #### US-17 · iPhone Home Screen app — `DIST-03` (M)
 *As P2, I want Salon to open like an app on my iPhone.*

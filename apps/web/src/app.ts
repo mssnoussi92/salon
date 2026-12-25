@@ -587,6 +587,15 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     const reader = accountId === undefined ? undefined : several?.catalogues.of(accountId);
     return channelProgrammes({ catalogue: reader ?? catalogue, clock })(channel, signal);
   };
+  // The companion (CORE-12), asked at step 10: until it has answered, no part of it is there.
+  const companionHttp =
+    parts.companionHttp ??
+    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
+  const companion = createCompanionClient({
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    log,
+  });
   if (accounts !== undefined && stored !== undefined) {
     several = await startSeveralAccounts({
       services: accounts.services,
@@ -612,6 +621,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         loaded: () => groupedLive?.across.loaded() ?? null,
         takingPart: several.view.takingPart,
         languages: () => trackService.prefs.get().audio,
+      },
+      companion: {
+        capabilities: companion.capabilities,
+        http: companionHttp,
+        baseUrl: WEB_COMPANION_BASE_URL,
       },
       profile,
       engineMajor: device.engine.major,
@@ -767,17 +781,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const movieDetail = movieDetailFeature({ session, player, links });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
   const seriesDetail = seriesDetailFeature({ session, player });
-  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a, TV) and Send to TV
-  // (US-05b, the other modes) show while it offers the handoff and accounts can be saved here, and
-  // their calls go through the same transport.
-  const companionHttp =
-    parts.companionHttp ??
-    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
-  const companion = createCompanionClient({
-    http: companionHttp,
-    baseUrl: WEB_COMPANION_BASE_URL,
-    log,
-  });
+  // Receive from my phone (US-05a, TV) and Send to TV (US-05b, the other modes) show while the
+  // companion offers the handoff and accounts can be saved here; their calls go through its transport.
   const handoff = handoffParts({
     companion,
     http: companionHttp,
@@ -935,6 +940,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
               const { readDeviceReport } = await import('./device-report.ts');
               const { window, navigator } = browser;
               return readDeviceReport({ device, profile, clock, window, navigator });
+            },
+            // What the home server says of its film database's key (CMP-06).
+            health: async () => {
+              const { readHealth } = await import('./device-report.ts');
+              const base = WEB_COMPANION_BASE_URL;
+              return readHealth(companion, companionHttp, base);
             },
           }),
         },

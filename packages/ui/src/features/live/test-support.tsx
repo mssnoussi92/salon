@@ -180,14 +180,16 @@ export interface FakeLanguages {
 export function fakeLanguages(): FakeLanguages {
   let hidden = new Set<string>();
   const state = writable({ version: 0 });
+  const shown = (_kind: unknown, item: Pick<ItemSnapshot, 'categoryIds'>): boolean => {
+    const ids = item.categoryIds ?? [];
+    return ids.length === 0 || ids.some((id) => !hidden.has(id));
+  };
   const service = {
     state,
     visibleCategories: (_kind: unknown, list: readonly Category[]) =>
       list.filter((category) => !hidden.has(category.id)),
-    isItemVisible: (_kind: unknown, item: Pick<ItemSnapshot, 'categoryIds'>) => {
-      const ids = item.categoryIds ?? [];
-      return ids.length === 0 || ids.some((id) => !hidden.has(id));
-    },
+    isItemVisible: shown,
+    isRecordVisible: shown,
     setShowAdult: () => Promise.resolve(),
   } as unknown as ContentLanguageService;
   return {
@@ -471,6 +473,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     [...document.querySelectorAll('main button, [role="dialog"] button')].filter(
       (b): b is HTMLButtonElement => b instanceof HTMLButtonElement,
     );
+  let downAt = 0;
   const live: Live = {
     shell,
     engine,
@@ -485,7 +488,9 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     press(action, phase = 'down') {
       let consumed = false;
       sync(() => {
-        const event: InputEvent = { action, phase, heldMs: 0, at: 0, source: 'keys' };
+        const at = clock.monotonic();
+        if (phase === 'down') downAt = at;
+        const event: InputEvent = { action, phase, heldMs: at - downAt, at, source: 'keys' };
         consumed = shell.handle(event);
       });
       return consumed;

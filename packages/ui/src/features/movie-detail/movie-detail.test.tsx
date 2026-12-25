@@ -70,7 +70,7 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     const catalogue = detailCatalogue();
     const pending = deferred<{ data: MovieDetail }>();
     catalogue.movieDetail.mockReturnValue(pending.promise as never);
-    const d = await startDetail({ catalogue });
+    const d = await startDetail({ uiMode: 'tv', catalogue });
     await d.choose(chosenFilm('42'));
     pending.resolve(cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })));
     await settle();
@@ -399,7 +399,7 @@ describe('the layouts (05 §4.8)', () => {
     }));
   };
 
-  it('TV and desktop: the poster beside the words, the backdrop behind the page once loaded', async () => {
+  it('TV: the poster beside the words, the backdrop behind the page once loaded', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(
       cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })),
@@ -417,18 +417,29 @@ describe('the layouts (05 §4.8)', () => {
     expect(shown(backdrop(d))).toBe(true);
   });
 
-  it('TV and desktop: a backdrop that fails leaves the plain page', async () => {
+  it('TV: a backdrop that fails leaves the plain page', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(
       cached(detail('42', { backdrop: 'http://images.example/backdrop/42-gone.jpg' })),
     );
-    const d = await startDetail({ uiMode: 'desktop', catalogue });
+    const d = await startDetail({ uiMode: 'tv', catalogue });
     await d.choose(chosenFilm('42'));
     expect(shown(backdrop(d))).toBe(false);
     fire(backdrop(d), 'error');
     await settle();
     expect(backdrop(d)).toBeUndefined();
     expect(title(d)).toBe('Film 42');
+  });
+
+  it('the laptop: no backdrop behind the page, which is the table there (UI-13b)', async () => {
+    const catalogue = detailCatalogue();
+    catalogue.movieDetail.mockResolvedValue(
+      cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })),
+    );
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
+    await d.choose(chosenFilm('42'));
+    expect(all(d.host, 'columns')).toHaveLength(1);
+    expect(backdrop(d)).toBeUndefined();
   });
 
   it('the phone: ‹ Back, the poster centred at the top, the backdrop over it once loaded', async () => {

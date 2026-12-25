@@ -10,7 +10,7 @@
 //   tile. Its store changes only when a badge does (the bar moves by a hundredth), not at every
 //   position saved.
 // - The rows (Continue watching, the favourites per section) leave out what the one visibility
-//   rule hides (CORE-18b `isItemVisible`, US-16 AC5): they change when a record or the household's
+//   rule hides (CORE-18b `isRecordVisible`, US-16 AC5): they change when a record or the household's
 //   choices do. "Show adult categories" is the ContentLanguageService's switch (its one writer).
 //   The channel watched last (CORE-11e) follows the same two rules: the active host's, and visible.
 // - Favourites and removals apply at once in memory, then are written, one write at a time. A write
@@ -458,7 +458,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
   // The stores the screens read.
 
   const visible = (kind: ItemKind, record: LibrarySnapshot): boolean =>
-    languages.isItemVisible(kind, record.snapshot);
+    languages.isRecordVisible(kind, record.snapshot);
 
   const progress = derived(
     [records, languages.state],

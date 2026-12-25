@@ -7,7 +7,7 @@
 /* ---- The page: inside the safe area (TV: 96 / 54 TV px, 05 §3.2). On TV it moves with the
    focus by one transform (diagnostics-screen.tsx); elsewhere the window scrolls it. ---- */
 .page {
-  min-block-size: 100vh;
+  min-block-size: var(--page-block-size, 100vh);
   padding-block-start: calc(var(--page-margin-block) + var(--space-6));
   padding-block-end: calc(var(--page-margin-block) + var(--space-8));
   padding-inline-start: var(--page-margin-inline);
@@ -129,6 +129,11 @@
   inline-size: 50%;
 }
 
+/* TV: the formats take the focus as one block, whose ring follows the box's corners. */
+.stop {
+  --focus-ring-radius: var(--radius-lg);
+}
+
 /* ---- Sections: what the browser plays, Performance, Recent events ---- */
 .section {
   margin-block-start: var(--space-7);
@@ -203,8 +208,8 @@
   padding-inline-start: var(--space-2);
 }
 
-/* ---- Show report as text: at the end of the title's line (TV, desktop), under the table on the
-   phone (diagnostics-screen.tsx) ---- */
+/* ---- Show report as text: at the end of the title's line (TV, desktop; on TV after Test the keys),
+   under the table on the phone (diagnostics-screen.tsx) ---- */
 .reportTop {
   flex: none;
   margin-inline-start: var(--space-4);

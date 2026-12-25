@@ -1,0 +1,161 @@
+// A stand-in for TMDB (CMP-06), written by hand from the shape in its public documentation: the four
+// requests, over films and series that don't exist. No answer of TMDB's was recorded, and no title,
+// number or picture of theirs is here: their terms exclude it (docs/briefs/CMP-06.md §7).
+//
+// What the documentation doesn't say, and this only supposes (UNVERIFIED): a film without a title in
+// the language asked has the English one in its place, then the original one.
+import type { IncomingHttpHeaders, RequestListener } from 'node:http';
+import { Agent } from 'node:https';
+import { foldWords, type Result } from '@salon/core/domain';
+import { certificateFor, startPanel, type Panel } from '../search-index/outbound.test-support.ts';
+import type { TmdbClient, TmdbFailure } from './client.ts';
+
+export const TOKEN = 'KEY-PART-1.KEY-PART-2.KEY-PART-3';
+
+/** An invented film (`movie`) or series (`tv`). */
+export interface Invented {
+  readonly path?: 'movie' | 'tv';
+  readonly id: number;
+  readonly original: string;
+  /** By language, as `fr-FR`. */
+  readonly titles?: Readonly<Record<string, string>>;
+  /** `''`: not out yet. */
+  readonly date?: string;
+  readonly genres?: readonly number[];
+  readonly average?: number;
+  readonly votes?: number;
+}
+
+const PER_PAGE = 20;
+const NOT_FOUND = { status: 404, body: { success: false, status_code: 34, status_message: '-' } };
+
+export interface MockAnswer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+/** What it answers to an address, `/3/…`. */
+export function mockTmdb(all: readonly Invented[]): (address: string) => MockAnswer {
+  const common = (one: Invented, language: string) => {
+    const { path = 'movie', id, original, titles = {}, date = '2021-05-04' } = one;
+    const title = titles[language] ?? titles['en-US'] ?? original;
+    return {
+      id,
+      vote_average: one.average ?? 6.5,
+      vote_count: one.votes ?? 120,
+      ...(path === 'movie'
+        ? { title, original_title: original, release_date: date }
+        : { name: title, original_name: original, first_air_date: date }),
+    };
+  };
+
+  const search = (path: string, params: URLSearchParams): MockAnswer => {
+    const words = foldWords(params.get('query') ?? '');
+    const year = params.get(path === 'movie' ? 'primary_release_year' : 'first_air_date_year');
+    const found = all.filter(
+      ({ path: its = 'movie', original, titles = {}, date = '2021-05-04' }) =>
+        its === path &&
+        (year === null || date.startsWith(year)) &&
+        [original, ...Object.values(titles)].some((title) => {
+          const own = foldWords(title);
+          return words.every((word) => own.includes(word));
+        }),
+    );
+    const language = params.get('language') ?? 'en-US';
+    const page = Number(params.get('page') ?? 1);
+    return {
+      status: 200,
+      body: {
+        page,
+        results: found
+          .slice((page - 1) * PER_PAGE, page * PER_PAGE)
+          .map((one) => ({ ...common(one, language), genre_ids: one.genres ?? [18] })),
+        total_pages: Math.ceil(found.length / PER_PAGE),
+        total_results: found.length,
+      },
+    };
+  };
+
+  const details = (path: string, id: number, params: URLSearchParams): MockAnswer => {
+    const one = all.find((film) => (film.path ?? 'movie') === path && film.id === id);
+    if (one === undefined) return NOT_FOUND;
+    const translations = Object.entries(one.titles ?? {}).map(([tag, title]) => {
+      const [iso_639_1, iso_3166_1] = tag.split('-');
+      return { iso_639_1, iso_3166_1, data: { [path === 'movie' ? 'title' : 'name']: title } };
+    });
+    return {
+      status: 200,
+      body: {
+        ...common(one, params.get('language') ?? 'en-US'),
+        genres: (one.genres ?? [18]).map((genre) => ({ id: genre, name: '-' })),
+        ...(params.get('append_to_response') === 'translations'
+          ? { translations: { translations } }
+          : {}),
+      },
+    };
+  };
+
+  return (address) => {
+    const { pathname, searchParams } = new URL(address, 'https://tmdb.example');
+    const [, isSearch, path = '', id] =
+      /^\/3\/(search\/)?(movie|tv)(?:\/(\d+))?$/.exec(pathname) ?? [];
+    if (isSearch !== undefined) return search(path, searchParams);
+    return id === undefined ? NOT_FOUND : details(path, Number(id), searchParams);
+  };
+}
+
+/** A client without a network, for the match alone, and the addresses that were asked. */
+export function clientOf(all: readonly Invented[]) {
+  const answer = mockTmdb(all);
+  const asked: string[] = [];
+  const client: Pick<TmdbClient, 'get'> = {
+    get(path, params) {
+      const address = `/3/${path}?${new URLSearchParams(params).toString()}`;
+      asked.push(address);
+      const { status, body } = answer(address);
+      const result: Result<unknown, TmdbFailure> =
+        status === 200 ? { ok: true, value: body } : { ok: false, error: { code: 'not-found' } };
+      return Promise.resolve(result);
+    },
+  };
+  return { client, asked };
+}
+
+export interface MockServer extends Panel {
+  /** The headers of each request, in order. */
+  readonly headers: readonly IncomingHttpHeaders[];
+  /** Connects to this server in the place of the real one, and checks its certificate. */
+  readonly agent: Agent;
+}
+
+const HOST = 'api.themoviedb.org';
+
+/** On loopback, over TLS, with a certificate made on the spot for the real name, or for `name`. */
+export async function startMockTmdb(answer: RequestListener, name = HOST): Promise<MockServer> {
+  const tls = certificateFor(name);
+  const headers: IncomingHttpHeaders[] = [];
+  const server = await startPanel(
+    (req, res) => {
+      headers.push(req.headers);
+      answer(req, res);
+    },
+    { tls },
+  );
+  // What an agent is made with takes the place of what the request says: here the address alone.
+  const agent = new Agent({
+    keepAlive: true,
+    maxSockets: 1,
+    host: '127.0.0.1',
+    port: server.port,
+    ca: tls.cert,
+  });
+  return {
+    ...server,
+    headers,
+    agent,
+    close() {
+      agent.destroy();
+      return server.close();
+    },
+  };
+}
