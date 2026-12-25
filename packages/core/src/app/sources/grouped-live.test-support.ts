@@ -56,6 +56,8 @@ export interface GroupedSetup extends FinderSetup {
 
 /** `log` and `holds` are those of the grouped lists and the setting, `clear` forgets the holds too. */
 export interface TestGrouped extends Omit<TestFinder, 'finder'> {
+  /** What the grouped lists are made with, for another service over the same accounts. */
+  readonly deps: GroupedTitlesDeps;
   readonly grouped: GroupedLive;
   readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly setting: GroupedLiveSetting;
@@ -190,6 +192,7 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
 
   return {
     ...t,
+    deps: lists,
     grouped,
     titles,
     setting,

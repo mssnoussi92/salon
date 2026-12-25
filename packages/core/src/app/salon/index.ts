@@ -1,5 +1,10 @@
-// Salon's own categories over every account (US-72; ADR-0024): the shapes and the bounds.
+// Salon's own categories over every account (US-72; ADR-0024): the entries of a rail, the rail while the
+// accounts answer, what the household chose about it, the shapes and the bounds. No screen uses it yet;
+// the ones that will load it in their own chunk, never in the first download.
+export { createSalonChoices, salonChoicesOf, type SalonChoicesSetting } from './choices.ts';
+export { entryIn } from './entries.ts';
 export { maxChannelsOf, SALON_READING } from './limits.ts';
+export { createSalonRails, type SalonRailsDeps } from './rails.ts';
 export type {
   ListRead,
   Narrowing,
@@ -8,6 +13,11 @@ export type {
   ReadingState,
   SalonBlock,
   SalonEntry,
+  SalonPlace,
   SalonRail,
+  SalonRails,
+  SalonRailState,
+  SalonRailVisit,
+  SalonRow,
   ServerMember,
 } from './types.ts';
