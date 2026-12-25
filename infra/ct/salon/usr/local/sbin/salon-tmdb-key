@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/salon-tmdb-key: the key of the film database TMDB, which the owner types once
+# (CMP-06; docs/06-infrastructure.md §3.8, §8.1, §8.5). Installed root:root 0755 by runbook step
+# E3b. The owner runs it in their own terminal; no agent does:
+#   ssh -t root@<pve-host> pct exec 110 -- /usr/local/sbin/salon-tmdb-key
+#
+# Usage:
+#   salon-tmdb-key            asks for the "API Read Access Token" of TMDB's account settings, asks
+#                             TMDB whether it is good, and puts it in place for both companions
+#   salon-tmdb-key --check    says "accepted", "refused" or "missing" for each; changes nothing
+#   salon-tmdb-key --remove   takes the key away, with all that came from TMDB
+#
+# Exit codes: 0 accepted or done, 1 nothing was changed, 2 usage, 4 missing, 5 refused, 6 no answer.
+#
+# The key is never an argument, an exported variable, a here-document (bash may write one to a
+# file) or an output. curl reads it from its standard input. Only the two key files hold it.
+{ set +ax; } 2>/dev/null # `bash -x` would print the key, `-a` would export it to what this runs,
+unset token              # and so would a `token` that the caller had exported
+set -euo pipefail
+umask 077
+export PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# For the tests (tools/salon-tmdb-key.test.ts): a folder in place of /. It also skips the root check.
+ROOT=${SALON_TMDB_KEY_ROOT:-}
+INSTANCES=(prod staging)
+# Runbook step E3a writes it once it has seen a backup without the key's place. It is itself in a
+# folder that the backups leave out, so a container restored from one asks for E3a again.
+BACKUPS_CHECKED=$ROOT/var/lib/salon/backup-check/tmdb/passed
+ASK=https://api.themoviedb.org/3/authentication
+
+say() { printf 'salon-tmdb-key: %s\n' "$*"; }
+die() { # <exit code> <words>
+	printf 'salon-tmdb-key: %s\n' "$2" >&2
+	exit "$1"
+}
+usage() {
+	sed -n '7,13p' "$0" | sed 's/^# \{0,1\}//'
+	exit 2
+}
+
+name_of() { if [ "$1" = prod ]; then echo production; else echo staging; fi; }
+unit_of() { echo "salon-companion@$1.service"; }
+key_of() { echo "$ROOT/etc/salon/secrets/$1/tmdb.token"; }
+env_of() { echo "$ROOT/etc/salon/$1.env"; }
+
+ask_tmdb() { # the key on standard input; prints accepted, refused or no-answer
+	local code
+	# -q first: no .curlrc, which could turn a trace on. No redirect is followed.
+	code=$({ printf 'Authorization: Bearer ' && cat; } |
+		curl -q -s -o /dev/null -m 20 --proto '=https' -w '%{http_code}' -H @- "$ASK") || code=000
+	case $code in
+	200) echo accepted ;;
+	401) echo refused ;;
+	*) echo no-answer ;;
+	esac
+}
+
+turn() { # <0|1>: the switch in both settings files, as step E3b renders it
+	local inst file
+	for inst in "${INSTANCES[@]}"; do
+		file=$(env_of "$inst")
+		grep -qx "SALON_TMDB=$1" "$file" || sed -i "s/^SALON_TMDB=[01]\$/SALON_TMDB=$1/" "$file"
+	done
+}
+
+check() {
+	local inst file answer=missing rc=0
+	for inst in "${INSTANCES[@]}"; do
+		file=$(key_of "$inst")
+		if [ ! -s "$file" ]; then
+			answer=missing
+		elif [ "$inst" = prod ] || ! cmp -s "$(key_of prod)" "$file"; then
+			answer=$(ask_tmdb <"$file")
+		fi # else the same key as production's: the same answer
+		case $answer in
+		accepted) say "$(name_of "$inst"): accepted" ;;
+		refused)
+			say "$(name_of "$inst"): refused"
+			rc=5
+			;;
+		missing)
+			say "$(name_of "$inst"): missing"
+			[ "$rc" != 0 ] || rc=4
+			;;
+		*)
+			say "$(name_of "$inst"): no answer from TMDB, so nothing is known about the key"
+			[ "$rc" != 0 ] || rc=6
+			;;
+		esac
+	done
+	return "$rc"
+}
+
+put() {
+	local token="" inst answer
+	[ -e "$BACKUPS_CHECKED" ] ||
+		die 1 "the nightly backup hasn't been seen to leave the key out: run step E3a, then E3b, first"
+	[ -t 0 ] || die 1 "this needs a terminal (ssh -t); a key is never piped in, or typed into a command"
+
+	# The echo is off before the question shows: a quick paste doesn't show either.
+	trap 'stty echo; rm -f "$(key_of prod).new" "$(key_of staging).new"' EXIT
+	trap 'exit 1' INT TERM HUP
+	stty -echo
+	printf 'Paste the "API Read Access Token" from the API page of the TMDB account settings,\n'
+	printf 'then press Enter. Nothing shows while you paste: '
+	IFS= read -rs token || true
+	printf '\n'
+	token=${token//[[:space:]]/}
+	[ -n "$token" ] || die 1 "nothing was typed: nothing was changed"
+	[[ $token =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] ||
+		die 1 "that isn't the API Read Access Token, which has three parts with a dot between them (the short \"API Key\" beside it is another one): nothing was changed"
+
+	answer=$(printf '%s\n' "$token" | ask_tmdb)
+	case $answer in
+	accepted) ;;
+	refused) die 5 "refused: TMDB doesn't know this key. Nothing was changed" ;;
+	*) die 6 "no answer from TMDB: nothing was changed, try again later" ;;
+	esac
+
+	# Both are written before either takes its place: a full disk leaves the old ones.
+	for inst in "${INSTANCES[@]}"; do
+		rm -f "$(key_of "$inst").new"
+		printf '%s\n' "$token" >"$(key_of "$inst").new"
+		chown "root:salon-$inst" "$(key_of "$inst").new"
+		chmod 0640 "$(key_of "$inst").new"
+	done
+	for inst in "${INSTANCES[@]}"; do
+		mv -f "$(key_of "$inst").new" "$(key_of "$inst")"
+	done
+	token=""
+	turn 1
+	for inst in "${INSTANCES[@]}"; do
+		systemctl try-restart "$(unit_of "$inst")" # production has none until its first release
+	done
+	say "accepted: the key is in place, for production and for staging"
+}
+
+remove() {
+	local inst unit runs rc=0
+	for inst in "${INSTANCES[@]}"; do
+		rm -f "$(key_of "$inst")" "$(key_of "$inst").new"
+	done
+	turn 0
+	for inst in "${INSTANCES[@]}"; do
+		unit=$(unit_of "$inst")
+		runs=0
+		if systemctl is-active --quiet "$unit"; then runs=1; fi
+		systemctl stop "$unit"
+		# Every index goes: a file with TMDB's facts can't be told from the others here, and a
+		# device that asks for its index has it built again.
+		rm -rf -- "$ROOT/var/lib/salon/$inst/tmdb" "$ROOT/var/lib/salon/$inst/index" || rc=1
+		[ "$runs" = 0 ] || systemctl start "$unit"
+	done
+	[ "$rc" = 0 ] || die 1 "the key is gone, but not every file that came from TMDB: run --remove again"
+	say "removed: the key, all that came from TMDB, and the search indexes, which are built again when a device asks"
+	say "now set SALON_TMDB=0 in infra/local.env on the laptop, or the next step E2 or E3b asks for the key again"
+}
+
+# ---- main ----
+[ $# -le 1 ] || usage
+case ${1:-} in
+'' | --check | --remove) ;;
+*) usage ;;
+esac
+if [ -z "$ROOT" ]; then [ "$(id -u)" = 0 ] || die 1 "run as root, inside the container"; fi
+for inst in "${INSTANCES[@]}"; do
+	if [ ! -d "$(dirname "$(key_of "$inst")")" ] || ! grep -qsE '^SALON_TMDB=[01]$' "$(env_of "$inst")"; then
+		die 1 "the settings for the film database aren't there: run step E3b first"
+	fi
+done
+case ${1:-} in
+--check) check ;;
+--remove) remove ;;
+*) put ;;
+esac

@@ -50,6 +50,7 @@ import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -292,8 +293,11 @@ function ReviewList(props: {
     else if (step < 0) engine.focus(scoped('tabs'), { source: 'keys' });
     return true;
   };
+  // On TV the page is as tall as the screen: a finger and the cursor at an edge turn the list.
+  const box = useRef<HTMLDivElement>(null);
+  usePointerScroll({ list: box });
   return (
-    <div class={styles.listBox} style={size}>
+    <div ref={box} class={styles.listBox} style={size}>
       <div class={styles.fill}>
         <VirtualList
           key={id}

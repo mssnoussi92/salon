@@ -23,6 +23,7 @@ import {
   indexes,
   installDom,
   mount,
+  painting,
   NameTile,
   pass,
   Screen,
@@ -32,6 +33,7 @@ import {
   tileAt,
   tileRenders,
   tiles,
+  twinOf,
   track,
   trackWrites,
   unmount,
@@ -78,6 +80,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -99,6 +102,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={ChannelRow}
+        {...twinOf(extra.Tile ?? ChannelRow)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         next={{ prev: 'rail' }}
@@ -602,7 +606,7 @@ describe('§10 the position pill', () => {
     for (let step = 0; step < 10; step += 1) few.press('down', 'repeat');
     expect(at(few)?.index).toBe(60);
     expect(pill(small)).toBeNull();
-    expect(few.clock.pending()).toBe(0);
+    expect(few.clock.pending()).toBe(painting.on ? 1 : 0);
   });
 
   it('while it counts, only the pill and the tiles that come on screen render', () => {

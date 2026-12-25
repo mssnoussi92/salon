@@ -5,7 +5,7 @@
 //   - each lazy chunk (a dynamic import) with the static imports it adds               ≤ 60 KB
 //   - the categories' language rules, a file of the data worker's (CORE-18c)           ≤ 12 KB
 //   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
-//   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
+//   - CSS, all files: the entry's and every lazy chunk's                      ≤ 50 KB, then 45
 //   - the app's own images, all files                                                  ≤ 50 KB
 //   - the Latin font, preloaded (UI-13a)                                               ≤ 28 KB
 //   - the Arabic font, loaded with the first Arabic letter (UI-13a)                    ≤ 20 KB
@@ -19,6 +19,9 @@
 // CHORE-BUDGET-1 split the CSS line: the entry CSS blocks the first paint, so it keeps a tight
 // limit; a lazy screen's CSS loads only when the screen opens, and each new file pays gzip's
 // restart (all the CSS as one file is about two thirds of the per-file sum), so the total has room.
+// UI-21 (the tech lead, 2026-12-25): all the CSS may reach 50 KB for the time in which the TV has its old
+// and its new styles at once; it goes back to 45 when the TV's old ones are deleted (UI-20 at the
+// latest). No device loads both.
 //
 //   node tools/check-budgets.ts [dir]      dir defaults to dist/web
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -32,7 +35,7 @@ export const BUDGETS = {
   lazyChunk: 60 * KB,
   categoryRules: 12 * KB,
   entryCss: 15 * KB,
-  css: 45 * KB,
+  css: 50 * KB,
   images: 50 * KB,
   latinFont: 28 * KB,
   arabicFont: 20 * KB,

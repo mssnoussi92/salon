@@ -12,5 +12,5 @@
       "ignore": ["eslint-rules/fixtures/**"]
     }
   },
-  "ignoreBinaries": ["flock"]
+  "ignoreBinaries": ["flock", "script"]
 }

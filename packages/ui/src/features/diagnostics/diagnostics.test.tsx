@@ -319,7 +319,7 @@ describe('the report (Show report as text; US-52 AC4)', () => {
 });
 
 describe('by keys (TV)', () => {
-  it('from Settings’ row: on Show report as text; Down to the key test, the tabs and the list; Back to the row', async () => {
+  it('from Settings’ row: on Show report as text; Down to the formats, the tabs and the list; Back to the row', async () => {
     const page = await startDiagnostics({ uiMode: 'tv', before: session, stayInSettings: true });
     for (let i = 0; i < 6 && page.focused() !== 'section.diagnostics'; i += 1) page.press('down');
     expect(page.focused()).toBe('section.diagnostics');
@@ -332,7 +332,10 @@ describe('by keys (TV)', () => {
     // TV has its Back key: no ‹ Back.
     expect(() => page.button(en['diagnostics.back'])).toThrow();
     page.press('down');
-    expect(page.focused()).toBe('keytest');
+    expect(page.focused()).toBe('formats.list');
+    // The formats are read, not pressed.
+    page.press('ok');
+    expect(page.dialog()).toBeNull();
     page.press('down');
     expect(page.focused()).toBe('timings');
     page.press('right');
@@ -419,6 +422,39 @@ describe('by the mouse (desktop) and the finger (touch)', () => {
     expect(closers).toHaveLength(1);
     await page.click(page.button('Close'));
     expect(page.dialog()).toBeNull();
+  });
+});
+
+describe('the film database’s key on the home server (CMP-06)', () => {
+  const films = (page: DiagnosticsHarness): string | undefined =>
+    page.facts().find((line) => line.startsWith('Film database'));
+
+  it.each([
+    ['present', 'Film database The home server has its key'],
+    ['missing', 'Film database Its key is missing on the home server'],
+    ['refused', 'Film database It refuses the home server’s key'],
+  ])('%s: a line says so, last of the facts, and in the report', async (tmdbKey, line) => {
+    const page = await startDiagnostics({ health: () => Promise.resolve({ tmdbKey }) });
+    expect(page.facts().pop()).toBe(line);
+    await openReport(page);
+    expect(page.report()).toContain(line.replace('Film database ', 'Film database: '));
+  });
+
+  it.each([
+    ['without a companion', () => Promise.resolve(null)],
+    ['when it isn’t set up', () => Promise.resolve({ status: 'ok', counts: {} })],
+    ['with a word this build doesn’t know', () => Promise.resolve({ tmdbKey: 'later' })],
+    ['when nobody answers', () => Promise.reject(new Error('timeout'))],
+  ])('no line %s', async (_name, health) => {
+    const page = await startDiagnostics({ health });
+    expect(films(page)).toBeUndefined();
+    expect(page.facts()).toHaveLength((await startDiagnostics()).facts().length);
+  });
+
+  it('in French', async () => {
+    const health = () => Promise.resolve({ tmdbKey: 'missing' });
+    const page = await startDiagnostics({ locale: 'fr-FR', health });
+    expect(page.facts().pop()).toBe('Base de films Sa clé manque sur le serveur de la maison');
   });
 });
 

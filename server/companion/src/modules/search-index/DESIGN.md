@@ -314,7 +314,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
 - **The limits are the search's:** a body of 64 KB, 50 KB for an answer, 600 requests a minute from one device, counted apart. A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
-- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
+- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is. **So it is for what only Salon's own categories ask** (`US-72`): the schema knows those parts since its PR 4, nothing answers them before its PR 5, and `features.salonTitles` is false until then. `filterIn` (`titles.ts`) refuses them by name, before any index is opened.
 - **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
 - **Nothing is kept from one page to the next,** and the last page takes as long as the first.
 
