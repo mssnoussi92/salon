@@ -7,6 +7,14 @@
 # nothing more), anything else = failed. A step that ends without printing the done
 # marker counts as failed, whatever its exit code.
 
+# What no archive of CT 110 may keep (CMP-06; docs/06 §6.1): the film database's key, what comes from
+# it and the search indexes. The only list: step 11 creates the job and makes its first archive with
+# it, step E3a puts it on a job that was there before and looks into an archive.
+# No slash at the end: tar, which makes the archive, would match nothing (Proxmox's documentation,
+# "File Exclusions"). `*` in the first one also covers the file salon-tmdb-key writes beside it.
+# shellcheck disable=SC2034 # the steps read it
+BACKUP_LEFT_OUT=('/etc/salon/secrets/*/tmdb.token*' '/var/lib/salon/*/tmdb' '/var/lib/salon/*/index')
+
 say() { printf '\n== %s\n' "$*"; }
 ok() { printf 'OK    %s\n' "$*"; }
 warn() { printf 'WARN  %s\n' "$*" >&2; }
