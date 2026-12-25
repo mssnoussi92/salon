@@ -80,7 +80,7 @@ The screens (`US-71`); TMDB and the link map, "Not this film?" (07 §6.2 row 3);
 
 ## 12. What the reviews left (`CHORE-CARDS-17`)
 Settled before a screen uses the cards, one commit each; the rules are in DESIGN.md, at the section named.
-- **An adult title stays hidden wherever its record goes** (§8; ADR-0020 §10.3): the mark of any copy is written with the star and the minute, and a row judges a title by all its records.
+- **An adult title stays hidden wherever its record goes** (§8; ADR-0020 §10.3): the mark of any copy is written with the star and the minute, and a row judges a title by all its records. Since `CHORE-CARDS-20` ([its brief](CHORE-CARDS-20.md)) each of them gets the mark, so the account that said it may be removed.
 - **What a library's choices hide is taken off with the rest:** the star, and the place in Continue watching (§8).
 - **"Clear watch progress" by title** is ready in the core (§8). Settings calls it with `US-71` b, with new words (§12).
 - **An entry whose list is read again:** a category that became empty keeps no old film, and the provider's order is right meanwhile (§3).

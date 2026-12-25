@@ -28,6 +28,7 @@ export const THEMES_OF: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
     'science-fiction',
     'kids',
     'documentary',
+    'platform',
     'saga',
     'uhd',
     'music',
@@ -48,6 +49,7 @@ export const THEMES_OF: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
     'science-fiction',
     'kids',
     'documentary',
+    'platform',
     'shows',
     'religion',
     'dubbed',
@@ -63,8 +65,8 @@ export const THEMES_OF: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
 export const MAX_ENTRIES_PER_LANGUAGE = 12;
 export const FOLDS_FIRST: Readonly<Record<CatalogueKind, readonly ThemeId[]>> = {
   live: [],
-  movie: ['sport', 'music', 'religion', 'uhd', 'saga'],
-  series: ['religion', 'horror', 'science-fiction'],
+  movie: ['sport', 'music', 'religion', 'uhd', 'saga', 'horror'],
+  series: ['religion', 'horror', 'science-fiction', 'documentary'],
 };
 
 /** OD-29 item 3: this year and the two before it. */

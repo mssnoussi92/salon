@@ -114,6 +114,11 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     clock: t.clock,
     log: library.log,
     ...(setup.lastChannel === undefined ? {} : { lastChannel: setup.lastChannel }),
+    // Of imports only, as apps/web/src/app.ts passes them.
+    onStored: (listener) =>
+      library.repo.onStored((stored) => {
+        if (stored.imported === true) listener(stored);
+      }),
   });
   await app.ready();
   const view = createAccountsView({

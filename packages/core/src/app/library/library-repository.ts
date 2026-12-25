@@ -7,8 +7,8 @@
 //   tombstone kept {@link TOMBSTONE_TTL_MS} for Later sync (ADR-0007 §5). Reads skip tombstones;
 //   writing a record again brings it back. No sync methods (`changesSince`, `applyRemote`).
 // - A record is stored as a fresh copy of its known fields (records.ts): no credential, user name
-//   or stream URL can ride along (US-08 AC5). Its backdrop stays when the new copy brings none
-//   (CORE-11e): only a page knows it, and the player saves positions without it.
+//   or stream URL can ride along (US-08 AC5). Its backdrop and its adult mark stay when the new copy
+//   brings none (`keepKnown`): the player saves positions without them.
 // - Keys are checked: an ItemKey must name the record's libraryKey and kind; progress is for films
 //   and episodes only (US-40 AC5).
 // - A write past the quota frees the catalogue cache once (`evictCache`) and is tried again: the
@@ -17,7 +17,8 @@
 //   `save-library` for writes, `clear-progress` for removing progress (US-40 AC4, US-53).
 // - `onStored` says each favourite and position once it is stored, whoever wrote it: a service that
 //   keeps another host's library in memory follows it (CORE-11c, accounts-library.ts). After an
-//   import (US-41, `runImport`) it says so for each library, whatever changed in it.
+//   import (US-41, `runImport`) it says so for each library, whatever changed in it; the adult
+//   marks that the cards add go the same way (CHORE-CARDS-20, sources/cards/adult-marks.ts).
 import type { LibraryRepository } from '../../data/index.ts';
 import {
   AppFailure,
@@ -50,7 +51,7 @@ import {
   isFiniteNumber,
   isOneOf,
   isText,
-  keepBackdrop,
+  keepKnown,
   keepPlace,
 } from './records.ts';
 
@@ -239,7 +240,7 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
           itemKey: item.itemKey,
           libraryKey: item.libraryKey,
           kind: item.kind,
-          snapshot: keepBackdrop(snapshot, before?.snapshot),
+          snapshot: keepKnown(snapshot, before?.snapshot),
           addedAt: before?.addedAt ?? now,
         };
         const added = stamp<Favourite>(record, now, false);
@@ -301,7 +302,7 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
         const existing = await t.get<Progress>(S.progress, itemKey);
         const before = existing !== undefined && isLive(existing) ? existing : undefined;
         const kept = keepPlace(
-          { ...record, snapshot: keepBackdrop(snapshot, before?.snapshot) },
+          { ...record, snapshot: keepKnown(snapshot, before?.snapshot) },
           before,
         );
         const saved = stamp<Progress>(kept, clock.now(), false);
