@@ -1,10 +1,12 @@
 // A build on the mock provider and on small panels, through the real guard (CMP-03a; DESIGN.md §5,
-// §9; B1 to B9 and B15; N6 and N8 of US-64). Its worker is in run-build.test.ts. Invented names only.
+// §9; B1 to B9, B15 and B18; N6 and N8 of US-64). Its worker is in run-build.test.ts. Invented names
+// only.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { BlockList } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { AppError } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
 import { startMockProvider, type MockProvider } from '@salon/test-fixtures/mock-provider';
@@ -25,8 +27,11 @@ import { systemClock } from './clock.ts';
 import { openIndexFile, type OpenIndex } from './index-file.ts';
 import { namesOf, type Panel } from './outbound.test-support.ts';
 import { createOutboundTransport, LIST_TIMEOUT_MS, SMALL_TIMEOUT_MS } from './outbound.ts';
+import { ITEMS_PER_BLOCK } from './rows.ts';
+import type * as Zlib from 'node:zlib';
 import type * as IndexFileModule from './index-file.ts';
 import { BUILD_STEPS, type BuildNews, type BuildStep } from './types.ts';
+import type { Unbroken } from './worker-end.ts';
 
 /** What the disk says instead of writing the file. */
 const disk = vi.hoisted((): { error: NodeJS.ErrnoException | undefined } => ({ error: undefined }));
@@ -40,6 +45,30 @@ vi.mock(import('./index-file.ts'), async (original) => {
   };
   return { ...real, createIndexFileMaker };
 });
+
+/** Each gzip or gunzip stream made: whether it was `unbroken`, as a worker needs it (B18). */
+const streams = vi.hoisted((): { isUnbroken: boolean; made: boolean[] } => ({
+  isUnbroken: false,
+  made: [],
+}));
+vi.mock(import('node:zlib'), async (original) => {
+  const real: typeof Zlib = await original();
+  const noted =
+    <Given extends unknown[], Made>(make: (...given: Given) => Made) =>
+    (...given: Given): Made => {
+      streams.made.push(streams.isUnbroken);
+      return make(...given);
+    };
+  return { ...real, createGunzip: noted(real.createGunzip), gzipSync: noted(real.gzipSync) };
+});
+const unbroken: Unbroken = (make) => {
+  streams.isUnbroken = true;
+  try {
+    return make();
+  } finally {
+    streams.isUnbroken = false;
+  }
+};
 
 const HOST = 'provider.example';
 /** A host that a log line holds anyway: the name of an operation. */
@@ -94,6 +123,7 @@ async function build(
     clock,
     addressesOf: namesOf({ [HOST]: ['127.0.0.1'], [LOGGED_HOST]: ['127.0.0.1'] }).addressesOf,
     room,
+    unbroken,
   });
   const end = await buildIndex(
     { type: 'xtream', config: { baseUrl }, secrets: LOGIN, partFile, index: INDEX, ...order },
@@ -104,6 +134,7 @@ async function build(
           : { ...guard, send: (request) => guard.send({ ...request, maxBytes }) },
       clock,
       room,
+      unbroken,
       say(one) {
         news.push(one);
         onNews(one);
@@ -528,6 +559,31 @@ describe('B7, B8 when a list fails, the build fails with it', () => {
     expect(await failed('http://provider.example', { secrets: {} })).toMatchObject({
       code: 'UNKNOWN',
     });
+  });
+});
+
+describe('B18 no stream that the end of the worker could cut in two', () => {
+  it('is made outside of `unbroken`: one for each answer, and one for each part of the file', async () => {
+    const zipped = (list: readonly unknown[]) => {
+      const body = gzipSync(JSON.stringify(list));
+      return (res: ServerResponse) => {
+        res.setHeader('Content-Encoding', 'gzip').end(body);
+      };
+    };
+    const many = Array.from({ length: ITEMS_PER_BLOCK + 1 }, (_, at) => film(at, `Phare ${at}`));
+    const panel = await panelOf({
+      get_live_categories: zipped([]),
+      get_vod_categories: zipped(FILMS.get_vod_categories as readonly unknown[]),
+      get_series_categories: zipped([]),
+      get_vod_streams: zipped(many),
+    });
+    streams.made = [];
+    expect((await build(panel.url)).end).toMatchObject({ ok: true });
+    const { matcher, facts = {}, items } = (await opened()).header;
+    const answers = actionsOf(panel).length;
+    const parts = matcher.length + Object.keys(facts).length + items.length;
+    expect([answers, items.length]).toEqual([4, 2]);
+    expect(streams.made).toEqual(Array.from({ length: answers + parts }, () => true));
   });
 });
 

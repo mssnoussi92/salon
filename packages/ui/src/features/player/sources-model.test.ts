@@ -113,6 +113,9 @@ describe('copyLabel: why a copy is not a sure match (05 §4.11.7 "The labels")',
     expect(copyLabel(copy(B, 'likely', { name: theirs as string }, ['ar']), subtitled)).toBe(
       'language',
     );
+    // A second language on one side alone (CORE-21b): nobody knows which one it is in.
+    const inTwo = copy(B, 'likely', { name: FILM.name }, ['en', 'fr']);
+    expect(copyLabel(inTwo, { item: FILM, langHint: ['fr'] })).toBe('language');
   });
 
   it('an episode\'s facts are its series\': "Language not stated"', () => {
