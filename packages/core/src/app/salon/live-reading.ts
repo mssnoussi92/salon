@@ -22,7 +22,8 @@
 // - A row of ornaments is no channel (`isHeading`). What a library hides isn't there (`itemsShown`).
 // - One entry is kept, the last: opened again within 12 h it goes on where it was, and asks again for the
 //   lists that didn't come. What the household hid or showed meanwhile, a list or adult titles, counts
-//   from then on; when it hid adult titles, no row shows before they are out.
+//   from then on; what it hid isn't in the first rows that show, nor do any while the choices of a
+//   library whose adult titles are in them are being read.
 // - Logs carry counts, times and codes: never a name, an account or a host.
 import {
   isHeading,
@@ -171,15 +172,19 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     let joined: readonly Part[] = [];
     /** Some of their channels are in the rows, not all: the join goes on, or a close has cut it. */
     const begun = new Set<Part>();
-    /** Whether each library showed the titles marked as adult when its channels went into the rows. */
-    const adultIn = new Map<LibraryKey, boolean>();
+    /** Whether each library showed the titles marked as adult when its channels went into `rows`. */
+    let adultIn = new Map<LibraryKey, boolean>();
+    /** The same of the rows that are being made again; null: none are. */
+    let adultInNext: Map<LibraryKey, boolean> | null = null;
     let rows: RowJoin = createRowJoin();
     let channels = 0;
     let isOver = false;
     /** A list in the rows was changed or is gone, or a library shows other channels. */
     let isOutdated = false;
-    /** The rows have adult titles that were hidden while the entry was closed: they don't show. */
+    /** The rows have what was hidden while the entry was closed: they don't show. */
     let isUnfit = false;
+    /** Libraries with adult titles in the rows, whose choices aren't read yet: nothing shows either. */
+    const unread = new Set<LibraryKey>();
     let isJoining = false;
     /** The visit that is open; null: the entry is closed. */
     let current: object | null = null;
@@ -227,8 +232,8 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       stopDrawing?.();
       stopDrawing = null;
       if (current === null) return;
-      if (isUnfit) {
-        state.set({ s: 'loading' });
+      if (isUnfit || unread.size > 0) {
+        if (state.get().s !== 'loading') state.set({ s: 'loading' });
         return;
       }
       const notes = new Map<AccountId, GroupNote>();
@@ -284,15 +289,22 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     }
 
     /** The channels of a part that its library shows, among `into`. */
-    async function addTo(into: RowJoin, part: Part, afterSlice: () => void): Promise<boolean> {
+    async function addTo(
+      into: RowJoin,
+      part: Part,
+      adultBy: Map<LibraryKey, boolean>,
+      afterSlice: () => void,
+    ): Promise<boolean> {
       const { accountId, libraryKey, category } = part.member;
       const library = languages.of(libraryKey);
       await library.ready();
       const items = (part.twinOf ?? part).items ?? [];
       const choices = library.state.get();
       // It has changed since the library's list before this one.
-      if ((adultIn.get(libraryKey) ?? choices.showAdult) !== choices.showAdult) isOutdated = true;
-      adultIn.set(libraryKey, choices.showAdult);
+      const was = adultBy.get(libraryKey);
+      if (was !== undefined && was !== choices.showAdult) isOutdated = true;
+      // Once they are in, they are until the rows are made again.
+      adultBy.set(libraryKey, was === true || choices.showAdult);
       const shown = itemsShown(choices, category, items);
       const of = part.twinOf?.member.accountId;
       return inSlices(
@@ -344,7 +356,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       if (channels > 0 && channels + size > maxChannels) return stopAtBound();
       // Its channels show as they are added: they are at the end, or beside one that is there.
       begun.add(part);
-      if (!(await addTo(rows, part, drawSoon))) return;
+      if (!(await addTo(rows, part, adultIn, drawSoon))) return;
       if (!parts.includes(part)) {
         // The household hid it meanwhile.
         isOutdated = true;
@@ -359,21 +371,22 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
     /** Every list again, in the order they came; those shown stay until all are. */
     async function joinAgain(): Promise<void> {
       isOutdated = false;
-      const adultBefore = [...adultIn];
-      adultIn.clear();
+      const adultBy = new Map<LibraryKey, boolean>();
+      adultInNext = adultBy;
       const again = createRowJoin();
       const all = joined.filter((part) => parts.includes(part));
       for (const part of all) {
-        if (!(await addTo(again, part, () => undefined))) {
+        if (!(await addTo(again, part, adultBy, () => undefined))) {
           isOutdated = true;
-          // The rows are still those of before.
-          adultIn.clear();
-          for (const [libraryKey, was] of adultBefore) adultIn.set(libraryKey, was);
+          adultInNext = null;
           return;
         }
       }
       rows = again;
-      isUnfit = false;
+      adultIn = adultBy;
+      adultInNext = null;
+      // Changed once more meanwhile: they are made again first.
+      if (!isOutdated) isUnfit = false;
       begun.clear();
       joined = all;
       channels = all.reduce((sum, { items }) => sum + (items?.length ?? 0), 0);
@@ -597,24 +610,46 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
       }
     }
 
-    /**
-     * The rows are made again when a library shows adult titles, or hides them, since they went in.
-     * `isOpening`: it did so while the entry was closed.
-     */
-    function seeAdult(isOpening: boolean): void {
-      if (current === null) return;
-      const others = [...adultIn].filter(([libraryKey, was]) => {
-        const { loaded, showAdult } = languages.of(libraryKey).state.get();
-        return loaded && showAdult !== was;
-      });
-      if (others.length === 0) return;
-      if (isOpening && others.some(([, was]) => was)) {
-        isUnfit = true;
-        draw();
-      }
-      if (isOutdated) return;
+    /** Whether a library shows adult titles, or hides them, since its channels went in by `adultBy`. */
+    const isOther = ([libraryKey, was]: readonly [LibraryKey, boolean]): boolean => {
+      const { loaded, showAdult } = languages.of(libraryKey).state.get();
+      return loaded && showAdult !== was;
+    };
+
+    /** Then the rows are made again, or those that are being made. */
+    function seeAdult(): void {
+      if (current === null || isOutdated) return;
+      if (![...(adultInNext ?? adultIn)].some(isOther)) return;
       isOutdated = true;
       goOn();
+    }
+
+    /** The same on opening: what was hidden while the entry was closed doesn't show. */
+    function seeAdultFirst(): void {
+      if (current === null) return;
+      if ([...adultIn].some((one) => one[1] && isOther(one))) {
+        isUnfit = true;
+        // Also when others are being made: these may never take their place.
+        if (adultInNext === null) isOutdated = true;
+      }
+      seeAdult();
+      goOn();
+    }
+
+    /**
+     * Another account in use has its library's choices read anew, and those tell nobody when they have
+     * come. While they are read a library may move again.
+     */
+    async function readChoices(libraryKey: LibraryKey): Promise<void> {
+      const opening = current;
+      for (;;) {
+        const library = languages.of(libraryKey);
+        await library.ready();
+        if (current !== opening) return;
+        if (languages.of(libraryKey) === library) break;
+      }
+      unread.delete(libraryKey);
+      seeAdultFirst();
     }
 
     /** Those that didn't come are asked for again, and each server has its usual time. */
@@ -633,17 +668,17 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
           for (const [part, stop] of asking) if (!mayAsk(part)) stop.abort();
           goOn();
         }),
-        languages.onChanged(() => seeAdult(false)),
+        languages.onChanged(seeAdult),
       ];
-      // It may have changed while the entry was closed. Choices that are still being read tell
-      // nobody when they have come.
-      seeAdult(true);
-      for (const libraryKey of adultIn.keys()) {
-        void languages
-          .of(libraryKey)
-          .ready()
-          .then(() => seeAdult(true));
+      unread.clear();
+      for (const [libraryKey, was] of adultIn) {
+        if (languages.of(libraryKey).state.get().loaded) continue;
+        if (was) unread.add(libraryKey);
+        void readChoices(libraryKey);
       }
+      // A list that left the entry while it was closed: hidden, or marked as adult since.
+      if ([...joined, ...begun].some((part) => !parts.includes(part))) isUnfit = true;
+      seeAdultFirst();
     }
 
     function close(): void {
@@ -667,8 +702,7 @@ export function createSalonChannels(deps: SalonChannelsDeps): SalonChannels {
         if (!isAgain) {
           askFailedAgain();
           follow();
-        }
-        goOn();
+        } else goOn();
         const whileOpen =
           <A extends readonly unknown[]>(act: (...args: A) => void) =>
           (...args: A): void => {

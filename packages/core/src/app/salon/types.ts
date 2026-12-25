@@ -132,7 +132,11 @@ export interface SalonRail {
 export type SalonRailState =
   /** Nobody has answered yet, and nothing was kept; or nobody is asked, while no account is in use. */
   | { readonly s: 'loading' }
-  /** Without a block: the household hides everything there is. */
+  /**
+   * Without an entry, it isn't settled while somebody of `waiting` may still answer: it takes the first
+   * entries that come. **"You hide everything" is true only when it is settled, and `waiting` and
+   * `notes` are empty.**
+   */
   | { readonly s: 'ready'; readonly rail: SalonRail }
   /** Nobody answered: the first account that was asked, and why it didn't. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
@@ -285,11 +289,11 @@ export interface ReadingLimits {
   /** Cards of an entry that indexes answer. */
   readonly maxCards: number;
   /**
-   * From the rail's first drawing: it waits so long for accounts it knows nothing of, then only for
-   * those that haven't had `secondAnswerMs` yet. Before anything is drawn, nothing can move.
+   * From the rail's first entry: it waits so long for accounts it knows nothing of, then only for
+   * those that haven't had `secondAnswerMs` yet. Before there is one, nothing can move.
    */
   readonly railSettlesAfterMs: number;
-  /** From the first drawing too: it settles then, whoever hasn't had a turn. */
+  /** From the first entry too: it settles then, whoever hasn't had a turn. */
   readonly railSettlesAtMostMs: number;
   /**
    * `LoadOpts.answerWithinMs` of the first question to each account. A list that the device kept

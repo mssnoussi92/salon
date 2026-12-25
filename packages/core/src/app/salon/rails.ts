@@ -10,7 +10,7 @@
 //   and a silent account has longer, then the usual retries. The account in use waits for no turn, so
 //   it has the longer time from the start.
 // - So a second start has its order at once, all accounts together. A very first one has the entries of
-//   whoever answers, each in its place of the table, for `railSettlesAfterMs` from the first drawing,
+//   whoever answers, each in its place of the table, for `railSettlesAfterMs` from the first entry,
 //   and until each account has had its longer time too, `railSettlesAtMostMs` in all: 22 accounts that
 //   take 2 s each are all there, and one that is down holds the rail for no longer than that time.
 //   What comes later joins the entries there are; an entry that it alone brings waits for the next
@@ -294,7 +294,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       });
       if (!isSettled) {
         if (isAllIn(ids)) settle();
-        else if (stopSettling.length === 0) {
+        // While there is no entry nothing can move: it takes the first ones, however late.
+        else if (stopSettling.length === 0 && entriesOf(entries).length > 0) {
           stopSettling = [
             clock.after(limits.railSettlesAfterMs, () => {
               isDue = true;
@@ -334,6 +335,12 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     function settleNow(): void {
       // What has answered since the last drawing is in it.
       draw();
+      if (isSettled) return;
+      if (rail === undefined || entriesOf(rail).length === 0) {
+        // The household has hidden what there was: the time starts again with the next entry.
+        forgetTimers();
+        return;
+      }
       settle();
       draw();
     }

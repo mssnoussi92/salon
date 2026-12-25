@@ -259,6 +259,55 @@ describe('the rail', () => {
     expect(railIn(visit).settled).toBe(true);
   });
 
+  it('without an entry it doesn’t settle while somebody may answer, and takes the first that come', async () => {
+    // The first one has an adult list alone, which its library hides.
+    const { t, start, choices } = await setup({
+      1: ['FR | XXX'],
+      2: ['FR | SPORT'],
+      3: ['AR | NEWS'],
+    });
+    t.transport.pace = (n) => (n === 2 ? 20_000 : n === 3 ? 22_000 : 0);
+    const visit = start().open();
+    await passing(t, 20_000);
+    expect(idsOn(railIn(visit))).toEqual([]);
+    expect(railIn(visit)).toMatchObject({ settled: false, notes: [] });
+    expect(waitingIn(t, visit)).toEqual([2, 3]);
+    await passing(t, 12_000);
+    expect(idsOn(railIn(visit))).toEqual(['live/ar/news', 'live/fr/sport']);
+    expect(railIn(visit)).toMatchObject({ settled: true, waiting: [] });
+    // Nobody is waited for: now it is the household that hides everything.
+    await choices.hide('live/ar/news');
+    await choices.hide('live/fr/sport');
+    expect(idsOn(railIn(visit))).toEqual([]);
+    expect(railIn(visit)).toMatchObject({ settled: true, notes: [], waiting: [] });
+  });
+
+  it('counts its time from the first entry, not from the first account', async () => {
+    const { t, start } = await setup({ 1: ['FR | XXX'], 2: ['FR | SPORT'], 3: ['AR | NEWS'] });
+    t.transport.pace = (n) => (n === 2 ? 3_000 : n === 3 ? 'never' : 0);
+    const visit = start().open();
+    await passing(t, 5_000);
+    // Asked twice: 1.5 s in vain, then 3 s.
+    expect(idsOn(railIn(visit))).toEqual(['live/fr/sport']);
+    await passing(t, 4_000);
+    expect(railIn(visit).settled).toBe(false);
+    await passing(t, 1_000);
+    expect(railIn(visit)).toMatchObject({ settled: true });
+  });
+
+  it('what there was is hidden before it settles: it goes on taking what comes', async () => {
+    const { t, start, choices } = await setup({ 1: ['FR | SPORT'], 2: ['AR | NEWS'] });
+    t.transport.pace = (n) => (n === 2 ? 20_000 : 0);
+    const visit = start().open();
+    await passing(t, 1_000);
+    await choices.hide('live/fr/sport');
+    await passing(t, 21_000);
+    expect(railIn(visit)).toMatchObject({ settled: false, blocks: [] });
+    await passing(t, 6_000);
+    expect(idsOn(railIn(visit))).toEqual(['live/ar/news']);
+    expect(railIn(visit).settled).toBe(true);
+  });
+
   it('is loading while one account is chosen and none is in use', async () => {
     const { t, start } = await setup(THREE);
     await t.view.setView('one');

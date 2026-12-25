@@ -757,6 +757,83 @@ describe('what changes meanwhile', () => {
     expect(readyIn(again).rows).toHaveLength(200);
   });
 
+  it.each([
+    ['the rows were whole', false],
+    ['a close cut the rows that were made again', true],
+  ])(
+    'adult titles turned off, then another account in use, while the entry is closed: %s',
+    async (_, isCut) => {
+      const large = Array.from({ length: 400 }, (_x, at) => ({
+        id: String(1_000 + at),
+        name: `Example ${String(at)}`,
+        adult: at % 2 === 1,
+      }));
+      const { t, channels, lists } = await setup({
+        1: { 'FR | SPORT': large, 'FR | SPORT HD': ['Wickerdale'] },
+        2: { 'FR | INFOS': ['Example News'] },
+      });
+      await t.choices.of(t.key(1)).setShowAdult(true);
+      const group = await lists();
+      const visit = channels.open(group);
+      await passing(t, 3_000);
+      expect(readyIn(visit).rows).toHaveLength(401);
+      if (!isCut) visit.close();
+      await t.choices.of(t.key(1)).setShowAdult(false);
+      for (let i = 0; isCut && i < 3; i += 1) {
+        t.clock.advance(1);
+        await flush();
+      }
+      visit.close();
+      // Nothing was made again: the entry was closed, or its remake was cut.
+      expect(readyIn(visit).rows).toHaveLength(401);
+      t.use(2);
+      // Its library has another service, which hasn't read the choices.
+      expect(t.choices.of(t.key(1)).state.get().loaded).toBe(false);
+      const again = channels.open(group);
+      const seen = [again.state.get()];
+      again.state.subscribe((state) => seen.push(state));
+      await passing(t, 3_000);
+      expect(seen[0]).toEqual({ s: 'loading' });
+      const isAdult = ({ sources }: GroupedChannel): boolean =>
+        sources.some(({ item }) => item.adult === true);
+      expect(seen.some((state) => state.s === 'ready' && state.rows.some(isAdult))).toBe(false);
+      expect(readyIn(again).rows).toHaveLength(201);
+    },
+  );
+
+  it('another account in use, and adult titles still on: the rows show once the choices are read', async () => {
+    const night = { id: '103', name: 'Example Night', adult: true };
+    const { t, channels, lists } = await setup({
+      1: { 'FR | SPORT': ['Larkhollow', night] },
+      2: { 'FR | INFOS': ['Example News'] },
+    });
+    await t.choices.of(t.key(1)).setShowAdult(true);
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    visit.close();
+    t.use(2);
+    t.clear();
+    const again = channels.open(group);
+    expect(again.state.get()).toEqual({ s: 'loading' });
+    await flush();
+    expect(namesOf(readyIn(again).rows)).toEqual(['Larkhollow', 'Example Night']);
+    expect(asked(t)).toEqual([]);
+  });
+
+  it('a list that left the entry while it was closed isn’t in the first rows that show', async () => {
+    const { t, channels, lists } = await setup({ 1: LISTS });
+    const group = await lists();
+    const visit = channels.open(group);
+    await passing(t, 1_000);
+    visit.close();
+    const again = channels.open({ ...group, members: group.members.slice(1) });
+    const seen = [namesNow(again)];
+    again.state.subscribe(() => seen.push(namesNow(again)));
+    await passing(t, 1_000);
+    expect([...new Set(seen)]).toEqual(['loading', 'Wickerdale']);
+  });
+
   /** An entry that was closed in the middle of joining its first list, of 400 channels. */
   async function cutInJoin(o: Parameters<typeof setup>[1] = {}, isAdult = false) {
     const large = Array.from({ length: 400 }, (_, at) => ({
