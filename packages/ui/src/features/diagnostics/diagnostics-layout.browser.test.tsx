@@ -17,6 +17,7 @@ import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { REFRESH_MS } from './diagnostics-model.ts';
+import styles from './diagnostics.module.css';
 import { startDiagnostics, stopDiagnostics, type DiagnosticsHarness } from './test-support.tsx';
 
 beforeAll(() => {
@@ -56,6 +57,11 @@ function listBox(): DOMRect {
 function expectOnScreen(box: DOMRect): void {
   expect(box.top).toBeGreaterThanOrEqual(-0.5);
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight + 0.5);
+}
+
+/** TV: the page is at its top, not moved by its transform. */
+function expectPageAtTop(): void {
+  expect(document.querySelector(`.${styles.page ?? 'none'}`)?.getBoundingClientRect().top).toBe(0);
 }
 
 async function start(mode: UiMode, width: number, height: number): Promise<DiagnosticsHarness> {
@@ -107,6 +113,35 @@ describe('the Errors tab by keys, on a first visit (nothing played): the focus s
   }
 });
 
+describe("tv: the title's line by keys (CHORE-SCREEN-20 review)", () => {
+  for (const [width, height] of [
+    [1920, 1080],
+    [960, 540],
+  ] as const) {
+    it(`${String(width)}×${String(height)}: Left, Right and the key test leave the page at its top`, async () => {
+      const page = await start('tv', width, height);
+      const stays = async (id: string): Promise<void> => {
+        await atRest();
+        expect(page.focused()).toBe(id);
+        expectOnScreen(focusedBox());
+        expectPageAtTop();
+      };
+      await stays('report');
+      page.press('left');
+      await stays('keytest');
+      page.press('right');
+      await stays('report');
+      page.press('left');
+      page.press('ok');
+      await atRest();
+      expect(page.dialog()).not.toBeNull();
+      page.press('back');
+      await stays('keytest');
+      expect(page.dialog()).toBeNull();
+    });
+  }
+});
+
 describe('a log that fills while the page is open', () => {
   it('tv: a first error turns the empty line into the list; Down into it stays on screen', async () => {
     const page = await start('tv', 1920, 1080);
@@ -149,7 +184,13 @@ describe('the device report: one picture has it all (US-52b)', () => {
       expectOnScreen(focusedBox());
       expectOnScreen(boxOf('section h2'));
       expectOnScreen(boxOf('section dl'));
-      if (mode === 'tv') for (const action of ['up', 'left'] as const) page.press(action);
+      if (mode === 'tv') {
+        // It is on the title's line there: the page goes back to its top for it.
+        for (const action of ['up', 'left'] as const) page.press(action);
+        await atRest();
+        expectOnScreen(focusedBox());
+        expectPageAtTop();
+      }
       expect(page.focused()).toBe('keytest');
       page.press('ok');
       await atRest();

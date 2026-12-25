@@ -555,10 +555,12 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
   const list = useRef<HTMLDivElement>(null);
   // The formats' list on TV, and Test the keys under it elsewhere, take the place of their whole
   // section when the screen holds it, so that one picture of the screen has every format (US-52b).
+  // Not Test the keys on TV: it is on the title's line there, out of the section.
+  const closesFormats = scoped(mode === 'tv' ? FORMATS_LIST : KEY_TEST_BUTTON);
   const { page, reveal } = usePageReveal(mode, {
     list,
     placeOf: ({ id }, { items, margin, view }) => {
-      if (id !== scoped(FORMATS_LIST) && id !== scoped(KEY_TEST_BUTTON)) return id;
+      if (id !== closesFormats) return id;
       const section = scoped(FORMATS_ZONE);
       const box = items.get(section);
       return box !== undefined && box.bottom - box.top + 2 * margin <= view ? section : id;
