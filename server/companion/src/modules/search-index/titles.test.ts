@@ -15,7 +15,14 @@ import type {
 import { parseWith, TitlesPageSchema } from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../../config.ts';
-import { ask, STAGING_ENV, TAILNET_CLIENT, testApp, type TestApp } from '../../test-support.ts';
+import {
+  ask,
+  limitOf,
+  STAGING_ENV,
+  TAILNET_CLIENT,
+  testApp,
+  type TestApp,
+} from '../../test-support.ts';
 import { foundIn } from './build.test-support.ts';
 import { asFormat1, category, item, putIndex, searchFor } from './index.test-support.ts';
 import { indexFileOf } from './index-file.ts';
@@ -340,16 +347,15 @@ describe('P5 what it refuses', () => {
     expect([answer.statusCode, answer.json()]).toEqual([413, { error: 'body-too-large' }]);
   });
 
-  it('429 after 600 pages a minute from one device, and its searches are counted apart', async () => {
+  it('600 pages a minute for one device, and its searches are counted apart', async () => {
+    expect(TITLES_PER_MINUTE).toBe(600);
     await put([item('movie', '1', 'Phare Un')]);
     await start();
-    for (let times = 0; times < TITLES_PER_MINUTE; times += 1) {
-      expect((await ask100(filmsWhere())).statusCode).toBe(200);
-    }
-    const refused = await ask100(filmsWhere());
-    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 599]);
     expect(await searchedWith([], false)).toEqual(['1']);
-    expect((await post(`${A}/titles`, filmsWhere(), TAILNET_CLIENT)).statusCode).toBe(200);
+    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 598]);
+    const other = await post(`${A}/titles`, filmsWhere(), TAILNET_CLIENT);
+    expect(limitOf(other)).toEqual([TITLES_PER_MINUTE, 599]);
   });
 });
 

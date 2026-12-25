@@ -100,6 +100,9 @@ export default defineConfig({
           name: 'server',
           environment: 'node',
           include: ['server/*/{src,dev,bench}/**/*.test.ts'],
+          // A guard against a hang, no measure: the first test of a file starts Fastify and compiles
+          // its schemas, which took more than Vitest's 5 s on a busy laptop (CHORE-FLAKE-21).
+          testTimeout: 30_000,
         },
       },
     ],

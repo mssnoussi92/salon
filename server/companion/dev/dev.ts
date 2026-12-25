@@ -128,8 +128,10 @@ export async function startDev({ port, dir, companion, log }: DevOptions): Promi
     answer.setHeader('Content-Security-Policy', csp);
     answer.setHeader('Referrer-Policy', 'no-referrer');
     answer.setHeader('X-Content-Type-Options', 'nosniff');
-    if (api !== undefined && path.startsWith('/api/')) {
-      proxy(incoming, answer, api.port);
+    if (companion && path.startsWith('/api/')) {
+      // Until the companion listens, what Caddy says: a 404 would mean that there is none.
+      if (api === undefined) answer.writeHead(502).end();
+      else proxy(incoming, answer, api.port);
       return;
     }
     const file = fileFor(dir, path);
