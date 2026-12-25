@@ -195,10 +195,9 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       },
     });
     const run = t.finder.find(await originOf(t, ...INFO), { mode: 'all' });
-    // Two accounts are looked at at once, side by side.
     expect(rowsOf(run.results.get())).toEqual([
-      '3:looking',
-      '2:looking',
+      '3:waiting',
+      '2:waiting',
       '4:skipped expired',
       '5:skipped disabled',
       '6:skipped disabled',
@@ -345,42 +344,65 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
     expect(t.sent(2)).toEqual([]);
   });
 
-  it('F7: `first` mode looks at one account after another and stops at the first exact candidate; `all` mode looks at 2 accounts side by side and every account gets a row', async () => {
-    let t = await setup();
-    expect(await done(t.finder.find(await originOf(t, ...INFO), { mode: 'first' }))).toEqual([
-      INFO_B,
-      '3:waiting',
+  it('F7: `first` mode ends 2 s after the first exact candidate, or once every account has answered; `all` mode gives every account a row; both look at 3 servers side by side, 2 beside a picture (CORE-21b)', async () => {
+    const accounts = [1, 2, 3, 4, 5];
+    const more = { 4: catalogue('c'), 5: catalogue('c') };
+    let t = await setup({ accounts, catalogues: more });
+    let origin = await originOf(t, ...INFO);
+    t.transport.holding = true;
+    const first = t.finder.find(origin, { mode: 'first' });
+    await flush();
+    expect(rowsOf(first.results.get())).toEqual([
+      '2:looking',
+      '3:looking',
+      '4:looking',
+      '5:waiting',
     ]);
-    expect(t.holds.filter((h) => h.endsWith(':3'))).toEqual([]);
-    expect(t.sent(3)).toEqual([]);
-    // Only a `likely` copy in b (one year unknown): c is looked at too.
+    // Account 2 has the channel; 3 and 4 have 2 s to answer.
+    for (let answers = 0; answers < 2; answers += 1) {
+      t.transport.release(2);
+      await flush();
+    }
+    expect(rowsOf(first.results.get())[0]).toBe(INFO_B);
+    t.clock.advance(1_999);
+    await flush();
+    expect(t.transport.pending()).toHaveLength(3);
+    t.clock.advance(1);
+    expect(await done(first)).toEqual([INFO_B, '3:waiting', '4:waiting', '5:waiting']);
+    await flush();
+    expect(t.transport.pending()).toEqual([]);
+
+    // Only a `likely` copy in b (one year unknown): every account answers before it ends.
+    t = await setup();
     expect(await done(t.finder.find(await originOf(t, ...PETIT_FILM), { mode: 'first' }))).toEqual([
       '2:found 624003/likely',
       '3:not-found',
     ]);
 
-    t = await setup({ accounts: [1, 2, 3, 4], catalogues: { 4: catalogue('c') } });
-    const origin = await originOf(t, ...INFO);
-    let looking = 0;
-    t.transport.holding = true;
-    const run = t.finder.find(origin, { mode: 'all' });
-    run.results.subscribe((rows) => {
-      looking = Math.max(looking, rows.filter((row) => row.state === 'looking').length);
-    });
-    await flush();
-    expect(rowsOf(run.results.get())).toEqual(['2:looking', '3:looking', '4:waiting']);
-    expect(t.transport.pending()).toEqual(['2:get_live_categories', '3:get_live_categories']);
-    expect(await drain(t, run)).toEqual([INFO_B, INFO_C, '4:found 631001/exact']);
-    expect(looking).toBe(2);
+    for (const playing of [false, true]) {
+      t = await setup({ accounts, catalogues: more });
+      origin = await originOf(t, ...INFO);
+      let looking = 0;
+      t.transport.holding = true;
+      const run = t.finder.find(origin, { mode: 'all', playing });
+      run.results.subscribe((rows) => {
+        looking = Math.max(looking, rows.filter((row) => row.state === 'looking').length);
+      });
+      await flush();
+      expect(await drain(t, run)).toEqual([
+        ...[INFO_B, INFO_C, '4:found 631001/exact', '5:found 631001/exact'],
+      ]);
+      expect(looking).toBe(playing ? 2 : 3);
+    }
   });
 
-  it('F8: requests go in the `user` lane unless `priority` says otherwise', async () => {
+  it('F8: requests go in the `visible` lane, after what a person opens (CORE-21b), unless `priority` says otherwise', async () => {
     const t = await setup();
     const info = await originOf(t, ...INFO);
     t.clear();
     await t.finder.find(info, { mode: 'all' }).done;
     expect(t.transport.requests.length).toBeGreaterThan(0);
-    expect(new Set(t.transport.requests.map((r) => r.priority))).toEqual(new Set(['user']));
+    expect(new Set(t.transport.requests.map((r) => r.priority))).toEqual(new Set(['visible']));
     const film = await originOf(t, ...GRAND_FILM);
     t.clear();
     await t.finder.find(film, { mode: 'all', priority: 'background' }).done;
@@ -429,7 +451,7 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       '2:not-found',
       '3:too-large',
     ]);
-    expect(await done(t.finder.find(info, { mode: 'first' }))).toEqual([INFO_B, '3:waiting']);
+    expect(await done(t.finder.find(info, { mode: 'first' }))).toEqual([INFO_B, INFO_C]);
     expect(t.holds).toEqual([]);
     expect(t.transport.requests).toEqual([]);
 
@@ -540,7 +562,7 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
       mode: 'all',
       exclude: [t.id(2)],
     });
-    expect(rowsOf(run.results.get())).toEqual(['3:looking']);
+    expect(rowsOf(run.results.get())).toEqual(['3:waiting']);
     expect(await done(run)).toEqual([INFO_C]);
     expect(t.holds.filter((h) => h.endsWith(':2'))).toEqual([]);
     expect(t.sent(2)).toEqual([]);
@@ -551,14 +573,11 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
     const film = await originOf(t, ...PETIT_FILM);
     t.clear();
     await t.finder.find(film, { mode: 'first' }).done;
-    // The origin's account (its cached lists), then each account in turn.
-    expect(t.holds).toEqual([
-      'hold:lookup:1',
-      'release:1',
-      'hold:lookup:2',
-      'release:2',
-      'hold:lookup:3',
-      'release:3',
+    // The origin's account (its cached lists), then the others, side by side.
+    expect(t.holds.slice(0, 2)).toEqual(['hold:lookup:1', 'release:1']);
+    expect([...t.holds].sort()).toEqual([
+      ...['hold:lookup:1', 'hold:lookup:2', 'hold:lookup:3'],
+      ...['release:1', 'release:2', 'release:3'],
     ]);
   });
 

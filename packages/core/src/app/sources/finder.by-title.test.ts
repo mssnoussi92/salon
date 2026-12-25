@@ -292,9 +292,9 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
       accounts: [1, 2],
       panels: { ...PANELS, 2: panel({ vod: [shelf('VOD | FR - ACTION', REMAKE, NEXT)] }) },
     });
-    // Its index is fresh: the whole account was looked at, and nothing else is read.
+    // Its index is fresh: the whole account was looked at, and its provider isn't asked (CORE-21b).
     expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found']);
-    expect(t.sent(2)).toEqual(['get_vod_categories']);
+    expect(t.sent(2)).toEqual([]);
   });
 
   describe('two copies that agree only because neither says (ADR-0020 §2.3)', () => {
@@ -411,16 +411,18 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     });
     const origin = await originOf('movie', LARKHOLLOW.name);
     expect(await find(origin, { mode: 'first', refused: [t.id(1)] })).toEqual([
-      '2: waiting',
-      '3: waiting',
+      '2: ✅ Larkhollow (2021) FR HD (exact)',
+      '3: ✅ Larkhollow (2021) FR HD (exact)',
       '4: FR - Larkhollow 2021 (exact)',
     ]);
-    expect(home.asked).toEqual(['4: larkhollow']);
+    expect(home.asked).toHaveLength(3);
+    // Accounts 2 and 3 are on the server that failed.
+    expect(t.transport.requests.map(({ n }) => n).filter((n) => n !== 1)).toEqual([4, 2, 3]);
   });
 });
 
 describe('what the library hides stays out (US-63, US-49)', () => {
-  it('a hidden category is left out of the question; shown again, the account is asked again', async () => {
+  it('a hidden category is left out of the answer; shown again, the account is asked again', async () => {
     const { t, home, languagesOf, find, originOf } = await setup({ accounts: [1, 2] });
     const origin = await originOf('movie', LARKHOLLOW.name);
     const hidden: Category = {
@@ -429,7 +431,8 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     };
     await languagesOf(2).setOverride('movie', hidden, 'hide');
     expect(await find(origin)).toEqual(['2: not-found']);
-    expect(lastOf(home.requests)?.excludeCategoryIds).toEqual({ movie: [hidden.id] });
+    // The index is asked before the account's categories are known (CORE-21b).
+    expect(lastOf(home.requests)?.excludeCategoryIds).toEqual({});
     await languagesOf(2).setOverride('movie', hidden, null);
     expect(await find(origin)).toEqual(['2: ✅ Larkhollow (2021) FR HD (exact)']);
     expect(t.sent(2)).toEqual(['get_vod_categories']);
@@ -492,10 +495,7 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     await languagesOf(1).setShowAdult(true);
     await languagesOf(2).setShowAdult(true);
     expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found']);
-    expect(lastOf(home.requests)).toMatchObject({
-      excludeCategoryIds: { movie: [String(adults.vod[0]?.id)] },
-      includeAdultItems: false,
-    });
+    expect(lastOf(home.requests)?.includeAdultItems).toBe(false);
     // An adult title's own copies are found, and marked so.
     const late = await originOf('movie', 'Late Larkhollow (2021)');
     const [row] = await t.finder.find(late, { mode: 'all' }).done;
@@ -503,23 +503,20 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     expect(lastOf(home.requests)?.includeAdultItems).toBe(true);
   });
 
-  it.each([
-    ['has the film', PANELS],
-    ['doesn’t know it', { ...PANELS, 2: panel({ vod: [shelf('VOD', NEXT)] }) }],
-  ])('an account whose list comes back empty wasn’t looked at: its index %s', async (_, built) => {
-    const { home, find, originOf } = await setup({
-      ...{ accounts: [1, 2], built },
+  it('an account whose list comes back empty wasn’t looked at, when its index has the film', async () => {
+    const { t, home, find, originOf } = await setup({
+      ...{ accounts: [1, 2], built: PANELS },
       panels: { ...PANELS, 2: panel({}) },
     });
     expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['2: not-found, partly']);
     expect(home.asked).toEqual(['2: larkhollow']);
+    expect(t.sent(2)).toEqual(['get_vod_categories']);
   });
 
-  it('an account that shows no category is not asked', async () => {
-    const { home, languagesOf, find, originOf } = await setup({ accounts: [1, 3] });
+  it('nothing of an account that shows no category is a copy', async () => {
+    const { languagesOf, find, originOf } = await setup({ accounts: [1, 3] });
     await languagesOf(3).setSelection({ fr: false, ar: true, en: true, sub: true });
     expect(await find(await originOf('movie', LARKHOLLOW.name))).toEqual(['3: not-found']);
-    expect(home.asked).toEqual([]);
   });
 });
 
@@ -629,24 +626,28 @@ describe('an index that is missing, old or silent', () => {
     expect(forgotten).toEqual(['2']);
   });
 
-  it('a home server that is away is asked once, not once an account', async () => {
-    const { t, home, find, originOf } = await setup();
+  it('a home server that is away is asked four times at most, not once an account', async () => {
+    const { t, home, find, originOf } = await setup({
+      accounts: [1, 2, 3, 4, 5, 6, 7],
+      panels: { ...PANELS, 5: PANELS[4] as Panel, 6: PANELS[4] as Panel, 7: PANELS[4] as Panel },
+    });
     home.status = 502;
     const origin = await originOf('movie', LARKHOLLOW.name);
     expect(await find(origin, { mode: 'first' })).toEqual([
       '2: not-found, partly',
       '3: not-found, partly',
       '4: not-found, partly',
+      '5: not-found, partly',
+      '6: not-found, partly',
+      '7: not-found, partly',
     ]);
-    expect(home.asked).toEqual(['2: larkhollow']);
+    expect(home.asked).toHaveLength(4);
     // Back: it is asked again, because nothing it left unanswered was kept.
     home.status = 0;
     t.clock.advance(31_000);
-    expect(await find(origin, { mode: 'first' })).toEqual([
+    expect((await find(origin, { mode: 'first' }))[0]).toBe(
       '2: ✅ Larkhollow (2021) FR HD (exact)',
-      '3: waiting',
-      '4: waiting',
-    ]);
+    );
   });
 });
 
@@ -739,12 +740,13 @@ describe('the end of a lookup', () => {
     const ac = new AbortController();
     const run = t.finder.find(origin, { mode: 'first', signal: ac.signal });
     await flush(200);
-    expect(home.asked).toEqual(['2: larkhollow']);
+    expect(home.asked).toHaveLength(3);
     ac.abort();
     expect(rowsOf(await run.done)).toEqual(['2: waiting', '3: waiting', '4: waiting']);
-    expect(home.asked).toHaveLength(1);
-    expect(t.sent(2)).toEqual(['get_vod_categories']);
-    expect(t.holds.filter((h) => h.endsWith(':2'))).toEqual(['hold:lookup:2', 'release:2']);
+    expect(home.asked).toHaveLength(3);
+    // No provider was asked yet.
+    for (const n of [2, 3, 4]) expect(t.sent(n)).toEqual([]);
+    expect(t.holds.filter((h) => !h.endsWith(':1'))).toEqual([]);
     home.holds = false;
     expect((await find(origin, { mode: 'first' }))[0]).toBe(
       '2: ✅ Larkhollow (2021) FR HD (exact)',

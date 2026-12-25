@@ -234,14 +234,16 @@ export type AccountSearch =
 
 export interface FindOpts {
   /**
-   * `first` (automatic): accounts one after another, stopping at the first with an exact
-   * candidate. `all` (Ask me, the manual list): every account, `parallelAccounts` at a time.
+   * `first` (automatic): it ends `betterMs` after the first exact candidate, in time for a better one,
+   * and at once when that one was known already. `all` (Ask me, the manual list): every account.
    */
   readonly mode: 'first' | 'all';
   /** A zap, Back or a newer play aborts the run; nothing is requested after. */
   readonly signal?: AbortSignal;
-  /** Default `user`: the person is waiting. */
+  /** Default `visible`: what a person opens meanwhile goes first. */
   readonly priority?: RequestPriority;
+  /** Something plays: fewer servers side by side (CORE-21b). */
+  readonly playing?: boolean;
   /** Left out besides the origin's account: already tried, or busy (the policy decides). */
   readonly exclude?: readonly AccountId[];
   /**
@@ -251,7 +253,9 @@ export interface FindOpts {
   readonly refused?: readonly AccountId[];
   /**
    * Nobody opened this lookup: an account that didn't answer, or refused, in the last `silentMs` isn't
-   * asked again, and its row is that failure (CORE-21). A list that a person opens asks everyone.
+   * asked again, and its row is that failure (CORE-21); and a copy counts only when its account has
+   * answered within `freshMs`, because an index knows the films of an account that is dead too
+   * (CORE-21b). A list that a person opens asks everyone, and shows what is known at once.
    */
   readonly skipSilent?: true;
 }
@@ -265,10 +269,11 @@ export interface FindRun {
 }
 
 /**
- * The bounded lookup (ADR-0020 §2.4): per account, its category list of the kind; for a film, a series
- * or an episode, one question to its index on the home server (CORE-21); without an answer from there,
- * at most `maxCategoriesPerAccount` categories whose key equals one of the origin's categories' keys;
- * and for an episode the series' detail. Never `listAllItems`, never another category.
+ * The bounded lookup (ADR-0020 §2.4): for a film, a series or an episode, one question to each account's
+ * index on the home server (CORE-21); then per account that may have it, server by server (CORE-21b),
+ * its category list of the kind; without an answer from an index, at most `maxCategoriesPerAccount`
+ * categories whose key equals one of the origin's categories' keys; and for an episode the series'
+ * detail. Never `listAllItems`, never another category.
  */
 export interface SourceFinder {
   find(origin: FindOrigin, o: FindOpts): FindRun;
@@ -279,8 +284,19 @@ export interface SourceFinder {
 /** ADR-0020 §2.4, §2.5. */
 export interface FinderLimits {
   readonly maxCategoriesPerAccount: number;
-  /** Accounts looked at side by side in `all` mode. */
-  readonly parallelAccounts: number;
+  /** Servers asked side by side, one account at a time on each; fewer while something plays. */
+  readonly servers: number;
+  readonly serversBesidePicture: number;
+  /** How long the providers wait for what the indexes say. */
+  readonly indexMs: number;
+  /** An account that hasn't answered by then lets the others go first, and is asked again last. */
+  readonly lateMs: number;
+  /** An account that hasn't given an answer by then doesn't answer. */
+  readonly answerMs: number;
+  /** `first`: the time that a sure copy leaves for a better one. */
+  readonly betterMs: number;
+  /** An account that has answered within this is alive (`FindOpts.skipSilent`). */
+  readonly freshMs: number;
   /** Results remembered in memory (found, not found, too large). */
   readonly maxResults: number;
   /** How long a result is kept: the contents TTL, unless the account's categories change first. */
@@ -317,7 +333,7 @@ export interface SourceFinderDeps {
   /**
    * What a library shows (`LibraryLanguages.of`): a copy of a category it hides is no source (US-63;
    * CORE-20). Absent, or null while the libraries' choices aren't loaded: nothing is left out of the
-   * categories, and no index is asked, because nobody could say what to leave out of it.
+   * categories, and no index is asked, because nobody could say what to leave out of its answer.
    */
   readonly choices?: (libraryKey: LibraryKey) => Pick<LibraryChoices, 'ready' | 'state'> | null;
   /** Absent: the categories alone, as without a companion. */
