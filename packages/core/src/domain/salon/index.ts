@@ -14,6 +14,7 @@ export { THEME_RULES } from './themes.ts';
 export {
   COUNTRY_IDS,
   LANGUAGE_SIGNALS,
+  PLATFORM_IDS,
   SALON_GROUPS,
   THEME_IDS,
   type CategoryReading,
@@ -22,6 +23,7 @@ export {
   type KindCount,
   type LanguageSignal,
   type MeasuredList,
+  type PlatformId,
   type ReadingReport,
   type SalonCategory,
   type SalonCategoryId,
