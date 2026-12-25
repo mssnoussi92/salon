@@ -17,6 +17,7 @@ import { crc32 } from 'node:zlib';
 import { GENRE_IDS } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { KEEP_DAYS, openTmdbCache } from './cache.ts';
+import { TMDB_GENRES } from './genres.ts';
 import { VOTE_STEPS, type TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
 
@@ -152,9 +153,11 @@ describe('the file', () => {
     const [first, second] = [file.subarray(16, 32), file.subarray(32)].sort(
       (a, b) => (a[12] ?? 0) - (b[12] ?? 0),
     );
-    // Another order, or other steps: raise the digit of MAGIC, and every title is asked again.
+    const theirs = [...TMDB_GENRES].map(([number, ours]) => `${number} ${ours.join('+')}`);
+    // If one of these changes, raise the digit of MAGIC: every title is asked again.
     expect({
       genres: GENRE_IDS.join(' '),
+      theirs: theirs.join(', '),
       votes: VOTE_STEPS.join(' '),
       header: file.toString('latin1', 0, 8),
       count: file.readUInt32LE(8),
@@ -167,6 +170,7 @@ describe('the file', () => {
         "genres": "action animation comedy crime documentary drama family fantasy history horror music romance science-fiction thriller war western",
         "header": "SALTMDB1",
         "nothing": "f0879f3ab63b3c055351000002000000",
+        "theirs": "12 action, 14 fantasy, 16 animation, 18 drama, 27 horror, 28 action, 35 comedy, 36 history, 37 western, 53 thriller, 80 crime, 99 documentary, 878 science-fiction, 9648 thriller, 10402 music, 10749 romance, 10751 family, 10752 war, 10759 action, 10762 family, 10765 fantasy+science-fiction, 10768 war, 10763 , 10764 , 10766 , 10767 , 10770 ",
         "votes": "0 1 10 25 50 100 250 500 1000 5000",
       }
     `);
