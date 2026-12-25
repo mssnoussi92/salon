@@ -224,6 +224,23 @@ describe('the lists', () => {
   });
 });
 
+describe('the TMDB number of a title (CMP-06)', () => {
+  // Pull request 4 of CMP-06 gives it a place in the file: a list of numbers, never the items.
+  it('N6 is not in the items, which a device is sent as they are', async () => {
+    const NUMBER = 2_000_000_001;
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: [film(1, 'Le Phare Gris', { tmdb: String(NUMBER) })],
+    });
+    const { end } = await build(url);
+    expect(end).toMatchObject({ ok: true, counts: { movie: 1 } });
+    const items = await (await opened()).itemsAt([0]);
+    expect(items.ok && items.value.map(({ name }) => name)).toEqual(['Le Phare Gris']);
+    expect(items.ok && items.value.filter((one) => 'tmdbId' in one)).toEqual([]);
+    expect(foundIn(textOfFile(partFile), [String(NUMBER)])).toEqual([]);
+  });
+});
+
 describe('what a smart category asks of the titles (US-64)', () => {
   const GENRES = 'Comedy, Drama';
   const LISTS: Lists = {

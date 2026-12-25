@@ -40,6 +40,7 @@ import type {
   XtreamSeason,
   XtreamSeries,
   XtreamSeriesInfo,
+  XtreamTmdb,
   XtreamVodInfo,
   XtreamVodStream,
 } from './xtream-types.ts';
@@ -116,6 +117,25 @@ function duration(seconds: number): string {
 
 function dateOf(rng: Rng, year: number): string {
   return `${year}-${pad2(rng.int(1, 12))}-${pad2(rng.int(1, 28))}`;
+}
+
+/**
+ * Item IDs are added to it for their `tmdb`: within TMDB's 32 bits, and far above the numbers it has
+ * given. It counts from 1, so a small one would be a real title's.
+ */
+const NO_TITLES_TMDB_ID = 2_000_000_000;
+/** What panels write for a title without a number, and rubbish. */
+const TMDB_NONES: readonly XtreamTmdb[] = ['', '', null, 0, '0', 'N/A'];
+
+/**
+ * Two titles in three have a TMDB number, as digits or as a number. The shares are invented
+ * (UNVERIFIED). It draws from a generator of its own, so no other field depends on it.
+ */
+function tmdbOf(seed: number, id: number): XtreamTmdb {
+  const rng = rngFor(seed, STREAM.tmdb, id);
+  if (rng.chance(1 / 3)) return rng.pick(TMDB_NONES);
+  const number = NO_TITLES_TMDB_ID + id;
+  return rng.chance(0.5) ? number : String(number);
 }
 
 /** Splits `total` items over `count` categories of 1..max items, with uneven (cubic) weights. */
@@ -367,7 +387,7 @@ export function createCatalogue(spec: CatalogueSpec): SyntheticCatalogue {
       container_extension: ref.container,
       custom_sid: '',
       direct_source: '',
-      tmdb: '',
+      tmdb: tmdbOf(seed, id),
     };
   };
   const filmInfo = (ref: FilmRef, detailIndex: number): XtreamVodInfo => {
@@ -468,7 +488,7 @@ export function createCatalogue(spec: CatalogueSpec): SyntheticCatalogue {
       rating_5based: Math.round(rating / 2) / 10,
       backdrop_path: cover === '' ? [] : [`${img}backdrop/s${id}.jpg`],
       youtube_trailer: '',
-      tmdb: '',
+      tmdb: tmdbOf(seed, id),
       episode_run_time: String(rng.int(20, 60)),
       category_id: plan.id,
       category_ids: [Number(plan.id)],

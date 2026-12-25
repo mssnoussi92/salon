@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppFailure, type AppError } from '../../domain/index.ts';
 import { listEntries, readCategories, readCategory, readItem } from './lists.ts';
 
@@ -430,6 +430,69 @@ describe('readItem: the genre, for the home server’s index (US-64)', () => {
       expect(item?.name, `${kind}, ${String(role)}`).toBe('A');
       expect(item).not.toHaveProperty('genre');
     }
+  });
+});
+
+describe('readItem: the TMDB number, for the home server (CMP-06)', () => {
+  // Over 2,000,000,000 no title has one: a small number would be a real film's.
+  it.each([
+    [2_000_000_001, 2_000_000_001],
+    ['2000000001', 2_000_000_001],
+    [' 2000000001 ', 2_000_000_001],
+    [1, 1],
+    [2_147_483_647, 2_147_483_647],
+    // None: what panels write for it.
+    [0, undefined],
+    ['0', undefined],
+    ['', undefined],
+    [null, undefined],
+    // And rubbish.
+    [-5, undefined],
+    [2_000_000_000.5, undefined],
+    ['2000000001.0', undefined],
+    [2_147_483_648, undefined],
+    ['20000000010000', undefined],
+    ['tt2000000001', undefined],
+    ['movie/2000000001', undefined],
+    ['N/A', undefined],
+    [true, undefined],
+    [[2_000_000_001], undefined],
+    [{ id: 2_000_000_001 }, undefined],
+  ])('%j → %j', (tmdb, expected) => {
+    const film = readItem('movie', { name: 'A', stream_id: 1, tmdb }, undefined, SECRETS, 'server');
+    const show = readItem('series', { name: 'A', series_id: 1, tmdb }, '1', SECRETS, 'server');
+    for (const item of [film, show]) {
+      expect(item?.name).toBe('A');
+      expect(item?.tmdbId).toBe(expected);
+      expect(item !== undefined && 'tmdbId' in item).toBe(expected !== undefined);
+    }
+  });
+
+  it('a field that isn’t there gives none, and `tmdb_id` isn’t a list’s', () => {
+    const film = { name: 'A', stream_id: 1, tmdb_id: 2_000_000_001 };
+    expect(readItem('movie', film, '1', SECRETS, 'server')).not.toHaveProperty('tmdbId');
+  });
+
+  it('on a device the field isn’t even read, and a channel has none', () => {
+    const read = vi.fn(() => 2_000_000_001);
+    const entry = {
+      ...{ name: 'A', stream_id: 1, series_id: 1 },
+      get tmdb() {
+        return read();
+      },
+    };
+    for (const [kind, role] of [
+      ['movie', 'device'],
+      ['series', 'device'],
+      ['movie', undefined],
+      ['live', 'server'],
+    ] as const) {
+      const item = readItem(kind, entry, '1', SECRETS, role);
+      expect(item?.name, `${kind}, ${String(role)}`).toBe('A');
+      expect(item).not.toHaveProperty('tmdbId');
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(readItem('movie', entry, '1', SECRETS, 'server')?.tmdbId).toBe(2_000_000_001);
   });
 });
 
