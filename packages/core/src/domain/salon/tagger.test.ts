@@ -2,7 +2,7 @@
 // name says, without a word of it. And the one version of both. Invented names only.
 import { describe, expect, it } from 'vitest';
 import { ADULT_KEYWORD_RULES } from '../adult/index.ts';
-import type { Category } from '../catalogue.ts';
+import type { CatalogueKind, Category } from '../catalogue.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { createCategoryTagger } from '../language/tagger.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
@@ -53,6 +53,24 @@ describe('the categories as the data worker reads them', () => {
     expect(read(LISTS.map((category) => ({ ...category, langTags: ['fr'], about: old })))).toEqual(
       read(LISTS),
     );
+  });
+
+  it('are read once for all the accounts that have them, each kind on its own', async () => {
+    const read = await createCategoryReader().load();
+    const one = (kind: CatalogueKind, id: string): Category => ({
+      kind,
+      id,
+      name: 'Films',
+      order: 0,
+      adult: false,
+      langTags: [],
+    });
+    const [first, films] = read([one('live', '1'), one('movie', '1')]);
+    const [again] = read([one('live', '2')]);
+    expect(first?.about?.themes).toEqual(['cinema']);
+    expect(films?.about?.themes).toEqual(['general']);
+    expect(again).toEqual({ ...first, id: '2' });
+    expect(again?.about).toBe(first?.about);
   });
 });
 
