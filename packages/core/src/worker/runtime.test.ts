@@ -181,6 +181,28 @@ describe('the data runtime', () => {
     expect(log.find('over budget')[0]?.fields).toMatchObject({ budgetBytes: 1, evicted: 1 });
   });
 
+  it('asks once for a load that says so, and again and again for the others (CORE-21b)', async () => {
+    const { runtime, clock, transport } = compose();
+    await runtime.openSession(sessionRequest(A));
+    transport.send = (request) => {
+      transport.requests.push(request);
+      return Promise.reject(fail('PROVIDER_UNREACHABLE', request.op));
+    };
+    const refused = { code: 'PROVIDER_UNREACHABLE', op: 'load-categories' };
+    const catalogue = runtime.catalogue(A);
+    expect(await failureOf(catalogue.categories('movie', { answerWithinMs: 6_000 }))).toEqual(
+      refused,
+    );
+    expect(transport.requests).toHaveLength(1);
+    const waiting = failureOf(catalogue.categories('movie'));
+    for (const ms of [1_000, 2_000, 4_000]) {
+      await flush();
+      clock.advance(ms);
+    }
+    expect(await waiting).toEqual(refused);
+    expect(transport.requests).toHaveLength(5);
+  });
+
   it('lets a category refused under a smaller limit download under a larger one (OD-13 item 3)', async () => {
     const storage = gatedStorage();
     const transport = new GuardedTransport();

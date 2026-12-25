@@ -11,13 +11,23 @@ const HOUR = 60 * MINUTE;
 export const POOL_LIMITS: PoolLimits = { maxLookupSessions: 4, idleCloseMs: 10 * MINUTE };
 
 /**
- * At most 2 categories per account and lookup (non-negotiable 5); 2 accounts side by side for the
- * manual list; 200 results kept in memory for the contents TTL (12 h, ADR-0007 §3); an account that
- * didn't answer left alone for as long as one in use elsewhere (§3.3 item 1).
+ * At most 2 categories per account and lookup (non-negotiable 5); 200 results kept in memory for the
+ * contents TTL (12 h, ADR-0007 §3); an account that didn't answer left alone for as long as one in use
+ * elsewhere (§3.3 item 1). Three servers side by side leave one of the data runtime's four requests to
+ * the lists that a person opens. The times are CORE-21b's (its brief, §4): one healthy account that has
+ * the film is to be found in under 3 s, and to start in under 6 s, whatever the others do. How long an
+ * account has to begin to answer stands here alone, `lateMs` while others wait and `answerMs` else:
+ * what the owner's TV shows may change them.
  */
 export const FINDER_LIMITS: FinderLimits = {
   maxCategoriesPerAccount: 2,
-  parallelAccounts: 2,
+  servers: 3,
+  serversBesidePicture: 2,
+  indexMs: 1_000,
+  lateMs: 1_500,
+  answerMs: 6_000,
+  betterMs: 2_000,
+  freshMs: 5 * MINUTE,
   maxResults: 200,
   resultTtlMs: 12 * HOUR,
   silentMs: 5 * MINUTE,

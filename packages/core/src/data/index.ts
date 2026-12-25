@@ -28,6 +28,7 @@ export type {
   CatalogueSource,
   SessionCatalogue,
 } from './catalogue-repository.ts';
+export { createFirstAnswers, NO_ANSWER } from './first-answer.ts';
 export { createIndexPages } from './index-pages.ts';
 export type { IndexPagesDeps, IndexPlace, ListRefused } from './index-pages.ts';
 export {
