@@ -4,7 +4,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory) |
+| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory). With `SALON_TMDB=1` also `tmdbKey`: `present` or `missing` |
 | `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): a feature is `true` while its module runs; `appOrigins` from the settings |
 | `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
 | `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
@@ -76,7 +76,7 @@ Loopback is for `companion:dev` alone: on the server the build asks public addre
 
 ## Settings
 
-Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5](../../docs/06-infrastructure.md); templates in `infra/ct/salon/etc/salon/`). None is a secret; one names the file that holds one. The companion refuses to start on a missing or wrong one, and names the variable, not its value.
+Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5](../../docs/06-infrastructure.md); templates in `infra/ct/salon/etc/salon/`). None is a secret; two name the file that holds one. The companion refuses to start on a missing or wrong one, and names the variable, not its value.
 
 | Variable | Meaning |
 |---|---|
@@ -89,6 +89,8 @@ Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5
 | `SALON_INDEX_DIR` | The folder of the search indexes. Made at the first start, 0700, when the folder around it is there |
 | `SALON_INDEX_DISK_BUDGET_MB` | The room they may take: above it the longest unused goes first |
 | `SALON_INDEX_HMAC_KEY_FILE` | The file with the key that signs their IDs, 32 bytes or more. With a new key every index is built again |
+| `SALON_TMDB` | 1: the film database TMDB is used (`CMP-06`). Absent, empty or 0: off |
+| `SALON_TMDB_TOKEN_FILE` | Read with 1 only: the file with its key, which the owner types with `salon-tmdb-key`. Missing: a warning at each start and in `health`, and the companion runs |
 
 Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit), `SALON_STATE_DIR`, `SALON_QA_SINK` (`GZ-02`).
 

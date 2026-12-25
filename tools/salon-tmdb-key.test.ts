@@ -215,10 +215,8 @@ describe('the owner types the key', () => {
     const { status, shown } = await inTerminal(typed);
     expect(shown).toContain(words);
     expect(status).toBe(code);
-    if (typed !== '') {
-      expect(shown).not.toContain(typed);
-      expect(filesWith(typed)).toEqual([]);
-    }
+    const traces = shown.includes(typed) ? ['the terminal'] : [];
+    expect(typed === '' ? [] : [...traces, ...filesWith(typed)]).toEqual([]);
     expect(filesWith(old)).toHaveLength(2);
     expect(readdirSync(dirname(keyFile('prod')))).toEqual(['tmdb.token']);
     expect(switchOf('prod')).toBe('0');

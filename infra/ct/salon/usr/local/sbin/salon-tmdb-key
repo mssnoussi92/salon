@@ -19,7 +19,7 @@ set -euo pipefail
 umask 077
 export PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
 
-# For the tests (tools/tmdb-key.test.ts): a folder in place of /. It also skips the root check.
+# For the tests (tools/salon-tmdb-key.test.ts): a folder in place of /. It also skips the root check.
 ROOT=${SALON_TMDB_KEY_ROOT:-}
 INSTANCES=(prod staging)
 # Runbook step E3a writes it once it has seen a backup without the key's place. It is itself in a

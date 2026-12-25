@@ -182,8 +182,8 @@ beforeAll(() => {
   for (const [name, ...target] of [['E3a-tmdb-backup'], ['E3b-tmdb', '--ct', '110']] as const) {
     const script = join(infra, `runbook/v0.2/${name}.sh`);
     const { stdout, stderr } = inInfra('bin/infra-push.sh', ...target, '--dry-run', name, script);
-    expect(stderr).toBe('');
-    const payload = /payload: infra\/(\S+)/.exec(stdout)?.[1] ?? 'no payload';
+    const payload = /payload: infra\/(\S+)/.exec(stdout)?.[1];
+    if (payload === undefined || stderr !== '') throw new Error(`${name}: ${stdout}${stderr}`);
     payloads.set(name, readFileSync(join(infra, payload), 'utf8'));
   }
 }, 60_000);
