@@ -72,6 +72,15 @@ function turn(box: HTMLElement, px: number): void {
   row?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY }));
 }
 
+/** Whether a box under the finger, one that the browser scrolls, has more to show that way (a list's foot). */
+function scrolls(target: EventTarget | null, px: number): boolean {
+  for (let at = target instanceof Element ? target : null; at !== null; at = at.parentElement) {
+    const left = px > 0 ? at.scrollHeight - at.clientHeight - at.scrollTop : at.scrollTop;
+    if (left >= 1 && /^(auto|scroll)$/.test(getComputedStyle(at).overflowY)) return true;
+  }
+  return false;
+}
+
 interface Finger {
   readonly id: number;
   readonly target: EventTarget | null;
@@ -136,6 +145,11 @@ function listen(
   const drag = (event: PointerEvent, held: Finger): void => {
     const px = held.y - event.clientY;
     if (!dragged && Math.abs(px) <= SLOP_PX) return;
+    if (!dragged && scrolls(held.target, px)) {
+      // The browser's from here on, its fling too.
+      finger = null;
+      return;
+    }
     dragged = true;
     held.y = event.clientY;
     if (px !== 0) by(px, FINGER, held.x, held.target);
