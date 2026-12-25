@@ -26,9 +26,6 @@ export const MOVIES: BrowseSection = { kind: 'movie', section: 'movies', path: '
 /** Series (US-32): the header's Series tab. */
 export const SERIES: BrowseSection = { kind: 'series', section: 'series', path: '/series' };
 
-/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
-const tvHalf = async () => await import('./tv-browse.tsx');
-
 /** One section of the S11 template, for one kind. */
 export function browseFeature(section: BrowseSection, deps: BrowseDeps): FeatureModule {
   let memory: SortMemory | undefined;
@@ -39,12 +36,10 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       (memory ??= createSortMemory({ active: deps.session.active, prefs: deps.prefs, clock })),
     visits: {},
   };
-  const screen = acrossAccounts((app) =>
-    Promise.all([
-      import('./browse-screen.tsx'),
-      // Without its half, or once switched to TV, the screen draws its wall as the others do.
-      deps.tvStage === true && app.ui.mode.get() === 'tv' ? tvHalf().catch(() => null) : null,
-    ]).then(([m, tv]) => m.browseScreen(shared, section, tv)),
+  const screen = acrossAccounts(() =>
+    (deps.tvStage === true ? import('./tv-screen.ts') : import('./browse-screen.tsx')).then((m) =>
+      m.browseScreen(shared, section),
+    ),
   );
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {

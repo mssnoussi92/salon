@@ -71,6 +71,7 @@ export const STREAM = {
   filmDetail: 8,
   hugeFilm: 9,
   containers: 10,
+  tmdb: 11,
 } as const;
 
 /** The generator for item `index` of `stream` in the catalogue of `seed`. */

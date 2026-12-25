@@ -4,7 +4,7 @@
 // row 9). The screen is a lazy chunk (04 B7): this entry stays in the first download, so it holds
 // the route table and what one visit hands the next. With two or more saved accounts the route's
 // load also waits for the lists across the accounts, the root's lazy chunk.
-import type { AppContext, FeatureModule } from '../../shell/types.ts';
+import type { FeatureModule } from '../../shell/types.ts';
 import type { LiveDeps, LiveShared } from './types.ts';
 
 export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } from './types.ts';
@@ -13,22 +13,17 @@ export { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 /** The live banner's now/next (US-23b): the PlaybackController's `nowNext`, bound by the root. */
 export { channelProgrammes } from './banner-programme.ts';
 
-/** What only the TV's stage loads (UI-21). A failure is caught outside it (04 B7). */
-const tvHalf = async () => await import('./tv-live.tsx');
-
 /** The Live TV feature: `/live` opens on the remembered or first category, `/live/c/:catId` on that one. */
 export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null, lists: null };
   const { accounts } = deps;
-  const load = (app: AppContext) =>
+  const load = () =>
     Promise.all([
-      import('./live-screen.tsx'),
+      deps.tvStage === true ? import('./tv-screen.ts') : import('./live-screen.tsx'),
       accounts?.lists(),
-      // Without its half, or once switched to TV, the screen draws its list as the others do.
-      deps.tvStage === true && app.ui.mode.get() === 'tv' ? tvHalf().catch(() => null) : null,
-    ]).then(([m, lists, tv]) => {
+    ]).then(([m, lists]) => {
       shared.lists = lists ?? null;
-      return m.liveScreen(shared, tv);
+      return m.liveScreen(shared);
     });
   /** Loaded without the lists: a second account was saved since, or their chunk didn't load. */
   const stale = (): boolean => shared.lists === null && accounts?.several() === true;

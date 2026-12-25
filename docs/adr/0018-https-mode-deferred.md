@@ -11,13 +11,14 @@
 
 ## Decision
 1. **Not now.** v0.1 and v0.2 stay on plain HTTP. The owner accepted a possible one-time warning on the laptop (D-14).
-2. **Trigger:** HTTPS mode starts when **any target browser blocks a Salon origin, or warns on every visit** (not a one-time interstitial). The watch points are the G0a checks (desktop Chrome and Edge with default settings on both production origins, and the CHiQ launcher WebView; CTO m-12 d) and every browser update on the devices.
+2. **Trigger:** HTTPS mode starts when **any target browser blocks a Salon origin, or warns on every visit** (not a one-time interstitial). The watch points are the G0a checks (desktop Chrome and Edge with default settings on both production origins, and Android TV browsers; CTO m-12 d) and every browser update on the devices.
 3. **The design, when triggered** (tailnet origins first; the LAN origins stay HTTP while the TVs accept it):
    1. **Certificate:** `tailscale cert` for `salon.<tailnet>.ts.net`, renewed by a timer in CT 110. **This publishes the tailnet name through Certificate Transparency logs**; the owner accepts that, or renames the node to something non-identifying first. Caddy serves `https://salon.<tailnet>.ts.net` (and `:8443` for staging) with that certificate, tailnet only, nothing public (ADR-0001).
    2. **Same-origin proxy for the API and streams** through the M920q (`SRV-12`): a companion module that forwards `player_api.php` requests and stream requests to the provider, follows the 302 server-side, and streams the bytes back. It reuses the outbound guard (public addresses only), holds credentials in memory only (D-10), and keeps the single-connection rule (at most one upstream stream per account, like the relay). On the client this is the existing `HttpTransport` kind `companion-proxy` (ADR-0004 §4), and `resolvePlayback` returns a same-origin URL. No feature changes.
    3. **Images:** `https:` poster URLs load directly; `http:` ones go through the same proxy or fall back to the placeholder.
    4. **Origin migration:** on each device, export on the old origin and import on the new one (`LIB-08`, v0.2), or sync if it exists by then. The old origin keeps working until the household has moved.
    5. **Secure-context features** (service worker, `crypto.subtle`) may then be added progressively behind feature checks, never assumed (ADR-0013 §4).
+   6. **The Android app isn't concerned:** all of this needs the home server, which that app must be able to do without. Its own way out is in [ADR-0021](0021-android-app.md) §2 (the same page at an `https` address of its own, pictures through the app, the library read back from its regular copy).
 4. **Rough cost: about 5–8 agent-days (UNVERIFIED):** certificate and Caddy (0.5), proxy module, transport and tests (3–4), image handling (0.5–1), migration flow and QA on every device (1–2).
 
 ## Consequences
@@ -39,3 +40,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | New ADR (stub requested by the CTO review). | CTO M-8; OD-02 D-14 |
+| 2026-12-25 | This exit path covers the web version only; the Android app has its own (ADR-0021 §2). The trigger and the design don't change. | `AND-01`; OD-22; ADR-0021; AM-47 |

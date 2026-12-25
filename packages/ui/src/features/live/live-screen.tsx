@@ -68,9 +68,8 @@ import {
 import { Sources, sourcesSaid, useOtherSources, useRowSources } from './across.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { AboutFailing, FromLine, useFailing } from './from.tsx';
-import { isFavourites } from './lists.ts';
+import { isFavourites, starIdOf } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
-import { starIdOf } from './live-model.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
 import { leftAt, nowNextAt, progressAt } from './programmes.ts';
@@ -181,9 +180,9 @@ function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>, then?: () => 
 
 /**
  * The focus rules that read the engine (05 §4.6, §5.4): the rail's focus selects its category
- * after 350 ms, and the list's focus (on a row or its star) is remembered per category.
+ * after 350 ms (on the TV's stage: shell/tv/rail.ts), and the list's focus (on a row or its star) is remembered per category.
  */
-function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
+function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>, tv: TvLive | null): void {
   const { engine, scoped } = useFocusEngine();
   useLayoutEffect(
     () =>
@@ -191,7 +190,7 @@ function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
         const index = target?.index;
         const rail = model.rail.get();
         if (target?.id === scoped('rail') && index !== undefined && rail.s === 'ready') {
-          model.focusCategory(rail.shown[index]?.id ?? null);
+          model.focusCategory(rail.shown[index]?.id ?? null, tv?.RAIL_STEP_MS);
           return;
         }
         model.focusCategory(null);
@@ -201,7 +200,7 @@ function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
           model.remember(model.channels.get()[index] ?? null);
         }
       }),
-    [engine, scoped, model],
+    [engine, scoped, model, tv],
   );
 }
 
@@ -488,6 +487,7 @@ function ChannelArea<E extends LiveEntry, R>(
           onScrolled={onScrolled}
           onVisible={onVisible}
           {...(model.stars ? { second: { id: starIdOf(listId) } } : {})}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -718,7 +718,7 @@ function Rail<E extends LiveEntry, R>(
   },
 ) {
   const { model, mode, tv, onEnter } = props;
-  const { t } = useTranslator();
+  const { t, dir } = useTranslator();
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
   const shown: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
@@ -735,13 +735,12 @@ function Rail<E extends LiveEntry, R>(
   );
   // OK selects at once and moves into the list's column (05 §5.4).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
-    if (event.action !== 'ok') return undefined;
-    if (event.phase === 'down' && at.index !== undefined) {
-      const category = shown[at.index];
-      if (category !== undefined) {
-        model.select(category.id);
-        onEnter();
-      }
+    const category = at.index === undefined ? undefined : shown[at.index];
+    const enters = category !== undefined && tv?.railKey(model, category, event, dir) === true;
+    if (event.action !== 'ok' && !enters) return undefined;
+    if (event.phase === 'down' && category !== undefined) {
+      model.select(category.id);
+      onEnter();
     }
     return true;
   };
@@ -764,6 +763,7 @@ function Rail<E extends LiveEntry, R>(
           layout={tv === null ? CATEGORY_LIST[mode] : tv.TV_CATEGORIES}
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
+          brisk={tv !== null}
           {...(pillText === undefined ? {} : { pillText })}
         />
       </div>
@@ -1241,7 +1241,7 @@ function Live<E extends LiveEntry, R>(
   const mode = useUiMode();
   const tv = mode === 'tv' ? props.tv : null;
   const railFits = useMediaQuery(RAIL_QUERY, true);
-  useFocusFollow(model);
+  useFocusFollow(model, tv);
   const own = useStore(props.from);
   const failing = useFailing(model.across);
   const from = own ?? failing;
@@ -1263,7 +1263,7 @@ function LiveView({ model: host, tv }: ScreenProps<LiveHost> & { readonly tv: Tv
   );
 }
 
-/** S10 for one feature instance. `tv`: the TV's half (UI-21), when it was asked for. */
+/** S10 for one feature instance. `tv`: the TV's half (./tv-screen.ts), where its chunk was asked for. */
 export function liveScreen(shared: LiveShared, tv: TvLive | null = null): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),

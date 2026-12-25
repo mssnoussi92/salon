@@ -1,4 +1,7 @@
 // The `SalonHost` bridge of the DIST-07 CHiQ launcher (ADR-0009; 04 §4.2; PRD US-18 AC5; OD-04).
+// **Replaced by ports/native.ts** (ADR-0021: DIST-07 was never built, the app takes its duties). This
+// file and the `android-launcher` family stay until AND-02's app replaces the owner's test app, which
+// sends this token and Back as Escape (CHORE-BACK-19). Nothing new is built on it.
 // Contract file (CORE-01), owned by the TL (07 §7.1): the Kotlin side (`apps/android-launcher`,
 // US-18d/e) and platform-web (PLT) both follow it. The launcher holds no app code and no player.
 // OD-08 default; revisit after the owner's device test (G0-2, GA-3, UV-6): protocol 1 as below. The

@@ -195,7 +195,8 @@ const profile = (
 });
 
 /**
- * v2: one profile per device family, so every family finds one (capabilityProfileFor). Every value
+ * v2: one profile per device family of the web version, so each finds one (capabilityProfileFor); the
+ * Android app's two are in android-app.ts, with a table of their own (AND-01). Every value
  * is an OD-08 default, except OD-13's (the TV limit, `android-browser`); revisit after the owner's
  * device test.
  */
@@ -211,8 +212,6 @@ export const CAPABILITY_TABLE: CapabilityTable = {
     profile('android-launcher', TV, androidRules('launcher-bridge')),
     // A browser on an Android TV: the fallback route if the launcher fails a go criterion (OD-08).
     profile('android-tv-browser', TV, androidRules('android-intent')),
-    // The Capacitor APK is Later (DIST-01): a placeholder until it has its own Media3 rows.
-    profile('android-apk', TV, androidRules('android-intent')),
     // A browser on an Android phone or tablet (OD-13): the rules it had as `android-tv-browser`,
     // so its playback is unchanged; only the limit is its own.
     profile('android-browser', ANDROID_PHONE, androidRules('android-intent')),

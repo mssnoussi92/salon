@@ -544,7 +544,7 @@ The family is still decided by the UI mode and the size, not by the device: the 
 - **Safe area: 5 % per edge,** that is 96 TV px left and right and 54 TV px top and bottom (PRD §5.3). Text and anything focusable stay inside; the top line's band starts at 48, its words sit below 54. The wall, the table, the window, video and a grid's cut last row may bleed to the edges.
 - **4K:** the interface is the 1080p one scaled up. Images keep the 1080p sizes (PRD §5.1), so posters look slightly soft on a 4K panel. That is accepted in exchange for memory.
 - **Short viewports:** a TV browser may keep its own toolbar on screen. Layouts must tolerate a viewport shorter than 16:9. The table takes the height that is left under `--table-top`; nothing is positioned from a fixed 1080 px. TV mode asks for full screen (Fullscreen API) at the first OK press where the browser allows it. UNVERIFIED (G0-1): the viewport size the LG browser reports on 1080p and 4K panels, and whether it allows full screen.
-- **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. The CHiQ's default route is the `DIST-07` launcher, whose WebView gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6).
+- **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. Salon's Android app has none: its page gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6).
 
 **The grammar of every TV screen: the wall (top) says what the remote is on; the table (bottom) holds what one chooses from; a side sheet holds one more choice and closes with Back.**
 
@@ -678,7 +678,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 The plot keeps §4.8's 720: it stands lower than the lamp's heart. The words keep these widths whatever the window shows.
 
 ### 3.7 The Android app's surfaces (new)
-Salon ships as **one Android app for the phone, the tablet and Android TV**, made of these same web screens with Android's own player under them (OD-22 item 4). [ADR-0021](adr/0021-android-app.md) holds the technique. Where this document still names the `DIST-07` launcher, read this app: those words change with `AND-01`, once the TV is measured. This section says what the design asks of each surface. The screens themselves are those of §4; they keep working in a browser, for the iPhone, the laptop and the LG.
+Salon ships as **one Android app for the phone, the tablet and Android TV**, made of these same web screens with Android's own player under them (OD-22 item 4). [ADR-0021](adr/0021-android-app.md) holds the technique. The `DIST-07` launcher that this document used to name was never built (amended 2026-12-25, `AND-01`). This section says what the design asks of each surface. The screens themselves are those of §4; they keep working in a browser, for the iPhone, the laptop and the LG.
 
 **The TV is measured first** ([`AND-00`](briefs/AND-00.md), on the CHiQ): the frame that shows the focus must come within 100 ms, half of the time, and 150 ms, nine times out of ten (P50, P90). If the look is too heavy for that TV, **the look gets lighter first**, in this order: the lamp's light becomes one still picture or a plain gradient, the halo under the focused picture goes, the scale of 1.08 goes, the window's fade goes. Each is one token or one class (§2.1), so nothing else changes. Only if that isn't enough would the TV's screens be drawn by the system instead, with the same places, words and paths. Until the measure is known, the TV's stage (§3.6) isn't frozen.
 
@@ -769,7 +769,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
 | S19 | About | `#/about` | US-54 | v0.1 | §4.12 | §4.12 |
 | S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4, US-68 | v0.1 (new, OD-01) | §4.17 | §4.17 |
-| L1 | Launcher: can't reach the Salon server (CHiQ; drawn by the `DIST-07` launcher, not the web app) | — | US-18 AC5 | v0.1 | §4.14.2 | — |
+| ~~L1~~ | Dropped with the `DIST-07` launcher (2026-12-25): the Android app opens without the server | — | US-18 AC5 | — | — | — |
 | — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
 | — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
 | — | Small dialogs (leave, leaving received accounts, link warning, category options, reset to automatic, update, the list of sources) | layers | US-12, US-45, US-48, US-63 AC10, US-62, US-65 | v0.1 | §4.16 | §4.16 |
@@ -1796,7 +1796,7 @@ flowchart TB
   - The keys, in order: **Resume** (or Play, or Open in ‹player›) · **Favourite** · **From the start** (only when begun) · **More** (first in it, with two or more accounts: **Sources**, a heading over one row per account, §4.11.7; then About this film). The table of situations below decides which.
 - **Fold open.** Page one: the window (402 × 600) with the title under it. Page two: the facts, the chips, the plot's three lines (a tap opens About this film), the small keys. The slot: the main key.
 - **Phone.** The window (372 × 450), ‹ Back and ⋯ in circles over its corners; the title, the facts, the chips, the plot's three lines (a tap opens About this film); the table without tabs: the main key with "ends at 22:06" at its end and the thread along its foot, then **From the start**, **Favourite** and **Sources** as icons over their words.
-- **Laptop.** The TV's wall; the keys under the plot; the page scrolls to the same category.
+- **Laptop.** The TV's wall; under the plot the thread with its words, when the film has been begun, then the keys; the page scrolls to the same category.
 
 **About this film** (on a series' page: **About this series**). **One sheet with the same content on every device,** so that the page keeps one main thing and nothing the provider sends is lost. It opens from the plot's line (OK, a tap, a click) and from More. In this order, each part left out when it is missing (US-27 AC3):
 1. the title, and the plot, whole;
@@ -1852,7 +1852,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **Rules**
 - Fields that are missing are left out. Never "undefined", "null" or a rating of 0 (US-27 AC3). The layout doesn't jump when details arrive: the plot's line keeps its three lines of skeleton until then.
-- The thread shows "52 min left, ends at 22:06" for an item in progress. Its accessible name says "Resume from 42:10".
+- The thread has "52 min left, ends at 22:06" beside it for an item in progress. The Resume key's accessible name says "Resume from 42:10"; the thread itself is only drawn.
 - The playability badge names the problem in words when the codec is known ("Likely no sound: AC-3").
 - **"Subtitles may not show on this device"** (US-44 AC9): a notice under the keys for an item with a **Sub** chip whose container's subtitles this device can't show (§4.18).
 
@@ -2955,7 +2955,6 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 | Category too big for this device (byte guard, US-26 AC5) | This category is too big to open on this TV | It has more titles than this TV can load safely. It opens on the phone and the laptop. | Back |
 | Category lists didn't load in the language step (US-63 AC11) | (status line in S20) | The category lists didn't load. Your choice will apply as soon as they do. | Try again (in the review pane) |
 | Subtitles can't be shown on this device (US-44 AC9) | (notice on the detail page) | Subtitles may not show on this device. | Open in VLC / Open in another app, where available |
-| Salon server unreachable (CHiQ launcher, L1) | Can't reach the Salon server | Check that the home server is switched on and that this TV is on the home network. | Try again |
 
 ```text
 ┌─ TV · The same screen, live, with one saved account that is busy ────────────────────────────────┐
@@ -2985,26 +2984,6 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 │  ┌───────────────────┐ ╔═══════════╗                                   ┌───────────┐ ┌────────┐  │
 │  │ Choose the source │ ║ Try again ║                                   │ Next film │ │ ⋯ More │  │
 │  └───────────────────┘ ╚═══════════╝                                   └───────────┘ └────────┘  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-**L1, the launcher's own screen** (US-18 AC5). When the stored Salon address doesn't answer, the web app can't load, so the `DIST-07` launcher draws this one screen itself: the server icon, the title, the sentence and **Try again**, focused and alone, centred on a canvas-coloured screen. Back or Home leaves the launcher as usual. Its strings come in English and French, picked from the TV's system language. The only other native screen is the one-time address entry on first start (one text field for the Salon address and **Save**, same strings rule); it is set up by the owner, not used by the family. (amended 2026-12-07)
-
-```text
-┌─ TV · L1 Launcher: can't reach the Salon server (CHiQ, drawn by the launcher) ───────────────────┐
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                          (server icon)                                           │
-│                                                                                                  │
-│                                   Can't reach the Salon server                                   │
-│        Check that the home server is switched on and that this TV is on the home network.        │
-│                                                                                                  │
-│                                         ╔═════════════╗                                          │
-│                                         ║  Try again  ║                                          │
-│                                         ╚═════════════╝                                          │
-│                                                                                                  │
-│                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -3502,6 +3481,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
    - **While it lasts** no picture is asked for: a poster is its flat slot and its title, without chips or ornament. Everything comes 100 ms after the focus has come to rest.
    - **The position pill** (`UI-04`, 07 row 19), in TV mode only, says "412 of 2,000" during the race and Magic Remote wheel scrolling, and hides 800 ms after the last step or notch. "Or the letter when the order is A–Z" is not built.
    - Rails, rows, shorter lists, touch and the laptop keep one item per repeat.
+   - **In the rebuilt lists, tried from 2026-12-25; the owner judges** (`UI-21`: Live TV, Movies and Series on the TV, in the household's test app and with `?stage=on`): eight steps a second look like jerks, whatever draws them. So from 0.4 s one row every 125 ms for the first half second, then **a step every 50 ms** (`BRISK`, beside `RACE`), as often until the key is up: a row until 2 s, then what keeps the table's distances a second (a third of a screen, then a share of the list), so the steps get longer and never rarer. A late frame drops its step and never adds one; none comes after the key-up, and a lost key-up ends the hold after half a second. While it lasts a poster is a flat plate **without its title**, a row is its words, and the wall keeps the title of the film or channel the hold began on: its words come with the key-up. Pictures come 200 ms after the focus has come to rest. **Nothing is loaded or played for a row that goes by:** what is on is read once, for the rows around the one the focus rests on. The rail of categories does the same when it has more than 100. **On this stage a category opens 300 ms after the key is up,** not 350 after the press, and nothing is read while an arrow is held; for a remote that doesn't say when a key is up, 1 s after the last step. Right on a category that isn't open yet opens it at once and goes into its list, as OK does; also while that list is loading, until it is slow and offers Cancel (§4.15.1).
 6. **Disabled controls stay focusable on TV** and show their reason (§2.8). Hidden controls are never focusable.
 7. **The focused element is always fully on screen** before the frame is drawn, never under the header, an overlay or the keyboard (US-11 AC6).
 8. **Background updates never move the focus** (one exception, written at its place: a failure with no source left, §4.14). If the focused item disappears from a refreshed list, the focus goes to the item now at the same position, else the last item.
@@ -3716,11 +3696,11 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 ### 6.1 Keys by device
 Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED are logged by the G0a probe page in Step A (OD-02 D-7) and, from v0.2, on the Diagnostics screen (S18); the map is then corrected. **The key map is data** (one table per platform, PRD §5.9 E3), matched on `event.key` first and `keyCode` second; webOS often reports `Unidentified` for its special keys, so the code is the reliable part there. *(2026-12-24: the CHiQ's column is still UNVERIFIED. `AND-00`'s own test of the keys doesn't count; the key test of `US-52b` will settle it. The keys that its remote has are in the [results](qa/and-00-results.md).)*
 
-| Logical key | LG webOS browser (`keyCode`) | CHiQ `DIST-07` launcher's WebView (`event.key`, UNVERIFIED, G0-2) | Desktop | iPhone |
+| Logical key | LG webOS browser (`keyCode`) | Android TV, in the app's page (`event.key`, UNVERIFIED: the key test of `US-52b`) | Desktop | iPhone |
 |---|---|---|---|---|
-| Up / Down / Left / Right | 38 / 40 / 37 / 39 | `ArrowUp` … (the launcher passes them to the page) | Arrow keys | — |
+| Up / Down / Left / Right | 38 / 40 / 37 / 39 | `ArrowUp` … | Arrow keys | — |
 | OK | 13 | `Enter` (from the D-pad centre key) | Enter | — |
-| Back | 461, and/or a history back (G0-1) | Passed on by the launcher (US-18 AC5), as a key or a history step; `backDelivery` records which (G0-2) | Escape · Backspace outside fields · browser Back | ‹ Back button |
+| Back | 461, and/or a history back (G0-1) | The app's `back` message, once a press (ADR-0021 §6); in a browser, a history step | Escape · Backspace outside fields · browser Back | ‹ Back button |
 | Play | 415 | `MediaPlay` | `MediaPlay` (media keyboards) | System controls |
 | Pause | 19 | `MediaPause` | `MediaPause` | System controls |
 | Play/Pause toggle | — | `MediaPlayPause` | `MediaPlayPause`; Space in the player | System controls |
@@ -3994,7 +3974,7 @@ Components are named as the design system names them in code. Each lists its sta
 1. **Safe area:** nothing focusable or textual outside the 5 % margins on either TV.
 2. **Type:** no text under 22 TV px on TV; body 24 TV px; the phone's inputs are 16 px (no zoom on focus).
 3. **Focus:** exactly one focused element on every screen, including loading, empty, error and dialog states; it is always fully visible; it returns to the same item after Back (US-11).
-4. **Back:** each row of §5.2 behaves as written, on LG (key 461), CHiQ (through the `DIST-07` launcher) and desktop (Escape, Backspace, browser Back).
+4. **Back:** each row of §5.2 behaves as written, on LG (key 461), Android TV (the app's `back` message) and desktop (Escape, Backspace, browser Back).
 5. **Press budgets:** each row of §5.9 is met.
 6. **Pointer only (LG):** every screen and the player can be used with the Magic Remote pointer alone, and with the arrows alone.
 7. **Contrast spot checks:** a focused poster next to a nearly white poster still shows a visible frame; the pairs of §2.2 on **each variant of the wall's light**; no pale mark left on a focused control.
@@ -4025,7 +4005,7 @@ Components are named as the design system names them in code. Each lists its sta
 | UV-3 | The first arrow after pointer mode reaches the page | Key log while switching modes (G0-1) | Ignore one swallowed key; nothing else changes |
 | UV-4 | The TV system keyboards leave the top half of the screen visible and send input as you type | Search and login test on both TVs (G0-1, G0-2) | Bring the `OnScreenKeyboard` for search into v0.2 (about 2 days). In v0.1 the login form is the only typing, once per account |
 | UV-5 | The app can open the keyboard for the next field after Enter | Login form test (G0-1, G0-2) | The user presses OK on each field; with the companion the phone handoff is the recommended path |
-| UV-6 | The CHiQ launcher's WebView receives the arrows and Back (no cursor mode) | G0-2 | Fix the launcher's key bridge; pointer-mode behaviour (§5.6) as the fallback |
+| UV-6 | Which keys of the TV's remote the Android app's page receives by itself | The key test of `US-52b` | The app sends the others as messages (ADR-0021 §5) |
 | UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Key log (G0-2) | Those rows of §6 stay unused on the CHiQ |
 | UV-8 | On the iPhone Home Screen app, inline playback filling the viewport in landscape keeps our overlay and is smooth | G0-3 | Use the system full-screen player in landscape and keep our controls in portrait only |
 | UV-9 | The iPhone camera opens the QR code's tailnet address in Safari | Scan test (G0-3) | Keep the code entry from the app (Accounts → Send to TV) as the only path; it is the way to send saved accounts on the iPhone in any case |

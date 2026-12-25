@@ -38,6 +38,8 @@ export * from './handoff/index.ts';
 export * from './search/index.ts';
 // Smart categories: a filter over the accounts' whole catalogues (US-64, its design).
 export * from './smart/index.ts';
+// Salon's own categories: a language and a theme over every account's lists (US-72, its design).
+export * from './salon/index.ts';
 // The PlaybackController's module (L7, PLT; PLY-01a): `createPlaybackController`, the lease, the
 // stand-in route selector, the construction types, seams, timings and the US-47 machine as data.
 export * from './playback/index.ts';

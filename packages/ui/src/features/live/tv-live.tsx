@@ -21,8 +21,7 @@ import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
-import { isFavourites } from './lists.ts';
-import { starIdOf } from './live-model.ts';
+import { isFavourites, starIdOf } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
 
@@ -53,6 +52,7 @@ export const TV_CATEGORIES: ListLayout = {
 /** The channel's plate comes into the window once the focus has rested (05 §2.9). */
 const WINDOW_REST_MS = 300;
 
+export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
 
 /** What the painter takes of the screen around it. */
@@ -93,8 +93,12 @@ export function channelRows<E extends LiveEntry, R>(
             />
           </span>
           <span class={cx(tvStyles.number, tabularNums)} data-part="number" />
-          <bdi dir="auto" class={cx(tvStyles.name, truncate)} data-part="name" />
-          <bdi dir="auto" class={cx(tvStyles.programme, truncate)} data-part="programme" />
+          <span class={tvStyles.name}>
+            <bdi dir="auto" class={truncate} data-part="name" />
+          </span>
+          <span class={tvStyles.programme}>
+            <bdi dir="auto" class={truncate} data-part="programme" />
+          </span>
           <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
           <span class={visuallyHidden} data-part="also" />
         </button>

@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22: what follows from the pictures (US-09 AC4, US-16 AC2, US-23 AC2, US-26 AC2, US-27 AC1, AC2 and AC4, US-29 AC3, US-33 AC2, US-40 AC2, US-65 AC1, AC2, AC3 and AC5, US-69 AC1, §5.1's fonts, placeholder and logo rows), and the changes the owner said yes to, J1 to J18 of UX §5.4 (US-05 AC9, US-09 AC1, US-12 AC3 and AC5, US-16 AC1 and AC2, US-34 AC1 and AC2, US-42 AC1 and AC3, US-63 AC1, US-65 AC1, US-66 AC1, US-69 AC1, US-70 AC1 and AC9). Amended 2026-12-23 for what the second pictures settled: US-23 AC2, US-34 AC1, US-35 AC1, US-65 AC3 and AC5, US-70 AC6; for OD-23, the search in every account: `ACC-14`, US-37 AC3, US-69 AC7; and for OD-24 to OD-26 (`CORE-20`): new story US-71, one card per film and per series (`MOV-08`, `ACC-14`, US-69 AC3 and AC7, US-70 AC2). Proposed 2026-12-24 with its design: the story US-64, smart categories (`PERS-10`, `MOV-03`, `HOME-04`, `HOME-05`). Amended 2026-12-24: US-64 AC7 (OD-27), US-37 AC4 (one more refresh after a change of the rules, AM-40), and the idle screensaver is `PERS-12`. |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22: what follows from the pictures (US-09 AC4, US-16 AC2, US-23 AC2, US-26 AC2, US-27 AC1, AC2 and AC4, US-29 AC3, US-33 AC2, US-40 AC2, US-65 AC1, AC2, AC3 and AC5, US-69 AC1, §5.1's fonts, placeholder and logo rows), and the changes the owner said yes to, J1 to J18 of UX §5.4 (US-05 AC9, US-09 AC1, US-12 AC3 and AC5, US-16 AC1 and AC2, US-34 AC1 and AC2, US-42 AC1 and AC3, US-63 AC1, US-65 AC1, US-66 AC1, US-69 AC1, US-70 AC1 and AC9). Amended 2026-12-23 for what the second pictures settled: US-23 AC2, US-34 AC1, US-35 AC1, US-65 AC3 and AC5, US-70 AC6; for OD-23, the search in every account: `ACC-14`, US-37 AC3, US-69 AC7; and for OD-24 to OD-26 (`CORE-20`): new story US-71, one card per film and per series (`MOV-08`, `ACC-14`, US-69 AC3 and AC7, US-70 AC2). Proposed 2026-12-24 with its design: the story US-64, smart categories (`PERS-10`, `MOV-03`, `HOME-04`, `HOME-05`). Amended 2026-12-24: US-64 AC7 (OD-27), US-37 AC4 (one more refresh after a change of the rules, AM-40), and the idle screensaver is `PERS-12`. Added 2026-12-25 with their design (OD-29, OD-30, [ADR-0024](adr/0024-salon-categories.md)): the stories US-72, Salon's own categories (`PERS-13`), and US-73, the film database (`MOV-15`); with them US-58 AC1, US-64 AC2 and AC3, L7 and L8. |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -310,7 +310,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ACC-12 | Stalker portal source | W | Later | Needs native HTTP or a server proxy |
 | ACC-13 | Trial journal | W | Later | |
 | ACC-14 | [MOONSHOT] One catalogue across several providers | W | v0.1 lite → companion | (amended 2026-12-20, OD-14, OD-15) v0.1 lite: the account chooser with **All accounts** by default, grouped Live TV, Home from every account, one rail across the accounts for Movies and Series (US-67, US-68, US-69; [ADR-0020](adr/0020-several-accounts-together.md)). ~~One card per title waits for the companion (OD-14 step 3).~~ (amended 2026-12-23, OD-23) The search of v0.2 covers every account that takes part, from its first day (US-37). (amended 2026-12-23, OD-24) One card per film and per series comes in v0.2, on the device (US-71). |
-| ACC-15 | Protected credential storage | M | v0.1 → Later | v0.1: the browser's storage for the app's address, with honest limits (§5.6). Later: Android Keystore in a native APK, and a server vault if approved. |
+| ACC-15 | Protected credential storage | M | v0.1 → Android app | v0.1: the browser's storage for the app's address, with honest limits (§5.6). (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) In the Android app: Android's Keystore, before its first real install (`AND-03b`). A server vault, if approved: Later. |
 
 #### Navigation and remote input (NAV)
 | ID | Feature | Pri | Release | Notes |
@@ -319,7 +319,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | NAV-02 | Consistent Back key | M | v0.1 | An app-managed screen stack plus one history "trap" entry (US-12, ADR-0006). Includes "Back jumps to the top of a long grid" (US-12 AC5). |
 | NAV-03 | Magic Remote pointer | M | v0.1 | |
 | NAV-04 | Colour-key shortcuts | S | Later (was R2) | UNVERIFIED whether browsers deliver these keys |
-| NAV-05 | Media keys | S | v0.1 | Where the browser or the `DIST-07` launcher delivers them |
+| NAV-05 | Media keys | S | v0.1 | Where the browser or the Android app delivers them |
 | NAV-06 | Fast scrolling | S | v0.2 lite → Later | v0.2: scrolling speeds up while a key is held. Later: A–Z letter rail. ("Back jumps to the top" moved to `NAV-02`, US-12 AC5.) |
 | NAV-07 | Global quick menu | C | Later (was R2) | |
 | NAV-08 | Touch gestures | C | v0.1 lite → Later (OD-14 item 2) | (amended 2026-12-20) v0.1 lite: in the player, double-tap to seek, a vertical swipe for the volume, a sideways swipe on live (US-42c). Swipe down to close and pinch stay Later. |
@@ -407,6 +407,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
+| **MOV-15** (new) | **Film database (TMDB)** | M | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked at night by the home server with the owner's key (US-73) |
 
 #### Series (SER)
 | ID | Feature | Pri | Release | Notes |
@@ -455,7 +456,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ID | Feature | Pri | Release | Notes |
 |---|---|---|---|---|
 | PLY-01 | Player controls, the same on every device | M | v0.1 | |
-| PLY-02 | Native Android TV player (Media3) | S | Later (was R2) | Ships with a native APK (`DIST-01`) |
+| PLY-02 | Android's own player (Media3) | S | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) In the Android app, on the TV, the phone and the tablet, under the same screens: more formats, Dolby sound where the device decodes it, the languages inside a film (`AND-04`) |
 | PLY-03 | Web playback engine | M | v0.1 | |
 | PLY-04 | Audio tracks | S | v0.1 | Only where the playback engine exposes tracks (§6). Late on the cut list (§3.5). |
 | PLY-05 | Built-in subtitles | M | v0.1 | **Not cuttable** (OD-01). Needed when subtitles are separate tracks; burned-in subtitles need nothing. G0a checks which. |
@@ -466,7 +467,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PLY-10 | Playback speed | W | Later | Not supported on LG |
 | PLY-11 | Sleep timer | C | Later (was R2) | |
 | PLY-12 | Picture-in-picture | C | Later (was R2) | |
-| PLY-13 | Open in an external player | M | v0.1 | VLC on the iPhone; an Android "open with" request through the `DIST-07` launcher on the CHiQ; copying the link on desktop |
+| PLY-13 | Open in an external player | M | v0.1 | VLC on the iPhone; an Android "open with" request on Android, from the browser or from the app; copying the link on desktop |
 | PLY-14 | Recovery from stalls and expired tokens | M | v0.1 | |
 | PLY-15 | Stats overlay | C | Later (was R2) | In v0.1, `DIAG-10` records the timings |
 | PLY-16 | AirPlay / Cast | C | Later (was R2) | |
@@ -507,6 +508,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PERS-10 | Smart categories (saved filters) | M | v0.2 | **OD-09:** rating ≥ N, year, language chips, genre; built from the companion's whole-catalogue index (`US-64`) |
 | PERS-11 | "You may like" recommendations | C | Later (07 §6.2, OD-20) | **OD-09:** from the household's own watch history, computed on the home server, no outside service (`REC-01`) |
 | PERS-12 | Idle screensaver | C | Later | `PERS-10` until 2026-12-24, an ID that smart categories had too |
+| **PERS-13** (new) | **Salon's own categories** | M | v0.2 | **OD-29:** one list for all accounts, a language and a theme each, Arabic first; by default in place of the provider's categories, which stay one step away (US-72) |
 
 #### Sync (SYNC)
 | ID | Feature | Pri | Release | Notes |
@@ -544,7 +546,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SET-03 | Home server settings | S | Later (was R2) | |
 | SET-04 | Data and privacy | S | v0.1 | |
 | SET-05 | About and legal | M | v0.1 | |
-| SET-06 | App updates | C | Later (was R2) | For a native APK. The web app updates itself (`SRV-20`). |
+| SET-06 | App updates | C | Android app, step 2 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) The Android app sees a new version on the home server and hands it to Android (`AND-08`). The web app updates itself (`SRV-20`). |
 | SET-07 | Advanced settings | C | Later (was R3) | |
 | SET-08 | What's new | C | Later (was R3) | |
 | DIAG-01 | Account status | M | v0.1 | |
@@ -612,13 +614,13 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SEC-06 | App lock | C | Later (was R3) | |
 | SEC-07 | Third-party keys kept on the server | C | Later (was R3) | |
 | **SEC-08** (new) | **Content-free build check:** the build fails if it contains hostnames outside an allowed list, anything that looks like a credential, or images other than the app's own icons | M | v0.1 | |
-| DIST-01 | Android TV APK (thin shell + Media3) | S | Later (was R2) | |
+| DIST-01 | Salon's Android app on the TV | S | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) One app for the TV, the phone and the tablet: the same screens, Android's own player under them, open with the home server off (US-18 AC5) |
 | DIST-02 | Packaged LG app (`.ipk`) | C | Later; v0.1 cond. | Comes forward only if the LG browser fails a G0a go criterion (§9.1, OD-02 D-9): a thin packaged shell that opens the hosted origin, plus `SRV-14`. About 3 + 2 agent-days and 30 minutes of owner setup (UNVERIFIED estimate). |
 | DIST-03 | iPhone Home Screen app | M | v0.1 | |
-| DIST-04 | Android phone/tablet | C | Later | |
+| DIST-04 | The same app on an Android phone or tablet | C | Android app, step 1 | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) With picture-in-picture and sound only from step 2 (`AND-09`) |
 | DIST-05 | Future platforms | W | Later | |
 | **DIST-06** (new) | **Opening the app on the TVs, at a fixed address:** a stable LAN address and tailnet name, a shortcut on each TV, and setup notes | M | v0.1 | |
-| **DIST-07** (new) | **CHiQ WebView launcher:** a tiny APK that opens one Salon address, entered once (the production address for the household; the staging address for G0b and QA), in a full-screen WebView and never navigates the page anywhere else. It passes remote keys and Back to the page, hands streams to other apps (VLC), shows a "server unreachable" screen and has a launcher banner. It bundles no app code, no address and no native player. | M | v0.1 | **The default CHiQ route** (OD-02 D-2). The unsigned APK is built in GitHub Actions (D-3) and signed on the laptop (needs a JDK, OD-05; two offline copies of the keystore). A TV browser becomes the fallback only if G0a shows one passes every CHiQ check. About 2 days. |
+| **DIST-07** (new) | ~~WebView launcher for the TV~~ | — | Dropped | (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) Never built: the Android app (`DIST-01`) takes over its duties. **Where this document still names the launcher, read that app;** where it says that the launcher holds no code or shows "Can't reach the Salon server", that no longer applies: the app has its own files and opens without the server. |
 
 **Sizes.** **v0.1:** 85 IDs (69 Must, 16 Should), plus `I18N-06` if G0a calls for it, and `DIST-02` with `SRV-14` if the LG browser fails a go criterion (D-9). About 30 of them are enablers backed by the non-functional requirements (PERF, SEC, A11Y, I18N, SRV) or take a day or less each. **v0.2:** 10 IDs (7 Must, 3 Should). (amended 2026-12-21, OD-16, OD-17) `ONB-05` and `SRV-19` are built in round 14, and `MOV-14` (Should) is new in v0.1. (amended, OD-03) The old R1 had 91 IDs: search, the phone handoff, export/import, fast scrolling and the device report moved to v0.2, while the language work (OD-01), the French menus and the CHiQ launcher moved in.
 
@@ -674,7 +676,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 *As P1 on the couch, I want to send the accounts saved on my phone or laptop to the TV, all at once if I like, so that I never type a password with a remote.*
 - **AC1** (amended) Given TV mode and a companion that offers the handoff, when I choose **Receive from my phone** (on the welcome screen, in the account form, next to **Add account** in Accounts, or on the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min).
 - **AC2** (amended) Given the code, when I open Accounts, then **Send to TV** on my phone or laptop, then:
-  - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (20 at most), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
+  - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (40 at most; 20 before 2026-12-24), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
   - new details can be sent too, from there or from the QR page: the phone runs `ONB-06` on them first
   - the TV receives the accounts within **3 s** and lists them (AC9)
 - **AC3** (amended; **Replace** was the default before OD-16) Given a received account has the same server and the same user name as an account saved on the TV, then keeping it **updates** that account in place: its name, place, favourites, progress and language choices stay, and no copy is added. If its check fails or gets no answer, the saved account stays as it was.
@@ -695,7 +697,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   - a status badge with text and an icon
   - the expiry countdown
   - a marker on the active account
-- **AC2** Given 20 saved accounts, then the list stays usable and smooth.
+- **AC2** Given 40 saved accounts (20 before 2026-12-25: the owner's household has 22), then the list stays usable and smooth. UNVERIFIED with 40 on a TV.
 - **AC3** I can rename and delete an account. Deleting asks for confirmation and doesn't delete the library, because the library is keyed by host (`LIB-05`).
 - **AC4** Given Accounts opens, then each account's status is refreshed at most **once every 30 s** (`PERF-09`).
 
@@ -791,17 +793,17 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC1** (C-10) The production app has one fixed address per network, with **no port in the URL**: `http://<server-lan-address>/` on the LAN (the TVs use it) and `http://salon.<tailnet>.ts.net/` on the tailnet (the iPhone and the laptop). Neither changes when the server or the router restarts. The staging copy answers on port `8080` at the same two names. It's for testing with the QA account only, and no household device bookmarks it.
 - **AC2** Setup notes cover each TV:
   - LG: open the address in the web browser and pin it to the TV's Home launcher, if the browser offers that (UNVERIFIED, G0a)
-  - CHiQ: install the `DIST-07` launcher, the default route (OD-02 D-2). A TV browser is used instead only if G0a shows one passes every CHiQ check (§9.1).
+  - Android TV: install Salon's Android app (AC5). A TV browser only until then.
 - **AC3** Given a device always uses the same address, then its accounts and library survive server restarts and app updates.
 - **AC4** The iPhone uses the **tailnet address both at home and away**, so it has one origin and one storage. Tailscale stays on (VPN On Demand, OD-02 D-15).
-- **AC5** (`DIST-07`) The CHiQ launcher:
-  - appears on the Android TV home screen with a banner, and opens the stored Salon address full screen. The address is entered once and nothing is baked into the build; the household uses the production address, G0b and QA use the staging address (D-8).
-  - allows plain HTTP to any host, because the provider's API, its stream hosts (after the 302) and its posters are plain HTTP on hosts the user types and that change. The page itself stays on the stored address: the launcher refuses to navigate the page to any other address, and its `SalonHost` bridge answers only while the page is on that address. (amended 2026-12-07: "plain HTTP for that one host only" would block playback, because Android applies that rule to every request the WebView makes)
-  - passes every remote key Android delivers to the page, including Back and the media keys; a long press on Home still leaves the app
+- **AC5** (`DIST-01`, `DIST-04`) (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) The Android app, one for the TV, the phone and the tablet:
+  - appears on the Android TV home screen with a banner, and opens Salon full screen from its own files, **with the home server on or off**. It asks for the server's address when a feature needs it (search in every account, the phone-to-TV code); nothing is baked into the build.
+  - allows plain HTTP to any host, because the provider's API, its stream hosts (after the 302) and its posters are plain HTTP on hosts the user types and that change. **The one exception is the page's own address,** which nobody on the network may answer for. The page never leaves it, and the app's bridge answers only there.
+  - gives the page every remote key Android delivers, including Back and the media keys, each press once; a long press on Home still leaves the app
+  - plays with Android's own player (`PLY-02`), one stream at a time, and closes the stream by itself if the page hasn't done it 2 s after the app is hidden (US-47)
   - hands a stream to another app (VLC) when the page asks (`PLY-13`)
-  - shows "Can't reach the Salon server" with **Try again** when the address doesn't answer
-  - contains no app code and no player, so updating the web app never needs a new APK
-- **AC6** The launcher's unsigned APK is built in CI (GitHub Actions, OD-02 D-3) and signed on the laptop with a key that has two offline copies (OD-02 D-2). No IDE is needed.
+  - never takes its screens from the network: a new version of Salon is a new APK (`SET-06`)
+- **AC6** The app's unsigned APK is built in CI (GitHub Actions, OD-02 D-3) and signed on the laptop with a key that has two offline copies (OD-02 D-2). No IDE is needed.
 
 ### E3 — Live TV
 
@@ -932,8 +934,8 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 (new 2026-12-24, `US-64`'s design: **a proposal,** in review with it; what OD-09 item 3 decides is the owner's, the rest is the PO's draft) The design and its measures: [`smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md).
 *As P1, I want the films that answer my own question ("in French, good, recent"), wherever the provider filed them, so that I choose among films I may like and not among 70,000.*
 - **AC1** **What one is.** A smart category is a saved filter over the whole catalogue of films or of series: a lowest rating, years (the last N, or from and to), languages by the chips of US-29, genres, and categories to leave out. All its conditions are met; of several languages or genres, one is enough. A title that doesn't say (no year, no rating, no genre) isn't in a filter that asks about it.
-- **AC2** **Without any setting** there are five at most, by the household's languages: for films **Top rated** (8 and more), **Recent films in French** (7 and more, this year and the three before it; in the first language of the household that an account shows) and **Dubbed into Arabic** (when Arabic is shown); for series **Top rated** and **Dubbed into Arabic**. Each can be hidden. One for which every account that takes part has answered, and none has a title, isn't offered the next time the section opens; an account that hasn't answered keeps it there. It is offered again when an account, an index or what the household hides changes.
-- **AC3** **Where they show.** In the rails of Movies and Series, after Favourites and before the provider's categories; the very first opening still lands on the provider's first category. On Home, one row at the foot when it has something to show (two at most, chosen by the household); it is never waited for and never moves the focus.
+- **AC2** **Without any setting** there are five at most, by the household's languages: for films **Top rated** (8 and more), **Recent films in French** (7 and more, this year and the three before it; in the first language of the household that an account shows) and **Dubbed into Arabic** (when Arabic is shown); for series **Top rated** and **Dubbed into Arabic**. Each can be hidden. (amended 2026-12-25, OD-29: with US-72 these five are entries of Salon's list: Top rated, Dubbed into Arabic, and the years and New arrivals in place of Recent films) One for which every account that takes part has answered, and none has a title, isn't offered the next time the section opens; an account that hasn't answered keeps it there. It is offered again when an account, an index or what the household hides changes.
+- **AC3** **Where they show.** In the rails of Movies and Series, after Favourites and before the provider's categories; the very first opening still lands on the provider's first category (amended 2026-12-25: with US-72, on the first entry of the household's first language). On Home, one row at the foot when it has something to show (two at most, chosen by the household); it is never waited for and never moves the focus.
 - **AC4** **The order** is one: the titles added last come first. The rating says who is in, never who is first: the providers' ratings aren't measured, and a film rated 10 by its only viewer isn't in "Top rated" (a rating above 9.5 counts as none).
 - **AC5** **Several accounts.** Under All accounts a title is one card, by the rule of US-71 AC1; two copies without a year stay two cards. The list comes a page at a time, 500 cards at most, and while the person is among the cards, none on screen moves or changes its picture (US-71 AC3), and those just below stay in the list, also when an account that answers late has a newer copy of them: only a film that wasn't there, and is newer, waits until the grid is back at its top or left. With one account chosen, or one alone that takes part, only its titles, and no copies are joined: HD and 4K are two posters (US-71 AC12).
 - **AC6** **What the household hides stays hidden:** content languages (US-63), hidden categories (US-48) and adult titles (US-49), by the same rule as the lists and the search.
@@ -941,6 +943,33 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC8** **Make your own,** on the phone, the tablet and the laptop: a name, the conditions of AC1, and how many titles each account has for them while one chooses. Twenty at most. A genre is offered only when an account's lists have genres. **On the TV one only chooses among them;** nothing is typed with the remote.
 - **AC9** **Kept** on the device, and in the backup file (US-41). One that a newer Salon wrote with a condition this one doesn't know isn't shown, rather than shown without that condition; it is lost if the household changes its smart categories on that older Salon.
 - **AC10** No device ever holds a catalogue for this: the filter is answered on the home server, one account per request, and the server isn't told which accounts belong together and keeps no filter.
+
+#### US-72 · Salon's own categories — `PERS-13` (M) (OD-29, v0.2)
+(new 2026-12-25, with its design, [ADR-0024](adr/0024-salon-categories.md): what OD-29 and OD-30 decide is the owner's, the rest is the PO's)
+*As P1, I want one list of categories for all our accounts, in our languages and by what they are about, so that I look for "Arabic sport" and not for the way each subscription writes it.*
+- **AC1** **One list.** Given one or more accounts take part, Live TV, Movies and Series show Salon's categories: a language, then a theme in it (ADR-0024 §1), each with what every account has of it. A category that the household sees is in at least one of them, also when its name says nothing Salon knows ("Others"); an account that was added brings its own without any setting. Whoever answers first, the entries keep their order, and none appears or goes under the focus: an account that answers late adds to the entries there are. Under **Others,** its lists can be chosen by the names their providers gave them.
+- **AC2** **The order** is Arabic, French, English to start with, then Subtitled, Language not said, and Other languages when they are shown. The household can change the order of the three; the order of the sound (US-44) doesn't change with it.
+- **AC3** **Short, and a way between languages.** A language has at most 12 entries; past that, always the same themes stand together in Others. On the TV, Left on the rail opens the list of the languages: from an Arabic entry to French takes three presses, to English four, and lands on the same theme when that language has it. No entry is empty.
+- **AC4** **A name without a language** is shown under **Language not said**, by its theme; when the home server answers, its films and series also by their own genre. When its own titles, or nearly all other lists of its account, say one language, it is in that language instead, after the lists that say it themselves. That guess gives no language chip and hides nothing.
+- **AC5** **What is hidden stays hidden:** a category hidden by hand (US-48), by the content languages (US-63) or as adult (US-49) gives nothing to any of Salon's categories. When the household shows adult lists, they are in one category of their own, the last, and in no other: no year, no New arrivals, no Others, no genre. A list that the household showed by hand is always in one.
+- **AC6** **The provider's categories are one step away:** the last row of the rail opens them as they are today, the sheet of an entry names the lists it is made of and opens each, and a setting shows them first.
+- **AC7** **While an entry is read.** Its first rows are there as soon as a provider's category would be. The foot says how many lists of how many are read; the count is "and more" until all are. Nothing on screen moves or changes its place; Sort waits until the list is whole. At most one list at a time is asked of a server, and two accounts of one server are read as one only when their lists are the same; when they differ, each is read, so that no channel is missing. A TV holds at most 5,000 channels, or 10,000 copies of films or series; past that the foot says so and leads to the provider's categories.
+- **AC8** **Zapping** (US-20) goes through the channels that the entry had when the channel was chosen, in its order, and starts over at the end. A line of ornaments is no channel.
+- **AC9** **Films by year.** Movies has a category for this year and for each of the two before it, all languages together, newest added first. When the home server answers, each has its genres under it, one of which can be chosen. A film whose year is known is only in its own. **Left on a year** gives that year in one of the household's languages, with its own genres: "French comedies of 2025" can be found.
+- **AC10** **A country** can be chosen where Arabic lists name two or more, and only that country's lists are then read: as a row under the open entry, whose choice is kept (OD-30).
+- **AC11** **Without the home server** all of this works from the names of the lists, but for what only it can answer: Top rated, a genre under a year, a year that no list names. While there is no index, or one is being prepared, the lists of the entry are there; a grid is never empty because of it.
+- **AC12** **What the household did stays:** favourites, what it hid or showed, its order in a grid, its own smart categories (US-64). Taking one of Salon's categories off the rail hides nothing of what is in it elsewhere; Salon says so, and Settings brings it back.
+- **AC13** No name of a category, a channel or a film leaves the device for this. The rules are checked by numbers alone (ADR-0024 §8).
+
+#### US-73 · What the provider leaves empty, from a film database — `MOV-15` (M) (OD-29, `CMP-06`, v0.2)
+(new 2026-12-25, with ADR-0024 §9)
+*As P1, I want the genre, the year and the rating of films whose provider gives none, so that "Films 2026, comedy" shows the comedies.*
+- **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, when the title and the year agree with it; or one single answer with the same title and the same year), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
+- **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
+- **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted, and no backup of the home server has it. When it is only missing where it should be, Diagnostics says so.
+- **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
+- **AC5** **At night, slowly:** between 01:00 and 07:00, one request at a time, 4 a second at most. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built.
+- **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
 
 ### E5 — Series
 
@@ -1075,7 +1104,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-47 · Release the connection — `PLY-27` (M)
 *As the household, we want a device that isn't being watched to free the account's single stream.*
-- **AC1** Given playback, when the page is hidden (another app opened, the TV switched input, the screen locked, the tab hidden), then the stream stops and the player lets go of its source **within 2 s**. A film or episode position is saved first.
+- **AC1** Given playback, when the page is hidden (another app opened, the TV switched input, the screen locked, the tab hidden), then the stream stops and the player lets go of its source **within 2 s**. A film or episode position is saved first. (amended 2026-12-25, OD-22, [ADR-0021](adr/0021-android-app.md)) **On a phone or a tablet, the Android app has two exceptions:** the film goes on in the picture-in-picture window, or by its **sound only** when the person asked for that. Either still counts as the account's one stream. Never on a TV.
 - **AC2** Given live playback with **no input for 4 h**, then "Still watching?" appears. If nobody answers within 60 s, playback stops.
 - **AC3** Leaving the player with Back always stops the stream and lets go of the source. Coming back to the player starts again with a fresh URL.
 - **AC4** Once playback has stopped, the network log shows no further requests to stream URLs.
@@ -1227,6 +1256,8 @@ It appears once per provider host, as a step after the first successful login on
   - the provider hosts the user entered, and the servers they redirect to
   - the image hosts named in the provider's data
 
+  (amended 2026-12-25, OD-29) The home server asks one address more, TMDB's, as US-73 says; a device never does.
+
   A network log of a full test session confirms this.
 - **AC2** (`SEC-02`) Usernames and passwords are hidden in the UI, logs, error details and Diagnostics, including inside stream URLs (`/live/U•••/•••/123.m3u8`).
 - **AC3** (`SEC-03`) The server answers only on the LAN and the tailnet, with no port forwarding on the router. From v0.2, the companion API refuses any request that doesn't come from the home LAN range or the tailnet range (`100.64.0.0/10`).
@@ -1285,7 +1316,7 @@ It appears once per provider host, as a step after the first successful login on
 
 #### US-67 · Grouped Live TV — `ACC-14` lite (L)
 *As P2, I want one Live TV with the channels of all our accounts, so that I don't need to know which account has which channel.*
-- **AC1** Given the view **All accounts**, "Live TV from every account" on and two or more accounts taking part, then the Live TV rail has one entry per category across the accounts ("FR | Sports" and "fr - SPORTS" are one entry), Favourites first, then the account in use's categories in its order, then the others.
+- **AC1** Given the view **All accounts**, "Live TV from every account" on and two or more accounts taking part, then the Live TV rail has one entry per category across the accounts ("FR | Sports" and "fr - SPORTS" are one entry), Favourites first, then the account in use's categories in its order, then the others. (amended 2026-12-25, OD-29: with US-72 the section opens on Salon's categories, and this rail is "Provider's categories")
 - **AC2** Given I open an entry, then one category per account is loaded, side by side, each through the size guard; an account that fails or is too big is left out with one quiet line at the list's foot, and the others show.
 - **AC3** Given two accounts have the same channel with no conflicting language, then it is **one row** with "2 sources"; OK plays the first source (the account in use's first); CH± walks the entry's rows across accounts, and the player names the account playing.
 - **AC4** Given a grouped row fails, then its other sources are offered (or tried) at once under US-65's setting, with no search.
@@ -1346,7 +1377,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | First JavaScript download (shell, Home, focus system, Xtream adapter), compressed | **≤ 150 KB** |
 | Each screen's JavaScript, loaded when needed, compressed | ≤ 60 KB |
 | Playback engine libraries (hls.js and others) | Loaded only on devices that need them; not part of the first download |
-| CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB (amended 2026-12-20, `DOC-0020`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
+| CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB, ≤ 50 while the TV has its old and its new styles at once (`UI-20` at the latest) (amended 2026-12-20, `DOC-0020`, and 2026-12-25, `UI-21`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
 | Fonts | One bundled family, Rubik, for Latin and Arabic: **≤ 28 KB in the first download** (Latin, 27.6 KB measured) and **≤ 20 KB when Arabic text is on screen** (19.0 KB measured). (amended 2026-12-22, OD-22 item 6: the owner's written exception for US-57 AC1) On the screens of the prayer times and adhkar option only: one naskh typeface for the texts, ≤ 35 KB (30 KB measured). This replaces the Arabic font of `I18N-06`. |
 | The app's own icons and images | ≤ 50 KB in total, SVG preferred |
 | First load in total (excluding provider data and posters) | ≤ 400 KB |
@@ -1452,7 +1483,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | The owner's M920q (**with the companion**; before it, the server never receives a credential) | Handoff (`SRV-19`, the accounts the person ticked) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later, and only if the owner approves `SRV-11` (Q5). |
 | Staging origins (`:8080`) | Testing a build before promotion | Only the dedicated QA account, never the household's (OD-02 D-8) |
 | An external player (VLC) | Only when the user explicitly asks, after the `SEC-04` warning | That app's own history |
-| **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs | — |
+| **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs (amended 2026-12-25, OD-29: the home server asks TMDB, with a key of its own and never with an account's credentials, US-73) | — |
 
 **Rules**
 - **S1. Nothing built in.** No credentials, provider hosts or personal data in the code, the build, the repository, the documents or the server configuration. Enforced by `SEC-08`.
@@ -1527,7 +1558,7 @@ These describe **what** the architecture must make possible. The architect decid
 | Device | v0.1 | v0.2 | Later |
 |---|---|---|---|
 | **LG webOS TV** | The web app in the **LG web browser**, at the LAN address, pinned to the TV's Home if the browser allows it. **If the LG browser fails a G0a go criterion:** the packaged `.ipk` shell (`DIST-02`) comes forward, with Developer Mode kept alive (`SRV-14`) (OD-02 D-9). | Same | Packaged `.ipk` through Developer Mode (`DIST-02`, `SRV-14`), if it hasn't come forward already |
-| **CHiQ Android TV** | The web app inside the **`DIST-07` WebView launcher** at the LAN address (OD-02 D-2). A TV browser only if G0a shows one passes every CHiQ check. | Same | **Native APK with the Media3 player** (`DIST-01`, `PLY-02`). The app is inside the APK, so the main features work when the server is off. |
+| **Android TV** | (amended 2026-12-25, OD-22, ADR-0021) The web app in a TV browser | **Salon's Android app** (`DIST-01`, `PLY-02`, US-18 AC5): the same screens in it, Android's own player under them, and the main features work when the server is off | Same |
 | **iPhone** | **Safari Home Screen app** at the tailnet address, at home and away, after both TVs | Same, plus login on the TV from the phone (it sends) | Plus the relay for MKV (`SRV-02`) and sync |
 | **Laptop / desktop** | Any recent browser (LAN or tailnet) | Same | Same |
 
@@ -1595,8 +1626,8 @@ Legend: ✓ works · **✓?** expected but UNVERIFIED (checked at G0a) · ⚠ pa
 | L4 | **No circumvention:** no DRM removal, no getting around geographic blocks, no credential sharing. Provider tokens are followed normally and never removed or rewritten. | Architecture review |
 | L5 | **Household only:** the server is reachable only on the LAN and the tailnet, never publicly. One account is never fanned out to several viewers. The relay (Later) opens **at most one upstream stream per account** (`SRV-05`) and stores nothing. | `SEC-03`; `SRV-05` Later |
 | L6 | **Disclaimer** on the first-launch screen (short) and in About (full): *"Salon is a media player. It contains no channels, videos or playlists. You are responsible for having the rights to the sources you add."* | `ONB-01`, `SET-05` |
-| L7 | **No store publication.** We install by sideloading and self-hosting only. If that ever changes, review again: Google Play and App Store rules, the GPLv3 FFmpeg extension (a native APK), TMDB attribution if we ever call TMDB ourselves, and the app's name. | Release checklist |
-| L8 | **Metadata:** we show only what the provider returns. We don't scrape panels or websites. Any later TMDB use goes through the owner's own key and follows TMDB's terms (UNVERIFIED: their current terms). | `SEC-07` (Later) |
+| L7 | **No store publication.** We install by sideloading and self-hosting only. If that ever changes, review again: Google Play and App Store rules, the GPLv3 FFmpeg extension (a native APK), TMDB attribution, which US-73 brings into About, and the app's name. | Release checklist |
+| L8 | **Metadata:** we show only what the provider returns. We don't scrape panels or websites. (amended 2026-12-25, OD-29) Where the provider gives no genre, year or rating, TMDB may (US-73), through the owner's own key and under TMDB's terms, read on 2026-12-24: non-commercial, nothing kept over 6 months, its logo and notice, no use with an AI application. | US-73, `SEC-07` (Later) |
 | L9 | **Recording stays parked** (`LIVE-22`): it carries legal and provider-terms questions and contradicts "the relay stores nothing". **Downloads (`MOV-13`) are in the plan since OD-21,** on the phone only, for the household's own use, of what its account gives access to; nothing is kept on the server. The provider's terms still count: the ADR that chooses the way weighs them. | This PRD (Won't), OD-21 |
 
 L1–L9 are recorded as [ADR-0001 "Content-free, household-only player"](adr/0001-content-free-household-only-player.md). Any feature that touches L1–L9 needs a PO review.
@@ -1777,6 +1808,8 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | MOV-14 (OD-17) | US-70 | v0.1, round 14 |
 | MOV-08 (OD-24) | US-71 | v0.2 |
 | MOV-03 (filters), PERS-10, HOME-04, HOME-05 (OD-09) | US-64 (proposed) | v0.2 |
+| PERS-13 (OD-29) | US-72 | v0.2 |
+| MOV-15 (OD-29) | US-73 | v0.2 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |

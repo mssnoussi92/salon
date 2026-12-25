@@ -7,7 +7,7 @@
 // - `yes`: desktop browsers, the iPhone (the Files app), and an Android phone or tablet
 //   (`android-browser`, OD-13).
 // - `no`: the TVs. The LG's browser and the CHiQ's launcher have no file picker worth offering, and
-//   a TV has no subtitle files on it; the Android APK (D-9 only) has none either.
+//   a TV has no subtitle files on it. The Android app has no row, so none either (android-app.ts).
 // - `touch`: `android-tv-browser`, offered only when the user agent said a phone or a tablet (the
 //   device's `uiModeHint` is `touch`), never on a TV's. It was written for phones, which shared
 //   that family; since OD-13 they are `android-browser` (`yes`, the same answer they had), and no
@@ -23,7 +23,6 @@ export const SUBTITLE_FILE_TABLE: Readonly<Record<string, Offer>> = {
   'lg-webos-app': 'no',
   'android-launcher': 'no',
   'android-tv-browser': 'touch',
-  'android-apk': 'no',
   'android-browser': 'yes',
   'ios-safari': 'yes',
   'ios-standalone': 'yes',

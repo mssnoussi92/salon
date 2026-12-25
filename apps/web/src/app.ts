@@ -103,6 +103,7 @@ import {
 import {
   derived,
   type CompanionClient,
+  type DeviceInfo,
   type HttpTransport,
   type StorageFactory,
 } from '@salon/core/ports';
@@ -269,11 +270,13 @@ function asksForPseudoLocale(search: string): boolean {
 }
 
 /**
- * `?stage=on`: the TV's Live TV, Movies and Series on their stage (UI-21), a trial. Without it they are as
- * they were, and none of its code is loaded. Goes when the household's TV has decided.
+ * The TV's Live TV, Movies and Series on their stage (UI-21), a trial: in the household's test app
+ * (`SalonLauncher/1`), and where `?stage=on` asks for it; `?stage=off` says no there too. Elsewhere they are
+ * as they were, and none of its code is loaded. Goes when the household's TV has decided.
  */
-function asksForTvStage(search: string): boolean {
-  return new URLSearchParams(search).get('stage') === 'on';
+function asksForTvStage(search: string, family: DeviceInfo['family']): boolean {
+  const asked = new URLSearchParams(search).get('stage');
+  return asked === null ? family === 'android-launcher' : asked === 'on';
 }
 
 /**
@@ -742,7 +745,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
   const filePicker = subtitleFilesFor(profile.id, device);
-  const tvStage = asksForTvStage(browser.location.search);
+  const tvStage = ui.mode.get() === 'tv' && asksForTvStage(browser.location.search, device.family);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();

@@ -7,6 +7,7 @@ import type { Clock, Unsubscribe } from '@salon/core/ports';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { useLayoutEffect } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { StageLight } from '../stage/types.ts';
 import styles from './tv.module.css';
 
@@ -31,8 +32,10 @@ export function TvStage({ light, tableTop }: TvStageProps) {
   useLayoutEffect(() => {
     const { dataset } = document.documentElement;
     dataset['light'] = light;
+    dataset['tvStage'] = '';
     return () => {
       delete dataset['light'];
+      delete dataset['tvStage'];
     };
   }, [light]);
   return (
@@ -57,6 +60,9 @@ export interface WallWords {
 
 const NO_CHIPS: readonly LanguageChip[] = [];
 
+/** Arabic letters, and the forms they are joined in. */
+const ARABIC = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/;
+
 /** The title's sizes, in rem (05 §2.4): the largest that fits its room, else the last one, cut. */
 const TITLE_SIZES = [5.25, 3.5] as const;
 
@@ -78,8 +84,6 @@ export class WallBoard {
   private readonly ruler: CanvasRenderingContext2D | null;
   private readonly room: number;
   private said = { title: '', facts: '', chips: '' };
-  /** Which of the sizes the title has; none yet. */
-  private size = -1;
   private waiting: Unsubscribe | undefined;
   private next: (() => WallWords) | undefined;
 
@@ -101,6 +105,7 @@ export class WallBoard {
     this.node.dataset['stage'] = 'words';
     const name = document.createElement('bdi');
     name.dir = 'auto';
+    name.className = UTILITY_CLASSES.truncate;
     name.append(this.name);
     this.title.append(name);
     const facts = document.createElement('p');
@@ -150,12 +155,12 @@ export class WallBoard {
 
   /** Measured on a canvas, once: no layout is asked for in the key's frame. */
   private fit(title: string): void {
-    // The width of a title of 1 TV px, with the look's tracking.
-    const width = this.ruler === null ? 0 : this.ruler.measureText(title).width * 0.0096;
+    const arabic = ARABIC.test(title);
+    // The width of a title of 1 TV px, with the look's tracking, which Arabic letters don't have.
+    const width =
+      this.ruler === null ? 0 : this.ruler.measureText(title).width * (arabic ? 0.01 : 0.0096);
     const at = TITLE_SIZES.findIndex((rem) => width * rem * 16 <= this.room);
-    const size = at < 0 ? TITLE_SIZES.length - 1 : at;
-    if (size === this.size) return;
-    this.size = size;
-    this.title.className = cx(styles.title, size > 0 && styles.small);
+    const look = cx(styles.title, at !== 0 && styles.small, arabic && styles.arabic);
+    if (this.title.className !== look) this.title.className = look;
   }
 }

@@ -1,11 +1,12 @@
 // Player engines (03 §3.4.5; ADR-0005 §2). Contract file (CORE-01): a change needs an ADR.
-// Implemented in platform-web (`html5`, `hlsjs`; PLT). Engines are lazy chunks.
+// Implemented in platform-web (`html5`, `hlsjs`; PLT) and, in the Android app, over the `SalonNative`
+// bridge (`media3`; ADR-0021, AND-04). Engines are lazy chunks.
 import type { DeviceInfo } from './device.ts';
 import type { PlaybackSource } from './source.ts';
 import type { Unsubscribe } from './store.ts';
 
 /**
- * `mpegts` (optional) and `media3` (a later APK) are Later. hls.js per profile is data (PLT-03):
+ * `mpegts` (optional) is Later; `media3` is the Android app's (ADR-0021 §4). hls.js per profile is data (PLT-03):
  * OD-08 default as in 03 §3.7, hls.js for live where the profile has no native HLS (desktop, the
  * CHiQ WebView), native `<video>` on the LG and the iPhone; revisit after the owner's device test
  * (G0-4, GT-3).
@@ -16,7 +17,9 @@ export type EngineId = (typeof ENGINE_IDS)[number];
 declare const videoHost: unique symbol;
 /**
  * The place an engine renders into: on the web, the one reused `<video>` element (D8; no second
- * `<video>`, AGENTS.md rule 4). Opaque to the core, which has no DOM; the platform makes it.
+ * `<video>`, AGENTS.md rule 4). For an `underlay` engine it stands for a rectangle of the page, where
+ * the page paints nothing and Android's picture shows through (`player.layout`, ports/native.ts).
+ * Opaque to the core, which has no DOM; the platform makes it.
  */
 export interface VideoHost {
   readonly [videoHost]: true;
@@ -116,8 +119,13 @@ export interface PlayerEngine {
 
 export interface PlayerEngineFactory {
   readonly id: EngineId;
-  /** Media3 in its own Activity = `native-fullscreen` (Later). */
-  readonly presentation: 'embedded' | 'native-fullscreen';
+  /**
+   * `embedded`: in the page (`<video>`). `underlay`: under a transparent page, by the app's own player
+   * (ADR-0021 §4); there is no `<video>`, and the page's controls stay over the picture.
+   * `native-fullscreen`: a player in its own Activity, without the page's controls: the way out for a
+   * device where the page over the picture costs frames (ADR-0021 §1.5).
+   */
+  readonly presentation: 'embedded' | 'underlay' | 'native-fullscreen';
   isAvailable(device: DeviceInfo): boolean;
   /** Lazy: a dynamic import of hls.js and friends. */
   create(host: VideoHost): Promise<PlayerEngine>;

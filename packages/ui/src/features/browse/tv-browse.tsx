@@ -24,6 +24,7 @@ import { isFavourites } from '../live/lists.ts';
 import type { BrowseModel } from './browse-view.ts';
 import { markerOf, type Marker } from './markers.ts';
 
+export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
 
 /** 05 §3.2: 6 × 206, 30 apart; no words under them, 32 from row to row. */

@@ -99,40 +99,50 @@
   position: absolute;
   overflow: hidden;
   contain: strict;
+  box-sizing: border-box;
   margin-inline-start: 6rem;
+  padding-block-start: 0.75rem;
   color: var(--color-text-primary);
   white-space: nowrap;
   will-change: transform;
 }
 
 .twoLines {
-  top: 9.75rem;
+  top: 9rem;
   inline-size: 64rem;
-  block-size: 11.25rem;
+  block-size: 12rem;
 }
 
 /* The facts stand on the title's line (05 §4.7). */
 .oneLine {
-  top: 8.75rem;
+  top: 8rem;
   display: flex;
   align-items: baseline;
   inline-size: 67.375rem;
-  block-size: 7rem;
+  block-size: 8.5rem;
 }
 
+/* A name has its own direction, and its ellipsis at its own end; the box around it has the interface's, so
+   that every row lines up on one side (05 §7.6). */
+.title,
+.name,
+.programme {
+  display: flex;
+}
+
+/* A line of 1.43, for the letters that go low (05 §7.8), in the 100 TV px of the drawing. */
 .title {
-  overflow: hidden;
   font-size: var(--type-wall-2-size);
   font-weight: var(--type-wall-2-weight);
   letter-spacing: var(--type-wall-tracking);
-  line-height: 6.25rem;
-  text-overflow: ellipsis;
+  line-height: 7.5rem;
+  margin-block-start: -0.625rem;
+  margin-block-end: -0.625rem;
 }
 
-.title > * {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* No letters drawn closer where they are joined (05 §7.8). */
+.arabic {
+  letter-spacing: 0;
 }
 
 /* The next size down, on the same line (05 §2.4). */
@@ -144,7 +154,7 @@
   overflow: hidden;
   color: var(--color-text-secondary);
   font-size: var(--type-title-2-size);
-  line-height: var(--type-title-2-line);
+  line-height: 2.875rem;
   text-overflow: ellipsis;
 }
 
@@ -155,6 +165,9 @@
 
 .oneLine .title {
   flex: 0 1 auto;
+
+  /* It gives way to the facts and the chips. */
+  min-inline-size: 0;
   max-inline-size: 48rem;
 }
 
@@ -166,6 +179,52 @@
 .chips {
   flex: none;
   margin-inline-start: 1.5rem;
+}
+
+/* ---- The header as the wall's top line (05 §3.2): 48 → 112, the sections, the accounts, the clock alone
+   at the far end. It lies on the still layer, so it paints no wall of its own and hides nothing. Its parts
+   are known by their place in it: their classes are header.module.css's, in everyone's first download. ---- */
+:root[data-tv-stage] header {
+  background-color: transparent;
+  background-image: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header::after {
+  content: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header > div {
+  flex-wrap: nowrap;
+  block-size: 7rem;
+  padding-block-start: 3rem;
+}
+
+:root[data-ui='tv'][data-tv-stage] header p:first-child {
+  flex: none;
+}
+
+:root[data-ui='tv'][data-tv-stage] header nav {
+  flex: none;
+  order: 1;
+  margin-block-start: 0;
+  margin-inline-start: var(--space-6);
+  margin-inline-end: var(--space-6);
+}
+
+:root[data-ui='tv'][data-tv-stage] header p + div {
+  flex: 1 1 auto;
+  order: 2;
+}
+
+:root[data-ui='tv'][data-tv-stage] header p + div > p:first-child {
+  order: 1;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+
+/* Settings, beside the other sections. */
+:root[data-ui='tv'][data-tv-stage] header nav > div > div:last-child {
+  margin-inline-start: var(--space-2);
 }
 
 /* ---- The columns on the table (05 §3.2): the categories 96 → 396, what one chooses from 430 → 1824,
@@ -326,9 +385,8 @@
 
 .name,
 .programme {
-  display: block;
   font-size: var(--type-body-lg-size);
-  line-height: var(--type-body-lg-line);
+  line-height: 2.5rem;
 }
 
 .number,
@@ -404,7 +462,8 @@
   color: var(--color-text-inverse-soft);
 }
 
-.linen .programme {
+.linen .programme,
+.linen .star {
   color: var(--color-text-inverse);
 }
 

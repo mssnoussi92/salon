@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). §2.3, §3.4.3 and §5.4 describe the export file and its import (US-41, 2026-12-23). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). §3.2, §3.4.5 to §3.4.7, §5.6, §6.4 and §8.2 take in the Android app ([ADR-0021](adr/0021-android-app.md), `AND-01`, 2026-12-25); **where another section still names the `DIST-07` launcher or a Capacitor APK, read that app**. §2.3, §3.4.3 and §5.4 describe the export file and its import (US-41, 2026-12-23). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -47,7 +47,7 @@ flowchart LR
 | 6 | Remote keys are turned into **semantic actions** by per-platform key maps (data). Focus lives in a **logical focus tree**: rows, lists and grids move **by index**, and geometry is used only inside small free-form zones, from rectangles measured once per layout. Every Back source goes through **one app-managed navigation stack plus one history trap entry**. | [0006](adr/0006-input-focus-and-back-navigation.md) |
 | 7 | Data is split across **three IndexedDB databases**. `salon-library` is durable, versioned and never evicted. `salon-cache` is disposable, uses stale-while-revalidate and has a size budget. `salon-diag` holds ring buffers. | [0007](adr/0007-local-data-and-caching-strategy.md) |
 | 8 | A **data worker** owns all provider requests, parsing, normalisation, caching, content-language tagging and the fallback search. **One data runtime per device profile**, fixed after G0a. | [0008](adr/0008-data-worker-for-provider-io.md) |
-| 9 | Delivery: in v0.1, **one web build over plain HTTP** on four origins (production and staging, each on the LAN and the tailnet). The CHiQ opens it through the `DIST-07` WebView launcher. Later: a Capacitor APK with Media3, and the LG `.ipk`. Only the composition root differs between them. | [0009](adr/0009-delivery-per-device.md) |
+| 9 | Delivery: in v0.1, **one web build over plain HTTP** on four origins (production and staging, each on the LAN and the tailnet). Then **one Android app** for the TV, the phone and the tablet, with the same screens inside and Media3 under them ([0021](adr/0021-android-app.md)). Later: the LG `.ipk`. Only the composition root differs between them. | [0009](adr/0009-delivery-per-device.md) |
 | 10 | Home server: CT 110 `salon`. Caddy serves the static files from Step A (production on port 80, staging on 8080; listens on all addresses; gzip only). From v0.2 a separate Node companion API runs as a templated systemd unit with a production and a staging instance. Each service is a module, advertised through `/api/v1/capabilities`. | [0010](adr/0010-home-server-services.md) |
 | 11 | Whole-catalogue search (v0.2): the **server builds an index on demand** with the same Xtream adapter and the same matcher the device uses for its fallback, in a `worker_threads` worker, inside **one memory budget table**. The same index serves huge categories page by page. | [0011](adr/0011-whole-catalogue-search-index.md) |
 | 12 | Phone-to-TV handoff (round 14, OD-16; one or several accounts per code): kept in memory only, read once, protected by a poll token; **the TV polls every 2 s**. No end-to-end crypto, but the envelope is versioned so it can be added later. | [0012](adr/0012-phone-to-tv-account-handoff.md) |
@@ -121,16 +121,16 @@ The lean plan (OD-03) builds less at once; it doesn't change the architecture. E
 | Constraint | Measured fact | Consequence |
 |---|---|---|
 | **Provider is HTTP only** | `https_port` returns Cloudflare 521 | An HTTPS page can't load the streams (mixed content). Every client page is served over `http:`, so there is **no secure context** (ADR-0013). The exit path, if a browser ever blocks our origin, is the deferred HTTPS mode (ADR-0018). |
-| **Mixed content in native shells** | Capacitor's default origin is `https://localhost` (research §3.2) | A later APK uses `androidScheme: "http"` and allows cleartext. UNVERIFIED until that spike. The v0.1 launcher loads our `http:` origin directly and allows cleartext to every host, because the provider's API, stream hosts and posters are plain HTTP; it keeps the page on our origin in code (ADR-0009, AM-20). |
+| **Mixed content in native shells** | Capacitor's default origin is `https://localhost` (research §3.2) | The Android app serves its page at an `http` address of its own and allows cleartext to every other host, because the provider's API, stream hosts and posters are plain HTTP (ADR-0021 §2; it worked on the household's Android TV, `AND-00`). |
 | **`max_connections = 1`** | Measured | See D5. "Account busy" is a first-class error. No preview, prefetch or multiview. |
 | **302 to a per-request token** | Measured; range requests return 206 | Always request the **original** URL. Never cache, store or prefetch the redirect target. Every retry re-resolves. |
 | **CORS `*` on `player_api.php` only** | Measured; the stream chain is untested (G0-4) | Engines built on `fetch` or XHR (hls.js, mpegts.js) are conditional. `<video src>` never needs CORS. |
 | **24 MB / 6.5 MB lists** | Measured | D3 |
 | **Weak TV CPUs** | Assumed Chromium 79, about 1.5 GB of RAM, a heap budget of 120 MB (UNVERIFIED) | Strict budgets; parsing off the main thread; small UI runtime; a byte limit per category on each profile |
 | **No Mac** | Context §2 | The iPhone gets the web app only. MKV goes to VLC in v0.1 and through the relay Later. |
-| **Slow laptop, no IDE** | Context §6 | Command-line builds only. The launcher APK (and any later APK) is built in GitHub Actions (OD-02 D-3). |
+| **Slow laptop, no IDE** | Context §6 | Command-line builds only. The Android app is built in GitHub Actions (OD-02 D-3). |
 | **Storage belongs to the origin** | Browser rule | Each device uses one fixed address (D10 in the PRD); staging is a separate origin with separate storage. Native shells have new origins, so data moves through export/import (v0.2) or sync (Later). |
-| **The server is required to load the app** | Owner decision, context §6 | If the M920q is off, the app doesn't open (Q13). A later APK removes this on the CHiQ. |
+| **The server is required to load the app** | Owner decision, context §6 | If the M920q is off, the app doesn't open in a browser (Q13). The Android app opens and plays without it (ADR-0021). |
 | **LG apps don't receive CH± or the number keys** | Research TL;DR 1 | Zap with Up/Down. Key maps are data per platform. |
 | **Content-free** | PRD §7 | The build check `SEC-08`, placeholders, nothing preset (ADR-0001) |
 | **Mixed-language category names** | About 350 categories mixing Latin and Arabic script, prefixes (`FR` followed by a bar) and markers (`[مترجم]`) (OD-01) | Rules as data; each part of a bilingual name is matched on its own; Arabic script alone is never a language signal; provider text is rendered with `dir="auto"` (ADR-0019) |
@@ -243,8 +243,7 @@ flowchart TB
 | Container | Technology (tech stack [`04`](04-tech-stack.md)) | Responsibility | Release |
 |---|---|---|---|
 | Web client | TypeScript, Preact 10, a dedicated Worker | Everything the user sees and does; talks to the provider directly | v0.1 |
-| CHiQ WebView launcher | Kotlin, Android WebView, Gradle wrapper; built unsigned in GitHub Actions, signed on the laptop | Opens the server URL; passes keys and "open with" requests to the page; shows "server unreachable" | v0.1 (`DIST-07`, the default CHiQ route) |
-| Android TV APK | Capacitor (`androidScheme: http`), Kotlin plugins, Media3 | Bundled client; native player for MKV, AC-3 and AVI fallbacks; Keystore; works when the server is off | Later (`DIST-01`, `PLY-02`) |
+| Android app (TV, phone, tablet) | Kotlin, Android WebView, Media3, Gradle wrapper; no Capacitor; built unsigned in GitHub Actions, signed on the laptop | The web build inside it; Android's own player under the page; Keystore; the provider's API without CORS; works when the server is off | `DIST-01`, `DIST-04`, `PLY-02` ([ADR-0021](adr/0021-android-app.md)) |
 | LG packaged app | webOS app (`appinfo.json`, `ares-*` CLI) | If the LG browser fails the G0a go criteria: a thin app that opens the hosted origin (D-9). Later: the bundled client with native Back and exit. | Later, or v0.1 per D-9 |
 | Static web server | Caddy 2.11 (official apt repository) | Serves both channels' files, cache headers, CSP, precompressed gzip; the G0a probe and its beacon; forwards `/api` from v0.2 | Step A |
 | Companion API | Node 26 LTS (NodeSource), Fastify 5, the shared core | Optional services, each one a module; a production and a staging instance | v0.2 (handoff, index, staging-only QA sink); grows Later |
@@ -418,7 +417,7 @@ flowchart TB
   dom["domain: entities, ids, pure rules<br/>(clean titles, progress, next episode, text normaliser,<br/>content-language classifier)"]
   ports["ports: interfaces for platform services"]
   adapters["platform adapters: web, capacitor (Later), webos (Later), node (server, v0.2)"]
-  roots["composition roots: apps/web, apps/android-tv, apps/webos, server/companion"]
+  roots["composition roots: apps/web, platform-android, apps/webos, server/companion"]
   ui --> feat
   ui --> focus
   feat --> app
@@ -467,13 +466,12 @@ salon/                      the GitHub repository (the local checkout folder may
 │  ├─ ui/                   feature modules, components, i18n catalogues (en, fr), styles
 │  ├─ platform-web/         browser adapters: html5 and hls.js engines, IndexedDB, lifecycle,
 │  │                        device detection, external players (VLC link, launcher bridge, copy)
-│  ├─ platform-capacitor/   [Later] Media3 bridge, Keystore secrets, native HTTP, back button, keys
+│  ├─ platform-android/     [AND-03] the page's half of the Android app: bridge, media3 engine, HTTP, secrets
 │  ├─ platform-webos/       [Later] webOS keys and Back, platformBack, device info
 │  └─ test-fixtures/        anonymised provider samples with placeholders; never bundled
 ├─ apps/
 │  ├─ web/                  v0.1 composition root + build config (the build served from CT 110)
-│  ├─ android-launcher/     [v0.1] Kotlin WebView launcher, no app code (DIST-07, the CHiQ route)
-│  ├─ android-tv/           [Later] Capacitor project + Kotlin plugins
+│  ├─ android/              [AND-02] the Android app: Kotlin shell and Media3 player (ADR-0021)
 │  └─ webos/                [Later, or v0.1 per D-9] appinfo.json + packaging
 ├─ server/
 │  ├─ companion/            [v0.2] Node companion API (imports core/sources/xtream, core/search,
@@ -542,6 +540,7 @@ interface ItemSummary {
   categoryIds: string[]; container?: string; adult?: boolean;
   num?: number; epgChannelId?: string; archiveDays?: number;          // live only
   genre?: string;          // the list's own text, from a server's source only (US-64): no device gets or keeps one
+  tmdbId?: number;         // the list's TMDB number, nobody has checked it; a server's source only, as genre (CMP-06)
 }
 interface Codecs { video?: string; audio?: string; audioChannels?: number }
 interface MovieDetail { id: string;
@@ -960,11 +959,12 @@ interface RouteSelector {
 
 interface PlayerEngineFactory {
   readonly id: EngineId;
-  readonly presentation: 'embedded' | 'native-fullscreen';   // Media3 in its own Activity = native-fullscreen
+  /** underlay: the Android app's player, under a transparent page (ADR-0021 §4); native-fullscreen: in its own Activity. */
+  readonly presentation: 'embedded' | 'underlay' | 'native-fullscreen';
   isAvailable(device: DeviceInfo): boolean;
   create(host: VideoHost): Promise<PlayerEngine>;           // lazy: dynamic import of hls.js and friends
 }
-/** Opaque to the core (no DOM): on the web, the one reused <video> element. */
+/** Opaque to the core (no DOM): on the web, the one reused <video> element; for an underlay, a rectangle of the page. */
 interface VideoHost { readonly [videoHost]: true }
 interface EngineTracks { audio: Track[]; text: Track[] }
 interface EngineEvents {
@@ -1010,7 +1010,7 @@ type InputAction = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'menu'
   | 'channelUp' | 'channelDown' | 'red' | 'green' | 'yellow' | 'blue'
   | 'digit0' | 'digit1' | 'digit2' | 'digit3' | 'digit4' | 'digit5' | 'digit6' | 'digit7' | 'digit8' | 'digit9';
 
-type BackDelivery = 'popstate' | 'keydown' | 'native-event';   // a history step, a key mapped to 'back', the launcher bridge
+type BackDelivery = 'popstate' | 'keydown' | 'native-event';   // a history step, a key mapped to 'back', an app's bridge
 /** Where a profile takes Back from: one or more ways, each once. A way not listed never gives 'back'. One press is
  *  one 'back': the input source emits on the first delivery and absorbs the same press on another way (05 §6.1),
  *  pairing them by press, not by a fixed window: after a key-delivered 'back' it absorbs the first popstate until
@@ -1068,13 +1068,14 @@ interface Platform {                          // assembled by each composition r
   engines: PlayerEngineFactory[];
   external: ExternalPlayerPort;
   http: HttpTransport;                        // the transport sources use
-  companionBaseUrl(): string | null;          // web: same-origin '/api/v1' (404 in v0.1); APK: from settings
+  companionBaseUrl(): string | null;          // web: same-origin '/api/v1' (404 in v0.1); Android app: from settings, or null
   exit?(): void;                              // after "Leave Salon?": web steps back past the trap; the launcher
 }                                             // SalonHost.exit(); webOS app platformBack
 
 interface DeviceInfo {
   family: 'lg-webos-browser' | 'lg-webos-app' | 'android-tv-browser' | 'android-launcher'
-        | 'android-apk' | 'android-browser'                 // an Android phone or tablet (OD-13)
+        | 'android-browser'                                 // an Android phone or tablet (OD-13)
+        | 'android-app-tv' | 'android-app-touch'            // the Android app: it says which (hello.ok), no user agent does
         | 'ios-safari' | 'ios-standalone' | 'desktop-chromium' | 'desktop-firefox' | 'desktop-safari';
   engine: { name: 'chromium' | 'webkit' | 'gecko'; major: number };
   uiModeHint: 'tv' | 'touch' | 'desktop';     // NAV-13; overridden by ?ui= and Settings
@@ -1363,6 +1364,7 @@ export const profiles: CapabilityProfile[] = [
   ]},
   // android-launcher (the CHiQ, v0.1) and the other families have the same shape; PLT-03 fills them in with OD-08's defaults.
   // PLT-03b (OD-13, data v2): android-browser, an Android phone or tablet, has android-tv-browser's rules and 32 MB.
+  // The Android app's two families have a table of their own (android-app.ts, AND-01): media3 first, another app second.
 ];
 ```
 
@@ -1485,7 +1487,7 @@ sequenceDiagram
   end
 ```
 
-- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search or a smart category is open (OD-23, OD-27). There is **no** bulk background crawl on any device.
+- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search or a smart category is open (OD-23, OD-27); with `US-72`, Movies or Series too, once a day a provider at most (OD-30). There is **no** bulk background crawl on any device.
 - **Deduplication:** two requests for the same key share one in-flight promise.
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
@@ -1529,7 +1531,7 @@ sequenceDiagram
 ```
 
 - **The device's side** (`CORE-16`): [`core/app/search/DESIGN.md`](../packages/core/src/app/search/DESIGN.md) has the states, the builds, the order that keeps still under the focus, and the reasons. The companion never learns that two accounts belong to one household: each request names one index.
-- **A build is asked for only while Search or, with `US-64`, a smart category is open,** until the owner has tried one beside a film (OD-23, OD-27). When something starts to play on the device, its build is cancelled, also one whose answer was still on its way.
+- **A build is asked for only while Search or, with `US-64`, a smart category, or, with `US-72`, Movies or Series is open,** until the owner has tried one beside a film (OD-23, OD-27, OD-30). When something starts to play on the device, its build is cancelled, also one whose answer was still on its way.
 - **When the companion stops answering,** each account is searched in its opened categories, and the status line says so until the companion answers again (US-37 AC5).
 - **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
@@ -1919,8 +1921,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 |---|---|---|---|
 | Web (v0.1): LG browser, desktop browsers | `salon-library/secrets`, for the app's origin | The browser's origin isolation plus the device's lock. **No in-page encryption**: the key would sit next to the data (PRD S2). | Masked everywhere; "Remove all accounts from this device" |
 | iPhone Home Screen app | Same, in the Home Screen app's own storage | Plus iOS data protection and the passcode | Separate from Safari. Eviction checked at G0-3. |
-| CHiQ WebView launcher (v0.1, `DIST-07`) | The launcher app's WebView storage for the server's origin | Android app sandbox | |
-| Android TV APK (Later) | Android Keystore-backed encrypted storage through a small Capacitor plugin. IndexedDB holds only the `accountId`. | OS keystore | Plugin chosen by the tech lead (UNVERIFIED which one) |
+| Android app (ADR-0021) | The Android Keystore, through the app's bridge (`secrets.*`, `AND-03b`). IndexedDB holds only the `accountId`. | OS keystore | Never in a backup (ADR-0021 §10) |
 | LG packaged app (Later, or v0.1 per D-9) | IndexedDB under the app's `file://` origin | App sandbox. No keystore API known (UNVERIFIED). | The PIN (`PAR-03`) is recommended |
 | Data worker | Memory only, for the active session | Wiped by `closeSession` and when the page unloads | |
 | Companion (v0.2) | Process memory only: ≤ 10 min for a handoff, the build's duration for an index | Never on disk or in logs; core dumps off (`LimitCORE=0`); no swap of secrets (UNVERIFIED for Node; accepted) | US-05 AC6 is checked by QA. The staging instance only ever sees the QA account. |
@@ -2034,7 +2035,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 | Companion not installed (both channels until `INF-7`, 2026-12-21; any server without it) | Everything in v0.1 | Search and the handoff | Nothing: Caddy has no `/api` route, `/api/*` answers **404** and the client hides companion features, with no disabled button. Only the address `#/send` says that sending needs the home server (05 §4.3) |
 | Companion installed, but its channel has no release yet (production since `INF-7`, until its first promote) | The same | The same | The same: Caddy has the route and nothing runs behind it, so `/api/*` answers **502**. The client takes every answer but a valid 2xx as "no companion"; only the log line differs |
 | Companion API down (v0.2; static files still served) | Everything else | Whole-catalogue search, handoff, paged huge categories | "Search is limited right now". The handoff's buttons aren't shown when it was down at the start; if it stops while S04 or S05 is open, that screen says so and offers Type the details instead (05 §4.3) |
-| M920q off | v0.1 and v0.2: nothing (the app can't load; accepted, Q13). A later APK: everything except whole-catalogue search, handoff, sync and the relay. | — | Browser error page; the CHiQ launcher shows "server unreachable" |
+| M920q off | v0.1 and v0.2: nothing (the app can't load; accepted, Q13). The Android app: everything except whole-catalogue search, handoff, sync and the relay. | — | Browser error page; the Android app says it where a feature needs the server |
 | Worker can't start | A profile known to fail GA-1 already uses `dataRuntime: 'main'` (ADR-0008 §5); there's no automatic fallback at start-up | Lists on that device | An error screen with the code; logged; shown in Diagnostics |
 | IndexedDB full or unavailable | Memory-only cache; library writes evict the cache and retry | Persistence | `STORAGE_FULL` notice |
 | hls.js blocked (no CORS on the stream chain) | Native engines, external player | Live in desktop browsers | Format/route message with "Copy link" |
@@ -2184,20 +2185,19 @@ Each recipe lists the files touched and the tests that must pass. If a recipe ne
 9. **Register** the factory in the composition roots.
 - *Stalker* follows the same recipe, with `transport: 'native-or-proxy'`. The composition root gives it a `NativeHttpTransport` (APK) or a `CompanionProxyTransport`. The latter is a new companion module, so it needs an ADR, since it means credentials pass through the server.
 
-### 8.2 Add a platform (example: Android TV APK, Later)
-1. `apps/android-tv/`: a Capacitor project with `server.androidScheme: 'http'`, a network security config that allows cleartext, a `LEANBACK_LAUNCHER` intent filter and a 320×180 banner. Built with Gradle in GitHub Actions (OD-02 D-3).
-2. `packages/platform-capacitor/` implements the ports:
-   - `Media3EngineFactory` (`presentation: 'native-fullscreen'`, a separate Activity, `setAllowCrossProtocolRedirects(true)`)
-   - `KeystoreSecretStore`
-   - `CapacitorLifecycle` (pause and resume)
-   - `NativeKeyInput` (a `dispatchKeyEvent` bridge for CH±, digits, colour and media keys)
-   - `AndroidExternalPlayer` (intents)
-   - `NativeHttpTransport`
+### 8.2 Add a platform (example: the Android app, ADR-0021)
+1. `apps/android/` (`AND-02`): one Gradle project, Kotlin, no Capacitor, the web build inside. Built in GitHub Actions (OD-02 D-3).
+2. **The contract between the page and the app:** `core/ports/native.ts` (messages, versions, sizes, the second lock on the stream) and `core/schemas/native.ts` (`AND-01`). Both languages test the samples of `packages/test-fixtures/salon-native/messages.json`; the fake app beside it stands in for the real one in unit tests and in Playwright.
+3. `packages/platform-android/` (`AND-03`, `AND-04`) implements the ports over that bridge:
+   - the `media3` engine (`presentation: 'underlay'`), with a `VideoHost` that is a rectangle (`player.layout`)
+   - `HttpTransport` (`native`): `GET` through `/native/`, `POST` and `PUT` by message
+   - `SecretStore` (the Keystore, `AND-03b`), `ExternalPlayerPort` (`app.openExternal`), `Lifecycle`
+   - the input source without a history trap: Back is a message (ADR-0006 §4)
    - `companionBaseUrl()` from Settings (`SET-03`). The address is **never baked into the build**, so `SEC-08` still passes.
-3. Add **data**: a capability profile `android-apk-media3` and a key-map profile.
-4. A composition root of a few lines: the same `createApp`, with `createCapacitorPlatform()`.
-5. **Origin change:** the APK's storage is new. The first run offers "Import from file" (export/import, v0.2) or sync (Later).
-6. **Checks:** the port contract tests (§8.3 for engines) and the manual device checklist.
+4. **Data:** `core/capabilities/android-app.ts`, the formats and the keys of `android-app-tv` and `android-app-touch`. It is apart from the web's tables, so the web doesn't download it.
+5. A composition root: it waits for `hello.ok`, takes the family from it, then calls the same `createApp`.
+6. **Origin change:** the app's storage is new. The first run offers the phone-to-TV code or a file (`LIB-08`).
+7. **Checks:** the port contract tests (§8.3 for engines) and the manual device checklist.
 
 ### 8.3 Add a player backend (example: mpegts.js for live `.ts` on desktop)
 1. Implement `PlayerEngineFactory` in `platform-web`, loaded **lazily** with `import()`.
@@ -2245,7 +2245,7 @@ Each recipe lists the files touched and the tests that must pass. If a recipe ne
 | AR14 | LAN attacks on the companion (rebinding, CSRF, SSRF) | Low | Medium | A `Host` allowlist of four origins, JSON + `Origin` checks, the outbound guard, guest Wi-Fi isolation (open question, §10.2) | Architect |
 | AR15 | Tailscale in an unprivileged LXC needs TUN passthrough (UNVERIFIED on PVE 9) | Medium | Low | Documented passthrough; fallback to Tailscale on the host with a subnet route | Implementation plan |
 | AR16 | hls.js no longer supports Chromium 79 | Low | Medium | Pin a version tested at Gate 0; native HLS on LG anyway | Tech lead |
-| AR17 | A later Media3 Activity duplicates player UI (controls, channel list) | Medium | Medium | Decide in a spike when the APK is built: a native Activity for VOD only, or a native surface under a transparent WebView. The `presentation` field already allows both. | Architect (Later) |
+| AR17 | Media3 in its own Activity duplicates player UI (controls, channel list) | — | — | **Closed** (2026-12-25): the picture is under a transparent page (`underlay`, ADR-0021 §4). The Activity stays as the way out for a device where that costs frames. | Architect |
 | AR18 | The content-language classifier tags categories wrongly (OD-01) | Medium | Medium | Untagged categories stay visible ("Not sure"); per-category overrides that survive renumbering; rules as data with fixture tests; the owner checks the real category list on the device (never committed) | Architect / PO |
 | AR19 | A target browser blocks our plain-HTTP origins or warns on every visit (CTO M-8) | Low–Medium | High | G0a records interstitials on every target (GA-13); the deferred HTTPS mode (ADR-0018) is designed, at an estimated 5–8 agent-days (UNVERIFIED) | Architect |
 | AR20 | Track metadata is missing, or an engine doesn't expose tracks (GA-10) | High | Low | The category tags are the hint; the user can still pick tracks by hand where the engine exposes them | Architect / QA |

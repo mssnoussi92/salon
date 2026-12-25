@@ -79,7 +79,11 @@ export class TilePicture {
 
   show(src: string | undefined): void {
     const url = src === undefined || src === '' ? '' : this.images.urlFor(src, this.use);
-    if (url === this.url) return;
+    if (url === this.url) {
+      // Another item, with none either: what stands in its place is written again, for this one.
+      if (this.state === 'missing') this.come('missing');
+      return;
+    }
     this.clear();
     this.url = url;
     if (url === '' || this.images.failed(url)) {

@@ -173,17 +173,19 @@ Styles through the CSSOM only (Preact's `style` objects and direct `element.styl
 
 **The rhythm** (`RACE` in `race.ts`, every number of it, to be tuned on the real TV). Time decides it, not the remote: remotes repeat 5 to 30 times a second or never, and a slow TV gets their repeats late, in a heap.
 
-| Since the press | A step, one every 125 ms | Why |
+| Since the press | A step, one every 125 ms (`RACE.stepMs`) | Why |
 |---|---|---|
 | 0.4 s | a line | The press itself moved one; this says that it is a hold |
 | 2 s | a screen of whole lines (2 of posters, 10 of channels) | AC2 |
 | 4 s | what crosses the whole list in 7 s, a screen at least (6 lines of 334, 36 of 2,000) | Screens alone take 22 s for 2,000 films and 27 for 2,000 channels |
 
+**The TV's rebuilt lists have a rhythm of their own** (`brisk`, `BRISK` in `race.ts`; tried from 2026-12-25, the owner judges). Eight steps a second look like jerks however fast they are drawn, and §18's tiles can be drawn more often than §4's. So `RACE`'s step for the first half second (`easeMs`), slow enough to stop on a line, then one every 50 ms (`stepMs`) to the end. The table's distances a second stay: a step takes the share of a screen, or of the list, that goes with the time since the one before (`sinceMs`, 125 ms at most), so a TV that draws only ten a second goes as far, in longer steps, and none is longer than the table's. A list of short lines is as it was: a wall of posters (two lines a screen) goes a line at a time until 4 s.
+
 From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for any list. A number of lines ("five rows a step") would be slower than a screen in a list of channels.
 
 **A repeat moves nothing.** It says that the key is still down. The steps are the race's own: a Clock timer, then an animation frame, then `engine.focus()`; so one step a frame at most, and what a late frame missed is not made up for. The key-up therefore finds nothing left to play, and the focus rests where it was last seen.
 - *A remote that never repeats* races too, once it has said on any list, a rail of categories for one, when a key is let go (an `up`; `Remote`, one per focus engine). Before that a hold waits for a repeat, so a remote that never says it can't run the list away. A single key-up lost by a remote that says them and has not repeated yet can (UNVERIFIED that one is ever lost): the race then runs until the next key, or to the last line.
-- *A remote that repeats, silent for 1 s*: its key-up was lost. The race stops, and goes on at the next repeat.
+- *A remote that repeats, silent for 1 s* (`silenceMs`; half a second in `BRISK`, ten steps): its key-up was lost. The race stops, and goes on at the next repeat.
 - *Repeats that aren't flagged*: a second `down` with no `up` before it is one. *Nothing but `down`s*: each is a press, one line, as before. *A `down` and an `up` for each repeat*: not a hold for anyone (UNVERIFIED that a TV does this).
 
 **What ends it.** The key-up. Another key, which then acts as usual. Back (to the first item). The first or the last line: the rest of the hold moves nothing and never leaves the list, a new press does. The focus going elsewhere (a dialog takes it, and the keys with it). What is left of an ended hold does nothing until the key is let go, or the focus leaves the list: the key-up goes to what has the focus by then (`packages/focus` DESIGN.md §6), so the list would never see it. `ListRace` therefore watches `engine.focused` and forgets the press the moment the focus is out. A key held when the focus comes back, Down pressed on the toolbar for one, starts a hold of its own at its first repeat (with no repeats, it is one move). A refresh doesn't end it: the race goes on from its item's new place (§5), unless the list is 100 items or fewer now.
@@ -207,7 +209,7 @@ From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for 
 
 **Layers.** What the compositor pays for on this TV is drawing, not moving; and the main thread pays for each layer in every frame (56 poster layers: 27 ms of a key's frame at a sixth of a laptop's speed).
 - One line of tiles is one layer (`.line`; in a list of one column, the tile's own `<li>`), drawn when it is filled and never again until it is recycled. The `<div role="none">` around six `<li>` keeps the list's roles.
-- The focus is two layers at most, in the track, placed on the focused tile. The real tile keeps the DOM focus, the focus attributes and the name; the copy is `aria-hidden` with no `id` or focus attribute, so a screen reader and the engine know one tile. `data-focus-nudge` and `data-pressed` are mirrored on it by a MutationObserver.
+- The focus is two layers at most, in the track, placed on the focused tile. The real tile keeps the DOM focus, the focus attributes and the name; the copy is `aria-hidden` with no `id` or focus attribute, and its buttons are no Tab stop, so a screen reader, the browser's Tab key and the engine know one tile. `data-focus-nudge` and `data-pressed` are mirrored on it by a MutationObserver.
 - `will-change: transform` on these and on the track only. Nothing of the page's background is under them: the stage (`shell/tv/stage.tsx`) is one still, opaque layer.
 
 **Fewer lines around the screen.** `TV_WINDOW` keeps a quarter of a screen either side (§6 keeps one): a line of posters is 2.1 MB of the TV's memory at 960 CSS px and ratio 2.
