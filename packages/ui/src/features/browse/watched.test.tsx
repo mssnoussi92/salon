@@ -183,7 +183,7 @@ describe('the TV’s wall (05 §2.3: the words where there is room)', () => {
     expect(wall(b)).toMatch(/Il reste 6 min$/);
     b.press('right');
     expect(wall(b)).toMatch(/Vu$/);
-    expect(poster(b, 1).textContent).toContain('En cours');
+    expect(poster(b, 1).getAttribute('aria-label')).toContain('En cours');
     expect(poster(b, 3).querySelector('[aria-label="Vu"]')).not.toBeNull();
   });
 });

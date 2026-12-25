@@ -6,6 +6,7 @@ import type { Category, ItemSummary, LangTag } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import badgeStyles from '../../components/badges.module.css';
 import { cls, spokenText } from '../../components/test-support.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { SERIES } from './index.ts';
 import {
@@ -143,7 +144,7 @@ describe('a category’s own grid (05 §4.18)', () => {
     const b = await startBrowse({ uiMode: 'tv', catalogue: lists(tagged(), list) });
     await settle();
     expect(drawn(poster(b, 0))).toEqual(['Sub']);
-    expect(spokenText(poster(b, 0))).toBe('Film 1 Subtitled');
+    expect(poster(b, 0).getAttribute('aria-label')).toBe(`${isolate('Film 1')}, Subtitled`);
     // A quality tag is no chip: it is on the film's page.
     expect(drawn(poster(b, 1))).toEqual([]);
     expect(poster(b, 1).textContent).not.toContain('4K');
@@ -184,7 +185,7 @@ describe('Favourites mixes categories (05 §4.18)', () => {
     expect(drawn(poster(b, 0))).toEqual(['FR', '+2']);
     expect(drawn(poster(b, 1))).toEqual(['Sub']);
     expect(drawn(poster(b, 2))).toEqual([]);
-    expect(poster(b, 0).textContent).toContain('French, Arabic, Subtitled');
+    expect(poster(b, 0).getAttribute('aria-label')).toContain('French, Arabic, Subtitled');
     // The wall: all of them.
     b.press('ok');
     await settle();

@@ -11,7 +11,7 @@ import {
   type ItemSummary,
   type Programme,
 } from '@salon/core/domain';
-import { FOCUS_CLASS } from '@salon/focus';
+import { FOCUS_CLASS, KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byClass } from '../../components/test-support.tsx';
 import { isolate } from '../../i18n/bidi.ts';
@@ -46,6 +46,8 @@ beforeEach(() => {
 afterEach(() => {
   stopLive();
   dom.restore();
+  // A race writes it, and the input source, which isn't here, takes it back at the key-up.
+  document.documentElement.removeAttribute(KEY_REPEAT_ATTRIBUTE);
 });
 
 const MINUTE = 60_000;
