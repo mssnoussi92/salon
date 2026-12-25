@@ -3,6 +3,7 @@
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -16,7 +17,7 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { GENRE_IDS } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
+import { dropOldAnswers, KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
 import { TMDB_GENRES } from './genres.ts';
 import { VOTE_STEPS, type TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
@@ -136,6 +137,77 @@ describe('six months (US-73 AC4)', () => {
     await saved([FOG, FACTS]);
     now -= DAY;
     expect((await open()).get(FOG)).toBeUndefined();
+  });
+});
+
+describe('six months without a worker (US-73 AC4)', () => {
+  const drop = () => dropOldAnswers(path, () => now);
+
+  it('only what is too old goes, and the part of a save that was cut short', async () => {
+    // More than one piece of the file, old and new ones mixed.
+    const cache = await open();
+    const nth = (at: number) => byTitle(`film ${at}`);
+    for (let at = 0; at < 10_000; at += 2) cache.set(nth(at), FACTS);
+    now += DAY;
+    for (let at = 1; at < 10_000; at += 2) cache.set(nth(at), null);
+    await cache.save();
+    const before = readFileSync(path);
+
+    now = NOW + (KEEP_DAYS - 1) * DAY;
+    writeFileSync(`${path}.part`, before);
+    await drop();
+    expect(readFileSync(path).equals(before)).toBe(true);
+    expect(readdirSync(dir)).toEqual(['answers.bin']);
+
+    now += DAY;
+    await drop();
+    expect(statSync(path).size).toBe(16 + 5_000 * 16);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['answers.bin']);
+    const read = await open();
+    expect(read.get(nth(0))).toBeUndefined();
+    expect(read.get(nth(1))).toEqual({ ageDays: KEEP_DAYS - 1, facts: null });
+    expect(read.get(nth(9_999))?.facts).toBeNull();
+
+    now += DAY;
+    await drop();
+    expect(statSync(path).size).toBe(16);
+  });
+
+  it('one of a day to come goes too', async () => {
+    await saved([FOG, FACTS]);
+    now -= DAY;
+    await drop();
+    expect(statSync(path).size).toBe(16);
+  });
+
+  it.each<[string, (file: Buffer) => Buffer]>([
+    ['cut', (file) => file.subarray(0, 24)],
+    ['of another format', (file) => Buffer.concat([Buffer.from('SALTMDB0'), file.subarray(8)])],
+    ['damaged', (file) => Buffer.concat([file.subarray(0, 31), Buffer.from([99])])],
+    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(16)])],
+    [
+      'longer than “nothing”',
+      (file) => Buffer.concat([Buffer.from('SALTMDB1'), Buffer.alloc(8), file.subarray(16)]),
+    ],
+  ])('a file that is %s goes whole: nobody knows how old it is', async (_, broken) => {
+    writeFileSync(path, broken(await saved([FOG, FACTS])));
+    await drop();
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('one that can’t be written again goes whole', async () => {
+    await saved([FOG, FACTS]);
+    now += KEEP_DAYS * DAY;
+    // Nothing can be written there.
+    mkdirSync(`${path}.part`);
+    await expect(drop()).rejects.toThrow();
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('without a file there is nothing to do', async () => {
+    await drop();
+    expect(readdirSync(dir)).toEqual([]);
   });
 });
 
