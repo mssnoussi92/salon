@@ -100,7 +100,7 @@ export interface SlotKey { readonly id: string; readonly label: string; readonly
 - **Device checks** (owner, staging): steps in the light on a TV panel; reading from 3 m.
 
 ## 8. Budgets
-First-download JS is at **145.2 KB** (2026-12-24, limit 150, `US-37` needs part of the rest). The design pull request adds nothing to it. **The laptop's half: 0.5 KB at most,** because its frame and the window are chunks of their own, loaded as touch's is, so a TV and a phone never load them (DESIGN.md §10). Back climbs and the held OK (0.3) come with their first caller. When only the TV draws today's header, it becomes a chunk too and gives back 4.2 KB. Still too much: the item stops and asks; the limit isn't moved. Entry styles ≤ 15 (10.1), all styles ≤ 45 (42.0). TV: ≤ 1,500 elements; the wall adds 16 at most.
+First-download JS is at **145.2 KB** (2026-12-24, limit 150, `US-37` needs part of the rest). The design pull request adds nothing to it. **The laptop's half: 0.5 KB at most,** because its frame and the window are chunks of their own, loaded as touch's is, so a TV and a phone never load them (DESIGN.md §10). Back climbs and the held OK (0.3) come with their first caller. When only the TV draws today's header, it becomes a chunk too and gives back 4.2 KB. Still too much: the item stops and asks; the limit isn't moved. Entry styles ≤ 15 (10.1), all styles ≤ 45 (42.0; ≤ 50 while the TV has its old and new ones at once, `UI-21`). TV: ≤ 1,500 elements; the wall adds 16 at most.
 
 ## 9. Privacy and safety notes
 No `style` attribute in HTML (values through the CSSOM or classes). The window asks for pictures through the image queue only. One stream (rule 4): no video ever plays in the window.
