@@ -67,10 +67,9 @@ describe('down the series page and up again (BUG-SHOW-1)', () => {
         await settle();
         await atRest();
         window.scrollTo({ top: 0, behavior: 'instant' });
-        const list = [...s.host.querySelectorAll<HTMLElement>('[role="list"]')].at(
-          -1,
-        )?.parentElement;
-        if (list === null || list === undefined) throw new Error('no episodes');
+        const lists = s.host.querySelectorAll<HTMLElement>('[role="list"]');
+        const list = lists.item(lists.length - 1).parentElement;
+        if (list === null) throw new Error('no episodes');
         expect(foot()).toBeGreaterThan(50);
 
         await until(by, 'down', () => scrollY >= foot() - 1, 40);
