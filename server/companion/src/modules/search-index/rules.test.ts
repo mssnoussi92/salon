@@ -88,6 +88,13 @@ describe('onAsked', () => {
     ['M21 one by other language rules', { file: madeBy({ ...RULES, languages: 0 }) }, 'start'],
     ['N7 one by other genre rules', { file: madeBy({ ...RULES, genres: 0 }) }, 'start'],
     [
+      'N9 one by older rules of what a list’s name says',
+      { file: madeBy({ ...RULES, themes: 0 }) },
+      'start',
+    ],
+    ['N9 one by newer ones', { file: madeBy({ ...RULES, themes: RULES.themes + 1 }) }, 'start'],
+    ['N9 one of before those rules', { file: madeBy({ ...RULES, themes: undefined }) }, 'start'],
+    [
       'N7 one of format 1, whose rules say nothing of genres',
       { file: madeBy({ titles: RULES.titles, languages: RULES.languages }) },
       'start',
