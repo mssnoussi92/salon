@@ -29,8 +29,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { systemClock } from '../src/modules/search-index/clock.ts';
 import { startDev, type DevServer } from './dev.ts';
 
-vi.setConfig({ testTimeout: 60_000 });
-const SOON = { timeout: 20_000, interval: 20 };
+/** Three builds one after another, in every test here: from source they outlast it on a busy machine. */
+vi.mock(import('node:worker_threads'), async (original) => {
+  const { withReleaseWorker } =
+    await import('../src/modules/search-index/release-worker.test-support.ts');
+  return withReleaseWorker(await original());
+});
+
+vi.setConfig({ testTimeout: 120_000 });
+/** Until it is so: the time only ends a hang. */
+const SOON = { timeout: 50_000, interval: 20 };
+/** The companion answers a device 300 times a minute: at 50 ms, a busy machine used them up. */
+const ASK_MS = 200;
 const PLAYING: PlaybackState = { s: 'releasing', reason: 'zap' };
 
 const undo: (() => unknown)[] = [];
@@ -115,7 +125,7 @@ const viewOf = ({ id, sourceType, nickname, order, isActive, status }: Account):
   checking: false,
 });
 
-/** A device with the three accounts. It asks every 50 ms; the numbers it isn't given are the app's. */
+/** A device with the three accounts. The numbers it isn't given are the app's. */
 async function device(limits: Partial<SearchLimits> = {}) {
   const baseUrl = `${dev.origins[0]}/api/v1`;
   const records = new Map<AccountId, Account>();
@@ -157,7 +167,7 @@ async function device(limits: Partial<SearchLimits> = {}) {
     playback,
     clock: systemClock,
     log,
-    limits: { pollMs: 50, ...limits },
+    limits: { pollMs: ASK_MS, ...limits },
   });
   undo.push(() => {
     indexes.dispose();
@@ -174,10 +184,16 @@ const builds = (): string[] =>
       if (msg === 'index build started') return 'started';
       return ok === true ? 'ready' : stopped === true ? 'stopped' : String(code);
     });
-const running = async (): Promise<number> => {
-  const health = await fetch(`${dev.origins[0]}/api/v1/health`);
-  return ((await health.json()) as { counts: { indexBuilds: number } }).counts.indexBuilds;
-};
+const noneRuns = (): Promise<void> =>
+  expect
+    .poll(
+      async () => {
+        const health = await fetch(`${dev.origins[0]}/api/v1/health`);
+        return ((await health.json()) as { counts?: { indexBuilds: number } }).counts?.indexBuilds;
+      },
+      { ...SOON, interval: ASK_MS },
+    )
+    .toBe(0);
 /** The films of account `n` are on their way for so long. */
 const slowFilms = (n: number, latencyMs: number, times = 1): void => {
   mocks[n]?.use('ok', { route: 'get_vod_streams', latencyMs, times });
@@ -237,7 +253,7 @@ describe('the accounts’ indexes on the real companion', () => {
     await readsFilms(indexes);
     playback.set(PLAYING);
     expect(phases()).toEqual(['waiting', 'waiting', 'waiting']);
-    await expect.poll(running, SOON).toBe(0);
+    await noneRuns();
     expect(builds()).toEqual(['started', 'stopped']);
     expect([asked(1), asked(2)]).toEqual([0, 0]);
     playback.set({ s: 'idle' });
@@ -255,13 +271,13 @@ describe('the accounts’ indexes on the real companion', () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
     playback.set(PLAYING);
     await expect.poll(builds, SOON).toEqual(['started', 'stopped']);
-    await expect.poll(running, SOON).toBe(0);
+    await noneRuns();
     expect(seen).not.toContain('running');
     expect(phases()).toEqual(['waiting', 'waiting', 'waiting']);
   });
 
   it('a build that ended while Search was closed is there after a film, and no other is made', async () => {
-    slowFilms(0, 500);
+    slowFilms(0, 2_000);
     const { indexes, ids, phases, playback } = await device();
     indexes.follow(ids.slice(0, 1));
     await readsFilms(indexes);
