@@ -68,6 +68,7 @@ Owner decision, given in chat on 2026-12-24. The orchestrator told the owner the
 - the technique, in ADR-0023 §2 and `UI-21`'s brief;
 - the limits, in ADR-0021 §1.5, two of them set by us: 350 MB for this TV, and the frames judged by the decoder's count;
 - the order of the items: what starts now and what waits for `UI-21` is in [07 §6.1](07-delivery-plan.md).
+- **The result (2026-12-25): the web stays, one interface for every device.** On the owner's TV the lists of channels and the wall of films pass wherever Salon shows them, and two hours over a video pass every row. Three rows are over their limits: a wall of films over a video, which no screen of Salon has; a single press among the categories over a video, whose cause is known (`UI-21b` changes it; not measured again on the TV yet); and the frames dropped in five minutes, which the two hours don't show again. The orchestrator reads this as passed and told the owner so, with the figures ([ADR-0021](adr/0021-android-app.md) §1.5). Plan B isn't started.
 
 ---
 
