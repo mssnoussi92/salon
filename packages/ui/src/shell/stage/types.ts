@@ -1,9 +1,17 @@
 // The stage's public types (UI-13b's design pull request; docs/briefs/UI-13b.md §3; 05 §2.12 to
 // §2.16, §3.2, §3.6): what a screen says to the frame around it. A screen fills the wall, the table's
 // edge, the accounts' sheet and, on touch, the title's line and the slot; the shell draws them. FE-1's
-// own, not a CORE-01 contract. PROPOSED: nothing is frozen before AND-00's measure (07 §6.1). This
-// file imports no shell type, so RouteDef can name StageSpec without a cycle.
-// Why each type is as it is, and what differs from the brief's first text: DESIGN.md beside this file.
+// own, not a CORE-01 contract. This file imports no shell type, so RouteDef can name StageSpec without
+// a cycle. Why each type is as it is, and what differs from the brief's first text: DESIGN.md beside
+// this file.
+//
+// WHAT IS FROZEN (the TL's decision, 2026-12-24, at the merge of #84; OD-28).
+// - Frozen: every type and store here for the LAPTOP and for touch, and the logic that draws nothing:
+//   the stores, the window's model, Back in a section, the held OK.
+// - PROVISIONAL, the TV's side, until UI-21 is measured on the household's TV: the values of `TableTop`,
+//   `useWall` on the TV (`WallSays` as the TV reads it), and the rhythm of the window there (300 ms,
+//   1 s, 150 ms). If UI-21 changes one of them, a pull request changes the type here, and the laptop
+//   follows. So nothing is built on them for the TV yet.
 //
 // WHOSE DIRECTION A LINE HAS (US-61 AC4; 05 §7.6, §7.8; DESIGN.md §7). Every string here is a line of
 // the interface and is drawn in the interface's direction, the plot excepted. So a screen passes each
@@ -22,7 +30,9 @@ import type { IconName } from '../../icons/index.ts';
  * Where the table's top edge stands, in TV px (05 §3.2): 134 the plain stage, 270 a poster grid, 376
  * lists, the evening grid and Settings, 658 a failure, 660 a series, 678 Home's first row, 716 and
  * 744 the player's controls over live and film, 768 a film, Welcome and Receive. A closed list: the
- * stylesheet holds the window's place, the lamp's and the words' width for each.
+ * stylesheet holds the window's place, the lamp's and the words' width for each. For the laptop the
+ * number is the name of the kind of screen: its own stylesheet says where the edge stands there (168 px
+ * for 270, 05 §4.7). PROVISIONAL (above).
  */
 type TableTop = 134 | 270 | 376 | 658 | 660 | 678 | 716 | 744 | 768;
 
@@ -36,8 +46,9 @@ export type StageLamp = 'full' | 'low' | 'faint';
 export interface StageSpec {
   readonly tableTop: TableTop;
   /**
-   * Default: the route's own, else its section's; without a section, Home's (05 §2.12). A page one
-   * level down (a film, a series, the player) has no section in the shell, so its route names it.
+   * Default: the route's own, else what its `touchLight` names, else its section's; without a
+   * section, Home's (05 §2.12). A page one level down (a film, a series, the player) has no section in
+   * the shell: its route names its light once, in `touchLight`, for every device.
    */
   readonly light?: StageLight;
   /** Default: `full`. Never inherited: a screen that lowers it says so each time (05 §4.14). */
@@ -72,6 +83,17 @@ export type WindowPicture = { readonly veiled?: boolean } & (
   | { readonly kind: 'qr'; readonly code: ComponentChildren; readonly label: string }
 );
 
+interface WallProgress {
+  /** From 0 to 1. */
+  readonly at: number;
+  /**
+   * The line beside the thread, which is only drawn and says nothing to a screen reader: "52 min left,
+   * ends at 22:06" on a film's page (05 §4.8). Left out on Home, whose facts say when it ends.
+   * "Resume from 42:10" goes in neither: it is the accessible name of the screen's own Resume key.
+   */
+  readonly words?: string;
+}
+
 interface WallWords {
   /** The one title of the screen: `isolate(name)`, or a sentence of ours with the name isolated in it. */
   readonly title: string;
@@ -87,21 +109,26 @@ interface WallWords {
   readonly facts?: string | readonly string[];
   /**
    * The language chips, then the badge (05 §4.18). The shell places them: on the title's line over a
-   * poster grid (270), before the first of two lines of facts (a series), else on a line of their own.
+   * poster grid (270), else on a line of their own, over a series' two lines of facts, under one.
    */
   readonly chips?: ComponentChildren;
   /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
   readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
   /**
+   * How far what the wall names has been watched: the thread over the wall's keys, on the laptop's
+   * Home and on its film page (05 §4.5, §4.8). Not said on the TV, whose table has it.
+   */
+  readonly progress?: WallProgress;
+  /**
    * The wall's own keys, kit controls with a local `id`: a series' Favourite and More; on the laptop
-   * From, Sort and ⋯, at the end of the title's line over a poster grid (05 §4.7). On TV a poster
-   * grid has none (J3).
+   * Resume and ⋯ on Home, a film's keys, and From, Sort and ⋯ at the end of the title's line over a
+   * poster grid (05 §4.5, §4.7, §4.8). On TV Home, a film and a poster grid have none (J3).
    */
   readonly keys?: ComponentChildren;
   readonly window?: WindowPicture;
 }
 
-/** What the wall says now (05 §3.6). */
+/** What the wall says now, on TV and desktop (05 §3.6). As the TV reads it: PROVISIONAL (above). */
 export type WallSays = WallWords &
   (
     | {
