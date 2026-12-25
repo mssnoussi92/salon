@@ -1,0 +1,258 @@
+// What TMDB answered, on the disk (CMP-06; US-73 AC4; docs/briefs/CMP-06.md §3, §7). The time is the
+// test's own. Every title is invented.
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
+import { GENRE_IDS } from '@salon/core/domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { KEEP_DAYS, openTmdbCache } from './cache.ts';
+import { VOTE_STEPS, type TmdbFacts } from './look-up.ts';
+import type { TmdbQuestion } from './question.ts';
+
+const DAY = 24 * 60 * 60_000;
+/** 2027-01-01, noon: day 20,819. */
+const NOW = 20_819.5 * DAY;
+
+let dir: string;
+let path: string;
+let now: number;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'salon-tmdb-'));
+  path = join(dir, 'answers.bin');
+  now = NOW;
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const open = () => openTmdbCache(path, () => now);
+const byTitle = (words: string, more: Partial<TmdbQuestion> = {}): TmdbQuestion => ({
+  kind: 'movie',
+  words,
+  year: 2021,
+  by: { text: words, languages: ['en-US'] },
+  ...more,
+});
+const FOG = byTitle('fog over brumeval');
+const FACTS: TmdbFacts = { genres: 0b1000_0000_0000_0101, year: 122, rating: 72, votes: 6 };
+const NO_FACTS: TmdbFacts = { genres: 0, year: 0, rating: 0, votes: 0 };
+
+/** A file with these answers, asked today. */
+async function saved(...answers: (readonly [TmdbQuestion, TmdbFacts | null])[]) {
+  const cache = await open();
+  for (const [question, facts] of answers) cache.set(question, facts);
+  await cache.save();
+  return readFileSync(path);
+}
+
+describe('an answer', () => {
+  it('is there after a restart, with its age, and so is “nothing sure”', async () => {
+    const other = byTitle('the other shore');
+    const empty = byTitle('nobody knows this one');
+    await saved([FOG, FACTS], [other, null], [empty, NO_FACTS]);
+    now += 3 * DAY;
+    const cache = await open();
+    expect(cache.get(FOG)).toEqual({ ageDays: 3, facts: FACTS });
+    expect(cache.get(other)).toEqual({ ageDays: 3, facts: null });
+    // Found, and TMDB says nothing of it: that isn't the same.
+    expect(cache.get(empty)).toEqual({ ageDays: 3, facts: NO_FACTS });
+    expect(cache.get(byTitle('fog'))).toBeUndefined();
+  });
+
+  it('takes the place of the one before', async () => {
+    const cache = await open();
+    cache.set(FOG, null);
+    cache.set(FOG, FACTS);
+    expect(cache.get(FOG)?.facts).toEqual(FACTS);
+    await cache.save();
+    expect(statSync(path).size).toBe(32);
+  });
+
+  it('is of one question alone: another year, kind, number or language is another', async () => {
+    const cache = await open();
+    const numbered = byTitle('fog over brumeval', { by: { number: 7 } });
+    cache.set(FOG, FACTS);
+    cache.set(numbered, FACTS);
+    const undated: TmdbQuestion = { kind: 'movie', words: numbered.words, by: numbered.by };
+    for (const other of [
+      { ...FOG, year: 2020 },
+      { ...FOG, kind: 'series' as const },
+      byTitle('fog over brumeval', { by: { text: 'x', languages: ['fr-FR'] } }),
+      byTitle('fog over brumeval', { by: { number: 8 } }),
+      // The same number on another title: it may be wrong for one, and right for the other.
+      byTitle('the other shore', { by: { number: 7 } }),
+      undated,
+    ]) {
+      expect(cache.get(other), JSON.stringify(other)).toBeUndefined();
+    }
+    // The way its list writes it changes nothing.
+    const louder = { text: 'FOG OVER BRUMEVAL', languages: ['en-US'] } as const;
+    expect(cache.get({ ...FOG, by: louder })?.facts).toEqual(FACTS);
+  });
+});
+
+describe('six months (US-73 AC4)', () => {
+  it(`an answer is there for ${KEEP_DAYS - 1} days, and gone at ${KEEP_DAYS}`, async () => {
+    const before = await open();
+    before.set(FOG, FACTS);
+    now += DAY;
+    const other = byTitle('the other shore');
+    before.set(other, FACTS);
+    await before.save();
+
+    now = NOW + (KEEP_DAYS - 1) * DAY;
+    const cache = await open();
+    expect(cache.get(FOG)?.ageDays).toBe(KEEP_DAYS - 1);
+    // Also in one that stayed open.
+    now += DAY;
+    expect(cache.get(FOG)).toBeUndefined();
+    expect(cache.get(other)?.ageDays).toBe(KEEP_DAYS - 1);
+    await cache.save();
+    expect(statSync(path).size).toBe(32);
+  });
+
+  it('nothing is left after two months more without the server', async () => {
+    await saved([FOG, FACTS], [byTitle('the other shore'), null]);
+    now += 240 * DAY;
+    const cache = await open();
+    expect(cache.get(FOG)).toBeUndefined();
+    await cache.save();
+    expect(statSync(path).size).toBe(16);
+  });
+
+  it('one of a day to come goes too: the clock was wrong', async () => {
+    await saved([FOG, FACTS]);
+    now -= DAY;
+    expect((await open()).get(FOG)).toBeUndefined();
+  });
+});
+
+describe('the file', () => {
+  it('holds numbers only, readable by its owner alone, and no part is left', async () => {
+    writeFileSync(`${path}.part`, 'from before', { mode: 0o644 });
+    const file = await saved([FOG, FACTS]);
+    expect(file.toString('latin1')).not.toMatch(/fog|brumeval|movie|en-US/i);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(['answers.bin']);
+  });
+
+  it('is of format 1: what it stands for is written here', async () => {
+    const file = await saved([FOG, FACTS], [byTitle('fog', { by: { number: 7 } }), null]);
+    const [first, second] = [file.subarray(16, 32), file.subarray(32)].sort(
+      (a, b) => (a[12] ?? 0) - (b[12] ?? 0),
+    );
+    // Another order, or other steps: raise the digit of MAGIC, and every title is asked again.
+    expect({
+      genres: GENRE_IDS.join(' '),
+      votes: VOTE_STEPS.join(' '),
+      header: file.toString('latin1', 0, 8),
+      count: file.readUInt32LE(8),
+      found: first?.toString('hex'),
+      nothing: second?.toString('hex'),
+    }).toMatchInlineSnapshot(`
+      {
+        "count": 2,
+        "found": "009539bdc3f324d253510580017a4806",
+        "genres": "action animation comedy crime documentary drama family fantasy history horror music romance science-fiction thriller war western",
+        "header": "SALTMDB1",
+        "nothing": "f0879f3ab63b3c055351000002000000",
+        "votes": "0 1 10 25 50 100 250 500 1000 5000",
+      }
+    `);
+  });
+
+  it('is empty when it isn’t there, and the first save makes it', async () => {
+    const cache = await open();
+    expect(cache.get(FOG)).toBeUndefined();
+    expect(existsSync(path)).toBe(false);
+    await cache.save();
+    expect(statSync(path).size).toBe(16);
+  });
+
+  const again = (file: Buffer, change: (file: Buffer) => unknown): Buffer => {
+    const copy = Buffer.from(file);
+    change(copy);
+    return copy;
+  };
+  it.each<[string, (file: Buffer) => Buffer]>([
+    ['empty', () => Buffer.alloc(0)],
+    ['cut in its header', (file) => file.subarray(0, 10)],
+    ['cut in a record', (file) => file.subarray(0, 40)],
+    ['cut between two records', (file) => file.subarray(0, 32)],
+    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(16)])],
+    [
+      'damaged by one bit',
+      (file) => again(file, (copy) => copy.writeUInt8(copy.readUInt8(20) ^ 1, 20)),
+    ],
+    ['of another format', (file) => again(file, (copy) => copy.write('SALTMDB0', 'latin1'))],
+    ['of something else', () => Buffer.from('{"format":1}\n'.repeat(9))],
+  ])('is thrown away when it is %s', async (_, broken) => {
+    const file = await saved([FOG, FACTS], [byTitle('the other shore'), FACTS]);
+    writeFileSync(path, broken(file));
+    const cache = await open();
+    expect(cache.get(FOG)).toBeUndefined();
+    expect(readdirSync(dir)).toEqual([]);
+    cache.set(FOG, null);
+    await cache.save();
+    expect((await open()).get(FOG)).toEqual({ ageDays: 0, facts: null });
+  });
+
+  it('is thrown away when no file of ours could be that large', async () => {
+    writeFileSync(path, '');
+    truncateSync(path, 65 * 1024 * 1024);
+    await open();
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('loses the part of a save that was cut short', async () => {
+    await saved([FOG, FACTS]);
+    writeFileSync(`${path}.part`, readFileSync(path));
+    expect((await open()).get(FOG)?.facts).toEqual(FACTS);
+    expect(readdirSync(dir)).toEqual(['answers.bin']);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'stays as it was when the disk refuses the new one',
+    async () => {
+      await saved([FOG, FACTS]);
+      const cache = await open();
+      cache.set(FOG, null);
+      chmodSync(dir, 0o500);
+      await expect(cache.save()).rejects.toThrow();
+      chmodSync(dir, 0o700);
+      expect((await open()).get(FOG)?.facts).toEqual(FACTS);
+    },
+  );
+});
+
+it('holds 5,000 titles, 16 bytes each, and finds them all', async () => {
+  const cache = await open();
+  const nth = (at: number) => byTitle(`film ${at}`);
+  const factsOf = (at: number) => ({ ...FACTS, genres: at % 65_536, rating: at % 96 });
+  const count = 5_000;
+  for (let at = 0; at < count; at += 1) cache.set(nth(at), at % 3 === 0 ? null : factsOf(at));
+  await cache.save();
+  const file = readFileSync(path);
+  expect(file).toHaveLength(16 + count * 16);
+  expect(crc32(file.subarray(16))).toBe(file.readUInt32LE(12));
+  const read = await open();
+  let wrong = 0;
+  for (let at = 0; at < count; at += 1) {
+    const { facts } = read.get(nth(at)) ?? {};
+    const isRight =
+      at % 3 === 0 ? facts === null : facts?.genres === at % 65_536 && facts.rating === at % 96;
+    if (!isRight) wrong += 1;
+  }
+  expect(wrong).toBe(0);
+});

@@ -84,9 +84,13 @@ const stateOf = (record: Buffer): number => record[12] as number;
  * The records by their hash, in one piece of memory: a `Map` of as many objects would take many times
  * more. Each stands at the place its hash names, or at the first free one after it. The state of a
  * free one is 0.
+ *
+ * `expected`: how many are to come at once. A saved file has them in the order of their hashes, and in
+ * that order they would all want the same places of a table that grows with them: 50 s for 130,000.
  */
-function createTable() {
+function createTable(expected: number) {
   let slots = 1024;
+  while (slots < expected * 2) slots *= 2;
   let used = 0;
   let bytes = Buffer.alloc(slots * RECORD_BYTES);
 
@@ -134,7 +138,6 @@ function createTable() {
 
 /** `path`: in a folder that is there. Never rejects: what can't be read is an empty cache. */
 export async function openTmdbCache(path: string, now: () => number): Promise<TmdbCache> {
-  const table = createTable();
   const part = `${path}.part`;
   const today = (): number => Math.floor(now() / DAY_MS);
   const ageOf = (record: Buffer): number => today() - record.readUInt16LE(8);
@@ -142,6 +145,7 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
   const isKept = (record: Buffer): boolean => ageOf(record) >= 0 && ageOf(record) < KEEP_DAYS;
 
   const records = await recordsIn(path).catch(() => undefined);
+  const table = createTable((records?.length ?? 0) / RECORD_BYTES);
   if (records !== undefined) {
     for (const record of recordsOf(records)) if (isKept(record)) table.put(record);
   }
