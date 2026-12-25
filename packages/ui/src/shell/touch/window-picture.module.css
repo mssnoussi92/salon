@@ -1,6 +1,10 @@
-/* What the arch window shows (UI-13c; 05 §2.14), each inside the window's own clip. Left and right are
-   equal, so either writing direction works. */
+/* What the arch window shows (UI-13c, UI-13b; 05 §2.14), each inside the window's own clip
+   (`--window-block` high). Left and right are equal, so either writing direction works. One stylesheet
+   for the phone's window and for the laptop's, whose pictures lie one over the other in layers. */
 .backdrop {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
   object-position: 50% 35%;
 }
 
@@ -9,6 +13,7 @@
   object-position: 50% 25%;
 }
 
+.layer,
 .ornament,
 .plate,
 .middle {
@@ -46,6 +51,7 @@
   block-size: 40%;
 }
 
+.logoBox,
 .logo {
   object-fit: contain;
 }
@@ -82,4 +88,33 @@
 
 .codeBox {
   inline-size: 60%;
+}
+
+/* ---- The laptop's layers (stage/window.tsx) ---- */
+
+/* In the page so that its element loads and decodes, and not seen before. */
+.coming {
+  opacity: 0;
+}
+
+.shown {
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+/* The poster stands on the table, the section's light at its foot. */
+.foot {
+  background-image: radial-gradient(ellipse 70% 60% at 50% 100%, var(--wall-light));
+}
+
+/* Whole, 2:3, in the middle (05 §2.14): cut to the arch it would lose the first letters of its title. */
+.whole {
+  position: absolute;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred, see above */
+  left: 50%;
+  inline-size: calc(var(--window-block) * 0.59);
+  block-size: calc(var(--window-block) * 0.885);
+  border-radius: var(--radius-poster) var(--radius-poster) 0 0;
+  object-fit: cover;
+  transform: translateX(-50%);
 }

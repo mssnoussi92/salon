@@ -117,18 +117,18 @@ If the TV's screens go to Android's own way (OD-28, plan B), that table goes, bu
 **The second pull request** (b7, b8) takes the accounts' sheet (`useCategoryChoices` under it) and the notice's line, which on the TV is drawn on Home's first row (678) only (05 §4.5).
 
 ## 10. Which chunk each part is in
-Weighed on 2026-12-24 with each group built into the entry in turn (gzip). **This pull request adds nothing to the build:** `main` has 145.2 KB of first-download JS (limit 150), 10.1 of entry CSS (15) and 42.0 of all CSS (45), and so has this branch.
+The estimates are of 2026-12-24, with each group built into the entry in turn (gzip); what the laptop's half weighs is `pnpm build:check`'s, before and after it: first-download JS 145.2 → 144.6 KB (limit 150), entry CSS 10.1 → 10.2 (15), all CSS 42.0 → 44.8 (45).
 
 | Part | KB | Where it goes |
 |---|---|---|
 | Claims, stage store, four hooks | counted | In the first download since #96, because touch uses them |
 | Back climbs, held OK | 0.3 | The first download, each with the step that first calls it, not before |
-| The window's model | 0.7 | **The window's own chunk, with its view, from the start.** The laptop's frame asks for it when it loads itself; the wall, the words, the light and the table never wait for it: the picture is the last thing to come anyway |
-| The laptop's frame: top line, words, lamp, table | @LAPTOP@ | **A chunk of its own, loaded as touch's is** (`touch/entry.ts`): the entry has its store and its import, a few hundred bytes (an estimate). A TV and a phone never load it. The page is empty until a screen is there, so waiting for both together moves nothing |
+| The window: its model, its view | 3.2, of which the kit's pictures 1.5 | **The window's own chunk.** The laptop's frame asks for it when it loads itself; the wall, the words, the light and the table never wait for it: the picture is the last thing to come anyway |
+| The laptop's frame: top line, words, lamp, table | 6.0, of which 2.2 are CSS | **A chunk of its own, loaded as touch's is** (`desktop/entry.ts`, `lazy-part.ts`): the entry has its store and its import. A TV and a phone never load it. The page is empty until a screen is there, so waiting for both together moves nothing |
 | Today's header | 4.2, and 1.7 of entry CSS | Once the laptop has its own line only a TV draws it: a chunk that only a TV loads, the same way. What touch takes from its file (`useTabKeys`, `useSwitcher`) and `useHeaderSlide` stay behind |
 
-So the laptop's half costs the first download @COST@, and the header's leaving gives back ten times that, for the search's screen (`US-37`) among others. **A store that nothing calls doesn't enter the build:** each step brings its own. Also never in the first download: what a `SideSheet` holds (a chunk opened with it, as `switcher.tsx` today), the QR code.
-All CSS is the tighter limit now: the laptop's stylesheet counts there wherever it is loaded, so step 6 deletes the header's desktop rules in the same pull request.
+So the laptop's half costs the first download nothing: what only the laptop used of the header went with it, and gave back 0.6 KB. The rest of the header gives back its 4.2 with the TV's half, for the search's screen (`US-37`) among others. **A store that nothing calls doesn't enter the build:** each step brings its own. Also never in the first download: what a `SideSheet` holds (a chunk opened with it, as `switcher.tsx` today), the QR code.
+**All CSS is the tighter limit now:** a stylesheet counts there wherever it is loaded. 0.2 KB is left, and `SideSheet`'s 0.5 enters the build with the first screen that calls it, so each redrawn screen deletes its old layout's rules in its own pull request. What was done here: the header's desktop rules are gone, the phone's window and the laptop's share one stylesheet, and the kit's pictures (artwork, ornament, plate, thread) stay **one** chunk (`codeSplitting` in `apps/web/vite.config.ts`): once the frame used the thread and the window the plate, the build cut them in three, 0.5 KB dearer. The same for the icons', the buttons' and the badges' files, all in the first download, would give back 0.8 (measured, not done: it moves the order of the TV's stylesheets).
 
 ## 11. What differs from the brief's first text
 - Every hook takes **null** ("nothing now"): a hook can't stand behind an `if`.

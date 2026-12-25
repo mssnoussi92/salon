@@ -7,17 +7,25 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { useImagePipeline } from '../context.ts';
 import { WindowDrawing } from '../touch/window-picture.tsx';
+import styles from '../touch/window-picture.module.css';
 import { useStore } from '../use-store.ts';
 import type { WindowPicture } from './types.ts';
 import { pictureKey, pictureUrl, type WindowModel, type WindowPictures } from './window-model.ts';
-import styles from './window.module.css';
 
 export { createWindowModel } from './window-model.ts';
 
-const USE: Readonly<Partial<Record<WindowPicture['kind'], ImageUse>>> = {
-  backdrop: 'backdrop',
-  poster: 'detail-poster',
-  plate: 'logo',
+interface Look {
+  readonly use: ImageUse;
+  readonly image: string | undefined;
+  readonly layer?: string | undefined;
+}
+
+const BACKDROP: Look = { use: 'backdrop', image: styles.backdrop };
+
+/** By what a picture is: its size in the image queue, its place, and what is behind it. */
+const LOOKS: Readonly<Partial<Record<WindowPicture['kind'], Look>>> = {
+  poster: { use: 'detail-poster', image: styles.whole, layer: styles.foot },
+  plate: { use: 'logo', image: styles.logoBox, layer: styles.plate },
 };
 
 /**
@@ -32,7 +40,8 @@ function QueuedPicture(props: {
   const { model, picture } = props;
   const images = useImagePipeline();
   const key = pictureKey(picture);
-  const src = images.urlFor(props.url, USE[picture.kind] ?? 'backdrop');
+  const look = LOOKS[picture.kind] ?? BACKDROP;
+  const src = images.urlFor(props.url, look.use);
   const ref = useRef<HTMLImageElement>(null);
   useLayoutEffect(() => {
     const img = ref.current;
@@ -54,7 +63,7 @@ function QueuedPicture(props: {
       cancel();
     };
   }, [images, model, key, src]);
-  return <img ref={ref} class={styles[picture.kind]} alt="" decoding="async" />;
+  return <img ref={ref} class={look.image} alt="" decoding="async" />;
 }
 
 const PLACES = ['under', 'on', 'coming'] as const satisfies readonly (keyof WindowPictures)[];
@@ -71,8 +80,11 @@ export function WindowPictures({ model }: { readonly model: WindowModel }) {
         return (
           <div
             key={pictureKey(picture)}
-            class={cx(styles.layer, place === 'coming' ? styles.coming : styles.shown)}
-            data-kind={picture.kind}
+            class={cx(
+              styles.layer,
+              LOOKS[picture.kind]?.layer,
+              place === 'coming' ? styles.coming : styles.shown,
+            )}
           >
             {url === undefined ? (
               <WindowDrawing picture={picture} />

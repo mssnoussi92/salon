@@ -23,7 +23,7 @@ import type { AppContext, TopSection } from '../../types.ts';
 import { createStage } from '../stage-store.ts';
 import type { StageControl, StageLight, StageSpec } from '../types.ts';
 import { Drawing } from './drawing.test-support.tsx';
-import { ARABIC, Film, Home, SCENES, THREE_ACCOUNTS, type Scene } from './scenes.test-support.tsx';
+import { ARABIC, Home, SCENES, THREE_ACCOUNTS, type Scene } from './scenes.test-support.tsx';
 
 /** The TV's page: 1920 × 1080, so 16 px to the rem, the TV px of docs/05. */
 const WIDTH = 1920;

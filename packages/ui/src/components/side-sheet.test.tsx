@@ -1,7 +1,7 @@
 // SideSheet in the real shell and focus engine (UI-13b b4; 05 §2.16, §5.2 row 2, §7.3): its groups, its
 // ticks, the row it starts on, and how it closes. Where it stands: shell/desktop's layout tests.
 import { writable } from '@salon/core/ports';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../i18n/create-i18n.ts';
 import type { I18n } from '../i18n/types.ts';
 import { settle } from '../shell/test-support.tsx';
@@ -24,9 +24,6 @@ beforeAll(async () => {
 });
 
 let s: TouchShell;
-beforeEach(() => {
-  Element.prototype.scrollIntoView ??= () => undefined;
-});
 afterEach(() => {
   s.stop();
   vi.restoreAllMocks();

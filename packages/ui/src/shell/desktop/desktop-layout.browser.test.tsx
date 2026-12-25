@@ -24,7 +24,7 @@ import { FocusZone } from '../focus/index.ts';
 import { pageReveal } from '../page-reveal.ts';
 import wallStyles from '../stage/wall.module.css';
 import { WINDOW_FADE_MS, WINDOW_PATIENCE_MS } from '../stage/window-model.ts';
-import windowStyles from '../stage/window.module.css';
+import windowStyles from '../touch/window-picture.module.css';
 import { settle, warmUp } from '../test-support.tsx';
 import {
   account,
