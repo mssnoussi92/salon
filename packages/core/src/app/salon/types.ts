@@ -1,19 +1,25 @@
-// Salon's own categories over every account (US-72's DESIGN pull request; ADR-0024): the shapes the
-// services and the screens will share. L3's own (core/app, not contracts). Nothing makes them yet. What
-// an index is asked for an entry is the contract's `TitlesRequest` (core/ports, US-72 PR 4).
+// Salon's own categories over every account (US-72; ADR-0024): the shapes that the services and the
+// screens share. L3's own (core/app, not contracts). ./entries.ts makes the entries of a rail, ./rails.ts
+// the rail while the accounts answer (PR 2b); the reading of an entry comes with PR 3a and 3b. What an
+// index is asked for an entry is the contract's `TitlesRequest` (core/ports, US-72 PR 4).
 //
 // Privacy: an entry holds providers' names of categories, as the rails do today. Logs carry counts,
 // times and the entry's ID at most, never a name.
 import type {
   AccountId,
+  AppError,
+  CatalogueKind,
   CountryId,
+  PlatformId,
   SalonCategory,
+  SalonCategoryId,
   SalonGroup,
   SmartWhere,
   SourceKey,
   ThemeId,
-  PlatformId,
 } from '../../domain/index.ts';
+import type { ReadableStore } from '../../ports/index.ts';
+import type { MemberRef } from '../sources/grouping.ts';
 import type { CategoryGroup, CategoryGroupMember, GroupNote } from '../sources/types.ts';
 
 /** The rows under the entry that is open: the filter of OD-29 item 3, in the rail. */
@@ -34,23 +40,58 @@ export type Narrowing =
    */
   | { readonly by: 'list'; readonly key: CategoryGroup['key'] };
 
+/** Where a channel or a title was chosen (`entryIn`, ./entries.ts). */
+export interface SalonPlace {
+  /** The entry it was chosen in. */
+  readonly entry?: SalonCategoryId;
+  /** The account's category it came from. */
+  readonly member?: MemberRef;
+}
+
+/** A row under the open entry, and what it leaves of it. */
+export interface SalonRow {
+  readonly by: Narrowing;
+  /**
+   * The entry's lists that say it, as a group that is read like the entry's: a country chosen asks for
+   * these alone (AC10). Its key is `by.key` for a list, else the entry's and the row's
+   * (`live/ar/sport/eg`); its name is a provider's, for the rows of `list`. Null: only an index can
+   * answer, title by title (`theme`).
+   */
+  readonly lists: CategoryGroup | null;
+}
+
 export interface SalonEntry {
   readonly category: SalonCategory;
   /**
    * The accounts' categories whose names say it, as one entry of the rails there are: its key is the
-   * entry's ID, so grouped Live TV, the zap lists and the cards take it as it is. Null when no name
-   * says it and an index does ("Top rated").
+   * entry's ID, so grouped Live TV, the zap lists and the cards take it as it is. **The visible ones
+   * only:** what the household hides isn't even named here. Those whose names say the language come
+   * first, then those that a signal placed (ADR-0024 §4). Null when no name says it and an index does
+   * ("Top rated").
    */
   readonly lists: CategoryGroup | null;
-  /** Films and series: what an index is asked, besides those lists. Null: only names can say it. */
+  /**
+   * Films and series: what an index is asked, besides those lists. Null: only names can say it, as
+   * everywhere until PR 6.
+   */
   readonly where: SmartWhere | null;
-  readonly narrowBy: readonly Narrowing[];
+  /** Its rows: countries, then platforms, then lists by their names. */
+  readonly narrowBy: readonly SalonRow[];
+  /**
+   * Of `other` alone: the themes that stand in it because the language has more than twelve, in the
+   * order of `FOLDS_FIRST`, after its own lists.
+   */
+  readonly folded: readonly ThemeId[];
 }
 
 /** One language of the rail, under its name. */
 export interface SalonBlock {
   readonly group: SalonGroup;
-  /** At most `MAX_ENTRIES_PER_LANGUAGE`, and at least one. */
+  /**
+   * At least one, and at most `MAX_ENTRIES_PER_LANGUAGE`. There are more in two cases, because nothing
+   * may be lost and nothing taken from under the focus: the entry that is open would have to fold, or
+   * the household took "Others" off the rail and nothing can fold into it.
+   */
   readonly entries: readonly SalonEntry[];
 }
 
@@ -69,7 +110,48 @@ export interface SalonRail {
    * `railSettlesAfterMs`. Settled, no entry comes or goes until the section is opened again.
    */
   readonly settled: boolean;
+  /** The accounts that failed, and of which nothing was kept. */
   readonly notes: readonly GroupNote[];
+  /**
+   * The accounts whose lists aren't all here, for the foot to name: those that haven't answered yet, and
+   * those that answered after the rail settled with an entry that isn't on it. It comes at the next
+   * opening; until then its lists are in the provider's categories.
+   */
+  readonly waiting: readonly AccountId[];
+}
+
+/** A rail that is open. */
+export type SalonRailState =
+  /** Nobody has answered yet, and nothing was kept. */
+  | { readonly s: 'loading' }
+  /** Without a block: the household hides everything there is. */
+  | { readonly s: 'ready'; readonly rail: SalonRail }
+  /** Nobody answered: the first account that was asked, and why it didn't. */
+  | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
+
+/**
+ * One rail on a screen. The section has one and the player's list has its own: each is settled by itself,
+ * and each is told which entry is open **in it**.
+ */
+export interface SalonRailVisit {
+  readonly state: ReadableStore<SalonRailState>;
+  /** The entry that is open now, never folded nor taken away while it is; null: none. */
+  hold(id: SalonCategoryId | null): void;
+  /** Asks the accounts that failed again. */
+  retry(): void;
+  /** The screen is left: nothing more is asked for it. Its state stays as it is. */
+  close(): void;
+}
+
+/** Salon's rail of one kind (./rails.ts). */
+export interface SalonRails {
+  readonly kind: CatalogueKind;
+  /**
+   * The section opens, or the player's list: its entries are decided now. `open`: the entry it opens on,
+   * as for `hold`: the one left last, or the one that the channel playing was chosen in.
+   */
+  open(open?: SalonCategoryId | null): SalonRailVisit;
+  dispose(): void;
 }
 
 /** What the plan has to know of a member besides its category. In memory only: never in a log. */
