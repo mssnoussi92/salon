@@ -349,7 +349,7 @@ function Film({ model }: { readonly model: MovieDetailModel }) {
     neighbour !== undefined
       ? neighbourWall(neighbour, translator)
       : failed
-        ? { ...withoutPlot(own), size: 2 }
+        ? shortWall(own)
         : own,
   );
   return (
@@ -377,10 +377,13 @@ function Film({ model }: { readonly model: MovieDetailModel }) {
 }
 
 /** Over a list's table there is room for the title and its line alone. */
-function withoutPlot(says: WallSays): WallSays {
-  const short = { ...says };
-  delete short.plot;
-  return short;
+function shortWall({ title, facts, window }: WallSays): WallSays {
+  return {
+    title,
+    size: 2,
+    ...(facts === undefined ? {} : { facts }),
+    ...(window === undefined ? {} : { window }),
+  };
 }
 
 /** Nothing to show (05 §4.14): the page didn't load, or the provider has no such film. */
