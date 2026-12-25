@@ -117,8 +117,8 @@ describe('by keys (TV, desktop)', () => {
     expect(p.banner()).toContain('Channel 15');
     p.press('channelUp');
     expect(p.banner()).toContain('Channel 16');
-    // The mouse put the focus on ▼: Up and Down move it, CH± still zap.
-    p.act(() => p.button(playerEn['player.channel.down']).focus());
+    // The mouse put the focus on ⌄: Up and Down move it, CH± still zap.
+    p.act(() => key(p, 'channel-down').focus());
     p.press('channelDown');
     expect(p.banner()).toContain('Channel 15');
     expect(p.playback.zap.mock.calls.map(([step]) => step)).toEqual([-1, -1, 1, -1]);
@@ -206,16 +206,23 @@ describe('by keys (TV, desktop)', () => {
   });
 });
 
+/** A key of the live row or table, by its focus ID. */
+function key(p: Player, id: string): HTMLElement {
+  const found = p.host.querySelector<HTMLElement>(`[data-focus-id$="/${id}"]`);
+  if (found === null) throw new Error(`no ${id}`);
+  return found;
+}
+
 describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
   it('desktop: ▲ and ▼ in the live row zap, and the controls stay for the next click', async () => {
     const p = await zapping('desktop');
-    p.act(() => p.button(playerEn['player.channel.up']).click());
-    p.act(() => p.button(playerEn['player.channel.up']).click());
+    p.act(() => key(p, 'channel-up').click());
+    p.act(() => key(p, 'channel-up').click());
     expect(p.banner()).toContain('Channel 16');
     expect(p.shown()).toBe(true);
     p.clock.advance(400);
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 16']);
-    p.act(() => p.button(playerEn['player.channel.down']).click());
+    p.act(() => key(p, 'channel-down').click());
     expect(p.banner()).toContain('Channel 15');
   });
 
@@ -262,7 +269,7 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
   });
 
   it('in French', async () => {
-    const p = await startPlayer({ uiMode: 'desktop', locale: 'fr-FR' });
+    const p = await startPlayer({ uiMode: 'touch', locale: 'fr-FR' });
     await p.openContext(zapContextOf(LIST, 1));
     p.act(() => p.playback.playing());
     expect(p.button(playerFr['player.channel.up'])).toBeDefined();

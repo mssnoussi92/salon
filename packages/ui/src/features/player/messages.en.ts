@@ -49,6 +49,23 @@ export const playerEn = {
    */
   'player.channel.last': 'Last channel',
   'player.channel.last.to': (name: string) => `Last channel: ${isolate(name)}`,
+  /**
+   * The live table on the phone, the Fold and the laptop (UI-18; 05 §4.11.4): the last channel's key
+   * ("Back to" over the name), the short words of its keys, and the rocker.
+   */
+  'player.table.back': 'Back to',
+  'player.table.back.to': (name: string) => `Back to ${isolate(name)}`,
+  'player.table.list': 'List',
+  'player.table.channel': 'Channel',
+  'player.table.up': (channel: string) => `Channel up: ${isolate(channel)}`,
+  'player.table.down': (channel: string) => `Channel down: ${isolate(channel)}`,
+  'player.table.next': (title: string) => `Next, ${isolate(title)}`,
+  /** The options sheet (J6): the favourite, the sources, the channel's evening. */
+  'player.options.add': 'Add to Favourites',
+  'player.options.remove': 'Remove from Favourites',
+  'player.options.sources': 'Sources',
+  'player.options.tonight': 'Tonight',
+  'player.options.today': 'Today',
   /** The channel list over the video (US-21; 05 §4.11.3, §4.11.4): the List button, ✕, a tap beside it. */
   'player.guide.open': 'Channel list',
   'player.guide.close': 'Close the channel list',

@@ -56,6 +56,8 @@ export const ICON_NAMES = [
   // The player's Full screen (CHORE-UI-9; UX §4.11.4 draws ⤢), on and off.
   'fullscreen',
   'fullscreen-exit',
+  // The accounts that have a channel (UI-17; UX §4.6): the Sources row of its sheet.
+  'sources',
   // Search (US-37): it doesn't mirror (UX §7.8).
   'search',
 ] as const;

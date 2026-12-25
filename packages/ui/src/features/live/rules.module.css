@@ -1,0 +1,42 @@
+/* Live TV's lines and panels in the list's place (05 §4.14, §4.15), the same on both looks. Each screen
+   gives `--ring-room`, the room its rows keep for their ring. */
+
+/* One line over the list while it loads (05 §4.15.1). */
+.status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--type-body-line);
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.status > * {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+/* "The provider is slow to answer." and Cancel (05 §4.15.1). */
+.slow {
+  min-block-size: var(--control-height);
+}
+
+.slowText {
+  flex: 0 1 auto;
+  margin-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* A panel in place of the list, or of the whole screen (05 §4.14). */
+.panelArea {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block-start: var(--space-5);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}

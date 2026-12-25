@@ -18,10 +18,15 @@ beforeEach(() => {
     if (!part.touchComes) throw new Error('not loaded');
     return { createPlayerTouch: vi.fn() };
   });
-  vi.doMock('./guide-part.ts', () => {
+  vi.doMock('./live-part.ts', () => {
     part.asked += 1;
     if (!part.comes) throw new Error('not loaded');
-    return { createChannelGuide: vi.fn(), groupedGuide: vi.fn(), Guide: vi.fn() };
+    return {
+      createChannelGuide: vi.fn(),
+      groupedGuide: vi.fn(),
+      Guide: vi.fn(),
+      LiveTable: vi.fn(),
+    };
   });
 });
 

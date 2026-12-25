@@ -43,12 +43,7 @@
 }
 
 :root[data-ui='touch'] .guide {
-  --guide-channels: 24rem;
-  --guide-categories: 24rem;
   --ring-room: 0rem;
-
-  padding-block-start: calc(var(--page-margin-block) + var(--space-3));
-  padding-block-end: calc(var(--page-margin-block) + var(--space-3));
 }
 
 /* The trap's element: the panels in a row, categories first (the inline start). */
@@ -235,27 +230,118 @@
   margin-block-start: var(--space-4);
 }
 
-/* Phone portrait (UX §4.11.4: "the video sits at the top in 16:9", the channel list under it):
-   the player moves the picture up while the list is open (player.module.css), and the panel takes
-   the full width under it. `<=` lowers to `max-width` (tokens.css). */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .guide {
-    top: 56.25vw;
-    padding-block-start: 0;
-    padding-block-end: 0;
-    padding-inline-start: 0;
-    padding-inline-end: 0;
-  }
+/* The phone, the Fold and the laptop (UI-18; UX §2.16, §4.11.4): sheets of the table's matter from an
+   edge of the screen, with their lit edge toward the picture and no veil: it plays on beside them. */
+.guide[data-place] {
+  --sheet-corners: 0 var(--radius-table) var(--radius-table) 0;
+  --sheet-edge: 100% 0;
 
-  :root[data-ui='touch'] .panels,
-  :root[data-ui='touch'] .panel {
-    inline-size: 100%;
-  }
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
 
-  :root[data-ui='touch'] .panel {
-    padding-block-end: calc(var(--guide-pad) + var(--safe-area-bottom));
-    border-block-end: 0;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
+/* A phone sideways, the Fold turned or in full screen: from the inline end, like every panel there. */
+:root[data-ui] .guide[data-place='end'] {
+  --guide-channels: calc(clamp(22.5rem, 40vw, 30rem) + var(--safe-area-end, 0px));
+  --sheet-corners: var(--radius-table) 0 0 var(--radius-table);
+  --sheet-edge: 0 0;
+
+  align-items: flex-end;
+}
+
+/* A phone upright (J15): over the table, from under the picture, which stays in sight and in its place. */
+:root[data-ui] .guide[data-place='foot'] {
+  --guide-channels: 100%;
+  --sheet-corners: var(--radius-table) var(--radius-table) 0 0;
+
+  top: calc(var(--picture-top, 0px) + 56.25vw);
+}
+
+/* The upright Fold's second page (J17): on the player's own table. */
+:root[data-ui] .guide[data-place='page'] {
+  --guide-channels: 100%;
+  --sheet-corners: 0;
+
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+:root[data-ui][dir='rtl'] .guide[data-place='start'] {
+  --sheet-corners: var(--radius-table) 0 0 var(--radius-table);
+  --sheet-edge: 0 0;
+}
+
+:root[data-ui][dir='rtl'] .guide[data-place='end'] {
+  --sheet-corners: 0 var(--radius-table) var(--radius-table) 0;
+  --sheet-edge: 100% 0;
+}
+
+.guide[data-place] .panel {
+  --color-text-secondary: var(--color-text-on-table);
+
+  padding-block-end: calc(var(--guide-pad) + var(--safe-area-bottom, 0px));
+  border: 0;
+  border-radius: var(--sheet-corners);
+  background-image: var(--table-edge-side), var(--matter-table);
+  background-position:
+    var(--sheet-edge),
+    0 0;
+  background-repeat: no-repeat;
+  background-size:
+    2px 100%,
+    100% 100%;
+  box-shadow: var(--shadow-table);
+}
+
+.guide[data-place='end'] .panel {
+  padding-block-start: calc(var(--space-2) + var(--safe-area-top, 0px));
+  padding-inline-end: calc(var(--guide-pad) + var(--safe-area-end, 0px));
+}
+
+.guide[data-place='foot'] .panel {
+  padding-block-start: var(--space-3);
+  background-image: var(--table-edge), var(--matter-table);
+  background-position: 0 0;
+  background-size:
+    100% 2px,
+    100% 100%;
+}
+
+.guide[data-place='page'] .panel {
+  padding-block-start: var(--space-3);
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.guide[data-place='foot'] .panels,
+.guide[data-place='page'] .panels {
+  inline-size: 100%;
+}
+
+/* Both side by side on a wide laptop window: one sheet, its lit edge at the end of the second. */
+.guide[data-place='start'] .panel + .panel {
+  margin-inline-start: 0;
+}
+
+.guide[data-place='start'] .categories:not(:last-child) {
+  border-radius: 0;
+  background-image: var(--matter-table);
+  background-position: 0 0;
+  background-size: 100% 100%;
+}
+
+.guide[data-place='page'] .titleText {
+  flex: 0 1 auto;
+}
+
+.guide[data-place='page'] .titleButton > svg {
+  flex: none;
+  margin-inline-start: var(--space-2);
 }

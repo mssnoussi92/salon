@@ -1,15 +1,12 @@
-// What Live TV says of its rows' accounts (US-67; 05 §4.6), drawn by ./live-screen.tsx: the accounts
-// a row plays from and in which order. Whose channels these are when the accounts aren't together
-// is ./from.tsx's; the lines about the accounts a list is without are ./foot.tsx's.
+// What Live TV says of its rows' accounts (US-67; 05 §4.6): the accounts a row plays from and in which
+// order. Whose channels these are when the accounts aren't together is ./from.tsx's; the lines about the
+// accounts a list is without are ./foot.tsx's.
 import type { ChannelSource } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
-import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
-import { ProviderText } from '../../i18n/provider-text.tsx';
 import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
-import styles from './live.module.css';
 
 /** What a channel row says of its other sources; undefined with one (05 §4.6). */
 export function useRowSources(
@@ -36,67 +33,27 @@ export function sourcesSaid(
   };
 }
 
-/** One source a row's menu can play instead of its first (US-67b). */
-export interface OtherSource {
+/** One of a row's sources, as its sheet names it (05 §4.6). */
+export interface NamedSource {
   readonly key: string;
   readonly source: ChannelSource;
-  /** "Play from “Backup”" (05 §4.11.7's words); "… · Channel A HD" when the account has two. */
-  readonly label: string;
+  readonly name: string;
+  /** The channel's own name there, when the account has it more than once. */
+  readonly which?: string;
 }
 
 /**
- * The row's source chooser (its menu, US-67b): every source after the first, in the order they
- * play, named by its account. One of an account that isn't saved any more has no line.
+ * The row's sources in the order they play, each named by its account. One of an account that isn't saved
+ * any more has no line.
  */
-export function useOtherSources(sources: readonly ChannelSource[]): readonly OtherSource[] {
-  const { t } = useTranslator();
+export function useNamedSources(sources: readonly ChannelSource[]): readonly NamedSource[] {
   const nickname = useNicknames();
   const times = (id: AccountId): number =>
     sources.filter((source) => source.accountId === id).length;
-  return sources.slice(1).flatMap((source) => {
+  return sources.flatMap((source) => {
     const name = nickname(source.accountId);
     if (name === undefined) return [];
-    const which = times(source.accountId) > 1 ? ` · ${isolate(source.item.title)}` : '';
-    const label = `${t('live.menu.from', name)}${which}`;
-    return [{ key: `${source.accountId} ${source.itemKey}`, source, label }];
+    const which = times(source.accountId) > 1 ? { which: source.item.title } : {};
+    return [{ key: `${source.accountId} ${source.itemKey}`, source, name, ...which }];
   });
-}
-
-/**
- * A row's sources in the order they play, a line each, the first "(plays first)" (05 §4.6): the row's
- * menu. An account that has the channel more than once says which one: "Backup · Channel A HD".
- */
-export function Sources(props: {
-  readonly sources: readonly ChannelSource[];
-  readonly class?: string | undefined;
-}) {
-  const { t } = useTranslator();
-  const nickname = useNicknames();
-  const times = (id: AccountId): number =>
-    props.sources.filter((source) => source.accountId === id).length;
-  const lines = props.sources.flatMap(({ accountId, itemKey, item }) => {
-    const name = nickname(accountId);
-    if (name === undefined) return [];
-    return [{ key: `${accountId} ${itemKey}`, name, which: times(accountId) > 1 && item.title }];
-  });
-  if (lines.length === 0) return null;
-  return (
-    <div class={cx(styles.sources, props.class)}>
-      <p class={styles.sourcesTitle}>{t('live.sources.title', lines.length)}</p>
-      {lines.map(({ key, name, which }, i) => (
-        <p key={key} class={styles.source}>
-          <ProviderText text={name} />
-          {which !== false && (
-            <span class={styles.sourceNote}>
-              {' · '}
-              <ProviderText text={which} />
-            </span>
-          )}
-          {i === 0 && lines.length > 1 && (
-            <span class={styles.sourceNote}>{` ${t('live.sources.first')}`}</span>
-          )}
-        </p>
-      ))}
-    </div>
-  );
 }

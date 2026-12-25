@@ -462,7 +462,7 @@ describe('where it has none (the TVs), and on live', () => {
   });
 
   it('live: no Load row and no input, even where the device has a picker', async () => {
-    const p = await playing({ item: CHANNEL, tracks: WITH_TEXT });
+    const p = await playing({ uiMode: 'tv', item: CHANNEL, tracks: WITH_TEXT });
     expect(fileInput(p)).toBeNull();
     openMenu(p);
     expect(options()).toEqual(['Off', 'العربية']);

@@ -367,6 +367,22 @@
   pointer-events: auto;
 }
 
+/* A panel longer than its room says so: a fade over its last lines and a chevron, until its end. */
+.scrollHint {
+  position: sticky;
+  bottom: 0;
+  display: none;
+  justify-content: center;
+  margin-block-start: -2.5rem;
+  padding-block-start: var(--space-4);
+  background-image: linear-gradient(transparent, var(--color-bg-surface-2) 70%);
+  pointer-events: none;
+}
+
+.scrollHint[data-more] {
+  display: flex;
+}
+
 .failure:last-child {
   margin-block-end: calc(var(--page-margin-block) + var(--space-4));
 }
@@ -588,15 +604,14 @@
   bottom: calc(var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6));
 }
 
-/* The card and the key hint under it, start-aligned. A wide desktop window keeps the card to a
-   reading width; TV and touch fill the safe area. */
+/* The card and the key hint under it, start-aligned, over the safe area of the TV's 1920 canvas: only
+   the TV has this banner since UI-18 (the others have the live table). */
 .bannerStack {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
   min-inline-size: 0;
-  max-inline-size: 80rem;
 }
 
 /* As the wireframe draws it: the number, the logo, then the name with "Starting…" beside it and the
@@ -631,7 +646,7 @@
 .bannerLogo {
   flex-shrink: 0;
   align-self: center;
-  inline-size: 6rem;
+  inline-size: 8rem;
   margin-inline-start: var(--space-4);
 }
 
@@ -659,8 +674,7 @@
   line-height: var(--type-title-2-line);
 }
 
-/* The source line in the banner (US-65): the name's size, in secondary words. On touch it is never
-   cut for the name (below, BUG-PLY-14). */
+/* The source line in the banner (US-65): the name's size, in secondary words. */
 .bannerSource {
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
@@ -738,7 +752,11 @@
 /* The bar keeps one length, so the time left stays in the same place from channel to channel. */
 .programmeBar {
   flex: none;
-  inline-size: 10rem;
+}
+
+/* Heavier than the thread's own width (components/thread.tsx). */
+:root[data-ui='tv'] .programmeBar {
+  inline-size: 14rem;
 }
 
 .programmeLeft {
@@ -754,22 +772,9 @@
   margin-block-start: var(--space-3);
 }
 
-/* TV (UX §3.2): the card spans the safe area of the 1920 canvas, the logo is 128 × 72 TV px. */
-:root[data-ui='tv'] .bannerStack {
-  max-inline-size: none;
-}
-
 /* A film's three buttons on one line, in the longer language. */
 :root[data-ui='tv'] .card {
   max-inline-size: 48rem;
-}
-
-:root[data-ui='tv'] .bannerLogo {
-  inline-size: 8rem;
-}
-
-:root[data-ui='tv'] .programmeBar {
-  inline-size: 14rem;
 }
 
 /* "Starting…" shows only after 500 ms (UX §4.11.6): an animation delay, no timer. */
@@ -806,14 +811,12 @@
 
 :root[data-ui='touch'] .top,
 :root[data-ui='touch'] .bottom,
-:root[data-ui='touch'] .cardBar,
-:root[data-ui='touch'] .bannerBar {
+:root[data-ui='touch'] .cardBar {
   padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start));
   padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end));
 }
 
-:root[data-ui='touch'] .cardBar,
-:root[data-ui='touch'] .bannerBar {
+:root[data-ui='touch'] .cardBar {
   bottom: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
 }
 
@@ -825,13 +828,6 @@
 :root[data-ui='touch'] .statusBar,
 :root[data-ui='touch'] .autoBar {
   margin-block-start: var(--safe-area-top);
-}
-
-:root[data-ui='touch'] .bannerBar[data-raised] {
-  bottom: calc(
-    var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6) +
-      var(--safe-area-bottom)
-  );
 }
 
 /* The phone and the tablet (UX §4.11.4): −10 s, play/pause and +10 s in the centre, 64 pt; the
@@ -868,33 +864,6 @@
   block-size: 4rem;
 }
 
-/* The phone and the tablet: a smaller logo, so the name keeps its room beside it; now and next on a
-   row of the card's own under the logo (banner.tsx), as the phone's wireframe draws them (UX
-   §4.11.4), in the secondary size. The name's row is one line as on TV; a phone held upright has
-   its own below. */
-:root[data-ui='touch'] .banner {
-  flex-wrap: wrap;
-}
-
-:root[data-ui='touch'] .bannerLogo {
-  inline-size: 4.5rem;
-  margin-inline-start: var(--space-3);
-}
-
-/* No basis of its own, so the name's row stays beside the logo in the wrapping card. */
-:root[data-ui='touch'] .bannerWords {
-  flex-basis: 0;
-  margin-inline-start: var(--space-3);
-}
-
-:root[data-ui='touch'] .programmes {
-  flex: 1 1 100%;
-  column-gap: var(--space-3);
-  margin-block-start: var(--space-3);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 /* Phone portrait (UX §3.1: under 600 px wide). The top bar keeps its buttons on one row (‹, then
    Audio and Subtitles at the end) and the title gets a line of its own under them, so
    the menus never squeeze the name and the Live chip out (US-44b). The state chip and the automatic
@@ -919,9 +888,8 @@
   }
 
   /* Two or more saved accounts (`data-source`; US-65, BUG-PLY-14): the account has a line of its own
-     under the name, in the title and in the live banner, so both read at 344 px wide: beside the
-     name it was cut to a few letters as grouped Live TV zapped to another account. Its dot goes
-     with the line it separated. */
+     under the name, so both read at 344 px wide: beside the name it was cut to a few letters. Its dot
+     goes with the line it separated. */
   :root[data-ui='touch'] .player[data-source] .title {
     flex-wrap: wrap;
   }
@@ -932,85 +900,17 @@
     margin-inline-end: var(--space-3);
   }
 
-  :root[data-ui='touch'] .titleSource,
-  :root[data-ui='touch'] .bannerSource {
+  :root[data-ui='touch'] .titleSource {
     max-inline-size: 100%;
     font-size: var(--type-secondary-size);
     line-height: var(--type-secondary-line);
-  }
-
-  :root[data-ui='touch'] .titleSource {
     flex-basis: 100%;
     order: 1;
     margin-inline-end: 0;
   }
 
-  :root[data-ui='touch'] .titleSource > [aria-hidden],
-  :root[data-ui='touch'] .bannerSource > [aria-hidden] {
+  :root[data-ui='touch'] .titleSource > [aria-hidden] {
     display: none;
-  }
-
-  /* The live banner keeps one height from the press to the picture (CHORE-PLAYER-15), whatever
-     comes and goes in it. With one saved account: the name and the clock, and under them the line
-     "Starting…" takes, kept while it is empty. */
-  :root[data-ui='touch'] .bannerHead {
-    flex-wrap: wrap;
-    align-content: flex-start;
-    min-block-size: calc(var(--type-title-2-line) + var(--type-secondary-line));
-  }
-
-  :root[data-ui='touch'] .bannerName {
-    flex: 1 1 0;
-  }
-
-  :root[data-ui='touch'] .bannerState {
-    flex-basis: 100%;
-    order: 1;
-    margin-inline-start: 0;
-  }
-
-  /* With two or more: the number, the logo and the name, then a line across the card, the account
-     at its start, "Starting…" and the clock at its end. The two boxes around them step aside, so
-     that line starts under the number and not beside the logo; a long account name ends in … only
-     while "Starting…" stands beside it. */
-  :root[data-ui='touch'] .player[data-source] .bannerWords,
-  :root[data-ui='touch'] .player[data-source] .bannerHead {
-    display: contents;
-  }
-
-  :root[data-ui='touch'] .player[data-source] .bannerName {
-    margin-inline-start: var(--space-3);
-  }
-
-  :root[data-ui='touch'] .player[data-source] .bannerHead::after {
-    flex: 0 0 100%;
-    order: 1;
-    margin-block-start: var(--space-1);
-    content: '';
-  }
-
-  :root[data-ui='touch'] .player[data-source] .bannerSource,
-  :root[data-ui='touch'] .player[data-source] .bannerState,
-  :root[data-ui='touch'] .player[data-source] .bannerClock {
-    order: 2;
-    align-self: center;
-  }
-
-  /* A width to start from, or it would fit on the break's own line. */
-  :root[data-ui='touch'] .player[data-source] .bannerSource {
-    flex: 1 1 4em;
-    margin-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .player[data-source] .bannerState {
-    flex-basis: auto;
-    margin-inline-start: var(--space-2);
-  }
-
-  :root[data-ui='touch'] .player[data-source] .bannerClock {
-    padding-inline-start: var(--space-2);
-    font-size: var(--type-secondary-size);
-    line-height: var(--type-secondary-line);
   }
 
   /* A film's seek bar has the row's whole width above its times (UI-06b): between them and ⤢ it
@@ -1032,9 +932,7 @@
     margin-inline-start: auto;
   }
 
-  /* A live channel's row: ▲ ▼, List, Last channel and ⤢ need up to 463 px (French), more than a
-     phone has, so Last channel keeps its icon only, a round button as the others and as a film's
-     Previous and Next here; its accessible name still says it (UX §2.10, §4.11.4). */
+  /* A film's Previous and Next keep their icons only; their names still say it (UX §2.10). */
   :root[data-ui='touch'] .pill {
     inline-size: var(--control-height);
     padding-inline-start: 0;
@@ -1102,60 +1000,10 @@
     );
   }
 
-  /* The channel list open (US-21; UX §4.11.4): the picture at the top in 16:9, the list under it
-     (guide.module.css), and the chips over the picture. */
-  :root[data-ui='touch'] .player[data-guide] .stage,
-  :root[data-ui='touch'] .player[data-guide] .picture {
-    bottom: auto;
-    block-size: 56.25vw;
-  }
-
-  :root[data-ui='touch'] .player[data-guide] .statusBar,
-  :root[data-ui='touch'] .player[data-guide] .autoBar {
-    top: var(--space-3);
-  }
-
-  /* The account's line under the title (above) moves the chips down by it; not over the picture
-     beside the channel list, which covers the title. */
-  :root[data-ui='touch'] .player[data-source]:not([data-guide]) .statusBar,
-  :root[data-ui='touch'] .player[data-source]:not([data-guide]) .autoBar {
+  /* The account's line under the title (above) moves the chips down by it. */
+  :root[data-ui='touch'] .player[data-source] .statusBar,
+  :root[data-ui='touch'] .player[data-source] .autoBar {
     margin-block-start: calc(var(--safe-area-top) + var(--type-secondary-line));
-  }
-
-  /* The live banner's now and next (US-23b; UX §4.11.4 phone wireframe): "Now" and its times on
-     one row, the title on a row of its own across the card, then the bar with what is left; the
-     same for "Next". The tag column ("En ce moment" in French) and the times would leave a title
-     beside them a few characters at 344 px wide (the Fold 4's cover screen); across the card it
-     keeps its room. The times still line up under each other; the bar takes what the time left
-     leaves, and a little space ends the programme on now. */
-  :root[data-ui='touch'] .programmes {
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: 0;
-    order: 3;
-  }
-
-  :root[data-ui='touch'] .programmeTitle,
-  :root[data-ui='touch'] .programmeProgress {
-    grid-column: 1 / -1;
-  }
-
-  :root[data-ui='touch'] .programmeProgress {
-    margin-block-start: var(--space-1);
-    margin-block-end: var(--space-3);
-  }
-
-  :root[data-ui='touch'] .programmeProgress:last-child {
-    margin-block-end: 0;
-  }
-
-  :root[data-ui='touch'] .programmeBar {
-    flex: 1 1 auto;
-    inline-size: auto;
-    min-inline-size: 0;
-  }
-
-  :root[data-ui='touch'] .programmeLeft {
-    min-inline-size: 0;
   }
 }
 
@@ -1173,6 +1021,165 @@
   }
 }
 
+/* A live channel on the phone, the Fold and the laptop (UI-18; UX §4.11.4). The words and the keys are on
+   the live table (live-table.module.css), which comes and goes apart from the round keys at the top: the
+   layer stays, its parts fade. Nothing is painted over the picture but the keys' own plates (UX §3.7). */
+.overlay[data-live] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.overlay[data-live] .top,
+.overlay[data-live] .failure,
+.overlay[data-live] .centre,
+.slot {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-base) var(--ease-in),
+    visibility 0s linear var(--motion-base);
+}
+
+.overlay[data-live] .top {
+  padding-block-start: var(--space-4);
+  padding-block-end: 0;
+  background-image: none;
+}
+
+.topGap {
+  flex: 1 1 auto;
+}
+
+/* The panel stands over the table, in the room between it and the round keys. */
+.overlay[data-live] .failure {
+  margin-block-end: calc(var(--table-room) + var(--space-3));
+}
+
+.player[data-live='laptop'] {
+  --table-room: 12.25rem;
+}
+
+.player[data-live='laptop'] .statusBar,
+.player[data-live='laptop'] .autoBar {
+  top: calc(var(--control-height) + var(--space-6));
+}
+
+/* A phone upright: the picture in 16:9 at one place in every state, higher than the middle of the room
+   over the table (UX §4.11.4's picture: 232 of 915). A short screen gives it what the table leaves. */
+.player[data-live='upright'] {
+  --table-room: calc(22.25rem + var(--safe-area-bottom));
+  --picture-top: calc(
+    4.75rem + var(--safe-area-top) +
+      max(
+        0px,
+        0.62 *
+          (
+            var(--viewport-block-size) - 27rem - var(--safe-area-top) - var(--safe-area-bottom) -
+              56.25vw
+          )
+      )
+  );
+}
+
+/* The Fold upright: a strip of 64 px, then the picture. */
+.player[data-live='fold'] {
+  --table-room: calc(var(--viewport-block-size) - 4rem - var(--safe-area-top) - 56.25vw);
+  --picture-top: calc(4rem + var(--safe-area-top));
+}
+
+.player[data-live='fold'] .top {
+  padding-block-start: calc(var(--space-2) + var(--safe-area-top));
+}
+
+/* A tablet wider than tall: the picture across the top. */
+.player[data-live='turned'] {
+  --table-room: calc(var(--viewport-block-size) - 56.25vw);
+  --picture-top: 0px;
+}
+
+.player[data-live='upright'] .stage,
+.player[data-live='fold'] .stage,
+.player[data-live='turned'] .stage {
+  top: var(--picture-top);
+  bottom: auto;
+  block-size: 56.25vw;
+}
+
+.player[data-live='turned'] .stage {
+  max-block-size: calc(var(--viewport-block-size) - 8.5rem - var(--safe-area-bottom));
+}
+
+:root[data-ui='touch'] .player[data-live] .statusBar,
+:root[data-ui='touch'] .player[data-live] .autoBar {
+  top: var(--space-5);
+}
+
+:root[data-ui='touch'] .player[data-live='upright'] .statusBar,
+:root[data-ui='touch'] .player[data-live='upright'] .autoBar,
+:root[data-ui='touch'] .player[data-live='fold'] .statusBar,
+:root[data-ui='touch'] .player[data-live='fold'] .autoBar {
+  top: calc(var(--picture-top) + var(--space-3));
+  margin-block-start: 0;
+}
+
+/* The line after an automatic choice, clear of the state's chip. */
+:root[data-ui='touch'] .player[data-live] .autoBar {
+  margin-block-start: calc(var(--safe-area-top) + var(--control-height));
+}
+
+/* A phone sideways, the Fold in full screen: the whole height; the round keys stand in the bands beside
+   the picture, Back at the start, the others one under another at the end, or on the picture without
+   bands. */
+.player[data-live='side'] {
+  --table-room: calc(7.75rem + var(--safe-area-bottom));
+}
+
+.player[data-live='side'] .top {
+  position: relative;
+  align-items: flex-start;
+}
+
+.player[data-live='side'] .top > .button {
+  margin-block-start: 0;
+  margin-inline-start: 0;
+}
+
+.player[data-live='side'] .top > .topGap ~ .button {
+  position: absolute;
+  top: calc(var(--space-4) + var(--safe-area-top));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- mirrored below */
+  right: calc(var(--page-margin-inline) + var(--safe-area-end));
+}
+
+[dir='rtl'] .player[data-live='side'] .top > .topGap ~ .button {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the end, right to left */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the end, right to left */
+  left: calc(var(--page-margin-inline) + var(--safe-area-end));
+}
+
+.player[data-live='side'] .top > .topGap + .button + .button {
+  margin-block-start: 3.75rem;
+}
+
+.player[data-live='side'] .top > .topGap + .button + .button + .button {
+  margin-block-start: 7.5rem;
+}
+
+.overlay[data-live][data-shown] .top,
+.overlay[data-live][data-shown] .failure,
+.overlay[data-live][data-shown] .centre,
+.slot[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+/* Dimmed (J17): the table and the list together, one fade; the picture is the brightest thing. */
+.player[data-dim] .slot[data-on] {
+  opacity: 0.75;
+}
+
 /* A film's button row (US-70): each part of its end at its full width, while film-steps.tsx
    measures whether Previous film and Next film keep their words. */
 .transport[data-measuring] .end > * {
@@ -1187,4 +1194,9 @@
 .player .overlay:not([data-shown]) *,
 .player[data-settling] .overlay * {
   pointer-events: none;
+}
+
+/* The live table's keys answer while it is on screen by itself too, after a zap. */
+.player:not([data-settling]) .overlay[data-live] .slot[data-on] button {
+  pointer-events: auto;
 }

@@ -46,6 +46,9 @@
 // channel's panel ("Playback stopped") sits there too, over the same row (BUG-PLY-13): the
 // controller keeps the channel to zap from after another app or a copied link; nothing for ⋯ More
 // to act on there, so it isn't.
+// A live channel on the phone, the Fold and the laptop has the live table instead of that row
+// (UI-18; ./live-table.tsx): its words and its keys are there, the top keeps the round keys alone, and
+// ⋯ More opens the options sheet (J6). The TV keeps the row above.
 // Other sources (US-65; 05 §4.11.7), with two or more saved accounts: the title carries the source
 // line (" · ‹nickname›"), and ⋯ More ends with **Other sources**, the sheet, while something starts,
 // plays or has failed (the panel has Other sources… too while the policy handles the failure).
@@ -58,7 +61,7 @@ import {
 } from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { TagChip } from '../../components/badges.tsx';
 import { cx } from '../../components/control.ts';
@@ -84,10 +87,12 @@ import {
 } from '../tracks/track-menu.tsx';
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
+import type { LiveLayout } from './live-layout.ts';
+import type { MoreMenu } from './more.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
-import { useSheets } from './sheets.ts';
+import { useSheets, type Sheets } from './sheets.ts';
 import { SOURCES_LAST, SourceLine, useSourceName } from './sources.tsx';
 import { clockOf } from './time.ts';
 
@@ -102,11 +107,13 @@ interface PlayerButtonProps {
   readonly focus?: FocusItemProps;
   /** A menu's trigger (⋯ More): whether its menu is open. */
   readonly expanded?: boolean;
+  /** What it opens: a menu, or the options sheet of a channel. */
+  readonly popup?: 'menu' | 'dialog';
 }
 
 /** A round icon button over the video, at the player's icon size (05 §2.10: 40 TV px). */
 function PlayerButton(props: PlayerButtonProps) {
-  const { id, icon, label, onPress, big = false, focus, expanded } = props;
+  const { id, icon, label, onPress, big = false, focus, expanded, popup = 'menu' } = props;
   const ref = useFocusItem(id, focus);
   return (
     <button
@@ -120,7 +127,7 @@ function PlayerButton(props: PlayerButtonProps) {
         INTERACTION_CLASSES.control,
       )}
       aria-label={label}
-      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-haspopup={expanded === undefined ? undefined : popup}
       aria-expanded={expanded === undefined ? undefined : expanded ? 'true' : 'false'}
       onClick={onPress}
     >
@@ -134,6 +141,21 @@ export interface FullscreenControl {
   readonly enabled: boolean;
   readonly on: boolean;
   toggle(): void;
+}
+
+/** ⋯ More's side of its menu or sheet: whether it is open, and what opens it. */
+export interface MoreMenuControl {
+  readonly popup: 'menu' | 'dialog';
+  readonly expanded: boolean;
+  open(): void;
+}
+
+/** The live table, on the phone, the Fold and the laptop (UI-18). */
+interface TablePlace {
+  readonly layout: LiveLayout;
+  /** Its options sheet; null when it would be empty. */
+  readonly more: MoreMenuControl | null;
+  readonly table: ComponentChildren;
 }
 
 export interface ControlsProps {
@@ -152,6 +174,7 @@ export interface ControlsProps {
   readonly panel?: ComponentChildren;
   /** The item ended and the card says what comes next (US-35, US-70): the top bar alone. */
   readonly ended?: boolean;
+  readonly place?: TablePlace | null;
 }
 
 /**
@@ -196,7 +219,7 @@ function useRowBelow(model: PlayerModel, fullscreen: FullscreenControl, stopped:
 }
 
 export function Controls(props: ControlsProps) {
-  const { model, view, shown, host, fullscreen, files, panel, ended = false } = props;
+  const { model, view, shown, host, fullscreen, files, panel, ended = false, place = null } = props;
   const { t } = useTranslator();
   const film = !model.live;
   const playing = view.s === 'playing' ? view : null;
@@ -208,7 +231,11 @@ export function Controls(props: ControlsProps) {
   const topMore =
     model.uiMode === 'touch' && !ended && (panel === undefined || view.s === 'failed');
   return (
-    <div class={styles.overlay} data-shown={shown ? '' : undefined}>
+    <div
+      class={styles.overlay}
+      data-shown={shown ? '' : undefined}
+      data-live={place === null ? undefined : place.layout}
+    >
       <FocusZone
         id="controls"
         layout="column"
@@ -225,11 +252,18 @@ export function Controls(props: ControlsProps) {
             label={t('player.close')}
             onPress={() => model.leave()}
           />
-          <Title model={model} />
+          {place === null ? <Title model={model} /> : <span class={styles.topGap} />}
           {menus &&
             MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
-          {topMore && <MoreButton model={model} />}
-          {model.uiMode !== 'touch' && <FullscreenButton fullscreen={fullscreen} />}
+          {topMore &&
+            (place === null ? (
+              <MoreButton model={model} />
+            ) : (
+              place.more !== null && <MoreKey more={place.more} order={1} />
+            ))}
+          {model.uiMode !== 'touch' && place === null && (
+            <FullscreenButton fullscreen={fullscreen} />
+          )}
         </FocusZone>
         {panel !== undefined && (
           <PanelDock model={model} fullscreen={fullscreen} stopped={view.s === 'stopped'}>
@@ -258,7 +292,8 @@ export function Controls(props: ControlsProps) {
           </Centre>
         )}
         {film && view.s === 'failed' && <FailedFilmRow model={model} fullscreen={fullscreen} />}
-        {!film && (
+        {place?.table}
+        {!film && place === null && (
           <LiveRow
             model={model}
             fullscreen={fullscreen}
@@ -401,6 +436,33 @@ function LiveRow(props: {
   );
 }
 
+/** The panel is longer than its room (a phone held sideways): a chevron says so, until its end. */
+function ScrollHint() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const hint = mark.current;
+    const box = hint?.parentElement ?? null;
+    if (hint === null || box === null) return undefined;
+    const look = (): void => {
+      const more = box.scrollHeight - box.clientHeight - box.scrollTop > 8;
+      hint.toggleAttribute('data-more', more);
+    };
+    look();
+    box.addEventListener('scroll', look, { passive: true });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(look) : null;
+    for (const part of [box, ...box.children]) observer?.observe(part);
+    return () => {
+      box.removeEventListener('scroll', look);
+      observer?.disconnect();
+    };
+  }, []);
+  return (
+    <span ref={mark} class={styles.scrollHint} aria-hidden="true">
+      <Icon name="chevron-down" />
+    </span>
+  );
+}
+
 /** The panel in the controls' column (US-51c), above the bottom row when there is one. */
 function PanelDock(props: {
   readonly model: PlayerModel;
@@ -428,6 +490,7 @@ function PanelDock(props: {
       {...(below ? {} : { onAction })}
     >
       {props.children}
+      <ScrollHint />
     </FocusZone>
   );
 }
@@ -753,11 +816,23 @@ function MoreButton({
   readonly model: PlayerModel;
   readonly order?: number;
 }) {
-  const { t } = useTranslator();
+  const more = useMore(model, useSheets());
+  return more === null ? null : <MoreKey more={more} order={order} />;
+}
+
+/**
+ * ⋯ More's menu, or the options sheet of a live channel (J6; UI-18) on touch and the laptop: null when
+ * it would hold nothing.
+ */
+export function useMore(
+  model: PlayerModel,
+  sheets: Sheets,
+  options = false,
+): MoreMenuControl | null {
   const app = useApp();
-  const sheets = useSheets();
   const kinds = useStore(model.external);
   const several = useStore(model.sources?.several ?? NOT_SEVERAL);
+  const tracks = useStore(model.tracks);
   const [expanded, setExpanded] = useState(false);
   const after = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -766,27 +841,37 @@ function MoreButton({
     after.current = null;
     act?.();
   }, [expanded]);
-  if (kinds.length === 0 && !several) return null;
-  const open = (): void =>
-    sheets.open((part) =>
-      part.openMore(app, model, {
-        shown: setExpanded,
-        chosen(act) {
-          after.current = act;
-        },
-      }),
-    );
+  const own = options && (model.guide?.stars === true || hasLiveActions(tracks));
+  if (kinds.length === 0 && !several && !own) return null;
+  const menu: MoreMenu = {
+    shown: setExpanded,
+    chosen(act) {
+      after.current = act;
+    },
+  };
+  return {
+    expanded,
+    popup: options ? 'dialog' : 'menu',
+    open: () =>
+      sheets.open((part) => (options ? part.openOptions : part.openMore)(app, model, menu)),
+  };
+}
+
+/**
+ * The round ⋯. Last in its row for keys, as drawn: it is there from the start, but the track menus and
+ * Next episode before it register later, once the engine reports tracks or the next episode is known;
+ * the engine orders siblings by `order` (omitted: 0), then by registration.
+ */
+function MoreKey({ more, order }: { readonly more: MoreMenuControl; readonly order: number }) {
+  const { t } = useTranslator();
   return (
     <PlayerButton
       id="more"
       icon="more"
       label={t('player.more')}
-      onPress={open}
-      expanded={expanded}
-      // Last in its row for keys, as drawn. ⋯ is there from the start, but the track menus and
-      // Next episode before it register later, once the engine reports tracks or the next episode
-      // is known; the engine orders siblings by `order` (omitted: 0), then by registration. In a
-      // film's transport, after the others' fixed places.
+      onPress={() => more.open()}
+      expanded={more.expanded}
+      popup={more.popup}
       focus={{ order }}
     />
   );

@@ -14,7 +14,6 @@ import { KEY_HINT_ZAPS } from './hint-count.ts';
 import hintStyles from './key-hint.module.css';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
-import playerCss from './player.module.css?raw';
 import styles from './player.module.css';
 import {
   liveChannels,
@@ -178,7 +177,8 @@ describe('now and next (US-23b; 05 §4.11.3)', () => {
 
   const lines = (p: Player): Element | null => part(p, styles.programmes);
 
-  it.each<UiMode>(['tv', 'desktop', 'touch'])(
+  // The phone, the Fold and the laptop have the live table: live-table.browser.test.tsx (UI-18).
+  it.each<UiMode>(['tv'])(
     '%s: Now with its times, the bar and the time left; Next with its start',
     async (uiMode) => {
       const p = await opening({ uiMode });
@@ -191,9 +191,8 @@ describe('now and next (US-23b; 05 §4.11.3)', () => {
       );
       expect(text).toContain(liveEn['live.left']('40\u00a0min'));
       expect(text).toContain(`${liveEn['live.next']}${hhmm(next.start)}Late Edition`);
-      // Under the name; on touch a row of the card's own under the logo (05 §4.11.4).
-      const parent = lines(p)?.parentElement?.className;
-      expect(parent).toBe(uiMode === 'touch' ? styles.banner : styles.bannerWords);
+      // Under the name.
+      expect(lines(p)?.parentElement?.className).toBe(styles.bannerWords);
       // The bar is drawn at a third; it and the time left are for the eye.
       const bar = part(p, styles.programmeProgress);
       expect(bar?.getAttribute('aria-hidden')).toBe('true');
@@ -250,19 +249,5 @@ describe('now and next (US-23b; 05 §4.11.3)', () => {
     expect(text).toContain(liveFr['live.now']);
     expect(text).toContain(liveFr['live.left']('40\u00a0min'));
     expect(text).toContain(liveFr['live.next']);
-  });
-
-  it('under 600 px wide each title takes a row of its own under its tag and time (05 §4.11.4)', () => {
-    // happy-dom draws no layout. "En ce moment" and the times beside a title left it a few
-    // characters at 344 px wide (the Fold 4's cover screen); across the card it keeps its room.
-    const phone = /@media \(width <= 599px\) \{([\s\S]*)\}\s*$/.exec(playerCss)?.[1] ?? '';
-    expect(phone).toMatch(/\.programmes \{\s*grid-template-columns: auto minmax\(0, 1fr\);/);
-    expect(phone).toMatch(
-      /\.programmeTitle,\s*:root\[data-ui='touch'\] \.programmeProgress \{\s*grid-column: 1 \/ -1;/,
-    );
-    // Only as wide as its text, from the interface's side: an Arabic title lines up (05 §7.6).
-    expect(playerCss).toMatch(
-      /\.programmeTitle \{[^}]*justify-self: start;[^}]*max-inline-size: 100%;/,
-    );
   });
 });

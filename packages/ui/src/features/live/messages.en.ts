@@ -12,8 +12,10 @@ export const liveEn = {
   /** The category list didn't load: the panel in place of the screen (05 §4.14.1). */
   'live.failed.categories': 'Couldn’t load the channel categories',
 
-  /** The phone's category button (05 §4.6: "Favourites ▾" opens the category sheet). */
+  /** A narrow window's category button (05 §4.6: "Favourites ▾" opens the category sheet). */
   'live.category': 'Category',
+  /** The key at the chips' end, and the one of a phone held sideways: the whole list (05 §4.6). */
+  'live.category.all': 'All the categories',
   /** The sheet's filter field (05 §4.6: "providers can have hundreds of categories"). */
   'live.filter': 'Find a category',
   'live.filter.none': (text: string) => `No category matches “${isolate(text)}”.`,
@@ -48,6 +50,8 @@ export const liveEn = {
   'live.left': (time: string) => `${time} left`,
   /** The TV (UI-21; 05 §3.2, §4.6): a row's end, and the wall's line under what is on. */
   'live.ends': (time: string) => `ends ${time}`,
+  /** The same at the end of a row of the page (05 §2.15, §2.16). */
+  'live.ends.at': (time: string) => `ends at ${time}`,
   'live.wall': (channel: string, time: string) => `${channel}, ends at ${time}.`,
   'live.wall.next': (title: string) => `Next, ${title}`,
 
@@ -57,12 +61,14 @@ export const liveEn = {
   'live.favourite.added': 'Channel added to Favourites',
   'live.favourite.removed': 'Channel removed from Favourites',
   'live.favourite.unsaved': 'Couldn’t save your favourite. Try again.',
-  /** A channel's menu, from a long press on the phone (05 §5.8). */
-  'live.menu.watch': 'Watch',
-  'live.menu.add': 'Add to Favourites',
-  'live.menu.remove': 'Remove from Favourites',
-  /** The row's source chooser (US-67b): another account's copy, in 05 §4.11.7's words. */
-  'live.menu.from': (nickname: string) => `Play from “${isolate(nickname)}”`,
+  /** A channel's sheet (05 §4.6), and the laptop's ⋯ that opens it. */
+  'live.sheet.add': 'Add to Favourites',
+  'live.sheet.remove': 'Remove from Favourites',
+  'live.sheet.open': (channel: string) => `Options for ${isolate(channel)}`,
+  /** Over its evening: from 18:00, and before (05 §2.17); then a programme's two hours. */
+  'live.sheet.tonight': 'Tonight',
+  'live.sheet.today': 'Today',
+  'live.sheet.span': (from: string, to: string) => `${from} – ${to}`,
 
   /** 05 §4.15.1: after 500 ms, and after 8 s. */
   'live.loading': (name: string) => `Loading ${isolate(name)}…`,

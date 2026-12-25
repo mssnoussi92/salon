@@ -59,7 +59,7 @@ export { settle };
 // The player's chunks, before the tests of every file that imports this support (CHORE-FLAKE-9).
 warmUp(
   () => import('./player-screen.tsx'),
-  () => import('./guide-part.ts'),
+  () => import('./live-part.ts'),
   () => import('./touch.ts'),
   () => sheetsPart.load(),
   loadRace,
