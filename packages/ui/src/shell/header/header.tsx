@@ -3,10 +3,11 @@
 // account chip) over the section tabs, two lines that slide up while the screen's list is past its
 // first line. The laptop has its own line (shell/desktop, UI-13b), touch its title's line and its table
 // (shell/touch, UI-13c); what they share of it is here: the tabs' keys and the switcher. Its focus
-// scope sits above every screen's in the engine's root column: Up from a screen's first line reaches the current tab, Up from the tabs
-// the account chip, Down from the chip the current tab, Down from a tab the screen's remembered
-// zone (05 §5.4). With two or more saved accounts the chip names the view, All accounts or the one
-// shown, and the expiry chip is the soonest-expiring account's under All accounts (US-69).
+// scope sits above every screen's in the engine's root column: Up from a screen's first line reaches the
+// current tab, Up from the tabs the account chip, Down from the chip the current tab, Down from a tab the
+// screen's remembered zone (05 §5.4). With two or more saved accounts the chip names the view, All
+// accounts or the one shown, and the expiry chip is the soonest-expiring account's under All accounts
+// (US-69).
 import type { InputAction, InputEvent } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useMemo, useState } from 'preact/hooks';

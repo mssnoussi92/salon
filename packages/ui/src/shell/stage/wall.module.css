@@ -1,8 +1,7 @@
 /* The words on the wall (UI-13b; 05 §2.4, §3.6), at the laptop's sizes; the TV's come with its frame.
    The frame gives where they start (`--words-top`) and how far a line goes: `--title-w` in the first
    colour of words, `--line-w` in the second, which needs a darker wall (05 §2.12), `--keys-w` the keys,
-   up to the window. Logical longhands
-   only, no flexbox gap, no inset-* (04 §1.6). */
+   up to the window. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). */
 .words {
   --control-height: 2.75rem;
 

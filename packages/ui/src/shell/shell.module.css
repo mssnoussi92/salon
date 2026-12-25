@@ -1,6 +1,6 @@
 /* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). The laptop's wall and table are
-   desktop/desktop.module.css's (UI-13b). Logical longhands only
-   (04 §1.6). The dialog's and the toast's own look is the component kit's (UI-02b). */
+   desktop/desktop.module.css's (UI-13b). Logical longhands only (04 §1.6). The dialog's and the toast's
+   own look is the component kit's (UI-02b). */
 .shell {
   /* The screen's box (UI-07, UI-13c): what the header or the title's line keeps at the top of the
      viewport (0 without one), what the table keeps at the foot, and the block size a screen that fills

@@ -1,7 +1,7 @@
-/* The TV's header (UI-07; 05 §3.2 TV rhythm, §4.4, §8.2 TopNav); the laptop's line is desktop/'s. Logical longhands only, no flexbox
-   gap, no inset-* (04 §1.6): the header spans the viewport with left and right, the same in both
-   writing directions. Its heights here match the space the shell keeps for it above the screen
-   (shell.module.css, `--header-block-size`). */
+/* The TV's header (UI-07; 05 §3.2 TV rhythm, §4.4, §8.2 TopNav); the laptop's line is desktop/'s. Logical
+   longhands only, no flexbox gap, no inset-* (04 §1.6): the header spans the viewport with left and
+   right, the same in both writing directions. Its heights here match the space the shell keeps for it
+   above the screen (shell.module.css, `--header-block-size`). */
 
 .header {
   position: fixed;
