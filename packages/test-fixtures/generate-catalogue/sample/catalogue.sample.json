@@ -558,7 +558,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200001"
         },
         {
           "num": 2,
@@ -598,7 +598,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200003
         },
         {
           "num": 4,
@@ -618,7 +618,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "N/A"
         }
       ],
       "1002": [
@@ -640,7 +640,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200005
         },
         {
           "num": 2,
@@ -660,7 +660,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200006"
         },
         {
           "num": 3,
@@ -680,7 +680,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200007"
         },
         {
           "num": 4,
@@ -700,7 +700,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200008
         },
         {
           "num": 5,
@@ -720,7 +720,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "0"
         }
       ],
       "1003": [
@@ -762,7 +762,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200011"
         },
         {
           "num": 3,
@@ -782,7 +782,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200012
         },
         {
           "num": 4,
@@ -802,7 +802,7 @@
           "container_extension": "mkv",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200013
         }
       ],
       "1004": [
@@ -824,7 +824,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200014"
         },
         {
           "num": 2,
@@ -864,7 +864,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 0
         },
         {
           "num": 4,
@@ -884,7 +884,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200017"
         }
       ],
       "1005": [
@@ -906,7 +906,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200018
         }
       ],
       "1006": [
@@ -968,7 +968,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200021"
         },
         {
           "num": 4,
@@ -988,7 +988,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "N/A"
         }
       ],
       "1007": [
@@ -1010,7 +1010,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": 2000200023
         }
       ],
       "1008": [
@@ -1032,7 +1032,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": null
         },
         {
           "num": 2,
@@ -1052,7 +1052,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "0"
         },
         {
           "num": 3,
@@ -1072,7 +1072,7 @@
           "container_extension": "mp4",
           "custom_sid": "",
           "direct_source": "",
-          "tmdb": ""
+          "tmdb": "2000200026"
         }
       ]
     },
@@ -1099,7 +1099,7 @@
             "http://images.example/backdrop/s1.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000001,
           "episode_run_time": "51",
           "category_id": "2001",
           "category_ids": [
@@ -1129,7 +1129,7 @@
             "http://images.example/backdrop/s2.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "2000000002",
           "episode_run_time": "44",
           "category_id": "2002",
           "category_ids": [
@@ -1157,7 +1157,7 @@
             "http://images.example/backdrop/s3.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000003,
           "episode_run_time": "46",
           "category_id": "2002",
           "category_ids": [
@@ -1187,7 +1187,7 @@
             "http://images.example/backdrop/s4.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "0",
           "episode_run_time": "58",
           "category_id": "2003",
           "category_ids": [
@@ -1215,7 +1215,7 @@
           "rating_5based": 2.2,
           "backdrop_path": [],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000005,
           "episode_run_time": "60",
           "category_id": "2004",
           "category_ids": [
@@ -1241,7 +1241,7 @@
           "rating_5based": 3.1,
           "backdrop_path": [],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "2000000006",
           "episode_run_time": "59",
           "category_id": "2004",
           "category_ids": [
@@ -1271,7 +1271,7 @@
             "http://images.example/backdrop/s7.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 0,
           "episode_run_time": "45",
           "category_id": "2005",
           "category_ids": [
@@ -1299,7 +1299,7 @@
             "http://images.example/backdrop/s8.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "0",
           "episode_run_time": "28",
           "category_id": "2005",
           "category_ids": [
@@ -1359,7 +1359,7 @@
             "http://images.example/backdrop/s10.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000010,
           "episode_run_time": "39",
           "category_id": "2007",
           "category_ids": [
@@ -1748,7 +1748,7 @@
             "http://images.example/backdrop/s1.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000001,
           "episode_run_time": "51",
           "category_id": "2001",
           "category_ids": [
@@ -1918,7 +1918,7 @@
             "http://images.example/backdrop/s2.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "2000000002",
           "episode_run_time": "44",
           "category_id": "2002",
           "category_ids": [
@@ -1992,7 +1992,7 @@
             "http://images.example/backdrop/s4.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": "0",
           "episode_run_time": "58",
           "category_id": "2003",
           "category_ids": [
@@ -2076,7 +2076,7 @@
           "rating_5based": 2.2,
           "backdrop_path": [],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000005,
           "episode_run_time": "60",
           "category_id": "2004",
           "category_ids": [
@@ -2160,7 +2160,7 @@
             "http://images.example/backdrop/s7.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 0,
           "episode_run_time": "45",
           "category_id": "2005",
           "category_ids": [
@@ -2349,7 +2349,7 @@
             "http://images.example/backdrop/s10.jpg"
           ],
           "youtube_trailer": "",
-          "tmdb": "",
+          "tmdb": 2000000010,
           "episode_run_time": "39",
           "category_id": "2007",
           "category_ids": [

@@ -38,7 +38,7 @@ const GENRES = (catalogue.respond('get_series', {}) as { readonly genre: string 
 
 /** Its genre, in the place of two fields that Salon doesn't read: the list keeps its size. */
 const filmAt = (at: number) => ({
-  ...{ direct_source: undefined, tmdb: undefined },
+  ...{ direct_source: undefined, stream_type: undefined },
   genre: GENRES[at % GENRES.length],
 });
 
