@@ -59,7 +59,7 @@ export function shownChips(chips: readonly ChipCode[]): readonly ChipCode[] {
 export interface LanguageChipsProps {
   /** In `languageChips()` order (FR, AR, EN, Sub, Dub AR), the category-wide ones already left off. */
   readonly chips: readonly ChipCode[];
-  /** Cards show two at most (05 §4.18); the focus info line and detail pages show all. */
+  /** Cards show two at most (05 §4.18); the TV's wall and detail pages show all. */
   readonly max?: number;
   /**
    * Whether the chips say their spoken names where they are drawn (the default). A card says them

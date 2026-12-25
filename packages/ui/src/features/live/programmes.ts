@@ -1,6 +1,6 @@
 // Now and next from a channel's EPG answer (US-19 AC2; 05 §4.6; PRD US-23 AC2): the programme on
-// at a time, the one after it, how far through it is and how long is left. Pure, so the rows and
-// the information column agree, and it is tested without a view. Times are UTC epoch ms from the
+// at a time, the one after it, how far through it is and how long is left. Pure, so the rows, the TV's
+// wall and the player's banner agree, and it is tested without a view. Times are UTC epoch ms from the
 // source's `*_timestamp` fields (ADR-0004 §3).
 import type { Programme } from '@salon/core/domain';
 

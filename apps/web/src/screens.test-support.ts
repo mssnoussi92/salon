@@ -16,7 +16,7 @@ import { beforeAll } from 'vitest';
  */
 const CHUNKS = import.meta.glob([
   '../../../packages/ui/src/features/*/*-screen.tsx',
-  '../../../packages/ui/src/features/*/tv-screen.ts',
+  '../../../packages/ui/src/features/{live/tv-live,browse/tv-browse}.tsx',
   '../../../packages/ui/src/features/accounts/switcher.tsx',
   '../../../packages/ui/src/shell/header/coming-soon.tsx',
   '../../../packages/ui/src/i18n/{en,fr}.ts',

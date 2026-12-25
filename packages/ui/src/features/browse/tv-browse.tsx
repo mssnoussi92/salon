@@ -1,11 +1,12 @@
 // Movies and Series on the TV (UI-21; 05 §3.2, §4.7 "The look"): the painter of the wall of posters, and
 // what the wall over it says of the one the remote is on. In the chunk that only a TV asks for
 // (./index.ts). The screen around it, its rail, its panels and its rules, is ./browse-screen.tsx's.
-import type { ItemSummary } from '@salon/core/domain';
+import type { ItemSummary, LanguageChip } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import { render, type ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { chipNames, LanguageChips, WatchedBadge } from '../../components/badges.tsx';
+import { CARD_CHIPS, chipNames, LanguageChips, WatchedBadge } from '../../components/badges.tsx';
+import { PosterCardSkeleton } from '../../components/cards.tsx';
 import type { ImagePipeline } from '../../components/image-pipeline.ts';
 import { Ornament } from '../../components/ornament.tsx';
 import { Thread } from '../../components/thread.tsx';
@@ -22,7 +23,9 @@ import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/ind
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
 import { isFavourites } from '../live/lists.ts';
 import type { BrowseModel } from './browse-view.ts';
-import { markerOf, type Marker } from './markers.ts';
+import { markerOf, progressFacts, type Marker } from './markers.ts';
+
+const NO_CHIPS: readonly LanguageChip[] = [];
 
 export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
@@ -64,7 +67,7 @@ interface Poster extends PaintedTile<ItemSummary> {
   write(item: ItemSummary, passing: boolean): void;
 }
 
-/** The posters: the picture alone, or the ornament with the title on it; the thread, the tick. */
+/** The posters: the picture alone, or the ornament with the title on it; the chips, the thread, the tick. */
 export function posters(
   model: BrowseModel,
   { app, images, translator }: PosterTools,
@@ -121,25 +124,31 @@ export function posters(
       drawn = title;
       draw(title === '' ? null : <Ornament title={title} />, ornament);
     };
-    const mark = ({ watched, progress }: Marker): void => {
-      const now = watched ? 'watched' : progress === undefined ? '' : String(progress);
+    /** What most posters have none of, so what most are drawn without. */
+    const mark = ({ watched, progress }: Marker, chips: readonly LanguageChip[]): void => {
+      const now = [watched ? 'watched' : String(progress ?? ''), ...chips].join(' ');
       if (now === marked) return;
       marked = now;
-      let what: ComponentChildren = null;
-      if (watched) {
-        what = (
-          <span class={tvStyles.tick}>
-            <WatchedBadge />
-          </span>
-        );
-      } else if (progress !== undefined) {
-        what = (
-          <span class={tvStyles.thread}>
-            <Thread at={progress} size="card" />
-          </span>
-        );
-      }
-      draw(what, marks);
+      draw(
+        now === '' ? null : (
+          <>
+            <span class={tvStyles.corners}>
+              <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
+              {watched && (
+                <span class={tvStyles.tick}>
+                  <WatchedBadge />
+                </span>
+              )}
+            </span>
+            {progress !== undefined && (
+              <span class={tvStyles.thread}>
+                <Thread at={progress} size="card" />
+              </span>
+            )}
+          </>
+        ),
+        marks,
+      );
     };
     const picture = new TilePicture(part(nodes, 'picture'), images, 'poster', stand);
     control.addEventListener('click', () => {
@@ -148,7 +157,8 @@ export function posters(
     const write = (next: ItemSummary, passing: boolean): void => {
       item = next;
       flat = passing;
-      mark(passing ? { watched: false } : marksOf(next));
+      if (passing) mark({ watched: false }, NO_CHIPS);
+      else mark(marksOf(next), model.chips.get().card(next));
     };
     return {
       nodes,
@@ -212,12 +222,19 @@ export function posters(
   );
 }
 
+/** A poster on its way: the picture's shape alone, as the poster is (05 §4.15.1). */
+export function WallPlaceholder() {
+  return <PosterCardSkeleton words={false} />;
+}
+
 const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as const;
 
 /**
- * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, its language chips;
+ * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, "Watched" or how much
+ * of it is left (05 §2.3: in words where there is room), its language chips;
  * with the remote on the categories, the open one and how many titles it has. In the toolbar's row, before
- * its choices: however many and long they are, the words end before them, and the title is what gives way.
+ * its choices: however many and long they are, the words end before them, and the title is what gives way,
+ * to two smaller lines when it must.
  */
 export function BrowseWall({ model }: { readonly model: BrowseModel }) {
   const app = useApp();
@@ -248,12 +265,23 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       if (on.rating !== undefined && on.rating > 0) {
         facts.push(t('browse.wall.rating', format.number(Math.round(on.rating * 10) / 10)));
       }
+      const key = model.badgeKey(on);
+      const { progress } = (key === null ? undefined : model.badges.get()?.get(key)) ?? {};
+      if (progress === 'watched') facts.push(t('components.watched'));
+      if (progress === 'inProgress') {
+        // Its record is read for this one title only: the posters read the index.
+        const record = model.progressOf(on);
+        const left = record === undefined ? undefined : progressFacts(record).leftMs;
+        facts.push(
+          left === undefined ? t('components.inprogress') : t('browse.left', format.duration(left)),
+        );
+      }
       return { title: on.title, facts: facts.join(', '), chips: model.chips.get().all(on) };
     };
   }, [model, engine, scoped, t, format]);
 
   useLayoutEffect(() => {
-    const board = new WallBoard(app.clock, 760, true, (chips, into) =>
+    const board = new WallBoard(app.clock, 1078, true, (chips, into) =>
       render(
         <AppContextProvider value={app}>
           <LanguageChips chips={chips} spoken={false} />
@@ -264,9 +292,14 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
     host.current?.append(board.node);
     const follow = (): void => board.say(words);
     follow();
-    const stops = [engine.focused, model.selected, model.list, model.items, model.chips].map(
-      (store: ReadableStore<unknown>) => store.subscribe(follow),
-    );
+    const stops = [
+      engine.focused,
+      model.selected,
+      model.list,
+      model.items,
+      model.chips,
+      model.badges,
+    ].map((store: ReadableStore<unknown>) => store.subscribe(follow));
     return () => {
       stops.forEach((stop) => stop());
       board.leave();

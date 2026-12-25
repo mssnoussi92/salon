@@ -88,11 +88,6 @@ export interface SlotProps extends Pick<ArtworkProps, 'name' | 'width' | 'height
   readonly children?: ComponentChildren;
 }
 
-/** The slot while a held key races past: its colour, and nothing asked for. */
-export function FlatSlot({ shape }: Pick<SlotProps, 'shape'>) {
-  return <span class={cx(styles.art, styles[shape])} aria-hidden="true" />;
-}
-
 /** The slot of a picture its caller asked for (`usePicture`): the cards', which say its words. */
 export function Slot(props: SlotProps) {
   const { name, shape, picture, titled = false, children } = props;

@@ -1,11 +1,12 @@
 // Language chips on the Movies and Series grids (US-29a; PRD US-29 AC2; 05 §4.7, §4.18) in the real
 // shell, focus engine, kit and virtualiser: a category's own grid leaves off what the category
-// says; Favourites shows every chip, from the saved tags; the TV focus info line shows them all;
+// says; Favourites shows every chip, from the saved tags; the TV's wall shows them all;
 // the card says their spoken names; French; touch. Placeholder categories and films only.
 import type { Category, ItemSummary, LangTag } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import badgeStyles from '../../components/badges.module.css';
 import { cls, spokenText } from '../../components/test-support.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { SERIES } from './index.ts';
 import {
@@ -53,7 +54,7 @@ function lists(cats: readonly Category[], list: readonly ItemSummary[]): FakeCat
   return catalogue;
 }
 
-/** The chips drawn on a poster (or in the info line): their short words. */
+/** The chips drawn on a poster (or on the TV's wall): their short words. */
 function drawn(element: Element | null | undefined): string[] {
   const row = element?.querySelector(`.${cls(badgeStyles, 'chipRow')}`);
   return [...(row?.children ?? [])].map((chip) => chip.textContent ?? '');
@@ -64,8 +65,6 @@ function poster(b: Browse, index: number): HTMLElement {
   if (found === undefined) throw new Error(`no poster ${String(index)}`);
   return found;
 }
-
-const infoLine = (b: Browse): Element | null => b.host.querySelector('main p[aria-hidden="true"]');
 
 describe('a category’s own grid (05 §4.18)', () => {
   it('leaves off the chips the whole category shares: a card shows what differs', async () => {
@@ -100,19 +99,19 @@ describe('a category’s own grid (05 §4.18)', () => {
     expect(drawn(poster(b, 0))).toEqual(['FR', '+3']);
   });
 
-  it('the TV focus info line shows every chip of the focused poster, the shared ones too', async () => {
+  it('the TV’s wall shows every chip of the focused poster, the shared ones too', async () => {
     const b = await startBrowse({ uiMode: 'tv', catalogue: lists(tagged(), FRENCH) });
     await settle();
     b.press('ok');
     await settle();
     expect(b.focused()).toMatch(/^grid-/);
-    expect(drawn(infoLine(b))).toEqual(['FR']);
+    expect(drawn(b.wall())).toEqual(['FR']);
     b.press('right');
-    expect(drawn(infoLine(b))).toEqual(['FR', 'Sub']);
+    expect(drawn(b.wall())).toEqual(['FR', 'Sub']);
     b.press('right');
-    expect(drawn(infoLine(b))).toEqual(['FR']);
+    expect(drawn(b.wall())).toEqual(['FR']);
     b.press('right');
-    expect(drawn(infoLine(b))).toEqual(['FR', 'Dub AR']);
+    expect(drawn(b.wall())).toEqual(['FR', 'Dub AR']);
   });
 
   it('in French: VOST and Doublé AR', async () => {
@@ -137,7 +136,7 @@ describe('a category’s own grid (05 §4.18)', () => {
     expect(drawn(poster(b, 1))).toEqual([]);
   });
 
-  it('a film subtitled by its own name says so, on its card and in the info line (US-29b)', async () => {
+  it('a film subtitled by its own name says so, on its card and on the TV’s wall (US-29b)', async () => {
     const list = [
       film('1', { name: 'FR - Film 1 [مترجم]', categoryIds: ['100'] }),
       film('2', { name: 'Film 2 4K', categoryIds: ['100'] }),
@@ -145,13 +144,13 @@ describe('a category’s own grid (05 §4.18)', () => {
     const b = await startBrowse({ uiMode: 'tv', catalogue: lists(tagged(), list) });
     await settle();
     expect(drawn(poster(b, 0))).toEqual(['Sub']);
-    expect(spokenText(poster(b, 0))).toBe('Film 1 Subtitled');
+    expect(poster(b, 0).getAttribute('aria-label')).toBe(`${isolate('Film 1')}, Subtitled`);
     // A quality tag is no chip: it is on the film's page.
     expect(drawn(poster(b, 1))).toEqual([]);
     expect(poster(b, 1).textContent).not.toContain('4K');
     b.press('ok');
     await settle();
-    expect(drawn(infoLine(b))).toEqual(['FR', 'Sub']);
+    expect(drawn(b.wall())).toEqual(['FR', 'Sub']);
   });
 
   it('a revalidation that re-tags the categories redraws the chips', async () => {
@@ -186,10 +185,10 @@ describe('Favourites mixes categories (05 §4.18)', () => {
     expect(drawn(poster(b, 0))).toEqual(['FR', '+2']);
     expect(drawn(poster(b, 1))).toEqual(['Sub']);
     expect(drawn(poster(b, 2))).toEqual([]);
-    expect(poster(b, 0).textContent).toContain('French, Arabic, Subtitled');
-    // The info line: all of them.
+    expect(poster(b, 0).getAttribute('aria-label')).toContain('French, Arabic, Subtitled');
+    // The wall: all of them.
     b.press('ok');
     await settle();
-    expect(drawn(infoLine(b))).toEqual(['FR', 'AR', 'Sub']);
+    expect(drawn(b.wall())).toEqual(['FR', 'AR', 'Sub']);
   });
 });

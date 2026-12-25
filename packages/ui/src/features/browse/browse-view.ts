@@ -79,7 +79,7 @@ export interface BrowseModel extends ScreenModel {
   readonly badges: ReadableStore<BadgeIndex | null>;
   /**
    * The language chips of the shown list (US-29a; 05 §4.18): `card` without what the selected
-   * category shares, `all` for the TV focus info line. One per list, a Map lookup per tile.
+   * category shares, `all` for the TV's wall. One per list, a Map lookup per tile.
    */
   readonly chips: ReadableStore<ListChips>;
   /**

@@ -1,6 +1,6 @@
 // Live TV on the TV (UI-21; 05 §3.2, §4.6 "The look"): the painter of its channel rows, and what the
 // wall says of the channel the remote is on, with its plate in the arch window. In the chunk that only a
-// TV asks for (./index.ts). The screen around it, its rail, its panels and its rules, is
+// TV asks for (./tv-half.ts). The screen around it, its rail, its panels and its rules, is
 // ./live-screen.tsx's.
 import type { ChannelSource } from '@salon/core/app';
 import type { ReadableStore, Unsubscribe } from '@salon/core/ports';
@@ -59,8 +59,10 @@ export { TV_PLACES };
 export interface RowTools {
   readonly images: ImagePipeline;
   readonly translator: Translator;
-  /** The accounts that have the channel too, for screen readers: ", also on Backup". */
-  readonly also: (sources: readonly ChannelSource[]) => string;
+  /** Of a channel several accounts have: "2 sources", and for screen readers ", also on Backup". */
+  readonly said: (
+    sources: readonly ChannelSource[],
+  ) => { readonly count: string; readonly also: string } | undefined;
 }
 
 /** One row's nodes and how to write them. */
@@ -70,10 +72,10 @@ interface Row<R> extends PaintedTile<R> {
   write(row: R): void;
 }
 
-/** The rows of a channel list (05 §3.2): plate, number, name, what is on, star, "ends at 22:00". */
+/** The rows of a channel list (05 §3.2): plate, number, name, what is on, "2 sources", star, "ends at 22:00". */
 export function channelRows<E extends LiveEntry, R>(
   model: LiveTv<E, R>,
-  { images, translator, also }: RowTools,
+  { images, translator, said }: RowTools,
 ): PaintedTiles<R> {
   const { t, format } = translator;
   const draw = (starred: boolean): Row<R> => {
@@ -99,6 +101,7 @@ export function channelRows<E extends LiveEntry, R>(
           <span class={tvStyles.programme}>
             <bdi dir="auto" class={truncate} data-part="programme" />
           </span>
+          <span class={tvStyles.sources} data-part="sources" aria-hidden="true" />
           <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
           <span class={visuallyHidden} data-part="also" />
         </button>
@@ -128,6 +131,7 @@ export function channelRows<E extends LiveEntry, R>(
       name: words(part(nodes, 'name')),
       programme: words(part(nodes, 'programme')),
       ends: words(part(nodes, 'ends')),
+      sources: words(part(nodes, 'sources')),
       also: words(part(nodes, 'also')),
     };
     const logo = new TilePicture(part(nodes, 'logo'), images, 'logo', (missing) => {
@@ -150,7 +154,10 @@ export function channelRows<E extends LiveEntry, R>(
       say.programme(on?.title ?? '');
       control.toggleAttribute('data-bare', on === undefined);
       say.ends(on === undefined ? '' : t('live.ends', format.time(on.end)));
-      say.also(model.across === undefined ? '' : also(model.across.sourcesOf(next)));
+      const sources = model.across === undefined ? undefined : said(model.across.sourcesOf(next));
+      control.toggleAttribute('data-sources', sources !== undefined);
+      say.sources(sources?.count ?? '');
+      say.also(sources?.also ?? '');
       const pressed = model.starred.get()(next) ? 'true' : 'false';
       if (second !== undefined && second.getAttribute('aria-pressed') !== pressed)
         second.setAttribute('aria-pressed', pressed);
@@ -245,9 +252,12 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
         entry === null ? '' : isFavourites(entry) ? t('live.favourites') : entry.name;
       const list = model.list.get();
       if (engine.focused.get()?.id === scoped('rail')) {
+        if (list.s !== 'ready') return { title: category, facts: '' };
+        const count = t('live.count', list.channels.length);
+        const spans = model.across?.spans.get() ?? 1;
         return {
           title: category,
-          facts: list.s === 'ready' ? t('live.count', list.channels.length) : '',
+          facts: spans < 2 ? count : `${count}, ${t('live.accounts', spans)}`,
         };
       }
       const now = row();
