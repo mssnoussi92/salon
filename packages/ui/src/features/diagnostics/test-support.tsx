@@ -179,6 +179,8 @@ export interface DiagnosticsOptions {
   readonly before?: (service: DiagnosticsService, logger: AppLogger, clock: ManualClock) => void;
   /** What the browser answers (US-52b); default: `reportOf()`. */
   readonly report?: () => Promise<DeviceReport>;
+  /** What the home server says of itself (CMP-06); absent: nobody asks it. */
+  readonly health?: () => Promise<unknown>;
   /** Stop in Settings, before its Diagnostics row is used. */
   readonly stayInSettings?: boolean;
 }
@@ -226,6 +228,7 @@ export async function startDiagnostics(
             rules: { formats: 1, keys: 1 },
             version,
             hosts: () => [HOST],
+            ...(options.health === undefined ? {} : { health: options.health }),
           }),
         },
       }),

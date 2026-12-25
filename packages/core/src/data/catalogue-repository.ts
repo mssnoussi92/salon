@@ -30,6 +30,8 @@
 //   Meanwhile a stored list keeps its tags, and a new one has those of the stored list for the names
 //   that are the same; the other names have none: "not sure", which shows them. When the rules come,
 //   the lists handed out so are tagged, and `{ ref, changed: true }` says so.
+// - What a name says for Salon's own categories (`Category.about`; US-72) goes with the tags all the
+//   way: read, stored, kept and read again with them. One version stands for both (salon/version.ts).
 // - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
 //   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
 //   read, from the raw names and with no request, so an update shows at once.
@@ -816,13 +818,15 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   }
 
   const tagsKept: LateRules<Category[]>['keep'] = (categories, stored) => {
-    const tags = new Map(stored.data.map(({ name, langTags }) => [name, langTags]));
-    const isSame = categories.every(({ name }) => tags.has(name));
+    const read = new Map(
+      stored.data.map(({ name, langTags, about }) => [
+        name,
+        about === undefined ? { langTags } : { langTags, about },
+      ]),
+    );
+    const isSame = categories.every(({ name }) => read.has(name));
     return {
-      data: categories.map((category) => ({
-        ...category,
-        langTags: tags.get(category.name) ?? category.langTags,
-      })),
+      data: categories.map((category) => ({ ...category, ...read.get(category.name) })),
       ...(isSame && stored.rulesVersion !== undefined ? { rulesVersion: stored.rulesVersion } : {}),
     };
   };

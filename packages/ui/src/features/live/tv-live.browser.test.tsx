@@ -10,6 +10,10 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { mouse, onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
+import { EDGE_WAIT_MS } from '../../shell/pointer-scroll.ts';
+import { atRest } from '../../shell/test-support.tsx';
+import { BACKUP, fakeAccounts, group, MONDAY, row, source, SPARE } from './grouped.test-support.ts';
 import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
 import type { Live } from './test-support.tsx';
 import './tv-screen.ts';
@@ -46,6 +50,33 @@ async function onTv(names: readonly string[], dir: 'ltr' | 'rtl' = 'ltr'): Promi
       catalogue.items.mockResolvedValue(cached(items));
     },
   });
+  await settle();
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  return l;
+}
+
+/** The same under All accounts, `count` channels in each of 20 categories. */
+async function together(
+  count: number,
+  dir: 'ltr' | 'rtl' = 'ltr',
+  named = (n: number): string => `Channel ${String(n)}`,
+): Promise<Live> {
+  await page.viewport(1920, 1080);
+  document.documentElement.dir = dir;
+  const accounts = fakeAccounts();
+  accounts.lists.rail.mockResolvedValue({
+    groups: Array.from({ length: 20 }, (_, i) =>
+      group(`Example ${String(i + 1)}`, i + 1, [MONDAY, BACKUP, SPARE]),
+    ),
+    notes: [],
+  });
+  accounts.lists.channels.mockResolvedValue({
+    rows: Array.from({ length: count }, (_, i) =>
+      row(source(i + 1, MONDAY, { title: named(i + 1) })),
+    ),
+    notes: [],
+  });
+  const l = await startLive({ uiMode: 'tv', tvStage: true, accounts });
   await settle();
   for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   return l;
@@ -122,6 +153,24 @@ describe("the wall's words in Arabic (05 §7.8)", () => {
   });
 });
 
+describe("the wall's words and ⋯ (05 §3.6)", () => {
+  it.each(['ltr', 'rtl'] as const)('%s: they end before it, a long name cut', async (dir) => {
+    for (const long of [LONG, Array.from({ length: 9 }, () => LATIN).join(' ')]) {
+      const l = await together(5, dir, () => long);
+      const { line, name } = title(l);
+      expect(name.textContent).toBe(long);
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      const more = l.host.querySelector('main [aria-haspopup="menu"]');
+      if (more === null || line.parentElement === null) throw new Error('no ⋯ or no words');
+      const [words, key] = [line.parentElement, more].map((each) => each.getBoundingClientRect());
+      if (words === undefined || key === undefined) throw new Error('no boxes');
+      const between = dir === 'ltr' ? key.left - words.right : words.left - key.right;
+      expect(between).toBeGreaterThan(0);
+      stopLive();
+    }
+  });
+});
+
 describe('the star under the focus (05 §2.8)', () => {
   it("a channel that isn't a favourite: in ink on the linen, as the row's name", async () => {
     const l = await onTv([LATIN, ARABIC]);
@@ -140,5 +189,85 @@ describe('the star under the focus (05 §2.8)', () => {
     expect(getComputedStyle(star).color).toBe(getComputedStyle(ink).color);
     const mark = [...star.children].filter((each) => getComputedStyle(each).display !== 'none');
     expect(mark).toHaveLength(1);
+  });
+});
+
+describe('a list under All accounts, its foot under it (05 §4.6)', () => {
+  const box = (l: Live, name: string): DOMRect => l.row(name).getBoundingClientRect();
+  /** Down, `times` times, and the slide's time after each: where the first row is then. */
+  async function down(l: Live, times: number): Promise<number[]> {
+    const tops: number[] = [];
+    for (let i = 0; i < times; i++) {
+      l.press('down');
+      await atRest();
+      tops.push(Math.round(box(l, 'Channel 1').top));
+    }
+    return tops;
+  }
+
+  it('five channels: the list is as tall as they are, and stands still under the focus', async () => {
+    const l = await together(5);
+    const start = Math.round(box(l, 'Channel 1').top);
+    const list = l.host.querySelector("main [style*='max-block-size']");
+    if (list === null) throw new Error('no list with a foot');
+    expect(box(l, 'Channel 5').bottom).toBeLessThanOrEqual(list.getBoundingClientRect().bottom);
+    expect(await down(l, 4)).toEqual([start, start, start, start]);
+  });
+
+  it('twenty: from the third slot on they move, a row a press', async () => {
+    const l = await together(20);
+    const start = Math.round(box(l, 'Channel 1').top);
+    expect(await down(l, 4)).toEqual([start, start, start - 92, start - 184]);
+  });
+});
+
+describe('by hand: the list under the finger alone moves (CHORE-SCREEN-20)', () => {
+  afterEach(() => mouse('mouseMoved', onScreen(0.5, 0.2)));
+  const tops = (l: Live): number[] =>
+    [...l.host.querySelectorAll('main ul')].map((list) =>
+      Math.round(list.getBoundingClientRect().top),
+    );
+
+  it('a finger to the px, the wheel a row a notch; no channel is played', async () => {
+    const l = await together(20);
+    const [rail = 0, list = 0] = tops(l);
+    const { length } = l.writes;
+    // The categories, then the channels: 200 px of a finger, less the slop it begins with or none.
+    await swipe(onScreen(0.1, 0.8), { ...onScreen(0.1, 0.8), y: onScreen(0.1, 0.8).y - 200 });
+    expect(tops(l)).toEqual([rail - 200, list]);
+    await swipe(onScreen(0.5, 0.8), { ...onScreen(0.5, 0.8), y: onScreen(0.5, 0.8).y - 200 });
+    expect(tops(l)).toEqual([rail - 200, list - 200]);
+    await wheelOver(onScreen(0.5, 0.8), 100);
+    await atRest();
+    expect(tops(l)).toEqual([rail - 200, list - 292]);
+    expect(l.writes).toHaveLength(length);
+    // The next arrow is the focus's again.
+    l.press('down');
+    await atRest();
+    expect(tops(l)).toEqual([rail - 200, list]);
+  });
+
+  it('a cursor held at the lower edge glides the list it is under', async () => {
+    const l = await together(20);
+    const [rail = 0, list = 0] = tops(l);
+    await mouse('mouseMoved', onScreen(0.1, 0.5));
+    await mouse('mouseMoved', onScreen(0.1, 0.99));
+    l.clock.advance(EDGE_WAIT_MS);
+    await atRest();
+    expect(tops(l)).toEqual([rail - 81, list]);
+    await mouse('mouseMoved', onScreen(0.5, 0.5));
+    await mouse('mouseMoved', onScreen(0.5, 0.99));
+    l.clock.advance(EDGE_WAIT_MS);
+    await atRest();
+    expect(tops(l)).toEqual([rail - 81, list - 81]);
+  });
+
+  it('five channels fit: a finger and the wheel move nothing', async () => {
+    const l = await together(5);
+    const before = tops(l);
+    await swipe(onScreen(0.5, 0.7), onScreen(0.5, 0.5));
+    await wheelOver(onScreen(0.5, 0.6), 100);
+    await atRest();
+    expect(tops(l)).toEqual(before);
   });
 });

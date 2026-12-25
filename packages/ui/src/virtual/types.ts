@@ -112,6 +112,11 @@ export interface VirtualProps<T> {
   readonly pillText?: (position: number, total: number) => string;
   /** On the TV's rebuilt screens (UI-21): a held arrow steps 20 times a second, not 8 (`BRISK`, §17). */
   readonly brisk?: boolean;
+  /**
+   * On the TV's rebuilt screens (UI-21): a finger moves the view to the px, and a cursor held at the
+   * screen's edge glides it, in this list's own column (shell/pointer-scroll.ts; DESIGN.md §11).
+   */
+  readonly byHand?: boolean;
   /** Focus node fields, passed to `useFocusIndexed` and read live (focus DESIGN.md §9). */
   readonly order?: number;
   readonly next?: Partial<Readonly<Record<LogicalDir, string>>>;

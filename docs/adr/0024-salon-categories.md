@@ -28,7 +28,7 @@ What limits us: a device never holds a whole catalogue (rule 5); the TV has 1.35
 - **Groups:** every language together (`all`), Arabic, French, English, subtitled (`sub`), language not said (`unsaid`), other languages (`other`).
 - **Themes of Live TV:** general, news, sport, films and series, children, documentaries, music, religion, events, others.
 - **Themes of films and series:** new arrivals, all genres, action, comedy, drama, crime, horror, science fiction, children and family, documentaries, platforms (§3, AM-53), religion, dubbed into Arabic, others. Films also have collections, 4K, concerts and shows, sport. Series also have Ramadan and TV programmes. Religion, music, sport, shows, Ramadan and dubbed are our additions to the list OD-29 started from: the count (§8) says whether each is worth an entry.
-- **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category.
+- **Adult lists have a category of their own** (`live/all/adult`), the last of the rail, there only when the household shows them (US-49). Whatever its name says, such a list is in no other: not in a year, New arrivals, Others or a genre; and no index is asked for adult titles but for that category. **A title that the provider marks as adult in an ordinary list** is in that category too when an index answers (`alsoMarkedAdult`), and in no other. Read by lists, it is where its list is, as today.
 - **It is an entry like those there are:** a `CategoryGroup` (ADR-0020 §4) whose members are the accounts' categories that say it. Grouped Live TV, the zap lists and the cards take it as it is.
 
 **One rule holds everything: each category that the household sees is in at least one Salon category, and one that it hides is in none.** An unknown name goes to "Others" of its language. A category of two languages or two themes is in both; when one of its languages is switched off, only in the other. When all are off and the household showed the list by hand, it is in "Other languages".
@@ -71,7 +71,7 @@ The table is data in English, French and Arabic, with a `dataVersion`: plain wor
 - **In Live TV they say nothing,** also the services that are broadcasters too: `AR | OSN` is General, and a word beside the name decides (`OSN Movies` is films). A general broadcaster that isn't in this table is in "Others", as said above.
 - **The household sees the entry once and may say no.** `readsPlatforms` in the table then takes it away, and its lists are in Others, by their providers' names, as they were.
 
-**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included; version 2 of the table takes about a quarter longer than version 1. On the TV: UNVERIFIED.
+**Where:** in the data worker, with the language tags, kept beside them in the cache (`Category.about`) and read again when a version changes. One number stands for the versions of both tables, so that either change is seen; the names are then read from the cache, and no provider is asked. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included; version 2 of the table takes about a quarter longer than version 1. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
 About four names in ten. Two signals may still place such a list, in this order:
@@ -159,7 +159,7 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
-- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0019 (what Salon reads in a name is no longer only languages and markers), ADR-0011 (genres from names; TMDB's numbers in the index; `alsoIn`, `unsaid` and the genre counts are there since PR 4, AM-52), ADR-0007 (what the cache holds beside the tags), ADR-0010 (an outgoing call and its key). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
+- **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. **To amend with the pull request that builds it:** ADR-0011 (genres from names; TMDB's numbers in the index; `alsoIn`, `unsaid` and the genre counts are there since PR 4, AM-52), ADR-0010 (an outgoing call and its key). ADR-0019 and ADR-0007 are amended (AM-54). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
 - **Join equal or similar names only** (today, ADR-0020 §2.1): rejected. 3,737 names have few equals; this is the list the owner didn't want.
@@ -184,3 +184,4 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 | 2026-12-25 | §1, §3: a theme more for films and series, platforms, with the services as its rows; it can be taken away by one value. §3: the table may hold public names, to read a list by and for nothing else; no logo, picture, link or content comes with them, so ADR-0001 stays as it is. `غير مترجم` isn't subtitled. §2: one theme more folds, for films and for series. §8: the first count. | `US-72` PR 1b; AM-53 |
 | 2026-12-25 | §9: the language that a title is asked for in; the size of what is kept, now measured. | `CMP-06` PR 2 |
 | 2026-12-25 | §6: `unsaid` made exact, from the contract of the pages. | `US-72` PR 4; AM-52 |
+| 2026-12-25 | §1: where a title is that a provider marks as adult in an ordinary list. | `US-72` PR 5a; AM-57 |

@@ -316,6 +316,8 @@ function readPart(words: readonly string[], table: PhraseTable<ThemeWord>) {
 
 /** A reading, and whether a word or a mark of the name gave its theme. */
 export interface NameReading {
+  /** The category's own tags, as `classifyCategory` gives them: `غير مترجم` keeps its `sub` here. */
+  readonly langTags: readonly LangTag[];
   readonly reading: CategoryReading;
   /** False: `general` and `other` are only what is left. */
   readonly saysTheme: boolean;
@@ -331,7 +333,11 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
   const groups = groupsOf(tags);
   if (isAdultCategory(name, ADULT_KEYWORD_RULES.keywords)) {
     const nothing = { years: [], countries: [], platforms: [], matched: [], unread: [] };
-    return { reading: { groups, themes: ['adult'], ...nothing }, saysTheme: true };
+    return {
+      langTags: own.tags,
+      reading: { groups, themes: ['adult'], ...nothing },
+      saysTheme: true,
+    };
   }
 
   const { unclaimed } =
@@ -374,6 +380,7 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
   const themes = THEMES_OF[kind].filter((id) => counted.some(({ theme }) => theme === id));
   const isUnknown = unread.size > 0 || phrases.size + tags.length + years.length === 0;
   return {
+    langTags: own.tags,
     reading: {
       groups,
       themes: themes.length > 0 ? themes : [isUnknown ? 'other' : 'general'],

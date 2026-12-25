@@ -886,7 +886,7 @@ describe('the account chooser (US-69)', () => {
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
     expect(chip()?.textContent).toBe('All accounts');
-    expect(chip()?.getAttribute('aria-label')).toBe('Showing: All accounts');
+    expect(chip()?.getAttribute('aria-label')).toBe('All accounts');
 
     // The account in use alone: only the view changes, nothing stops, no session opens.
     const stop = vi.spyOn(started.playback, 'stop');
@@ -1263,7 +1263,7 @@ describe('another account’s film page (US-69b)', () => {
 });
 
 describe('the expiry chip and banner (US-09)', () => {
-  it('an account with 5 h left: the header’s warning chip and the banner on Home, whose Replace opens its replace form; ✕ hides it', async () => {
+  it('an account with 5 h left: the mark on the header’s accounts and the banner on Home, whose Replace opens its replace form; ✕ hides it', async () => {
     // The account check's answer: 5 h 12 min left (and 30 s to spare), by the provider's clock.
     const now = Date.now();
     const soon = { ...ACTIVE, checkedAt: now, expiresAt: now + (5 * 60 + 12) * 60_000 + 30_000 };
@@ -1276,7 +1276,12 @@ describe('the expiry chip and banner (US-09)', () => {
     const text = (element: Element | null | undefined): string =>
       (element?.textContent ?? '').replace(/ /g, ' ');
     expect(text(banner())).toContain('This account expires in 5 h 12 min.');
-    expect(text(document.querySelector('#app header'))).toContain('Expires in 5 h 12 min');
+    // On the laptop the control's mark says it ends, its accessible name when (05 §4.4).
+    const accounts = document.querySelector('#app header [aria-haspopup]');
+    expect(accounts?.querySelector('[href$="#warning"]')).not.toBeNull();
+    expect(accounts?.getAttribute('aria-label')?.replace(/\s/g, ' ')).toMatch(
+      /, ends in 5 h 12 min$/,
+    );
     const active = started.session.active.get();
     if (active === null) throw new Error('no account in use');
     // An error about the account in use offers its Status (US-50's Check account).

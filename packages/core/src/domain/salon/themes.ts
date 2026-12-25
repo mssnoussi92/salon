@@ -16,6 +16,7 @@
 // as a sign of an English film (every provider writes in English); actors; the broadcasters of general
 // channels; "24/7".
 import type { PlatformId, ThemeRule, ThemeRules } from './types.ts';
+import { THEME_RULES_VERSION } from './version.ts';
 
 const NEW: ThemeRule = {
   en: ['New', 'New releases', 'Latest', 'Recent', 'Recently added', 'Just added', 'Now showing'],
@@ -74,7 +75,7 @@ const PLATFORM: ThemeRule = {
 const PLATFORMS: Readonly<Record<PlatformId, readonly string[]>> = {
   netflix: ['Netflix', 'نتفلكس', 'نتفليكس'],
   disney: ['Disney', 'Disney Plus', 'ديزني'],
-  prime: ['Amazon', 'Amazon Prime', 'Prime Video', 'Prime', 'أمازون'],
+  prime: ['Amazon', 'Amazon Prime', 'Amazon Prime Video', 'Prime Video', 'Prime', 'أمازون'],
   apple: ['Apple TV', 'Apple TV Plus', 'Apple'],
   max: ['HBO', 'HBO Max', 'Max'],
   paramount: ['Paramount', 'Paramount Plus'],
@@ -158,7 +159,7 @@ const ULTRA_HD = ['Ultra HD', '3840p'];
 const ULTRA_HD_AR = ['فائق الوضوح'];
 
 export const THEME_RULES: ThemeRules = {
-  dataVersion: 2,
+  dataVersion: THEME_RULES_VERSION,
   themes: {
     live: {
       general: {

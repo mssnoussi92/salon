@@ -21,7 +21,7 @@ const write = (file: string, text: string): void => {
 /** A part as Vite writes one: a script that leaves a tagger on the worker's scope. */
 const partThat = (tag: string): string =>
   `(function(){const load=()=>Promise.resolve(${tag});Object.assign(self,{salonCategoryTagger:{version:2,load}})})();`;
-const TAGS = "(list)=>list.map((one)=>({...one,langTags:['fr']}))";
+const TAGS = "(list)=>list.map((one)=>({...one,langTags:['fr'],about:{themes:['comedy']}}))";
 
 describe('checkCategoryTagger', () => {
   it('runs the part that the data worker names', async () => {
@@ -40,7 +40,8 @@ describe('checkCategoryTagger', () => {
   it.each([
     ['', "the data worker doesn't name it"],
     ['const tagger = 1;', 'it leaves no tagger on the global scope'],
-    [partThat('(list)=>list'), "it doesn't tag"],
+    [partThat("(list)=>list.map((one)=>({...one,about:{themes:['comedy']}}))"), "it doesn't tag"],
+    [partThat("(list)=>list.map((one)=>({...one,langTags:['fr']}))"), "it doesn't say what"],
     ['import.meta.url;', 'import.meta'],
     ['window.x = 1;', 'window is not defined'],
   ])('refuses a part that is %j: %s', async (text, why) => {

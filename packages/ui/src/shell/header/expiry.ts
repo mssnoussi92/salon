@@ -13,16 +13,14 @@ const MINUTE_MS = 60_000;
 /**
  * "3 d 4 h", "23 h 41 min", "41 min": the countdown's two largest units (05 §7.6); its last minute,
  * whole minutes left 0, is "less than a minute", never "0 s". Every sentence takes both after "in".
- * `short`: "< 1 min", where a strip has no room for the words (the phone's header, 05 §4.4).
  */
 export function timeLeft(
   { minutesLeft }: Countdown,
   { t, format }: Pick<Translator, 't' | 'format'>,
-  short = false,
 ): string {
   const minutes = minutesLeft ?? 0;
   if (minutes >= 1) return format.duration(minutes * MINUTE_MS);
-  return t(short ? 'header.expiry.last.short' : 'header.expiry.last');
+  return t('header.expiry.last');
 }
 
 /**
@@ -41,15 +39,14 @@ export function hasExpired(status: AccountStatus, countdown: Countdown): boolean
 export function expiryChip(
   countdown: Countdown,
   translator: Pick<Translator, 't' | 'format'>,
-  short?: boolean,
 ): StatusBadgeProps | null {
   switch (countdown.band) {
     case 'week':
-      return { kind: 'neutral', icon: 'clock', text: timeLeft(countdown, translator, short) };
+      return { kind: 'neutral', icon: 'clock', text: timeLeft(countdown, translator) };
     case 'warning':
-      return { kind: 'warning', icon: 'warning', text: timeLeft(countdown, translator, short) };
+      return { kind: 'warning', icon: 'warning', text: timeLeft(countdown, translator) };
     case 'danger':
-      return { kind: 'danger', icon: 'alert', text: timeLeft(countdown, translator, short) };
+      return { kind: 'danger', icon: 'alert', text: timeLeft(countdown, translator) };
     case 'expired':
       return { kind: 'danger', icon: 'alert', text: translator.t('header.expired') };
     default:
@@ -69,9 +66,8 @@ export function accountExpiryChip(
   status: AccountStatus,
   countdown: Countdown,
   translator: Pick<Translator, 't' | 'format'>,
-  short?: boolean,
 ): StatusBadgeProps | null {
-  return expiryChip(hasExpired(status, countdown) ? EXPIRED : countdown, translator, short);
+  return expiryChip(hasExpired(status, countdown) ? EXPIRED : countdown, translator);
 }
 
 /**

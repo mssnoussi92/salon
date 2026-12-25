@@ -10,6 +10,7 @@ export {
   THEMES_OF,
 } from './order.ts';
 export { readCategory } from './read.ts';
+export { createCategoryReader } from './tagger.ts';
 export { THEME_RULES } from './themes.ts';
 export {
   COUNTRY_IDS,
@@ -17,6 +18,7 @@ export {
   PLATFORM_IDS,
   SALON_GROUPS,
   THEME_IDS,
+  type CategoryAbout,
   type CategoryReading,
   type CountryId,
   type FilmYear,
@@ -35,3 +37,4 @@ export {
   type ThemeRules,
   type UnreadLists,
 } from './types.ts';
+export { CATEGORY_RULES_VERSION } from './version.ts';

@@ -370,6 +370,8 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
       platforms: [],
     });
     expect(readCategory('Hulu | Netflix', kind).platforms).toEqual(['netflix', 'hulu']);
+    // One phrase, not a service and a word that no rule knows.
+    expect(readCategory('FR | Amazon Prime Video', kind).unread).toEqual([]);
     // Surely one, whatever stands beside it.
     expect(themes('Netflix Example', kind)).toEqual(['platform']);
   });
