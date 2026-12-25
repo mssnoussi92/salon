@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ADULT_KEYWORD_RULES,
   CONTENT_LANGUAGE_RULES,
   foldWords,
   GENRE_RULES,
@@ -61,7 +62,15 @@ describe('what it prints', () => {
     }));
     expect(main([give(lists), '--unread', join(folder, 'unread.json')])).toBe(0);
     const ours = new Set(
-      foldWords(JSON.stringify([THEME_RULES, GENRE_RULES, MATCH_RULES, CONTENT_LANGUAGE_RULES])),
+      foldWords(
+        JSON.stringify([
+          THEME_RULES,
+          GENRE_RULES,
+          MATCH_RULES,
+          CONTENT_LANGUAGE_RULES,
+          ADULT_KEYWORD_RULES,
+        ]),
+      ),
     );
     const words = foldWords(JSON.stringify(lists.map((one) => Object.values(one))));
     const theirs = new Set(words.filter((word) => !ours.has(word) && !/^\d+$/.test(word)));
@@ -100,7 +109,7 @@ describe('what it prints', () => {
       '    live/fr/sport: 1, 0',
       '    series/unsaid/documentary: 1, 0',
     ]) {
-      expect(printed).toContain(`${line}`);
+      expect(printed).toContain(line);
     }
     expect(printed).toMatch(/ {2}read in \d+\.\d ms/);
     expect(printed).not.toContain('--unread');
