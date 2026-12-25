@@ -1,7 +1,8 @@
 // Other sources in the player (US-65; 05 §4.11.7; ADR-0020 §3), with two or more saved accounts:
 // - the failure panel's part (`SourceOffers`), under its actions, above the bottom row (US-51c):
 //   "Looking in your other accounts…", up to 3 "Play from “‹nickname›”" offers (sure matches
-//   first, the others labelled), "Trying “‹nickname›”…", "Not in your other accounts" (or that some
+//   first, the others labelled), each as soon as it is found and never moved by the next (CORE-21b),
+//   "Trying “‹nickname›”…", "Not in your other accounts" (or that some
 //   couldn't be searched whole, or have a copy that isn't sure, CORE-21) or "Also tried: …", and **Other sources…** in every one of these states. The panel's first action keeps
 //   the focus while they arrive: Down reaches the offers, then Other sources…, then the bottom row.
 //   A row of buttons on TV and the desktop; on touch, the phone's and the tablet's, full-width
@@ -13,7 +14,9 @@
 // The sheet, from ⋯ More or from Other sources… on the panel, is a part of its own
 // (./sources-sheet.tsx, CHORE-SIZE-18). Choosing a copy plays it through the policy (the lease lets
 // the playing or failed stream go first); the notice and the source line follow.
+import type { FailedPlay } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
+import { useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { Spinner } from '../../components/spinner.tsx';
@@ -38,6 +41,9 @@ const NO_NAME: ReadableStore<string | null> = writable(null);
 /** Other sources… on the panel: the last control of the failure's part (Down stays there). */
 export const SOURCES_LAST = 'sources-more';
 
+/** The offers the panel has room for. */
+const PLACES = 3;
+
 /**
  * The panel's part under its actions (05 §4.11.7 "Ask me", "Switch automatically"), while the
  * policy handles this screen's failure; nothing otherwise. `openSheet`: Other sources….
@@ -51,6 +57,9 @@ export function SourceOffers(props: {
   const run = useStore(sources.run);
   const accounts = useStore(sources.accounts);
   const line = sources.lineOf(run);
+  // An offer came while others may follow: nothing moves under a finger or the focus until the run ends.
+  const still = useRef<FailedPlay | null>(null);
+  if (run.s === 'offers' && run.looking === true) still.current = run.failure;
   if (run.s === 'idle' || line === null) return null;
   const name = (id: (typeof line.accounts)[number]): string => nicknameOf(accounts, id);
   const offers = run.s === 'offers' ? run.offers : [];
@@ -69,8 +78,10 @@ export function SourceOffers(props: {
     words = t('player.sources.tried', line.accounts.map((id) => isolate(name(id))).join(', '));
   }
   const busy = line.line === 'looking' || line.line === 'trying';
+  const isStill = run.s === 'offers' && still.current === run.failure;
+  const empty = isStill ? Math.max(0, PLACES - offers.length) : 0;
   return (
-    <div class={styles.offers}>
+    <div class={cx(styles.offers, isStill && styles.still)}>
       <p class={styles.line} role="status">
         {words !== null && busy && <Spinner size="inline" delayed={false} />}
         {words !== null && <span>{words}</span>}
@@ -95,6 +106,9 @@ export function SourceOffers(props: {
                 />
               );
             })}
+            {Array.from({ length: empty }, (_, i) => (
+              <span key={i} class={styles.place} aria-hidden="true" />
+            ))}
           </FocusZone>
         )}
         <Button

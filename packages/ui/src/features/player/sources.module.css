@@ -61,6 +61,23 @@
   margin-inline-end: var(--space-2);
 }
 
+/* Offers that come one by one (CORE-21b) don't move each other: the row starts at its start, not in
+   the middle, and on touch, where the panel grows upwards, the room of those still to come is kept.
+   The line keeps its own once it has nothing more to say. */
+.still .row {
+  align-self: stretch;
+  justify-content: flex-start;
+}
+
+.still .line:empty {
+  display: block;
+  min-block-size: var(--type-secondary-line);
+}
+
+.place {
+  display: none;
+}
+
 /* Touch, the phone and the tablet ("Tablet: the phone's offers", UX §4.11.7): the offers full
    width, one above the other, so each is as wide as the next (CHORE-PLAYER-13: on the 884 px
    tablet they wrapped into two centred buttons of their words' widths). The panel's measure
@@ -76,6 +93,12 @@
   margin-inline-start: 0;
   margin-inline-end: 0;
   white-space: normal;
+}
+
+:root[data-ui='touch'] .place {
+  display: block;
+  min-block-size: var(--control-height);
+  margin-block-start: var(--space-2);
 }
 
 /* The phone (touch, under 600 wide): the panel's narrower room. */
@@ -95,12 +118,14 @@
     flex-direction: row;
   }
 
-  :root[data-ui='touch'] .offer {
+  :root[data-ui='touch'] .offer,
+  :root[data-ui='touch'] .place {
     flex: 1 1 0;
     min-inline-size: 0;
   }
 
-  :root[data-ui='touch'] .offer + .offer {
+  :root[data-ui='touch'] .offer + .offer,
+  :root[data-ui='touch'] .place {
     margin-inline-start: var(--space-2);
   }
 

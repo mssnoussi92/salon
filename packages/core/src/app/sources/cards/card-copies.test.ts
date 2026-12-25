@@ -170,10 +170,12 @@ describe('one list of copies: createCardCopies (DESIGN.md §7)', () => {
     t.transport.holding = true;
     const sheet = new AbortController();
     const run = t.copies.list(sheet.signal);
+    // The list says both with one word: "Looking…".
+    expect(rowsOf(run.results.get())).toEqual([...KNOWN, '3:waiting']);
+    await flush();
     expect(rowsOf(run.results.get())).toEqual([...KNOWN, '3:looking']);
     const seen: string[][] = [];
     run.results.subscribe((rows) => seen.push(rowsOf(rows)));
-    await flush();
     expect(t.transport.pending()).toEqual(['3:get_vod_categories']);
     t.transport.holding = false;
     t.transport.release();

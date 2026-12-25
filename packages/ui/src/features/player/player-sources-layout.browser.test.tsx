@@ -83,8 +83,15 @@ function copyOf(id: AccountId, level: SourceCandidate['level'] = 'exact'): Sourc
 
 const OFFERS = [copyOf(B), copyOf(C, 'likely')];
 
+/** Changes what the policy offers, `looking` for others or not. */
+type Offer = (offers: readonly SourceCandidate[], looking: boolean) => Promise<void>;
+
 /** The film failed on Trial Monday in `mode` at `width` × `height`; the policy offers two copies. */
-async function offered(mode: UiMode, width: number, height: number): Promise<Player> {
+async function offered(
+  mode: UiMode,
+  width: number,
+  height: number,
+): Promise<Player & { readonly offer: Offer }> {
   await browser.viewport(width, height);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
   document.documentElement.setAttribute('data-ui', mode);
@@ -123,9 +130,19 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
   const error = appError('STREAM_FAILED', 'play');
   p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
   p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
-  p.act(() => state.set({ s: 'offers', failure: { ctx, error, external: [] }, offers: OFFERS }));
-  await atRest();
-  return p;
+  const failure = { ctx, error, external: [] };
+  const offer: Offer = async (offers, looking) => {
+    p.act(() =>
+      state.set(
+        offers.length === 0
+          ? { s: 'looking', failure }
+          : { s: 'offers', failure, offers, ...(looking ? { looking } : {}) },
+      ),
+    );
+    await atRest();
+  };
+  await offer(OFFERS, false);
+  return { ...p, offer };
 }
 
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
@@ -185,6 +202,33 @@ describe('the failure panel’s offers on touch: each as wide as the next', () =
       for (const offer of offerButtons(p)) {
         expect(box(offer).width).toBeLessThan(box(row).width - 1);
       }
+    });
+  }
+});
+
+describe('offers that come one by one (CORE-21b): what is there stays where it is', () => {
+  for (const [mode, width, height] of [
+    ['touch', 344, 882],
+    ['touch', 884, 1104],
+    ['touch', 915, 412],
+    ['desktop', 1366, 768],
+    ['tv', 1920, 1080],
+  ] as const) {
+    it(`${mode} ${String(width)}×${String(height)}`, async () => {
+      const p = await offered(mode, width, height);
+      const words = [playerFr['player.sources.offer']('Backup'), playerFr['player.sources.more']];
+      const places = (): number[] =>
+        words.flatMap((label) => {
+          const { left, top } = box(p.button(label));
+          return [left, top];
+        });
+      await p.offer([], true);
+      await p.offer(OFFERS.slice(0, 1), true);
+      const first = places();
+      await p.offer(OFFERS, true);
+      expect(places()).toEqual(first);
+      await p.offer(OFFERS, false);
+      expect(places()).toEqual(first);
     });
   }
 });
