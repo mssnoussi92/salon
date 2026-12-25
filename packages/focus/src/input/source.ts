@@ -86,6 +86,9 @@ export const BACK_PAIR_MS = 2000;
  */
 export const HELD_SILENCE_MS = 1000;
 
+/** Read later than this, an event's stamp isn't the clock's time: one made by an app can carry 0. */
+const LATE_MS = 5000;
+
 /** The keys that say a key-up, or don't, together: the pad's are one part of a remote. Others by code. */
 const kin = (id: string, action: InputAction): string =>
   isArrow(action) || action === 'ok' ? 'pad' : id;
@@ -129,6 +132,15 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
   };
 
   /**
+   * When a key came, by the browser's own time for it: a page that was busy reads it late, and the pace
+   * of the presses and the time a key is held are the hand's, not the page's.
+   */
+  const cameAt = ({ timeStamp }: KeyboardEvent): number => {
+    const now = clock.monotonic();
+    return timeStamp > 0 && timeStamp < now && now - timeStamp <= LATE_MS ? timeStamp : now;
+  };
+
+  /**
    * A key's Back is waiting for its press's `popstate` (one press, one `back`): set when a key
    * delivers `back`, gone at the next key press, at the timeout, or when that `popstate` comes.
    */
@@ -161,7 +173,7 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
     return dispatch({
       action,
       phase,
-      heldMs: at - press.downAt,
+      heldMs: Math.max(0, at - press.downAt),
       at,
       source: 'keys',
       raw: press.raw,
@@ -204,7 +216,7 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
       fieldKeys.add(id);
       return;
     }
-    const at = clock.monotonic();
+    const at = cameAt(event);
     const logThis = phase === 'down' || !repeatLogged.has(id);
     if (phase === 'down') repeatLogged.delete(id);
     else repeatLogged.add(id);
@@ -240,10 +252,10 @@ export function createInputSource(options: InputSourceOptions): InputSourceHandl
     if (press === undefined) {
       // In a field it is the field's; elsewhere not a press of the app's: unmapped, a shortcut, or
       // its down came before the page listened.
-      if (!isTextEntry(event.target)) log(clock.monotonic(), 'up', raw);
+      if (!isTextEntry(event.target)) log(cameAt(event), 'up', raw);
       return;
     }
-    const at = clock.monotonic();
+    const at = cameAt(event);
     saysUp.add(kin(id, press.action));
     held.delete(id);
     const prevented = emit(press.action, 'up', at, { ...press, raw }) || press.consumed;

@@ -567,6 +567,30 @@ describe('free zones (DESIGN.md §5; ADR-0006 §2)', () => {
     expect(g.at()).toEqual({ id: 'a' });
   });
 
+  it('one that stands beside another is never the way from it, nor it from that one (§4.2)', () => {
+    const h = harness();
+    const zone = button('z');
+    place(zone, 0, 0, 400, 400);
+    h.engine.register({ id: 'z', type: 'zone', layout: 'free' }, () => zone);
+    const child = (name: string, top: number, beside?: string) => {
+      const el = button(name);
+      place(el, 0, top, 100, 40);
+      const at = { id: name, type: 'item', parent: 'z' } as const;
+      h.engine.register(beside === undefined ? at : { ...at, beside }, () => el);
+    };
+    child('rows', 0);
+    child('stars', 50, 'rows');
+    child('below', 100);
+    h.flush();
+    h.engine.focus('rows');
+    h.press('down');
+    expect(h.at()).toEqual({ id: 'below' });
+    h.press('up');
+    expect(h.at()).toEqual({ id: 'stars' });
+    h.press('up');
+    expect(h.at()).toEqual({ id: 'stars' });
+  });
+
   it('enters on the remembered child, else defaultChild, else the top inline-start child', () => {
     const setup = (dir: 'ltr' | 'rtl', defaultChild?: string) => {
       const h = harness(dir);

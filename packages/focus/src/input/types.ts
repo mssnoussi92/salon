@@ -36,7 +36,7 @@ export type KeyLookup = (key: KeyIdentity) => InputAction | undefined;
  * so the owner's test shows how each device delivers Back (GA-3; US-12).
  */
 export interface KeyLogEntry {
-  /** `Clock.monotonic()` when it arrived. */
+  /** When it came, in `Clock.monotonic()`'s time (DESIGN.md §13, "When"). */
   readonly at: number;
   readonly phase: InputEvent['phase'];
   readonly key: string;

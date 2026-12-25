@@ -4,11 +4,9 @@
    (05 §8.3). The virtualiser's viewport takes its parent's size, so each list sits in an absolutely
    placed box (.fill) inside a box of a set size.
 
-   TV columns (05 §3.2, TV px): the rail's rows 96 → 416, the grid's tiles 464 → 1820. Each list's
-   box adds its ring room (§2.8; UI-04's layouts: 16 on TV, 8 on the desktop, 0 on touch) on both
-   sides, so the rail's box runs 80 → 432 and the grid's 448 → 1836, 12 into the safe area where
-   only a focused poster's ring and scale draw. The toolbar and the info line take the same room
-   back, so their text lines up with the tiles. */
+   Each list's box adds its ring room (05 §2.8; UI-04's layouts: 8 on the desktop, 0 on touch) on both
+   sides; the toolbar takes the same room back, so its text lines up with the tiles. Where the TV has
+   its rail and its wall is shell/tv's (UI-21); of this file it has what stands in and over them. */
 
 .page {
   --ring-room: 0.5rem;
@@ -26,8 +24,6 @@
 
 :root[data-ui='tv'] .page {
   --ring-room: 1rem;
-  --rail-inline-size: 20rem;
-  --pane-gap: 3rem;
 }
 
 :root[data-ui='touch'] .page {
@@ -69,10 +65,6 @@
   min-inline-size: 0;
   margin-inline-start: calc(var(--pane-gap) - 2 * var(--ring-room));
   margin-inline-end: calc(-1 * var(--ring-room));
-}
-
-:root[data-ui='tv'] .main {
-  margin-inline-end: -0.75rem;
 }
 
 .mainZone {
@@ -227,10 +219,8 @@
   margin-inline-end: var(--space-3);
 }
 
-/* One line above the grid: the TV focus info line, or what is loading. On TV it always takes its
-   line, so the grid doesn't move as the focus or the loading changes. */
-.status,
-.info {
+/* One line above the grid while it loads (05 §4.15.1). */
+.status {
   display: flex;
   flex: none;
   align-items: center;
@@ -244,39 +234,6 @@
 .status > * {
   margin-block-start: 0;
   margin-block-end: 0;
-}
-
-.info {
-  overflow: hidden;
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-  white-space: nowrap;
-}
-
-/* As tall as the chips, which are taller than a line on TV: a film without any left the grid 2 px. */
-:root[data-ui='tv'] .status,
-:root[data-ui='tv'] .info {
-  min-block-size: var(--chip-height);
-}
-
-.infoTitle {
-  overflow: hidden;
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-semibold);
-  text-overflow: ellipsis;
-}
-
-.infoMeta {
-  flex: none;
-  margin-inline-start: var(--space-4);
-  color: var(--color-text-secondary);
-}
-
-/* All the focused poster's language chips (US-29a; UX §4.7, §4.18), the kit's, after the rating. */
-.infoChips {
-  display: inline-flex;
-  flex: none;
-  margin-inline-start: var(--space-4);
 }
 
 /* "The provider is slow to answer." and Cancel (05 §4.15.1). */

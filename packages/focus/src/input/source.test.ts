@@ -259,7 +259,7 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
       expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'down']);
     });
 
-    it('a page that was busy reads them late: it is when they were pressed that counts', () => {
+    it('to a page that was busy, it is when they were pressed that counts', () => {
       const { seen, advance } = setUp();
       key('ArrowDown');
       up('ArrowDown');
@@ -268,6 +268,56 @@ describe('key phases and the hold (ADR-0006 §1 heldMs; US-42 AC2, US-14 AC2)', 
       key('ArrowDown', { timeStamp: 400 });
       key('ArrowDown', { timeStamp: 450 });
       expect(seen.slice(2).map((e) => e.phase)).toEqual(['down', 'repeat', 'repeat']);
+    });
+  });
+
+  describe('a key read late, by a page that was busy', () => {
+    it('a stamp of 0 is no time, in the page’s first seconds too: its press isn’t a long one', () => {
+      const { seen, advance } = setUp();
+      advance(4_900);
+      key('ArrowDown', { timeStamp: 0 });
+      advance(200);
+      up('ArrowDown', { timeStamp: 5_050 });
+      expect(seen.map((e) => [e.at, e.heldMs])).toEqual([
+        [4_900, 0],
+        [5_050, 150],
+      ]);
+    });
+
+    it('came when the browser says, and was held for as long as the hand held it', () => {
+      const { seen, log, advance } = setUp();
+      advance(1_000);
+      key('ArrowDown', { timeStamp: 700 });
+      up('ArrowDown', { timeStamp: 780 });
+      key('ArrowDown');
+      expect(seen.map((e) => [e.phase, e.at, e.heldMs])).toEqual([
+        ['down', 700, 0],
+        ['up', 780, 80],
+        ['down', 1_000, 0],
+      ]);
+      expect(log.map((e) => e.at)).toEqual([700, 780, 1_000]);
+    });
+
+    it.each([
+      ['0, as an event made by an app can carry', 0],
+      ['after now', 9_001],
+    ])('a stamp that isn’t the clock’s (%s): it came now', (_name, timeStamp) => {
+      const { seen, advance } = setUp();
+      advance(9_000);
+      key('ArrowDown', { timeStamp });
+      up('ArrowDown', { timeStamp });
+      expect(seen.map((e) => [e.at, e.heldMs])).toEqual([
+        [9_000, 0],
+        [9_000, 0],
+      ]);
+    });
+
+    it('its press’s down had no stamp of the clock’s, its key-up has one before it: not held', () => {
+      const { seen, advance } = setUp();
+      advance(9_000);
+      key('ArrowDown', { timeStamp: 0 });
+      up('ArrowDown', { timeStamp: 8_900 });
+      expect(seen.map((e) => e.heldMs)).toEqual([0, 0]);
     });
   });
 

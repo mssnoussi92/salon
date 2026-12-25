@@ -47,12 +47,6 @@ export interface TileProps<T> {
    * `control` on the inline axis, and renders that control for every item (DESIGN.md §8).
    */
   readonly second?: SecondTileControl;
-  /**
-   * A held key races past (DESIGN.md §17): eight tiles a second in each place, so a tile with a
-   * picture, chips or badges draws its words and leaves the rest for when the focus rests. A row of
-   * words has nothing to leave out and ignores it.
-   */
-  readonly passing?: boolean;
 }
 
 /**
