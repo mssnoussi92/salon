@@ -82,11 +82,11 @@ const lastPlay = (s: Show): PlayContext | undefined =>
 
 async function seriesPage(
   progress: readonly Progress[],
-  options: { readonly uiMode?: 'tv' | 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
+  options: { readonly uiMode?: 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
 ) {
   const library = testLibrary({ progress });
   const s = await startShow({
-    uiMode: options.uiMode ?? 'tv',
+    uiMode: options.uiMode ?? 'desktop',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     catalogue: answering(),
     library: library.service,
@@ -99,7 +99,7 @@ async function seriesPage(
 const TWO_STARTED = [played(2, 4, 750, { updatedAt: 9 }), played(1, 3, 300, { updatedAt: 1 })];
 
 describe('an episode under way (AC2, AC3)', () => {
-  it('TV: Resume S02E04 at 12:30, Favourite, Start over, ⋯; Start over plays it from its start', async () => {
+  it('Resume S02E04 at 12:30, Favourite, Start over, ⋯; Start over plays it from its start', async () => {
     const { s } = await seriesPage(TWO_STARTED);
     expect(s.focused()).toBe('main');
     expect(has(s, 'Resume S02E04 at 12:30')).toBe(true);
@@ -142,7 +142,7 @@ describe('an episode under way (AC2, AC3)', () => {
 });
 
 describe('⋯ More: Remove from Continue watching (AC4)', () => {
-  it('TV: every started episode leaves the row; Play S01E01 comes back with the focus', async () => {
+  it('every started episode leaves the row; Play S01E01 comes back with the focus', async () => {
     const { s, library } = await seriesPage(TWO_STARTED);
     expect(library.service.continueWatching.get()).toHaveLength(2);
     s.press('right');

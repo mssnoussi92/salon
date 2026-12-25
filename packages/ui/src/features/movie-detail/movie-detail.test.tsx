@@ -66,11 +66,11 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     expect(d.button(movieEn['movie.play']).hasAttribute('aria-busy')).toBe(false);
   });
 
-  it('adds the plot, genre, duration, director, cast and backdrop as they arrive', async () => {
+  it('adds the plot, genre, duration, director and cast as they arrive', async () => {
     const catalogue = detailCatalogue();
     const pending = deferred<{ data: MovieDetail }>();
     catalogue.movieDetail.mockReturnValue(pending.promise as never);
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.choose(chosenFilm('42'));
     pending.resolve(cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })));
     await settle();
@@ -81,7 +81,7 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     expect(text).toContain('1 h 42 min');
     expect(text).toContain('Example Director');
     expect(text).toContain('Example Person, Other Example Person');
-    expect(d.host.querySelectorAll('img')).toHaveLength(2);
+    expect(d.host.querySelectorAll('img')).toHaveLength(1);
     // The meta line in 05 §4.8's order.
     expect(d.host.querySelector('h1 + p')?.textContent).toBe(
       '2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Drama, Comedy',
@@ -154,7 +154,7 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
 
 describe('Play and the focus map (AC2; 05 §5.4)', () => {
   it('Play is focused first and hands the film to the player', async () => {
-    const d = await startDetail({ uiMode: 'tv' });
+    const d = await startDetail({ uiMode: 'desktop' });
     const film = chosenFilm('42');
     await d.choose(film);
     expect(d.focused()).toBe('play');
@@ -178,7 +178,7 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
   it('Up reaches ‹ Back; Down goes to More only when the plot is cut', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached(detail('42')));
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.choose(chosenFilm('42'));
     d.press('up');
     expect(d.focused()).toBe('back');
@@ -193,7 +193,7 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     cutPlots();
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached(detail('42')));
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.choose(chosenFilm('42'));
     d.press('down');
     expect(d.focused()).toBe('more');
@@ -224,7 +224,7 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     catalogue.categories.mockResolvedValue(cached(categories(2)));
     catalogue.items.mockResolvedValue(cached(films(8)));
     catalogue.movieDetail.mockResolvedValue(cached(detail('3')));
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     d.press('ok');
     await settle();
     d.press('right');
@@ -249,7 +249,7 @@ describe('opened by its path alone (Home’s favourites, a reload)', () => {
     const catalogue = detailCatalogue();
     const pending = deferred<{ data: MovieDetail }>();
     catalogue.movieDetail.mockReturnValue(pending.promise as never);
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.open('/movie/92001');
     expect(title(d)).toBeNull();
     const play = d.button(movieEn['movie.play']);
@@ -321,7 +321,7 @@ describe('failures (05 §4.14)', () => {
     catalogue.movieDetail.mockRejectedValueOnce(
       new AppFailure(appError('PROVIDER_DOWN', 'load-detail', { httpStatus: 521 })),
     );
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.choose(chosenFilm('42'));
     expect(d.text()).toContain(movieEn['movie.failed']);
     expect(title(d)).toBe('Film 42');
@@ -345,7 +345,7 @@ describe('failures (05 §4.14)', () => {
     catalogue.movieDetail.mockRejectedValue(
       new AppFailure(appError('PROVIDER_UNREACHABLE', 'load-detail')),
     );
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.open('/movie/92001');
     expect(d.text()).toContain(movieEn['movie.failed.page']);
     expect(d.text()).toContain('The provider didn’t answer in time.');
@@ -356,7 +356,7 @@ describe('failures (05 §4.14)', () => {
   it('a film the provider doesn’t know: "No longer available" and Back', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached({ id: '404', tags: [] }));
-    const d = await startDetail({ uiMode: 'tv', catalogue });
+    const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.open('/movie/404');
     expect(d.text()).toContain(movieEn['movie.removed']);
     expect(d.text()).toContain(movieEn['movie.removed.sentence']);
@@ -398,38 +398,6 @@ describe('the layouts (05 §4.8)', () => {
       removeEventListener: () => undefined,
     }));
   };
-
-  it('TV: the poster beside the words, the backdrop behind the page once loaded', async () => {
-    const catalogue = detailCatalogue();
-    catalogue.movieDetail.mockResolvedValue(
-      cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })),
-    );
-    const d = await startDetail({ uiMode: 'tv', catalogue });
-    await d.choose(chosenFilm('42'));
-    expect(all(d.host, 'columns')).toHaveLength(1);
-    expect(all(d.host, 'hero')).toHaveLength(0);
-    // Loading: the layer and its art box are there but hidden, scrim and initials tile included.
-    expect(backdrop(d)?.querySelector('img')).not.toBeNull();
-    expect(all(backdrop(d), 'backdropArt')).toHaveLength(1);
-    expect(shown(backdrop(d))).toBe(false);
-    fire(backdrop(d), 'load');
-    await settle();
-    expect(shown(backdrop(d))).toBe(true);
-  });
-
-  it('TV: a backdrop that fails leaves the plain page', async () => {
-    const catalogue = detailCatalogue();
-    catalogue.movieDetail.mockResolvedValue(
-      cached(detail('42', { backdrop: 'http://images.example/backdrop/42-gone.jpg' })),
-    );
-    const d = await startDetail({ uiMode: 'tv', catalogue });
-    await d.choose(chosenFilm('42'));
-    expect(shown(backdrop(d))).toBe(false);
-    fire(backdrop(d), 'error');
-    await settle();
-    expect(backdrop(d)).toBeUndefined();
-    expect(title(d)).toBe('Film 42');
-  });
 
   it('the laptop: no backdrop behind the page, which is the table there (UI-13b)', async () => {
     const catalogue = detailCatalogue();

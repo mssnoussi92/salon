@@ -56,7 +56,7 @@ const source = (container: string): PlaybackSource => ({
 async function filmPage(
   container: string,
   options: {
-    readonly uiMode?: 'tv' | 'desktop' | 'touch';
+    readonly uiMode?: 'desktop' | 'touch';
     readonly locale?: 'fr-FR';
     readonly codecs?: { readonly audio?: string };
     readonly progress?: readonly Progress[];
@@ -74,7 +74,7 @@ async function filmPage(
     ),
   );
   const d = await startDetail({
-    uiMode: options.uiMode ?? 'tv',
+    uiMode: options.uiMode ?? 'desktop',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     catalogue,
     playability: selector,
@@ -87,7 +87,7 @@ async function filmPage(
 }
 
 describe('a film the table says won’t play here (AVI on desktop Chromium)', () => {
-  it('TV: the badge after the tags, an icon and words; Try here anyway first, focused, and it plays', async () => {
+  it('the badge after the tags, an icon and words; Try here anyway first, focused, and it plays', async () => {
     const { d } = await filmPage('avi');
     const shown = badge(d);
     expect(shown?.textContent).toBe(`AVI · ${movieEn['movie.badge.unsupported']}`);

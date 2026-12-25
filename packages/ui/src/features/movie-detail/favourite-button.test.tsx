@@ -71,7 +71,7 @@ describe('on the film page (05 §4.8)', () => {
   it('follows Play: Right · OK adds the film, the star fills, a toast says so', async () => {
     const library = testLibrary();
     const d = await startDetail({
-      uiMode: 'tv',
+      uiMode: 'desktop',
       catalogue: answeringFilm(),
       library: library.service,
     });
@@ -146,7 +146,7 @@ describe('on the film page (05 §4.8)', () => {
     const catalogue = detailCatalogue();
     const pending = deferred<{ data: MovieDetail }>();
     catalogue.movieDetail.mockReturnValue(pending.promise as never);
-    const d = await startDetail({ uiMode: 'tv', catalogue, library: library.service });
+    const d = await startDetail({ uiMode: 'desktop', catalogue, library: library.service });
     await d.open('/movie/42');
     d.press('right');
     expect(d.focused()).toBe('favourite');
@@ -221,7 +221,7 @@ describe('on the film page (05 §4.8)', () => {
   });
 
   it('without a library there is no button, and Right from Play stays', async () => {
-    const d = await startDetail({ uiMode: 'tv', catalogue: answeringFilm() });
+    const d = await startDetail({ uiMode: 'desktop', catalogue: answeringFilm() });
     await d.choose(chosenFilm('42'));
     expect(favourite).toThrow();
     d.press('right');
@@ -240,7 +240,7 @@ describe('on the series page (05 §4.9)', () => {
   it('follows the main button: Right · OK adds the series', async () => {
     const library = testLibrary();
     const s = await startShow({
-      uiMode: 'tv',
+      uiMode: 'desktop',
       catalogue: answeringShow(),
       library: library.service,
     });
@@ -260,7 +260,7 @@ describe('on the series page (05 §4.9)', () => {
   it('stays when the details fail: the panel in the lists’ place, Favourite above it', async () => {
     const library = testLibrary();
     const s = await startShow({
-      uiMode: 'tv',
+      uiMode: 'desktop',
       catalogue: answeringShow(true),
       library: library.service,
     });

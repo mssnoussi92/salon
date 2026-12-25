@@ -365,11 +365,20 @@ function useCurrent(model: SeriesDetailModel): Episode | undefined {
     : episodes[model.entryIndex()];
 }
 
-/** The focus goes to a panel that takes the row's place, unless a key took it to the wall. */
+/**
+ * The focus goes to a panel that takes the row's place, unless a key took it to the wall; and back to the row
+ * when Try again takes the panel away, where it waits for the episodes.
+ */
 function usePanelFocus(shown: boolean): void {
   const { engine, scope, scoped } = useFocusEngine();
+  const was = useRef(false);
   useLayoutEffect(() => {
-    if (!shown) return;
+    if (!shown) {
+      if (was.current) engine.focus(scoped('lists'));
+      was.current = false;
+      return;
+    }
+    was.current = true;
     const at = engine.focused.get();
     if (at === null || !at.id.startsWith(`${scope}/wall/`)) engine.focus(scoped('extra'));
   }, [engine, scope, scoped, shown]);
