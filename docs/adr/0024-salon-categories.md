@@ -60,11 +60,11 @@ Adult (only when the household shows it) · Provider's categories
 ### 3. How a name is read
 1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use.
 2. **The theme,** in those words: a year; then the longest phrase of the table; then words that say nothing here ("films", "channels", a quality, a country). Nothing left: "all genres" or "general". Unknown words left: "others".
-3. **The country,** for Arabic lists: a code or a name.
+3. **The country,** for Arabic lists: a code or a name. A list that says no language keeps its country too, for the day a signal places it (§4).
 
 The table is data in English, French and Arabic, with a `dataVersion`: plain words, no service, no channel, no real category. Genres' words come from US-64's table and quality marks from the matching rules, so no word is kept twice. A test refuses a word that has two themes in one kind.
 
-**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. A throw-away reader took 0.1 to 0.5 s for 3,737 names on a busy laptop. On the TV: UNVERIFIED.
+**Where:** in the data worker, with the language tags, kept beside them in the cache and read again when a version changes. The TV's main thread does nothing for it. The reader takes 0.6 to 0.9 s for 3,737 names on a busy laptop, its first run included. On the TV: UNVERIFIED.
 
 ### 4. When the name says no language
 About four names in ten. Two signals may still place such a list, in this order:
@@ -122,7 +122,7 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
 - **One account chosen, or one account alone:** the same list from its own categories. No copies are joined (US-71 AC12).
 
 ### 8. Counting on real names
-Nobody writes these rules from memory alone, and no agent reads a real name. `measureReading` reads names and gives **numbers and our own rules' phrases, never a word of a name**; a test holds that. The orchestrator runs it on the owner's computer over a private file. The words that no rule knew go to a second file, outside any repository. From these the orchestrator gives the words to add, in plain words. The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
+Nobody writes these rules from memory alone, and no agent reads a real name. `measureReading` reads names and gives **numbers and our own rules' phrases, never a word of a name**; a test holds that. The orchestrator runs it on the owner's computer over a private file (`node tools/measure-categories.ts`). The words that no rule knew go to a second file, outside any repository. From these the orchestrator gives the words to add, in plain words. The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
 
 ### 9. TMDB (`CMP-06`)
 **The home server asks TMDB, never a device.** It fills the genre, the year and the rating that the provider leaves empty; it changes none that is there. Read on 2026-12-24 in TMDB's documents:
@@ -169,4 +169,5 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 |---|---|---|
 | 2026-12-25 | New ADR, proposed. | OD-29; `US-72`, `CMP-06` |
 | 2026-12-25 | Accepted, with the owner's two answers: the Arab countries are rows under the open entry (§2); opening Movies or Series may start the preparation of a catalogue, once a day a server at most (§6). | OD-30 |
+| 2026-12-25 | §3: a list whose name says no language keeps its country; the reader's time, measured on the laptop. §8: the tool's name. | `US-72` PR 1 |
 | 2026-12-25 | §1: where a title marked adult in an ordinary list is. §6: `unsaid` made exact. Both from the contract of the pages. | `US-72` PR 4; AM-52 |

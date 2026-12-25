@@ -676,7 +676,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 *As P1 on the couch, I want to send the accounts saved on my phone or laptop to the TV, all at once if I like, so that I never type a password with a remote.*
 - **AC1** (amended) Given TV mode and a companion that offers the handoff, when I choose **Receive from my phone** (on the welcome screen, in the account form, next to **Add account** in Accounts, or on the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min).
 - **AC2** (amended) Given the code, when I open Accounts, then **Send to TV** on my phone or laptop, then:
-  - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (20 at most), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
+  - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (40 at most; 20 before 2026-12-24), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
   - new details can be sent too, from there or from the QR page: the phone runs `ONB-06` on them first
   - the TV receives the accounts within **3 s** and lists them (AC9)
 - **AC3** (amended; **Replace** was the default before OD-16) Given a received account has the same server and the same user name as an account saved on the TV, then keeping it **updates** that account in place: its name, place, favourites, progress and language choices stay, and no copy is added. If its check fails or gets no answer, the saved account stays as it was.
@@ -697,7 +697,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   - a status badge with text and an icon
   - the expiry countdown
   - a marker on the active account
-- **AC2** Given 20 saved accounts, then the list stays usable and smooth.
+- **AC2** Given 40 saved accounts (20 before 2026-12-25: the owner's household has 22), then the list stays usable and smooth. UNVERIFIED with 40 on a TV.
 - **AC3** I can rename and delete an account. Deleting asks for confirmation and doesn't delete the library, because the library is keyed by host (`LIB-05`).
 - **AC4** Given Accounts opens, then each account's status is refreshed at most **once every 30 s** (`PERF-09`).
 
