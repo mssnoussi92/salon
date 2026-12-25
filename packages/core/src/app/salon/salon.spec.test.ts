@@ -112,6 +112,7 @@ describe('PR 6, the films and series of the indexes (ADR-0024 §6)', () => {
   it.todo('X6 the presets of US-64 are entries of this list, and nowhere else');
   it.todo('X6a no request but the adult entry’s own asks for adult items');
   it.todo('X6b a companion without `features.salonTitles` is asked nothing: the lists are read');
+  it.todo('X6c a title marked adult in an ordinary list is in the adult entry, and in no other');
   it.todo('X7 a title of a list with an unknown name is under its own genre, language not said');
   it.todo('X7a a title marked in a language that is off stays with its list, language not said');
 });
