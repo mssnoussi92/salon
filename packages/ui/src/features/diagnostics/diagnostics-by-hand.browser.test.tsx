@@ -125,6 +125,24 @@ describe('TV: Diagnostics without an arrow', () => {
         expect(top(page)).toBe(0);
       });
 
+      it.each([
+        ['down', 0.05, 0.8],
+        ['across', 0.6, 0.3],
+      ])('a tap right after a flick %s is a press (CHORE-FLAKE-22)', async (_way, x, y) => {
+        const page = await start(width, height);
+        const from = onScreen(0.05, 0.3);
+        const to = onScreen(x, y);
+        // Lifted while it moves, unlike `swipe`.
+        await pressDown('finger', from);
+        await dragTo(from, to);
+        await letGo('finger', to);
+        const place = placeOn(page.button(fr['diagnostics.test']));
+        await pressDown('finger', place);
+        await letGo('finger', place);
+        await atRest();
+        expect(page.dialog()).not.toBeNull();
+      });
+
       it('the wheel moves it by its own px; the next arrow goes on from the focus', async () => {
         const page = await start(width, height);
         await wheelOver(onScreen(0.5, 0.5), 100);
