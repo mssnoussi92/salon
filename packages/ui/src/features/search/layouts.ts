@@ -1,6 +1,6 @@
 // The whole list of one kind (US-37: the filter, or "Show all 50"), as UI-04 grids per screen: the
-// posters of Movies and Series, and the channels as Home's plates. The rails under All are Home's own
-// (../home/layouts.ts). In design px (05 §3.1, §3.3), 16 = 1 rem.
+// posters of Movies and Series, and the channels as Home's plates. The rails under All are in
+// ./rail-layouts.ts. In design px (05 §3.1, §3.3), 16 = 1 rem.
 import type { CatalogueKind } from '@salon/core/domain';
 import type { UiMode } from '@salon/core/ports';
 import type { TouchLayout } from '../../shell/touch-layout.ts';
