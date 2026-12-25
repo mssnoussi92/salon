@@ -17,7 +17,8 @@
 //   `save-library` for writes, `clear-progress` for removing progress (US-40 AC4, US-53).
 // - `onStored` says each favourite and position once it is stored, whoever wrote it: a service that
 //   keeps another host's library in memory follows it (CORE-11c, accounts-library.ts). After an
-//   import (US-41, `runImport`) it says so for each library, whatever changed in it.
+//   import (US-41, `runImport`) it says so for each library, whatever changed in it; the adult
+//   marks that the cards add go the same way (CHORE-CARDS-20, sources/cards/adult-marks.ts).
 import type { LibraryRepository } from '../../data/index.ts';
 import {
   AppFailure,
