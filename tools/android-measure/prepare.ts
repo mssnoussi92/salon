@@ -24,13 +24,13 @@ const SMALL_ITEMS = 60;
 
 /** What several accounts together have (UI-21): the rail beside the channels is as long as theirs. */
 const LIVE_CATEGORIES = 1_800;
-const LANGUAGES = ['FR', 'EN', 'AR', 'DE', 'IT', 'ES', 'TR', 'NL', 'PT', 'PL'];
 const KINDS = ['News', 'Sports', 'Kids', 'Cinema', 'Music', 'Regional', 'Series', 'Culture'];
 /** The catalogue's own first, then made-up ones, all empty: they are there for the rail. */
 function manyCategories<T extends object>(own: readonly T[]): readonly object[] {
   const more = Array.from({ length: LIVE_CATEGORIES - own.length }, (_, at) => ({
     category_id: String(100_001 + at),
-    category_name: `${String(LANGUAGES[at % 10])} | Example ${String(KINDS[at % 8])} ${String(at + 1)}`,
+    // No language in the name: Salon shows the languages that were chosen, and these must all stay.
+    category_name: `Example ${String(KINDS[at % KINDS.length])} ${String(at + 1)}`,
     parent_id: 0,
   }));
   return [...own, ...more];
