@@ -148,10 +148,11 @@ it('F7 other words or tags from the same names fail this test, which says what t
 it('F7, N7b so do other facts of the same titles, or another order of the tags or the genres', () => {
   const maker = createIndexFileMaker(TOLD.map(([, tags], at) => category('movie', `${at}`, tags)));
   const facts = TOLD.map(([name, , more], at) => {
-    const { ratings, years, languages, genres } = maker.add('movie', {
+    const { kept } = maker.add('movie', {
       ...item('movie', String(at), name, { categoryIds: [String(at)] }),
       ...more,
     });
+    const { ratings, years, languages, genres } = kept;
     return [name, [ratings, years, languages, genres]];
   });
   expect(

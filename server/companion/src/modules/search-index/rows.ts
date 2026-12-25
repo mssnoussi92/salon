@@ -13,6 +13,7 @@ import {
   CONTENT_LANGUAGE_RULES,
   GENRE_RULES,
   splitSourceKey,
+  THEME_RULES,
   TITLE_RULES,
   type CatalogueKind,
   type Category,
@@ -44,6 +45,7 @@ export const RULES: RuleVersions = {
   titles: TITLE_RULES.dataVersion,
   languages: CONTENT_LANGUAGE_RULES.dataVersion,
   genres: GENRE_RULES.dataVersion,
+  themes: THEME_RULES.dataVersion,
 };
 /** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
