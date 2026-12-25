@@ -10,7 +10,6 @@ import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../../components/control.ts';
 import { Ornament } from '../../../components/ornament.tsx';
 import { InitialsTile } from '../../../components/plate.tsx';
-import { Thread } from '../../../components/thread.tsx';
 import { lineDir } from '../../../i18n/bidi.ts';
 import { Icon } from '../../../icons/index.ts';
 import { AppContextProvider, useImagePipeline } from '../../context.ts';
@@ -217,23 +216,6 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
   );
 }
 
-/** The thread, and its words beside it: they carry the value, the thread is hidden from readers. */
-function Progress({ progress }: { readonly progress: NonNullable<WallSays['progress']> }) {
-  const { at, words } = progress;
-  return (
-    <div class={cx(styles.threadLine, words !== undefined && styles.hasWords)}>
-      <div class={styles.thread} data-part="thread">
-        <Thread at={at} size="player" />
-      </div>
-      {words !== undefined && (
-        <p class={styles.threadWords} dir={lineDir(words)} data-part="thread-words">
-          {words}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** The wall's words and its zone. Its scope is inside the screen's, so Back gives its focus back. */
 function Words(props: {
   readonly says: WallSays;
@@ -287,7 +269,6 @@ function Words(props: {
         ))}
         {!first && chips}
         {says.plot !== undefined && <Plot plot={says.plot} />}
-        {says.progress !== undefined && <Progress progress={says.progress} />}
         {says.keys !== undefined && (
           <FocusZone id="keys" layout="row" order={1} class={styles.keys}>
             {says.keys}

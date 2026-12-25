@@ -529,7 +529,11 @@ type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 interface FieldError { field: string; code: 'required' | 'invalid' | 'too-long' }   // the UI words it (US-02 AC4)
 
 interface Category { kind: CatalogueKind; id: string; name: string; parentId?: string; order: number; adult: boolean;
-  langTags: LangTag[] }                 // set in the worker by classifyCategory; [] = not sure
+  langTags: LangTag[];                  // set in the worker by classifyCategory; [] = not sure
+  about?: CategoryAbout }               // set with langTags (US-72, ADR-0024 §3); absent: nobody has read it
+/** What the name says for Salon's own categories, by our IDs. The shape is domain/salon's own: a row that the
+ *  reader gains later is optional, and is no change of this contract. */
+interface CategoryAbout { groups: SalonGroup[]; themes: ThemeId[]; years: number[]; countries: CountryId[] }
 
 /** Compact item: everything a grid tile, a channel row or a search result needs. */
 interface ItemSummary {
@@ -1192,7 +1196,7 @@ interface SearchHit extends ItemSummary { langTags: LangTag[];    // ADR-0019 §
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
 interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
-  alsoIn?: string[];                                 // US-72, with null: titles of these categories too (≤ 1,000)
+  alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
@@ -1207,7 +1211,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 
 **`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
 
-**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. A companion that can't answer them refuses such a request (400, with the names of the parts), whether it is from before the contract or, until `US-72`'s PR 5, today's: an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
+**`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. A companion that can't answer them refuses such a request (400, with the names of the parts), whether it is from before the contract or, until `US-72`'s PR 5, today's: an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
@@ -1831,7 +1835,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 
 | Store | keyPath | Indexes | Content |
 |---|---|---|---|
-| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags), rulesVersion, fetchedAt, hash, bytes }` |
+| `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags and about), rulesVersion (one number for the languages' and the themes' rules), fetchedAt, hash, bytes }` |
 | `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
 | `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail, with the title rules' `rulesVersion` |
 | `epg` | [`accountId`,`channelId`] | — | Now/next, 5 min |
@@ -1940,7 +1944,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.
-- The content-language rules carry their own `dataVersion`. A change re-classifies on the next category load; nothing is migrated, and user overrides are kept. The title rules (`TITLE_RULES`) do the same for cached films, series and channels (§4.3).
+- The content-language rules carry their own `dataVersion`, and so do the themes of Salon's own categories (US-72). A change of either re-reads the stored names on the next category load, with no request; nothing is migrated, and user overrides are kept. The stored list has one `rulesVersion` for the two: the languages' in the thousands, the themes' in the rest (2001). The title rules (`TITLE_RULES`) do the same for cached films, series and channels (§4.3).
 
 ---
 

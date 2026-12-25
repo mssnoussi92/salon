@@ -1,0 +1,115 @@
+/* SideSheet (UI-13b b4; UX §2.13, §2.16) over the sheet's matter (overlays.module.css .sheet), which
+   gives the colours and the way in. Never on touch: the kit's Sheet is there. */
+:root[data-ui] .side,
+:root[data-ui] .popover {
+  max-block-size: none;
+  max-inline-size: calc(100% - 2 * var(--space-4));
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+/* From the inline-end edge, as high as the window, its lit edge toward the page. */
+:root[data-ui] .side {
+  --enter-from: translateX(100%);
+
+  top: 0;
+  inline-size: 26.25rem;
+  margin-inline-end: 0;
+  border-radius: var(--radius-table) 0 0 var(--radius-table);
+  background-image: var(--table-edge-side), var(--matter-table);
+  background-size:
+    2px 100%,
+    100% 100%;
+}
+
+[dir='rtl'][data-ui] .side {
+  --enter-from: translateX(-100%);
+
+  border-radius: 0 var(--radius-table) var(--radius-table) 0;
+  background-position: 100% 0;
+}
+
+/* Beside its key: side-sheet.tsx writes its top and its left. */
+:root[data-ui] .popover {
+  --enter-from: translateY(-0.5rem);
+
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- side-sheet.tsx writes its left */
+  right: auto;
+  bottom: auto;
+  min-inline-size: 17.5rem;
+  max-inline-size: 26.25rem;
+  max-block-size: calc(100% - 2 * var(--space-4));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-3);
+}
+
+.head > :not(:last-child) {
+  margin-inline-end: var(--space-3);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+/* What scrolls when the list is longer than the sheet; the ring keeps its room at both ends. */
+.body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-4);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  scroll-padding-block: var(--space-8) var(--space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.group + .group {
+  margin-block-start: var(--space-4);
+}
+
+.heading {
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-secondary-line);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+/* The value, or the tick of the one in use, at the row's end. */
+.end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+}
+
+.end > svg {
+  color: var(--color-accent);
+}

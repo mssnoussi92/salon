@@ -71,8 +71,8 @@ const WARM_UP_MS = 30_000;
 
 /**
  * Registers a `beforeAll` in the test file being collected that loads `chunks` (and the English
- * catalogue, which every shell's `createI18n` loads, and the touch stage, which every screen waits for
- * on touch) once, before the file's tests. A feature's
+ * catalogue, which every shell's `createI18n` loads, and touch's frame and the laptop's, which every
+ * screen waits for there) once, before the file's tests. A feature's
  * test support calls it at its top level with the chunks its tests open, so every test file that
  * imports the support gets the warm-up; a second registration in the same file loads from cache.
  */
@@ -81,6 +81,7 @@ export function warmUp(...chunks: readonly (() => Promise<unknown>)[]): void {
     await Promise.all([
       import('../i18n/en.ts'),
       import('./touch/touch-stage.tsx'),
+      import('./desktop/desktop-stage.tsx'),
       ...chunks.map((load) => load()),
     ]);
   }, WARM_UP_MS);

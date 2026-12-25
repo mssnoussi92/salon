@@ -2,12 +2,19 @@
 // builds and mounts. It wires the navigation stack, the overlay layer and the context, and runs the
 // Back pipeline (US-12; ADR-0006 §4) after the input source: the focused node's `onBack` through
 // the focus engine, then the top dialog, the screen below with its focus, and "Leave Salon?".
-import type { Clock, InputEvent, Platform, ReadableStore } from '@salon/core/ports';
+import {
+  derived,
+  type Clock,
+  type InputEvent,
+  type Platform,
+  type ReadableStore,
+} from '@salon/core/ports';
 import type { FocusEngine } from '@salon/focus';
 import { h, render } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import type { I18n } from '../i18n/types.ts';
 import { accountRedirect } from './account-routes.ts';
+import { loadAround } from './around.ts';
 import { createHeaderModel, type HeaderModel } from './header/header-model.ts';
 import { sectionFallbacks } from './header/sections.ts';
 import { openLeaveDialog } from './leave-dialog.tsx';
@@ -15,7 +22,7 @@ import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
 import { createStage } from './stage/stage-store.ts';
-import { loadTouchStage, stageOfTouch } from './touch/entry.ts';
+import { stageOfTouch } from './touch/entry.ts';
 import type {
   AccountPages,
   AccountSwitcher,
@@ -151,7 +158,7 @@ export function createShell(options: ShellOptions): Shell {
             ),
           ],
     root: options.root,
-    around: () => (context.ui.mode.get() === 'touch' ? loadTouchStage() : undefined),
+    around: () => (header === undefined ? undefined : loadAround(ui.mode.get())),
     address: options.address,
     focus: options.focus,
     context: () => context,
@@ -170,8 +177,15 @@ export function createShell(options: ShellOptions): Shell {
           engine: options.engine,
           navigation,
         });
+  const ui = options.ui ?? createUiMode({ detected: 'desktop' });
   const stage = createStage({
-    route: stageOfTouch(navigation.touchLight),
+    // The laptop alone reads the route's `stage` yet, over the light its `touchLight` names
+    // (stage/DESIGN.md §3, §9).
+    route: derived(
+      [stageOfTouch(navigation.touchLight), navigation.stage, ui.mode],
+      ([light, spec, mode]) =>
+        mode === 'desktop' && spec !== null ? { ...light, ...spec } : light,
+    ),
     section: navigation.section,
   });
   const context: AppContext = {
@@ -180,7 +194,7 @@ export function createShell(options: ShellOptions): Shell {
     ...(options.platform === undefined ? {} : { platform: options.platform }),
     services: options.services ?? {},
     i18n: options.i18n,
-    ui: options.ui ?? createUiMode({ detected: 'desktop' }),
+    ui,
     video: options.video ?? { element: null },
     navigation,
     overlays,

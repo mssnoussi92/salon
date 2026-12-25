@@ -1,5 +1,5 @@
 // Loads category-tagger.ts in the data worker, when a category list first needs it (CORE-18c).
-import { LANGUAGE_RULES_VERSION, type CategoryTagger } from '@salon/core/domain';
+import { CATEGORY_RULES_VERSION, type CategoryTagger } from '@salon/core/domain';
 import partUrl from './category-tagger.ts?worker&url';
 
 /** The worker's global scope: `importScripts` is in no DOM type, and the part adds the tagger. */
@@ -23,7 +23,7 @@ async function loadPart(signal: AbortSignal | undefined): Promise<void> {
 }
 
 export const categoryTagger: CategoryTagger = {
-  version: LANGUAGE_RULES_VERSION,
+  version: CATEGORY_RULES_VERSION,
   async load(signal) {
     await loadPart(signal);
     const tagger = (self as unknown as PartScope).salonCategoryTagger;

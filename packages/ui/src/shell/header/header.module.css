@@ -1,7 +1,7 @@
-/* The header (UI-07; 05 §3.2 TV rhythm, §4.4, §8.2 TopNav). Logical longhands only, no flexbox
-   gap, no inset-* (04 §1.6): the header spans the viewport with left and right, the same in both
-   writing directions. Its heights here match the space the shell keeps for it above the screen
-   (shell.module.css, `--header-block-size`). */
+/* The TV's header (UI-07; 05 §3.2 TV rhythm, §4.4, §8.2 TopNav); the laptop's line is desktop/'s. Logical
+   longhands only, no flexbox gap, no inset-* (04 §1.6): the header spans the viewport with left and
+   right, the same in both writing directions. Its heights here match the space the shell keeps for it
+   above the screen (shell.module.css, `--header-block-size`). */
 
 .header {
   position: fixed;
@@ -121,14 +121,6 @@
   margin-inline-end: var(--space-2);
 }
 
-/* A narrow window: the icon alone, a round target. */
-.chipIcon {
-  justify-content: center;
-  min-inline-size: var(--control-height);
-  padding-inline-start: 0;
-  padding-inline-end: 0;
-}
-
 /* ---- The tabs ---- */
 .nav {
   flex: 1 0 100%;
@@ -149,115 +141,6 @@
   margin-inline-start: auto;
 }
 
-/* ---- The desktop, 1,024 px wide or more: one line, the tabs between the wordmark and the strip
-   (05 §8.2 TopNav) ---- */
-.oneLine .bar {
-  flex-wrap: nowrap;
-  block-size: 4rem;
-}
-
-.oneLine .brand {
-  flex: none;
-}
-
-.oneLine .nav {
-  flex: 1 1 auto;
-  order: 1;
-  min-inline-size: 0;
-  margin-inline-start: var(--space-6);
-  margin-inline-end: var(--space-6);
-}
-
-.oneLine .status {
-  order: 2;
-}
-
-/* Its tabs never wrap: short of room they overflow the nav, and the header takes two lines
-   instead (touch-layout.ts, `useOneLineFit`). */
-.oneLine .slot {
-  flex: none;
-}
-
-/* ---- A narrower desktop window (UI-06a: one line overlapped itself in a window under about
-   1,024 px, or with long words in it): the strip, then the five tabs as a row of equal stacked
-   tabs. The shell keeps 7.5 rem for both lines, so the strip must never wrap onto a third. ---- */
-.twoLines .brand,
-.twoLines .status {
-  block-size: 3.5rem;
-}
-
-/* The strip stays one line whatever its words (a long nickname, the expiry chip, French): the
-   wordmark keeps its width, and the clock and the chips take the rest of the line from a zero
-   basis, so the bar never wraps them under it (a wrapping row breaks on the items' basis, before
-   any shrinking). Only the nickname gives way, cut to an ellipsis. The auto margin pushes them to
-   the inline end; if they still don't fit, they run into the bar's end margin, never over the
-   wordmark. Under 600 px the order turns (below). */
-.twoLines .brand,
-.twoLines .clock,
-.twoLines .expiry {
-  flex: none;
-}
-
-.twoLines .status {
-  flex: 1 1 0;
-  min-inline-size: 0;
-}
-
-.twoLines .status > :first-child {
-  margin-inline-start: auto;
-}
-
-.twoLines .chip:not(.chipIcon),
-.twoLines .chipName {
-  min-inline-size: 0;
-}
-
-/* Under 600 px (header.tsx, `small`): no clock, and the chip is its icon, a round 40 px target.
-   Nothing in the chips gives way any more, so the line's room goes the other way: the chips keep
-   their width and the wordmark takes what's left from a zero basis. In the narrowest window with
-   Staging and the expiry chip in a wide font, the Staging badge gives way first: it wraps onto a
-   second line of the brand, out of sight, rather than show cut in half. */
-.small .brand {
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  overflow: hidden;
-}
-
-.small .wordmark {
-  display: flex;
-  align-items: center;
-  min-block-size: 3.5rem;
-}
-
-.small .status {
-  flex: none;
-}
-
-.twoLines .nav {
-  block-size: 3.5rem;
-}
-
-.twoLines .tabs {
-  align-items: stretch;
-  block-size: 100%;
-}
-
-/* A tab's slot, in a row of equal tabs. */
-.twoLines .slot {
-  display: flex;
-  flex: 1 1 0;
-  min-inline-size: 0;
-}
-
-.twoLines .slot + .slot {
-  margin-inline-start: 0;
-}
-
-.twoLines .slot > * {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
 /* ---- TV: two lines on the 1920 × 1080 canvas (05 §3.2): safe area 0 → 54, strip 54 → 102,
    tabs 110 → 174; the shell keeps 198 for it. ---- */
 :root[data-ui='tv'] .bar {
@@ -276,67 +159,6 @@
 :root[data-ui='tv'] .nav {
   block-size: 4rem;
   margin-block-start: 0.5rem;
-}
-
-/* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view in a narrow window too, so
-   the strip holds its words and the expiry chip on one line from 360 px, in French as in English. The
-   nickname gives way first, cut to an ellipsis; then the wordmark, which keeps 3.5 rem ("Salon"); the
-   Staging badge wraps out of sight, as in `.small`. On touch the title's line does this
-   (touch/title-line.tsx). ---- */
-.several .chip:not(.chipIcon),
-.several .chipName {
-  min-inline-size: 0;
-}
-
-.several .chip > :not(.chipName) {
-  flex: none;
-}
-
-.several .expiry,
-.several .chipIcon {
-  flex: none;
-}
-
-/* The narrow window's bar wraps (its tabs are the second line), and it breaks on the items' sizes
-   before any shrinking: never wider than the room the wordmark leaves. */
-.several.small .status {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  max-inline-size: calc(100% - 3.5rem);
-}
-
-.several.small .brand {
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  min-inline-size: 3.5rem;
-  overflow: hidden;
-}
-
-.several.small .chip:not(.chipIcon) {
-  padding-inline-end: var(--space-2);
-}
-
-.several.small .chipName {
-  max-inline-size: 6.5rem;
-  margin-inline-start: var(--space-1);
-  margin-inline-end: var(--space-1);
-}
-
-.several.small .expiry {
-  margin-inline-end: var(--space-2);
-}
-
-/* The narrowest windows: the view's icon gives way before its word. With the icon, "Tous" beside
-   "23 h 41 min" needs 368 px, 380 in a wide system font. */
-/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 380px)` to `not (min-width: 380px)`, which Chromium before 104 and iOS before 16.4 don't parse */
-@media (max-width: 379.98px) {
-  .several.small .chip:not(.chipIcon) {
-    padding-inline-start: var(--space-2);
-  }
-
-  .several.small .chip:not(.chipIcon) > svg:first-child {
-    display: none;
-  }
 }
 
 /* ---- A tab no feature has taken yet (05 §4.15.2) ---- */

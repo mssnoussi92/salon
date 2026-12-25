@@ -1,13 +1,14 @@
-// The header (UI-07; 05 UX-5, §3.2, §4.4, §5.4, §8.2) in the real shell, focus engine and kit:
+// The TV's header (UI-07; 05 UX-5, §3.2, §4.4, §5.4, §8.2) in the real shell, focus engine and kit:
 // where it shows, the focus map, select on focus, OK and Down, Back, the "coming soon" tabs, the
 // account chip opening the account switcher (a stand-in here: US-07's is the accounts feature's,
-// tested there), the mouse and touch, the three modes, the Staging badge, the clock and the slide.
+// tested there), the mouse on the laptop's line over the same model, the Staging badge, the clock and
+// the slide. The laptop's frame: desktop/; touch's: touch/.
 // happy-dom; a manual clock; placeholders only.
 import type { Countdown } from '@salon/core/app';
 import { writable, type Clock, type InputAction, type UiMode } from '@salon/core/ports';
 import { createFocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Button } from '../../components/button.tsx';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
@@ -26,9 +27,7 @@ import type {
   SwitcherOpening,
 } from '../types.ts';
 import { createUiMode } from '../ui-mode.ts';
-import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { useHeaderSlide } from './header.tsx';
-import styles from './header.module.css';
 import { SELECT_DELAY_MS, type HeaderModel } from './header-model.ts';
 
 const sync = (fn: () => void): void => void act(fn);
@@ -196,38 +195,7 @@ afterEach(() => {
   sync(() => shell?.unmount());
   shell = undefined;
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
 });
-
-/**
- * A window of this size for the layouts' media queries (happy-dom answers them for 1024 × 768),
- * and a way to turn it (a rotation, the Fold opening): the queries' listeners hear it.
- */
-function viewport(width: number, height: number): (width: number, height: number) => void {
-  let size = { width, height };
-  const fits = (query: string): boolean =>
-    query.split(' and ').every((part) => {
-      const found = /\((min|max)-(width|height): ([\d.]+)px\)/.exec(part);
-      if (found === null) return false;
-      const value = found[2] === 'width' ? size.width : size.height;
-      return found[1] === 'min' ? value >= Number(found[3]) : value <= Number(found[3]);
-    });
-  const listeners = new Set<() => void>();
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    media: query,
-    get matches() {
-      return fits(query);
-    },
-    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
-  }));
-  return (nextWidth, nextHeight) => {
-    size = { width: nextWidth, height: nextHeight };
-    sync(() => {
-      for (const listener of [...listeners]) listener();
-    });
-  };
-}
 
 /**
  * A click as Chrome makes it: the mousedown, unless prevented, moves the DOM focus to the
@@ -535,7 +503,8 @@ describe('the account chip and the switcher (05 §4.4; US-07)', () => {
   });
 });
 
-describe('the mouse and touch', () => {
+// The laptop's line (desktop/top-line.tsx) over the same model, and the shell's popover.
+describe('the mouse, on the laptop', () => {
   it('a click on a tab opens it at once; on the current tab, back to its own screen', async () => {
     const s = await start({ mode: 'desktop' });
     sync(() => s.tab('Live TV')?.click());
@@ -551,7 +520,7 @@ describe('the mouse and touch', () => {
     expect(s.shell.context.navigation.depth.get()).toBe(2);
   });
 
-  it('the desktop’s one line: the tabs, then the chip', async () => {
+  it('one line: the sections, then the accounts', async () => {
     const s = await start({ mode: 'desktop' });
     s.press('up');
     expect(s.focused()).toBe('header/tab.home');
@@ -563,7 +532,7 @@ describe('the mouse and touch', () => {
     expect(s.focused()).toBe('s/a');
   });
 
-  it('the desktop’s popover: a click on the scrim outside it closes it as Back does, the focus back on the chip', async () => {
+  it('the popover: a click on the scrim outside it closes it as Back does, the focus back on the accounts', async () => {
     const s = await start({ mode: 'desktop' });
     const chip = s.button('Living room');
     expect(chip).toBeDefined();
@@ -601,109 +570,6 @@ describe('the mouse and touch', () => {
     expect(s.dialog()?.querySelector('h2')?.textContent).toBe('Leave Salon?');
     expect(s.focused()).toBe('shell-leave.stay');
     expect(document.activeElement).toBe(stay);
-  });
-});
-
-// (The phone and the Fold have no header: shell/touch/touch.test.tsx.)
-describe('the desktop’s narrower windows (UI-06a; 05 §3.1, §8.2)', () => {
-  const navLabels = (s: Awaited<ReturnType<typeof start>>): string[] =>
-    [...s.element.querySelectorAll('nav button')].map((b) => b.textContent ?? '');
-  const has = (s: Awaited<ReturnType<typeof start>>, name: string): boolean =>
-    s.header()?.classList.contains(styles[name] ?? 'none') ?? false;
-
-  it('the desktop under 1,024 px: two lines, the strip over the five tabs, the keys as on TV', async () => {
-    const turn = viewport(700, 800);
-    const s = await start({ mode: 'desktop' });
-    expect(has(s, 'twoLines')).toBe(true);
-    expect(navLabels(s)).toEqual(['Home', 'Live TV', 'Movies', 'Series', 'Settings']);
-    s.press('up');
-    expect(s.focused()).toBe('header/tab.home');
-    s.press('up');
-    expect(s.focused()).toBe('header/account');
-    s.press('down');
-    expect(s.focused()).toBe('header/tab.home');
-    // Wider again: one line.
-    turn(1366, 768);
-    expect(has(s, 'oneLine')).toBe(true);
-    expect(has(s, 'twoLines')).toBe(false);
-  });
-
-  it('a desktop window of a phone’s width (a phone switched to Desktop) keeps two lines with a long nickname: no clock, the chip its icon', async () => {
-    // The default nickname is the server's host and the date (US-04 AC1): long on a real server.
-    const nickname = 'a-household-provider-with-a-long-name.example 2026-12-11';
-    const turn = viewport(412, 915);
-    const s = await start({ mode: 'desktop', staging: true });
-    sync(() => s.active.set({ ...ACCOUNT, nickname }));
-    expect(has(s, 'twoLines')).toBe(true);
-    expect(navLabels(s)).toEqual(['Home', 'Live TV', 'Movies', 'Series', 'Settings']);
-    // The strip holds the wordmark, Staging, the expiry chip and the account icon, nothing else
-    // that could push it onto a second line over the tabs (the shell keeps 7.5 rem for two).
-    const strip = s.header()?.querySelector(`.${styles['status'] ?? 'none'}`);
-    expect(plain(strip?.textContent)).not.toContain('21:40');
-    expect(plain(strip?.textContent)).toContain('Expires in 5 h 12 min');
-    const chip = s.button(`Account: ${nickname}`);
-    expect(chip?.classList.contains(styles['chipIcon'] ?? 'none')).toBe(true);
-    expect(chip?.textContent).toBe('');
-    expect(plain(s.header()?.textContent)).not.toContain(nickname);
-    // The keys as before, and the chip still opens the switcher, under it as on the desktop.
-    s.press('up');
-    s.press('up');
-    expect(s.focused()).toBe('header/account');
-    mouseClick(chip as HTMLButtonElement);
-    expect(s.dialog()?.querySelector('h2')?.textContent).toBe('Accounts');
-    s.press('back');
-    // 600 px and wider: the clock and the nickname again, cut to the strip's room by its CSS.
-    turn(600, 800);
-    expect(has(s, 'twoLines')).toBe(true);
-    expect(plain(s.header()?.textContent)).toContain('21:40');
-    const named = s.button(nickname);
-    expect(named?.getAttribute('aria-label')).toBeNull();
-    const name = named?.querySelector(`.${styles['chipName'] ?? 'none'}`);
-    expect(name?.classList.contains(UTILITY_CLASSES.truncate)).toBe(true);
-  });
-
-  it('the desktop’s one line gives way to two when its words overflow it (French, a long nickname), and comes back with the room', async () => {
-    viewport(1100, 800);
-    // The tabs' slots, from the first one's start to the last one's end, against the nav's box
-    // (happy-dom lays nothing out; CHORE-UI-8 measures the slots, not the nav's scrollWidth).
-    let content = 1200;
-    const box = 700;
-    const isSlot = (element: Element): boolean =>
-      element.parentElement?.parentElement?.tagName === 'NAV';
-    const layout = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        return isSlot(this) ? new DOMRect(0, 0, content, 40) : new DOMRect();
-      });
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.tagName === 'NAV' ? box : 0;
-      },
-    });
-    try {
-      const s = await start({ mode: 'desktop' });
-      expect(has(s, 'twoLines')).toBe(true);
-      // Still short of the 500 px more it needed: two lines.
-      vi.stubGlobal('innerWidth', 1300);
-      sync(() => window.dispatchEvent(new Event('resize')));
-      expect(has(s, 'twoLines')).toBe(true);
-      // As wide as it needed: one line again, measured again, and it holds.
-      content = box;
-      vi.stubGlobal('innerWidth', 1600);
-      sync(() => window.dispatchEvent(new Event('resize')));
-      expect(has(s, 'oneLine')).toBe(true);
-    } finally {
-      layout.mockRestore();
-      Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
-    }
-  });
-
-  it('TV keeps its two lines whatever the window', async () => {
-    viewport(412, 915);
-    const s = await start({ mode: 'tv' });
-    expect(['oneLine', 'twoLines'].some((name) => has(s, name))).toBe(false);
-    expect(navLabels(s)).toHaveLength(5);
   });
 });
 

@@ -42,6 +42,7 @@ import type { MessageKey, Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { pageReveal } from '../../shell/page-reveal.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -252,7 +253,14 @@ function FormBody({ model, keeping }: BodyProps) {
   );
   return (
     <div ref={root}>
-      <FocusZone id="form" layout="column" order={1} defaultChild={entry} class={styles.fields}>
+      <FocusZone
+        id="form"
+        layout="column"
+        order={1}
+        defaultChild={entry}
+        reveal={pageReveal}
+        class={styles.fields}
+      >
         {!tv && (
           <div class={styles.pasteGroup}>
             <PasteBox

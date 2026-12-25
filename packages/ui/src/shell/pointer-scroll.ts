@@ -213,8 +213,9 @@ export const HEADER_SLIDE_REM = 11;
 /**
  * The page's top in the document as laid out, in px: 0 on a page of its own; on a top-level screen
  * the header's room less the page margin (UI-07), as the header is fixed over the screen's top and
- * the page's top padding keeps the focus clear of it. No transform counts (the TV's shift, the
- * header's slide), so a shift or a slide under way never skews the view.
+ * the page's top padding keeps the focus clear of it; on the laptop the table's top (UI-13b). No
+ * transform counts (the TV's shift, the header's slide), so a shift or a slide under way never skews
+ * the view.
  */
 export function layoutTop(page: HTMLElement): number {
   let top = 0;
