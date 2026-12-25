@@ -23,8 +23,8 @@
 //   sent once and has `answerMs` to begin to be answered, from when it is really sent (the data
 //   runtime counts); then it has a list's usual time, so a slow account comes late, not never. A saved
 //   list that is old is asked for again first. An account that keeps others waiting has `lateMs` to
-//   begin and `answerMs` in all, then is asked once more after them, unless it was silent and its server
-//   is down: two silent accounts, and nobody else on it answered.
+//   begin and `answerMs` in all, then is asked once more after them, whatever the others on its server
+//   do: nobody is called silent for them. Those on a server that let a whole turn go by come last.
 // - Beside a picture, `serversBesidePicture`. When something starts, what goes on is given up, and
 //   asked again once it plays or has failed; a list opened during a start goes on beside it.
 // - In one failure (`FindOpts.failure`) an account has its `lateMs`, in one turn or in several that were
@@ -197,8 +197,6 @@ interface Job extends LaneJob {
   readonly id: AccountId;
   /** What is known of it already: it only has to answer. */
   known: Answer | undefined;
-  /** It was asked, and hasn't answered. One that `isLater` may only have been slow. */
-  isSilent: boolean;
   /** Ends its turn; null: it waits for one. */
   stop: AbortController | null;
   /** How long it has to begin to answer. */
@@ -453,11 +451,9 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     /** Accounts that have answered here, from the network. */
     const answered = new Set<AccountId>();
     const silent = new Map<AccountId, Silence>();
-    /** By server: who was silent here, and whether one of them was given all its time. */
-    const quiet = new Map<
-      SourceKey | undefined,
-      { readonly ids: ReadonlySet<AccountId>; readonly isSure: boolean }
-    >();
+    /** Servers here one of whose accounts was slow or cut off, and one of whose let a whole turn go by. */
+    const slowOnes = new Set<SourceKey | undefined>();
+    const silentOnes = new Set<SourceKey | undefined>();
 
     const waitingFor = (id: AccountId): readonly Caller[] =>
       [...callers].filter(({ open }) => open.has(id));
@@ -485,21 +481,11 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       remember(`${id}|${originKey}`, entry);
     }
 
-    function goneQuiet(id: AccountId, isSure: boolean): void {
+    function goneQuiet(id: AccountId): void {
       late.add(id);
       heard.delete(id);
-      const before = quiet.get(serverOf(id));
-      quiet.set(serverOf(id), {
-        ids: new Set([...(before?.ids ?? []), id]),
-        isSure: isSure || before?.isSure === true,
-      });
+      slowOnes.add(serverOf(id));
     }
-
-    const isDown = (server: SourceKey | undefined): boolean => {
-      const on = quiet.get(server);
-      if (on === undefined || !on.isSure || on.ids.size < 2) return false;
-      return ![...answered].some((id) => serverOf(id) === server);
-    };
 
     /** How long the caller's failure has waited for the account, in vain. */
     function waitedOf({ notes }: Caller, id: AccountId): number {
@@ -518,7 +504,9 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         const isGone = error.code === 'PROVIDER_UNREACHABLE';
         // One that has answered here isn't silent: one of its lists is.
         if (!isGone || !answered.has(id)) {
-          if (isGone) goneQuiet(id, true);
+          if (isGone) goneQuiet(id);
+          // One that is refused, or cut off, says nothing of its server: only no answer at all does.
+          if (error.details === NO_ANSWER) silentOnes.add(serverOf(id));
           const until = clock.monotonic() + limits.silentMs;
           const silence = { error, until, checkedAt: viewOf(id)?.status.checkedAt ?? 0 };
           silent.set(id, silence);
@@ -769,12 +757,6 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         jobs.delete(id);
         settle(row);
       };
-      // Only one that was asked in vain: nothing is said of another one.
-      if (job.isSilent && isDown(serverOf(id))) {
-        jobs.delete(id);
-        failed(id, fail('PROVIDER_UNREACHABLE', 'load-categories').error);
-        return;
-      }
       const level = titles.get(id)?.level ?? null;
       if (level === null && wanted.keys.size === 0 && job.known === undefined) {
         // Nothing to look for in its categories.
@@ -804,8 +786,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         const isLeft = job.waitMs === limits.lateMs && error.details === NO_ANSWER;
         if (isLeft && !answered.has(id)) {
           job.isLater = true;
-          job.isSilent = true;
-          goneQuiet(id, false);
+          goneQuiet(id);
           note(id, { waitedMs: limits.lateMs });
           tell(waiting(id));
           lanes.add(job);
@@ -891,11 +872,13 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         (o.refused ?? []).some((one) => serverOf(one) === server),
       );
       const isDoubtful =
-        late.has(id) || quiet.has(server) || (viewOf(id)?.checkError ?? null) !== null;
+        late.has(id) || slowOnes.has(server) || (viewOf(id)?.checkError ?? null) !== null;
       const level = known === undefined ? titles.get(id)?.level : 'exact';
       const byName =
         level === undefined ? 1 : level === null ? 4 : [0, 2, 3][MATCH_LEVELS.indexOf(level)];
-      return (isRefused ? 20 : 0) + (isDoubtful ? 10 : 0) + (byName ?? 4);
+      // After all the others: a server that is off would keep them waiting, 6 s an account.
+      const isSilent = silentOnes.has(server);
+      return (isSilent ? 40 : 0) + (isRefused ? 20 : 0) + (isDoubtful ? 10 : 0) + (byName ?? 4);
     }
 
     /** The account gets a turn, or has one already. */
@@ -905,14 +888,12 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         if ((before.stop ?? null) !== null) caller.show({ state: 'looking', accountId: id });
         return;
       }
-      const isSilent = waitedOf(caller, id) >= limits.lateMs;
       const job: Job = {
         id,
         server: serverOf(id),
         known: caller.unproven.get(id),
         // It let a request of this failure go unanswered: its turn comes after the others'.
-        isLater: isSilent,
-        isSilent,
+        isLater: waitedOf(caller, id) >= limits.lateMs,
         stop: null,
         waitMs: limits.answerMs,
         since: 0,
