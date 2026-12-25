@@ -668,7 +668,10 @@ describe('G9 has one connection open at a time, and none once an answer is read'
     const slowly =
       (answer: RequestListener): RequestListener =>
       async (req, res) => {
-        await pause(10); // the connection before this one has had the time to go
+        // The connection before this one goes in this time; one opened beside it stays, and counts.
+        for (let looks = 0; looks < 100 && (looks === 0 || count() > 1); looks += 1) {
+          await pause(10);
+        }
         peak = Math.max(peak, count());
         answer(req, res);
       };

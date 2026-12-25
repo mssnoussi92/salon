@@ -86,6 +86,9 @@ export default defineConfig(({ command }) => {
       // (artwork, ornament, plate, thread; lazy), and the buttons with their icons (first download).
       // The laptop's frame and window (UI-13b) would cut them in five, 1 KB of stylesheets dearer:
       // each file restarts gzip, and one under 1 KB isn't compressed.
+      // `small`: the little modules that the first download shares with lazy chunks. Each was a file
+      // of its own, most under 1 KB and so sent uncompressed. List here only what the first download
+      // already takes whole: a module that only lazy chunks use would join it.
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -97,6 +100,10 @@ export default defineConfig(({ command }) => {
                 test: /\/ui\/src\/components\/(?:artwork|ornament|picture|plate|thread)\./,
               },
               { name: 'button', test: /\/ui\/src\/(?:icons\/|components\/(?:button|spinner)\.)/ },
+              {
+                name: 'small',
+                test: /\/core\/src\/(?:domain\/(?:catalogue|errors|language-prefs|library|ids\/ids|language\/visibility|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|storage-abort)|playback\/types)|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part)|styles\/classes)\.tsx?$/,
+              },
             ],
           },
         },

@@ -155,6 +155,7 @@ import {
   pseudoCatalogue,
   receiveFeature,
   replaceAccountPath,
+  searchFeature,
   seriesDetailFeature,
   sendToTvFeature,
   seriesFeature,
@@ -194,6 +195,7 @@ import { createGroupedLiveSlot, type GroupedLiveSlot } from './grouped-live.ts';
 import { fetchLicences } from './licences.ts';
 import { createSourcesSlot } from './other-sources.ts';
 import { createOtherSourcesSetting } from './other-sources-setting.ts';
+import { createSearchSlot, type SearchSlot } from './search.ts';
 import { startSeveralAccounts, type SeveralAccounts } from './several-accounts.ts';
 import { isStagingOrigin } from './staging.ts';
 import { showStartFailure } from './start-failure.tsx';
@@ -678,6 +680,34 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       log,
     });
   }
+  // Search across the accounts (US-37): a lazy chunk, loaded when Search first opens. Only where the
+  // accounts are saved: the page's own session has neither its tab nor its screen.
+  let search: SearchSlot | undefined;
+  if (several !== undefined && accounts !== undefined && stored !== undefined) {
+    search = createSearchSlot({
+      across: () => groupedLive?.across.load() ?? Promise.resolve(null),
+      accounts: accounts.services.session.accounts,
+      account: accounts.services.account,
+      keep: accounts.services.keepIndexRef,
+      pool: accounts.services.pool,
+      secrets: stored.secrets,
+      library: stored.library,
+      view: several.view,
+      live: several.groupedLive,
+      catalogues: several.catalogues,
+      companion: {
+        capabilities: companion.capabilities,
+        start: () => companion.start(),
+        http: companionHttp,
+        baseUrl: WEB_COMPANION_BASE_URL,
+      },
+      playback: playback.state,
+      data,
+      languages,
+      clock,
+      log,
+    });
+  }
   // Export and import (US-41): what it changes, its owners here read again.
   const backup =
     stored === undefined || accounts === undefined || several === undefined
@@ -853,6 +883,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       homeFeature({
         account: session.active,
         player,
+        details: { movie: movieDetail, series: seriesDetail },
         ...(several === undefined
           ? {}
           : { accounts: { takingPart: several.view.takingPart, zap } }),
@@ -884,6 +915,18 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
           : { takingPart: several.view.takingPart, view: several.view.view }),
       }),
       seriesDetail,
+      // Search (US-37): channels, films and series of every account, each in its own screens.
+      ...(search === undefined
+        ? []
+        : [
+            searchFeature({
+              service: search.service,
+              movies: movieDetail,
+              series: seriesDetail,
+              player,
+              zap,
+            }),
+          ]),
       player,
       settingsFeature({
         accounts: ACCOUNTS_PATH,
@@ -1028,6 +1071,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       sources.dispose();
       playback.dispose();
       stopLastChannel();
+      search?.dispose();
       groupedLive?.dispose();
       several?.catalogues.dispose();
       // The positions still paced are stored before the library closes.

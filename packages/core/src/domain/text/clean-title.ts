@@ -9,7 +9,9 @@
 // 2. alone between two separators (a pipe, a colon after it, a dash with a space, a bracket taken
 //    off), and everything there is a tag: `FR - `, `EN: `, `|AR|`, ` - VOSTFR`;
 // 3. at the end, or for a few words at the start, with no separator: `… VOSTFR HD`, `4K …`;
-// 4. the year the provider's own field gives, after the title: `… 2021`, ` - 2018`, `| 2021 |` (OD-19).
+// 4. the year the provider's own field gives, after the title: `… 2021`, ` - 2018`, `| 2021 |` (OD-19);
+// 5. a date that somebody added to the list with the film: `[18-12]`, `… 12/2025` (see `isAddedDate`).
+// Before all that the marks around the name go: `Larkhollow ✅✅` (marks.ts, a channel's too).
 // Anything else is title and stays as the provider wrote it. In doubt the text is kept: a tag too
 // many is untidy, a word too few is another film. A name with nothing to take off comes back as it
 // is, and so does a name that is nothing but tags (AC4).
@@ -24,6 +26,7 @@
 // over the marks.
 // Engine floor (03 §1.3): explicit code points, no Unicode property escapes, no lookbehind.
 import { LANG_TAGS, type LangTag } from '../catalogue.ts';
+import { DASHES, MAX_LENGTH, PIPES, withoutMarks } from './marks.ts';
 import { foldWords } from './normalise.ts';
 import { TITLE_RULES, type TitleRules } from './title-rules.ts';
 import {
@@ -82,9 +85,6 @@ interface Place {
   readonly after: readonly string[];
 }
 
-/** A longer name is no title: it comes back as it is, so no name can keep the worker busy. */
-const MAX_LENGTH = 300;
-
 /** Stands where something was taken off: a private-use character, removed from raw names first. */
 const CUT = '\uE000';
 /** The same, where what went names the sound's language. */
@@ -93,10 +93,6 @@ const LANGUAGE_CUT = '\uE001';
 const YEAR_CUT = '\uE002';
 /** The marks, for a character class. */
 const CUTS = '\\uE000-\\uE002';
-/** `|` and what providers draw one with (│ ┃ ❘ ¦ ｜), for a character class. */
-const PIPES = '|\\u2502\\u2503\\u2758\\u00A6\\uFF5C';
-/** The hyphen and the dashes, to end a character class: a hyphen elsewhere is a range. */
-const DASHES = '\\u2010-\\u2015\\u2212-';
 
 /** Controls that place text left or right (a cut could part a pair), zero-width space, the marks. */
 const INVISIBLE = /[\u200B\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069\uFEFF\uE000-\uE002]/g;
@@ -126,7 +122,7 @@ const FIRST_FIELD = new RegExp(`^([\\s:${DASHES}]*)(.*?)\\s*(?::|${DASH})`);
 /** A part, its last dash, and the field after it. */
 const LAST_FIELD = new RegExp(`^(.*)(${DASH}\\s*)(.*?)[\\s:${DASHES}]*$`);
 const DIVIDED = new RegExp(DASH);
-/** What may stand before a year in no brackets, back to the word before it, and what after it. */
+/** What may stand before a year or a date in no brackets, back to the word before it, and after it. */
 const BEFORE_YEAR = new RegExp(`^[^+&]*\\s[${DASHES}]*$`);
 const AFTER_YEAR = new RegExp(`^[\\s${DASHES}]*$`);
 
@@ -155,6 +151,11 @@ function replaceClosed(name: string, take: Take): string {
     });
 }
 
+const isDay = (word: string): boolean => /^(?:0[1-9]|[12][0-9]|3[01])$/.test(word);
+const isMonth = (word: string): boolean => /^(?:0[1-9]|1[0-2])$/.test(word);
+const isAddedYear = (word: string, { addedFrom, addedUntil }: TagRules): boolean =>
+  YEAR.test(word) && Number(word) >= addedFrom && Number(word) <= addedUntil;
+
 /** The tags brackets or tight pipes hold, and the year; undefined when they hold anything else. */
 function readClosed(
   inner: string,
@@ -181,6 +182,48 @@ function lastYear(name: string, rules: TagRules): number | undefined {
     return undefined;
   });
   return year;
+}
+
+/**
+ * What stands between the words of a date: one sign, the same one all along. None when a word has
+ * more against it than its digits (`12/2025!`).
+ */
+function jointOf(text: string, words: readonly NameWord[]): string | undefined {
+  if (words.some(({ word, start, end }) => end - start !== word.length)) return undefined;
+  const joints = words
+    .slice(1)
+    .map(({ start }, k) => text.slice((words[k] as NameWord).end, start));
+  return joints.every((joint) => joint === joints[0]) ? joints[0] : undefined;
+}
+
+/**
+ * Rule 5 in brackets: a day and a month, a month and a year, or all three, and nothing else. Never
+ * one that may be the title's, or a part of it (`9/11`, `24/7`, `1/2`, `16/9`, `10-12`):
+ * - each number has its two digits, and the year is one when a list may have added a film: not
+ *   1944, and not 2077 or `63`, which a title may name;
+ * - without a year only in square brackets, where a list writes its own words, and only when the
+ *   first number is the larger: `[10-12]` may be the parts or the ages 10 to 12, `[18-12]` can't;
+ * - so are a year of two digits, and a month and a year without a slash.
+ */
+function isAddedDate(inner: string, open: string, rules: TagRules): boolean {
+  const words = nameWordsOf(inner);
+  const joint = jointOf(inner, words);
+  const [first, last] = [words[0], words[words.length - 1]];
+  if (joint === undefined || !/^[/.-]$/.test(joint) || first === undefined || last === undefined) {
+    return false;
+  }
+  if (inner.slice(0, first.start).trim() !== '' || inner.slice(last.end).trim() !== '')
+    return false;
+  const [a = '', b = '', c = ''] = words.map(({ word }) => word);
+  const isLoose = open === '[' || open === '{';
+  if (words.length === 2) {
+    if (isMonth(a) && isAddedYear(b, rules)) return isLoose || joint === '/';
+    return isLoose && isDay(a) && isMonth(b) && a > b;
+  }
+  if (words.length !== 3) return false;
+  if (isAddedYear(a, rules)) return isMonth(b) && isDay(c);
+  const isYear = isAddedYear(c, rules) || (isLoose && isAddedYear(`20${c}`, rules));
+  return isYear && ((isDay(a) && isMonth(b)) || (isMonth(a) && isDay(b)));
 }
 
 /** A tag as the provider wrote it, with no mark inside. */
@@ -217,8 +260,8 @@ function note(cleaning: Cleaning, tags: readonly FoundTag[], text: string): stri
 
 /** Rule 1: what stands in the place of brackets or tight pipes; undefined when they stay. */
 function cutClosed(cleaning: Cleaning, inner: string, open: string): string | undefined {
-  if (BLANK.test(inner)) return CUT;
   const { rules } = cleaning;
+  if (BLANK.test(inner) || isAddedDate(inner, open, rules)) return CUT;
   const found = readClosed(inner, open, rules);
   if (found === undefined || (found.year !== undefined && found.year !== cleaning.year)) {
     return undefined;
@@ -316,36 +359,67 @@ function isYearAlone(text: string | undefined, year: string): boolean {
 }
 
 /**
+ * Whether the words from `at` on, a year or a date, may go without brackets: they end their part, title
+ * is before them, and the word before them doesn't call for them (`Class of 2021`).
+ */
+function mayGo(
+  { leadingWords, beforeYear }: TagRules,
+  part: string,
+  words: readonly NameWord[],
+  at: number,
+  { afterTitle }: Place,
+): boolean {
+  if (!AFTER_YEAR.test(part.slice((words[words.length - 1] as NameWord).end))) return false;
+  const before = words[at - 1];
+  if (before === undefined) return afterTitle;
+  const { word, end } = before;
+  return (
+    !leadingWords.has(word) &&
+    !beforeYear.has(word) &&
+    BEFORE_YEAR.test(part.slice(end, (words[at] as NameWord).start))
+  );
+}
+
+/**
  * Rule 4: the provider's own year at the end of a part, with title before it. One that another
- * follows is the title's (`Larkhollow 2071 - 2071`), and so is one its word calls for (`Class of 2021`).
+ * follows is the title's (`Larkhollow 2071 - 2071`).
  */
 function cutYear(
   { rules, bareYear }: Cleaning,
   part: string,
   words: readonly NameWord[],
-  { afterTitle, after }: Place,
+  place: Place,
 ): string | undefined {
   const last = words[words.length - 1] as NameWord;
   // Four characters: nothing stands against the digits (`2021!`).
   if (bareYear === undefined || last.word !== bareYear || last.end - last.start !== 4) {
     return undefined;
   }
-  const before = words[words.length - 2];
-  if (before === undefined) {
-    if (!afterTitle) return undefined;
-  } else if (
-    rules.leadingWords.has(before.word) ||
-    rules.beforeYear.has(before.word) ||
-    !BEFORE_YEAR.test(part.slice(before.end, last.start))
-  ) {
-    return undefined;
-  }
-  if (!AFTER_YEAR.test(part.slice(last.end))) return undefined;
+  if (!mayGo(rules, part, words, words.length - 1, place)) return undefined;
+  const { after } = place;
   if (after[0] === YEAR_CUT || isYearAlone(after[1], bareYear)) return undefined;
   return part.slice(0, last.start) + YEAR_CUT + part.slice(last.end);
 }
 
-/** Rules 2 to 4 on one part: the part itself when all of it stays. */
+/** Rule 5 without brackets: a month and a year, `12/2025`. A whole date there may be the title's. */
+function cutDate(
+  { rules }: Cleaning,
+  part: string,
+  words: readonly NameWord[],
+  place: Place,
+): string | undefined {
+  const date = words.slice(-2);
+  const [month, year] = date;
+  if (month === undefined || year === undefined || jointOf(part, date) !== '/') return undefined;
+  if (!isMonth(month.word) || !isAddedYear(year.word, rules)) return undefined;
+  const before = words[words.length - 3]?.word ?? '';
+  if (rules.beforeDate.has(before) || !mayGo(rules, part, words, words.length - 2, place)) {
+    return undefined;
+  }
+  return part.slice(0, month.start) + CUT + part.slice(year.end);
+}
+
+/** Rules 2 to 5 on one part: the part itself when all of it stays. */
 function cleanPart(
   cleaning: Cleaning,
   part: string,
@@ -391,6 +465,7 @@ function cleanPart(
     cutEnd(cleaning, part, words) ??
     cutStart(cleaning, part, words, place) ??
     cutYear(cleaning, part, words, place) ??
+    cutDate(cleaning, part, words, place) ??
     part
   );
 }
@@ -463,18 +538,22 @@ function inNameOrder(tags: readonly string[], name: string): string[] {
  *   // { title: 'Two Spoons North', year: 2021, tags: ['4K'], langTags: [] }
  *   cleanTitle('A Village in HD')
  *   // { title: 'A Village in HD', tags: [], langTags: [] }
+ *   cleanTitle('Quillsnout ✅✅ [18-12]')
+ *   // { title: 'Quillsnout', tags: [], langTags: [] }
  *
  * Never on a title it gave: a second code or a second year, kept the first time, would go. Keep the
- * raw name for that. Not for live channels: their quality words tell two copies of one apart.
+ * raw name for that. Not for live channels, whose quality words tell two copies of one apart:
+ * `channelTitleOf` (channel-name.ts).
  */
 export function cleanTitle(
   raw: string,
   providerYear?: number,
   rules: TitleRules = TITLE_RULES,
 ): CleanTitle {
-  const untouched: CleanTitle = { title: raw, tags: [], langTags: [] };
-  if (raw.length > MAX_LENGTH) return untouched;
-  const name = raw.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim();
+  const only = (title: string): CleanTitle => ({ title, tags: [], langTags: [] });
+  if (raw.length > MAX_LENGTH) return only(raw);
+  const bare = withoutMarks(raw);
+  const name = bare.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim();
   const tagRules = tagRulesOf(rules);
   const closedYear = lastYear(name, tagRules);
   const cleaning: Cleaning = {
@@ -493,14 +572,15 @@ export function cleanTitle(
   for (let next = cutPairs(text); next !== text; next = cutPairs(text)) {
     text = cleanParts(cleaning, next);
   }
-  if (text === name) return untouched;
+  if (text === name) return only(bare);
 
-  const title = closeCuts(text);
+  // A mark may have stood beside what went: `Larkhollow 4K ✅ Multi`.
+  const title = withoutMarks(closeCuts(text));
   const left = nameWordsOf(title);
   // `EN | IT`: only codes are left, and which one was the title nobody can tell. `4K (US)`: none was.
   const inDoubt = cleaning.bareCode || title.startsWith('(');
   if (left.length === 0 || (inDoubt && readTags(left, REACH.separated, tagRules) !== null)) {
-    return untouched;
+    return only(raw);
   }
   const { langTags, tags } = cleaning;
   const year = closedYear ?? (text.includes(YEAR_CUT) ? providerYear : undefined);

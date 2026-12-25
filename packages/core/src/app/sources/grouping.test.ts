@@ -6,6 +6,7 @@ import {
   categoryKeyOf,
   classifyCategory,
   CONTENT_LANGUAGE_RULES,
+  isHeading,
   type CatalogueKind,
   type Category,
   type ItemSummary,
@@ -274,6 +275,21 @@ describe('rowsOf (ADR-0020 §2.3, §4.6)', () => {
     // "HD" has no title word: never grouped, a row of its own in each account.
     expect(idsOf(rows)).toEqual(['1 1', '2', '2']);
     expect(new Set(rows.map((row) => row.key)).size).toBe(3);
+  });
+});
+
+describe('the headings that a provider sells as channels (CHORE-NAMES-20)', () => {
+  it('a heading is no copy of the channel it names; the same one of two accounts is one row', () => {
+    const rows = rowsOf([
+      itemsOf(1, 'live', 'Example', named('=== EXAMPLE CLUB ===', 'Example Club HD')),
+      itemsOf(2, 'live', 'Example', named('##### Example Club #####', '↺ Example Club')),
+    ]);
+    expect(rows.map(({ sources }) => sources.map(({ item }) => item.name))).toEqual([
+      ['=== EXAMPLE CLUB ===', '##### Example Club #####'],
+      ['Example Club HD', '↺ Example Club'],
+    ]);
+    // What CH+ and CH− read is there: the raw name of the row's first source.
+    expect(zapEntriesOfRows(rows).map(({ item }) => isHeading(item.name))).toEqual([true, false]);
   });
 });
 

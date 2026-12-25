@@ -108,8 +108,8 @@ describe('the sprite', () => {
   it('is a plain SVG document with one symbol per IconName, in the same order, then the mark', () => {
     expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
     expect(SYMBOLS.map((s) => s.attributes.get('id'))).toEqual([...ICON_NAMES, 'mark']);
-    // v2's 50: a new drawing comes in with the first screen that uses it (UI-13a a3).
-    expect(ICON_NAMES).toHaveLength(50);
+    // v2's 50 and Search's (US-37): a new drawing comes in with the first screen that uses it (UI-13a a3).
+    expect(ICON_NAMES).toHaveLength(51);
   });
 
   it('draws each on a 24 × 24 grid, as fills or as lines; what an icon wears comes from its <svg>', () => {

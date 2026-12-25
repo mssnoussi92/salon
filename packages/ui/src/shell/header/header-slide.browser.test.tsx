@@ -115,7 +115,13 @@ async function rows() {
     clock: manualClock(),
     i18n: await createI18n({ deviceLanguage: 'en-GB' }),
     ui: createUiMode({ detected: 'tv' }),
-    features: [homeFeature({ account: writable(home.ACCOUNT), player: home.fakePlayer() })],
+    features: [
+      homeFeature({
+        account: writable(home.ACCOUNT),
+        player: home.fakePlayer(),
+        details: home.fakeDetails(),
+      }),
+    ],
     root: '/home',
     header: { account: { active: writable(null) } },
     address: { read: () => '', write: () => undefined },

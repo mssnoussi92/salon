@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueKind } from '../catalogue.ts';
 import { categoryKeyOf } from '../matching/category-key.ts';
+import { processorTime } from '../processor-time.test-support.ts';
 import { classifyCategory } from './classify.ts';
 import { readItemSignals } from './name-reader.ts';
 import { RULES_V1 } from './rules.test-support.ts';
@@ -500,17 +501,17 @@ describe('what stays as version 1 reads it', () => {
 describe('speed (loose bound: never flaky)', () => {
   it('reads 5,000 names of every form well within a second', () => {
     const names = Array.from({ length: 5000 }, (_, i) => `${ALL[i % ALL.length]?.[0] ?? ''} ${i}`);
-    const start = Date.now();
+    const spent = processorTime();
     for (const name of names) classifyCategory(name, 'live', CONTENT_LANGUAGE_RULES);
     // About 70 ms on the laptop under load.
-    expect(Date.now() - start).toBeLessThan(3000);
+    expect(spent()).toBeLessThan(3000);
   });
 
   it('a very long name costs no more than its length', () => {
-    const start = Date.now();
+    const spent = processorTime();
     for (const text of ['-', ' -', '• ', 'FR ', 'VOD | ']) {
       classifyCategory(text.repeat(20_000), 'movie', CONTENT_LANGUAGE_RULES);
     }
-    expect(Date.now() - start).toBeLessThan(3000);
+    expect(spent()).toBeLessThan(3000);
   });
 });

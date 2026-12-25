@@ -2,19 +2,31 @@
 // out, the summary a PlayContext needs from a record's saved details (cleaned when it was saved
 // before clean titles, US-29b), the chips and the "left" facts. Placeholders only.
 import { librarySnapshotOf } from '@salon/core/app';
-import type { ItemSummary } from '@salon/core/domain';
+import { itemKeyOf, type ItemSummary } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
 import {
+  cardFacts,
   chipsOf,
   continueFacts,
+  continueList,
   episodeCode,
+  eveningChannel,
   homeRows,
+  itemsIn,
   sameRows,
   summaryOf,
   titleOf,
   twinsOf,
 } from './rows.ts';
-import { favourite, inProgress, LIBRARY_KEY, untimed } from './test-support.tsx';
+import {
+  episode,
+  favourite,
+  inProgress,
+  lastChannel,
+  LIBRARY_KEY,
+  played,
+  untimed,
+} from './test-support.tsx';
 import { BACKUP, MAIN, movedTo } from './household.test-support.ts';
 import type { UpNextCard } from './types.ts';
 
@@ -241,5 +253,135 @@ describe('twinsOf (05 §4.5: a title two accounts have)', () => {
     expect(twinsOf([mine('1', 'Example film'), mine('2', 'Example film')]).size).toBe(0);
     expect(twinsOf([film('1', 'Example film'), film('2', 'Example film')]).size).toBe(0);
     expect(twinsOf([]).size).toBe(0);
+  });
+});
+
+/** The next episode of a series whose last one was watched at `watchedAt`. */
+function nextOf(id: string, watchedAt: number, more: Partial<UpNextCard> = {}): UpNextCard {
+  return {
+    key: itemKeyOf(LIBRARY_KEY, 'series', id),
+    title: `Series ${id}`,
+    image: `http://provider.example:8080/${id}.jpg`,
+    last: played(episode(id, 1, 1), 2990, watchedAt),
+    action: { kind: 'play', episode: episode(id, 1, 2) },
+    ...more,
+  } as UpNextCard;
+}
+
+describe('continueList (UI-14, J1): "Continue" is one row by date', () => {
+  const film = (id: string, updatedAt: number) => inProgress('movie', id, { updatedAt });
+  const names = (list: ReturnType<typeof continueList>): string[] =>
+    list.map((item) => cardFacts(item).title);
+
+  it('a next episode stands at its series’ last date, among the things begun', () => {
+    const list = continueList([film('1', 9), film('2', 4)], [nextOf('40', 6), nextOf('41', 2)]);
+    expect(names(list)).toEqual(['Film 1', 'Series 40', 'Film 2', 'Series 41']);
+  });
+
+  it('20 cards at most (US-40 AC4)', () => {
+    const films = Array.from({ length: 18 }, (_, i) => film(String(i), 100 - i));
+    const list = continueList(films, [nextOf('40', 200), nextOf('41', 1), nextOf('42', 2)]);
+    expect(list).toHaveLength(20);
+    expect(names(list)[0]).toBe('Series 40');
+    expect(names(list).slice(-1)).toEqual(['Series 42']);
+  });
+
+  it('one known only after Home was drawn comes after the first card, whatever its date', () => {
+    const begun = [film('1', 9), film('2', 4)];
+    const drawn = { first: begun[0]?.itemKey, next: new Set([nextOf('40', 6).key]) };
+    const late = continueList(begun, [nextOf('41', 20), nextOf('40', 6)], drawn);
+    expect(names(late)).toEqual(['Film 1', 'Series 41', 'Series 40', 'Film 2']);
+    // One that its date puts after the first anyway is where it belongs.
+    const older = continueList(begun, [nextOf('41', 5)], { ...drawn, next: new Set() });
+    expect(names(older)).toEqual(['Film 1', 'Series 41', 'Film 2']);
+  });
+
+  it('what is watched meanwhile leads, and a first card that has gone holds nothing', () => {
+    const begun = [film('3', 30), film('1', 9)];
+    expect(names(continueList(begun, [], { first: begun[1]?.itemKey, next: new Set() }))).toEqual([
+      'Film 3',
+      'Film 1',
+    ]);
+    const gone = { first: film('7', 1).itemKey, next: new Set<never>() };
+    expect(names(continueList(begun, [nextOf('40', 40)], gone))).toEqual([
+      'Series 40',
+      'Film 3',
+      'Film 1',
+    ]);
+  });
+});
+
+describe('cardFacts (05 §2.16)', () => {
+  it('a film: its share, its end, its length, its year and its pictures', () => {
+    const film = inProgress('movie', '1', {
+      snapshot: {
+        title: 'Film 1',
+        year: 2019,
+        image: 'http://provider.example:8080/1.jpg',
+        backdrop: 'http://provider.example:8080/1-wide.jpg',
+      },
+    });
+    expect(cardFacts(film)).toEqual({
+      title: 'Film 1',
+      share: 0.2,
+      leftMs: 2_400_000,
+      durationMs: 3_000_000,
+      year: 2019,
+      poster: 'http://provider.example:8080/1.jpg',
+      backdrop: 'http://provider.example:8080/1-wide.jpg',
+    });
+  });
+
+  it('an episode: its place apart, once, and its series’ name', () => {
+    const record = inProgress('episode', '5', {
+      season: 2,
+      episode: 4,
+      snapshot: { title: 'Series 40 · S02E04' },
+    });
+    expect(cardFacts(record)).toMatchObject({
+      title: 'Series 40',
+      place: { season: 2, episode: 4 },
+    });
+    const older = { ...record, snapshot: { title: 'Series 40' } };
+    expect(cardFacts(older).title).toBe('Series 40');
+  });
+
+  it('a next episode: its place and its length, no thread', () => {
+    const facts = cardFacts(nextOf('40', 6));
+    expect(facts).toEqual({
+      title: 'Series 40',
+      place: { season: 1, episode: 2 },
+      leftMs: 3_000_000,
+      poster: 'http://provider.example:8080/40.jpg',
+    });
+  });
+
+  it('no known length: no thread and no end', () => {
+    const facts = cardFacts(untimed(inProgress('movie', '1')));
+    expect(facts).not.toHaveProperty('share');
+    expect(facts).not.toHaveProperty('leftMs');
+  });
+});
+
+describe('itemsIn', () => {
+  it('a row’s own array, or none', () => {
+    const movies = [favourite('movie', '2')];
+    const rows = homeRows([], [], [], movies, []);
+    expect(itemsIn(rows, 'movies')).toBe(movies);
+    expect(itemsIn(rows, 'channels')).toEqual([]);
+  });
+});
+
+describe('eveningChannel', () => {
+  it('a record’s own item, with its account when it has one', () => {
+    const channel = favourite('live', '7');
+    expect(eveningChannel(channel)).toMatchObject({ key: channel.itemKey, item: { id: '7' } });
+    expect(eveningChannel(channel)).not.toHaveProperty('accountId');
+    expect(eveningChannel({ ...channel, accountId: BACKUP.id })?.accountId).toBe(BACKUP.id);
+    expect(eveningChannel(lastChannel('8'))?.item).toMatchObject({ kind: 'live', id: '8' });
+  });
+
+  it('nothing for a damaged record', () => {
+    expect(eveningChannel({ ...favourite('live', '7'), itemKey: 'broken' as never })).toBeNull();
   });
 });

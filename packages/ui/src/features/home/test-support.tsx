@@ -23,6 +23,9 @@ import {
   type ItemKey,
   type ItemKind,
   type ItemSnapshot,
+  type ItemSummary,
+  type LastChannel,
+  type Programme,
   type Progress,
   type SeriesDetail,
 } from '@salon/core/domain';
@@ -54,14 +57,17 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
-import styles from './home.module.css';
 import { homeFeature } from './index.ts';
-import type { HomeAccount, HomeAccounts } from './types.ts';
+import pageStyles from './page.module.css';
+import styles from './tv-home.module.css';
+import type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
 // tests (CHORE-FLAKE-9). Its first test loaded Home cold, past settle()'s wait under load.
 warmUp(
   () => import('./home-screen.tsx'),
+  () => import('./tv-home.tsx'),
+  () => import('./page-home.tsx'),
   () => import('../../shell/header/coming-soon.tsx'),
 );
 
@@ -127,6 +133,8 @@ export interface FakeLibrary {
   readonly service: LibraryService;
   readonly state: WritableStore<LibraryState>;
   readonly continueWatching: WritableStore<readonly Progress[]>;
+  /** The channel watched last on the device (CORE-11e). */
+  readonly lastChannel: WritableStore<LastChannel | null>;
   /** Up next's source (US-34): per series, its episode played last. */
   readonly lastEpisodes: WritableStore<readonly Progress[]>;
   /** Every record by key: what `progressOf` answers (the series' other episodes). */
@@ -151,6 +159,7 @@ export interface LibraryContent {
   readonly live?: readonly Favourite[];
   readonly movie?: readonly Favourite[];
   readonly series?: readonly Favourite[];
+  readonly lastChannel?: LastChannel;
   /** The items with a star or a marker, by key; the rest have none. */
   readonly badges?: ReadonlyMap<ItemKey, LibraryBadge>;
 }
@@ -180,6 +189,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
   const movie = writable<readonly Favourite[]>(content.movie ?? []);
   const series = writable<readonly Favourite[]>(content.series ?? []);
   const badges = writable(badgeIndex(content.badges));
+  const lastChannel = writable<LastChannel | null>(content.lastChannel ?? null);
   const resumeAt = vi.fn(
     (itemKey: string) =>
       continueWatching.get().find((record) => record.itemKey === itemKey)?.positionSec,
@@ -192,6 +202,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
   const service = {
     state,
     continueWatching,
+    lastChannel,
     lastEpisodes,
     favourites: { live, movie, series },
     badges,
@@ -203,6 +214,7 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     service,
     state,
     continueWatching,
+    lastChannel,
     lastEpisodes,
     records,
     live,
@@ -211,6 +223,17 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     badges,
     resumeAt,
     removeProgress,
+  };
+}
+
+/** The channel watched last, as CORE-11e keeps it. */
+export function lastChannel(id: string, snapshot: Partial<ItemSnapshot> = {}): LastChannel {
+  return {
+    itemKey: itemKeyOf(LIBRARY_KEY, 'live', id),
+    libraryKey: LIBRARY_KEY,
+    kind: 'live',
+    snapshot: { title: `Channel ${id}`, ...snapshot },
+    watchedAt: 1,
   };
 }
 
@@ -295,6 +318,11 @@ export interface FakeCatalogue {
   /** Answers from `details` at once; a series it doesn't hold fails, as a removed title does. */
   readonly seriesDetail: Mock<(id: string, o?: LoadOpts) => Promise<Cached<SeriesDetail>>>;
   readonly details: Map<string, SeriesDetail>;
+  /** What a channel shows, by its ID; the rest have no programme (US-23). */
+  readonly programmes: Map<string, readonly Programme[]>;
+  readonly nowNext: Mock<
+    (items: readonly ItemSummary[]) => Promise<ReadonlyMap<string, readonly Programme[]>>
+  >;
   /** Tells the listeners, as the repository does after a revalidation. */
   revalidated(event: Revalidated): void;
 }
@@ -310,16 +338,26 @@ export function fakeCatalogue(details: readonly SeriesDetail[] = []): FakeCatalo
       ? Promise.reject(fail('TITLE_REMOVED', 'load-detail'))
       : Promise.resolve({ data: found, fetchedAt: 1, stale: false, origin: 'cache' as const });
   });
+  const programmes = new Map<string, readonly Programme[]>();
+  const nowNext = vi.fn((items: readonly ItemSummary[]) =>
+    Promise.resolve(
+      new Map(
+        items.map(({ id }): [string, readonly Programme[]] => [id, programmes.get(id) ?? []]),
+      ),
+    ),
+  );
   const listeners = new Set<(event: Revalidated) => void>();
   const onRevalidated = (listener: (event: Revalidated) => void) => {
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
   return {
-    service: { categories, seriesDetail, onRevalidated } as unknown as CatalogueService,
+    service: { categories, seriesDetail, nowNext, onRevalidated } as unknown as CatalogueService,
     categories,
     seriesDetail,
     details: known,
+    programmes,
+    nowNext,
     revalidated(event) {
       for (const listener of [...listeners]) listener(event);
     },
@@ -331,6 +369,25 @@ export function fakePlayer(): {
   readonly play: Mock<(nav: Navigation, ctx: PlayContext) => boolean>;
 } {
   return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
+}
+
+type FakeOpener = {
+  readonly open: Mock<HomeDeps['details']['movie']['open']>;
+};
+type FakeDetails = Readonly<Record<'movie' | 'series', FakeOpener>>;
+
+/** The pages of a film and of a series: each opens its route, as US-27's and UI-15's do. */
+export function fakeDetails(): FakeDetails {
+  const opener = (path: string) => ({
+    open: vi.fn<HomeDeps['details']['movie']['open']>((navigation, { id }, account) => {
+      const own = account === undefined || account === ACCOUNT.id;
+      // eslint-disable-next-line compat/compat -- the app's own Navigation, not the browser's
+      return navigation.navigate(
+        `${path}/${encodeURIComponent(id)}${own ? '' : `?acc=${account}`}`,
+      );
+    }),
+  });
+  return { movie: opener('/movie'), series: opener('/show') };
 }
 
 const HEADER_ACCOUNT: HeaderAccountView = {
@@ -357,19 +414,46 @@ interface HouseholdParts {
   readonly home: HomeAccounts;
 }
 
+/** happy-dom's own controls on its window: `setViewport` resizes it and its media queries follow. */
+interface HappyDomWindow {
+  readonly happyDOM?: {
+    setViewport(viewport: { readonly width: number; readonly height: number }): void;
+  };
+}
+
+/** The windows of the touch layouts (05 §3.1), and happy-dom's own. */
+const WINDOWS = {
+  phone: { width: 412, height: 915 },
+  fold: { width: 884, height: 1104 },
+  side: { width: 882, height: 344 },
+  default: { width: 1024, height: 768 },
+} as const;
+
+function setWindow(name: keyof typeof WINDOWS): void {
+  (window as unknown as HappyDomWindow).happyDOM?.setViewport(WINDOWS[name]);
+}
+
 export interface HomeOptions extends LibraryContent {
   readonly mode?: UiMode;
+  /** The touch layout; by default a phone held upright. */
+  readonly screen?: 'phone' | 'fold' | 'side';
+  /** The device's clock when Home opens; by default the epoch. */
+  readonly at?: number;
+  /** Which rows are in sight; by default all of them. */
+  readonly observer?: typeof IntersectionObserver;
+  /** What the channels show, by their ID (US-23). */
+  readonly programmes?: Readonly<Record<string, readonly Programme[]>>;
   readonly locale?: 'en-GB' | 'fr-FR';
   /** No LibraryService in the app's services (it failed to open). */
   readonly noLibrary?: boolean;
-  /** Registers `/movie/:id` and `/show/:id`, as US-27 and US-33 will. */
-  readonly details?: boolean;
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
   readonly household?: HouseholdParts;
   /** The expiry banner's place above Home (US-09), as the root hands it to both. */
   readonly banner?: ExpiryBannerSlot;
+  /** In a real browser, which lays the page out: no stand-in for its boxes (page.browser.test.tsx). */
+  readonly laidOut?: boolean;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }
@@ -382,6 +466,8 @@ export interface HomeHarness {
   readonly library: FakeLibrary;
   readonly catalogue: FakeCatalogue;
   readonly player: ReturnType<typeof fakePlayer>;
+  /** What a favourite film or series was opened with. */
+  readonly details: FakeDetails;
   readonly host: HTMLElement;
   press(action: InputAction): void;
   /** The focused node's ID, the screen's scope written `s/`. */
@@ -401,6 +487,11 @@ export interface HomeHarness {
   stop(): void;
 }
 
+/** A card's name: the kit's cards', and the page's own (page-card.tsx, page-evening.tsx). */
+const TITLES = [cardStyles.title, pageStyles.cardName, pageStyles.nowTitle]
+  .map((name) => `.${name ?? 'none'}`)
+  .join(', ');
+
 const running: HomeHarness[] = [];
 
 /** Unmounts every harness the test started: `afterEach(stopHome)`. */
@@ -408,11 +499,16 @@ export function stopHome(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
+  setWindow('default');
+  vi.unstubAllGlobals();
 }
 
 /** The shell with the header and Home at `/home`, as the root wires them. */
 export async function startHome(options: HomeOptions = {}): Promise<HomeHarness> {
-  const dom = installDom(options.viewport?.inline ?? 1824, options.viewport?.block ?? 300);
+  const dom =
+    options.laidOut === true
+      ? null
+      : installDom(options.viewport?.inline ?? 1824, options.viewport?.block ?? 300);
   const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const follow = (event: FocusEvent): void => {
@@ -421,22 +517,26 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   document.addEventListener('focusin', follow);
   const ui = createUiMode({ detected: options.mode ?? 'tv' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
+  setWindow(options.mode === 'touch' ? (options.screen ?? 'phone') : 'default');
+  // Without one every row is in sight.
+  if (dom !== null) vi.stubGlobal('IntersectionObserver', options.observer);
   const clock = manualClock();
+  clock.advance(options.at ?? 0);
   const { household } = options;
   const library = household?.first.library ?? fakeLibrary(options);
   const catalogue = household?.first.catalogue ?? fakeCatalogue(options.seriesDetails);
+  for (const [id, shown] of Object.entries(options.programmes ?? {})) {
+    catalogue.programmes.set(id, shown);
+  }
   const player = fakePlayer();
+  const details = fakeDetails();
   const account = writable<HomeAccount | null>(ACCOUNT);
   const routes: FeatureModule = {
     id: 'stand-ins',
     routes: [
       { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
-      ...(options.details === true
-        ? [
-            { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
-            { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
-          ]
-        : []),
+      { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
+      { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
     ],
   };
   const host = document.createElement('div');
@@ -451,6 +551,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
       homeFeature({
         account,
         player,
+        details,
         ...(household === undefined ? {} : { accounts: household.home }),
         ...(options.banner === undefined ? {} : { banner: options.banner }),
       }),
@@ -481,10 +582,14 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     shell,
     engine,
     clock,
-    dom,
+    get dom() {
+      if (dom === null) throw new Error('the boxes are the browser’s own');
+      return dom;
+    },
     library,
     catalogue,
     player,
+    details,
     host,
     press(action) {
       sync(() => {
@@ -498,12 +603,10 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     titles: () => [...main().querySelectorAll('h2')].map((h) => h.textContent ?? ''),
     cards(row) {
       const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
-      return [...(zone?.querySelectorAll(`.${cardStyles.title ?? 'none'}`) ?? [])].map(
-        (title) => title.textContent ?? '',
-      );
+      return [...(zone?.querySelectorAll(TITLES) ?? [])].map((title) => title.textContent ?? '');
     },
     card(title) {
-      const found = [...main().querySelectorAll(`.${cardStyles.title ?? 'none'}`)].find(
+      const found = [...main().querySelectorAll(TITLES)].find(
         (element) => element.textContent === title,
       );
       const button = found?.closest('button');
@@ -521,7 +624,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
       sync(() => shell.unmount());
       document.removeEventListener('focusin', follow);
       host.remove();
-      dom.restore();
+      dom?.restore();
     },
   };
   running.push(harness);

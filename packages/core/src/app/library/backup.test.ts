@@ -259,7 +259,7 @@ describe('the export (US-41 AC1)', () => {
     expect(full.progress + full.leftOut.progress).toBe(20_000);
     const kept = parse(full.text).progress as readonly Progress[];
     expect(kept[0]?.updatedAt).toBe(NOW - MINUTE);
-  }, 60_000);
+  }, 120_000); // It only ends a hang: 48 s on a busy machine (CHORE-FLAKE-21).
 
   it('counts the bytes of UTF-8', () => {
     for (const text of ['', 'abc', 'é', 'العربية', '€', '\u{1f600}', 'a\u{1f600}é']) {

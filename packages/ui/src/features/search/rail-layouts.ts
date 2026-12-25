@@ -1,15 +1,12 @@
-// Home's rails as UI-04 layouts (05 §3.1, §3.3, §5.3 rule 4; src/virtual/DESIGN.md §3), in design
+// The rails under All (US-37) as UI-04 layouts (05 §3.1, §3.3; src/virtual/DESIGN.md §3), in design
 // px: TV px on TV, CSS px elsewhere, 16 = 1 rem in every mode. A rail runs from the page's margin
 // to the screen's inline end, so the next card shows cut at the edge ("8 and a part" on TV); its
 // padding keeps the focused card, its ring and its scale inside the page margins (05 §2.8, §3.2).
 import type { UiMode } from '@salon/core/ports';
 import { RAIL_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 
-/**
- * The rails: poster cards with a sub-label that may take two lines (Continue watching), with a
- * one-line one (Up next: "S02E05"), poster cards, channel tiles.
- */
-export type RailKind = 'continue' | 'upnext' | 'posters' | 'channels';
+/** The rails: poster cards, or channel tiles. */
+type RailKind = 'posters' | 'channels';
 
 /** Touch splits by width as the tokens do (05 §3.1): a phone, or a tablet (600 wide, 500 high). */
 export type RailScreen = Exclude<UiMode, 'touch'> | 'phone' | 'tablet';
@@ -91,10 +88,7 @@ function tileOf(
   if (kind === 'channels') {
     return { inline: s.channel.inline, block: s.channel.block + s.wordsGap + s.line + account };
   }
-  // The sub-label may take two lines: "S02E04 · 12 min left" is wider than a poster (05 §4.5);
-  // Up next's "S02E05" takes one.
-  const sub = kind === 'continue' ? 2 : kind === 'upnext' ? 1 : 0;
-  const words = s.titleLines * s.line + account + sub * s.line;
+  const words = s.titleLines * s.line + account;
   return { inline: s.poster, block: s.poster * 1.5 + s.wordsGap + words };
 }
 
