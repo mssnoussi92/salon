@@ -387,7 +387,8 @@ describe('the plain stage', () => {
     await withNotice(678);
     const said = box(one('notice', wallStyles));
     expect([said.left, said.top, said.bottom].map(Math.round)).toEqual([96, 128, 192]);
-    expect(said.right).toBeLessThan(1920 - 96 - 864);
+    // Home's window is an arch: at the line's foot its rim is 1,070 from the start.
+    expect(said.right).toBeLessThan(1070 - 24);
     expect([box(main()), box(one('title', wallStyles))]).toEqual(before);
     expect(said.bottom).toBeLessThanOrEqual(box(one('title', wallStyles)).top);
     const words = one('notice', wallStyles)?.querySelector('span:last-child');

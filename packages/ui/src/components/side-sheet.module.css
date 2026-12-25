@@ -162,7 +162,7 @@
   padding-block-end: 3.375rem;
   padding-inline-start: 2.75rem;
   padding-inline-end: 4.25rem;
-  scroll-padding-block: 1.25rem 1.25rem;
+  scroll-padding-block: 1.25rem;
 }
 
 :root[data-ui='tv'] .body:not(:last-child) {

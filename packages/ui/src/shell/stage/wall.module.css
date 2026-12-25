@@ -238,7 +238,9 @@
   position: absolute;
   top: 4.875rem;
   z-index: var(--z-raised);
-  max-inline-size: calc(var(--title-w) + var(--page-margin-inline));
+
+  /* The arch is narrow at this height: past the words' end, before its rim. */
+  max-inline-size: calc(var(--title-w) + var(--page-margin-inline) + 6rem);
   padding-inline-start: var(--page-margin-inline);
 }
 
@@ -347,6 +349,7 @@
 /* y 128 on the wall, 64 high; on the plain stage's table, where its screen would start. */
 :root[data-ui='tv'] .noticePlace {
   top: 8rem;
+  max-inline-size: 65rem;
 }
 
 :root[data-ui='tv'] [data-top='134'] > .noticePlace {

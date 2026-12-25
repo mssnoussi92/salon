@@ -68,10 +68,10 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   { source: 'packages/core/src/sources/xtream/paste.ts', text: 'بورتال' },
   // The reader of a subtitle file: an entity it knows.
   { source: 'packages/core/src/app/playback/subtitles.ts', text: 'nbsp' },
-  // The expiry banner, in Home's chunk: a message of its own.
+  // The expiry line, in Home's chunk: a message of its own.
   {
     source: 'packages/ui/src/features/accounts/expiry-banner.tsx',
-    text: 'accounts.banner.expired.unknown',
+    text: 'accounts.line.ended.named',
   },
   // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
   { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
