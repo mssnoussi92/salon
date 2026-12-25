@@ -111,6 +111,16 @@ interface Line<T, Tile> {
   line: number | undefined;
 }
 
+/**
+ * The nodes of a list that has gone, for the next one of the same painter: the categories of a rail are
+ * one list each, and making the rows of the next one was a third of what opening it costs (DESIGN.md
+ * §18). They show nothing and load nothing meanwhile. As many as one list had at its longest.
+ */
+interface Kept<T, Tile extends PaintedTile<T>> {
+  readonly lines: Line<T, Tile>[];
+  focus: PaintedFocus<T, Tile> | undefined;
+}
+
 /** Where a layer or a tile stands, as last written: reading a style back costs more than writing it. */
 class Place {
   private readonly node: HTMLElement;
@@ -133,7 +143,11 @@ export function paintedTiles<T, Tile extends PaintedTile<T> = PaintedTile<T>>(
   painter: Painter<T, Tile>,
   window?: WindowOptions,
 ): PaintedTiles<T> {
-  return (list) => new TileBoard(list, painter, window);
+  // Nodes with the second control are no use to a list without.
+  const plain: Kept<T, Tile> = { lines: [], focus: undefined };
+  const starred: Kept<T, Tile> = { lines: [], focus: undefined };
+  return (list) =>
+    new TileBoard(list, painter, window, list.secondId === undefined ? plain : starred);
 }
 
 class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
@@ -141,6 +155,7 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
   private readonly list: PaintedList<T>;
   private readonly painter: Painter<T, Tile>;
   private readonly lines: Line<T, Tile>[] = [];
+  private readonly kept: Kept<T, Tile>;
   /** By index: the tile that shows it. */
   private readonly shown = new Map<number, Cell<T, Tile>>();
   private readonly focus: PaintedFocus<T, Tile>;
@@ -154,11 +169,18 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
   private readonly unwatch: Unsubscribe | undefined;
   private readonly mirror: MutationObserver | undefined;
 
-  constructor(list: PaintedList<T>, painter: Painter<T, Tile>, window: WindowOptions | undefined) {
+  constructor(
+    list: PaintedList<T>,
+    painter: Painter<T, Tile>,
+    window: WindowOptions | undefined,
+    kept: Kept<T, Tile>,
+  ) {
     this.list = list;
     this.painter = painter;
     this.window = window;
-    this.focus = painter.focus(list.secondId !== undefined);
+    this.kept = kept;
+    this.focus = kept.focus ?? painter.focus(list.secondId !== undefined);
+    kept.focus = undefined;
     const { over, under } = this.focus;
     this.layers = under === undefined ? [over] : [under, over];
     this.places = this.layers.map((node) => new Place(node));
@@ -221,6 +243,9 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     this.resting?.();
     this.unhold?.();
     this.empty();
+    // What the control under it had is no longer followed: an arrow's nudge would stay on it.
+    for (const name of MIRRORED) this.focus.over.removeAttribute(name);
+    this.kept.focus = this.focus;
   }
 
   private enter(track: HTMLElement): void {
@@ -234,12 +259,13 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     });
   }
 
-  /** The list has no item: its tiles go, and with them every picture. */
+  /** The list has no item: its tiles go, and with them every picture. Their nodes stay for the next. */
   private empty(): void {
-    const { focus, list, lines } = this;
-    for (const { cells, node } of lines) {
-      cells.forEach(({ tile }) => tile.clear());
-      node.remove();
+    const { focus, kept, list, lines } = this;
+    for (const line of lines) {
+      this.vacate(line);
+      line.node.remove();
+      kept.lines.push(line);
     }
     lines.length = 0;
     this.shown.clear();
@@ -255,8 +281,15 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
   }
 
   private add(track: HTMLElement): Line<T, Tile> {
-    const { focus, lines } = this;
-    const alone = this.list.geometry?.columns === 1;
+    const { focus, kept, lines, list } = this;
+    const alone = list.geometry?.columns === 1;
+    const old = kept.lines.pop();
+    if (old !== undefined && (old.node === old.cells[0]?.li) === alone) {
+      old.cells.forEach(({ tile }) => this.own(tile));
+      track.insertBefore(old.node, focus.over);
+      lines.push(old);
+      return old;
+    }
     const cells: Cell<T, Tile>[] = [];
     let node: HTMLElement;
     let place: Place;
@@ -278,17 +311,14 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
   }
 
   private cell(): Cell<T, Tile> {
-    const { secondId } = this.list;
-    const tile = this.painter.tile(secondId !== undefined);
+    const tile = this.painter.tile(this.list.secondId !== undefined);
     const li = document.createElement('li');
     li.setAttribute('role', 'listitem');
     li.className = styles.tile ?? '';
     li.append(...tile.nodes);
     tile.control.tabIndex = -1;
-    if (tile.second !== undefined && secondId !== undefined) {
-      tile.second.tabIndex = -1;
-      tile.second.setAttribute(FOCUS_ID_ATTRIBUTE, secondId);
-    }
+    if (tile.second !== undefined) tile.second.tabIndex = -1;
+    this.own(tile);
     return {
       li,
       place: new Place(li),
@@ -297,6 +327,12 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
       item: undefined,
       passing: false,
     };
+  }
+
+  /** The second control is a target of this list's own node: a tap finds it by that. */
+  private own({ second }: Tile): void {
+    const { secondId } = this.list;
+    if (secondId !== undefined) second?.setAttribute(FOCUS_ID_ATTRIBUTE, secondId);
   }
 
   /** Writes a line: the tiles whose item or state changed, and its place. */
