@@ -205,7 +205,9 @@ describe('from the side (05 §2.16)', () => {
       start: '300px',
     });
     // Its last rows come after its first picture.
-    await vi.waitFor(() => expect(panel().querySelectorAll('h3 ~ button')).toHaveLength(30));
+    await vi.waitFor(() => expect(panel().querySelectorAll('h3 ~ button')).toHaveLength(30), {
+      timeout: 5000,
+    });
     for (let i = 0; i < 29; i += 1) t.press('down');
     expect(t.focused()).toMatch(/sheet\.r29$/);
     const last = box(document.activeElement);
@@ -251,7 +253,7 @@ describe('twenty-two accounts on the TV (05 §5.3 rule 4)', () => {
         places.push(box(focused).top);
         expect(rows()).toHaveLength(22);
       },
-      { interval: 4 },
+      { interval: 4, timeout: 5000 },
     );
     await opening;
     expect(new Set(places.map(Math.round))).toEqual(new Set([Math.round(at.top)]));

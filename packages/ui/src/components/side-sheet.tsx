@@ -10,8 +10,8 @@
 //
 // A list longer than the sheet scrolls to the focus. A group at the `foot` doesn't scroll with it: it stays
 // in sight, and Right goes to it from any row, Left back to the row one left (05 §5.4).
-import type { UiMode } from '@salon/core/ports';
-import type { FocusSource, FocusTarget } from '@salon/focus';
+import type { InputEvent, UiMode } from '@salon/core/ports';
+import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from '../icons/index.ts';
@@ -252,6 +252,20 @@ export function SideSheet(props: SideSheetProps) {
   const list = groups.filter((group) => group.foot !== true);
   const inFoot = foot.some((group) => start !== undefined && group.rows?.includes(start));
   const first = foot[0]?.rows?.[0];
+  // An arrow on the last row drawn so far waits for the next one: it doesn't jump over it to the foot.
+  const ahead = (event: InputEvent, at: FocusTarget): ActionResult => {
+    const [edge, next] =
+      event.action === 'down'
+        ? [rows[sight.to - 1], rows[sight.to]]
+        : event.action === 'up'
+          ? [rows[sight.from], rows[sight.from - 1]]
+          : [];
+    return (
+      next !== undefined &&
+      list.some((group) => group.rows?.includes(next)) &&
+      at.id === scoped(`${id}.${edge?.id ?? ''}`)
+    );
+  };
   const closes = !tv && opener === null;
   return (
     <FocusZone
@@ -287,6 +301,7 @@ export function SideSheet(props: SideSheetProps) {
         layout="column"
         order={0}
         defaultChild={startId}
+        onAction={ahead}
         class={cx(styles.body, props.titleHidden === true && styles.bare)}
         {...(foot.length === 0 ? {} : { next: { next: footId } })}
       >
