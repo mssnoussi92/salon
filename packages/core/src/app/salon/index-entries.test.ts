@@ -268,8 +268,8 @@ describe('few questions', () => {
       for (const start of at) {
         expect(at.filter((one) => one >= start && one < start + 60_000).length).toBeLessThan(241);
       }
-      // At most ten for each account, but for the first.
-      expect(at.length).toBeLessThanOrEqual(20 + 21 * 10);
+      // Eight for each account.
+      expect(at.length).toBeLessThanOrEqual(22 * 8);
     },
   );
 
