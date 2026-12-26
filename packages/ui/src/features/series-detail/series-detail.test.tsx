@@ -1,13 +1,13 @@
 // The series page (US-33; S13, 05 §4.9, §5.4, §5.8) in the real shell, focus engine, Series grid and
 // player route: what the list knew at once and one request, the details as they arrive (AC1, AC2),
 // the season shown on arrival (AC3) and the main button (US-34 AC1), playing an episode (US-42),
-// the focus map and the TV header's collapse, a long season (AC4), the phone's season sheet, the
+// the focus map, a long season (AC4), the phone's season sheet, the
 // panels (05 §4.14, §4.15), the page opened by its path, a revalidation, leaving, and Back.
 import { appError, AppFailure, itemKeyOf, type SeriesDetail } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rowsCss from '../../components/rows.module.css?raw';
 import rowStyles from '../../components/rows.module.css';
-import { installDom, pass, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { showEn } from './messages.en.ts';
 import styles from './series-detail.module.css';
 import {
@@ -318,7 +318,11 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
 describe('playing an episode (US-42)', () => {
   it('the main button resumes where the library says, with the series’ ID; Back returns to it', async () => {
     const library = fakeShowLibrary(played([2, 4, { positionSec: 750 }]));
-    const s = await startShow({ uiMode: 'tv', catalogue: answering(), library: library.service });
+    const s = await startShow({
+      uiMode: 'desktop',
+      catalogue: answering(),
+      library: library.service,
+    });
     await s.choose(chosenShow('42'));
     expect(s.focused()).toBe('main');
     await s.ok();
@@ -351,7 +355,11 @@ describe('playing an episode (US-42)', () => {
 
   it('an episode row plays that episode from its own resume point; Back comes back to it', async () => {
     const library = fakeShowLibrary(played([1, 3, { positionSec: 300, updatedAt: 1 }]));
-    const s = await startShow({ uiMode: 'tv', catalogue: answering(), library: library.service });
+    const s = await startShow({
+      uiMode: 'desktop',
+      catalogue: answering(),
+      library: library.service,
+    });
     await s.choose(chosenShow('42'));
     s.press('down');
     expect(s.focused()).toBe('episodes-1');
@@ -399,25 +407,17 @@ describe('playing an episode (US-42)', () => {
 });
 
 describe('the focus map (05 §4.9, §5.4)', () => {
-  it('TV: main · ‹ Back above · episodes below · seasons on their left; the header shrinks', async () => {
-    const s = await startShow({ uiMode: 'tv', catalogue: answering() });
+  it('main · ‹ Back above · episodes below · seasons on their left', async () => {
+    const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
-    const slider = all(s.host, 'slider')[0];
-    const line = all(s.host, 'compactLine')[0];
-    const collapsed = (): boolean =>
-      slider?.classList.contains(styles['collapsed'] ?? '-') === true;
     expect(s.focused()).toBe('main');
     s.press('up');
     expect(s.focused()).toBe('back');
     s.press('down');
     expect(s.focused()).toBe('main');
-    expect(collapsed()).toBe(false);
     s.press('down');
     expect(s.focused()).toBe('episodes-1');
     expect(s.index()).toBe(0);
-    expect(collapsed()).toBe(true);
-    expect(line?.classList.contains(styles['shown'] ?? '-')).toBe(true);
-    expect(line?.textContent).toBe('Series 42 · Season 1');
     // Left: the seasons, on the selected one; moving through them shows their episodes at once.
     s.press('left');
     expect(s.focused()).toBe('seasons');
@@ -425,21 +425,18 @@ describe('the focus map (05 §4.9, §5.4)', () => {
     s.press('down');
     expect(s.index()).toBe(2);
     expect(s.text()).toContain('Season 2 · 10 episodes');
-    expect(line?.textContent).toBe('Series 42 · Season 2');
     // The row that became the selected one under the focus still shows the focus.
     expect(rows(s, 'seasons')[2]?.classList.contains('is-focused')).toBe(true);
     expect(rows(s, 'seasons')[2]?.getAttribute('aria-current')).toBe('true');
     s.press('right');
     expect(s.focused()).toBe('episodes-2');
     expect(s.index()).toBe(0);
-    // Up from the first episode: the header, at full size again.
     s.press('up');
     expect(s.focused()).toBe('main');
-    expect(collapsed()).toBe(false);
   });
 
   it('OK on a season shows it and moves into its episodes', async () => {
-    const s = await startShow({ uiMode: 'tv', catalogue: answering() });
+    const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
     s.press('down');
     s.press('left');
@@ -452,7 +449,7 @@ describe('the focus map (05 §4.9, §5.4)', () => {
   });
 
   it('the episode list is entered again where it was left, per season', async () => {
-    const s = await startShow({ uiMode: 'tv', catalogue: answering() });
+    const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
     s.press('down');
     s.press('down');
@@ -476,7 +473,7 @@ describe('the focus map (05 §4.9, §5.4)', () => {
   });
 
   it('Back from the player keeps the season picked and the episode played', async () => {
-    const s = await startShow({ uiMode: 'tv', catalogue: answering() });
+    const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
     s.press('down');
     s.press('left');
@@ -499,9 +496,7 @@ describe('the focus map (05 §4.9, §5.4)', () => {
     const catalogue = answering(showDetail('3', season(1, 2)));
     catalogue.categories.mockResolvedValue(cached(categories(2, 'series')));
     catalogue.items.mockResolvedValue(cached(seriesList(8)));
-    const s = await startShow({ uiMode: 'tv', catalogue });
-    s.press('ok');
-    await settle();
+    const s = await startShow({ uiMode: 'desktop', catalogue });
     s.press('right');
     s.press('right');
     expect(s.index()).toBe(2);
@@ -527,9 +522,9 @@ describe('the focus map (05 §4.9, §5.4)', () => {
 describe('a long season (AC4)', () => {
   // 250 presses down a 250-row list, each rendered in happy-dom: up to 3.1 s with the laptop loaded
   // (load average 10 to 12), past half of Vitest's 5 s (CHORE-FLAKE-9). Same steps, more time.
-  it('TV: 250 episodes render a window of rows, and the last one is reached', async () => {
+  it('250 episodes render a window of rows, and the last one is reached', async () => {
     const s = await startShow({
-      uiMode: 'tv',
+      uiMode: 'desktop',
       catalogue: answering(showDetail('42', season(1, 250))),
     });
     await s.choose(chosenShow('42'));
@@ -541,27 +536,6 @@ describe('a long season (AC4)', () => {
     expect(rows(s, 'episodes-1').length).toBeLessThan(40);
     expect(plain(s.text())).toContain('250 · Episode Title 1.250');
   }, 30_000);
-
-  it('TV: held, Up or Down crosses them, and the pill says where (US-14 AC2)', async () => {
-    const s = await startShow({
-      uiMode: 'tv',
-      locale: 'fr-FR',
-      catalogue: answering(showDetail('42', season(1, 250))),
-    });
-    await s.choose(chosenShow('42'));
-    s.press('down');
-    s.press('down', 'up');
-    s.press('down');
-    pass(s, dom, 3_000, 'down');
-    const at = s.index() ?? 0;
-    expect(at).toBeGreaterThan(40);
-    expect(plain(s.text())).toContain(`${String(at + 1)} sur 250`);
-    s.press('down', 'up');
-    s.press('up');
-    pass(s, dom, 6_000, 'up');
-    expect(s.index()).toBe(0);
-    expect(s.focused()).toBe('episodes-1');
-  });
 
   it('desktop: a short season is as tall as its rows, a long one scrolls in a box of its own', async () => {
     const short = await startShow({ catalogue: answering(showDetail('42', season(1, 4))) });
@@ -661,7 +635,7 @@ describe('panels (05 §4.14, §4.15)', () => {
     catalogue.seriesDetail.mockRejectedValueOnce(
       new AppFailure(appError('PROVIDER_UNREACHABLE', 'load-detail')),
     );
-    const s = await startShow({ uiMode: 'tv', catalogue });
+    const s = await startShow({ uiMode: 'desktop', catalogue });
     await s.choose(chosenShow('42'));
     expect(title(s)).toBe('Series 42');
     expect(s.text()).toContain(showEn['show.failed']);
@@ -679,7 +653,7 @@ describe('panels (05 §4.14, §4.15)', () => {
     catalogue.seriesDetail.mockRejectedValueOnce(
       new AppFailure(appError('PROVIDER_UNREACHABLE', 'load-detail')),
     );
-    const s = await startShow({ uiMode: 'tv', catalogue });
+    const s = await startShow({ uiMode: 'desktop', catalogue });
     await s.open('/show/42');
     expect(s.text()).toContain(showEn['show.failed.page']);
     expect(s.focused()).toBe('retry');
@@ -693,7 +667,7 @@ describe('panels (05 §4.14, §4.15)', () => {
   });
 
   it('a series with no episodes: the empty state, with Back', async () => {
-    const s = await startShow({ uiMode: 'tv', catalogue: answering(showDetail('42', [])) });
+    const s = await startShow({ uiMode: 'desktop', catalogue: answering(showDetail('42', [])) });
     await s.choose(chosenShow('42'));
     expect(s.text()).toContain(showEn['show.empty']);
     expect(() => s.button(showEn['show.play'])).toThrow();
@@ -704,7 +678,7 @@ describe('panels (05 §4.14, §4.15)', () => {
 
   it('opened by its path, the provider knowing no such series: No longer available', async () => {
     const s = await startShow({
-      uiMode: 'tv',
+      uiMode: 'desktop',
       catalogue: answering(showDetail('42', season(1, 2))),
     });
     await s.open('/show/42');
@@ -716,7 +690,7 @@ describe('panels (05 §4.14, §4.15)', () => {
     const catalogue = showCatalogue();
     const pending = deferred<{ data: SeriesDetail }>();
     catalogue.seriesDetail.mockReturnValue(pending.promise as never);
-    const s = await startShow({ uiMode: 'tv', catalogue });
+    const s = await startShow({ uiMode: 'desktop', catalogue });
     await s.open('/show/92001');
     expect(title(s)).toBeNull();
     expect(s.focused()).toBe('main');

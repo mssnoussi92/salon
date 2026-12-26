@@ -54,7 +54,7 @@ function catalogueWith(container: string): ShowCatalogue {
 
 async function page(categoryIds: readonly string[], options: ShowOptions & { container?: string }) {
   const { container = 'mp4', ...rest } = options;
-  const d = await startShow({ uiMode: 'tv', catalogue: catalogueWith(container), ...rest });
+  const d = await startShow({ uiMode: 'desktop', catalogue: catalogueWith(container), ...rest });
   await d.choose(chosenShow('42', { categoryIds }));
   return d;
 }
@@ -101,7 +101,7 @@ describe('the series page’s chips (05 §4.9, §4.18)', () => {
 describe('what the clean title took off the name (US-29b; PRD US-29 AC3)', () => {
   const RAW = 'Series 42 [مترجم] MULTI 4K';
   async function marked(options: ShowOptions = {}) {
-    const d = await startShow({ uiMode: 'tv', catalogue: catalogueWith('mp4'), ...options });
+    const d = await startShow({ uiMode: 'desktop', catalogue: catalogueWith('mp4'), ...options });
     await d.choose(chosenShow('42', { name: RAW, categoryIds: ['100'] }));
     return d;
   }

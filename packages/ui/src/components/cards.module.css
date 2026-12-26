@@ -171,6 +171,42 @@
   padding-inline-end: var(--space-3);
 }
 
+/* An episode's number on its picture, over its thread; its tick stands at the end of that line (05 §4.9). */
+.episode {
+  display: block;
+  padding-block-end: var(--space-3);
+  padding-inline-start: 1.375rem;
+  padding-inline-end: 1.375rem;
+}
+
+.episodeCode {
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-body-line);
+}
+
+.episodeThread {
+  display: block;
+  padding-block-end: 1.125rem;
+  padding-inline-start: 1.375rem;
+  padding-inline-end: 1.375rem;
+}
+
+.episodeWatched {
+  position: absolute;
+  bottom: 1rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: 1.375rem;
+}
+
+[dir='rtl'] .episodeWatched {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: 1.375rem;
+}
+
 /* Over the art: chips at the top start, badges at the top end. Text on art always sits on its own
    dark fill (UX §2.2). Left and right are equal: either direction works. */
 .overlay {

@@ -94,6 +94,19 @@ interface WallProgress {
   readonly words?: string;
 }
 
+/**
+ * A single line whose middle gives way: `gives` shortens with an ellipsis, down to nothing, and what stands
+ * around it stays: an episode's hour, an account's name. The three make the line as they are; the commas are
+ * at the start of the last two.
+ */
+export interface YieldingLine {
+  readonly before: string;
+  readonly gives: string;
+  readonly after: string;
+}
+
+type FactLine = string | YieldingLine;
+
 interface WallWords {
   /** The one title of the screen: `isolate(name)`, or a sentence of ours with the name isolated in it. */
   readonly title: string;
@@ -106,14 +119,22 @@ interface WallWords {
    * Single lines, each cut at the window with an ellipsis: one everywhere, two on a series' page
    * (its line, then the episode's). Under a `sentence` they are its small print (Welcome).
    */
-  readonly facts?: string | readonly string[];
+  readonly facts?: FactLine | readonly FactLine[];
   /**
    * The language chips, then the badge (05 §4.18). The shell places them: on the title's line over a
    * poster grid (270), else on a line of their own, over a series' two lines of facts, under one.
    */
   readonly chips?: ComponentChildren;
-  /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
-  readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
+  /**
+   * The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`.
+   * `waiting`: its lines' skeleton, no stop, while the details load, so that nothing moves when they come.
+   */
+  readonly plot?: {
+    readonly text: string;
+    readonly lines: 2 | 3;
+    readonly onOpen: () => void;
+    readonly waiting?: boolean;
+  };
   /**
    * How far what the wall names has been watched: the thread over the wall's keys, on the laptop's
    * Home and on its film page (05 §4.5, §4.8). Not said on the TV, whose table has it.

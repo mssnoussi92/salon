@@ -65,7 +65,7 @@ function tagLine(host: HTMLElement): string[] {
 }
 
 async function page(container: string, options: DetailOptions = {}) {
-  const d = await startDetail({ uiMode: 'tv', catalogue: catalogueWith(), ...options });
+  const d = await startDetail({ uiMode: 'desktop', catalogue: catalogueWith(), ...options });
   await d.choose(chosenFilm('42', { container, categoryIds: ['100', '101'] }));
   await settle();
   return d;
@@ -137,7 +137,7 @@ describe('what the clean title took off the name (US-29b)', () => {
     const catalogue = catalogueWith();
     const summary = chosenFilm('42', { name });
     catalogue.movieDetail.mockResolvedValue(cached(detail('42', { summary, tags })));
-    const d = await startDetail({ uiMode: 'tv', catalogue, ...options });
+    const d = await startDetail({ uiMode: 'desktop', catalogue, ...options });
     await d.choose(chosenFilm('42', { name: RAW, container: 'mkv' }));
     await settle();
     return d;

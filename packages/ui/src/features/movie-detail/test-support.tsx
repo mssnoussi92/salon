@@ -16,6 +16,7 @@ import {
 import { CAPABILITY_TABLE, capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
+  itemKeyOf,
   libraryKeyOf,
   sourceKeyOf,
   type AccountId,
@@ -56,6 +57,7 @@ import {
   sync,
   type FakeCatalogue,
 } from '../browse/test-support.tsx';
+import type { FilmList } from '../browse/types.ts';
 import { playerFeature } from '../player/index.ts';
 import {
   fakePlayback,
@@ -71,7 +73,11 @@ export { settle, sync };
 
 // The film page's chunk, with the grid's and the player's (registered by their supports), before
 // the tests (CHORE-FLAKE-9).
-warmUp(() => import('./movie-detail-screen.tsx'));
+warmUp(
+  () => import('./movie-detail-screen.tsx'),
+  () => import('./tv-film.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
+);
 
 export interface DetailCatalogue extends FakeCatalogue {
   readonly movieDetail: Mock<CatalogueService['movieDetail']>;
@@ -185,6 +191,16 @@ export function chosenFilm(id: string, extra: Partial<ItemSummary> = {}): ItemSu
   };
 }
 
+/** The grid a film was chosen in, as it hands it over (US-70). */
+export const listOf = (items: readonly ItemSummary[], index = 0): FilmList => ({
+  listId: 'category-100',
+  entries: items.map((item) => ({
+    itemKey: itemKeyOf(ACCOUNT.libraryKey, 'movie', item.id),
+    item,
+  })),
+  index,
+});
+
 type Answer = '' | 'maybe' | 'probably';
 
 /** What desktop Chromium answers `canPlayType` (US-43's measure): MP4 and Matroska yes, AVI no. */
@@ -252,8 +268,8 @@ export interface Detail {
   readonly writes: string[];
   /** One input event through the shell's pipeline (the engine, then Back), as the root wires it. */
   press(action: InputAction, phase?: InputEvent['phase']): void;
-  /** Opens `item`'s page as the grid does, and waits for it. */
-  choose(item: ItemSummary): Promise<void>;
+  /** Opens `item`'s page as the grid does, with the list it was chosen in, and waits for it. */
+  choose(item: ItemSummary, list?: FilmList): Promise<void>;
   /** Opens `path` and waits for its screen. */
   open(path: string): Promise<void>;
   /** A button anywhere on the page (dialogs included), by its words or accessible name. */
@@ -261,8 +277,12 @@ export interface Detail {
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   index(): number | undefined;
-  /** The screen's text, without the dialogs'. */
+  /** The screen's text and its frame's, without the dialogs'. */
   text(): string;
+  /** What stands on the TV's wall, without the isolates. */
+  wall(): string;
+  /** How high the TV's table stands (05 §3.2). */
+  table(): string | null | undefined;
   stop(): void;
 }
 
@@ -313,6 +333,8 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [moviesFeature({ session: { active }, player, details: feature }), feature, player],
+    // The TV's page has its words and its plot's stop on the frame's wall: the frame comes with the header.
+    ...(uiMode === 'tv' ? { header: { account: { active: writable(null) } } } : {}),
     root: options.root ?? '/movies',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,
@@ -345,8 +367,8 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
         shell.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' });
       });
     },
-    async choose(item) {
-      sync(() => void feature.open(shell.context.navigation, item));
+    async choose(item, list) {
+      sync(() => void feature.open(shell.context.navigation, item, undefined, list));
       await settle();
     },
     async open(path) {
@@ -367,6 +389,12 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     },
     index: () => engine.focused.get()?.index,
     text: () => host.textContent ?? '',
+    wall: () =>
+      [...host.querySelectorAll('[data-focus-id$="/wall/says"] > *')]
+        .map((part) => part.textContent ?? '')
+        .join(' | ')
+        .replace(/[\u2068\u2069]/g, ''),
+    table: () => host.querySelector('[data-top]')?.getAttribute('data-top'),
     stop() {
       sync(() => shell.unmount());
       host.remove();

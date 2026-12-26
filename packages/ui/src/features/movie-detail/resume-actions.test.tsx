@@ -82,11 +82,11 @@ const lastPlay = (d: Detail): PlayContext | undefined =>
 
 async function filmPage(
   progress: readonly Progress[],
-  options: { readonly uiMode?: 'tv' | 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
+  options: { readonly uiMode?: 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
 ) {
   const library = testLibrary({ progress });
   const d = await startDetail({
-    uiMode: options.uiMode ?? 'tv',
+    uiMode: options.uiMode ?? 'desktop',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     catalogue: answeringFilm(),
     library: library.service,
@@ -96,7 +96,7 @@ async function filmPage(
 }
 
 describe('a film with a resume point (AC2, AC3)', () => {
-  it('TV: Resume from 42:10 first, Favourite, Start over, ⋯; OK resumes at the saved second', async () => {
+  it('Resume from 42:10 first, Favourite, Start over, ⋯; OK resumes at the saved second', async () => {
     const { d } = await filmPage([AT_41]);
     expect(d.focused()).toBe('play');
     expect(has(d, movieEn['movie.play'])).toBe(false);
@@ -207,7 +207,7 @@ describe('no resume point: Play alone (CORE-09a)', () => {
   });
 
   it('no library (it failed to open): Play alone', async () => {
-    const d = await startDetail({ uiMode: 'tv', catalogue: answeringFilm() });
+    const d = await startDetail({ uiMode: 'desktop', catalogue: answeringFilm() });
     await d.choose(chosenFilm('42'));
     expect(has(d, movieEn['movie.play'])).toBe(true);
     expect(has(d, movieEn['movie.startover'])).toBe(false);
@@ -215,7 +215,7 @@ describe('no resume point: Play alone (CORE-09a)', () => {
 });
 
 describe('⋯ More: Remove from Continue watching (AC4)', () => {
-  it('TV: the menu’s one entry takes the point away; Play comes back with the focus', async () => {
+  it('the menu’s one entry takes the point away; Play comes back with the focus', async () => {
     const { d, library } = await filmPage([AT_41]);
     d.press('right');
     d.press('right');
@@ -277,7 +277,7 @@ describe('opened by its path alone (a reload, Home’s Continue watching)', () =
     const library = testLibrary({ progress: [AT_41], hold: true });
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached(detail('42', { summary: chosenFilm('42') })));
-    const d = await startDetail({ uiMode: 'tv', catalogue, library: library.service });
+    const d = await startDetail({ uiMode: 'desktop', catalogue, library: library.service });
     await d.open('/movie/42');
     expect(has(d, movieEn['movie.play'])).toBe(true);
     await library.release();
