@@ -368,6 +368,28 @@ describe('one card for each title', () => {
     expect(cardsNow(two.t, other)).toEqual(['1:1001', '2:1001', '1:2001']);
   });
 
+  it('a later list shows once all of it is read: no card that goes on another one is seen alone', async () => {
+    const some = Array.from({ length: 60 }, (_, at) => `Example ${String(at)}`);
+    const more = Array.from({ length: 200 }, (_, at) => `Another ${String(at)}`);
+    const { t, titles, lists, playback } = await setup({
+      1: { 'FR | ACTION': some },
+      2: { 'FR | ACTION': [...some, ...more] },
+    });
+    const visit = titles.open('movie', await lists());
+    const seen = watch(visit);
+    await passing(t, 500);
+    visit.hold(60);
+    // Something else draws the grid while the names are read.
+    for (let i = 0; i < 20; i += 1) {
+      playback.set({ s: i % 2 === 0 ? 'playing' : 'idle' });
+      await passing(t, 100);
+    }
+    expect(moved(seen)).toBeUndefined();
+    expect(readyIn(visit).rows).toHaveLength(260);
+    const counts = seen.map((state) => (state.s === 'ready' ? state.rows.length : 0));
+    expect([...new Set(counts)].filter((count) => count > 60)).toEqual([260]);
+  });
+
   it('accounts with the same lists are asked once, each with its copy, without a year too', async () => {
     const panel = { 'FR | ACTION': ['Larkhollow', 'FHD'], 'FR | ACTION HD': ['Wickerdale'] };
     const { t, titles, lists } = await setup({ 1: panel, 2: panel }, { servers: { 2: 1 } });
@@ -558,30 +580,35 @@ describe('what changes meanwhile', () => {
     expect(cardsNow(t, visit)).toEqual(['2:1001', '1:2001', '2:1002']);
   });
 
-  it('a first list that a close cut goes on before any other, without a year too', async () => {
-    const many = Array.from({ length: 400 }, (_, at) => `Example ${String(at)}`);
+  it('a first list that a close cut goes on before one that has come since, without a year too', async () => {
+    const many = Array.from({ length: 1_000 }, (_, at) => `Example ${String(at)}`);
     const { t, titles, lists } = await setup({
-      1: { 'FR | ACTION': many },
-      2: { 'FR | ACTION': many.slice(0, 300) },
+      1: { 'FR | ACTION': many.slice(0, 300) },
+      2: { 'FR | ACTION': many },
     });
     const group = await lists();
+    // The first account's list comes while the names of the second one's are read.
+    t.transport.bodyPace = (n) => (n === 1 ? overtakeAfterMs + 1 : 0);
     const visit = titles.open('movie', group);
-    for (let i = 0; i < 100 && visit.state.get().s !== 'ready'; i += 1) {
+    await passing(t, overtakeAfterMs);
+    for (let i = 0; i < 15; i += 1) {
       t.clock.advance(1);
       await flush();
     }
     visit.close();
+    await passing(t, 500);
     const cut = readyIn(visit).rows.length;
     expect(cut).toBeGreaterThan(0);
-    expect(cut).toBeLessThan(400);
-    // The other account is the one in use now, and its list comes first.
-    const again = titles.open('movie', { ...group, members: [...group.members].reverse() });
+    expect(cut).toBeLessThan(1_000);
+    t.clear();
+    const again = titles.open('movie', group);
     const seen = watch(again);
-    again.hold(1_000);
-    await passing(t, 3_000);
+    again.hold(2_000);
+    await passing(t, 5_000);
+    expect(asked(t)).toEqual([]);
     expect(moved(seen)).toBeUndefined();
     const { rows } = readyIn(again);
-    expect(rows).toHaveLength(400);
+    expect(rows).toHaveLength(1_000);
     expect(rows.filter(({ sources }) => sources.length === 2)).toHaveLength(300);
   });
 
@@ -728,7 +755,7 @@ describe('what changes meanwhile', () => {
           [1, 2, 3, 4].map((n) => [
             n,
             Object.fromEntries(
-              Array.from({ length: n === 4 ? 1 : 3 }, (_, at) => [
+              Array.from({ length: n > 2 ? 1 : 3 }, (_, at) => [
                 `FR | ACTION ${String(at + 1)}`,
                 titlesOf(n, at + 1),
               ]),
@@ -765,13 +792,15 @@ describe('what changes meanwhile', () => {
       }
       const at = moved(seen);
       if (at !== undefined) wrong.push(`seed ${String(seed)}: ${at}`);
-      // Once everybody answers, all of it is there.
+      // Once everybody answers, all of it is there: what failed meanwhile after Try again.
       t.transport.pace = () => 0;
       s.playback.set({ s: 'idle' });
       stop();
       visit = titles.open('movie', group);
       visit.hold(10_000);
-      await passing(t, 30_000);
+      await passing(t, 20_000);
+      visit.retry();
+      await passing(t, 5_000);
       const state = visit.state.get();
       const copies =
         state.s === 'ready' ? state.rows.reduce((sum, { sources }) => sum + sources.length, 0) : 0;
