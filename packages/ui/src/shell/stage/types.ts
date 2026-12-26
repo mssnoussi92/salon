@@ -202,6 +202,8 @@ export interface NoticeLine {
 /** Touch: the line at the top (05 §3.6). The shell adds ‹ Back one level down, else the accounts button. */
 export interface TitleLine {
   readonly title: string;
+  /** ‹ Back's step inside the page: the check card's to its form (05 §4.2). Without it, the page before. */
+  readonly onBack?: () => void;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
   /**
@@ -225,6 +227,8 @@ export interface SlotKey {
   /** 0 to 1: the thread along the key's foot. */
   readonly progress?: number;
   readonly icon?: IconName;
+  /** Not now: a form with an empty field, a check that runs. The page says why; a press does nothing. */
+  readonly disabled?: boolean;
   readonly onPress: () => void;
 }
 

@@ -198,7 +198,9 @@ export function TitleLine({
               icon="back"
               name={t('header.back')}
               class={styles.back}
-              onPress={() => void app.navigation.back()}
+              onPress={() =>
+                said?.onBack === undefined ? void app.navigation.back() : said.onBack()
+              }
             />
           )}
           <Title

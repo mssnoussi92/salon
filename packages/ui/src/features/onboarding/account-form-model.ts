@@ -45,14 +45,14 @@ import {
   type WritableStore,
 } from '@salon/core/ports';
 import { isolate } from '../../i18n/bidi.ts';
-import type { AppContext } from '../../shell/types.ts';
+import type { AppContext, ScreenModel } from '../../shell/types.ts';
+import type { SendToTvEntry } from '../accounts/types.ts';
 import { HOME_ROUTE, pathAfterAccountSaved } from '../languages/first-run.ts';
 import { createPasteReading, type PasteWait } from './paste-reading.ts';
 import type {
   AccountSession,
   AccountToSave,
   CheckResult,
-  FormSlotModel,
   KeptFields,
   LoginField,
   LoginFields,
@@ -185,11 +185,11 @@ interface AccountFormState {
   readonly nickname: string;
 }
 
-export interface AccountFormModel extends FormSlotModel {
+export interface AccountFormModel extends ScreenModel {
   readonly state: ReadableStore<AccountFormState>;
   /** Adding, or replacing a saved account (US-08): its title, its pre-filled server. */
   readonly mode: ReadableStore<FormMode>;
-  /** The check card shows (the welcome gives it its whole column). */
+  /** The check card's step: what the check found, or its message. */
   readonly card: ReadableStore<boolean>;
   /** Typing in a field clears its error, and the server's hint with it. */
   input(field: LoginField, value: string): void;
@@ -231,6 +231,10 @@ export interface AccountFormModel extends FormSlotModel {
    * the different-server warning's Save as a new account (US-08 AC3), under the pre-filled name.
    */
   save(): void;
+  /** **Save and send to TV** shows: not on TV, with the companion (US-05b; 05 §4.2). */
+  readonly canSend: ReadableStore<boolean>;
+  /** As `save`, then Send to TV opens over the next screen, this account ticked. */
+  saveAndSend(): void;
   /**
    * The card's Replace (US-08 AC1, AC2), or the warning's Replace anyway (AC3): the details go into
    * the saved account, then a toast says so and the account in use opens again at the language
@@ -246,6 +250,9 @@ export interface AccountFormModel extends FormSlotModel {
   /** ‹ Back on the form's own page: the screen before, as the Back key does (05 §5.2 row 8). */
   back(): void;
 }
+
+/** No companion: nothing to send to. */
+const NEVER = writable(false);
 
 const NOTHING_TYPED: LoginFields = { server: '', username: '', password: '' };
 
@@ -277,6 +284,7 @@ export function createAccountFormModel(
   session: AccountSession,
   kept: WritableStore<KeptFields>,
   replacing?: AccountId | null,
+  send?: SendToTvEntry,
 ): AccountFormModel {
   const mode = writable<FormMode>(
     replacing === undefined ? { s: 'add' } : { s: replacing === null ? 'missing' : 'loading' },
@@ -295,6 +303,8 @@ export function createAccountFormModel(
   let unlight: Unsubscribe | undefined;
   let disposed = false;
   let signedIn = false;
+  /** The save that runs is Save and send to TV's. */
+  let sending = false;
   const update = (change: (now: AccountFormState) => Partial<AccountFormState>): void => {
     const now = state.get();
     state.set({ ...now, ...change(now) });
@@ -504,6 +514,10 @@ export function createAccountFormModel(
     if (disposed) return;
     state.set({ ...state.get(), fields: NOTHING_TYPED, nickname: '' });
     ctx.navigation.reset(path);
+    // The account just saved is the one in use.
+    const added = session.active.get();
+    if (sending && send !== undefined && added !== null)
+      ctx.navigation.navigate(send.path(added.id));
   }
 
   /**
@@ -541,6 +555,22 @@ export function createAccountFormModel(
   const failedAs =
     (op: 'save-account' | 'replace-account') =>
     (caught: unknown): SaveResult => ({ kind: 'failed', error: toAppError(caught, op) });
+
+  function save(thenSend: boolean): void {
+    const { status, nickname } = state.get();
+    if (status.s !== 'checked' && status.s !== 'failed') return;
+    const { account } = status;
+    if (account === undefined || status.save.s === 'saving') return;
+    // Save anyway from a message has no nickname field: the pre-fill (US-04 AC1).
+    const name = status.s === 'checked' ? nickname.trim() : account.nickname;
+    if (name === '') return;
+    sending = thenSend;
+    update(() => ({ status: { ...status, save: { s: 'saving', kind: 'save' } } }));
+    void account
+      .save(name)
+      .then(undefined, failedAs('save-account'))
+      .then((result) => settleSave(result, 'save'));
+  }
 
   return {
     state,
@@ -585,19 +615,18 @@ export function createAccountFormModel(
       const { status } = state.get();
       if (status.s === 'checking' || saving(status)) return;
       const from = status.s === 'editing' ? 'form' : 'card';
-      if (from === 'form') {
-        // Enter from the keyboard may come before the server field is left: clean it now.
-        leaveServer();
-        const { fields, errors } = state.get();
-        const missing = missingFields(fields);
-        if (missing.length > 0 || errors.server !== undefined) {
-          update((now) => ({
-            errors: missing.reduce<FieldErrors>((all, field) => ({ ...all, [field]: 'required' }), {
-              ...now.errors,
-            }),
-          }));
-          return;
-        }
+      // Enter from the keyboard may come before the server field is left: clean it now. Under a
+      // check's message too: on touch the fields are still there (05 §4.2).
+      leaveServer();
+      const { fields, errors } = state.get();
+      const missing = missingFields(fields);
+      if (missing.length > 0 || errors.server !== undefined) {
+        update((now) => ({
+          errors: missing.reduce<FieldErrors>((all, field) => ({ ...all, [field]: 'required' }), {
+            ...now.errors,
+          }),
+        }));
+        return;
       }
       const running = new AbortController();
       check = running;
@@ -626,20 +655,11 @@ export function createAccountFormModel(
       update(() => ({ nickname: value }));
     },
 
-    save() {
-      const { status, nickname } = state.get();
-      if (status.s !== 'checked' && status.s !== 'failed') return;
-      const { account } = status;
-      if (account === undefined || status.save.s === 'saving') return;
-      // Save anyway from a message has no nickname field: the pre-fill (US-04 AC1).
-      const name = status.s === 'checked' ? nickname.trim() : account.nickname;
-      if (name === '') return;
-      update(() => ({ status: { ...status, save: { s: 'saving', kind: 'save' } } }));
-      void account
-        .save(name)
-        .then(undefined, failedAs('save-account'))
-        .then((result) => settleSave(result, 'save'));
-    },
+    canSend: send?.shown ?? NEVER,
+
+    save: () => save(false),
+
+    saveAndSend: () => save(true),
 
     replace() {
       const { status } = state.get();

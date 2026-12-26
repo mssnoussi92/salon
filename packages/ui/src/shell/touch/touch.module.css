@@ -367,6 +367,14 @@
   cursor: pointer;
 }
 
+/* Not now (05 §2.8): a plain key's matter, its words faint. */
+.keyOff {
+  background-color: var(--color-key-low);
+  background-image: none;
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
 /* Alone in the slot it has more room at its ends. */
 .key:last-child {
   --key-inline: 1.75rem;

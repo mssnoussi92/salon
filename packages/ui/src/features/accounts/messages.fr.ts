@@ -19,6 +19,12 @@ export const accountsFr = {
   'accounts.empty.secondary': 'Ajoutez-en un pour commencer à regarder.',
 
   'accounts.status.refused': 'Accès refusé',
+  'accounts.wall.never': (state: string) => `${state}, sans expiration`,
+  'accounts.wall.at': (state: string, date: string, time: string) =>
+    `${state}, expire le ${date} à ${time}`,
+  'accounts.wall.in': (state: string, left: string) => `${state}, expire dans ${left}`,
+  'accounts.wall.ended': (state: string, date: string, time: string) =>
+    `${state}, terminé le ${date} à ${time}`,
   'accounts.expiry.never': 'Sans expiration',
   'accounts.expiry.on': (date: string, time: string) => `Expire le ${date} à ${time}`,
   'accounts.expiry.ended': (date: string, time: string) => `le ${date} à ${time}`,

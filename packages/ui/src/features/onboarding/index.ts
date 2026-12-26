@@ -1,8 +1,7 @@
 // Onboarding (US-01, US-02, US-03, US-04; 05 §4.1, §4.2): the welcome at `/welcome` (03 §3.6), the
 // root's first screen while no account is saved and the bottom of the stack (Back there opens
-// "Leave Salon?", 05 §5.2 row 10), and the account form (S02) at `/accounts/new`, which the TV
-// welcome's Add an account opens and the phone and desktop welcome shows in place, with its check
-// card (S03) as its second step. Each screen is a lazy chunk (04 B7); this entry stays in the
+// "Leave Salon?", 05 §5.2 row 10), and the account form (S02) at `/accounts/new`, which the
+// welcome's Add an account opens, with its check card (S03) as its second step. Each screen is a lazy chunk (04 B7); this entry stays in the
 // first download and holds the routes and the few fields the form keeps between its visits
 // (05 §5.4).
 // Replace in place (US-08) is the same form at `/accounts/:id/replace` (03 §3.6): the server
@@ -14,13 +13,12 @@
 import type { AccountId } from '@salon/core/domain';
 import { writable, type WritableStore } from '@salon/core/ports';
 import type { FeatureModule } from '../../shell/types.ts';
-import type { AccountForm, AccountFormDeps, KeptFields, OnboardingDeps } from './types.ts';
+import type { AccountFormDeps, KeptFields, OnboardingDeps } from './types.ts';
 
 /** `US•••` (05 P8): the root masks a stored user name with it for an account's Status (US-50). */
 export { maskUser } from './mask.ts';
 
 export type {
-  AccountForm,
   AccountFormDeps,
   AccountKeeping,
   AccountSession,
@@ -41,7 +39,7 @@ export type {
 /** Welcome: where the app opens with no account, and where removing the last one returns. */
 export const WELCOME_PATH = '/welcome';
 
-/** The account form on its own page (03 §3.6): the TV welcome's Add an account opens it. */
+/** The account form on its own page (03 §3.6): the welcome's Add an account opens it. */
 const ADD_ACCOUNT_PATH = '/accounts/new';
 
 /** Replace in place (US-08; 03 §3.6): the form for a saved account's new details. */
@@ -59,24 +57,23 @@ export function onboardingFeature(deps: OnboardingDeps): FeatureModule {
       {
         pattern: WELCOME_PATH,
         topLevel: true,
-        load: () =>
-          Promise.all([import('./welcome-screen.tsx'), deps.form.load()]).then(([m, form]) =>
-            m.welcomeScreen(deps, form),
-          ),
+        stage: { tableTop: 768 },
+        touchLight: 'home',
+        load: () => import('./welcome-screen.tsx').then((m) => m.welcomeScreen(deps)),
       },
     ],
   };
 }
 
 /**
- * The account form (US-02): its own page as a feature (TV), and the same form as the welcome's
- * slot (phone and desktop); and its replace mode (US-08) for one saved account. Each keeps the
- * server and username for the page's life when it is left, never the password (05 §5.4): the add
- * form's, and each replaced account's apart.
+ * The account form (US-02) on its own page, and its replace mode (US-08) for one saved account. Each
+ * keeps the server and username for the page's life when it is left, never the password (05 §5.4):
+ * the add form's, and each replaced account's apart.
  */
 export function accountForm(deps: AccountFormDeps): {
   readonly feature: FeatureModule;
-  readonly slot: AccountForm;
+  /** The add form's route. */
+  readonly path: string;
 } {
   const kept = writable<KeptFields>({ server: '', username: '' });
   const replacing = new Map<string, WritableStore<KeptFields>>();
@@ -87,22 +84,21 @@ export function accountForm(deps: AccountFormDeps): {
   };
   const screen = () => import('./account-form-screen.tsx');
   return {
+    path: ADD_ACCOUNT_PATH,
     feature: {
       id: 'account-form',
       routes: [
         {
           pattern: ADD_ACCOUNT_PATH,
+          touchLight: 'section',
           load: () => screen().then((m) => m.accountFormPage(deps, kept)),
         },
         {
           pattern: REPLACE_PATTERN,
+          touchLight: 'section',
           load: () => screen().then((m) => m.accountReplacePage(deps, keptFor)),
         },
       ],
-    },
-    slot: {
-      path: ADD_ACCOUNT_PATH,
-      load: () => screen().then((m) => m.accountFormInWelcome(deps, kept)),
     },
   };
 }

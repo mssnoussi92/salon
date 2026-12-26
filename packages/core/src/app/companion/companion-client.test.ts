@@ -325,6 +325,36 @@ describe('what each answer means', () => {
   });
 });
 
+describe('silent: a home server is expected and says nothing (Welcome’s Try again)', () => {
+  it('not before an ask has ended, nor after a 404 or a valid answer', async () => {
+    const none = setup(reply(404));
+    const asked = none.client.start();
+    expect(none.client.silent.get()).toBe(false);
+    await asked;
+    expect(none.client.silent.get()).toBe(false);
+    const there = setup(json(BODY));
+    await there.client.start();
+    expect(there.client.silent.get()).toBe(false);
+  });
+
+  it('after an error, a refusal or a body that isn’t one, until it answers', async () => {
+    let answer: Answer = reply(502);
+    const { client } = setup((request, time) => answer(request, time));
+    await client.start();
+    expect(client.silent.get()).toBe(true);
+    answer = json({ apiVersion: 9 });
+    await client.start();
+    expect(client.silent.get()).toBe(true);
+    answer = () => Promise.reject(new Error('no network'));
+    await client.start();
+    expect(client.silent.get()).toBe(true);
+    answer = json(BODY);
+    await client.start();
+    expect(client.silent.get()).toBe(false);
+    expect(client.capabilities.get()).toEqual(EXPECTED);
+  });
+});
+
 describe('one at a time, and never in the way', () => {
   it('sends nothing until start(), which returns at once while the companion keeps quiet', async () => {
     const companion = later();
@@ -418,7 +448,7 @@ describe('the port’s other parts', () => {
     expectTypeOf<CompanionClientLite>().not.toHaveProperty('handoff');
     expectTypeOf<CompanionClientLite>().not.toHaveProperty('index');
     const { client } = setup(reply(404));
-    expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'start']);
+    expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'silent', 'start']);
   });
 
   it('makes the port with them, but for `items`, the data worker’s', () => {

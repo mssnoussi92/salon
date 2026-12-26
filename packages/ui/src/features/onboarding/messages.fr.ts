@@ -43,10 +43,16 @@ const wasFilled = (fields: readonly LoginField[]): string => {
 };
 
 export const onboardingFr = {
-  'onboarding.welcome.lead': 'Ajoutez votre propre compte IPTV pour commencer à regarder.',
-  'onboarding.welcome.note':
-    'Salon est un lecteur. Il n’a ni chaînes, ni films, ni listes de lecture à lui.',
+  /** 05 §4.1: what to do, by what the home server offers. */
+  'onboarding.welcome.start': 'Ajoutez le compte de votre fournisseur pour commencer.',
+  'onboarding.welcome.phone':
+    'Salon n’a encore aucun compte. Votre téléphone peut lui envoyer les vôtres.',
+  'onboarding.welcome.silent':
+    'Le serveur de la maison ne répond pas. Vous pouvez saisir un compte ici.',
+  'onboarding.welcome.note': 'Salon est un lecteur : il n’apporte ni chaîne ni film.',
   'onboarding.welcome.add': 'Ajouter un compte',
+  'onboarding.welcome.type': 'Saisir ici',
+  'onboarding.welcome.again': 'Réessayer',
   'onboarding.welcome.about': 'À propos',
   'onboarding.welcome.rights':
     'Vous êtes responsable de disposer des droits sur les sources que vous ajoutez.',
@@ -56,8 +62,6 @@ export const onboardingFr = {
     'Salon n’a pas pu ouvrir votre compte enregistré. Ajoutez-le de nouveau, ou rechargez la page.',
 
   'onboarding.form.title': 'Ajouter un compte',
-  'onboarding.form.title.welcome': 'Ajoutez votre compte IPTV',
-  'onboarding.form.intro': 'Salon est un lecteur. Il n’a ni chaînes ni films à lui.',
   'onboarding.form.lead.tv':
     'Saisissez les informations de votre fournisseur. Appuyez sur OK sur un champ pour ouvrir le clavier.',
   'onboarding.form.lead':
@@ -67,8 +71,6 @@ export const onboardingFr = {
     'Salon enregistre votre compte dans ce navigateur\u202F: vous n’aurez plus à le saisir ici. Vous pouvez le renommer ou le supprimer dans «\u202FComptes\u202F».',
   'onboarding.form.page':
     'Ce navigateur ne laisse pas Salon enregistrer de données : vos informations ne restent que sur cette page, et vous seront redemandées si vous la rechargez.',
-  'onboarding.form.notopened':
-    'Salon n’a pas pu ouvrir votre compte enregistré. Vérifiez-le de nouveau ci-dessous, ou rechargez la page.',
   'onboarding.form.paste': 'Collez le lien ou le message de votre fournisseur',
   'onboarding.form.paste.placeholder': 'Collez ici',
   'onboarding.form.paste.filled': (filled: readonly LoginField[], missing: readonly LoginField[]) =>
@@ -126,6 +128,7 @@ export const onboardingFr = {
   'onboarding.card.nickname.hint': 'Le nom que Salon affiche pour ce compte.',
   'onboarding.card.nickname.missing': 'Donnez un nom au compte pour l’enregistrer.',
   'onboarding.card.save': 'Enregistrer le compte',
+  'onboarding.card.save.send': 'Enregistrer et envoyer vers la TV',
   'onboarding.card.saving': 'Enregistrement du compte…',
   'onboarding.card.hls':
     'Ce compte n’autorise pas le format HLS : la TV en direct risque de ne pas fonctionner dans cette version.',

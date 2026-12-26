@@ -3,6 +3,7 @@
 // sideways it stands on its side at the inline start, the tabs' icons alone and the slot's key at its
 // foot. A screen fills the slot with `useTableSlot`; an empty one takes no height, and a page one level
 // down has no tabs.
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Tab } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -53,7 +54,7 @@ function MainKey(props: {
 }) {
   const { slotKey, words } = props;
   const alone = words !== 'beside';
-  const { id, label, name = label, note, progress, icon = 'check' } = slotKey;
+  const { id, label, name = label, note, progress, icon = 'check', disabled } = slotKey;
   const ref = useControl(id, { order: 0 });
   const full = note === undefined ? name : `${name}, ${note}`;
   const part = Math.min(1, Math.max(0, progress ?? 0));
@@ -65,10 +66,14 @@ function MainKey(props: {
         styles.key,
         alone && styles.keyAlone,
         words === 'under' && styles.keyTall,
+        disabled === true && styles.keyOff,
         ...CONTROL,
       )}
       aria-label={alone || name !== label ? full : undefined}
-      onClick={() => slotKey.onPress()}
+      aria-disabled={disabled === true ? 'true' : undefined}
+      onClick={() => {
+        if (disabled !== true) slotKey.onPress();
+      }}
     >
       {(alone || slotKey.icon !== undefined) && <Icon name={icon} />}
       {words !== 'none' && (
@@ -151,6 +156,36 @@ function Tabs(props: {
   );
 }
 
+/** Less than this is a browser's own bars coming and going, never a keyboard. */
+const KEYBOARD_PX = 120;
+
+/**
+ * The table stands on the on-screen keyboard, never under it (05 §4.2): what is fixed to the foot of the
+ * page stays behind the keyboard on the phones, which shrink the visual viewport alone. By a transform:
+ * the room the frame keeps for the table stays the same, so nothing moves under the field.
+ */
+function useOverKeyboard(ref: RefObject<HTMLDivElement>): void {
+  useLayoutEffect(() => {
+    const seen = window.visualViewport;
+    if (seen === null || seen === undefined) return undefined;
+    const follow = (): void => {
+      const table = ref.current;
+      if (table === null) return;
+      const hidden = window.innerHeight - seen.height - seen.offsetTop;
+      // A page the fingers enlarged is not one with a keyboard.
+      const over = seen.scale === 1 && hidden > KEYBOARD_PX;
+      table.style.transform = over ? `translateY(${String(-Math.round(hidden))}px)` : '';
+    };
+    follow();
+    seen.addEventListener('resize', follow);
+    seen.addEventListener('scroll', follow);
+    return () => {
+      seen.removeEventListener('resize', follow);
+      seen.removeEventListener('scroll', follow);
+    };
+  }, [ref]);
+}
+
 /** The table with what lies on it now; nothing when there is neither a tab nor a key. */
 export function TouchTable(props: { readonly model: HeaderModel; readonly stage: StageControl }) {
   const { model, stage } = props;
@@ -175,6 +210,7 @@ function Table(props: {
   const covered = useStore(useApp().overlays.dialogOpen);
   const ref = useRef<HTMLDivElement>(null);
   const side = layout === 'side';
+  useOverKeyboard(ref);
   // The room it takes, kept by the frame around it: measured, because the slot's height is what the
   // screen puts in it. Written through the CSSOM on the frame, before the paint.
   useLayoutEffect(() => {

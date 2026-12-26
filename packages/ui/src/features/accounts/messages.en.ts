@@ -26,6 +26,13 @@ export const accountsEn = {
 
   /** The status chip after a check the provider refused (05 §4.14.2 "Login refused"). */
   'accounts.status.refused': 'Login refused',
+  /** The wall over an account in hand (UI-19a): its state, then when it ends. */
+  'accounts.wall.never': (state: string) => `${state}, no expiry`,
+  'accounts.wall.at': (state: string, date: string, time: string) =>
+    `${state}, ends ${date}, ${time}`,
+  'accounts.wall.in': (state: string, left: string) => `${state}, ends in ${left}`,
+  'accounts.wall.ended': (state: string, date: string, time: string) =>
+    `${state}, ended ${date}, ${time}`,
   'accounts.expiry.never': 'No expiry',
   /** More than 7 days left (05 §7.6 "Expiry line"): "Expires 8 Jan, 21:40". */
   'accounts.expiry.on': (date: string, time: string) => `Expires ${date}, ${time}`,

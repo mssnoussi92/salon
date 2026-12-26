@@ -4,7 +4,7 @@
 // (UI-07's expiry.ts), so an account reads the same in the header and here; never colour alone.
 import type { StatusBadgeProps } from '../../components/badges.tsx';
 import type { Translator } from '../../i18n/types.ts';
-import { expiryChip, statusChip } from '../../shell/header/expiry.ts';
+import { expiryChip, statusChip, timeLeft } from '../../shell/header/expiry.ts';
 import type { Working } from './accounts-model.ts';
 import type { ManagedAccount } from './types.ts';
 
@@ -55,6 +55,36 @@ export function expiryWords(
         : undefined;
     default:
       return undefined;
+  }
+}
+
+/**
+ * The account's state and end in one line, as the wall says them (UI-19a; 05 §4.2, §4.3, §4.4):
+ * "Active, ends Tue 8 Dec, 21:40"; within 7 days "Active, ends in 23 h 41 min".
+ */
+export function wallLine(
+  { status, countdown }: Pick<ManagedAccount, 'countdown' | 'status'>,
+  state: string,
+  { t, format }: Pick<Translator, 't' | 'format'>,
+): string {
+  const at = status.expiresAt;
+  switch (countdown.band) {
+    case 'never':
+      return t('accounts.wall.never', state);
+    case 'week':
+    case 'warning':
+    case 'danger':
+      return t('accounts.wall.in', state, timeLeft(countdown, { t, format }));
+    case 'later':
+      return typeof at === 'number'
+        ? t('accounts.wall.at', state, format.date(at), format.time(at))
+        : state;
+    case 'expired':
+      return typeof at === 'number'
+        ? t('accounts.wall.ended', state, format.date(at), format.time(at))
+        : state;
+    default:
+      return state;
   }
 }
 

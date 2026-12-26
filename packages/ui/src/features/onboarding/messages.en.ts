@@ -31,12 +31,15 @@ function list(words: readonly string[]): string {
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const onboardingEn = {
-  /** US-01 AC2: you add your own account; the TV's first line under the name. */
-  'onboarding.welcome.lead': 'Add your own IPTV account to start watching.',
+  /** 05 §4.1: what to do, by what the home server offers. */
+  'onboarding.welcome.start': 'Add your provider account to start.',
+  'onboarding.welcome.phone': 'Salon has no account yet. Your phone can send it yours.',
+  'onboarding.welcome.silent': 'Your home server doesn’t answer. You can type an account here.',
   /** US-01 AC2: a player with nothing of its own (the full text is About's). */
-  'onboarding.welcome.note':
-    'Salon is a player. It has no channels, films or playlists of its own.',
+  'onboarding.welcome.note': 'Salon is a player: it comes with no channels and no films.',
   'onboarding.welcome.add': 'Add an account',
+  'onboarding.welcome.type': 'Type it here',
+  'onboarding.welcome.again': 'Try again',
   'onboarding.welcome.about': 'About',
   /** PRD §7 L6, the short disclaimer: at the foot of the first-launch screen. */
   'onboarding.welcome.rights': 'You are responsible for having the rights to the sources you add.',
@@ -49,9 +52,6 @@ export const onboardingEn = {
 
   /** 05 §4.2 TV wireframe: the form on its own page. */
   'onboarding.form.title': 'Add an account',
-  /** 05 §4.2 phone wireframe: the form inside the welcome. */
-  'onboarding.form.title.welcome': 'Add your IPTV account',
-  'onboarding.form.intro': 'Salon is a player. It has no channels or films of its own.',
   'onboarding.form.lead.tv':
     'Type your provider’s details. Press OK on a field to open the keyboard.',
   'onboarding.form.lead':
@@ -63,8 +63,6 @@ export const onboardingEn = {
   /** The browser keeps no data for Salon (03 §6.4): the details live for the page's life. */
   'onboarding.form.page':
     'This browser isn’t letting Salon save anything, so your details stay on this page only: reloading it asks for them again.',
-  'onboarding.form.notopened':
-    'Salon couldn’t open your saved account. Check it again below, or reload the page.',
   'onboarding.form.paste': 'Paste the link or message from your provider',
   'onboarding.form.paste.placeholder': 'Paste here',
   /** 05 §4.2: "Filled in from your paste: server, username, password"; then what is still empty. */
@@ -132,6 +130,7 @@ export const onboardingEn = {
   'onboarding.card.nickname.hint': 'The name Salon shows for this account.',
   'onboarding.card.nickname.missing': 'Give the account a nickname to save it.',
   'onboarding.card.save': 'Save account',
+  'onboarding.card.save.send': 'Save and send to TV',
   'onboarding.card.saving': 'Saving the account…',
   /** US-04 AC6; 05 §4.14.2: live TV plays as HLS only in v0.1. */
   'onboarding.card.hls':
