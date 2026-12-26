@@ -11,6 +11,7 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import haltStyles from './halt.module.css';
 import { ends, foundThere, lastEpisode } from './next-elsewhere.test-support.tsx';
 import { stopPlayers, type Player } from './test-support.tsx';
 
@@ -75,8 +76,15 @@ describe('the offer of another account’s next episode', () => {
         const at = `${mode} ${String(width)}×${String(height)}`;
         it(`${at}, ${what}, ${locale ?? 'en-GB'}: all of it on screen, nothing over another`, async () => {
           const p = await offered(mode, [width, height], nickname, locale);
-          const parts = [...p.host.querySelectorAll('h2, h2 + p, h2 ~ div button')];
-          expect(parts).toHaveLength(5);
+          // The TV's panel; elsewhere the wall's words, the shell's on the laptop, and the table's keys (UI-18).
+          const keys = `.${haltStyles.row ?? 'none'} button`;
+          const wanted = {
+            tv: 'h2, h2 + p, h2 ~ div button',
+            desktop: keys,
+            touch: `h1, h1 + p, ${keys}`,
+          }[mode];
+          const parts = [...p.host.querySelectorAll(wanted)];
+          expect(parts).toHaveLength(mode === 'desktop' ? 3 : 5);
           expect(p.focused()).toBe('next');
           const boxes = parts.map(inkOf);
           for (const [i, one] of boxes.entries()) {

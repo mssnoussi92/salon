@@ -257,8 +257,8 @@ describe('the account that plays, with two or more saved accounts', () => {
         const title = part(p, 'title');
         const account = expectAccountWhole(title, ACCOUNT);
         const name = part(p, 'name');
-        const phone = size[0] < 600;
-        // On the upright phone a line of its own under the name; else beside it.
+        const phone = size[0] < 744 && size[1] > size[0];
+        // On the upright phone, a narrow tablet too, a line of its own under the name; else beside it.
         expect(account.top >= box(name).bottom - 0.5).toBe(phone);
         // Enough of the name is left to know the channel by: five times the font's size.
         const em = Number.parseFloat(getComputedStyle(name).fontSize);
@@ -293,8 +293,9 @@ describe('the account that plays, with two or more saved accounts', () => {
         p.playback.playing();
       });
       await atRest();
-      expectAccountWhole(part(p, 'title'), ACCOUNT);
-      expect(cut(part(p, 'name'))).toBe(true);
+      expectAccountWhole(part(p, 'slot'), ACCOUNT);
+      const name = p.host.querySelector<HTMLElement>('h1 > *');
+      expect(name !== null && cut(name)).toBe(true);
     });
   }
 

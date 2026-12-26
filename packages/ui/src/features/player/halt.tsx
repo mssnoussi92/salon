@@ -428,11 +428,6 @@ function Sources({ run, model, lying }: SourcesProps) {
   return (
     <div class={styles.block}>
       {thread && <Stops model={model} stops={stops} lying={lying} />}
-      <p class={styles.line} role="status">
-        {busy && <Spinner size="inline" delayed={false} />}
-        {said && <span class={UTILITY_CLASSES.visuallyHidden}>{words}</span>}
-        {shown !== null && <span>{shown}</span>}
-      </p>
       {(offers.length > 0 || roomy) && (
         <div
           class={cx(styles.places, lying && styles.inLine)}
@@ -453,6 +448,11 @@ function Sources({ run, model, lying }: SourcesProps) {
           </FocusZone>
         </div>
       )}
+      <p class={styles.line} role="status">
+        {busy && <Spinner size="inline" delayed={false} />}
+        {said && <span class={UTILITY_CLASSES.visuallyHidden}>{words}</span>}
+        {shown !== null && <span>{shown}</span>}
+      </p>
     </div>
   );
 }

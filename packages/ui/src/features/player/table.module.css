@@ -853,6 +853,11 @@
   padding-block-end: var(--space-3);
 }
 
+/* Whatever they say, the keys under them stay in their places. */
+.turned .halt {
+  min-block-size: 6.5rem;
+}
+
 .turned[data-halt] {
   block-size: auto;
   min-block-size: calc(var(--viewport-block-size) - 56.25vw);

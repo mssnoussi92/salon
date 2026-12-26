@@ -199,23 +199,17 @@
   margin-inline-start: var(--space-2);
 }
 
+/* Under the offers, whose end says nothing more: its room stays, so that none of them moves. */
+.places + .line {
+  min-block-size: 3.5rem;
+}
+
+.inLine + .line {
+  min-block-size: 2rem;
+}
+
 .stops + .line:not(:empty) {
   margin-block-start: var(--space-1);
-}
-
-/* The offers' room is theirs from the start, one place an account. */
-.places {
-  min-block-size: 10rem;
-}
-
-.places[data-places='2'] {
-  min-block-size: 6.75rem;
-}
-
-.offers > * {
-  inline-size: 100%;
-  margin-block-start: var(--space-2);
-  block-size: 2.75rem;
 }
 
 .row {
@@ -231,6 +225,22 @@
   margin-inline-start: var(--space-3);
 }
 
+/* The offers' room is theirs from the start, one place an account. */
+.places {
+  display: flow-root;
+  min-block-size: 10.5rem;
+}
+
+.places[data-places='2'] {
+  min-block-size: 7rem;
+}
+
+.places .offers > * {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+  block-size: 3rem;
+}
+
 /* Three and more under a page's words: the first has a line of its own, and no word is cut. */
 .stacked > :first-child:nth-last-child(n + 3) {
   flex-basis: calc(100% - var(--space-3));
@@ -238,20 +248,26 @@
 
 /* On a table wider than tall they share one line. */
 .places.inLine {
-  min-block-size: 3.25rem;
+  min-block-size: 3.5rem;
 }
 
 .inLine > .offers {
   display: flex;
 }
 
-.inLine > .offers > * {
-  flex: 0 1 auto;
+/* Never wider than its share: one that comes makes no room for itself among the others. */
+.places.inLine > .offers > * {
+  flex: 0 0 auto;
+  max-inline-size: calc(33.33% - var(--space-2));
   inline-size: auto;
 }
 
-.inLine > .offers > * + * {
+.places.inLine > .offers > * + * {
   margin-inline-start: var(--space-3);
+}
+
+.places.inLine[data-places='2'] > .offers > * {
+  max-inline-size: calc(50% - var(--space-2));
 }
 
 /* The closed Fold: two words on one line need the icons' room. */
