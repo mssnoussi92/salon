@@ -120,6 +120,7 @@ export function afterAnswer(
 
 /** The answer to `onceADay` when the provider's server had its build of the day (ADR-0011 §1). */
 const DAY_USED = 409;
+export const isDayUsed = ({ httpStatus }: AppError): boolean => httpStatus === DAY_USED;
 
 /** Nothing that searches is there: no answer, or the server's own 502 in its place (ADR-0012 §11). */
 const isAway = ({ code, httpStatus }: AppError): boolean =>
@@ -143,7 +144,7 @@ export function afterEnsureFailed(
   const { code, retryAfterMs } = error;
   return plan.map((one): PlannedBuild => {
     if (one.phase.at !== 'waiting') return one;
-    if (error.httpStatus === DAY_USED) {
+    if (isDayUsed(error)) {
       if (one.accountId !== accountId) return one;
       const dayLeftMs = retryAfterMs ?? limits.indexMaxAgeMs;
       return { ...one, phase: { at: 'gave-up', error: code, dayLeftMs } };
