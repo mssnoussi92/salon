@@ -6,21 +6,21 @@ import { plural } from '../../i18n/plural.ts';
 export const receiveEn = {
   /** The button that opens it: Welcome, the TV form, Accounts, Home's expiry banner (05 §4.3). */
   'handoff.receive.open': 'Receive from my phone',
-  /** Under it on the TV welcome (05 §4.1). */
-  'handoff.receive.easiest': 'The easiest way: no typing with the remote',
 
   /** The code (05 §4.3.1). */
   'handoff.receive.title': 'Receive accounts from your phone',
   'handoff.receive.back': 'Back',
-  'handoff.receive.step1': 'On your phone, open Salon, then Accounts → Send to TV.',
-  'handoff.receive.step2': 'Tick the accounts to send.',
-  'handoff.receive.step3': 'Enter this code:',
-  'handoff.receive.scan':
-    'Or scan this code with your phone: Salon opens there with the code filled in.',
-  /** "Valid for 9:41": minutes and seconds left. */
-  'handoff.receive.valid': (left: string) => `Valid for ${left}`,
-  'handoff.receive.waiting': 'Waiting for your phone…',
+  'handoff.receive.scan': 'On your phone, scan this, or type this code in Salon',
+  /** Without the QR code: where Salon asks for it. */
+  'handoff.receive.enter':
+    'On your phone, open Salon, then Accounts → Send to TV, and type this code',
+  /** The QR code's name for a screen reader. */
+  'handoff.receive.qr': 'QR code: opens Salon on your phone with the code filled in',
+  'handoff.receive.left': (minutes: number) => `${String(minutes)} min left`,
+  'handoff.receive.left.seconds': (seconds: number) => `${String(seconds)} s left`,
+  'handoff.receive.waiting': 'Waiting for your phone',
   'handoff.receive.type': 'Type the details instead',
+  'handoff.receive.type.tv': 'Type it with the remote',
   'handoff.receive.opening': 'Getting a code…',
   'handoff.receive.expired': 'This code has expired',
   'handoff.receive.expired.sentence': 'Codes last 10 minutes.',

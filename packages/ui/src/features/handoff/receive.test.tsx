@@ -18,47 +18,45 @@ import {
 
 afterEach(stopReceive);
 
-const NBSP_NARROW = '\u202f';
-
 describe('the code (05 §4.3.1)', () => {
-  it('shows the code in two groups, read digit by digit, the time left and Type the details instead focused', async () => {
+  it('the wall has the code in two groups; the table, what is awaited, the time left and Type it with the remote, focused', async () => {
     const r = await startReceive();
-    expect(r.heading()).toBe('Receive accounts from your phone');
-    const code = r.host.querySelector('main p[class*="code"]');
-    expect(code?.querySelector('[aria-hidden="true"]')?.textContent).toBe('482 913');
-    expect(code?.textContent).toContain('4 8 2 9 1 3');
-    expect(code?.querySelector('[aria-hidden="true"]')?.getAttribute('dir')).toBe('ltr');
-    expect(r.text()).toContain('Valid for 9:41');
-    expect(r.text()).toContain('On your phone, open Salon, then Accounts → Send to TV.');
-    expect(r.text()).toContain('Waiting for your phone…');
+    expect(r.heading()).toBe('On your phone, scan this, or type this code in Salon');
+    expect(r.text()).toContain('482 913');
+    expect(r.text()).toContain('Waiting for your phone9 min left');
+    expect(r.buttons('').map((key) => key.textContent)).toEqual(['Type it with the remote']);
     expect(r.focused()).toBe('type');
+    sync(() => r.receiver.secondsLeft.set(42));
+    expect(r.text()).toContain('42 s left');
   });
 
-  it('draws the QR code for the tailnet origin’s send page, named by its caption', async () => {
+  it('draws the QR code for the tailnet origin’s send page in the window, with a name', async () => {
     const r = await startReceive();
     await vi.waitFor(() => {
       if (r.host.querySelector('svg[data-modules]') === null) throw new Error('no QR code yet');
     });
     const svg = r.host.querySelector('svg[data-modules]');
-    const caption = r.host.ownerDocument.getElementById(svg?.getAttribute('aria-labelledby') ?? '');
-    expect(caption?.textContent).toBe(
-      'Or scan this code with your phone: Salon opens there with the code filled in.',
+    expect(svg?.closest('[role="img"]')?.getAttribute('aria-label')).toBe(
+      'QR code: opens Salon on your phone with the code filled in',
     );
     expect(Number(svg?.getAttribute('data-modules'))).toBeGreaterThanOrEqual(21);
     expect(svg?.querySelector('path')?.getAttribute('d')).toMatch(/^M\d+ \d+h\d+v1h-\d+z/);
     expect(TAILNET).toMatch(/^http:/);
   });
 
-  it('shows no QR code without a tailnet origin: the code alone', async () => {
+  it('without a tailnet origin: no window, and where Salon asks for the code', async () => {
     const r = await startReceive({ tailnet: null });
     expect(r.text()).toContain('482 913');
-    expect(r.text()).not.toContain('Or scan this code');
+    expect(r.heading()).toBe(
+      'On your phone, open Salon, then Accounts → Send to TV, and type this code',
+    );
+    expect(r.shell.context.stage?.parts.wall.get()?.window).toBeUndefined();
   });
 
   it('says “Getting a code…” while the service’s chunk loads', async () => {
     const r = await startReceive({ receive: () => new Promise(() => undefined) });
     expect(r.text()).toContain('Getting a code…');
-    expect(r.text()).not.toContain('Valid for');
+    expect(r.text()).not.toContain('left');
     expect(r.focused()).toBe('type');
   });
 
@@ -77,7 +75,7 @@ describe('the code (05 §4.3.1)', () => {
     expect(r.focused()).toBe('type');
   });
 
-  it('the helper not answering: the panel, Try again focused, and Type the details instead', async () => {
+  it('the helper not answering: the panel, Try again focused, and Type it with the remote', async () => {
     const r = await startReceive();
     sync(() =>
       r.receiver.state.set({
@@ -198,7 +196,7 @@ describe('the accounts received (05 §4.3.1)', () => {
     r.press('down');
     expect(r.focused()).toBe('keep');
     expect(r.button('Keep 2 accounts')).toBeDefined();
-    // Up row by row to All, then ‹ Back.
+    // Up row by row to All, the first stop.
     r.press('up');
     r.press('up');
     r.press('up');
@@ -208,7 +206,23 @@ describe('the accounts received (05 §4.3.1)', () => {
     await settle();
     expect(r.receiver.tickAll).toHaveBeenCalledWith(true);
     r.press('up');
-    expect(r.focused()).toBe('back');
+    expect(r.focused()).toBe('all');
+  });
+
+  it('the wall names the focused account, its state and its end; the keys bring its first line back', async () => {
+    const r = await startReceive();
+    sync(() =>
+      r.receiver.receive([row(1), row(2, { result: 'no-answer', status: null, countdown: null })]),
+    );
+    await settle();
+    const line = () => r.shell.context.stage?.parts.wall.get()?.facts;
+    expect(line()).toBe('Choose the ones to keep on this TV.');
+    r.press('up');
+    expect(line()).toBe('\u2068Phone 2\u2069, didn’t answer');
+    r.press('up');
+    expect(line()).toMatch(/^\u2068Phone 1\u2069, active, /);
+    r.press('up');
+    expect(line()).toBe('Choose the ones to keep on this TV.');
   });
 
   it('a row that can’t be ticked stays a stop; OK on it does nothing', async () => {
@@ -294,7 +308,7 @@ describe('the accounts received (05 §4.3.1)', () => {
     expect(r.heading()).toBe('2 accounts received');
     expect(r.text()).not.toContain('Choose the ones');
     expect(r.focused()).toBe('newcode');
-    expect(r.button('Type the details instead')).toBeDefined();
+    expect(r.button('Type it with the remote')).toBeDefined();
     expect(r.text()).toContain('Can’t be kept: this address doesn’t answer like an Xtream server');
     r.press('ok');
     expect(r.receiver.newCode).toHaveBeenCalledTimes(1);
@@ -432,8 +446,7 @@ describe('Back (05 §4.3.1, §4.16)', () => {
     await settle();
     expect(r.dialog()).toBeNull();
     expect(r.path()).toBe('/receive');
-    // ‹ Back asks the same.
-    sync(() => r.button('Back').click());
+    r.press('back');
     await settle();
     sync(() => r.button('Leave', r.dialog() ?? document).click());
     await settle();
@@ -442,12 +455,32 @@ describe('Back (05 §4.3.1, §4.16)', () => {
   });
 });
 
+describe('after a change of the interface mode: off the TV', () => {
+  it.each(['touch', 'desktop'] as const)(
+    '%s: the same words, and ‹ Back asks too',
+    async (uiMode) => {
+      const r = await startReceive({ uiMode });
+      expect(r.text()).toContain('482 913');
+      expect(r.button('Type the details instead')).toBeDefined();
+      sync(() => r.receiver.receive([row(1)]));
+      await settle();
+      expect(r.text()).toContain('1 account received');
+      sync(() => r.button('Back').click());
+      await settle();
+      expect(r.dialog()?.textContent).toContain('Leave without keeping them?');
+      sync(() => r.button('Leave', r.dialog() ?? document).click());
+      await settle();
+      expect(r.path()).toBe('/home');
+    },
+  );
+});
+
 describe('in French (05 §4.3.1 table)', () => {
   it('says the code’s words and the count in French', async () => {
     const r = await startReceive({ locale: 'fr-FR' });
-    expect(r.heading()).toBe('Recevoir des comptes depuis votre téléphone');
-    expect(r.text()).toContain('Valable encore 9:41');
-    expect(r.text()).toContain(`Saisissez ce code${NBSP_NARROW}:`);
+    expect(r.heading()).toBe('Sur votre téléphone, scannez, ou tapez ce code dans Salon');
+    expect(r.text()).toContain('On attend votre téléphoneencore 9 min');
+    expect(r.button('Saisir à la télécommande')).toBeDefined();
     sync(() => r.receiver.receive([row(1), row(2)]));
     await settle();
     expect(r.heading()).toBe('2 comptes reçus');

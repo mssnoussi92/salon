@@ -38,6 +38,7 @@ export { settle };
 warmUp(
   () => import('./receive-screen.tsx'),
   () => import('lean-qr/nano'),
+  () => import('../../shell/tv/tv-frame.tsx'),
 );
 
 /** Runs `fn` and flushes Preact's renders and effects. */
@@ -271,6 +272,7 @@ export async function startReceive(options: ReceiveOptions = {}): Promise<Receiv
     ui,
     features: [STAND_INS, receiveFeature(deps)],
     root: from[0] ?? '/home',
+    header: { account: { active: writable(null) } },
     address: { read: () => '', write: () => undefined },
     engine,
     focus: engineFocusKeeper(engine, document),
@@ -313,8 +315,11 @@ export async function startReceive(options: ReceiveOptions = {}): Promise<Receiv
       [...document.querySelectorAll('button')].filter(
         (b) => b.textContent?.includes(text) === true,
       ),
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
-    text: () => host.querySelector('main')?.textContent ?? '',
+    heading: () =>
+      shell.context.stage?.parts.wall.get()?.title ??
+      host.querySelector('h1')?.textContent ??
+      undefined,
+    text: () => host.textContent ?? '',
     path: () => shell.context.navigation.path.get(),
     focused() {
       const id = engine.focused.get()?.id;

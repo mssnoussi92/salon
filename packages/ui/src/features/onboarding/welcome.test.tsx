@@ -228,6 +228,6 @@ describe('Welcome on the phone (05 §4.1)', () => {
     const w = await startWelcome({ uiMode: 'touch' });
     w.choose('tv');
     await settle();
-    expect(w.focused()).toBe('add');
+    expect(w.focused()).toBe('about');
   });
 });

@@ -19,6 +19,8 @@ export function receiveFeature(deps: ReceiveDeps): FeatureModule {
     routes: [
       {
         pattern: RECEIVE_PATH,
+        stage: { tableTop: 768 },
+        touchLight: 'home',
         load: () => import('./receive-screen.tsx').then((m) => m.receiveScreen(deps)),
       },
     ],

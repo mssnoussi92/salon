@@ -3,7 +3,7 @@
 // toolchain-lock.md) loads as a chunk of its own the first time a code shows, so the code's digits
 // never wait for it. The modules become one SVG path, an attribute of the element (no `style=""`,
 // no canvas, no data URL: CSP, 03 §7.3), which stays sharp at any size. Dark modules on a light
-// square with a quiet zone of four modules, as cameras read best.
+// square with a quiet zone of four modules, as cameras read best. What stands around it names it.
 import { useEffect, useState } from 'preact/hooks';
 import styles from './receive.module.css';
 
@@ -45,15 +45,13 @@ async function draw(text: string): Promise<Drawn> {
 export interface QrCodeProps {
   /** What it encodes: the send page's address with the code (ADR-0012 §5). */
   readonly text: string;
-  /** The caption that says what it does ("Or scan this code…"), its accessible name. */
-  readonly labelledBy: string;
 }
 
 /**
  * The square: empty while lean-qr loads, then the code. A failed load or an address too long for
  * a code leaves it empty; the digits beside it still work.
  */
-export function QrCode({ text, labelledBy }: QrCodeProps) {
+export function QrCode({ text }: QrCodeProps) {
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   useEffect(() => {
     let live = true;
@@ -77,8 +75,7 @@ export function QrCode({ text, labelledBy }: QrCodeProps) {
         <svg
           class={styles.qrImage}
           viewBox={`${String(-QUIET)} ${String(-QUIET)} ${String(box)} ${String(box)}`}
-          role="img"
-          aria-labelledby={labelledBy}
+          aria-hidden="true"
           shape-rendering="crispEdges"
           data-modules={shown.size}
         >

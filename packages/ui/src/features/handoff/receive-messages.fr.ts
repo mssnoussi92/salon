@@ -6,18 +6,18 @@ import type { receiveEn } from './receive-messages.en.ts';
 
 export const receiveFr = {
   'handoff.receive.open': 'Recevoir depuis mon téléphone',
-  'handoff.receive.easiest': 'Le plus simple : rien à saisir avec la télécommande',
 
   'handoff.receive.title': 'Recevoir des comptes depuis votre téléphone',
   'handoff.receive.back': 'Retour',
-  'handoff.receive.step1': 'Sur votre téléphone, ouvrez Salon, puis Comptes → Envoyer vers la TV.',
-  'handoff.receive.step2': 'Cochez les comptes à envoyer.',
-  'handoff.receive.step3': 'Saisissez ce code :',
-  'handoff.receive.scan':
-    'Ou scannez ce code avec votre téléphone : Salon s’y ouvre avec le code déjà rempli.',
-  'handoff.receive.valid': (left: string) => `Valable encore ${left}`,
-  'handoff.receive.waiting': 'En attente de votre téléphone…',
+  'handoff.receive.scan': 'Sur votre téléphone, scannez, ou tapez ce code dans Salon',
+  'handoff.receive.enter':
+    'Sur votre téléphone, ouvrez Salon, puis Comptes → Envoyer vers la TV, et tapez ce code',
+  'handoff.receive.qr': 'Code QR : ouvre Salon sur votre téléphone, le code déjà rempli',
+  'handoff.receive.left': (minutes: number) => `encore ${String(minutes)} min`,
+  'handoff.receive.left.seconds': (seconds: number) => `encore ${String(seconds)} s`,
+  'handoff.receive.waiting': 'On attend votre téléphone',
   'handoff.receive.type': 'Saisir les informations à la place',
+  'handoff.receive.type.tv': 'Saisir à la télécommande',
   'handoff.receive.opening': 'Demande d’un code…',
   'handoff.receive.expired': 'Ce code a expiré',
   'handoff.receive.expired.sentence': 'Les codes sont valables 10 minutes.',
