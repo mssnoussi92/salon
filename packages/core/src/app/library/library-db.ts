@@ -5,8 +5,21 @@
 // builds version 1), run in order by `upgradeInSteps` inside the version-change transaction, all
 // or nothing. A step awaits only DbTx calls (ports/storage.ts) and never deletes library data
 // (03 §5.7); each new step is tested against a fixture database of the version before it
-// (`library.test-support.ts` builds the v1 one). Never lower the version in a release: an older
-// build can't open a newer database (CORE-07a §11).
+// (`library.test-support.ts` builds the v1 one). Never lower the version in a release.
+//
+// A rollback and the way forward (AND-03; ADR-0021 §7.4): an older build opens the newer database it
+// finds, runs no step, and writes its own records in it; the newer build that comes back runs none
+// either. So a step only adds, stores and indexes that aren't unique, and leaves every record as it
+// was (the test "a step only adds" holds each one to it, on a filled database).
+//
+// WHAT CAN'T BE LOST GOES IN A NEW STORE, never in a new field of an existing record. An older build
+// writes a record with the fields it knows, so it erases a field that a newer one added: at a start
+// alone for the active account, during playback for progress. It never comes back, as no step runs
+// again. A new field is only for what can be worked out again, and its readers do without it: an
+// index on it lacks the records without it, so it is never the whole list.
+//
+// Raise the version only once the build a rollback returns to has this rule: those before it refuse
+// a newer database.
 //
 // CORE-07a §11: an upgrade that outlived its transaction would leave the database at the new
 // version with part of its schema. The cache rebuilds itself then; the library can't, because that
@@ -124,8 +137,9 @@ const NAME: DbName = 'salon-library';
 
 /**
  * Opens `salon-library` at the current version, migrating it if it is older. An open the browser
- * aborted (it cleared the origin's data meanwhile) is tried once more. A database that is newer
- * (a rollback), blocked, or lacks a store or an index is refused, and nothing in it is deleted.
+ * aborted (it cleared the origin's data meanwhile) is tried once more. A newer database (a rollback)
+ * opens as it is. One that is blocked, or lacks a store or an index, is refused, and nothing in it is
+ * deleted.
  * Rejects with an AppFailure, op `start`.
  */
 export async function openLibraryDb(deps: OpenLibraryDeps): Promise<Db> {

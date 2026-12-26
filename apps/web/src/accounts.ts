@@ -3,8 +3,8 @@
 // (CORE-11a §11.6):
 // 1. `openAccountStorage`: `salon-library`, the eviction canary's check (before any account is
 //    read), the web SecretStore and the LibraryRepository (the track policy's memory, PLY-01f).
-//    Undefined when the library doesn't open (IndexedDB missing, refused, or newer than this
-//    build): the root then keeps the account for the page only.
+//    Undefined when the library doesn't open (IndexedDB missing or refused, or a store of this
+//    build missing in it): the root then keeps the account for the page only.
 // 2. `startAccounts`: CORE-11a's services over the library and the controller (the canary told of
 //    every save and removal), the library's quota relief that clears the active account's
 //    catalogue cache, the saved active account opened (`SessionService.start`, its status checked
