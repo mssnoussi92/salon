@@ -317,14 +317,14 @@ flowchart LR
 | CatalogueRepository | worker | Categories (with language tags) and per-category lists with stale-while-revalidate, oversize markers, details, now/next, cache budget | PERF-01/02/05, US-55 |
 | Content-language classifier | worker | Tags each category when the category lists load; tags are cached with them and recomputed when the rules' `dataVersion` changes | OD-01, ADR-0019 |
 | Source registry + `XtreamSource` | worker | The only code that knows Xtream; all quirks normalised | ACC-10 later, US-55 AC6 |
-| Request scheduler | worker | At most 4 concurrent requests per provider, priority lanes, timeouts, backoff (no circuit breakers); the device byte guard per profile | PERF-09, CTO m-11 |
+| Request scheduler | worker | At most 4 concurrent requests per provider, 24 in all while servers don't answer (§6.2), priority lanes, timeouts, backoff (no circuit breakers); the device byte guard per profile | PERF-09, CTO m-11 |
 | Local search | worker | Fallback search over cached categories, with the same matcher the server uses (v0.2) | US-37 AC5 |
 
 **Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md), rounds 13 to 15). New components, none in the frozen contracts:
 
 | Component | Package (lane) | Job |
 |---|---|---|
-| `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `maintenance`); at most 4 lookup sessions; idle ones close after 10 min (ADR-0020 §1) |
+| `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `read`, `maintenance`); at most 4 lookup sessions, those being read apart; idle ones close after 10 min (ADR-0020 §1) |
 | `PlayHolds` | `core/app/sources` (L3) | Holds the account of each resolve while it plays, then lets it go (§1.4) |
 | `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in the other accounts: for a film, a series or an episode their indexes on the home server, by title (`CORE-21`), then each account's category list and at most 2 categories by key, on 3 servers at once, one account at a time on each, every request once and with 6 s to begin to be answered; one look for an item, whoever asks for it (`CORE-21b`); never `listAllItems`, nor a build, nor what that account's library hides (§2.4) |
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
@@ -487,7 +487,7 @@ salon/                      the GitHub repository (the local checkout folder may
 
 | Main thread | Data worker |
 |---|---|
-| UI, focus and input, router, image pipeline | Every **provider API** request (one global scheduler: at most 4 at a time) |
+| UI, focus and input, router, image pipeline | Every **provider API** request (one global scheduler: at most 4 being answered at a time, §6.2) |
 | `PlaybackController` and engines (they need the `<video>` element) | JSON parsing and normalisation (US-55 AC3: anything over 500 KB) |
 | `salon-library` DB, `SecretStore`, `salon-diag` DB | `salon-cache` DB: categories with their language tags, lists, details, EPG |
 | `CompanionClient` (small JSON calls, v0.2) | Content-language classification; local fallback search (v0.2) |
@@ -2008,7 +2008,7 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |
 | Handoff open and send (round 14) | 10 s | **Never** (a second `PUT` would find the code used). A `PUT` that the companion refuses (503, in `httpStatus`) stored nothing. One with no answer (timeout, lost connection, or Caddy's own 502 or 504) may have arrived, so the phone says to look at the TV first (05 §4.3.2) | user |
 
-- **Concurrency:** at most 4 API requests at a time in the data runtime (§3.3, US-55 AC4). Lanes are served in priority order: user, then visible, then background. The scheduler takes a request's row (timeout, retries) from its `op`, one op per row, never from the provider's action name; the lane comes from the caller (`LoadOpts.priority` → `SourceCallOpts` → `HttpRequest.priority`), else the row's. Images (at most 6) are handled by the image pipeline on the main thread. Streams: 1, through the lease.
+- **Concurrency:** at most 4 API requests being answered at a time in the data runtime, and never more than 4 open to one server (§3.3, US-55 AC4). A request that has had nothing back after 1 s gives its slot to the next one and stays open, 24 at most; its body is read once it has a slot again (ADR-0020 §1.6). Lanes are served in priority order: user, then visible, then background. The scheduler takes a request's row (timeout, retries) from its `op`, one op per row, never from the provider's action name; the lane comes from the caller (`LoadOpts.priority` → `SourceCallOpts` → `HttpRequest.priority`), else the row's. Images (at most 6) are handled by the image pipeline on the main thread. Streams: 1, through the lease.
 - **No circuit breakers** (CTO M-4, ADR-0004 §4): one provider, and the backoff already prevents bursts of retries while it's down (PRD §5.5). Add one only if a measured outage shows retry bursts.
 - **Byte guard:** device requests for category contents carry `maxBytes` from the profile (§3.4.2).
 - `Retry-After` is honoured, up to 8 s, when the transport can read it (`HttpResponse.retryAfterMs`). Browser fetch sees it only if the provider lists it in `Access-Control-Expose-Headers`, so on the web the 1, 2, 4 s backoff is the normal case. (PRD US-55 AC4 lists 1, 2, 4 and 8 s with "3 retries at most". We use 1/2/4 s for the three retries, and 8 s as the longest delay we accept from `Retry-After`.)
@@ -2122,7 +2122,7 @@ flowchart LR
 | Asset or surface | Threat | Mitigation |
 |---|---|---|
 | Credentials on a device | Someone with the unlocked device or developer tools reads storage | **Accepted** (PRD S2). Masked UI, "Remove all"; Later, the APK's Keystore and the PIN. |
-| Credentials of several accounts in the worker (ADR-0020) | More secrets in memory at once | Only while a hold lasts (idle close 10 min; at most 4 lookup sessions); read from the `SecretStore` at open and never kept by the pool; wiped by `closeSession` and on remove or replace (`drop`); routes carry the random `AccountId` only (`?acc=`) |
+| Credentials of several accounts in the worker (ADR-0020) | More secrets in memory at once | Only while a hold lasts (idle close 10 min; at most 4 lookup sessions, and those being read, 24 at most); read from the `SecretStore` at open and never kept by the pool; wiped by `closeSession` and on remove or replace (`drop`); routes carry the random `AccountId` only (`?acc=`) |
 | Credentials between device and provider | Sniffing on the internet (plain HTTP) | The provider's choice; out of our scope. Told honestly in Help. |
 | Credentials between device and server | Sniffing or ARP spoofing on the LAN | Accepted on the home LAN. The tailnet is encrypted. **Recommendation: keep guests on the FRITZ!Box guest network**, which is isolated from the LAN. |
 | Credentials on the server | Leaked through logs, disk or crash dumps | Memory only; no body logging; `LimitCORE=0`; index files carry no credentials; QA inspects logs and disk (US-05 AC6) |

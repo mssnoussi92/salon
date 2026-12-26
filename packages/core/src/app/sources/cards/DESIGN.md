@@ -56,7 +56,7 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 
 ## 3. Where the lists are joined
 
-**On the device, account after account.** The account in use's list first; its films show; then the others', one after another. For each: load the list as today (the worker, its 12 h cache, the byte guard), read its names in short tasks, join. The cards of an account show together, once its last list is in: without a year, what it has twice decides (§2). One that takes over 3 s to answer lets the next one start, and what it gave before is shown. Until then another order, or `settle`, places the cards of the accounts before it and none of its.
+**On the device, account after account.** The account in use's list first; its films show; then the others', one after another. For each: load the list as today (the worker, its 12 h cache, the byte guard), read its names in short tasks, join. The cards of an account show together, once its last list is in: without a year, what it has twice decides (§2). One that takes over 1 s lets the next ones start, four side by side from then on, the late ones apart (`askNextAfterMs`, `askedAtOnce`; ADR-0020 §1.6). After 3 s what it gave before is shown. Until then another order, or `settle`, places the cards of the accounts before it and none of its.
 
 **A task that reads names stops after 50 names or 50 ms** (`CardLimits.sliceItems`, `sliceMs`), whichever comes first. The names cost the most just after a start, and more without a year, so a number of names alone doesn't bound a task. An account's new cards are sorted in a task of their own, before they go among the others.
 

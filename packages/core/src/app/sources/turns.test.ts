@@ -154,7 +154,7 @@ describe('accounts that are late (ADR-0020 §1.6)', () => {
     expect(t.started).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('it goes after the others from then on, until it ends in time', async () => {
+  it('the late one goes after the others from then on, until it ends in time', async () => {
     const t = timed();
     void t.ask(1);
     await t.pass(lateMs);

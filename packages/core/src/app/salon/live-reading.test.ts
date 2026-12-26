@@ -402,7 +402,9 @@ describe('the order and the pace', () => {
     const askedOf = new Set(asked(t).map((one) => Number(one.split(':')[0])));
     expect(alive.every((n) => askedOf.has(n))).toBe(true);
     await passing(t, 1_500);
-    const from = new Set(rowsNow(t, visit).map((row) => Number(row.split(':')[0])));
+    const from = new Set(
+      rowsNow(t, visit).flatMap((row) => row.split(' ').map((copy) => Number(copy.split(':')[0]))),
+    );
     expect([...from].sort((a, b) => a - b)).toEqual(alive);
   });
 

@@ -96,8 +96,8 @@ interface ServerLoad {
 /** One attempt's slot. */
 interface Slot {
   /** The answer has begun: resolves once the attempt has a slot, for the body. */
-  answered(): Promise<void>;
-  release(): void;
+  readonly answered: () => Promise<void>;
+  readonly release: () => void;
 }
 
 const nothing = (): void => undefined;
