@@ -54,7 +54,6 @@ export const ICON_NAMES = [
   'trash',
   'edit',
   'info',
-  'diagnostics',
   // The player's Full screen (CHORE-UI-9; UX §4.11.4 draws ⤢), on and off.
   'fullscreen',
   'fullscreen-exit',
