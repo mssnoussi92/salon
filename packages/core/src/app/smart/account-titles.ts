@@ -58,7 +58,7 @@ export const isSameIndex = (a: IndexRef | null | undefined, b: IndexRef | null):
   a?.indexId === b?.indexId && a?.builtAt === b?.builtAt;
 
 /** The year by the home server's clock, which goes on from when it was first heard here. */
-function createServerYear({
+export function createServerYear({
   capabilities,
   clock,
 }: Pick<SmartTitlesDeps, 'capabilities' | 'clock'>) {

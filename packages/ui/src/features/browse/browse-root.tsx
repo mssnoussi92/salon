@@ -11,7 +11,7 @@ import type { lazyPart } from '../../shell/lazy-part.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { createBrowseHost, type BrowseHost } from './browse-host.ts';
+import { createBrowseHost, type BrowseHost, type BrowseSalon } from './browse-host.ts';
 import type { BrowseSection, BrowseShared } from './types.ts';
 
 /** What a look's chunk has: the look, over either model, and the screen. */
@@ -41,6 +41,7 @@ export function browseScreen(
   section: BrowseSection,
   viewOf: ViewOf,
   several: SeveralModel,
+  salon: () => BrowseSalon | null,
 ): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) =>
@@ -50,6 +51,7 @@ export function browseScreen(
         section,
         params,
         several.views.get()?.createGroupedModel ?? null,
+        salon(),
       ),
     View: ({ model }) => <BrowseView host={model} viewOf={viewOf} />,
   });

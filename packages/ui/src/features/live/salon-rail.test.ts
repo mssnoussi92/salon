@@ -1,7 +1,9 @@
 // The rows of the rail over Salon's own categories (US-72 PR 3c; ADR-0024 §2) and their names. Pure.
-import { describe, expect, it } from 'vitest';
-import { COUNTRY_IDS, SALON_GROUPS, salonCategoryOf } from '@salon/core/domain';
+import { describe, expect, it, vi } from 'vitest';
+import { COUNTRY_IDS, SALON_GROUPS, salonCategoryOf, THEMES_OF } from '@salon/core/domain';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
+import { browseEn } from '../browse/messages.en.ts';
+import { browseFr } from '../browse/messages.fr.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
 import { entryIdOf, FAVOURITES_ROW, salonRows, TO_PROVIDER } from './salon-rail.ts';
@@ -101,5 +103,24 @@ describe('the names', () => {
         expect(messages[`live.salon.country.${country}`], country).toBeTypeOf('string');
       }
     }
+  });
+
+  it.each(['movie', 'series'] as const)('every theme of %s has its words', (kind) => {
+    const both: readonly object[] = [
+      { ...liveEn, ...browseEn },
+      { ...liveFr, ...browseFr },
+    ];
+    for (const messages of both) {
+      for (const theme of THEMES_OF[kind]) {
+        expect(name(`${kind}/ar/${theme}`, undefined, false, messages)).not.toContain('undefined');
+      }
+    }
+  });
+
+  it('a year of films is said by its number', () => {
+    const year = salonCategoryOf('movie/all/2026');
+    const say = vi.fn(() => 'Films 2026');
+    expect(year && salonName(year)(say, true)).toBe('Films 2026');
+    expect(say).toHaveBeenCalledExactlyOnceWith('browse.salon.year', '2026');
   });
 });

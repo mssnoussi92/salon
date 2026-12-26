@@ -232,7 +232,7 @@ function SalonHiddenRow({ model, words }: RowProps) {
             title: words.label,
             sheet,
             actions: hidden.map((category) => {
-              const name = salonName(category)(t, false);
+              const name = `${t(KIND_NAME[category.kind])} · ${salonName(category)(t, false)}`;
               return {
                 key: category.id,
                 label: name,
@@ -247,6 +247,13 @@ function SalonHiddenRow({ model, words }: RowProps) {
     </>
   );
 }
+
+/** Whose list an entry is off: two kinds have an "Arabic · General". */
+const KIND_NAME = {
+  live: 'header.tab.live',
+  movie: 'header.tab.movies',
+  series: 'header.tab.series',
+} as const;
 
 /** One row of a section, in a pane or on the section's own page. */
 export function RowView({ model, row }: { readonly model: SettingsModel; readonly row: RowId }) {

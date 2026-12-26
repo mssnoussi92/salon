@@ -24,8 +24,10 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { VirtualGrid } from '../../virtual/virtual-grid.tsx';
 import { CategoryOptionsButton } from '../languages/category-options.tsx';
 import { CategoryRail } from '../live/categories.tsx';
+import { useCategoryName } from '../live/entries.ts';
 import frame from '../live/frame.module.css';
 import { CategorySelect, CategorySlot, useFooted, useLateWords } from '../live/page-parts.tsx';
+import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseModel } from './browse-view.ts';
 import { LAPTOP_GRID, TOUCH_GRIDS } from './page-layouts.ts';
@@ -38,9 +40,12 @@ import {
   RailPanel,
   SortSelect,
   StatusLine,
+  useCanSort,
   useCount,
   useFocusFollow,
   useGridFocus,
+  useGridLines,
+  useGridPlace,
   useLoadingWords,
   useMainEntry,
   useOpenName,
@@ -70,6 +75,7 @@ function useChoices(model: BrowseModel, touch: boolean): void {
   const count = useCount(model);
   const order = useStore(model.order);
   const { names, choose } = useOrders(model);
+  const canSort = useCanSort(model);
   const rows: ChoiceRow[] = [];
   if (source !== null && source.choices.length > 0) {
     rows.push({
@@ -87,15 +93,17 @@ function useChoices(model: BrowseModel, touch: boolean): void {
       },
     });
   }
-  rows.push({
-    id: 'sort',
-    label: t('browse.sort.title'),
-    value: names.find(([id]) => id === order)?.[1] ?? '',
-    options: names.map(([id, label]) => ({ id, label, chosen: id === order })),
-    onChoose: (id) => {
-      if (id !== undefined) choose(id);
-    },
-  });
+  if (canSort) {
+    rows.push({
+      id: 'sort',
+      label: t('browse.sort.title'),
+      value: names.find(([id]) => id === order)?.[1] ?? '',
+      options: names.map(([id, label]) => ({ id, label, chosen: id === order })),
+      onChoose: (id) => {
+        if (id !== undefined) choose(id);
+      },
+    });
+  }
   if (category !== null && model.canHide(category)) {
     rows.push({
       id: 'hide',
@@ -137,6 +145,8 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
   const loading = useLateWords(useLoadingWords(model));
   const category = useStore(model.selected);
   const source = useSource(model);
+  const canSort = useCanSort(model);
+  const nameOf = useCategoryName();
   const facts = [count ?? loading, from === null ? null : t('live.from', from)]
     .filter((part) => part !== null)
     .join(' · ');
@@ -145,13 +155,17 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
       category === null ? null : (
         <>
           {source !== null && <Source model={model} source={source} />}
-          <SortSelect model={model} />
+          {canSort && <SortSelect model={model} />}
           {model.canHide(category) && (
-            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+            <CategoryOptionsButton
+              category={category}
+              hide={(c) => model.hide(c)}
+              nameOf={nameOf}
+            />
           )}
         </>
       ),
-    [model, category, source],
+    [model, category, source, canSort, nameOf],
   );
   useWall({
     size: 2,
@@ -202,6 +216,7 @@ function Posters(
   const Tile = useMemo(() => posterTile(model), [model]);
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  useGridPlace(model, shown);
   const still = useStill(model, items, gridId, !touch);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
@@ -229,7 +244,8 @@ function Posters(
   );
 }
 
-function Page({ model, from }: ModelProps & { readonly from: string | null }) {
+function Page(props: ModelProps & { readonly from: string | null; readonly switched: boolean }) {
+  const { model, from } = props;
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const mode = useUiMode();
@@ -240,7 +256,9 @@ function Page({ model, from }: ModelProps & { readonly from: string | null }) {
   const list = useStore(model.list);
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
-  const footed = useFooted(model.across);
+  const awaited = useFooted(model.across);
+  const lines = useGridLines(model);
+  const footed = lines === null ? awaited : lines.length > 0;
   const name = useOpenName(model);
   const count = useCount(model);
   const whose = useWhose(model, from);
@@ -249,6 +267,7 @@ function Page({ model, from }: ModelProps & { readonly from: string | null }) {
   // One arrives in the grid (05 §4.7): on its first poster, or the one left there.
   const restore = useRef(true);
   useFocusFollow(model);
+  useSwitchedFocus(props.switched, entry, gone);
   useChoices(model, touch);
 
   const around = touch ? (
@@ -328,11 +347,13 @@ function Page({ model, from }: ModelProps & { readonly from: string | null }) {
   );
 }
 
-/** The accounts together, or the account in use's: another model is another screen (US-69). */
+/** Salon's own, the accounts together, or the account in use's: another list is another screen (US-72). */
 export function PageBrowse({ host }: { readonly host: BrowseHost }) {
   const model = useStore(host.browse);
   const from = useStore(host.from);
-  return <Page key={model.across === undefined ? 'one' : 'together'} model={model} from={from} />;
+  const { screen = '' } = model;
+  const switched = useSwitched(screen);
+  return <Page key={screen} model={model} from={from} switched={switched} />;
 }
 
 export { browseScreen } from './browse-root.tsx';
