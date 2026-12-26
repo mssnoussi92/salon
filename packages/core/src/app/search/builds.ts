@@ -118,6 +118,10 @@ export function afterAnswer(
   return withPhase(plan, accountId, (one) => ({ ...one, phase: phaseAfter(one) }));
 }
 
+/** The answer to `onceADay` when the provider's server had its build of the day (ADR-0011 §1). */
+const DAY_USED = 409;
+export const isDayUsed = ({ httpStatus }: AppError): boolean => httpStatus === DAY_USED;
+
 /** Nothing that searches is there: no answer, or the server's own 502 in its place (ADR-0012 §11). */
 const isAway = ({ code, httpStatus }: AppError): boolean =>
   code === 'DEVICE_OFFLINE' ||
@@ -127,23 +131,38 @@ const isAway = ({ code, httpStatus }: AppError): boolean =>
  * `ensure` was refused, not answered, or not sent. With `retryAfterMs` it means "later" (CORE-01e):
  * another account's build runs, or too many calls, which is as true for the rest of the plan. When
  * the companion is away nobody else is asked either, until Search opens again. Anything else (this
- * account's login is lost, its address refused) is this account's alone.
+ * account's login is lost, its address refused) is this account's alone, and so is a server that had its
+ * build of the day, though that answer says until when.
  */
 export function afterEnsureFailed(
   plan: BuildPlan,
   accountId: AccountId,
   error: AppError,
   now: number,
+  limits: SearchLimits,
 ): BuildPlan {
   const { code, retryAfterMs } = error;
   return plan.map((one): PlannedBuild => {
     if (one.phase.at !== 'waiting') return one;
+    if (isDayUsed(error)) {
+      if (one.accountId !== accountId) return one;
+      const dayLeftMs = retryAfterMs ?? limits.indexMaxAgeMs;
+      return { ...one, phase: { at: 'gave-up', error: code, dayLeftMs } };
+    }
     if (retryAfterMs !== undefined) {
       const from = Math.max(one.phase.from, now + retryAfterMs);
       return { ...one, phase: { at: 'waiting', from } };
     }
     if (one.accountId !== accountId && !isAway(error)) return one;
-    return { ...one, phase: { at: 'gave-up', error: code } };
+    // No answer at all. A 502 says that nobody is behind the server, DEVICE_OFFLINE that nothing left.
+    const isLost =
+      one.accountId === accountId &&
+      code === 'COMPANION_UNAVAILABLE' &&
+      error.httpStatus === undefined;
+    return {
+      ...one,
+      phase: { at: 'gave-up', error: code, ...(isLost ? { mayHaveStarted: true as const } : {}) },
+    };
   });
 }
 

@@ -77,12 +77,24 @@ export interface GroupedPartsDeps
   readonly device: Omit<CopyChoiceDeps, 'takingPart'>;
 }
 
+/** Another reading of films and series: one of the two holds cards at a time. */
+interface OtherCards {
+  /** Those of its entry that is open, or was last. */
+  held(): readonly TitleCard[];
+  forget(): void;
+}
+
 export interface GroupedParts {
   readonly live: GroupedLive;
   readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly library: AccountsLibrary;
   /** Movies' and Series' open entry, one card for each title (US-71): one for the two. */
   readonly titleCards: TitleCards;
+  /**
+   * Salon's own entries (./salon-titles-parts.ts), whose cards go when `titleCards` opens one. `taken`: it
+   * opens an entry itself, so those of `titleCards` go.
+   */
+  shareCards(other: OtherCards): { taken(): void };
   /** The copy that a card opens (CORE-20, DESIGN.md §6). */
   readonly copyOf: (card: TitleCard) => AccountItem;
   /** Stars and minutes go by title: All accounts, two or more saved, an ended one included. */
@@ -121,10 +133,13 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   };
   const library = createAccountsLibrary(shared);
   const byTitle = goesByTitle(deps.view, accounts);
+  let other: OtherCards | undefined;
+  /** Which of the two opened an entry last. */
+  let isOther = false;
   const memory = createCardMemory({
     byTitle: () => byTitle.get(),
     // The next film of the grid that is open is known when it is left, too.
-    entry: () => titleCards.held(),
+    entry: () => (isOther ? (other?.held() ?? []) : titleCards.held()),
   });
   const { playback } = deps;
   const { turns } = shared;
@@ -140,11 +155,19 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     clock,
     log,
   });
-  const titleCards = createTitleCards({
+  const ofLists = createTitleCards({
     ...shared,
     titles,
     limits: { ...CARD_LIMITS, maxCopies: maxCopiesOf(deps.device.profile.limits.maxCategoryBytes) },
   });
+  const titleCards: TitleCards = {
+    ...ofLists,
+    open(...asked) {
+      isOther = false;
+      other?.forget();
+      return ofLists.open(...asked);
+    },
+  };
   const stopTogether = deps.view.together.subscribe((together) => {
     if (!together) titleCards.forget();
   });
@@ -155,6 +178,15 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     titles,
     library,
     titleCards,
+    shareCards(given) {
+      other = given;
+      return {
+        taken() {
+          isOther = true;
+          titleCards.forget();
+        },
+      };
+    },
     copyOf: (card) => copiesInOrder(card, copyChoice(choice, cards, card))[0],
     byTitle,
     cardOf(records) {

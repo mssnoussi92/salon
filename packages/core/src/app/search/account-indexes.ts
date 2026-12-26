@@ -2,8 +2,8 @@
 // 2): the one place that asks for a build, follows it and stops it. builds.ts says whose turn it is
 // and what an answer changes; this makes the calls, waits, and keeps what it learns.
 //
-// - Only while Search is open, or a smart category (US-64, OD-27): from `follow` to `leave`, one call
-//   at a time, never beside a stream. "Search is open" is said of either below.
+// - Only while Search is open, or a smart category (US-64, OD-27), or Movies or Series (OD-30): from `follow` to `leave`, one call
+//   at a time, never beside a stream. "Search is open" is said of each below.
 // - A build is this device's from the moment `ensure` is sent. One that may still run is stopped when
 //   something starts here, Search open or closed; nothing waits for that, the start least of all.
 // - A login is read for one `ensure` and goes with it: it is in no field here.
@@ -27,6 +27,7 @@ import {
   afterLeft,
   afterStatusFailed,
   afterStopped,
+  isDayUsed,
   isPlaying,
   mayHaveStarted,
   nextCall,
@@ -140,7 +141,7 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
   }
 
   function ensureFailed(id: AccountId, error: AppError): void {
-    change(id, afterEnsureFailed(plan.get(), id, error, clock.now()));
+    change(id, afterEnsureFailed(plan.get(), id, error, clock.now(), limits));
   }
 
   async function ensure(id: AccountId): Promise<void> {
@@ -164,11 +165,19 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
       return;
     }
     const known = refOf(id);
+    // Nobody asked for a section's: the companion holds OD-30's limit for the whole house.
+    const isSections = screen === 'section';
     let status: IndexStatus;
     try {
-      status = await index.ensure({ type: account.sourceType, config: account.config, secrets });
+      status = await index.ensure({
+        ...{ type: account.sourceType, config: account.config, secrets },
+        ...(isSections ? { onceADay: true as const } : {}),
+      });
     } catch (caught) {
       const error = toAppError(caught, 'search');
+      // A person asks now, in Search or a smart category, and is never refused by that limit: the
+      // account's turn stays, and goes without the part.
+      if (isDayUsed(error) && isSections && screen !== 'section') return;
       // The same login gives the same ID. Without one, that build can't be stopped (DESIGN.md §4).
       if (known !== null && mayHaveStarted(error)) noteAsked(id, known.indexId);
       ensureFailed(id, error);
@@ -290,6 +299,23 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
     },
     leave(by = 'search') {
       if (screen === by) leave();
+    },
+    async look(ids) {
+      const building = new Set<AccountId>();
+      for (const id of ids) {
+        const known = refOf(id);
+        if (known === null) continue;
+        try {
+          const status = await index.status(known.indexId);
+          // Not when another answer has said more meanwhile.
+          if (refOf(id) === known) remember(id, refOfStatus(status) ?? known);
+          if (status.state === 'building') building.add(id);
+        } catch (caught) {
+          if (toAppError(caught, 'search').httpStatus !== 404) throw caught;
+          if (refOf(id) === known) remember(id, null);
+        }
+      }
+      return building;
     },
     gone(id, indexId) {
       if (refOf(id)?.indexId !== indexId) return;

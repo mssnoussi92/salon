@@ -9,6 +9,11 @@ export { createSalonChannels, type SalonChannelsDeps } from './live-reading.ts';
 export { maxChannelsOf, SALON_READING } from './limits.ts';
 export { createSalonRails, type SalonRailsDeps } from './rails.ts';
 export { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
+export {
+  createSectionBuilds,
+  type SectionBuilds,
+  type SectionBuildsDeps,
+} from './section-builds.ts';
 export type {
   ListRead,
   Narrowing,

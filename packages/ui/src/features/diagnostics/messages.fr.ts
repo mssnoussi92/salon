@@ -4,7 +4,6 @@ import type { diagnosticsEn } from './messages.en.ts';
 
 export const diagnosticsFr = {
   'diagnostics.title': 'Diagnostic',
-  'diagnostics.back': 'Retour',
 
   'diagnostics.facts': 'À propos de cet appareil',
   'diagnostics.fact.app': 'Application',

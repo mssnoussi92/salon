@@ -100,7 +100,7 @@ export const liveEn = {
   'live.salon.hidden.unsaved': (name: string) =>
     `This device couldn’t save the choice: ${isolate(name)} will be back when Live TV opens again.`,
   /** Under the list: how much of the entry is read, and the count until all of it is. */
-  'live.salon.read': (read: string, lists: string) => `${read} lists of ${lists} read`,
+  'live.salon.read': (read: string, lists: string) => `Lists read: ${read} of ${lists}`,
   'live.salon.over': (channels: string) =>
     `${channels} channels are here. The others are in the provider’s categories.`,
   'live.salon.count.more': (count: string) => `${count} and more`,

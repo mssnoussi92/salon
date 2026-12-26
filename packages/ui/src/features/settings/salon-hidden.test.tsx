@@ -29,7 +29,7 @@ const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[
 
 async function start(salon: SettingsSalon | null, options: SettingsOptions = {}) {
   const s = await startSettings({ salon: () => Promise.resolve(salon), ...options });
-  if (options.uiMode !== 'touch') sync(() => s.button('Content').click());
+  sync(() => s.button('Content').click());
   await settle();
   return s;
 }
@@ -38,19 +38,22 @@ const adult = { showAdult: writable(false), setShowAdult: () => Promise.resolve(
 
 describe('what Hide took off Salon’s list', () => {
   it.each(['tv', 'desktop', 'touch'] as const)(
-    'the %s: how many, then each by its name; one chosen is back, and is said',
+    'the %s: how many, then each by its section and its name; one chosen is back, and is said',
     async (uiMode) => {
-      const salon = salonOf('live/ar/sport', 'live/fr/news');
+      const salon = salonOf('live/ar/sport', 'movie/fr/comedy');
       const s = await start(salon, { uiMode, adult });
       expect(row()?.textContent).toContain('Hidden from Salon’s categories');
       expect(row()?.textContent).toContain('2');
       sync(() => row()?.click());
       await settle();
-      expect(items().map((each) => each.textContent)).toEqual(['Arabic · Sport', 'French · News']);
+      expect(items().map((each) => each.textContent)).toEqual([
+        'Live TV · Arabic · Sport',
+        'Movies · French · Comedy',
+      ]);
       sync(() => items()[0]?.click());
       await settle();
       expect(salon.show).toHaveBeenCalledExactlyOnceWith('live/ar/sport');
-      expect(s.toasts()).toEqual(['Arabic · Sport is back in the list.']);
+      expect(s.toasts()).toEqual(['Live TV · Arabic · Sport is back in the list.']);
       expect(row()?.textContent).toContain('1');
     },
   );
@@ -68,8 +71,8 @@ describe('what Hide took off Salon’s list', () => {
     expect(items()).toEqual([]);
   });
 
-  it('nothing hidden, one account, or another section’s entry: no row', async () => {
-    for (const salon of [salonOf(), null, salonOf('movie/fr/comedy')]) {
+  it('nothing hidden, one account, or an entry that Salon no longer has: no row', async () => {
+    for (const salon of [salonOf(), null, salonOf('movie/fr/gone' as never)]) {
       await start(salon, { adult });
       expect(row()).toBeNull();
       stopSettings();

@@ -26,6 +26,7 @@ import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
 import { titlesIn } from './titles.ts';
+import { createServerDays } from './server-days.ts';
 import type { BuildRequest, FileProblem } from './types.ts';
 
 /** An address and a login, each at its limit. */
@@ -102,6 +103,7 @@ export const index: CompanionModule = {
       key: hmacKey,
       rule: addressRuleOf(config),
       files,
+      days: createServerDays({ dir, now, log }),
       startBuild(input, onStep) {
         if (!isRoomy) residents.clear();
         return startBuild(input, onStep);
@@ -141,7 +143,7 @@ export const index: CompanionModule = {
       return answer;
     }
 
-    app.post<{ Body: BuildRequest }>(
+    app.post<{ Body: BuildRequest & { readonly onceADay?: true } }>(
       '/builds',
       {
         bodyLimit: BUILD_BODY_LIMIT,
@@ -156,10 +158,15 @@ export const index: CompanionModule = {
           );
           throw new ApiError(400, 'invalid-body', fields);
         }
-        const answer = builds.ask({ type: 'xtream', ...account.value });
+        const onceADay = body.onceADay === true;
+        const answer = builds.ask({ type: 'xtream', ...account.value }, { onceADay });
         if (answer === undefined) {
           reply.header('retry-after', RETRY_AFTER_S);
           throw new ApiError(503, 'build-running');
+        }
+        if ('dayLeftMs' in answer) {
+          reply.header('retry-after', Math.ceil(answer.dayLeftMs / 1_000));
+          throw new ApiError(409, 'server-day-used');
         }
         return reply.code(answer.state === 'building' ? 202 : 200).send(answer);
       },

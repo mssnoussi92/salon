@@ -13,6 +13,7 @@ import {
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type SessionHold,
+  type AccountItem,
   type TitleCard,
 } from '@salon/core/app';
 import { capabilityProfileFor } from '@salon/core/capabilities';
@@ -502,6 +503,49 @@ describe('the parts', () => {
       LIBRARY_STORES.settings,
       expect.objectContaining({ key: OTHER_SOURCES_SETTING, value: 'off' }),
     );
+  });
+
+  it('a version that a page’s details rule out isn’t the next one of another, until it plays (US-71)', () => {
+    const given = deps(2);
+    const copy = (id: string) => ({
+      accountId: A,
+      libraryKey: '01'.repeat(16),
+      item: { kind: 'movie', id, name: 'Larkhollow', title: 'Larkhollow', container: 'mp4' },
+      itemKey: itemKeyOf('01'.repeat(16) as LibraryKey, 'movie', id),
+      langHint: [],
+    });
+    const [first, second] = [copy('1'), copy('2')] as unknown as [AccountItem, AccountItem];
+    const card: TitleCard = { key: first.itemKey, sources: [first, second] };
+    const parts = createSourcesParts({
+      ...given,
+      household: {
+        load: () => Promise.resolve(null),
+        loaded: () => ({ cards: { begun: () => null } }) as never,
+        takingPart: writable([A, B]),
+        languages: () => [],
+      },
+    });
+    const dts = { audio: 'dts' };
+    expect(parts.player.versionInstead(card, second, dts)).toBe(first);
+    // Known from now on: nothing starts it in the other one's place.
+    expect(parts.player.versionInstead(card, first, dts)).toBeNull();
+    const state = given.playback.state as WritableStore<PlaybackState>;
+    state.set({ s: 'starting', ctx: second } as unknown as PlaybackState);
+    expect(parts.player.versionInstead(card, second, dts)).toBe(first);
+    state.set({ s: 'playing', ctx: second } as unknown as PlaybackState);
+    expect(parts.player.hasPlayed(second)).toBe(true);
+    expect(parts.player.hasPlayed(first)).toBe(false);
+    expect(parts.player.versionInstead(card, second, dts)).toBeNull();
+    expect(parts.player.versionInstead(card, first, dts)).toBe(second);
+    parts.dispose();
+  });
+
+  it("the film's page reads the stored choice, though Settings, never opened, still says the default (US-71)", async () => {
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 };
+    const kept = { ...db, get: vi.fn(() => Promise.resolve(stored)) } as unknown as Db;
+    const parts = createSourcesParts({ ...deps(2), db: kept, mode: writable('auto') });
+    await vi.waitFor(() => expect(parts.player.mode.get()).toBe('off'));
+    parts.dispose();
   });
 
   it("Settings' store that couldn't read the record (Ask me) doesn't write over it", async () => {

@@ -294,7 +294,7 @@ describe('TV and desktop', () => {
       starsOf(favourite(MONDAY, filmOf(MONDAY, 1))),
     ]);
     const b = await start(all);
-    expect(railNames(b)[0]).toContain(browseEn['browse.favourites']);
+    expect(railNames(b)[0]).toContain('Favourites');
     expect(posters(b)).toEqual(['Shared 90', 'Film 1 of Trial Monday']);
     expect(findSwitch(b)).toBeUndefined();
     expect(main(b)).not.toContain('From:');

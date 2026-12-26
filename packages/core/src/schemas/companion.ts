@@ -86,11 +86,13 @@ const textOf = (longest: number) => v.pipe(v.string(), v.maxLength(longest));
  * for the one source type whose whole lists the server can read. The limits are those of an account
  * a device has saved: `scheme://host:port` (a name has 253 characters at most), and the longest
  * login the Xtream form takes (`MAX_CREDENTIAL_LENGTH`). The source's own parser reads them after.
+ * `onceADay` is a section's that opened (US-72): a companion from before it drops it, and builds.
  */
 export const IndexBuildRequestSchema = v.object({
   type: v.literal('xtream'),
   config: v.object({ baseUrl: textOf(300) }),
   secrets: v.object({ username: textOf(256), password: textOf(256) }),
+  onceADay: v.exactOptional(v.literal(true)),
 });
 
 type IndexStep = NonNullable<IndexStatus['step']>;

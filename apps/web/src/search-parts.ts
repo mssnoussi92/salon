@@ -13,6 +13,7 @@ import {
   createIndexCalls,
   createLibraryLanguages,
   createSearchService,
+  type AccountIndexes,
   type AccountIndexesDeps,
   type CompanionClientLite,
   type IndexCallsDeps,
@@ -40,6 +41,13 @@ export type SearchAcross = Pick<GroupedParts, 'languages' | 'turns'>;
 export interface SearchParts {
   /** The search over `across`, made once for each. */
   service(across: SearchAcross | null): SearchService;
+  /** Every account's index, and what asks them: Salon's own films and series share them (US-72). */
+  readonly home: {
+    readonly indexes: AccountIndexes;
+    readonly index: ReturnType<typeof createIndexCalls>;
+    readonly capabilities: SearchPartsDeps['companion']['capabilities'];
+    readonly askCapabilities: () => unknown;
+  };
   dispose(): void;
 }
 
@@ -63,6 +71,12 @@ export function createSearchParts(deps: SearchPartsDeps): SearchParts {
       turns: createAccountTurns(shared.accounts, shared.clock),
     });
   return {
+    home: {
+      indexes,
+      index,
+      capabilities: companion.capabilities,
+      askCapabilities: () => companion.start(),
+    },
     service(across) {
       if (made === undefined || made.across !== across) {
         made?.search.dispose();

@@ -21,9 +21,10 @@ import tvStyles from '../../shell/tv/tv.module.css';
 import type { AppContext } from '../../shell/types.ts';
 import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
-import { isFavourites } from '../live/lists.ts';
-import type { BrowseModel } from './browse-view.ts';
+import { useCategoryName } from '../live/entries.ts';
+import type { BrowseEntry, BrowseModel } from './browse-view.ts';
 import { markerOf, progressFacts, type Marker } from './markers.ts';
+import { countOf } from './rules.tsx';
 
 const NO_CHIPS: readonly LanguageChip[] = [];
 
@@ -227,8 +228,6 @@ export function WallPlaceholder() {
   return <PosterCardSkeleton words={false} />;
 }
 
-const COUNT = { movie: 'browse.movie.count', series: 'browse.series.count' } as const;
-
 /**
  * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, "Watched" or how much
  * of it is left (05 §2.3: in words where there is room), its language chips;
@@ -240,6 +239,7 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
   const app = useApp();
   const { engine, scoped } = useFocusEngine();
   const { t, format } = useTranslator();
+  const nameOf = useCategoryName();
   const host = useRef<HTMLDivElement>(null);
   const words = useMemo(() => {
     const focused = (): ItemSummary | undefined => {
@@ -248,16 +248,25 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
         ? model.items.get()[at.index]
         : undefined;
     };
+    /** The row to the other list, with the remote on it: OK alone opens it (US-72). */
+    const way = (): BrowseEntry | undefined => {
+      const at = engine.focused.get();
+      const rail = model.rail.get();
+      if (at?.id !== scoped('rail') || at.index === undefined || rail.s !== 'ready') {
+        return undefined;
+      }
+      const entry = rail.shown[at.index];
+      return entry?.salon?.isWay === true ? entry : undefined;
+    };
     return (): WallWords => {
+      const other = way();
+      if (other !== undefined) return { title: nameOf(other), facts: t('live.salon.way') };
       const on = focused();
       if (on === undefined) {
         const entry = model.selected.get();
         return {
-          title: entry === null ? '' : isFavourites(entry) ? t('browse.favourites') : entry.name,
-          facts:
-            model.list.get().s === 'ready'
-              ? t(COUNT[model.section.kind], model.items.get().length)
-              : '',
+          title: entry === null ? '' : nameOf(entry),
+          facts: model.list.get().s === 'ready' ? countOf(t, model, model.items.get().length) : '',
         };
       }
       const facts: string[] = [];
@@ -278,7 +287,7 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       }
       return { title: on.title, facts: facts.join(', '), chips: model.chips.get().all(on) };
     };
-  }, [model, engine, scoped, t, format]);
+  }, [model, engine, scoped, t, format, nameOf]);
 
   useLayoutEffect(() => {
     const board = new WallBoard(app.clock, 1078, true, (chips, into) =>
@@ -294,6 +303,8 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
     follow();
     const stops = [
       engine.focused,
+      model.rail,
+      ...(model.across?.salon === undefined ? [] : [model.across.salon.reading]),
       model.selected,
       model.list,
       model.items,

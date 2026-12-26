@@ -9,7 +9,8 @@
 // - Every refusal, no answer and an answer that isn't an index's: COMPANION_UNAVAILABLE, with
 //   `httpStatus` when something answered. A device that knows it is offline says DEVICE_OFFLINE.
 // - With `retryAfterMs`, the refusal means "later", not "not there": on `ensure`, a 503 while
-//   another account's build runs. A 404 on `status` and `search`: nobody has built that index, or it
+//   another account's build runs. A 409 is `ensure`'s alone: the provider's server had its build of the
+//   day, and `retryAfterMs` is what is left of it (`onceADay`). A 404 on `status` and `search`: nobody has built that index, or it
 //   is gone. On `titles` it may also be there without what a filter asks (a file of format 1).
 // - `ensure` sends the account's login. Nothing here logs, and an error names fields, never values.
 import { fail, type OperationId, type Result } from '../../domain/index.ts';
@@ -118,8 +119,9 @@ export function createIndexCalls(deps: IndexCallsDeps): IndexCalls {
   }
 
   return {
-    async ensure({ type, config, secrets }) {
-      const request = post('/builds', { type, config, secrets }, 'index-ensure');
+    async ensure({ type, config, secrets, onceADay }) {
+      const source = { type, config, secrets, ...(onceADay === undefined ? {} : { onceADay }) };
+      const request = post('/builds', source, 'index-ensure');
       return read(await ask(request), statusOf);
     },
     async status(indexId) {

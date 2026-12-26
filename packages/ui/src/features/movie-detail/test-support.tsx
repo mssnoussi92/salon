@@ -14,6 +14,7 @@ import {
   type CatalogueService,
   type LibraryService,
   type OneLibrary,
+  type OtherSourcesMode,
   type PlayabilityService,
   type RouteSelectorHandle,
   type TrackService,
@@ -44,6 +45,7 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
+import { pseudoCatalogue } from '../../i18n/pseudo.ts';
 import type { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
@@ -177,7 +179,14 @@ export function fakeAcross(
 }
 
 /** The other sources' parts for the pages (US-71): the core's own list, over a finder a test answers. */
-export function sourceLists(accounts: readonly SavedPage[]) {
+export function sourceLists(
+  accounts: readonly SavedPage[],
+  o: {
+    readonly mode?: OtherSourcesMode;
+    readonly versionInstead?: SourceLists['versionInstead'];
+    readonly hasPlayed?: SourceLists['hasPlayed'];
+  } = {},
+) {
   const results = writable<readonly AccountSearch[]>([]);
   const find = vi.fn<SourceFinder['find']>(() => ({ results, done: new Promise(() => undefined) }));
   const views = writable(
@@ -189,7 +198,11 @@ export function sourceLists(accounts: readonly SavedPage[]) {
       countdown: { band: 'none' },
     })) as unknown as readonly AccountView[], // only what the list reads
   );
+  const mode = writable<OtherSourcesMode>(o.mode ?? 'auto');
   const lists: SourceLists = {
+    mode,
+    versionInstead: o.versionInstead ?? (() => null),
+    hasPlayed: o.hasPlayed ?? (() => false),
     listWith,
     copies: (card, open) =>
       createCardCopies({ accounts: views, finder: { find } }, card, open, {
@@ -197,7 +210,7 @@ export function sourceLists(accounts: readonly SavedPage[]) {
         languages: [],
       }),
   };
-  return { results, find, load: () => Promise.resolve(lists) };
+  return { results, find, mode, load: () => Promise.resolve(lists) };
 }
 
 /** A film's detail as `get_vod_info` gives it, with made-up words. */
@@ -346,6 +359,8 @@ export function stopDetails(): void {
 export interface DetailOptions {
   readonly uiMode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
+  /** The pseudo-locale: every text 35 % longer (US-61 AC1). */
+  readonly pseudo?: boolean;
   /** Set before the shell starts (the first request is made at mount). */
   readonly catalogue?: DetailCatalogue;
   /** The library (CORE-11b): the page's ☆ Favourite (US-39); none by default. */
@@ -366,7 +381,10 @@ export interface DetailOptions {
 
 /** The shell with Movies at `/movies`, the film detail it opens, and the player. No header. */
 export async function startDetail(options: DetailOptions = {}): Promise<Detail> {
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await createI18n({
+    deviceLanguage: options.locale ?? 'en-GB',
+    ...(options.pseudo === true ? { pseudo: pseudoCatalogue } : {}),
+  });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const active = writable<DetailAccount | null>(ACCOUNT);
   const catalogue = options.catalogue ?? detailCatalogue();

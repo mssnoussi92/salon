@@ -745,7 +745,8 @@ describe('the channel watched last (CORE-11e)', () => {
     await next.shell.context.services.library?.ready();
     expect(next.shell.context.services.library?.lastChannel.get()).toEqual(last);
     next.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
     const row = (): HTMLButtonElement | undefined =>
       [...document.querySelectorAll<HTMLButtonElement>('#app main button')].find(
@@ -1156,8 +1157,8 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
   );
 });
 
-describe('Movies across the accounts (US-69c, US-71)', () => {
-  it('one account: its own Movies; two: one rail, a film that both have once, and its page', async () => {
+describe('Movies across the accounts (US-69c, US-71, US-72)', () => {
+  it('one account: its own Movies; two: Salon’s categories, a film that both have once, and its page', async () => {
     const cached = (data: unknown): unknown => ({
       data,
       fetchedAt: 0,
@@ -1185,31 +1186,27 @@ describe('Movies across the accounts (US-69c, US-71)', () => {
       worker.posted.filter((one) => (one as { method?: unknown }).method === 'catalogue.items')
         .length;
     const started = await start(page, { worker: () => worker, storage: createMemoryStorage() });
-    const openMovies = async (): Promise<void> => {
+    const openMovies = async (heading: string): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
-      await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toBe(heading), FIRST_CHUNK);
     };
     const from = (): HTMLButtonElement | undefined =>
       [...document.querySelectorAll<HTMLButtonElement>('#app [aria-haspopup="menu"]')].find(
         (each) => each.textContent?.startsWith('From'),
       );
     await logIn();
-    await openMovies();
+    await openMovies('Example Films · 1 film');
     expect(from()).toBeUndefined();
     expect(page.location.hash).toBe('#/movies');
 
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openMovies();
-    // Both lists are read, and the film is there once: nothing to choose, no account named.
-    await vi.waitFor(() => expect(reads()).toBe(3));
-    await vi.waitFor(() =>
-      expect(document.querySelector('#app main')?.textContent).not.toContain('Loading the other'),
-    );
-    expect(listHeading()).toBe('Example Films · 1 film');
+    // The name says neither a language nor a theme. Both lists are read, and the film is there once.
+    await openMovies('Language not said · Others · 1 film');
+    expect(reads()).toBe(3);
+    expect(page.location.hash).toBe('#/movies');
     expect(from()).toBeUndefined();
-    expect(page.location.hash).toBe('#/movies/c/9');
     const poster = [...document.querySelectorAll<HTMLElement>('#app main [data-focus-index]')].find(
       (each) => each.closest('nav') === null,
     );
@@ -1526,7 +1523,8 @@ describe('Settings → Data and privacy (US-53)', () => {
     const started = await start(page, { worker: () => worker, storage: memory });
     await logIn();
     started.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
     await vi.waitFor(() => row('Clear catalogue cache').click());
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Clear the catalogue cache?'));
@@ -1954,9 +1952,12 @@ describe('Export and import (US-41)', () => {
     const started = await start(page, { worker: () => fakeWorker(SESSION_ANSWERS), ...parts });
     await logIn();
     started.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
-    await vi.waitFor(() => expect(document.querySelector('#app main h2')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app main h2')?.textContent).toBe('Data and privacy'),
+    );
     const rows = [...document.querySelectorAll('#app main section button')];
     const names = rows.map((row) => row.textContent ?? '');
     await app?.stop();

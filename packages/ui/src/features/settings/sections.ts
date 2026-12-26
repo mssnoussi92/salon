@@ -44,12 +44,9 @@ function liveTogether(deps: SettingsParts): boolean {
   return (deps.liveTogether?.accounts.list.get().length ?? 0) >= 2;
 }
 
-/** Live TV's entries taken off Salon's list: the only list that has them so far (US-72 AC12). */
+/** The entries taken off Salon's list, of every kind (US-72 AC12). */
 export const hiddenOf = (deps: Pick<SettingsParts, 'salon'>): readonly SalonCategory[] =>
-  (deps.salon?.value.get().hidden ?? []).flatMap((id) => {
-    const category = salonCategoryOf(id);
-    return category?.kind === 'live' ? [category] : [];
-  });
+  (deps.salon?.value.get().hidden ?? []).flatMap((id) => salonCategoryOf(id) ?? []);
 
 function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
   const pages = deps.pages ?? {};

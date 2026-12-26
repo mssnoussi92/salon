@@ -816,6 +816,87 @@ describe('the entry that is open', () => {
     expect(cardsOf(visit).every((card, at) => card === all[at])).toBe(true);
   });
 
+  describe('the pages of many accounts, put together a slice at a time', () => {
+    const twelve = Array.from({ length: 12 }, (_, at) => at + 1);
+    function ofTwelve(isSlow: boolean): ReturnType<typeof setupTitles> {
+      const t = setupTitles({ accounts: twelve, pages: SMALL, isSlow });
+      for (const n of twelve) {
+        t.at(n).titles = films(`Tern ${String(n % 5)}`, 25, 1_000 + n, 1 + (n % 3));
+        t.at(n).ms.titles = 20 + n * 40;
+      }
+      return t;
+    }
+
+    it('gives the cards that one go gives, and asks the same pages', async () => {
+      const [t, plain] = [ofTwelve(true), ofTwelve(false)];
+      const both = [t, plain].map((one) => ({ one, visit: one.service.open(TOP) }));
+      for (const count of [0, 6, 18, 30]) {
+        for (const { one, visit } of both) {
+          visit.hold(count);
+          await one.run(2 * SECOND);
+        }
+        const [mine, whole] = both.map(({ visit }) => [drawn(visit), countOf(visit)]);
+        expect(mine).toEqual(whole);
+      }
+      expect(t.asked().sort()).toEqual(plain.asked().sort());
+    });
+
+    it('shows the cards of before until it is whole, and loads while there is none', async () => {
+      const t = ofTwelve(true);
+      const visit = t.service.open(TOP);
+      const seen = new Set<number>();
+      visit.state.subscribe(() => seen.add(cardsOf(visit).length));
+      await t.run(2 * SECOND);
+      // Never an empty list that is ready, nor a part of one.
+      expect([...seen]).toEqual([10]);
+    });
+
+    it('left in the middle: it stops, and what came is there on the way back', async () => {
+      const t = ofTwelve(true);
+      const visit = t.service.open(TOP);
+      await t.run(togetherMs);
+      // The join has begun, and no slice after its first one has run.
+      expect(drawn(visit)).toEqual(['loading']);
+      visit.close();
+      await t.run(HOUR);
+      expect(visit.state.get()).toEqual({ s: 'loading' });
+      const again = t.service.open(TOP);
+      await t.run(2 * SECOND);
+      expect(drawn(again)).toHaveLength(10);
+    });
+
+    it('the person who goes down meanwhile keeps the cards up to there; settled, they are in order', async () => {
+      const t = ofTwelve(true);
+      t.at(12).ms.titles = SECOND;
+      t.at(12).titles = films('Quill', 25, 1_005);
+      const visit = t.service.open(TOP);
+      await t.run(SECOND - 100);
+      const before = drawn(visit);
+      await t.run(105);
+      // The late account has answered, and its titles are being put in.
+      visit.hold(8);
+      await t.run(SECOND);
+      expect(drawn(visit).slice(0, 8)).toEqual(before.slice(0, 8));
+      visit.settle();
+      await t.run(SECOND);
+      expect(drawn(visit)).not.toEqual(before);
+      expect(drawn(visit).some((name) => name.startsWith('Quill'))).toBe(true);
+    });
+
+    it('what a library hides goes at once, in the middle too', async () => {
+      const t = ofTwelve(true);
+      const visit = t.service.open(TOP);
+      await t.run(2 * SECOND);
+      visit.need(30);
+      t.remove(3);
+      expect(drawn(visit).some((name) => name.split(' ').slice(-1)[0] === '3')).toBe(false);
+      await t.run(2 * SECOND);
+      expect(cardsOf(visit).length).toBeGreaterThanOrEqual(30);
+      t.service.dispose();
+      expect(t.time.pending()).toBe(0);
+    });
+  });
+
   it('lets everything go when the app stops', async () => {
     const t = setupTitles({ indexed: [1] });
     const visit = t.service.open(TOP);

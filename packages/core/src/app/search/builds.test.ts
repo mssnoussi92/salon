@@ -136,7 +136,7 @@ describe('what an answer changes', () => {
       httpStatus: 503,
       retryAfterMs: 15_000,
     });
-    const now = afterEnsureFailed(plan(missing(A), fresh(B), missing(C)), A, later, NOW);
+    const now = afterEnsureFailed(plan(missing(A), fresh(B), missing(C)), A, later, NOW, LIMITS);
     expect(nextCall(now, NOW)).toEqual({ call: 'ensure', accountId: A, at: NOW + 15_000 });
     expect(phases(now)).toEqual(['waiting', 'rest', 'waiting']);
   });
@@ -146,7 +146,7 @@ describe('what an answer changes', () => {
     ['a 502 in its place', appError('COMPANION_UNAVAILABLE', 'search', { httpStatus: 502 })],
     ['the device is offline', appError('DEVICE_OFFLINE', 'search')],
   ])('no companion (%s) ends it for all of them, until Search opens again', (_, error) => {
-    const now = afterEnsureFailed(plan(missing(A), missing(B)), A, error, NOW);
+    const now = afterEnsureFailed(plan(missing(A), missing(B)), A, error, NOW, LIMITS);
     expect(phases(now)).toEqual(['gave-up', 'gave-up']);
     expect(nextCall(now, NOW)).toBeNull();
   });
@@ -155,8 +155,30 @@ describe('what an answer changes', () => {
     ['its login is lost', appError('STORAGE_LOST', 'search')],
     ['the companion refuses it', appError('COMPANION_UNAVAILABLE', 'search', { httpStatus: 400 })],
   ])('one account that can’t be asked for (%s) leaves the turn to the next', (_, error) => {
-    const now = afterEnsureFailed(plan(missing(A), missing(B)), A, error, NOW);
+    const now = afterEnsureFailed(plan(missing(A), missing(B)), A, error, NOW, LIMITS);
     expect(phases(now)).toEqual(['gave-up', 'waiting']);
+    expect(nextCall(now, NOW)?.accountId).toBe(B);
+  });
+
+  it.each([
+    ['no answer', appError('COMPANION_UNAVAILABLE', 'search'), { mayHaveStarted: true }],
+    ['a 502', appError('COMPANION_UNAVAILABLE', 'search', { httpStatus: 502 }), {}],
+    ['the device is offline', appError('DEVICE_OFFLINE', 'search'), {}],
+  ])('after %s the build may have started: only without any answer', (_, error, may) => {
+    const before = plan(missing(A), missing(B));
+    const [asked, other] = afterEnsureFailed(before, A, error, NOW, LIMITS);
+    const gaveUp = { at: 'gave-up', error: error.code };
+    expect(asked?.phase).toEqual({ ...gaveUp, ...may });
+    expect(other?.phase).toEqual(gaveUp);
+  });
+
+  it('a server that had its build of the day is that account’s alone, and says for how long', () => {
+    const used = appError('COMPANION_UNAVAILABLE', 'search', {
+      httpStatus: 409,
+      retryAfterMs: 3_600_000,
+    });
+    const now = afterEnsureFailed(plan(missing(A), missing(B)), A, used, NOW, LIMITS);
+    expect(now[0]?.phase).toMatchObject({ at: 'gave-up', dayLeftMs: 3_600_000 });
     expect(nextCall(now, NOW)?.accountId).toBe(B);
   });
 

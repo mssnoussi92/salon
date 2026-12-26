@@ -68,7 +68,6 @@ export const languagesEn = {
   /** Settings → Content languages (US-63b; US-63 AC10; 05 §4.12.1, §4.16, §4.17). */
   'languages.settings.title': 'Content languages',
   'languages.settings.intro': 'Salon shows the categories in these languages.',
-  'languages.back': 'Back',
   /**
    * Whose choices show, with two or more servers among the saved accounts (US-68; 05 §4.17):
    * "Choices for: Trial Monday · Backup ▾", its list's title, and the line under it when the

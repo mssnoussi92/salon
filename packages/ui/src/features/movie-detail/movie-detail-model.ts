@@ -16,7 +16,8 @@
 //   place (AC10), with the same list, and the grid then lands on it.
 // - Across the accounts the star and the point are the title's, whichever copy is open (US-71 AC7, AC8;
 //   title.ts). Sources lists its copies (AC6, page-sources.ts): one chosen there plays from the title's
-//   minute as its own film, and once it has been begun Back shows its page in this one's place.
+//   minute as its own film, and once it has been begun Back shows its page in this one's place. So does the
+//   version that Play has instead of a copy that this device is known not to play (OD-26, `instead`).
 // - ☆ Favourite (US-39 AC1): the film in the library's Favourites (CORE-11b), with its duration
 //   once the details give it (Continue watching words it, 05 §4.5).
 // - Its playability on this device (US-28): US-43's answer for the film, its container and the
@@ -29,7 +30,7 @@
 //   section's categories, read once in the background (categories.ts); with a Sub chip and a
 //   container whose subtitles this device can't show, "Subtitles may not show on this device" (US-44
 //   AC9, TrackService's rule).
-import type { CatalogueService, SourceCandidate } from '@salon/core/app';
+import type { AccountItem, CatalogueService } from '@salon/core/app';
 import {
   itemKeyOf,
   toAppError,
@@ -58,7 +59,7 @@ import { completed, takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, sayRemoved, type ResumePoint } from './resume.ts';
-import { pageSources, type PageSources } from './page-sources.ts';
+import { pageSources, type PageSources, type VersionInstead } from './page-sources.ts';
 import { pageTitle } from './title.ts';
 import type { Handoff, MovieDetailDeps, SourceLists } from './types.ts';
 
@@ -97,6 +98,13 @@ export interface MovieDetailModel extends ScreenModel {
    * (AC3); false with no film or no active account. "Try here anyway" does the same (US-28 AC4).
    */
   play(): boolean;
+  /**
+   * This device is known not to play the page's copy, and its account has another version (OD-26; 05 §4.8):
+   * Play starts that one (`byItself`), or it is offered first. Null else.
+   */
+  readonly instead: ReadableStore<VersionInstead | null>;
+  /** "Play another version", while `instead` offers one. */
+  playAnother(): boolean;
   /** ↺ Start over: the film from its start, its resume point kept until a new one is saved. */
   startOver(): boolean;
   /** ⋯ More → "Remove from Continue watching" (AC4): resolves with whether the record went. */
@@ -129,8 +137,11 @@ export interface MovieDetailModel extends ScreenModel {
   back(): void;
 }
 
+/** A copy as Play takes it. */
+type Copy = Pick<AccountItem, 'accountId' | 'item' | 'itemKey' | 'langHint'>;
+
 interface ChosenCopy {
-  readonly copy: SourceCandidate;
+  readonly copy: Copy;
   readonly list: FilmList | null;
 }
 
@@ -222,9 +233,6 @@ export function createMovieDetailModel(
           ),
         );
   const reader = playabilityReader(ctx.services, deps.session.active);
-  const playable = derived([item, detail, deps.session.active, reader.changes], ([film, state]) =>
-    film === null ? null : reader.of(film, state.s === 'ready' ? state.detail : undefined),
-  );
 
   /** The film as the controller takes it; null until it is known, or with no active account. */
   function contextOf(startAtSec?: number): PlayContext | null {
@@ -261,27 +269,54 @@ export function createMovieDetailModel(
   }
 
   let copyChosen: ChosenCopy | null = null;
-  const sources = pageSources(title, deps.sources, playCopy);
+  const sources = pageSources(title, deps.sources, playCopy, () => {
+    start(resume.get()?.atSec);
+  });
+  const instead: ReadableStore<VersionInstead | null> =
+    sources?.instead(
+      derived([detail], ([state]) => (state.s === 'ready' ? state.detail.codecs : undefined)),
+    ) ?? writable(null);
+  const playable = derived(
+    [
+      item,
+      detail,
+      deps.session.active,
+      instead,
+      sources?.played ?? writable(false),
+      reader.changes,
+    ],
+    ([film, state, , other, played]) => {
+      if (film === null) return null;
+      const own = reader.of(film, state.s === 'ready' ? state.detail : undefined);
+      // It has played here: no rule stands against it, nor another app before it.
+      if (played && own !== null) return { ...own, badge: null, tryHere: false, lead: null };
+      if (other?.byItself !== true || own === null) return own;
+      // What Play starts has the badge. Another app, or the link, is still of the page's own copy.
+      const next = reader.of(other.copy.item);
+      return next === null ? own : { ...next, external: own.external, lead: null };
+    },
+  );
 
   /**
    * A copy of the card is what the person chose, with its own record; one that the finder found
    * stands for the film on the page (DESIGN.md §7's table).
    */
-  function playCopy(candidate: SourceCandidate, lists: SourceLists): void {
+  function playCopy(candidate: Copy, lists: SourceLists, fromStart = false): boolean {
     const now = title?.shown.get() ?? null;
     const base = contextOf();
-    if (now === null || base === null) return;
+    if (now === null || base === null) return false;
     const { accountId, item: film, itemKey, langHint } = candidate;
     const onCard = now.card.sources.some((copy) => copy.itemKey === itemKey);
-    const startAtSec = onCard
+    const minute = onCard
       ? ctx.services.across?.loaded()?.minuteOf(now.card, itemKey, undefined)?.positionSec
       : resume.get()?.atSec;
+    const startAtSec = fromStart ? undefined : minute;
     const zapList =
       base.zapList !== undefined && onCard
         ? lists.listWith(base.zapList, candidate, base.accountId)
         : base.zapList;
     copyChosen = onCard ? { copy: candidate, list: zapList ?? null } : null;
-    deps.player.play(ctx.navigation, {
+    return deps.player.play(ctx.navigation, {
       accountId,
       item: film,
       itemKey,
@@ -290,6 +325,17 @@ export function createMovieDetailModel(
       ...(onCard ? {} : { origin: now.copy }),
       ...(zapList === undefined ? {} : { zapList }),
     });
+  }
+
+  /**
+   * Plays the version that stands for this copy; false when there is none, or when Play only comes after
+   * it (Ask me). From the start goes with the first key.
+   */
+  function playInstead(fromStart: boolean): boolean {
+    const other = instead.get();
+    const lists = sources?.loaded() ?? null;
+    if (other === null || lists === null) return false;
+    return (other.byItself || fromStart) && playCopy(other.copy, lists, fromStart);
   }
 
   const read = readCategories(catalogue, 'movie');
@@ -344,12 +390,20 @@ export function createMovieDetailModel(
     chips: languages.chips,
     subtitleNotice,
 
+    instead,
+
     play() {
-      return start(resume.get()?.atSec);
+      return playInstead(false) || start(resume.get()?.atSec);
+    },
+
+    playAnother() {
+      const other = instead.get();
+      const lists = sources?.loaded() ?? null;
+      return other !== null && lists !== null && playCopy(other.copy, lists);
     },
 
     startOver() {
-      return start(undefined);
+      return playInstead(true) || start(undefined);
     },
 
     removeFromContinue() {

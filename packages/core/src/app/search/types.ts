@@ -207,7 +207,14 @@ export type BuildPhase =
       readonly askAt: number;
     }
   /** Not asked for again while Search is open. Without `error`: another screen stopped it. */
-  | { readonly at: 'gave-up'; readonly error?: ErrorCode };
+  | {
+      readonly at: 'gave-up';
+      readonly error?: ErrorCode;
+      /** `ensure` was sent and got no answer: the companion may have started the build all the same. */
+      readonly mayHaveStarted?: true;
+      /** Not started: the provider's server had its build of the day, for this long still (`onceADay`). */
+      readonly dayLeftMs?: number;
+    };
 
 /** One account of a plan. */
 export interface PlannedBuild {
@@ -225,8 +232,11 @@ export interface PlannedBuild {
 /** Whose index is asked for, in this order, one at a time: the account in use first. */
 export type BuildPlan = readonly PlannedBuild[];
 
-/** The screens that ask for builds (OD-23 item 2, OD-27): Search, and a smart category (US-64). */
-export type IndexScreen = 'search' | 'smart';
+/**
+ * The screens that ask for builds: Search (OD-23 item 2), a smart category (OD-27), and Movies or Series
+ * with Salon's own categories (OD-30; ../salon/section-builds.ts says which accounts, once a day).
+ */
+export type IndexScreen = 'search' | 'smart' | 'section';
 
 interface FollowOptions {
   /** Default: Search. */
@@ -269,6 +279,12 @@ export interface AccountIndexes {
    * other screen has followed since: a screen may open before the one it replaces has closed.
    */
   leave(by?: IndexScreen): void;
+  /**
+   * Asks how the known indexes of these accounts are, one after another, and starts nothing: another
+   * device may have built one since (`refOf`). Gives the accounts whose build runs now. Rejects when the
+   * companion doesn't answer.
+   */
+  look(ids: readonly AccountId[]): Promise<ReadonlySet<AccountId>>;
   /** A search answered 404: that index is gone. Forgets it, and asks for a build if one is followed. */
   gone(id: AccountId, indexId: IndexId): void;
   dispose(): void;
