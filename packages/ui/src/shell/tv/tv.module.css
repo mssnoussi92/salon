@@ -130,7 +130,7 @@
   flex: 0 0 auto;
 
   /* With an account's long name at its end: a title keeps its room, in two smaller lines. */
-  max-inline-size: 44rem;
+  max-inline-size: 38rem;
   margin-inline-start: 2.25rem;
 }
 

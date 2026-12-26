@@ -677,7 +677,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 
 The plot keeps §4.8's 720: it stands lower than the lamp's heart. The words keep these widths whatever the window shows.
 
-*(`UI-15`)* **On the one line of Movies and Series** no key stands (J3), so the words have the whole 1,078: the title, its facts, then its chips. When the films aren't those of the account in use, the facts end with it ("2021, rated 7.4 · From: Backup", §4.7). The title gives way: its smaller size (§2.4), then two lines of `type-title-1` (`UI-21c`: a long category or film is whole there, since nothing else on the screen says it all), then its ellipsis. The chips stay whole; the facts have 704 at most, so an account's very long name ends with an ellipsis.
+*(`UI-15`)* **On the one line of Movies and Series** no key stands (J3), so the words have the whole 1,078: the title, its facts, then its chips. When the films aren't those of the account in use, the facts end with it ("2021, rated 7.4 · From: Backup", §4.7). The title gives way: its smaller size (§2.4), then two lines of `type-title-1` (`UI-21c`: a long category or film is whole there, since nothing else on the screen says it all), then its ellipsis. The chips stay whole; the facts have 608 at most, so an account's very long name ends with an ellipsis.
 
 **The laptop's stage** (`UI-13b`), in px. A route names the kind of screen with the TV's number; the laptop has its own edge for it. The top line is 80 high, and the page scrolls under it.
 
