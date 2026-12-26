@@ -73,7 +73,7 @@ import {
   type ManualClock,
 } from '../player/test-support.tsx';
 import { movieDetailFeature, type MovieDetailFeature } from './index.ts';
-import type { SourceLists } from './page-sources.ts';
+import type { SourceLists } from './types.ts';
 import type { DetailAccount, MovieDetailDeps } from './types.ts';
 
 export { ACCOUNT, cached, categories, deferred, films } from '../browse/test-support.tsx';

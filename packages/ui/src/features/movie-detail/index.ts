@@ -12,7 +12,7 @@ import { MOVIE_PATH, moviePath } from './path.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
 import { viewOf } from './views.ts';
 
-export type { SourceLists } from './page-sources.ts';
+export type { SourceLists } from './types.ts';
 export type { DetailAccount, MovieDetailDeps } from './types.ts';
 
 /** The film detail feature: its route, and the opener the Movies grid calls (`open`). */

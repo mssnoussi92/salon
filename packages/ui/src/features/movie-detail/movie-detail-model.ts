@@ -58,9 +58,9 @@ import { completed, takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, sayRemoved, type ResumePoint } from './resume.ts';
-import { pageSources, type PageSources, type SourceLists } from './page-sources.ts';
+import { pageSources, type PageSources } from './page-sources.ts';
 import { pageTitle } from './title.ts';
-import type { Handoff, MovieDetailDeps } from './types.ts';
+import type { Handoff, MovieDetailDeps, SourceLists } from './types.ts';
 
 export type DetailState =
   | { readonly s: 'loading' }

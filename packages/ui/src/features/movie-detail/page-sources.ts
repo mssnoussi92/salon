@@ -6,7 +6,7 @@
 //   An account that has none is looked in when the list opens, and no more once it closes.
 // - What is done with the copy chosen is the page's: a film plays it, a series shows its seasons.
 // Nothing here logs: a card's key and a copy's name are made of a title.
-import type { AccountSearch, CardCopies, SourceCandidate, TitleCard } from '@salon/core/app';
+import type { AccountSearch, SourceCandidate } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import {
   derived,
@@ -16,14 +16,8 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import { copyLabel, type CopyLabel } from '../player/sources-model.ts';
-import type { PlayerSources } from '../player/types.ts';
 import type { PageTitle } from './title.ts';
-
-/** What the pages take of the other sources' parts, a lazy chunk; null when it didn't load. */
-export interface SourceLists extends Pick<PlayerSources, 'listWith'> {
-  /** The copies of `card` beside `open`, and the accounts that have none (`createCardCopies`). */
-  copies(card: TitleCard, open: PlayOrigin): CardCopies;
-}
+import type { SourceLists } from './types.ts';
 
 /** What an account without a copy to choose says at the row's end. */
 export type SourceRowWord =
