@@ -194,8 +194,11 @@ function PanedSettings(props: {
 }) {
   const { model, mode, wall } = props;
   const { t } = useTranslator();
-  // Another section's pane is another page to measure.
+  // Another section's pane is another page to measure, and so is About's once its facts have come: the page
+  // can keep its height and move its rows (usePageReveal).
   useStore(model.selected);
+  useStore(model.version);
+  useStore(model.films);
   // The route says it for the laptop; the TV hears it from the screen alone (stage/DESIGN.md §3).
   useStage(wall ? { tableTop: 376 } : null);
   useTitleLine(wall ? null : { title: t('settings.title') });

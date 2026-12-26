@@ -531,11 +531,13 @@ function StatusText({ model }: { readonly model: LanguagesModel }) {
 }
 
 /**
- * A phone on its side (05 §3.1: touch and under 500 high), wide enough for two panes: the TV's and
+ * The Fold opened, or a tablet (05 §3.5, §4.17): the choice pane on the first page, the list on the second.
+ * Or a phone on its side (05 §3.1: touch and under 500 high), wide enough for two panes: the TV's and
  * the desktop's, the choice pane scrolling under Save and continue and the review list filling the
  * rest. A column there would leave the list a row or two between the tabs and the bar.
  */
-const SIDE_BY_SIDE_QUERY = '(min-width: 600px) and (max-height: 499.98px)';
+const SIDE_BY_SIDE_QUERY =
+  '(min-width: 600px) and (max-height: 499.98px), (min-width: 744px) and (min-height: 500px)';
 
 /**
  * A key move (a keyboard on the phone) brings the focused control into view in what scrolls as a
@@ -662,7 +664,7 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
   const mode = useUiMode();
   const settings = model.variant === 'settings';
   const touch = mode === 'touch';
-  // The phone: one column, or two panes on its side.
+  // The phone: one column, or two panes on its side and on the Fold opened.
   const sideBySide = useMediaQuery(touch ? SIDE_BY_SIDE_QUERY : null, false);
   const column = touch && !sideBySide;
   const { engine, scoped } = useFocusEngine();

@@ -330,6 +330,11 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.settings:not(.pages) .about {
+  padding-block-start: var(--space-3);
+  padding-inline-start: var(--space-4);
+}
+
 /* In the TV's pane: the text lines up with the other panes' names, the row is as they are. */
 :root[data-ui='tv'] .pane .about {
   max-inline-size: none;

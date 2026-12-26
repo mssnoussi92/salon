@@ -186,6 +186,7 @@ describe('When a stream fails by mouse and touch', () => {
       otherSources: fakeOtherSources(undefined, 'off'),
       open: '/settings/playback',
     });
+    s.press('right');
     expect(s.focused()).toBe('row.other-sources.off');
     sync(() => void s.ui.choose('desktop'));
     expect(paneTitle()).toBe('Playback');

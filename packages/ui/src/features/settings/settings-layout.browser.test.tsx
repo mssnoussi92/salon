@@ -185,17 +185,18 @@ describe('TV: About’s Open-source licences row in Settings’ pane stays on sc
     });
   }
 
-  it('the top line stays where it is, for the row and for the list (05 §3.2)', async () => {
+  it('the top line stays where it is, for the rows and for the list (05 §3.2)', async () => {
     const s = await start('tv', 'fr-FR', 1366, 520);
     await pressTo(s, 'down', 'section.about');
     const line = headerBottom();
     expect(line).toBeGreaterThan(0);
+    // The last section is under the window's bottom: the page has moved for it.
+    expect(pageShift()).not.toBe('');
     s.press('right');
     await atRest();
-    expect(pageShift()).not.toBe('');
     expect(headerBottom()).toBe(line);
     s.press('back');
-    await atRest();
+    await pressTo(s, 'up', 'section.accounts');
     expect(headerBottom()).toBe(line);
     expectTopShown('tv');
     expect(pageShift()).toBe('');
@@ -412,7 +413,8 @@ describe('two panes under the wall (05 §4.12)', () => {
         if (mode === 'tv') for (const id of SECTIONS) expectShown(boxOf(`section.${id}`), mode);
         for (const section of SECTIONS) {
           await pressTo(s, 'down', `section.${section}`);
-          expectRowWhole(`section.${section}`);
+          // Its name has one line, which may end in an ellipsis when it is 35 % longer.
+          if (words !== 'pseudo') expectRowWhole(`section.${section}`);
           for (const row of idsOf('row.')) {
             expectRowWhole(row);
             expect(boxOf(row).left).toBeGreaterThan(boxOf(`section.${section}`).right);
@@ -473,7 +475,7 @@ describe('by touch (05 §3.5, §4.12)', () => {
 
 // From the owner's test (CHORE-SCREEN-20): their TV's browser moves a cursor or sends touches, no
 // arrow reaches the page, and a pane longer than the screen couldn't be moved.
-describe('TV: a pane longer than the screen moves without an arrow', () => {
+describe('TV: a page longer than the screen moves without an arrow', () => {
   /** Where the first section is: how far the pane has gone up. */
   const paneTop = (): number => boxOf('section.accounts').top;
 
@@ -481,17 +483,16 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
     [1920, 720],
     [960, 360],
   ] as const) {
-    /** The page at its top, under the top line, About's pane beside the section list. */
-    const about = async (): Promise<SettingsHarness> => {
+    /** The page at its top, under the top line, the last sections under the window's bottom. */
+    const atTop = async (): Promise<SettingsHarness> => {
       const s = await start('tv', 'fr-FR', width, height);
-      await pressTo(s, 'down', 'section.about');
       expect(headerBottom()).toBeGreaterThan(0);
-      expect(boxOf('about.licences').bottom).toBeGreaterThan(window.innerHeight);
+      expect(boxOf('section.about').bottom).toBeGreaterThan(window.innerHeight);
       return s;
     };
 
     it(`${String(width)}×${String(height)}: by a finger, and back; the top line stays`, async () => {
-      const s = await about();
+      const s = await atTop();
       const top = paneTop();
       const header = headerBottom();
       // From a section of the list: the lift that ends a drag doesn't press it.
@@ -501,26 +502,26 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
       await swipe(from, onScreen(0.1, 0.02));
       await swipe(onScreen(0.95, 0.9), onScreen(0.95, 0.1));
       expect(headerBottom()).toBe(header);
-      expectShown(boxOf('about.licences'), 'tv');
-      expect(s.focused()).toBe('section.about');
+      expectShown(boxOf('section.about'), 'tv');
+      expect(s.focused()).toBe('section.accounts');
       for (let i = 0; i < 2; i += 1) await swipe(onScreen(0.95, 0.1), onScreen(0.95, 0.9));
       expect(paneTop()).toBeCloseTo(top, 0);
       expect(headerBottom()).toBe(header);
     });
 
     it(`${String(width)}×${String(height)}: by the wheel, with the focus in the top line`, async () => {
-      const s = await about();
+      const s = await atTop();
       s.engine.focus('header/tab.settings', { source: 'pointer' });
       expect(s.focused()).toBe('tab.settings');
       await wheelOver(onScreen(0.95, 0.6), 400);
       await atRest();
       // The focus left the line for the page that moves: the next arrow starts from there.
-      expect(s.focused()).toBe('section.about');
-      expectShown(boxOf('about.licences'), 'tv');
+      expect(s.focused()).toBe('section.accounts');
+      expectShown(boxOf('section.about'), 'tv');
       // The next arrow shows where it goes.
-      s.press('up');
+      s.press('down');
       await atRest();
-      expect(s.focused()).toBe('section.diagnostics');
+      expect(s.focused()).toBe('section.playback');
       expectShown(focusedBox(), 'tv');
     });
   }

@@ -51,6 +51,10 @@
 .touch {
   --ring-room: 0rem;
 
+  /* Between the title's line and the table, whose room the shell keeps around the screen. */
+  block-size: calc(
+    var(--viewport-block-size) - var(--screen-top, 0rem) - var(--nav-block-end-size, 0rem)
+  );
   padding-block-start: var(--space-4);
 }
 
@@ -73,6 +77,15 @@
 
   padding-block-start: var(--space-3);
   padding-block-end: var(--space-3);
+}
+
+/* The Fold opened: a pane on each page (05 §3.5). */
+/* stylelint-disable-next-line media-feature-range-notation, plugin/no-unsupported-browser-features -- as settings-screen's PAGES_QUERY */
+@media (min-width: 744px) and (min-height: 500px) {
+  .sideBySide {
+    --choice-inline-size: calc(50% - var(--space-4));
+    --pane-gap: var(--space-6);
+  }
 }
 
 /* The header's wordmark, alone (05 §4.17: "The wordmark only"). */
@@ -347,6 +360,12 @@
   margin-inline-end: calc(-1 * var(--ring-room));
 }
 
+/* The ticks line up with the group's words. */
+.touch .listBox {
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--space-4));
+}
+
 /* The phone: as tall as its rows, in the column's flow (the screen writes the block size). */
 .column .listBox {
   flex: none;
@@ -391,10 +410,6 @@
   line-height: var(--type-body-line);
 }
 
-.touch .group {
-  padding-inline-start: 0;
-}
-
 /* The line at the end of each section (US-49 AC4). */
 .note {
   display: flex;
@@ -407,10 +422,6 @@
   color: var(--color-text-tertiary);
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
-}
-
-.touch .note {
-  padding-inline-start: 0;
 }
 
 /* The panel in place or the empty line, where the list would be (05 §4.14.1, §4.15.2). */

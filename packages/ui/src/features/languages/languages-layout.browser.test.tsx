@@ -461,3 +461,14 @@ describe('the review list on the TV layout, without an arrow (CHORE-SCREEN-20)',
     expect(ticked()).toBe(before);
   });
 });
+
+it('the Fold opened, 884 × 1104 (05 §3.5, §4.17): the choice pane on one page, the list on the other', async () => {
+  const p = await phone(884, 1104, 'fr-FR');
+  expect(p.upright).toBe(false);
+  expect(box(p.choice).right).toBeLessThanOrEqual(442);
+  expect(box(p.tabs).left).toBeGreaterThanOrEqual(441.5);
+  expect(box(p.list).right).toBeLessThanOrEqual(884);
+  expect(tappable(p.save)).toBe(true);
+  expect(rowsInView(p).length).toBeGreaterThanOrEqual(10);
+  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(1105);
+});

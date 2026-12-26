@@ -115,16 +115,15 @@ describe('with a key on the home server', () => {
   });
 
   it('keeps a place for the focus when the layout changes', async () => {
-    const s = await about({ uiMode: 'tv', open: '/settings' });
+    const s = await about({ uiMode: 'tv', width: 412, open: '/settings' });
     s.press('down');
     s.press('down');
     await settle();
     s.press('right');
     s.press('down');
-    sync(() => void s.ui.choose('desktop'));
     expect(s.focused()).toBe('about.films');
     // The phone's list has the section only.
-    s.resize(412);
+    sync(() => void s.ui.choose('touch'));
     expect(s.focused()).toBe('section.about');
   });
 
