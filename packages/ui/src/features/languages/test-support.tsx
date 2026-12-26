@@ -333,6 +333,8 @@ export interface LanguagesOptions {
   readonly settings?: boolean;
   /** The saved accounts (US-68), in the saved order, the first in use on LIBRARY; none by default. */
   readonly saved?: readonly SavedStandIn[];
+  /** The frame around the screen, as the app has it: by touch, its table with the slot's key. */
+  readonly framed?: boolean;
 }
 
 /**
@@ -371,6 +373,7 @@ export async function startLanguages(options: LanguagesOptions = {}): Promise<La
     engine,
     focus: engineFocusKeeper(engine, document),
     services: { catalogue, languages: service },
+    ...(options.framed === true ? { header: { account: { active: writable(null) } } } : {}),
     ...(accounts === undefined ? {} : { accounts: accounts.pages }),
   });
   sync(() => shell.mount(host));

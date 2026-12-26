@@ -25,10 +25,7 @@ export const settingsEn = {
   'settings.tracks.hint': 'Salon picks the sound and the subtitles by itself when something plays.',
   'settings.languages': 'Content languages',
   'settings.languages.hint': 'Choose which categories show in Live TV, Movies and Series.',
-  /** The row's summary (US-63b; 05 §4.12): the switches on, then shown over listed. */
-  'settings.languages.summary': (names: string, shown: string, total: string) =>
-    `${names} · ${shown} of ${total} shown`,
-  /** The phone's (05 §4.12 phone frame). */
+  /** The row's state (US-63b; 05 §4.12): shown over listed. */
   'settings.languages.count': (shown: string, total: string) =>
     `${shown} of ${total} categories shown`,
   /** All four switches off. */
@@ -192,9 +189,9 @@ export const settingsEn = {
   'settings.data.progress.scope.all': 'Every saved account',
   'settings.data.progress.none': 'No account in use',
   'settings.data.progress.hint':
-    'Resume points and Watched marks, for every account on the same server. Favourites stay.',
+    'Resume points and Watched marks, for every account on the same server, and the channel watched last, whatever its account. Favourites stay.',
   'settings.data.progress.hint.all':
-    'Resume points and Watched marks, for every saved account. Favourites stay.',
+    'Resume points, Watched marks and the channel watched last, for every saved account. Favourites stay.',
   'settings.data.accounts.scope': (n: string) => `Every saved account (${n})`,
   'settings.data.accounts.none': 'No account saved',
   'settings.data.accounts.hint':
@@ -217,10 +214,10 @@ export const settingsEn = {
   'settings.data.cache.confirm': 'Clear cache',
   'settings.data.progress.title': 'Clear watch progress?',
   'settings.data.progress.lost': (name: string) =>
-    `Every resume point and Watched mark of “${name}” goes, and of any other account on the same server. Continue watching and Up next start empty.`,
+    `Every resume point and Watched mark of “${name}” goes, and of any other account on the same server. The channel watched last goes too, whatever its account. Continue watching and Up next start empty.`,
   'settings.data.progress.kept': 'Favourites, and the progress on other servers, are kept.',
   'settings.data.progress.lost.all':
-    'Every resume point and Watched mark goes, for every saved account. Continue watching and Up next start empty.',
+    'Every resume point and Watched mark goes, for every saved account. The channel watched last goes too. Continue watching and Up next start empty.',
   'settings.data.progress.kept.all': 'Favourites are kept.',
   'settings.data.progress.confirm': 'Clear progress',
   'settings.data.reset.title': 'Reset Salon?',

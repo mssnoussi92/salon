@@ -26,8 +26,6 @@ export const settingsFr = {
   'settings.languages': 'Langues des contenus',
   'settings.languages.hint':
     'Choisissez les catégories affichées dans TV en direct, Films et Séries.',
-  'settings.languages.summary': (names: string, shown: string, total: string) =>
-    `${names} · ${shown} sur ${total} affichées`,
   'settings.languages.count': (shown: string, total: string) =>
     `${shown} sur ${total} catégories affichées`,
   'settings.languages.none': 'Aucune langue activée',
@@ -180,9 +178,9 @@ export const settingsFr = {
   'settings.data.progress.scope.all': 'Tous les comptes enregistrés',
   'settings.data.progress.none': 'Aucun compte utilisé',
   'settings.data.progress.hint':
-    'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur. Les favoris restent.',
+    'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur, et la dernière chaîne regardée, quel que soit son compte. Les favoris restent.',
   'settings.data.progress.hint.all':
-    'Les points de reprise et les marques «\u202fVu\u202f», pour tous les comptes enregistrés. Les favoris restent.',
+    'Les points de reprise, les marques «\u202fVu\u202f» et la dernière chaîne regardée, pour tous les comptes enregistrés. Les favoris restent.',
   'settings.data.accounts.scope': (n: string) => `Tous les comptes enregistrés (${n})`,
   'settings.data.accounts.none': 'Aucun compte enregistré',
   'settings.data.accounts.hint':
@@ -203,11 +201,11 @@ export const settingsFr = {
   'settings.data.cache.confirm': 'Vider le cache',
   'settings.data.progress.title': 'Effacer la progression ?',
   'settings.data.progress.lost': (name: string) =>
-    `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
+    `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. La dernière chaîne regardée aussi, quel que soit son compte. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
   'settings.data.progress.kept':
     'Les favoris, et la progression sur les autres serveurs, sont conservés.',
   'settings.data.progress.lost.all':
-    'Tous les points de reprise et les marques «\u202fVu\u202f» sont effacés, pour tous les comptes enregistrés. «\u202fReprendre la lecture\u202f» et «\u202fÀ suivre\u202f» repartent à zéro.',
+    'Tous les points de reprise et les marques «\u202fVu\u202f» sont effacés, pour tous les comptes enregistrés. La dernière chaîne regardée aussi. «\u202fReprendre la lecture\u202f» et «\u202fÀ suivre\u202f» repartent à zéro.',
   'settings.data.progress.kept.all': 'Les favoris sont conservés.',
   'settings.data.progress.confirm': 'Effacer',
   'settings.data.reset.title': 'Réinitialiser Salon ?',

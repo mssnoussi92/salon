@@ -59,6 +59,8 @@ import type { GroupedLists, LiveShared, SalonLive } from './types.ts';
 const NO_NOTES: readonly GroupNote[] = [];
 const NOBODY: readonly AccountId[] = [];
 const NOT_AWAITING = writable(false);
+/** What Hide says: three sentences to read (05 §4.14.1). */
+const HIDDEN_MS = 8_000;
 
 /** What the screen opens on: a row, or the entry that has a provider's category. */
 type Asked = { readonly id: string } | { readonly member: NonNullable<SalonPlace['member']> };
@@ -523,7 +525,8 @@ export function createSalonModel(
       const { id } = entry.entry.category;
       // The rail comes back without it, and opens the next one when it was open.
       const words = () => ctx.i18n.translator.get().t;
-      const say = (text: string): void => void ctx.overlays.showToast({ text });
+      const say = (text: string): void =>
+        void ctx.overlays.showToast({ text, durationMs: HIDDEN_MS });
       const name = (): string => entry.salon?.name(words(), false) ?? '';
       salon.hide(id).then(
         () => say(words()('live.salon.hidden', name())),

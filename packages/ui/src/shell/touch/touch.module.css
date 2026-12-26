@@ -154,6 +154,19 @@
   line-height: var(--type-display-line);
 }
 
+/* One level down, a title too long for one line: two of them, 56 px beside the 48 of the keys. */
+.title[data-two] {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--type-title-1-size);
+  line-height: var(--type-title-1-line);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 /* A round key on its dark plate (05 §3.7 rule 3): its ring stands a little past the page's margin, so
    that the icon, not the plate, seems to be on it. */
 .round {
