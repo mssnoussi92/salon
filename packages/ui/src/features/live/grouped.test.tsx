@@ -248,15 +248,34 @@ describe('TV and desktop', () => {
     expect(heading(l)).toContain('Sports');
   });
 
-  it('the star by keys: Right, then OK', async () => {
+  it('the TV: Right, then OK adds the favourite; Down is its sources, each plays from its account', async () => {
     const accounts = answering();
     const l = await start(accounts, { uiMode: 'tv' });
     l.press('right');
+    await settle();
     l.press('ok');
     await settle();
     expect(accounts.lists.setFavourite).toHaveBeenCalledWith(ROWS.rows[0], true);
     sync(() => dom.frames());
-    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    expect(l.row('Channel 1').hasAttribute('data-favourite')).toBe(true);
+    l.press('right');
+    await settle();
+    expect(line('Trial Monday(plays first)')).toBeDefined();
+    l.press('down');
+    l.press('down');
+    expect(document.activeElement).toBe(line('Backup'));
+    l.press('ok');
+    await settle();
+    expect(playing(l)).toMatchObject({ accountId: BACKUP.id });
+  });
+
+  it('the TV: a right click on a channel opens its sheet, with its sources', async () => {
+    const l = await start(answering(), { uiMode: 'tv' });
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => l.row('Channel 1').dispatchEvent(menu));
+    await settle();
+    expect(menu.defaultPrevented).toBe(true);
+    expect(line('Backup')).toBeDefined();
   });
 });
 
