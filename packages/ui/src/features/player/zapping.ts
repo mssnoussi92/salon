@@ -5,9 +5,6 @@
 // for 4 s each time a channel starts or a zap is pressed, kept while the channel starts and for 4 s
 // once it plays (US-23 AC1; 05 §4.11.6); and the context the player starts again on Try again, the
 // last one tuned. It reads stores only, never a stream URL (AGENTS.md rule 12).
-// The info banner (US-23a): the time of day in it, read as it shows and moved on at each minute
-// while it shows (no timer otherwise); and the key hint a device's first 10 zaps carry in TV mode
-// (05 §4.11.3, ./hint-count.ts).
 // Last channel (US-22; LIVE-05): the controller goes back to the channel watched before
 // (`previousChannel()`, DESIGN.md §8.3), through the zap's path: the banner within the press, the
 // stream let go before the next one is asked for. Its history is the controller's and has no read
@@ -315,8 +312,6 @@ export function createZapping(deps: {
     },
     dispose() {
       cancel();
-      stopClock();
-      stopTick();
       stopChannel();
       stopTuned();
       stopHistory();

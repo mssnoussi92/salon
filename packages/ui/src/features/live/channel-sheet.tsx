@@ -7,7 +7,7 @@
 import type { ChannelSource } from '@salon/core/app';
 import type { InputEvent } from '@salon/core/ports';
 import { isArrow, toLogicalDir, type ActionResult } from '@salon/focus';
-import { useMemo } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { Overlays } from '../../shell/types.ts';
 import { cx, useControl } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
@@ -32,7 +32,7 @@ const SOURCES_SHEET = 'live-sources';
 const NONE: readonly ChannelSource[] = [];
 const OPEN = 'data-open';
 /** The evening's lines on the TV, as drawn; elsewhere evening.ts's. */
-const TV_LINES = 6;
+export const TV_LINES = 6;
 
 /**
  * What the sheet needs of the screen that opens it: Live TV's model has it all, and another list of
@@ -51,12 +51,19 @@ interface SheetProps<R> {
   readonly close: () => void;
 }
 
-/** Opens it from the control that has the focus, which has the focus again once it is closed. */
-export function openChannelSheet<R>(overlays: Overlays, model: SheetChannels<R>, row: R): void {
+/**
+ * Opens it from the control that has the focus, which has the focus again once it is closed. Returns what
+ * closes it.
+ */
+export function openChannelSheet<R>(
+  overlays: Overlays,
+  model: SheetChannels<R>,
+  row: R,
+): () => void {
   // The row it is about keeps a light ground on the TV while the sheet has the focus (tv.module.css).
   const opener = document.activeElement;
   opener?.setAttribute(OPEN, '');
-  overlays.openDialog({
+  return overlays.openDialog({
     labelledBy: `${CHANNEL_SHEET}-title`,
     onClose: () => opener?.removeAttribute(OPEN),
     render: (close) => <ChannelSheet model={model} row={row} close={close} />,
@@ -70,12 +77,16 @@ export function openChannelSheet<R>(overlays: Overlays, model: SheetChannels<R>,
 export function useChannelSheet<R>(model: SheetChannels<R>, rows: readonly R[]) {
   const { overlays } = useApp();
   const { dir } = useTranslator();
+  const shown = useRef<(() => void) | undefined>(undefined);
   const open = useMemo(
     () =>
-      (row: R): void =>
-        openChannelSheet(overlays, model, row),
+      (row: R): void => {
+        shown.current = openChannelSheet(overlays, model, row);
+      },
     [overlays, model],
   );
+  // It goes with the list it is about: the one over a channel closes by itself (05 §4.11.3).
+  useLayoutEffect(() => () => shown.current?.(), []);
   const press = useCategoryPress((index) => rows[index], open);
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
     if (!isArrow(event.action) || toLogicalDir(event.action, dir) !== 'next') return undefined;
@@ -251,7 +262,7 @@ function SourcesSheet<R>(
  * One line per programme, with its start and its end. The one on now has its thread under it on the TV;
  * elsewhere it stands on a piece tinted up to the hour (05 §2.17).
  */
-function Evening({ lines, tv }: { readonly lines: readonly EveningLine[]; readonly tv: boolean }) {
+export function Evening({ lines, tv }: { readonly lines: readonly EveningLine[]; readonly tv: boolean }) {
   const { t, format } = useTranslator();
   return (
     <ul class={cx(styles.evening, tv && styles.onTv)}>

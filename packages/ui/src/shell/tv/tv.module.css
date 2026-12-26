@@ -346,7 +346,7 @@
   font-size: 1.625rem;
 }
 
-/* The star: a mark on a favourite. */
+/* The star of a favourite, or the mark of the channel that plays. */
 .star {
   position: absolute;
   top: 0.625rem;
@@ -358,8 +358,57 @@
   margin-inline-start: 66.525rem;
 }
 
-.channel[data-favourite] .star {
+.channel[data-favourite] .star,
+.channel[data-playing] .star {
   display: flex;
+}
+
+/* Over the picture (05 §4.11.3): rows of 116, a larger plate, the name over what is on. */
+.over .plate {
+  inline-size: 7.75rem;
+  block-size: 5.375rem;
+}
+
+.over .logo {
+  inline-size: 6.75rem;
+  block-size: 4.375rem;
+}
+
+.lines {
+  flex: none;
+  inline-size: 29.5rem;
+  margin-inline-start: 1.5rem;
+}
+
+.over .name,
+.over .programme {
+  inline-size: 100%;
+  margin-inline-start: 0;
+  line-height: 2.25rem;
+}
+
+.over .name {
+  font-size: var(--type-body-size);
+}
+
+.channel.over[data-bare] .programme {
+  display: flex;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+.over .ends {
+  display: none;
+}
+
+.over .star {
+  top: 1.625rem;
+  margin-inline-start: 40.5rem;
+}
+
+/* The chevron has its place on the focused one. */
+.linen .over .star {
+  display: none;
 }
 
 /* Its sheet is open and has the focus. */
@@ -408,7 +457,7 @@
 }
 
 /* Nothing known of what is on: the name has that room too. */
-.channel[data-bare] .name {
+.channel:not(.over)[data-bare] .name {
   inline-size: 52.75rem;
 }
 

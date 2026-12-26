@@ -53,7 +53,7 @@ export function openMore(app: AppContext, model: PlayerModel, menu: MoreMenu): v
       ? [
           {
             key: 'sources',
-            label: t('player.sources.title'),
+            label: t('player.options.sources'),
             icon: 'server' as const,
             onPress: () => menu.chosen(() => openSourcesSheet(app.overlays, model)),
           },

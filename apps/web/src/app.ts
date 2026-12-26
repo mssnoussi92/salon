@@ -804,7 +804,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       return ui.mode.get();
     },
     subtitleFiles: filePicker,
-    ...(stored === undefined ? {} : { settings: stored.db }),
     links,
     busyRetry: busy.refused,
     sources: () => sources.load(),

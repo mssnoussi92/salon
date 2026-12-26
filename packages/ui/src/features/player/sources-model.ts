@@ -20,6 +20,7 @@ import {
   type OtherSourcesState,
   type SourceAccountRow,
   type SourceCandidate,
+  type SourceWord,
 } from '@salon/core/app';
 import {
   itemFactsOf,
@@ -108,6 +109,11 @@ export interface PlayerSourcesModel {
   /** The source line's nickname: the account in use; null with one saved account. */
   readonly source: ReadableStore<string | null>;
   /**
+   * The account in use, and the one of the source that was chosen first, which a copy stands in for: the
+   * options sheet's rows before any account is asked (05 §4.11.3).
+   */
+  readonly on: ReadableStore<{ readonly playing: AccountId; readonly origin: AccountId }>;
+  /**
    * "Now playing from ‹nickname›", for 4 s once a copy plays; '' for another version of the same
    * account (CORE-20); null otherwise.
    */
@@ -151,6 +157,18 @@ export const COPY_LABEL_KEYS = {
   language: 'player.sources.label.language',
   version: 'player.sources.label.version',
 } as const satisfies Readonly<Record<CopyLabel, MessageKey>>;
+
+/** An account's one word when it lists no copy (05 §4.11.7). */
+export const SOURCE_WORD_KEYS = {
+  looking: 'player.sources.word.looking',
+  'not-found': 'player.sources.word.notfound',
+  partly: 'player.sources.word.partly',
+  'too-large': 'player.sources.word.toolarge',
+  'no-answer': 'player.sources.word.noanswer',
+  expired: 'player.sources.word.expired',
+  disabled: 'player.sources.word.disabled',
+  'login-missing': 'player.sources.word.loginmissing',
+} as const satisfies Readonly<Record<SourceWord, MessageKey>>;
 
 /**
  * Why a copy isn't a sure match (CORE-19b's levels, matching/compare.ts): `differs` is another

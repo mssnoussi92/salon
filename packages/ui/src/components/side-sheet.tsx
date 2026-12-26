@@ -77,6 +77,8 @@ export interface SideSheetProps {
   readonly groups: readonly SideSheetGroup[];
   /** The row the focus enters first; default the first one in use, else the first. */
   readonly start?: string;
+  /** The keys that aren't the sheet's own: a channel's options leave CH± to the zap. */
+  readonly onAction?: ((event: InputEvent) => ActionResult) | undefined;
   /** Closes it, as Back does: the ✕. */
   readonly onClose: () => void;
 }
@@ -273,6 +275,7 @@ export function SideSheet(props: SideSheetProps) {
       type="trap"
       layout="column"
       reveal={reveal}
+      {...(props.onAction === undefined ? {} : { onAction: props.onAction })}
       defaultChild={start === undefined ? startId : inFoot ? footId : listId}
       class={cx(overlays.sheet, opener === null ? styles.side : styles.popover)}
     >

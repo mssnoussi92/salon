@@ -3,14 +3,15 @@
 // it, Back stops in it), its panels at the inline start of the picture, which keeps playing:
 // - the channel list: "‹ Sports · 124 channels" (a button: the categories), ✕, then the rows of
 //   UI-04's VirtualList with the playing channel focused and marked ▶, each with its star (US-25)
-//   and the programme on now under its name when the provider's guide has one (US-23b);
+//   and the programme on now under its name when the provider's guide has one (US-23b). On the TV,
+//   "‹ Sports" alone and no ✕, over rows it paints (../live/tv-rows.tsx, UI-18);
 // - the categories beside it (TV, a wide desktop), or in its place (touch, a narrow window): the
 //   visible ones, Favourites first, the shown one selected.
-// Keys: Up/Down browse (nothing changes channel), OK switches and closes, Right on a row its star,
-// Left (the start side) the categories, Right or OK there back to the channels, CH± a page, Back
+// Keys: Up/Down browse (nothing changes channel), OK switches and closes, Right on a row its star, or on
+// the TV the channel's own sheet (J6: its star, its evening, its accounts), Left (the start side) the categories, Right or OK there back to the channels, CH± a page, Back
 // the topmost panel, Stop leaves. The mouse, the LG pointer and the finger have the same through
 // the title, the rows and ✕; a tap on the picture beside the panels closes them. Every input
-// starts the 10-s count again (the model). On TV a line under the panels names the keys.
+// starts the 10-s count again (the model).
 // Across the accounts the channel list has Live TV's foot under its last row (CHORE-LIVE-15): the
 // accounts still being read, and each one left out. What they add joins the rows with the focus and
 // the scroll on their channel.
@@ -22,6 +23,7 @@ import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
+
 import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
 import { CategoryRow, ChannelRow, RowSkeleton } from '../../components/rows.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
@@ -30,6 +32,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
+import { useImagePipeline, useUiMode } from '../../shell/context.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { CATEGORY_LIST, CHANNEL_LIST } from '../../virtual/layouts.ts';
@@ -37,12 +40,12 @@ import type { TileProps } from '../../virtual/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { AboutAccount, AppErrorPanel, type AppErrorPanelProps } from '../errors/index.ts';
+import { useChannelSheet } from '../live/channel-sheet.tsx';
 import { Foot, listExtent } from '../live/foot.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { nowNextAt } from '../live/programmes.ts';
 import type { ChannelGuide, GuideChannels, GuideRail } from './guide-model.ts';
 import styles from './guide.module.css';
-import type { KeyHint, KeyHintItem } from './key-hint.tsx';
 
 /** The focus IDs, local to the player's scope. */
 const GUIDE_IDS = {
@@ -182,7 +185,9 @@ function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: st
   const category = useStore(guide.category);
   const channels = useStore(guide.channels);
   const docked = useContext(Docked);
-  const count = channels.s === 'ready' ? t('live.count', channels.list.entries.length) : null;
+  const tv = useUiMode() === 'tv';
+  const count =
+    channels.s === 'ready' && !tv ? t('live.count', channels.list.entries.length) : null;
   return (
     <button
       ref={ref}
@@ -304,11 +309,31 @@ function ChannelsMessage(props: {
 
 interface PanelProps {
   readonly guide: ChannelGuide;
+  readonly rows: GuideRows | undefined;
   readonly mode: UiMode;
   readonly compact: boolean;
   readonly dir: 'ltr' | 'rtl';
   /** Moves the focus to a list's row. */
   readonly focusRow: (id: string, index: number) => void;
+}
+
+/** The rows the TV paints (UI-21): the name over what is on, and the mark of the channel that plays. */
+function usePainted(guide: ChannelGuide, rows: GuideRows | undefined) {
+  const images = useImagePipeline();
+  const translator = useTranslator();
+  return useMemo(
+    () =>
+      rows?.channelRows(guide.sheet, {
+        images,
+        translator,
+        over: {
+          playing: guide.playing,
+          plays: (entry) => guide.playing.get() === entry.itemKey,
+          unknown: (entry) => (guide.asks(entry) ? '' : translator.t('player.guide.unknown')),
+        },
+      }),
+    [guide, rows, images, translator],
+  );
 }
 
 /** Where the channel list's focus enters: the row it was on in this list, else the one playing. */
@@ -346,13 +371,16 @@ function useEntry(guide: ChannelGuide) {
 }
 
 /** The channel panel (05 §4.11.3): its title and ✕, the status line, then the rows. */
-function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
+function ChannelsPanel({ guide, rows: painter, mode, dir, focusRow }: PanelProps) {
   const docked = useContext(Docked);
   const { t, format } = useTranslator();
   const { scoped } = useFocusEngine();
   const channels = useStore(guide.channels);
   const entries = entriesOf(channels);
   const Tile = useMemo(() => channelTile(guide), [guide]);
+  const painted = usePainted(guide, painter);
+  const layout = painter?.TV_GUIDE_CHANNELS ?? CHANNEL_LIST[mode];
+  const sheet = useChannelSheet(guide.sheet, entries);
   const entryIndex = useEntry(guide);
   const visible = useRef<IndexRange>({ start: 0, end: 0 });
   // The rows on screen get their programme (US-23b); none once the list is gone (the categories
@@ -383,6 +411,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
       if (event.phase === 'down') guide.openCategories();
       return true;
     }
+    if (painted !== undefined && sheet.onAction(event, at) === true) return true;
     return pageKey(event, at, entries.length, visible.current, (index) => focusRow(at.id, index));
   };
   return (
@@ -408,7 +437,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
         <h2 class={styles.heading}>
           <TitleButton guide={guide} labelId={labelId} />
         </h2>
-        {!docked && (
+        {!docked && mode !== 'tv' && (
           <Button
             id={GUIDE_IDS.close}
             label={t('player.guide.close')}
@@ -426,7 +455,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
           class={styles.listArea}
           {...(loading || guide.across === undefined
             ? {}
-            : { style: { maxBlockSize: listExtent(CHANNEL_LIST[mode], entries.length) } })}
+            : { style: { maxBlockSize: listExtent(layout, entries.length) } })}
         >
           <div class={styles.fill}>
             <VirtualList
@@ -439,7 +468,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
               Tile={Tile}
               Placeholder={ChannelPlaceholder}
               label={{ labelledBy: labelId }}
-              layout={CHANNEL_LIST[mode]}
+              layout={layout}
               entryIndex={entryIndex}
               onAction={onAction}
               onBack={() => {
@@ -448,7 +477,11 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
                 return true;
               }}
               onVisible={onVisible}
-              {...(guide.stars ? { second: { id: GUIDE_IDS.star } } : {})}
+              {...(painted !== undefined
+                ? { painted, brisk: true, byHand: true }
+                : guide.stars
+                  ? { second: { id: GUIDE_IDS.star } }
+                  : {})}
               {...(pillText === undefined ? {} : { pillText })}
             />
           </div>
@@ -573,36 +606,13 @@ function CategoriesPanel({ guide, mode, compact, dir, focusRow }: PanelProps) {
   );
 }
 
-/** The keys on TV (05 §4.11.3): "▲ ▼ browse · OK switch · ◄ categories · ► favourite · Back close". */
-function GuideKeys({
-  categories,
-  dir,
-  KeyHint: Hint,
-}: Pick<GuideProps, 'KeyHint'> & {
-  readonly categories: boolean;
-  readonly dir: 'ltr' | 'rtl';
-}) {
-  const { t } = useTranslator();
-  const toStart = dir === 'rtl' ? '►' : '◄';
-  const toEnd = dir === 'rtl' ? '◄' : '►';
-  const keys: readonly KeyHintItem[] = categories
-    ? [
-        ['▲ ▼', t('player.guide.hint.browse')],
-        [t('player.guide.key.ok'), t('player.guide.hint.open')],
-        // 05 §5.4: Right or Back go back to the channel list.
-        [`${toEnd} / ${t('player.guide.key.back')}`, t('player.guide.hint.channels')],
-      ]
-    : [
-        ['▲ ▼', t('player.guide.hint.browse')],
-        [t('player.guide.key.ok'), t('player.guide.hint.switch')],
-        [toStart, t('player.guide.hint.categories')],
-        [toEnd, t('player.guide.hint.favourite')],
-        [t('player.guide.key.back'), t('player.guide.hint.close')],
-      ];
-  return <Hint keys={keys} class={styles.hint} />;
-}
+/** The TV's painter of channel rows, in the chunk of its own that brings it. */
+type GuideRows = Pick<
+  typeof import('../live/tv-rows.tsx'),
+  'channelRows' | 'TV_GUIDE_CHANNELS'
+>;
 
-/** The start edge (the laptop), the end (sideways), over the table (upright), or the Fold's page. */
+/** The start edge (the TV, the laptop), the end (sideways), over the table (upright), or the Fold's page. */
 type GuidePlace = 'start' | 'end' | 'foot' | 'page';
 
 export interface GuideProps {
@@ -610,13 +620,10 @@ export interface GuideProps {
   readonly mode: UiMode;
   /** On the upright Fold's second page (J17): the list with no panel, the categories in its place. */
   readonly docked?: boolean;
-  /** The edge its sheet comes from (UI-18); none on TV, where they are panels in the safe area. */
-  readonly place?: GuidePlace;
-  /**
-   * The line of keys, handed over by the player's screen, whose banner has it too: a chunk for the
-   * two of them would cost more than it holds (CHORE-SIZE-18).
-   */
-  readonly KeyHint: typeof KeyHint;
+  /** The edge its sheet comes from (UI-18). */
+  readonly place: GuidePlace;
+  /** The TV paints its rows (./screen-parts.ts). */
+  readonly rows?: GuideRows | undefined;
   /** Stop, from inside the panels (05 §6.2: "Leave"). */
   readonly leave: () => void;
 }
@@ -626,7 +633,7 @@ export interface GuideProps {
  * the channel list (on the row it enters on) when it comes back or a new category's channels are
  * there, a panel's first button when it failed.
  */
-export function Guide({ guide, mode, docked = false, place, KeyHint, leave }: GuideProps) {
+export function Guide({ guide, mode, docked = false, place, rows, leave }: GuideProps) {
   const { dir } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const panel = useStore(guide.panel);
@@ -683,7 +690,7 @@ export function Guide({ guide, mode, docked = false, place, KeyHint, leave }: Gu
     } else engine.focus(scoped(GUIDE_IDS.title));
   }, [engine, scoped, guide, page, categories, panel, listKey, railKey, rail, slow, compact]);
 
-  const props: PanelProps = { guide, mode, compact, dir, focusRow };
+  const props: PanelProps = { guide, rows, mode, compact, dir, focusRow };
   return (
     <div
       class={styles.guide}
@@ -734,7 +741,6 @@ export function Guide({ guide, mode, docked = false, place, KeyHint, leave }: Gu
           {showChannels && <ChannelsPanel {...props} />}
         </Docked.Provider>
       </FocusZone>
-      {mode === 'tv' && <GuideKeys categories={categories} dir={dir} KeyHint={KeyHint} />}
     </div>
   );
 }

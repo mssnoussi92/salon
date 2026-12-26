@@ -42,6 +42,7 @@ import {
   librarySnapshotOf,
   type BadgeIndex,
   type CatalogueService,
+  type ChannelSource,
   type GroupedChannel,
   type GroupedChannels,
   type GroupedRail,
@@ -79,6 +80,7 @@ import {
   zapEntriesOf,
   zapListIdOf,
 } from '../live/lists.ts';
+import type { SheetChannels } from '../live/channel-sheet.tsx';
 import type { AcrossAccounts } from '../live/live-view.ts';
 import { createProgrammes, type Programmes } from '../live/now-next.ts';
 import {
@@ -180,6 +182,12 @@ export interface ChannelGuide {
   /** The channel on screen, whatever the list shows: whether it is a favourite, and its star (J6). */
   readonly onAir: ReadableStore<boolean>;
   toggleOnAir(): void;
+  /** The channels beside the one on screen, whose programmes the TV's table shows with no panel open. */
+  besides(keys: readonly ItemKey[]): void;
+  /** What the TV's painted rows and a channel's own sheet (J6) take of the list shown. */
+  readonly sheet: SheetChannels<ZapEntry>;
+  /** What is on this channel is asked for: the provider's guide may have it. */
+  asks(entry: ZapEntry): boolean;
   /** The list is on the page itself, with no panel open (J17), or no longer. */
   dock(on: boolean): void;
   /**
@@ -390,6 +398,8 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   let minuteTimer: Unsubscribe | undefined;
   /** The channel list's rows on screen, as its list reported them; null while it isn't shown. */
   let onScreen: IndexRange | null = null;
+  /** With no list on screen: the channels the table names beside the one on it. */
+  let beside: readonly ItemKey[] = [];
   /** The entries `onScreen` counts in: another list's range means nothing until it reports. */
   let rangeOf: readonly ZapEntry[] | null = null;
 
@@ -485,6 +495,15 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
    */
   function showRows(): void {
     const state = channels.get();
+    if (away() && beside.length > 0) {
+      const all = home?.categoryId === FAVOURITES_ID;
+      rows.show(
+        (home?.entries ?? NO_ROWS).filter(
+          (entry) => beside.includes(entry.itemKey) && (all || hasEpg(entry.item)),
+        ),
+      );
+      return;
+    }
     if (away() || onScreen === null || state.s !== 'ready' || state.list.entries !== rangeOf) {
       rows.show(NO_ROWS);
       return;
@@ -943,6 +962,40 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     library.toggleFavourite(snapshot).then(told, unsaved);
   }
 
+  /** OK on a channel of the list shown; `from`: another of its row's sources. */
+  function choose(entry: ZapEntry, from?: ChannelSource): void {
+    const now = channels.get();
+    if (away() || now.s !== 'ready') return;
+    const index = now.list.entries.indexOf(entry);
+    if (index < 0) return;
+    let { list } = now;
+    const kept = grouped?.zap.rowsOf(list.entries);
+    if (from !== undefined && kept != null) {
+      const entries = zapEntriesWith(kept, { index, source: from });
+      grouped?.zap.keep(entries, kept);
+      keepKeys(entries);
+      list = { ...list, entries };
+    }
+    const it = list.entries[index] ?? entry;
+    // As the controller builds a zap's target (ports `ZapEntry`): the list's own array, the
+    // account handed over, the entry's own hint (Favourites mix categories, ADR-0019 §6).
+    const base: PlayContext = {
+      accountId: item.accountId,
+      item: it.item,
+      itemKey: it.itemKey,
+      zapList: { listId: list.listId, entries: list.entries, index },
+    };
+    home = list;
+    walked = list.entries;
+    close();
+    tune(contextAt(base, index) ?? base);
+  }
+
+  function toggleFavourite(entry: ZapEntry): void {
+    input();
+    star(entry, rowOf(entry.itemKey));
+  }
+
   /** The list the playing channel came from, on it, with its programmes and its minute. */
   function atHome(): void {
     if (minuteTimer === undefined) tick();
@@ -1056,30 +1109,33 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
       input();
     },
 
-    choose(entry) {
-      const now = channels.get();
-      if (away() || now.s !== 'ready') return;
-      const { list } = now;
-      const index = list.entries.indexOf(entry);
-      if (index < 0) return;
-      // As the controller builds a zap's target (ports `ZapEntry`): the list's own array, the
-      // account handed over, the entry's own hint (Favourites mix categories, ADR-0019 §6).
-      const base: PlayContext = {
-        accountId: item.accountId,
-        item: entry.item,
-        itemKey: entry.itemKey,
-        zapList: { listId: list.listId, entries: list.entries, index },
-      };
-      home = list;
-      walked = list.entries;
-      close();
-      tune(contextAt(base, index) ?? base);
-    },
+    choose: (entry) => choose(entry),
+    toggleFavourite,
 
-    toggleFavourite(entry) {
-      input();
-      star(entry, rowOf(entry.itemKey));
+    besides(keys) {
+      if (disposed) return;
+      beside = keys;
+      if (away()) showRows();
     },
+    sheet: {
+      programmes: rows.programmes,
+      now,
+      starred: derived([starred], ([isStarred]) => (entry) => isStarred(entry.itemKey)),
+      stars: library !== undefined,
+      itemOf: (entry) => entry.item,
+      epgKeyOf: (entry) => entry.itemKey,
+      toggleFavourite,
+      play: (entry) => choose(entry),
+      ...(grouped === null
+        ? {}
+        : {
+            across: {
+              sourcesOf: (entry) => rowOf(entry.itemKey)?.sources ?? [],
+              playFrom: choose,
+            },
+          }),
+    },
+    asks: (entry) => categoryIdOf(channels.get()) === FAVOURITES_ID || hasEpg(entry.item),
 
     onAir,
     toggleOnAir() {
