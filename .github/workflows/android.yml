@@ -1,0 +1,207 @@
+# The Android app (AND-02; ADR-0021 §10): builds it, checks it and tries it on emulators. Beside
+# ci.yml and never required: the web's pull requests don't wait for it. It holds no secret and signs
+# nothing real: "Salon" and "Salon staging" are built unsigned and not kept; the artifact is "Salon
+# check", with its own id and a key this run makes and throws away.
+name: Android
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - apps/android/**
+      - packages/core/src/ports/native.ts
+      - packages/core/src/schemas/native.ts
+      - packages/test-fixtures/salon-native/messages.json
+      - .github/workflows/android.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build, lint, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # docs/toolchain-lock.md, "The Android app".
+      GRADLE: 9.9.3
+      GRADLE_SHA256: 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: The web build, as shipped
+        run: pnpm build
+
+      - name: Gradle, by its checksum
+        run: |
+          cd "${RUNNER_TEMP}"
+          curl -fsSL --retry 3 -o gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE}-bin.zip"
+          echo "${GRADLE_SHA256}  gradle.zip" | sha256sum --check
+          unzip -q gradle.zip
+          echo "${RUNNER_TEMP}/gradle-${GRADLE}/bin" >> "${GITHUB_PATH}"
+
+      - name: The apps, lint and the unit tests
+        run: |
+          set -o pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64}"
+          # The Maven repositories refuse a request now and then: a download that failed gets three
+          # tries. Anything else (the code, lint, a test) fails at once.
+          run() {
+            for try in 1 2 3; do
+              if gradle -p apps/android --no-daemon --console=plain "$@" 2>&1 | tee gradle.txt; then return 0; fi
+              if [ "${try}" = 3 ] || ! grep -qE 'Could not (GET|HEAD|download|resolve)|Failed to fetch maven artifact' gradle.txt; then return 1; fi
+              echo "A download failed (try ${try})."
+              sleep 60
+            done
+          }
+          run assembleProductionRelease assembleStagingRelease assembleCheckRelease assembleCheckReleaseAndroidTest
+          run lintCheckRelease testCheckReleaseUnitTest
+
+      - name: What came out
+        run: |
+          tools="${ANDROID_HOME}/build-tools/36.0.0"
+          out=apps/android/app/build/outputs/apk
+          mkdir -p out/apk
+          cp "${out}/check/release/app-check-release.apk" out/apk/salon-check.apk
+          cp "${out}/androidTest/check/release/app-check-release-androidTest.apk" out/apk/salon-check-tests.apk
+          for app in production staging; do
+            apk="${out}/${app}/release/app-${app}-release-unsigned.apk"
+            "${tools}/aapt2" dump badging "${apk}" | grep -E '^(package|application-label:|leanback|launchable)'
+            if "${tools}/apksigner" verify "${apk}" > /dev/null 2>&1; then echo "${app} is signed"; exit 1; fi
+          done
+          "${tools}/aapt2" dump badging out/apk/salon-check.apk > badging.txt
+          grep "^package: name='household.salon.app.check'" badging.txt
+          "${tools}/apksigner" verify out/apk/salon-check.apk
+          cd out/apk
+          for file in *.apk; do
+            echo "${file}: $(stat -c %s "${file}") bytes, SHA-256 $(sha256sum "${file}" | cut -d' ' -f1)"
+          done | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Reports, when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: apps/android/app/build/reports
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep "Salon check" and its tests for 7 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salon-check
+          path: out/apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: On an emulator (${{ matrix.name }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Android TV 11
+            image: system-images;android-30;android-tv;x86
+            device: tv_1080p
+            tests: -e notClass household.salon.app.OldWebViewTest
+          # Google's image has the WebView people have. The "default" one has a developers' build of the
+          # same version, which ends the app in one run out of five when Chromium checks itself. With
+          # the other software GPU, this emulator dies as soon as Salon is drawn.
+          - name: Android 16 phone
+            image: system-images;android-36;google_apis;x86_64
+            device: pixel_6
+            gpu: swangle_indirect
+            tests: -e notClass household.salon.app.OldWebViewTest
+          # A WebView of 2018, under the floor of 83.
+          - name: Android 9, old WebView
+            image: system-images;android-28;default;x86
+            device: pixel
+            tests: -e class household.salon.app.OldWebViewTest#anOldWebViewGetsAPlainScreenWithTheVersionFound
+          # The oldest Android we take. On this image it finds no WebView at all.
+          - name: Android 8, no WebView
+            image: system-images;android-26;default;x86_64
+            device: pixel
+            tests: -e class household.salon.app.OldWebViewTest#aDeviceWithoutAWebViewIsToldSo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMAGE: ${{ matrix.image }}
+      DEVICE: ${{ matrix.device }}
+      GPU: ${{ matrix.gpu || 'swiftshader_indirect' }}
+      TESTS: ${{ matrix.tests }}
+    steps:
+      - name: Let the runner use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The app of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${GITHUB_RUN_ID}" --repo "${GITHUB_REPOSITORY}" --name salon-check --dir apk
+
+      - name: Start the emulator
+        run: |
+          log="${RUNNER_TEMP}/emulator.txt"
+          tools="${ANDROID_HOME}/cmdline-tools/latest/bin"
+          adb="${ANDROID_HOME}/platform-tools/adb"
+          echo "${ANDROID_HOME}/platform-tools" >> "${GITHUB_PATH}"
+          export ANDROID_AVD_HOME="${RUNNER_TEMP}/avd"
+          mkdir -p "${ANDROID_AVD_HOME}"
+          (yes || true) | "${tools}/sdkmanager" --install emulator platform-tools "${IMAGE}" > /dev/null
+          echo no | "${tools}/avdmanager" create avd --name salon --package "${IMAGE}" --device "${DEVICE}"
+          "${adb}" start-server
+          nohup "${ANDROID_HOME}/emulator/emulator" -avd salon -port 5554 -no-window -no-audio -no-boot-anim \
+            -skip-adb-auth -no-snapshot -gpu "${GPU}" -memory 3072 > "${log}" 2>&1 &
+          emulator=$!
+          for _ in $(seq 1 100); do
+            if ! kill -0 "${emulator}" 2> /dev/null; then echo 'the emulator died'; tail -n 40 "${log}"; exit 1; fi
+            if [ "$("${adb}" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then
+              sleep 20
+              exit 0
+            fi
+            sleep 3
+          done
+          echo 'the emulator never finished to start'
+          tail -n 40 "${log}"
+          exit 1
+
+      - name: The tests
+        run: |
+          adb -s emulator-5554 shell settings put global window_animation_scale 0
+          adb -s emulator-5554 shell dumpsys webviewupdate | grep -i 'current webview package' || true
+          adb -s emulator-5554 install -t apk/salon-check.apk
+          adb -s emulator-5554 install -t apk/salon-check-tests.apk
+          # `am instrument` ends with 0 even when a test fails: its words decide.
+          # shellcheck disable=SC2086 # two or three words
+          timeout 600 adb -s emulator-5554 shell am instrument -w -r ${TESTS} \
+            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt |
+            grep --line-buffered -vE '^INSTRUMENTATION_STATUS: (id|numtests|current|stream|class)=|^\s+at (android|java|junit|org\.junit)|^$' || true
+          grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
+
+      - name: The last words, when something failed
+        if: failure()
+        run: |
+          pgrep -l qemu || echo 'the emulator is gone'
+          tail -n 20 "${RUNNER_TEMP}/emulator.txt" || true
+          timeout 30 adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
+            tail -n 200 | cut -c 1-300 || true

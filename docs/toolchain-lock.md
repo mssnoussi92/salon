@@ -102,6 +102,22 @@ Added by `FND-09` on 2026-12-08, with the same rule: the newest release at least
 | actions/setup-node | not used | — | — | v7.2.0 (2026-12-02) | Listed so the next resolver knows it was left out on purpose |
 | actions/cache | not used | — | — | v6.1.0 (2026-06-26) | For Playwright's Chromium: 5 s with it, 9 to 13 s without, and 307 MB for each runner image (`CHORE-CI-17`, 2026-12-24). pnpm/action-setup has its own for the store |
 
+## The Android app
+Added by `AND-02` on 2026-12-26, with the same rule (cut-off **2026-12-12**; dates from the files on dl.google.com, repo1.maven.org and services.gradle.org). They are written in `apps/android/**/*.gradle.kts` and `.github/workflows/android.yml`, and used in GitHub Actions only: nothing is downloaded on the laptop. The set is the one `AND-00` built, without Compose and Media3 (`AND-04` adds it); it goes with `compileSdk 36`.
+
+| Tool or library | Version | Released | Why this one |
+|---|---|---|---|
+| Gradle | **9.9.3** | 2026-11-27 | Fetched by the workflow, its SHA-256 checked there; no wrapper in the repository |
+| JDK | **17** | the runner's own | What the Android Gradle Plugin asks for |
+| Android Gradle Plugin | **9.5.3** | 2026-11-25 | With `compileSdk 36`, build-tools 36.0.0 |
+| Kotlin Gradle plugin | **2.5.0** | 2026-12-02 | Raises the plugin's built-in Kotlin |
+| androidx.webkit | **1.18.0** | 2026-10-21 | `WebViewAssetLoader`, `addWebMessageListener` |
+| androidx.activity | **1.13.0** | 2026-03-11 | 1.13.1 is too young (2026-12-18) |
+| androidx.core | **1.18.0** | 2026-03-11 | Newer ones ask for SDK 37 (ADR-0021 §10) |
+| Robolectric | **4.18.1** | 2026-11-18 | Unit tests; Android 14's image, 16's would need Java 21 |
+| JUnit | **4.13.2** | 2021-02-13 | Unit tests |
+| androidx.test runner, ext-junit | **1.7.0**, **1.3.0** | 2025-07-30 | Tests on the emulator |
+
 ## Removed from the earlier plan
 | Package | Reason |
 |---|---|
