@@ -38,7 +38,7 @@
 
 /* A phone held sideways: the first row stands right under the greeting, without a window between. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
-@media (height < 500px) {
+@media (height <= 499px) {
   :root[data-ui='touch'] .page {
     padding-block-start: var(--space-2);
   }
@@ -1018,7 +1018,7 @@
 /* The narrower phones (the Fold 4 folded) and the narrowest two pages: "Accounts" and "Réglages" keep
    the tile's own room after them. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
-@media (width < 380px), (width >= 744px) and (width < 820px) {
+@media (width <= 379px), (width >= 744px) and (width <= 819px) {
   :root[data-ui='touch'] .page .tile {
     --icon-size-feature: 1.75rem;
   }
