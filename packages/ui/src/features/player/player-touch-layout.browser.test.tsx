@@ -16,7 +16,7 @@ import tokensCss from '../../styles/tokens.css?raw';
 import { DOUBLE_TAP_MS, SEEK_RUN_MS } from './gestures.ts';
 import { playerEn } from './messages.en.ts';
 import styles from './player.module.css';
-import { FILM, liveChannels, startPlayer, stopPlayers, zapContextOf } from './test-support.tsx';
+import { FILM, startPlayer, stopPlayers } from './test-support.tsx';
 import type { Player } from './test-support.tsx';
 
 beforeAll(() => {

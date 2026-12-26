@@ -495,7 +495,7 @@ describe('French', () => {
         provider()(catalogue);
         // Channels that the provider's guide doesn't have.
         catalogue.items.mockImplementation((_kind, id) =>
-          Promise.resolve(cached(listOf(id).map(({ epgChannelId: _none, ...item }) => item))),
+          Promise.resolve(cached(listOf(id).map((item) => ({ ...item, epgChannelId: '' })))),
         );
       },
     });
