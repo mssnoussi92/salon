@@ -19,6 +19,7 @@ import { AppErrorPanel } from '../errors/index.ts';
 import { isWhole, selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
 import { starIdOf } from './lists.ts';
+import { RAIL_PANEL } from './switched.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './rules.module.css';
 
@@ -237,7 +238,7 @@ export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const panel = <RailWords model={model} />;
   if (other === undefined) return panel;
   return (
-    <FocusZone id="rail-panel" layout="column" class={styles.stuck}>
+    <FocusZone id={RAIL_PANEL} layout="column" class={styles.stuck}>
       {panel}
       <Button
         id="other-list"

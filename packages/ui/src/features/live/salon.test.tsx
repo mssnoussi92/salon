@@ -374,6 +374,7 @@ describe('nobody is stuck in a rail without rows', () => {
         else accounts.lists.rail.mockResolvedValue({ groups: [], notes: [] });
         const l = await start(salon, { uiMode, viewport: FOLD }, accounts);
         await click(l.row(toProvider));
+        expect(l.focused()).not.toContain('tab');
         await click(l.button(toSalon));
         expect(railNames(l)[0]).toBe('Arabic · General');
         stopLive();
