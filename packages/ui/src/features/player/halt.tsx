@@ -382,7 +382,9 @@ export function HaltBlock(props: {
   const { run, note } = halt;
   if (run === null || model.sources === null) {
     return (
-      <div class={styles.block}>{note !== undefined && <p class={styles.line}>{note}</p>}</div>
+      <div class={cx(styles.block, layout === 'tv' && styles.tv)}>
+        {note !== undefined && <p class={styles.line}>{note}</p>}
+      </div>
     );
   }
   return <Sources run={run} model={model} lying={lying} layout={layout} />;
@@ -428,7 +430,7 @@ function Sources({ run, model, lying, layout }: SourcesProps) {
   }
   const busy = line.line === 'looking' || (tv && run.s === 'offers' && run.looking === true);
   return (
-    <div class={styles.block}>
+    <div class={cx(styles.block, tv && styles.tv)}>
       {thread && <Stops model={model} stops={stops} lying={lying} />}
       {(offers.length > 0 || roomy) && (
         <div
@@ -481,6 +483,7 @@ export function HaltKeys(props: {
   const { overlays } = useApp();
   const sheets = useSheets();
   const { run, main } = halt;
+  const tv = model.uiMode === 'tv';
   const failed = halt.details !== null;
   const shown =
     failed && !props.pointer && halt.actions.length > 1
@@ -510,7 +513,7 @@ export function HaltKeys(props: {
       <FocusZone
         id="panel"
         layout="row"
-        class={cx(styles.row, !props.lying && styles.stacked)}
+        class={cx(styles.row, !props.lying && styles.stacked, tv && styles.tvRow)}
         order={1}
         rememberLast={false}
       >
@@ -532,7 +535,8 @@ export function HaltKeys(props: {
             icon={ICONS[id] ?? 'info'}
             label={label}
             word={label}
-            main={id === main}
+            // On the TV the linen is where the remote is: no second key stands out.
+            main={id === main && !tv}
             order={i + 1}
             onPress={onPress}
           />

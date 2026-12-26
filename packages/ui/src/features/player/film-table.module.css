@@ -245,3 +245,32 @@
 .late {
   justify-content: flex-end;
 }
+
+/* --- the TV (UX §4.11.1's drawing): 336 TV px from the foot. The seek bar is the thread, its times under it --- */
+
+.tv .wide > .title,
+.tv .wide > .ends {
+  font-size: var(--type-display-size);
+  line-height: var(--type-display-line);
+}
+
+.tv .head > .line {
+  margin-inline-start: 1.75rem;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.tv .bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  block-size: auto;
+}
+
+/* The thread begins and ends with the words. */
+.tv .bar > .seek {
+  flex: 1 0 100%;
+  order: -1;
+  block-size: 2.75rem;
+  margin-inline-start: calc(-1 * var(--space-2));
+  margin-inline-end: calc(-1 * var(--space-2));
+}

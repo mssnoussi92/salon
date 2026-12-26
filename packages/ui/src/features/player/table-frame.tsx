@@ -101,6 +101,7 @@ export function TableFrame(props: TableFrameProps) {
       )}
       data-on={props.on ? '' : undefined}
       data-halt={halt === null ? undefined : ''}
+      data-alone={halt?.alone === true ? '' : undefined}
       // No accounts to tell of: what to do is all there is.
       data-bare={halt !== null && halt.run === null ? '' : undefined}
       // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).

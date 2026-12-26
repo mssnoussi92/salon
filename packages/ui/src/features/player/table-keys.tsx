@@ -10,7 +10,7 @@ import type { FullscreenControl, MoreMenuControl } from './controls.tsx';
 import styles from './table.module.css';
 
 const { truncate } = UTILITY_CLASSES;
-const CONTROL = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
+const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 
 export interface KeyProps {
   readonly id: string;

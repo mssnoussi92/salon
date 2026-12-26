@@ -40,7 +40,7 @@ import playerStyles from './player.module.css';
 import { SourceLine } from './sources.tsx';
 
 const { tabularNums, truncate, visuallyHidden } = UTILITY_CLASSES;
-const CONTROL = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
+const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 
 export interface LiveTableProps {
   readonly model: PlayerModel;
@@ -186,6 +186,7 @@ function LastKey(props: {
       onPress={() => model.zapBack('button')}
     >
       {plate && <Icon name="chevron-start" />}
+      {bare && <Icon name="last-channel" />}
       <span class={styles.lastArt}>
         <Plate name={last.title} logo={last.image} />
       </span>

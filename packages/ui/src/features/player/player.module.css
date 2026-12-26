@@ -21,8 +21,7 @@
 
 .stage,
 .picture,
-.overlay,
-.panel {
+.overlay {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -97,7 +96,7 @@
   transition: opacity var(--motion-base) var(--ease-out);
 }
 
-/* The controls' own element fills the overlay: the top bar up, the film's controls down. */
+/* The controls' own element fills the overlay: the round keys up, the table at its foot. */
 .controls {
   display: flex;
   flex-direction: column;
@@ -106,9 +105,7 @@
 }
 
 /* Only the controls themselves take a tap: a tap between them reaches the picture and hides them. */
-.button,
-.hit,
-.seekBar {
+.button {
   pointer-events: auto;
 }
 
@@ -116,10 +113,8 @@
   display: flex;
   align-items: center;
   padding-block-start: calc(var(--page-margin-block) + var(--space-4));
-  padding-block-end: var(--space-8);
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
-  background-image: linear-gradient(var(--color-scrim), var(--color-scrim-clear));
 }
 
 .title {
@@ -139,117 +134,16 @@
   white-space: nowrap;
 }
 
-.number {
-  flex-shrink: 0;
-  margin-inline-end: var(--space-3);
-}
-
 .name {
   display: block;
   min-inline-size: 0;
   margin-inline-end: var(--space-3);
 }
 
-/* The source line follows the name (US-65): " · Backup", its own room after it. */
-.nameTight {
-  margin-inline-end: 0;
-}
-
-.bottom {
-  padding-block-start: var(--space-8);
-  padding-block-end: calc(var(--page-margin-block) + var(--space-4));
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
-  background-image: linear-gradient(var(--color-scrim-clear), var(--color-scrim-strong));
-}
-
-.seekRow {
-  display: flex;
-  align-items: center;
-}
-
-.seekBar {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  margin-inline-start: var(--space-3);
-  margin-inline-end: var(--space-3);
-}
-
-/* Elapsed and remaining: digits of equal width, so the bar doesn't move as they count. */
-.clock {
-  flex-shrink: 0;
-  min-inline-size: 4.5em;
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-.remaining {
-  text-align: end;
-}
-
-/* Next episode (US-36): its full label at the end of the row, never squeezed. On the phone it ends
-   the seek row, after the remaining time (UX §4.11.4). */
-.next {
-  flex-shrink: 0;
-}
-
-.remaining + .next {
-  margin-inline-start: var(--space-3);
-}
-
-/* Under the seek bar on TV and the laptop (UX §4.11.1): −10 s, play/pause and +10 s in the middle,
-   the audio and subtitle menus at the inline end (US-44a). The two sides share what is left, so
-   the transport stays in the middle whether the menus show or not. */
-.transport {
-  display: flex;
-  align-items: center;
-  margin-block-start: var(--space-4);
-}
-
-.side {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.end {
-  justify-content: flex-end;
-}
-
-.buttons {
-  display: flex;
-  flex: none;
-  align-items: center;
-  margin-inline-start: var(--space-6);
-  margin-inline-end: var(--space-6);
-}
-
-/* The menus' triggers take a click or a tap (the overlay itself lets them through). */
-.end > *,
-.actions > * {
-  pointer-events: auto;
-}
-
-/* A live channel's bottom row (UX §4.11.3, §4.11.4): ▲ ▼ at the start (US-20), the actions at
-   the inline end (TV, desktop), whichever of the two it has. */
+/* A channel's keys on one line (UX §4.11.3, §4.11.4). */
 .liveRow {
   display: flex;
   align-items: center;
-}
-
-.zap {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-}
-
-.actions {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: flex-end;
-  min-inline-size: 0;
 }
 
 /* A round icon button over the video (UX §2.10: icon-only in the player, named for screen readers).
@@ -272,94 +166,6 @@
   cursor: pointer;
 }
 
-/* After `.button` (its `margin: 0` would win at the same weight): the space between the controls. */
-.buttons > * + * {
-  margin-inline-start: var(--space-6);
-}
-
-.end > * + *,
-.actions > * + *,
-.zap > * + * {
-  margin-inline-start: var(--space-3);
-}
-
-/* Last channel (US-22; UX §4.11.4 "◄ Previous"): the round buttons' look, widened for its word,
-   which never wraps or truncates (UX §7.6). After `.button`, whose size and padding it changes. */
-.pill {
-  inline-size: auto;
-  padding-inline-start: var(--space-3);
-  padding-inline-end: var(--space-5);
-  font-size: var(--type-body-size);
-  font-weight: var(--type-button-weight);
-  line-height: var(--type-body-line);
-  white-space: nowrap;
-}
-
-.pillWord {
-  margin-inline-start: var(--space-2);
-}
-
-/* Next film (US-70; UX §4.11.8 "Next ›|"): Previous's pill the other way round, its icon after the
-   word. */
-.stepNext {
-  flex-direction: row-reverse;
-  padding-inline-start: var(--space-5);
-  padding-inline-end: var(--space-3);
-}
-
-.stepNext > .pillWord {
-  margin-inline-start: 0;
-  margin-inline-end: var(--space-2);
-}
-
-/* No room for the two words beside the menus (French, a small window; film-steps.tsx measures): the
-   round buttons' look. The end of the row then keeps its own width: the transport gives way rather
-   than lie under it. */
-.transport[data-tight] .end {
-  min-inline-size: auto;
-}
-
-.transport[data-tight] .step {
-  inline-size: var(--control-height);
-  padding-inline-start: 0;
-  padding-inline-end: 0;
-}
-
-.transport[data-tight] .step > .pillWord {
-  display: none;
-}
-
-/* What stays of a failed film's or episode's row on the TV (US-51c): Next film or episode, then ⋯. */
-.fullEnd {
-  display: flex;
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-3);
-}
-
-.fullEnd > * + * {
-  margin-inline-start: var(--space-3);
-}
-
-/* A failure's panel (US-51c; OD-14 item 3): over the controls' bottom row rather than in place of
-   the player, in the middle, on a card (the 05 §4.14.2 wireframe's box). The auto
-   margin puts it just above the row, or above the safe area's foot when there is none. On a short
-   screen (a phone held sideways) it gives up height and scrolls, the bars keep theirs: it never
-   covers them. */
-.failure {
-  flex: 0 1 auto;
-  align-self: center;
-  min-block-size: 0;
-  max-inline-size: calc(100% - 2 * var(--page-margin-inline));
-  margin-block-start: auto;
-  overflow-y: auto;
-  border: var(--edge-width) solid var(--color-line-subtle);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-scrim-strong);
-  box-shadow: var(--shadow-raised);
-  pointer-events: auto;
-}
-
 /* A panel longer than its room says so: a fade over its last lines and a chevron, until its end. */
 .scrollHint {
   position: sticky;
@@ -376,21 +182,16 @@
   display: flex;
 }
 
-.failure:last-child {
-  margin-block-end: calc(var(--page-margin-block) + var(--space-4));
-}
-
 /* The phone's Audio and Subtitles buttons, side by side in the top bar (US-44b). */
 .top > .button + .button {
   margin-inline-start: var(--space-3);
 }
 
-/* What comes next (US-35, US-70; UX §4.11.2, OD-17): one card at the bottom end of the picture, above the controls' row while it shows (`data-raised`, by the height
-   the screen measured for the subtitles). Once a film ended, the line at the bar's start says the
-   stream was let go. It fades in as the controls do. */
+/* The next episode's card (US-35; UX §4.11.2, OD-17), at the bottom end of the picture, over the table's room.
+   It fades in as the controls do. */
 .cardBar {
   position: absolute;
-  bottom: calc(var(--page-margin-block) + var(--space-4));
+  bottom: calc(var(--table-room, 0px) + var(--space-2));
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
   left: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
@@ -405,10 +206,6 @@
   pointer-events: none;
 }
 
-.cardBar[data-raised] {
-  bottom: calc(var(--cue-lift, 0px) + var(--space-4));
-}
-
 .card {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -417,9 +214,11 @@
   padding-block-end: var(--space-5);
   padding-inline-start: var(--space-5);
   padding-inline-end: var(--space-5);
-  border: var(--edge-width) solid var(--color-line-subtle);
   border-radius: var(--radius-lg);
-  background-color: var(--color-scrim-strong);
+
+  /* Of the table's own matter, opaque over the picture (UX §2.16). */
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
   box-shadow: var(--shadow-raised);
   pointer-events: auto;
 }
@@ -440,7 +239,6 @@
   line-height: var(--type-body-line);
 }
 
-.cardText + .cardTitle,
 .cardTitle + .cardText {
   margin-block-start: var(--space-1);
 }
@@ -456,17 +254,6 @@
 .cardButton {
   margin-block-start: var(--space-3);
   margin-inline-start: var(--space-3);
-}
-
-.cardFoot {
-  flex: 1 1 0;
-  order: -1;
-  min-inline-size: 0;
-  margin: 0;
-  margin-inline-end: var(--space-5);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* A live channel the platform paused: Play in the middle (no pause on live, UX §4.11.3). */
@@ -582,11 +369,6 @@
   top: calc(var(--page-margin-block) + 2 * var(--control-height) + var(--space-7));
 }
 
-/* A film's three buttons on one line, in the longer language. */
-:root[data-ui='tv'] .card {
-  max-inline-size: 48rem;
-}
-
 /* "Starting…" shows only after 500 ms (UX §4.11.6): an animation delay, no timer. */
 .delayed {
   opacity: 0;
@@ -597,15 +379,6 @@
   to {
     opacity: 1;
   }
-}
-
-.panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
-  background-color: var(--color-bg-canvas);
 }
 
 /* The phone and the tablet edge to edge (`viewport-fit=cover`, UX §3.5; UI-06b): the video still
@@ -621,21 +394,13 @@
   padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end));
 }
 
-:root[data-ui='touch'] .cardBar {
-  bottom: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
-}
-
-:root[data-ui='touch'] .cardBar[data-raised] {
-  bottom: calc(var(--cue-lift, 0px) + var(--space-3));
-}
-
 /* The chips under the top bar move down with it: a margin adds to each layout's own `top`. */
 :root[data-ui='touch'] .statusBar,
 :root[data-ui='touch'] .autoBar {
   margin-block-start: var(--safe-area-top);
 }
 
-/* The phone, the Fold, the laptop and the TV's channel (UI-18; UX §4.11.3, §4.11.4). The words and the keys are on the table
+/* Every device (UI-18; UX §4.11.1, §4.11.3, §4.11.4). The words and the keys are on the table
    (table.module.css), which comes and goes apart from the round keys at the top: the
    layer stays, its parts fade. Nothing is painted over the picture but the keys' own plates (UX §3.7). */
 .overlay[data-layout] {
@@ -655,8 +420,6 @@
 
 .overlay[data-layout] .top {
   padding-block-start: var(--space-4);
-  padding-block-end: 0;
-  background-image: none;
 }
 
 .topGap {
@@ -675,6 +438,27 @@
 /* The TV: no key stands over the picture, so a chip is at the safe area's edge. */
 .player[data-layout='tv'] {
   --table-room: 22.75rem;
+}
+
+.player[data-layout='tv']:not([data-live]) {
+  --table-room: 21rem;
+}
+
+/* A pointer alone has a key there: Back. */
+.player[data-layout='tv'] .top {
+  padding-block-start: var(--page-margin-block);
+}
+
+/* 760 wide, 96 from the end, 54 from the foot, or over the table while that shows; nothing cast on the picture. */
+.player[data-layout='tv'] .cardBar:not([data-raised]) {
+  bottom: var(--page-margin-block);
+}
+
+.player[data-layout='tv'] .card {
+  box-sizing: border-box;
+  inline-size: 47.5rem;
+  max-inline-size: none;
+  box-shadow: none;
 }
 
 .player[data-layout='tv'] .statusBar,
@@ -802,12 +586,6 @@
   opacity: 0.75;
 }
 
-/* A film's button row (US-70): each part of its end at its full width, while film-steps.tsx
-   measures whether Previous film and Next film keep their words. */
-.transport[data-measuring] .end > * {
-  flex: none;
-}
-
 /* No control takes a tap once it starts to fade out (CHORE-PLAYER-12): `.overlay` stays visible
    through its fade, and a tap there would press what is fading. Nor while a side tap that has just
    shown them may still be doubled (`data-settling`, 0.4 s at most): that second tap is the
@@ -845,21 +623,8 @@
   inline-size: 100%;
 }
 
-/* The next episode's card (UX §4.11.2): under the picture on an upright phone, over its foot elsewhere. */
-.player[data-layout] .cardBar,
-.player[data-layout] .cardBar[data-raised] {
-  bottom: calc(var(--table-room, 0px) + var(--space-2));
-}
-
 .player[data-layout='upright']:not([data-live]) {
   --table-room: calc(19.25rem + var(--safe-area-bottom));
-}
-
-/* Of the table's own matter, opaque over the picture (UX §2.16). */
-.player[data-layout] .card {
-  border-color: transparent;
-  background-color: var(--color-bg-surface-2);
-  background-image: var(--matter-table);
 }
 
 .player[data-layout='upright'] .card {
