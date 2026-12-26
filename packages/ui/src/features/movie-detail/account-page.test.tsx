@@ -415,6 +415,23 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
     expect(d.shell.context.navigation.path.get()).toBe('/movie/42');
   });
 
+  it('the title’s newest minute is on a copy that isn’t on the card: Back shows the page it was chosen on', async () => {
+    const { d, mine, theirs } = await shared();
+    await d.choose(chosenFilm('42'));
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    sync(() => d.button('Backup').click());
+    await settle();
+    await mine.service.removeProgress(MINE);
+    await theirs.service.removeProgress(THEIRS);
+    const uhd = itemKeyOf(OTHER.libraryKey, 'movie', '43');
+    theirs.service.recordProgress({ ...left(OTHER, 3000, 9), itemKey: uhd });
+    d.press('back');
+    await settle();
+    expect(d.shell.context.navigation.path.get()).toBe('/movie/42');
+    expect(d.button('Resume from 50:00')).toBeDefined();
+  });
+
   it('More closes with Back: the search stops, and the focus is on More', async () => {
     const { d, sources } = await shared(true, { uiMode: 'tv' });
     await d.choose(chosenFilm('42'));
