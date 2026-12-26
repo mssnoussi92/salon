@@ -214,10 +214,13 @@ describe('the shell', () => {
     const { shell: s, element, button, main } = start();
     await settle();
     const ask = button('Ask');
+    const beside = [...(main()?.parentElement?.children ?? [])];
     ask.focus();
     sync(() => ask.click());
     const dialog = element.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    // Not among the shell's own children: the browser would restyle the whole page for it.
+    expect([...(main()?.parentElement?.children ?? [])]).toEqual(beside);
     expect(dialog?.getAttribute('aria-labelledby')).toBe('question');
     expect(document.activeElement).toBe(button('Stay'));
     expect(main()?.getAttribute('aria-hidden')).toBe('true');

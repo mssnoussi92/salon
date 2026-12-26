@@ -112,6 +112,27 @@ describe('the line (05 §3.2, §4.4)', () => {
 });
 
 describe('what stands behind the screen (05 §2.12, §3.2)', () => {
+  it('the table slides under a screen that stays; one that comes back on its own edge finds it there', async () => {
+    const home = await start();
+    const slides = (): boolean => frame()?.classList.contains(styles['slides'] ?? 'none') === true;
+    const picture = () =>
+      new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    await picture();
+    sync(() => home.set({ stage: { tableTop: 376 } }));
+    expect([frame()?.dataset['top'], slides()]).toEqual(['376', true]);
+    s.go('/play');
+    await settle();
+    sync(() => home.set({}));
+    s.press('back');
+    await vi.waitFor(() => expect(frame()?.dataset['top']).toBe('134'), { interval: 1 });
+    // Home says its evening's edge once it is there, before anyone has seen it.
+    sync(() => home.set({ stage: { tableTop: 376 } }));
+    expect([frame()?.dataset['top'], slides()]).toEqual(['376', false]);
+    await picture();
+    sync(() => home.set({}));
+    expect([frame()?.dataset['top'], slides()]).toEqual(['134', true]);
+  });
+
   it('the wall, the light and the table, in the section’s colours; nothing in the player', async () => {
     await start();
     expect(frame()?.dataset).toMatchObject({ top: '134' });
