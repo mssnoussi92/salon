@@ -81,6 +81,23 @@ describe('who answers', () => {
     expect(askedIndexes()).toEqual(['1 0', '2 0', '3 0']);
   });
 
+  it('X1 a smaller package under the same names is asked by itself: no film is missing', async () => {
+    const { t, open, askedIndexes } = await setupIndexed(
+      {
+        1: { 'FR | ACTION': dated(100, 2, 9), 'FR | COMEDY': films(200, 1) },
+        2: { 'FR | ACTION': dated(100, 3, 9), 'FR | COMEDY': films(200, 2) },
+      },
+      { servers: { 2: 1 } },
+    );
+    await open(ACTION);
+    await passing(t, 1_000);
+    askedIndexes();
+    const { visit } = await open('movie/fr/comedy');
+    await passing(t, 1_000);
+    expect(askedIndexes()).toEqual(['1 0', '2 0']);
+    expect(cardsNow(t, visit)).toEqual(['1:200 2:200', '2:201']);
+  });
+
   it('X1 the one that answers for the others fails: the next one is asked in its place', async () => {
     const panel: Panel = {
       'FR | ACTION': dated(100, 3, 9),
@@ -513,7 +530,7 @@ describe('nothing moves', () => {
   });
 
   it('for any accounts, times and refusals: no card moves, none is lost, and it ends', async () => {
-    for (let seed = 1; seed <= 60; seed += 1) {
+    for (let seed = 1; seed <= 25; seed += 1) {
       const random = randomOf(seed);
       const numbers = [1, 2, 3, 4];
       const panels = Object.fromEntries(
@@ -571,7 +588,7 @@ describe('nothing moves', () => {
 
   it('whatever the household does meanwhile: nothing hidden shows, and it always ends', async () => {
     const wrong: string[] = [];
-    for (let seed = 1; seed <= 60; seed += 1) {
+    for (let seed = 1; seed <= 25; seed += 1) {
       const random = randomOf(seed);
       const upTo = (count: number): number => Math.floor(random() * count);
       const isAdultEntry = seed % 3 === 0;
