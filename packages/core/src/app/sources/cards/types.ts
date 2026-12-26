@@ -334,6 +334,12 @@ export interface CardLibrary {
     Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
   >;
   /**
+   * The title has the star: a copy of the card, or one that isn't on it (another category's, a hidden
+   * one), found as `begun` finds a minute. It answers from the libraries read so far: ask again when
+   * `AccountsLibrary.badges` or the saved favourites change.
+   */
+  starred(card: TitleCard): boolean;
+  /**
    * The star of a card. On: `copy` gets it, and one copy in each other library (`copiesToWrite`).
    * Off: every copy that has it loses it, in every saved account's library, or `opened` would bring
    * it back. `extras`: what the page of `copy` knows beyond its summary, kept with that copy's star; an

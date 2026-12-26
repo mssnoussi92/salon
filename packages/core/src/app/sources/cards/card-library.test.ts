@@ -461,6 +461,18 @@ describe('the star', () => {
     expect([await t.stars(2), await t.stars(3)]).toEqual([['22'], ['31']]);
   });
 
+  it('`starred` finds the star on a copy that isn’t on the card, and not another film’s', async () => {
+    const t = await setup();
+    const { hd, card } = larkhollow(t);
+    await t.starred(t.copy(1, 'Larkhollow (1984)', { id: '19' }));
+    await t.all.ready();
+    expect(t.cards.starred(card)).toBe(false);
+    await t.starred(t.copy(1, 'Larkhollow FHD (2021)', { id: '18' }));
+    expect(t.cards.starred(card)).toBe(true);
+    await t.cards.star(card, hd, false);
+    expect(t.cards.starred(card)).toBe(false);
+  });
+
   it('L4 a star taken off goes from every copy that has it', async () => {
     const t = await setup();
     const { hd, uhd, second, card } = larkhollow(t);

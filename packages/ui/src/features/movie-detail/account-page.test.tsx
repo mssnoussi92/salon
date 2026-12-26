@@ -3,7 +3,7 @@
 // its meta line with the account's name, and Play plays from it; ☆ and the resume point are that
 // account's server's (US-69b), read and written in its own library; a removed account's route opens
 // Home's place; one saved account: as before. Placeholders only.
-import { appError, AppFailure, itemKeyOf, type Progress } from '@salon/core/domain';
+import { appError, AppFailure, itemKeyOf, type Favourite, type Progress } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountPages, PageAccount } from '../../shell/types.ts';
@@ -238,10 +238,26 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
   const MINE = itemKeyOf(ACCOUNT.libraryKey, 'movie', '42');
   const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');
 
+  interface Stars {
+    readonly mine?: readonly Favourite[];
+    readonly theirs?: readonly Favourite[];
+  }
+  const starOf = ({ libraryKey }: PageAccount, id: string, title = FILM.title): Favourite => ({
+    itemKey: itemKeyOf(libraryKey, 'movie', id),
+    libraryKey,
+    kind: 'movie',
+    addedAt: 1,
+    snapshot: { ...FILM, title },
+  });
+
   /** Its card met in a grid, played on both, on the other's last. */
-  async function shared(byTitle = true) {
-    const mine = testLibrary({ progress: [left(ACCOUNT, 300, 1)] });
+  async function shared(byTitle = true, stars: Stars = {}) {
+    const mine = testLibrary({
+      progress: [left(ACCOUNT, 300, 1)],
+      favourites: stars.mine ?? [],
+    });
     const theirs = testLibrary({
+      favourites: stars.theirs ?? [],
       libraryKey: OTHER.libraryKey,
       progress: [left(OTHER, 2530, 2)],
     });
@@ -307,6 +323,28 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
     await settle();
     expect(mine.service.progressOf(MINE)).toBeUndefined();
     expect(theirs.service.progressOf(THEIRS)).toBeUndefined();
+  });
+
+  it('the star is on another copy in the same library, not on the card: the page has it, one press takes it off', async () => {
+    const uhd = starOf(ACCOUNT, '43', 'Film 42 4K');
+    const { d, mine, theirs } = await shared(true, { mine: [uhd] });
+    await d.choose(chosenFilm('42'));
+    expect(star(d).getAttribute('aria-pressed')).toBe('true');
+    // No second star in that library.
+    expect(mine.service.isFavourite(MINE)).toBe(false);
+    sync(() => star(d).click());
+    await settle();
+    expect(star(d).getAttribute('aria-pressed')).toBe('false');
+    expect(mine.service.isFavourite(uhd.itemKey)).toBe(false);
+    expect(mine.stored.size + theirs.stored.size).toBe(0);
+  });
+
+  it('opening the page passes the other account’s star and minute on to this one’s library', async () => {
+    const { d, mine } = await shared(true, { theirs: [starOf(OTHER, '42')] });
+    expect(mine.service.isFavourite(MINE)).toBe(false);
+    await d.choose(chosenFilm('42'));
+    expect(mine.service.isFavourite(MINE)).toBe(true);
+    expect(mine.service.progressOf(MINE)?.positionSec).toBe(2530);
   });
 
   it('two quick presses on the star leave it as it was', async () => {

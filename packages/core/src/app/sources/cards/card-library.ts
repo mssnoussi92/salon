@@ -436,6 +436,8 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
       await quietly(inTurn(minute));
     },
 
+    starred: (card) => starsOf(card, byTitle.get() ? undefined : () => []).size > 0,
+
     star(card, copy, on, extras = {}) {
       if (!byTitle.get()) return setStar(starOn(copy, isAdult(card, []), extras), on);
       return inTurn(async () => {

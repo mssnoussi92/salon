@@ -20,7 +20,7 @@ import { resumePointOf, samePoint, type ResumePoint } from './resume.ts';
 import type { DetailAccount } from './types.ts';
 
 export interface PageTitle {
-  /** Any copy of the title has the star. */
+  /** Any copy of the title has the star, one that isn't on the page's card too. */
   readonly starred: ReadableStore<boolean>;
   /** The star of the title, `extras` kept with this page's copy. Rejects when it wasn't saved. */
   star(on: boolean, extras: SnapshotExtras): Promise<void>;
@@ -102,9 +102,7 @@ export function pageTitle(
         const copy = own();
         return copy?.of.isFavourite(copy.itemKey) === true;
       }
-      return now.card.sources.some(({ libraryKey, itemKey }) =>
-        library.of(libraryKey).isFavourite(itemKey),
-      );
+      return cards.starred(now.card);
     }),
 
     star(on, extras) {

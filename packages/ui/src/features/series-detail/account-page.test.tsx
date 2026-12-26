@@ -179,3 +179,34 @@ it('a series that two accounts have: one star, and an episode leaves Continue wa
   expect(mine.service.continueWatching.get()).toEqual([]);
   expect(theirs.service.continueWatching.get()).toEqual([]);
 });
+
+it('a series whose star is on another copy in the same library: its page has it, one press takes it off (US-71)', async () => {
+  const uhd = itemKeyOf(ACCOUNT.libraryKey, 'series', '43');
+  const mine = testLibrary({
+    favourites: [
+      {
+        itemKey: uhd,
+        libraryKey: ACCOUNT.libraryKey,
+        kind: 'series',
+        addedAt: 1,
+        snapshot: { title: 'Series 42 4K', year: 2019 },
+      },
+    ],
+  });
+  const theirs = testLibrary({ libraryKey: OTHER.libraryKey });
+  await Promise.all([mine.service.ready(), theirs.service.ready()]);
+  const byTitle = listsByTitle([
+    { ...ACCOUNT, service: mine.service },
+    { ...OTHER, service: theirs.service },
+  ]);
+  const { across } = fakeAcross(theirs.service, { byTitle });
+  const { d } = await start({ library: mine.service, across });
+  await d.choose({ ...chosenShow('42'), title: 'Series 42', year: 2019 });
+  const star = (): HTMLButtonElement => d.button(movieEn['movie.favourite']);
+  expect(star().getAttribute('aria-pressed')).toBe('true');
+  sync(() => star().click());
+  await settle();
+  expect(star().getAttribute('aria-pressed')).toBe('false');
+  expect(mine.service.isFavourite(uhd)).toBe(false);
+  expect(mine.stored.size).toBe(0);
+});
