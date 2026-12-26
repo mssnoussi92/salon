@@ -44,7 +44,9 @@ const TRY = movieEn['movie.try'];
 const badge = (d: Detail): HTMLElement | null =>
   d.host.querySelector(`.${badgeStyles['playability'] ?? 'none'}`);
 const has = (d: Detail, text: string): boolean =>
-  [...d.host.querySelectorAll('button')].some((b) => b.textContent?.trim() === text);
+  [...d.host.querySelectorAll('button')].some(
+    (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
+  );
 
 /** A source as the player resolves it: a placeholder URL the selector never keeps. */
 const source = (container: string): PlaybackSource => ({
