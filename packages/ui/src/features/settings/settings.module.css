@@ -74,7 +74,7 @@
 }
 
 :root[data-ui='tv'] .sections {
-  inline-size: 20rem;
+  inline-size: 21.5rem;
   margin-inline-start: -1.5rem;
   font-size: var(--type-body-lg-size);
   line-height: var(--type-body-lg-line);
@@ -103,7 +103,7 @@
 :root[data-ui='tv'] .pane {
   max-inline-size: none;
   margin-block-start: -1rem;
-  margin-inline-start: 2.375rem;
+  margin-inline-start: 0.875rem;
 }
 
 /* ---- The rows: words on the table, without boxes; the name semibold, the value soft at the end ---- */
