@@ -246,8 +246,9 @@ function useStoppedHalt(model: PlayerModel, view: PlayerView): Halt {
     sentence: says.sentence,
     actions: says.actions,
     main: says.actions[0]?.id,
-    // The last film's end, too, has its own keys alone on the TV: Previous film goes with More.
-    alone: ended && !model.episode && model.uiMode === 'tv',
+    // The last film's end and an episode's, too, have their own keys alone on the TV: Next episode is one of
+    // them, and Previous film goes with More.
+    alone: ended && model.uiMode === 'tv',
   };
 }
 
