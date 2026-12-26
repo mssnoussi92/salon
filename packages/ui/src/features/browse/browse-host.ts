@@ -7,6 +7,7 @@
 //   has a way back; which one was chosen holds for the session, and each keeps its place.
 // - Under All accounts with two or more saved accounts and one alone taking part, `from` names the account
 //   whose films or series these are, as Live TV's.
+import type { SalonRow } from '@salon/core/app';
 import type { SalonView } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
@@ -23,6 +24,8 @@ export interface BrowseSalon {
   readonly models: typeof import('./salon-model.ts');
   /** In this session, Salon's or the providers'; null: as the household starts. */
   chosen: SalonView | null;
+  /** The genres that the home server has counted under a year, by its ID. */
+  readonly genres: Map<string, readonly SalonRow[]>;
 }
 
 export interface BrowseHost extends ScreenModel {
@@ -96,7 +99,7 @@ export function createBrowseHost(
         ctx,
         shared,
         section,
-        { lists, salon: salon.lists, toProvider },
+        { lists, salon: salon.lists, genres: salon.genres, toProvider },
         from,
       );
       return { ...more(own, (t) => t('live.salon.to.provider'), toProvider), screen };

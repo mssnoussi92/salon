@@ -8,6 +8,10 @@
 // - "Every category is hidden" is said only when the rail is settled and nobody is missing: until then the
 //   categories load, and when an account failed the panel says that.
 // - Rows that would only be added wait while a finger, the mouse or the focus is on the rail.
+// - The genres under a year come once the home server has counted them, a moment after the year opens:
+//   under a finger or the mouse too within a second, since only the rows under the one pressed move.
+//   Later they wait for these to leave. Never while the focus is on another row: the next one that opens
+//   has its own.
 // - The providers' categories are the last row: it opens on OK or a tap, never by the focus.
 import type {
   GroupNote,
@@ -16,6 +20,7 @@ import type {
   SalonRail,
   SalonRails,
   SalonRailState,
+  SalonRow,
 } from '@salon/core/app';
 import { salonCategoryOf, type AccountId, type SalonCategoryId } from '@salon/core/domain';
 import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
@@ -29,6 +34,8 @@ import {
   countriesOf,
   entryIdOf,
   FAVOURITES_ROW,
+  genreNamed,
+  genresOf,
   rowOf,
   salonEntriesOf,
   salonRows,
@@ -62,6 +69,11 @@ export interface SalonRailHost {
     readonly hide: (id: SalonCategoryId) => Promise<void>;
   };
   readonly asked: SalonAsked | null;
+  /**
+   * The genres under a year, by its ID, for as long as the section is there: Back finds them. Absent: none
+   * ever come (Live TV).
+   */
+  readonly genres?: Map<string, readonly SalonRow[]>;
   /** The last row. */
   readonly toProvider: () => void;
   /** The accounts whose lists it has: the one chosen, or those that take part, the first in use. */
@@ -95,6 +107,8 @@ export interface SalonRailModel {
   ask(asked: SalonAsked): void;
   /** What is asked for and isn't open yet. */
   askedId(): string | null;
+  /** The genres counted under a year that is open, itself or one of them. */
+  under(id: string, rows: readonly SalonRow[]): void;
   /** The favourites came, or changed. */
   show(): void;
   readonly select: (id: string) => void;
@@ -110,7 +124,7 @@ export interface SalonRailModel {
 }
 
 export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
-  const { ctx, salon, toProvider } = host;
+  const { ctx, salon, toProvider, genres = new Map<string, readonly SalonRow[]>() } = host;
   const { clock } = ctx;
   const rail = writable<RailState<SalonRailEntry>>({ s: 'loading' });
   const selected = writable<SalonRailEntry | null>(null);
@@ -126,6 +140,8 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   /** The second for the account in use, and for the entry asked for, has gone by. */
   let isDue = false;
   let stopWaiting: Unsubscribe | undefined;
+  /** When the row that is open was. */
+  let openedAt = -PARTIAL_WAIT_MS;
   let stopRail: Unsubscribe | undefined;
   let disposed = false;
 
@@ -146,7 +162,17 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     // It may stand in "Others" by now.
     const entry = place && salon.entryIn(now, { entry: place.id });
     if (entry === undefined) return null;
-    return countriesOf(entry).find((row) => row.id === id) ?? rowOf(entry);
+    const { category } = entry;
+    const genre = genreNamed(id);
+    // Only when it is this year's: another entry may stand for one that is gone.
+    if (genre !== undefined && category.id === entryIdOf(id) && !genres.has(category.id)) {
+      genres.set(category.id, [genre]);
+    }
+    return (
+      [...countriesOf(entry), ...genresOf(entry, genres.get(category.id) ?? [])].find(
+        (row) => row.id === id,
+      ) ?? rowOf(entry)
+    );
   }
 
   /** No answer to come can change what opens: nothing would jump under the eyes. */
@@ -166,7 +192,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     const entries = salonEntriesOf(now);
     const first = entries.map(rowOf).find((row) => row !== null) ?? null;
     if (current === null) return first ?? (host.hasFavourites() === true ? FAVOURITES_ROW : null);
-    const shown = salonRows(now, current.id, host.hasFavourites() === true);
+    const shown = salonRows(now, current.id, host.hasFavourites() === true, genres);
     const same =
       shown.find(({ id }) => id === current.id) ??
       shown.find(({ id }) => id === entryIdOf(current.id));
@@ -177,16 +203,27 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     return left[Math.min(Math.max(0, at), left.length - 1)] ?? null;
   }
 
+  /** Rows may come under the open entry: nobody is on what they push down, or it opened a moment ago. */
+  const mayComeUnder = (): boolean =>
+    clock.monotonic() - openedAt < PARTIAL_WAIT_MS ||
+    (!isTouched && focused === selected.get()?.id);
+
   /** `isOpening`: another row is opened, whose countries come and go anyway. */
   function publish(now: SalonRail, isOpening = false): void {
     isBehind = false;
-    let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true);
+    isUnderBehind = false;
+    let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true, genres);
     const before = rail.get();
     if (before.s === 'ready') {
       if (!isOpening && isHeld()) {
         // The same rows with their lists of now, when it would only add some.
-        const kept = before.shown.flatMap((row) => shown.find(({ id }) => id === row.id) ?? []);
-        if (kept.length === before.shown.length && kept.length < shown.length) {
+        const had = new Set(before.shown.map(({ id }) => id));
+        const mayUnder = mayComeUnder();
+        const kept = shown.filter(
+          ({ id, salon: ours }) => had.has(id) || (mayUnder && ours?.isUnder === true),
+        );
+        const isOnlyMore = before.shown.every(({ id }) => kept.some((row) => row.id === id));
+        if (isOnlyMore && kept.length < shown.length) {
           shown = kept;
           isBehind = true;
         }
@@ -199,16 +236,24 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   /** Entries came that wait for the finger, the mouse or the focus to leave the rail. */
   let isBehind = false;
   let isTouched = false;
-  let hasFocus = false;
+  /** The row that has the focus. */
+  let focused: string | null = null;
+  /** Genres came while the focus was on another row than the open one: they would push it down. */
+  let isUnderBehind = false;
   /**
    * The focus holds them until the rail has settled, 20 s at most: a tap or a click leaves it here. And a
    * list that isn't there yet holds nothing: the others' entries are a way on.
    */
   const isHeld = (): boolean =>
-    isTouched || (hasFocus && said?.settled === false && host.isThere());
+    isTouched || (focused !== null && said?.settled === false && host.isThere());
   function letGo(): void {
     if (!isBehind || said === null || isHeld()) return;
     publish(said);
+  }
+
+  function showUnder(): void {
+    if (!isUnderBehind || !isOpen || said === null) return;
+    if (focused === null || focused === selected.get()?.id) publish(said);
   }
 
   /** Nothing is open: the rail says why. */
@@ -264,6 +309,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
 
   function choose(row: SalonRailEntry): void {
     pause.cancel();
+    openedAt = clock.monotonic();
     selected.set(row);
     if (said !== null) publish(said, true);
     host.onOpen(row);
@@ -285,7 +331,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     waiting.set(NOBODY);
     const current = selected.get();
     // Everybody is asked anew (another account): it opens again on the entry that was open.
-    if (current !== null) asked = { id: current.id };
+    if (current !== null) {
+      asked = { id: current.id };
+      genres.clear();
+    }
     isOpen = false;
     showNone(state.s === 'failed' ? { s: 'failed', error: state.error } : { s: 'loading' });
     failing.set(state.s === 'failed' ? state.accountId : null);
@@ -320,14 +369,21 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       asked = next;
       show();
     },
+    under(id, rows) {
+      if (genres.get(id) === rows) return;
+      genres.set(id, rows);
+      isUnderBehind = true;
+      showUnder();
+    },
     askedId: () => (asked !== null && 'id' in asked ? asked.id : null),
     show,
     select,
 
     focus(id, waitMs) {
       pause.focus(id === TO_PROVIDER.id ? null : id, waitMs);
-      hasFocus = id !== null;
+      focused = id;
       letGo();
+      showUnder();
     },
     touch(isOn) {
       isTouched = isOn;

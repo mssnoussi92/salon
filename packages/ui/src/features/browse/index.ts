@@ -45,7 +45,8 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     if (salon !== null || deps.salon === undefined) return;
     const [lists] = await Promise.all([deps.salon(), ownList.load().catch(() => undefined)]);
     const models = ownList.views.get();
-    if (lists !== null && models !== null) salon = { lists, models, chosen: null };
+    if (lists !== null && models !== null)
+      salon = { lists, models, chosen: null, genres: new Map() };
   };
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
@@ -59,7 +60,9 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {
     delete shared.visits[section.kind];
-    if (salon !== null) salon.chosen = null;
+    if (salon === null) return;
+    salon.chosen = null;
+    salon.genres.clear();
   };
   const route = {
     section: section.section,
