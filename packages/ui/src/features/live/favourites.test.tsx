@@ -1,6 +1,6 @@
 // Favourite channels on the Live TV screen (US-25) in the real shell, focus engine and
-// virtualiser, over the real LibraryService (CORE-11b): the star in 2 presses on TV (Right, OK)
-// with the focus staying on it, a click on the star (desktop), a tap and a long press (touch),
+// virtualiser, over the real LibraryService (CORE-11b): 2 presses on TV (Right, OK in the
+// channel's sheet) with the focus back on the row, a click on the star (desktop), a tap and a long press (touch),
 // Favourites first in the rail and in the phone's sheet, Live opening on it, and French.
 // Placeholders only: made-up IDs and names.
 import { itemKeyOf } from '@salon/core/domain';
@@ -76,25 +76,22 @@ function touch(type: string, target: Element, x = 20, y = 20): void {
   );
 }
 
-describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
-  it('Right focuses the star, OK toggles it; the focus stays; a toast confirms', async () => {
+describe('TV: a favourite in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
+  it('Right, then OK in the channel’s sheet; the focus is back on the row; a toast confirms', async () => {
     const l = await startLive({ uiMode: 'tv', setup: standard });
     expect(l.focused()).toBe('channels-100');
+    expect(l.row('Channel 1').hasAttribute('data-favourite')).toBe(false);
 
     l.press('right');
-    expect(l.focused()).toBe('channels-100-star');
-    expect(l.index()).toBe(0);
-    expect(l.wall()).toContain('Channel 1');
-    expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('false');
-
+    await settle();
+    expect(l.focused()).toBe('live-channel.favourite');
     l.press('ok');
     l.press('ok', 'up');
     await settle();
     // What the rows show changed: they are written in the next frame, all together.
     sync(() => dom.frames());
-    expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('true');
-    expect(starOf(l, 0).getAttribute('aria-label')).toBe('Favourite');
-    expect(l.focused()).toBe('channels-100-star');
+    expect(l.row('Channel 1').hasAttribute('data-favourite')).toBe(true);
+    expect(l.focused()).toBe('channels-100');
     expect(l.index()).toBe(0);
     expect(played(l)).toBe(false);
     expect(l.host.textContent).toContain(liveEn['live.favourite.added']);
@@ -103,15 +100,6 @@ describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
     expect(railRows(l)[0]?.textContent).toBe(liveEn['live.favourites']);
     expect(railRows(l)[0]?.querySelector('svg')).not.toBeNull();
     expect(l.heading()).toBe('Category 1 · 5 channels');
-
-    // Down moves along the stars; Left goes back to the row, which OK plays.
-    l.press('down');
-    expect(l.focused()).toBe('channels-100-star');
-    expect(l.index()).toBe(1);
-    expect(l.wall()).toContain('Channel 2');
-    l.press('left');
-    expect(l.focused()).toBe('channels-100');
-    expect(l.index()).toBe(1);
   });
 
   it('Live opens on Favourites, its rows from the saved details; OK plays within Favourites', async () => {
@@ -125,7 +113,7 @@ describe('TV: the star in 2 presses (US-25 AC1, 05 §4.6, §5.9)', () => {
     expect(l.index()).toBe(0);
     expect(l.wall()).toContain('Channel 3');
     expect(l.wall()).toContain(liveEn['live.favourites']);
-    expect(starOf(l, 0).getAttribute('aria-pressed')).toBe('true');
+    expect(l.row('Channel 3').hasAttribute('data-favourite')).toBe(true);
     expect(l.catalogue.items).not.toHaveBeenCalled();
     l.press('down');
     l.press('ok');

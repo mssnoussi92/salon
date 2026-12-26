@@ -17,12 +17,13 @@ export interface EveningLine {
 export function eveningOf(
   programmes: readonly Programme[] | undefined,
   now: number,
+  most = LINES,
 ): readonly EveningLine[] {
   if (programmes === undefined) return [];
   return programmes
     .filter(({ start, end }) => end > start && end > now)
     .sort((a, b) => a.start - b.start)
-    .slice(0, LINES)
+    .slice(0, most)
     .map((programme) =>
       programme.start <= now
         ? { programme, past: (now - programme.start) / (programme.end - programme.start) }

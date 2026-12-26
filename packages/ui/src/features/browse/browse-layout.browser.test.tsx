@@ -6,9 +6,15 @@
 // says is browse.test.tsx's and grouped.test.tsx's. Placeholders only: made-up names, no provider.
 import type { GroupedRail } from '@salon/core/app';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
-import { addGlobalStyles, placeOn, swipe, wheelOver } from '../../components/press.test-support.ts';
+import {
+  addGlobalStyles,
+  mouse,
+  placeOn,
+  swipe,
+  wheelOver,
+} from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import { languagesFr } from '../languages/messages.fr.ts';
 import frame from '../live/frame.module.css';
@@ -26,6 +32,9 @@ import { browseFr } from './messages.fr.ts';
 import { deferred, films, settle, startBrowse, stopBrowses, sync } from './test-support.tsx';
 
 beforeAll(addGlobalStyles);
+// The mouse stays where the test before left it, in another file too, and a poster under it is drawn larger:
+// it would no longer stand on its line.
+beforeEach(() => mouse('mouseMoved', { x: 0, y: 0 }));
 
 /** A system font wider than this one: every letter 15 % of an em further apart. */
 let wideFont: HTMLStyleElement | null = null;
