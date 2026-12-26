@@ -114,8 +114,9 @@ jobs:
             image: system-images;android-30;android-tv;x86
             device: tv_1080p
             tests: -e notClass household.salon.app.OldWebViewTest
+          # Not Google's image: its emulator dies with this software GPU as soon as Salon is drawn.
           - name: Android 16 phone
-            image: system-images;android-36;google_apis;x86_64
+            image: system-images;android-36;default;x86_64
             device: pixel_6
             tests: -e notClass household.salon.app.OldWebViewTest
           # A WebView of 2018, under the floor of 83.
@@ -183,13 +184,15 @@ jobs:
           adb -s emulator-5554 install -t apk/salon-check-tests.apk
           # `am instrument` ends with 0 even when a test fails: its words decide.
           # shellcheck disable=SC2086 # two or three words
-          adb -s emulator-5554 shell am instrument -w ${TESTS} \
-            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt
+          timeout 600 adb -s emulator-5554 shell am instrument -w -r ${TESTS} \
+            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt |
+            grep --line-buffered -vE '^INSTRUMENTATION_STATUS: (id|numtests|current|stream|class)=|^\s+at (android|java|junit|org\.junit)|^$' || true
           grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
 
       - name: The last words, when something failed
         if: failure()
         run: |
+          pgrep -l qemu || echo 'the emulator is gone'
           tail -n 20 "${RUNNER_TEMP}/emulator.txt" || true
-          adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
+          timeout 30 adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
             tail -n 200 | cut -c 1-300 || true
