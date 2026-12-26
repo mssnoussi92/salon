@@ -80,7 +80,10 @@ interface Opened {
   readonly categories?: number;
 }
 
-/** Movies with the first account's films, the others still to answer: `answer` gives them all. */
+/**
+ * Movies with the first account's films, the others still to answer: `answer` gives them all. They are
+ * too many to be shown with those, so each is a row of From (US-71 AC11), the longest there is.
+ */
 async function open(
   ui: 'tv' | 'desktop' | 'touch',
   width: number,
@@ -106,7 +109,7 @@ async function open(
     uiMode: ui,
     viewport: { width, height },
     locale: 'fr-FR',
-    accounts: together({ accounts, titles }),
+    accounts: together({ accounts, titles, maxCopies: COUNT }),
   });
   railSoFar(titles, { groups: [group(name, { n: 1, in: [MONDAY] }), ...others], notes: [] });
   await settle();
