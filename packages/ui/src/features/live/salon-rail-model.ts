@@ -8,6 +8,8 @@
 // - "Every category is hidden" is said only when the rail is settled and nobody is missing: until then the
 //   categories load, and when an account failed the panel says that.
 // - Rows that would only be added wait while a finger, the mouse or the focus is on the rail.
+// - The genres under a year come once the home server has counted them, a moment after the year opens:
+//   under a finger or the mouse too within a second, since only the rows under the one pressed move.
 // - The providers' categories are the last row: it opens on OK or a tap, never by the focus.
 import type {
   GroupNote,
@@ -16,6 +18,7 @@ import type {
   SalonRail,
   SalonRails,
   SalonRailState,
+  SalonRow,
 } from '@salon/core/app';
 import { salonCategoryOf, type AccountId, type SalonCategoryId } from '@salon/core/domain';
 import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
@@ -29,6 +32,8 @@ import {
   countriesOf,
   entryIdOf,
   FAVOURITES_ROW,
+  genreNamed,
+  genresOf,
   rowOf,
   salonEntriesOf,
   salonRows,
@@ -62,6 +67,11 @@ export interface SalonRailHost {
     readonly hide: (id: SalonCategoryId) => Promise<void>;
   };
   readonly asked: SalonAsked | null;
+  /**
+   * The genres under a year, by its ID, for as long as the section is there: Back finds them. Absent: none
+   * ever come (Live TV).
+   */
+  readonly genres?: Map<string, readonly SalonRow[]>;
   /** The last row. */
   readonly toProvider: () => void;
   /** The accounts whose lists it has: the one chosen, or those that take part, the first in use. */
@@ -95,6 +105,8 @@ export interface SalonRailModel {
   ask(asked: SalonAsked): void;
   /** What is asked for and isn't open yet. */
   askedId(): string | null;
+  /** The genres counted under a year that is open, itself or one of them. */
+  under(id: string, rows: readonly SalonRow[]): void;
   /** The favourites came, or changed. */
   show(): void;
   readonly select: (id: string) => void;
@@ -110,7 +122,7 @@ export interface SalonRailModel {
 }
 
 export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
-  const { ctx, salon, toProvider } = host;
+  const { ctx, salon, toProvider, genres = new Map<string, readonly SalonRow[]>() } = host;
   const { clock } = ctx;
   const rail = writable<RailState<SalonRailEntry>>({ s: 'loading' });
   const selected = writable<SalonRailEntry | null>(null);
@@ -126,6 +138,8 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   /** The second for the account in use, and for the entry asked for, has gone by. */
   let isDue = false;
   let stopWaiting: Unsubscribe | undefined;
+  /** When the row that is open was. */
+  let openedAt = -PARTIAL_WAIT_MS;
   let stopRail: Unsubscribe | undefined;
   let disposed = false;
 
@@ -146,7 +160,17 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     // It may stand in "Others" by now.
     const entry = place && salon.entryIn(now, { entry: place.id });
     if (entry === undefined) return null;
-    return countriesOf(entry).find((row) => row.id === id) ?? rowOf(entry);
+    const { category } = entry;
+    const genre = genreNamed(id);
+    // Only when it is this year's: another entry may stand for one that is gone.
+    if (genre !== undefined && category.id === entryIdOf(id) && !genres.has(category.id)) {
+      genres.set(category.id, [genre]);
+    }
+    return (
+      [...countriesOf(entry), ...genresOf(entry, genres.get(category.id) ?? [])].find(
+        (row) => row.id === id,
+      ) ?? rowOf(entry)
+    );
   }
 
   /** No answer to come can change what opens: nothing would jump under the eyes. */
@@ -166,7 +190,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     const entries = salonEntriesOf(now);
     const first = entries.map(rowOf).find((row) => row !== null) ?? null;
     if (current === null) return first ?? (host.hasFavourites() === true ? FAVOURITES_ROW : null);
-    const shown = salonRows(now, current.id, host.hasFavourites() === true);
+    const shown = salonRows(now, current.id, host.hasFavourites() === true, genres);
     const same =
       shown.find(({ id }) => id === current.id) ??
       shown.find(({ id }) => id === entryIdOf(current.id));
@@ -177,16 +201,28 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     return left[Math.min(Math.max(0, at), left.length - 1)] ?? null;
   }
 
+  /** All that comes are rows under the entry that was opened a moment ago. */
+  function isJustUnder(kept: readonly SalonRailEntry[], shown: readonly SalonRailEntry[]): boolean {
+    return (
+      clock.monotonic() - openedAt < PARTIAL_WAIT_MS &&
+      shown.every((row) => kept.includes(row) || row.salon?.isUnder === true)
+    );
+  }
+
   /** `isOpening`: another row is opened, whose countries come and go anyway. */
   function publish(now: SalonRail, isOpening = false): void {
     isBehind = false;
-    let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true);
+    let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true, genres);
     const before = rail.get();
     if (before.s === 'ready') {
       if (!isOpening && isHeld()) {
         // The same rows with their lists of now, when it would only add some.
         const kept = before.shown.flatMap((row) => shown.find(({ id }) => id === row.id) ?? []);
-        if (kept.length === before.shown.length && kept.length < shown.length) {
+        if (
+          kept.length === before.shown.length &&
+          kept.length < shown.length &&
+          !isJustUnder(kept, shown)
+        ) {
           shown = kept;
           isBehind = true;
         }
@@ -264,6 +300,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
 
   function choose(row: SalonRailEntry): void {
     pause.cancel();
+    openedAt = clock.monotonic();
     selected.set(row);
     if (said !== null) publish(said, true);
     host.onOpen(row);
@@ -285,7 +322,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     waiting.set(NOBODY);
     const current = selected.get();
     // Everybody is asked anew (another account): it opens again on the entry that was open.
-    if (current !== null) asked = { id: current.id };
+    if (current !== null) {
+      asked = { id: current.id };
+      genres.clear();
+    }
     isOpen = false;
     showNone(state.s === 'failed' ? { s: 'failed', error: state.error } : { s: 'loading' });
     failing.set(state.s === 'failed' ? state.accountId : null);
@@ -319,6 +359,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     ask(next) {
       asked = next;
       show();
+    },
+    under(id, rows) {
+      genres.set(id, rows);
+      if (isOpen && said !== null) publish(said);
     },
     askedId: () => (asked !== null && 'id' in asked ? asked.id : null),
     show,
