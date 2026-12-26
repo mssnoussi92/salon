@@ -5,8 +5,9 @@
 //   then visible, then background, first in first out within a lane.
 // - A request that has had nothing back for LATE_ANSWER_MS gives its slot to the next one and stays
 //   open, nothing being aborted (ADR-0020 §1.6): servers that never answer don't hold up the others.
-//   When its answer begins it takes a slot again, before any new request, and its body is read only
-//   then: never more than 4 bodies at once.
+//   When its answer begins it takes a slot again, before the new requests of its lane and of those
+//   after, and its body is read only then: never more than 4 bodies at once. The transport's
+//   timeout runs on in that wait.
 // - So more than 4 may be open, MAX_OPEN_REQUESTS at most; to one server never more than 4. Past 4,
 //   a server that keeps a request waiting gets no other.
 // - Each request's timeout, retry count and default lane come from its op's row
@@ -134,7 +135,7 @@ export function createRequestScheduler(deps: RequestSchedulerDeps): RequestSched
   const waitingForRetry: Record<RequestPriority, number> = { user: 0, visible: 0, background: 0 };
   const servers = new Map<string, ServerLoad>();
   /** Answers that have begun and wait for a slot. */
-  let begun: readonly (() => void)[] = [];
+  const begun: Record<RequestPriority, (() => void)[]> = { user: [], visible: [], background: [] };
   let slots = 0;
   let open = 0;
 
@@ -144,8 +145,11 @@ export function createRequestScheduler(deps: RequestSchedulerDeps): RequestSched
     return open < MAX_CONCURRENT_REQUESTS || (late === 0 && open < MAX_OPEN_REQUESTS);
   }
 
-  function nextJob(): Job | undefined {
+  /** What a free slot goes to: in each lane, an answer that has begun before a new request. */
+  function next(): Job | (() => void) | undefined {
     for (const lane of REQUEST_PRIORITIES) {
+      const read = begun[lane].shift();
+      if (read !== undefined) return read;
       const at = queues[lane].findIndex(mayStart);
       if (at >= 0) return queues[lane].splice(at, 1)[0];
     }
@@ -154,17 +158,12 @@ export function createRequestScheduler(deps: RequestSchedulerDeps): RequestSched
 
   function pump(): void {
     while (slots < MAX_CONCURRENT_REQUESTS) {
-      const [read] = begun;
-      if (read !== undefined) {
-        begun = begun.slice(1);
-        read();
-        continue;
-      }
-      const job = nextJob();
+      const job = next();
       if (job === undefined) return;
       // Requests often share a signal (leaving a screen aborts them all). The first listener frees
       // a slot before the others run: a queued request whose signal is already aborted never starts.
-      if (job.request.signal?.aborted === true) rejectAborted(job);
+      if (typeof job === 'function') job();
+      else if (job.request.signal?.aborted === true) rejectAborted(job);
       else start(job);
     }
   }
@@ -213,7 +212,7 @@ export function createRequestScheduler(deps: RequestSchedulerDeps): RequestSched
             slots += 1;
             resolve();
           };
-          begun = [...begun, read];
+          begun[job.lane].push(read);
           pump();
         });
       },
@@ -221,7 +220,7 @@ export function createRequestScheduler(deps: RequestSchedulerDeps): RequestSched
         if (state === 'released') return;
         cancel();
         if (state === 'late') load.late -= 1;
-        else if (state === 'begun') begun = begun.filter((one) => one !== read);
+        else if (state === 'begun') begun[job.lane] = begun[job.lane].filter((one) => one !== read);
         else slots -= 1;
         state = 'released';
         open -= 1;
