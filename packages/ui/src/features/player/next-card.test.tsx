@@ -98,7 +98,6 @@ async function watching(number: number, options: PlayerOptions = {}): Promise<Pl
 
 const card = (p: Player): string | null =>
   p.host.querySelector(`.${styles.card ?? 'none'}`)?.textContent ?? null;
-const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 const words = (seconds: number): string => playerEn['player.card.starts'](String(seconds));
 const dialog = (): Element | null => document.querySelector('[role="dialog"]');
 

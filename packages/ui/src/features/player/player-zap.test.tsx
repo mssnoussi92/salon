@@ -45,14 +45,6 @@ async function zapping(uiMode: PlayerOptions['uiMode'] = 'tv', index = 3): Promi
 
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 
-/** The panel's buttons, in order (Details last). */
-const panelButtons = (p: Player): string[] => {
-  const host = p.host.querySelector('h2')?.closest('section, div') ?? null;
-  return host === null
-    ? []
-    : Array.from(host.querySelectorAll('button'), (b) => b.textContent ?? '');
-};
-
 /**
  * The controller reconnecting the channel on screen three times, then failing (US-24 AC1, AC2;
  * playback DESIGN.md §7.1): "Reconnecting… (n of 3)", the release, then STREAM_FAILED.

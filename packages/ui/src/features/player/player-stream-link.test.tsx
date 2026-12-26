@@ -125,12 +125,10 @@ describe('the format panel on the desktop (05 §4.14.2)', () => {
     expect(p.playback.openExternally).toHaveBeenLastCalledWith('copy-link', p.playback.last());
     p.press('back');
     await settle();
-    // Try here anyway (US-28 AC4, US-51b), then Back, which leaves the player.
+    // Try here anyway (US-28 AC4, US-51b); the remote's Back leaves the player.
     p.press('right');
     expect(p.focused()).toBe('retry');
-    p.press('right');
-    expect(p.focused()).toBe('back');
-    p.press('ok');
+    p.press('back');
     await settle();
     expect(p.text()).toContain(HOME_TITLE);
   });

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Dialog } from '../../components/overlays.tsx';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { OTHER } from '../movie-detail/test-support.tsx';
+import haltStyles from './halt.module.css';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import { ends, foundThere, keyThere, lastEpisode, plays } from './next-elsewhere.test-support.tsx';
@@ -24,7 +25,7 @@ afterEach(() => {
 const OFFER = playerEn['player.next.elsewhere']('S2 E5', 'Attic');
 /** The panel's keys, in their order. */
 const keys = (p: Player): string[] =>
-  [...p.host.querySelectorAll('button')]
+  [...p.host.querySelectorAll(`.${haltStyles.row ?? 'none'} button`)]
     .map((button) => button.textContent ?? '')
     .filter((text) =>
       [playerEn['player.next'], playerEn['player.again'], playerEn['player.back']].includes(text),

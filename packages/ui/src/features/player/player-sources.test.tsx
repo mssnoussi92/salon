@@ -56,12 +56,14 @@ import { episodeItem } from '../series-detail/episodes.ts';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
+import sourcesStyles from './sources.module.css';
 import {
   contextOf,
   FILM,
   filmContextOf,
   filmList,
   handOver,
+  haltOf,
   HOME_TITLE,
   liveChannels,
   ROUTE,
@@ -330,11 +332,9 @@ async function setup(
 
 const FAILED = appError('STREAM_FAILED', 'play');
 
-/** Sources, in ⋯ More: in the options sheet of the phone and the laptop, in the TV's menu. */
+/** Sources, in ⋯ More: the row of the options sheet of the phone and the laptop. The TV's holds the accounts themselves. */
 const openSources = (): void =>
-  [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [data-focus-id$=".sources"]')]
-    .find(({ textContent }) => /^(Other sources|Sources)/.test(textContent ?? ''))
-    ?.click();
+  document.querySelector<HTMLElement>('[data-focus-id$=".sources"]')?.click();
 
 /** The controller gives up on `ctx`: the release, then `failed`; the policy's turn settles. */
 async function fail(p: Player, ctx: PlayContext, error = FAILED): Promise<void> {
@@ -344,6 +344,11 @@ async function fail(p: Player, ctx: PlayContext, error = FAILED): Promise<void> 
 }
 
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+/** The account that plays, under the title: "·, Backup". */
+const sourceOf = (p: Player): string =>
+  p.host.querySelector(`.${sourcesStyles.source ?? 'none'}`)?.textContent ?? '';
+/** What the wall says while nothing plays. */
+const wall = (p: Player): string => plain(haltOf(p)?.words ?? '');
 const buttons = (p: Player): string[] =>
   Array.from(p.host.querySelectorAll('button'), (b) => b.textContent ?? '');
 const offer = (name: string): string => playerEn['player.sources.offer'](name);
@@ -369,29 +374,25 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     await fail(p, ctx);
     expect(p.text()).toContain(playerEn['player.sources.looking']);
     expect(plainButtons(p)).toContain(playerEn['player.sources.choose']);
-    // The panel's first action keeps the focus while the offers arrive.
-    expect(p.focused()).toBe('retry');
+    // Choose the source has the focus and keeps it while the offers arrive.
+    expect(p.focused()).toBe('sources-more');
     finder.release();
     await settle();
     expect(p.text()).not.toContain(playerEn['player.sources.looking']);
     const shown = plainButtons(p);
     const backup = shown.indexOf(plain(offer('Backup')));
-    const spare = shown.indexOf(
-      `${plain(offer('Spare'))} · ${playerEn['player.sources.label.year']}`,
-    );
+    const spare = shown.indexOf(`${plain(offer('Spare'))}${playerEn['player.sources.label.year']}`);
     expect(backup).toBeGreaterThan(-1);
     expect(spare).toBeGreaterThan(backup);
     expect(shown.indexOf(playerEn['player.sources.choose'])).toBeGreaterThan(spare);
-    expect(p.focused()).toBe('retry');
-    // One under the other: Down from the actions reaches them in order, then Other sources….
-    for (const id of ['offer-0', 'offer-1', 'sources-more']) {
-      p.press('down');
-      expect(p.focused()).toBe(id);
-    }
-    for (const id of ['offer-1', 'offer-0', 'retry']) {
-      p.press('up');
-      expect(p.focused()).toBe(id);
-    }
+    expect(p.focused()).toBe('sources-more');
+    // Side by side over the keys: Up reaches them, Down comes back.
+    p.press('up');
+    expect(p.focused()).toBe('offer-0');
+    p.press('right');
+    expect(p.focused()).toBe('offer-1');
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
   });
 
   it('each offer comes as soon as it is found, after those there; Back stops the look (CORE-21b)', async () => {
@@ -403,12 +404,12 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     finder.isOpen = true;
     await fail(p, await film(s));
     const offers = (): string[] => plainButtons(p).filter((words) => words.startsWith('Play from'));
-    const unsure = `${plain(offer('Backup'))} · ${playerEn['player.sources.label.year']}`;
+    const unsure = `${plain(offer('Backup'))}${playerEn['player.sources.label.year']}`;
     p.act(() => finder.tell(B));
     await settle();
     expect(offers()).toEqual([unsure]);
     expect(p.text()).toContain(playerEn['player.sources.looking']);
-    p.press('down');
+    p.press('up');
     expect(p.focused()).toBe('offer-0');
     const focused = document.activeElement;
     // A better one comes: after it, and the focus stays on the same key.
@@ -429,7 +430,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     finder.give(copyOf(FILM, B));
     const ctx = await film(s);
     // Two saved accounts or more: the top bar names the account in use.
-    expect(plain(heading(p))).toContain('Trial Monday');
+    expect(plain(sourceOf(p))).toContain('Trial Monday');
     await fail(p, ctx);
     p.act(() => p.button(offer('Backup')).click());
     const copy = p.playback.last();
@@ -444,20 +445,20 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     // The panel goes straight into playing: the focus on the seek bar, never on ‹ Back.
     expect(p.focused()).toBe('seek');
     expect(plainText(p)).toContain(plain(playerEn['player.sources.notice']('Backup')));
-    expect(plain(heading(p))).toContain('Backup');
+    expect(plain(sourceOf(p))).toContain('Backup');
     expect(p.slider()).not.toBeNull();
     p.act(() => p.clock.advance(4_000));
     expect(plainText(p)).not.toContain(plain(playerEn['player.sources.notice']('Backup')));
-    expect(plain(heading(p))).toContain('Backup');
+    expect(plain(sourceOf(p))).toContain('Backup');
   });
 
-  it('by keys on TV: OK on an offer, then the copy plays with the focus on the seek bar', async () => {
+  it('by keys: OK on an offer, then the copy plays with the focus on the seek bar', async () => {
     const s = await setup();
     const { p, finder } = s;
     finder.give(copyOf(FILM, B));
     const ctx = await film(s);
     await fail(p, ctx);
-    p.press('down');
+    p.press('up');
     expect(p.focused()).toBe('offer-0');
     p.press('ok');
     expect(p.playback.last().accountId).toBe(B);
@@ -593,7 +594,7 @@ describe('"Switch automatically"', () => {
     const ctx = await film(s);
     await fail(p, ctx);
     expect(p.playback.last().accountId).toBe(B);
-    expect(p.focused()).toBe('retry');
+    expect(p.focused()).toBe('sources-more');
     p.act(() => p.playback.playing());
     await settle();
     expect(p.text()).not.toContain(labelFor('retry'));
@@ -626,10 +627,8 @@ describe('"Switch automatically"', () => {
     p.act(() => p.playback.playing());
     await fail(p, ctx);
     expect(p.playback.last().accountId).toBe(B);
-    // Down from the panel's actions: Other sources…, then the row's ▼ (US-51c).
-    p.press('down');
-    expect(p.focused()).toBe('sources-more');
-    p.press('down');
+    // Right from Choose the source, to the channel's own keys.
+    for (let i = 0; i < 6 && p.focused() !== 'channel-down'; i++) p.press('right');
     expect(p.focused()).toBe('channel-down');
     p.act(() => p.playback.playing());
     await settle();
@@ -725,17 +724,9 @@ describe('the sheet (05 §4.11.7)', () => {
     const { p } = s;
     const ctx = await film(s);
     await fail(p, ctx);
-    // Nothing found: Down from the panel's actions reaches Other sources…, then ⋯ More in the
-    // failed film's row (CHORE-PLAYER-13), and stays there; Back goes up to the panel.
-    p.press('down');
-    expect(p.focused()).toBe('sources-more');
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    p.press('back');
+    // Nothing found: Try again has the focus, Choose the source stands before it.
     expect(p.focused()).toBe('retry');
-    p.press('down');
+    p.press('left');
     expect(p.focused()).toBe('sources-more');
     p.press('ok');
     await settle();
@@ -762,8 +753,6 @@ describe('the sheet (05 §4.11.7)', () => {
     finder.give(copyOf(FILM, B));
     const ctx = await film(s);
     await fail(p, ctx);
-    p.press('down');
-    p.press('down');
     expect(p.focused()).toBe('sources-more');
     p.press('ok');
     await settle();
@@ -775,6 +764,104 @@ describe('the sheet (05 §4.11.7)', () => {
     p.act(() => p.playback.playing());
     await settle();
     expect(p.focused()).toBe('seek');
+  });
+});
+
+describe('the TV (UI-18; 05 §4.11.7, §4.14)', () => {
+  const LIST = liveChannels(4);
+  const ONE = LIST[1] ?? FILM;
+  /** A film, or a channel of a list, that plays and then fails, with a copy in Backup and an unsure one in Spare. */
+  async function failed(mode: 'ask' | 'auto' | 'off', live: boolean): Promise<Setup> {
+    const s = await setup({ uiMode: 'tv' });
+    const item = live ? ONE : { ...FILM, year: 2019 };
+    s.finder.give(copyOf(item, B), copyOf(yearless(item), C, 'likely'));
+    await s.policy().setMode(mode);
+    if (live) {
+      const ctx = await s.p.openContext(zapContextOf(LIST, 1));
+      s.p.act(() => s.p.playback.playing());
+      await fail(s.p, ctx);
+    } else {
+      await fail(s.p, await film(s));
+    }
+    return s;
+  }
+
+  it.each([true, false])(
+    'Ask me (a channel: %s): the table says where it is, no key over the others; OK opens the sheet on the best copy, OK plays it',
+    async (live) => {
+      const { p } = await failed('ask', live);
+      expect(haltOf(p)?.keys).toEqual([playerEn['player.sources.choose'], labelFor('retry')]);
+      expect(plainText(p)).toContain('Also in “Backup” and “Spare”');
+      expect(plainButtons(p).filter((words) => words.startsWith('Play from'))).toEqual([]);
+      expect(p.focused()).toBe('sources-more');
+      p.press('ok');
+      await settle();
+      expect(p.focused()).toBe('player-sources.copy-0-0');
+      const rows = [...document.querySelectorAll('[role="dialog"] button')].map((row) =>
+        plain(row.textContent ?? ''),
+      );
+      // Every row begins with its account.
+      expect(rows.map((row) => /^(Trial Monday|Backup|Spare)/.test(row))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect(rows[0]).toContain(playerEn['player.sources.retry']);
+      p.press('ok');
+      await settle();
+      expect(p.playback.last().accountId).toBe(B);
+      p.act(() => p.playback.playing());
+      await settle();
+      expect(p.focused()).toBe(live ? 'picture' : 'seek');
+    },
+  );
+
+  it.each([true, false])(
+    'Switch automatically (a channel: %s): the account that takes over, the focus on Choose the source; none played: Try again',
+    async (live) => {
+      const { p } = await failed('auto', live);
+      expect(p.playback.last().accountId).toBe(B);
+      expect(wall(p)).toContain('Backup');
+      expect(p.focused()).toBe('sources-more');
+      await fail(p, p.playback.last());
+      // The unsure copy never starts by itself: it is for the person to choose.
+      expect(p.playback.last().accountId).toBe(B);
+      expect(p.focused()).toBe('retry');
+    },
+  );
+
+  it('only an unsure copy: the line says where to look', async () => {
+    const s = await setup({ uiMode: 'tv' });
+    s.finder.give(copyOf(yearless(FILM), C, 'likely'));
+    await s.policy().setMode('auto');
+    await fail(s.p, await film(s));
+    expect(s.p.text()).toContain(playerEn['player.sources.unsure']);
+  });
+
+  it.each([true, false])(
+    'Do nothing (a channel: %s): Try again alone; the accounts are in ⋯ More',
+    async (live) => {
+      const { p } = await failed('off', live);
+      expect(haltOf(p)?.keys).toEqual([labelFor('retry')]);
+      expect(p.focused()).toBe('retry');
+      for (let i = 0; i < 8 && p.focused() !== 'more'; i++) p.press('right');
+      p.press('ok');
+      await settle();
+      const rows = [...document.querySelectorAll('[role="dialog"] button')].map((row) =>
+        plain(row.textContent ?? ''),
+      );
+      for (const name of ['Trial Monday', 'Backup', 'Spare']) {
+        expect(rows.some((row) => row.startsWith(name))).toBe(true);
+      }
+    },
+  );
+
+  it('a channel zaps from Choose the source too, and the run ends', async () => {
+    const s = await failed('ask', true);
+    s.p.press('up');
+    expect(s.p.banner()).toContain('Channel 13');
+    s.p.act(() => s.p.clock.advance(400));
+    expect(s.policy().state.get().s).toBe('idle');
   });
 });
 
@@ -1000,6 +1087,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     ({
       resumeAt: (key: ItemKey) => left[key],
       progressOf: () => undefined,
+      badges: writable({ get: () => ({ fav: false }) }),
     }) as unknown as LibraryService; // only what the player reads
   const page = defineScreen({
     createModel: (_ctx, params) => ({ id: params['id'], dispose: () => undefined }),
@@ -1071,22 +1159,10 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     });
   }
   async function openSheet(p: Player): Promise<void> {
-    if (p.slider() === null && p.host.querySelector('[data-layout="tv"]') !== null) {
-      // A channel's options hold the accounts on the TV, which are asked once the focus is on one.
-      p.press('right');
-      await settle();
-      for (let i = 0; i < 8 && p.focused()?.includes('.source-') !== true; i += 1) p.press('down');
-      await settle();
-      return;
-    }
     if (!p.shown()) p.press('up');
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (each) => each.textContent === playerEn['player.options.sources'],
-    );
-    if (item === undefined) p.act(() => p.button(playerEn['player.options.sources']).click());
-    else p.act(() => item.click());
+    p.act(() => openSources());
     await settle();
   }
   /** Chooses the row of the sheet with this name. */
@@ -1121,8 +1197,8 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     if (now.s !== 'starting') throw new Error(`no zap (${now.s})`);
     return now.ctx;
   }
-  /** The title and the source line, as the controls show them. */
-  const line = (p: Player): string => plain(heading(p));
+  /** The title and the source line, as the table shows them. */
+  const line = (p: Player): string => plain(`${heading(p)}${sourceOf(p)}`);
   const last = (p: Player): PlayContext => p.playback.last();
   const chosenThere = { accountId: B, itemKey: theirs.itemKey };
 
@@ -1193,9 +1269,10 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       await s.policy().setMode(mode);
       await choose(p, 'Example Film 2');
       await fail(p, last(p));
-      expect(line(p)).toBe('Film 2·, Backup');
+      expect(wall(p)).toContain('Film 2');
+      expect(wall(p)).toContain('Backup');
       expect(p.focused()).toBe('retry');
-      p.press('ok');
+      p.act(() => p.button(labelFor('retry')).click());
       await settle();
       expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey, startAtSec: 600 });
       plays(p, 600);
@@ -1219,7 +1296,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     async function replaceDetails(p: Player, ctx = last(p)): Promise<string | undefined> {
       expect(ctx.accountId).toBe(B);
       await expired(p, ctx);
-      expect(line(p)).toContain(', Backup');
+      expect(wall(p)).toContain('Backup');
       expect(p.text()).toContain('This account expired on Mon 7 Dec, 21:40.');
       p.act(() => p.button(labelFor('replace')).click());
       return p.writes[p.writes.length - 1];
@@ -1238,7 +1315,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       const s = await start(null, zapContextOf([one, two], 0));
       await s.policy().setMode(mode);
       s.finder.give(copyOf(one, B));
-      await choose(s.p, 'Backup');
+      await choose(s.p, one.title);
       expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
@@ -1259,7 +1336,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
         const { p } = s;
         await s.policy().setMode(mode);
         const unsupported = appError('FORMAT_UNSUPPORTED', 'play');
-        const says = (format: string): string => `This video is ${format}, which this TV`;
+        const says = (format: string): string => `This video is ${format}, which this device`;
         await choose(p, 'Example Film 2');
         await fail(p, last(p), unsupported);
         expect(p.text()).toContain(says('MKV'));
@@ -1363,9 +1440,9 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
         finder.give(theirs);
         finder.holding = true;
         await fail(p, last(p));
-        // First of the offers, while the others are looked for; Try again keeps the focus.
+        // First of the offers, while the others are looked for.
         expect(p.text()).toContain(words['player.sources.looking']);
-        expect(p.focused()).toBe('retry');
+        expect(p.focused()).toBe('sources-more');
         finder.release();
         await settle();
         expect(plainButtons(p).filter((text) => text.length > 0)).toEqual(
@@ -1374,7 +1451,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
             plain(words['player.sources.offer']('Backup')),
           ]),
         );
-        p.press('down');
+        p.press('up');
         expect(p.focused()).toBe('offer-0');
         p.press('ok');
         await settle();
@@ -1396,7 +1473,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       const { p } = await start({ ...CARD, sources: [{ ...first, langHint: ['fr'] }, second] });
       await fail(p, last(p));
       expect(buttons(p)).toContain(
-        `${playerEn['player.sources.version']} · ${playerEn['player.sources.label.language']}`,
+        `${playerEn['player.sources.version']}${playerEn['player.sources.label.language']}`,
       );
     });
 
@@ -1438,7 +1515,6 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       // Another account's copy is tried in its place, under its own failure.
       expect(last(p)).toMatchObject({ accountId: C, origin: { itemKey: mineIn4K.itemKey } });
       expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Spare')));
-      expect(p.text()).toContain('The provider is having problems');
       await fail(p, last(p));
       expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Spare')));
       p.act(() => p.button(labelFor('retry')).click());
@@ -1591,7 +1667,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       const { p, finder } = s;
       await s.policy().setMode('off');
       finder.give(onOneServer(LIST[0] as ItemSummary));
-      await choose(p, 'Backup');
+      await choose(p, LIST[0]?.title ?? '');
       expect(last(p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       plays(p, 0);
       await expires(p, zapped(p));
@@ -1613,7 +1689,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     const { p, finder } = s;
     await s.policy().setMode('off');
     finder.give(copy);
-    await choose(p, 'Backup');
+    await choose(p, one.title);
     plays(p, 0);
     expect(zapped(p)).toMatchObject({ accountId: A, item: { id: two.id } });
     plays(p, 0);

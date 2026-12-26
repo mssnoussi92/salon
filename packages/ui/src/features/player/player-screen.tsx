@@ -1,25 +1,20 @@
 // The player screen (US-42; 05 §4.11, screens S15 and S16): the one `<video>` full-bleed, mounted
 // here while the screen is open (03 §3.4.10; AGENTS.md rule 4), the picture under it as the focus
-// target while the controls are hidden, the controls over it, the state chip, and a panel when the
-// playback fails or stops (05 §4.11.6). A failure's panel sits above the controls' bottom row and
-// the controls stay (US-51c; OD-14 item 3): a dead channel zaps on from its own row, by keys, the
-// mouse, the finger and its sideways swipe, and its list opens there, with no Back first; a failed
-// film keeps ‹ Close, Full screen and Next episode. The panel takes the focus, on its first action;
-// the live banner gives way to it (the top bar names the channel). A stopped channel's panel sits
-// there too, over its row (BUG-PLY-13): after another app, a copied link or the page hidden it still
-// zaps; a film's stop, and its end, show their panel in place of the picture. Keys come through the
-// focus engine (US-11b), the
-// mouse, the LG pointer and the finger through pointer and click events; each ends in one model
-// method. Back hides a film's controls first, then leaves, and leaving stops the playback (the
-// model). A live channel opened from a list zaps (US-20): its banner sits at the bottom, above the
-// controls' row when they show. OK on a live picture, or the List button, opens the channel list
-// over the video (US-21, ./guide.tsx): the controls and the banner make way for it, the picture
-// plays on (on a phone held upright it moves up, the list under it), a tap beside it closes it,
-// and the focus comes back to the picture when it closes.
-// Left on a live picture, or "◄ Last channel" in the live row, goes back to the channel watched
-// before (US-22, the model); the banner rises above that row whenever it shows.
-// Where the device has a file picker (PLY-07a), a film's Subtitles menu loads a subtitle file: the
-// screen holds the hidden `<input type="file">`, which the menu's row opens within its press.
+// target while nothing covers it, the state chip, and one table for every device (UI-18; ./table-layout.ts,
+// ./table-controls.tsx), which holds the words and the keys of a channel, a film and an episode, and what to
+// do when nothing plays (05 §4.14). The table is the live banner too (US-20). On the upright Fold it and the
+// channel list are always there and dim after 8 s (J17): the first touch then only lights them, except a
+// swipe on the picture, which zaps as ever.
+// Keys come through the focus engine (US-11b), the mouse, the LG pointer and the finger through pointer and
+// click events; each ends in one model method. Back hides a film's table first, then leaves, and leaving
+// stops the playback (the model). A failure, a stop and an end take the focus, on their first key: a dead
+// channel zaps on from any of them, and its list opens there, with no Back first (US-51c; OD-14 item 3). The
+// remote has no key for Back, Play/Pause and ±10 s, which are on it: they come with a pointer.
+// OK on a live picture, or the List key, opens the channel list over the video (US-21, ./guide.tsx), a tap
+// beside it closes it, and the focus comes back to the picture when it closes. Left goes back to the channel
+// watched before (US-22, the model); Right opens the channel's options (J6).
+// Where the device has a file picker (PLY-07a), a film's subtitles can be a file: the
+// screen holds the hidden `<input type="file">`, which the sheet's row opens within its press.
 // In touch mode the picture also reads the finger's gestures (US-42c, ./touch.ts): its touch
 // pointers go to the model's recognizer, which seeks, sets the volume or zaps. A tap still shows the
 // controls inside the browser's click, never at the finger's lift: Chrome picks the click's target
@@ -29,20 +24,12 @@
 // controls do. Controls fading out take no tap (the stylesheet), nor those a side tap has just
 // shown while a slow double-tap may still come (`data-settling`, CHORE-PLAYER-12): those taps are
 // the picture's.
-// While a failure or a stop shows its panel, a tap on the picture does nothing, and the picture is
+// While nothing plays, a tap on the picture does nothing, and the picture is
 // out of the accessibility tree: its name no longer follows the hidden controls (CHORE-PLAYER-12).
-// Other sources (US-65, ./sources.tsx), with two or more saved accounts: the failure panel's
-// offers under its actions, in its card; the notice above the state chip, at the top.
-// What comes next (US-35, US-70; ./next-card.tsx): the next episode's card near its end, the next
-// film's once a film ended, at the bottom end of the picture, over the controls' row while it shows.
-// It takes the focus when the controls are hidden or nothing plays, and stands in for the end's
-// panel, under the top bar. Previous and Next film keep the focus from film to film (05 §4.11.8);
-// at the end of the list the chip says so.
-// A live channel (UI-18; ./table-layout.ts, ./live-table.tsx): the
-// picture stands still at the place its layout gives it, the words and the keys are on the live table,
-// which is the banner too, and on the upright Fold the table and the channel list are always there and
-// dim after 8 s (J17): the first touch then only lights them, except a swipe on the picture, which
-// zaps as ever.
+// The next episode's card near an episode's end (US-35; ./next-card.tsx) stands at the bottom end of the
+// picture, over the table while it shows. It takes the focus when the table is hidden or nothing plays, and
+// on the TV it stands alone once the episode ended. Previous and Next film keep the focus from film to film
+// (05 §4.11.8); at the end of the list the chip says so.
 // Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
 // menus and the toasts beside it, and they must show there too (US-35 AC3).
 import { writable, type ReadableStore } from '@salon/core/ports';

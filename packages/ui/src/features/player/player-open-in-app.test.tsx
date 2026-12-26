@@ -248,8 +248,6 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
 
 describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESIGN.md §8.1)', () => {
   const LIST = liveChannels(6);
-  const byClass = (p: Player, name: string): HTMLElement | null =>
-    p.host.querySelector<HTMLElement>(`.${styles[name] ?? 'none'}`);
   const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 
   /** Channel 13, then Channel 14, playing; ⋯ More's `kind` pressed and its dialog closed. */

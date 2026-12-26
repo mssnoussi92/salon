@@ -9,7 +9,7 @@
 // where another app can help, it is offered first too. The channel list from a
 // failed channel: player-guide.test.tsx; the swipe: player-gestures.test.tsx; Next episode from a
 // failed episode: player-next.test.tsx; the boxes in a real browser:
-// player-failure-layout.browser.test.tsx. Placeholders only (AGENTS.md rule 2).
+// film-table.browser.test.tsx. Placeholders only (AGENTS.md rule 2).
 import type { BusyRefusal } from '@salon/core/app';
 import { appError, type AppError } from '@salon/core/domain';
 import {

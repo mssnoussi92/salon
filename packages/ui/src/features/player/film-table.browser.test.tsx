@@ -1,8 +1,9 @@
-// A film, an episode, a failure and the ends on the phone, the Fold and the laptop, in a real Chromium with
+// A film, an episode, a failure and the ends on the TV, the phone, the Fold and the laptop, in a real Chromium with
 // the real stylesheets (UI-18; 05 §4.11.1, §4.11.4, §4.14): every key whole and its words uncut, in English
 // and French, with one account and with three; the table's box the same from a film's start to its play; a
 // failure of a channel, a film and an episode with its words, its keys and its focus; the end of a film with
-// three keys; the Fold's first touch on a dimmed page. Placeholders only.
+// three keys; on the TV one line of keys, Audio and what follows at the same places through a failure, and nothing
+// cast over the picture; the Fold's first touch on a dimmed page. Placeholders only.
 import {
   lineOf,
   listWith,
@@ -57,9 +58,15 @@ beforeAll(async () => {
 afterEach(() => {
   stopPlayers();
   document.documentElement.removeAttribute('data-ui');
+  document.documentElement.removeAttribute('data-effects');
 });
 
-const SCREENS = [
+const TV = [
+  ['tv', 1920, 1080],
+  ['tv', 1280, 720],
+  ['tv', 960, 540],
+] as const;
+const OTHERS = [
   ['touch', 344, 882],
   ['touch', 412, 915],
   ['touch', 882, 344],
@@ -67,6 +74,7 @@ const SCREENS = [
   ['touch', 1104, 884],
   ['desktop', 1366, 768],
 ] as const;
+const SCREENS = [...OTHERS, ...TV] as const;
 const LOCALES = ['en-GB', 'fr-FR'] as const;
 type Locale = (typeof LOCALES)[number];
 const WORDS = { 'en-GB': playerEn, 'fr-FR': playerFr } as const;
@@ -160,6 +168,8 @@ async function open(
   await browser.viewport(size[0], size[1]);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
   document.documentElement.setAttribute('data-ui', mode);
+  // As the TV has it (05 §2.7): no shadow is cast.
+  if (mode === 'tv') document.documentElement.setAttribute('data-effects', 'low');
   const policy = writable<OtherSourcesState>({ s: 'idle' });
   const p = await startPlayer({
     uiMode: mode,
@@ -380,7 +390,7 @@ describe('the offers of "Ask me" (05 §4.11.7): which account each one plays fro
   const keys = (p: Player): HTMLElement[] => [
     ...p.host.querySelectorAll<HTMLElement>('[data-focus-id*="offer-"]'),
   ];
-  for (const [mode, width, height] of [...SCREENS, ['touch', 915, 412] as const]) {
+  for (const [mode, width, height] of [...OTHERS, ['touch', 915, 412] as const]) {
     for (const locale of LOCALES) {
       it.each([
         ['sure', 'exact', 1],
@@ -451,6 +461,54 @@ describe('the ends (05 §4.11.2)', () => {
         expect(faults(p)).toEqual([]);
       });
     }
+  }
+});
+
+describe('the TV: one line of keys at the table’s foot, in French', () => {
+  for (const [mode, width, height] of TV) {
+    it.each(['live', 'film', 'episode'] as const)(
+      `${String(width)}×${String(height)}, %s: playing, then failed on four accounts`,
+      async (what) => {
+        const scene = await open(what, mode, [width, height], 'fr-FR', ALIKE);
+        const { p } = scene;
+        await play(p);
+        const table = part(p, 'slot');
+        const playing = box(table);
+        const keysNow = (): DOMRect[] =>
+          [...table.querySelectorAll('button')].map(box).filter((key) => key.width > 0);
+        const oneLine = (): void => {
+          const keys = keysNow();
+          expect(keys.length).toBeGreaterThan(1);
+          for (const key of keys) {
+            expect(key.top).toBeCloseTo(keys[0]?.top ?? -1, 0);
+            // Inside the safe area.
+            expect(key.right).toBeLessThanOrEqual(width * 0.96);
+            expect(key.bottom).toBeLessThanOrEqual(height * 0.98);
+          }
+        };
+        if (what !== 'live') oneLine();
+        for (const each of [table, ...table.querySelectorAll('*')]) {
+          const style = getComputedStyle(each);
+          expect(style.filter).toBe('none');
+          expect(style.boxShadow.includes('inset') ? 'none' : style.boxShadow).toMatch(
+            /^none$|0px 0px 0px/,
+          );
+        }
+        expect(playing.top).toBeGreaterThan(height * 0.6);
+        await fail(scene, [1, 2, 3]);
+        oneLine();
+        // What happened stands over the keys, whole, every account by its name.
+        const top = Math.min(...keysNow().map((key) => key.top));
+        const stops = [...table.querySelectorAll('li')];
+        expect(stops).toHaveLength(4);
+        for (const stop of stops) {
+          expect(box(stop).bottom).toBeLessThanOrEqual(top + 0.5);
+          expect(box(stop).right).toBeLessThanOrEqual(width);
+          const name = stop.querySelector('bdi');
+          expect(name?.scrollWidth).toBeLessThanOrEqual((name?.clientWidth ?? 0) + 1);
+        }
+      },
+    );
   }
 });
 

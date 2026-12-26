@@ -84,7 +84,6 @@ function file(name: string, text: string | Uint8Array, size?: number): PickedFil
 }
 
 const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
-const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
 const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 const fileInput = (p: Player): HTMLInputElement | null =>
   p.host.querySelector<HTMLInputElement>('input[type="file"]');

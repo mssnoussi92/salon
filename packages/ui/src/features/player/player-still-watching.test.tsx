@@ -8,7 +8,7 @@
 import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { labelFor, wordsFor } from '../errors/test-support.ts';
+import { labelFor } from '../errors/test-support.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
