@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 export type TouchLayout = 'phone' | 'landscape' | 'tablet';
 
 /** 600 wide and 500 high or more: a tablet, or the Fold opened (05 §3.1). */
-export const TABLET_QUERY = '(min-width: 600px) and (min-height: 500px)';
+const TABLET_QUERY = '(min-width: 600px) and (min-height: 500px)';
 
 /** Under 500 high: a phone on its side (05 §3.1, §3.5). */
 const SHORT_QUERY = '(max-height: 499.98px)';

@@ -110,10 +110,6 @@ describe('the film’s page (05 §4.8)', () => {
         // The first key is in sight without a gesture, and the plot stands over the keys.
         const first = rect(control('play'));
         expect(first.bottom).toBeLessThanOrEqual(height);
-        if (mode === 'desktop') {
-          expect(rect(control('plot')).bottom).toBeLessThanOrEqual(first.top);
-          expect(first.bottom).toBeLessThan(768 * (width / 1920) + 1);
-        }
       });
     }
   }
@@ -144,6 +140,16 @@ describe('the film’s page (05 §4.8)', () => {
     for (const id of ['plot', 'startover', 'favourite']) {
       expect(rect(control(id)).left).toBeGreaterThan(442);
     }
+  });
+
+  it('the laptop: from the plot down, the thread, the keys on one line, then the table', async () => {
+    await open({ mode: 'desktop', size: [1366, 768], at: 3000 });
+    const keys = ['play', 'favourite', 'startover', 'options', 'back'].map((id) =>
+      rect(control(id)),
+    );
+    expect(new Set(keys.map((key) => Math.round(key.top + key.height / 2))).size).toBe(1);
+    expect(rect(control('plot')).bottom).toBeLessThan(keys[0]?.top ?? 0);
+    expect(keys[0]?.bottom).toBeLessThan(768 * (1366 / 1920));
   });
 
   it('the laptop: the category lies on the table, its row out to the edge', async () => {

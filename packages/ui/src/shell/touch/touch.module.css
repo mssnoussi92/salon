@@ -133,10 +133,6 @@
   display: none;
 }
 
-.over .round {
-  pointer-events: auto;
-}
-
 .lineKeys {
   display: flex;
   align-items: center;
@@ -182,6 +178,10 @@
   font-weight: var(--font-weight-semibold);
   line-height: var(--type-secondary-line);
   cursor: pointer;
+}
+
+.over .round {
+  pointer-events: auto;
 }
 
 .round:last-child {

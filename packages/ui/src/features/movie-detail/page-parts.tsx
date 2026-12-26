@@ -3,7 +3,7 @@
 // facts, the plot's lines that open About, and the small keys of the slot.
 import type { LanguageChip } from '@salon/core/domain';
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { PlayabilityBadgeProps } from '../../components/badges.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { Skeleton } from '../../components/spinner.tsx';
