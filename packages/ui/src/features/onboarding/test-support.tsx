@@ -10,9 +10,9 @@ import {
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModule, UiModeChoice } from '../../shell/types.ts';
@@ -84,7 +84,7 @@ export function stopWelcomes(): void {
 
 export interface WelcomeOptions {
   readonly uiMode?: UiMode;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   readonly problem?: WelcomeProblem | null;
   /** Receive from my phone's store (US-05a): the companion offers the handoff. Default none. */
   readonly receive?: ReadableStore<boolean>;
@@ -96,7 +96,7 @@ export interface WelcomeOptions {
 
 /** The shell at `/welcome` with the onboarding feature and its stand-ins, the root's way. */
 export async function startWelcome(options: WelcomeOptions = {}): Promise<Welcome> {
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const problem = writable<WelcomeProblem | null>(options.problem ?? null);
   const writes: string[] = [];

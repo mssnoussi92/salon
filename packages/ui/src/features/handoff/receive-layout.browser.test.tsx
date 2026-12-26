@@ -1,11 +1,17 @@
 // Receive from my phone (S04, US-05a) in a real Chromium with the real stylesheets: the boxes
-// happy-dom can't lay out. The code page shows the code, the QR code and Type the details instead
-// at once on the TV and the desktop; on touch nothing goes sideways. The list of received accounts
+// happy-dom can't lay out. The code page shows the code, the QR code and the way to type the details
+// at once, on every screen of 05 §3 but a phone held sideways. The list of received accounts
 // keeps the focused row on screen by keys, and Keep stays in view below it (05 §4.3.1, §5.4).
 // Placeholders only: made-up nicknames, a `pro•••` host, no credential.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import {
+  expectKeysWhole,
+  expectNothingSideways,
+  SCREENS,
+  type Words,
+} from '../../shell/layout.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
@@ -44,11 +50,6 @@ function expectOnScreen(box: DOMRect): void {
   expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
 }
 
-/** Nothing wider than the window: no sideways scrolling (05 §3). */
-function expectNoSideways(): void {
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-}
-
 const focusedBox = (): DOMRect => {
   const element = document.activeElement;
   if (element === null || element === document.body) throw new Error('nothing focused');
@@ -59,7 +60,7 @@ async function start(
   mode: UiMode,
   width: number,
   height: number,
-  locale: 'en-GB' | 'fr-FR' = 'en-GB',
+  locale: Words = 'en-GB',
 ): Promise<ReceiveHarness> {
   await browser.viewport(width, height);
   const page = await startReceive({ uiMode: mode, locale });
@@ -70,38 +71,29 @@ async function start(
   return page;
 }
 
-const code = (): Element | null => document.querySelector('main [aria-hidden="true"][dir="ltr"]');
-const qr = (): Element | null => document.querySelector('main svg[data-modules]');
+/** The code's groups, on the wall; on touch, on the page. */
+const code = (): Element | null =>
+  [...document.querySelectorAll('p')].find((p) => /^482\s913$/.test(p.textContent ?? '')) ?? null;
+const qr = (): Element | null => document.querySelector('svg[data-modules]');
 
 describe('the code page', () => {
-  for (const [mode, width, height] of [
-    ['tv', 1920, 1080],
-    ['desktop', 1366, 768],
-  ] as const) {
-    it(`${mode} ${String(width)}×${String(height)}: the code, the QR code and the way out, at once`, async () => {
-      const page = await start(mode, width, height);
-      expectOnScreen(boxOf(code()));
-      const square = boxOf(qr());
-      expectOnScreen(square);
-      expect(Math.abs(square.width - square.height)).toBeLessThan(1);
-      // Big enough to scan from the sofa: 22.5rem on the TV (360 px at 16 px), 15rem elsewhere.
-      expect(square.width).toBeGreaterThanOrEqual(mode === 'tv' ? 320 : 200);
-      expectOnScreen(boxOf(page.button('Type the details instead')));
-      expectOnScreen(focusedBox());
-      expectNoSideways();
-    });
-  }
-
-  for (const [width, height, locale] of [
-    [884, 1104, 'fr-FR'],
-    [412, 915, 'en-GB'],
-  ] as const) {
-    it(`touch ${String(width)}×${String(height)} (${locale}): the code and the QR code, nothing sideways`, async () => {
-      await start('touch', width, height, locale);
-      expectOnScreen(boxOf(code()));
-      expectOnScreen(boxOf(qr()));
-      expectNoSideways();
-    });
+  for (const [mode, width, height] of SCREENS) {
+    for (const words of ['fr-FR', 'en-GB', 'pseudo'] as const) {
+      it(`${mode} ${words} ${String(width)}×${String(height)}: the code, the QR code and the way out, whole`, async () => {
+        await start(mode, width, height, words);
+        const square = boxOf(qr());
+        expect(Math.abs(square.width - square.height)).toBeLessThan(1);
+        // Big enough to scan from the sofa, and from a laptop on a table.
+        expect(square.width).toBeGreaterThanOrEqual(mode === 'tv' ? (300 * width) / 1920 : 140);
+        expectNothingSideways();
+        if (words !== 'pseudo') expectKeysWhole();
+        // A phone held sideways scrolls to them; every other screen shows them at once.
+        if (height < 500) return;
+        expectOnScreen(boxOf(code()));
+        expectOnScreen(square);
+        expectOnScreen(boxOf(document.querySelector('[data-focus-id$="/type"]')));
+      });
+    }
   }
 });
 
@@ -137,7 +129,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
       await atRest();
       expect(page.focused()).toBe('keep');
       expectOnScreen(focusedBox());
-      expectNoSideways();
+      expectNothingSideways();
       // Keep, then the six rows and two offers, then All at the top.
       const stops: string[] = [];
       for (let i = 0; i < 9; i += 1) {
@@ -161,7 +153,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
     const page = await start('touch', 412, 915);
     sixAccounts(page);
     await atRest();
-    expectNoSideways();
+    expectNothingSideways();
     expectOnScreen(boxOf(page.button('Keep')));
     for (const box of page.boxes()) {
       const { left, right } = box.getBoundingClientRect();

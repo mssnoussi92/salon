@@ -24,7 +24,7 @@
 }
 
 /* The check card stands under the wall, whose words start at the margin: so does it. */
-:root:not([data-ui='touch']) .cardPage > div {
+:root[data-ui='desktop'] .cardPage > div {
   max-inline-size: none;
 }
 

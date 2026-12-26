@@ -6,8 +6,6 @@ export const accountsEn = {
   'accounts.back': 'Back',
   /** 05 §4.4: "Top action: Add account". */
   'accounts.add': 'Add account',
-  /** The phone's top line (05 §4.4 phone: "‹ Back   Accounts   + Add"), under the title Accounts. */
-  'accounts.add.short': 'Add',
   /** US-05b: Accounts' top action with the companion, after Add account (05 §4.4). */
   'accounts.send': 'Send to TV',
   'accounts.intro':

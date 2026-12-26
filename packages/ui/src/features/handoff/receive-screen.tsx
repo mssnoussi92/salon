@@ -28,7 +28,6 @@ import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { Dialog } from '../../components/overlays.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
-import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';

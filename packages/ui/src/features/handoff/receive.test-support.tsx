@@ -23,9 +23,9 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModule } from '../../shell/types.ts';
@@ -200,7 +200,7 @@ const STAND_INS: FeatureModule = {
 export interface ReceiveOptions {
   /** Default TV (US-05 AC1: the TV's screen). */
   readonly uiMode?: UiMode;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   /** The screens under S04, bottom first (default Home): `/welcome`, `/add`, `/accounts`. */
   readonly from?: readonly string[];
   /** Opened from the account form (`?from=form`). */
@@ -258,7 +258,7 @@ export async function startReceive(options: ReceiveOptions = {}): Promise<Receiv
     welcome: '/welcome',
     accounts: '/accounts',
   };
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({ detected: options.uiMode ?? 'tv' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());

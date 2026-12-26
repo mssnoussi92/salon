@@ -12,7 +12,6 @@ import type { AppContext } from '../../shell/types.ts';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { createAccountFormModel, missingFields } from './account-form-model.ts';
 import {
-  ABOUT_HEADING,
   blur,
   deferred,
   fakeSession,

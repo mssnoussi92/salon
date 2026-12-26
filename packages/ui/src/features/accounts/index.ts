@@ -43,10 +43,13 @@ export function accountsFeature(deps: AccountsDeps): FeatureModule {
     routes: [
       {
         pattern: ACCOUNTS_PATH,
+        stage: { tableTop: 376 },
+        touchLight: 'section',
         load: () => import('./accounts-screen.tsx').then((m) => m.accountsScreen(deps)),
       },
       {
         pattern: STATUS_PATTERN,
+        touchLight: 'section',
         load: () => import('./status-screen.tsx').then((m) => m.statusScreen(deps)),
       },
     ],

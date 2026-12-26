@@ -1,11 +1,12 @@
 // Send to TV (S05, `#/send?code=`; US-05b; 05 §4.3.2, §4.14–§4.15, §5.4, §5.8; ADR-0012 §7, §11):
-// a lazy screen without the header (it isn't a section), opened from Accounts (its top action, or
+// a lazy screen on the plain stage, opened from Accounts (its top action, or
 // an account's menu with that account ticked) and from the TV's QR code.
-// - One column, top to bottom (05 §4.3.2 frames): ‹ Back and the title; "Code shown on the TV" and
-//   its six boxes; "Accounts to send" with **All** first (two or more) and a tick per saved account
+// - One column, top to bottom (05 §4.3.2): the title; "Code shown on the TV" and its field of six
+//   digits; "Accounts to send" with **All** first (two or more) and a tick per saved account
 //   in Accounts' order, an account that is out saying why; **Send a new account instead ›**; the
-//   main button, which counts and says what is missing; the foot line. The phone takes the whole
-//   width; the tablet, the desktop and TV a centred column (480 px; wider on TV).
+//   main button, which counts and says what is missing; the foot line. On touch the main button is in
+//   the slot, under the thumb. The phone takes the whole width; the tablet, the desktop and TV a column
+//   (480 px; wider on TV).
 // - A new account (`mode: new`, and the QR page with nothing saved): the account form's paste box
 //   (not on TV) and three fields, "Save it on this phone too", **Check and send**.
 // - After the send: "Sent. Look at the TV." and **Done**. A send that didn't go says what is sure
@@ -35,8 +36,10 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { pageReveal } from '../../shell/page-reveal.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -45,6 +48,7 @@ import { rowWords } from '../accounts/row-words.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { PasteBox, PasteWaitNote, stillAtPaste } from '../onboarding/paste-box.tsx';
 import type { LoginField } from '../onboarding/types.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import { CodeField } from './code-field.tsx';
 import {
   CODE_LENGTH,
@@ -243,7 +247,6 @@ function SavedList({ model, phone }: { readonly model: SendModel; readonly phone
             <span class={styles.nickname}>{t('handoff.send.all')}</span>
           </TickRow>
         )}
-        {all.shown && <div class={styles.divider} aria-hidden="true" />}
         {rows.map((row) => (
           <AccountTick
             key={row.account.id}
@@ -444,6 +447,7 @@ function useFocusAsks(model: SendModel): void {
   const ask = useStore(model.focus);
   const { engine, scoped } = useFocusEngine();
   const atPaste = stillAtPaste(engine, scoped);
+  const touch = useUiMode() === 'touch';
   useEffect(() => {
     if (ask === null || (ask.late && !atPaste)) return;
     const where = (to: FocusAsk): string => {
@@ -466,7 +470,8 @@ function useFocusAsks(model: SendModel): void {
           return fieldId(to.field);
       }
     };
-    engine.focus(scoped(where(ask.ask)));
+    const id = where(ask.ask);
+    engine.focus(touch && (id === SEND_ID || id === DONE_ID) ? `${TABLE_SCOPE}/${id}` : scoped(id));
     // Once per request: `n` changes with each.
   }, [ask?.n]);
 }
@@ -490,6 +495,21 @@ function SendForm({ model }: { readonly model: SendModel }) {
   if (sending) label = t('handoff.send.sending');
   else if (sendMode === 'new') label = t('handoff.send.submit.new');
   else label = count === 0 ? t('handoff.send.submit.none') : t('handoff.send.submit', count);
+  const why = block === null || sending ? undefined : blockWords(block, t);
+  const touch = mode === 'touch';
+  useTableSlot(
+    touch
+      ? {
+          main: {
+            id: SEND_ID,
+            icon: 'live-tv',
+            label,
+            disabled: sending || block !== null,
+            onPress: () => void model.send(),
+          },
+        }
+      : null,
+  );
   const other = sendMode === 'saved' ? 'new' : 'saved';
   return (
     <>
@@ -525,18 +545,23 @@ function SendForm({ model }: { readonly model: SendModel }) {
         </div>
       )}
       {problem !== null && <Problem model={model} problem={problem} />}
-      <div class={styles.submit}>
-        <Button
-          id={SEND_ID}
-          label={label}
-          variant="primary"
-          loading={sending}
-          disabled={block !== null}
-          {...(block === null || sending ? {} : { reason: blockWords(block, t) })}
-          class={styles.submitButton}
-          onPress={() => void model.send()}
-        />
-      </div>
+      {touch ? (
+        why !== undefined && <p class={styles.why}>{why}</p>
+      ) : (
+        <div class={styles.submit}>
+          <Button
+            id={SEND_ID}
+            icon="live-tv"
+            label={label}
+            variant="primary"
+            loading={sending}
+            disabled={block !== null}
+            {...(why === undefined ? {} : { reason: why })}
+            class={styles.submitButton}
+            onPress={() => void model.send()}
+          />
+        </div>
+      )}
       {model.qrPage && (
         <div class={styles.qr}>
           <Notice text={t('handoff.send.qr')} />
@@ -558,6 +583,9 @@ function Sent({
   readonly unsaved: boolean;
 }) {
   const { t } = useTranslator();
+  const touch = useUiMode() === 'touch';
+  const done = { id: DONE_ID, label: t('handoff.send.done'), onPress: () => model.done() };
+  useTableSlot(touch ? { main: { ...done, icon: 'check' } } : null);
   return (
     <FocusZone id="sent" layout="column" defaultChild={DONE_ID} class={styles.sent}>
       <span class={styles.sentIcon}>
@@ -572,15 +600,11 @@ function Sent({
           <Notice text={t('handoff.send.sent.unsaved')} />
         </div>
       )}
-      <div class={styles.submit}>
-        <Button
-          id={DONE_ID}
-          label={t('handoff.send.done')}
-          variant="primary"
-          class={styles.submitButton}
-          onPress={() => model.done()}
-        />
-      </div>
+      {!touch && (
+        <div class={styles.submit}>
+          <Button {...done} variant="primary" class={styles.submitButton} />
+        </div>
+      )}
     </FocusZone>
   );
 }
@@ -592,10 +616,9 @@ function SendView({ model }: ScreenProps<SendModel>) {
   const phase = useStore(model.phase);
   const code = useStore(model.code);
   const sendMode = useStore(model.mode);
-  const titleId = useFocusEngine().scoped('title');
   useFocusAsks(model);
   const sent = phase.s === 'sent';
-  let entry = 'top';
+  let entry = 'back';
   if (available === 'no') entry = 'none';
   else if (available === 'yes') {
     if (sent) entry = 'sent';
@@ -603,7 +626,7 @@ function SendView({ model }: ScreenProps<SendModel>) {
     else entry = sendMode === 'saved' ? LIST_ID : FORM_ID;
   }
   return (
-    <div class={cx(styles.page, mode === 'touch' && styles.touch)}>
+    <div class={styles.page}>
       <FocusZone
         id="page"
         layout="column"
@@ -611,24 +634,13 @@ function SendView({ model }: ScreenProps<SendModel>) {
         reveal={pageReveal}
         class={styles.column}
       >
-        <div class={styles.top}>
-          {/* ‹ Back where there's a pointer or a finger (05 P4); TV has its Back key. The Sent
-              frame has none: Done is the way on. */}
-          {mode !== 'tv' && !sent && (
-            <FocusZone id="top" layout="row" class={styles.backSlot}>
-              <Button
-                id="back"
-                label={t('handoff.send.back')}
-                icon="back"
-                variant="ghost"
-                onPress={() => model.back()}
-              />
-            </FocusZone>
-          )}
-          <h1 id={titleId} class={styles.title}>
-            {t('handoff.send.title')}
-          </h1>
-        </div>
+        {/* Once sent, Back is Done: the accounts are on their way. */}
+        <PageTop
+          mode={mode}
+          title={t('handoff.send.title')}
+          onBack={() => (sent ? model.done() : model.back())}
+          inside
+        />
         {available === 'unknown' && (
           <div class={styles.section}>
             <LoadingLine text={t('handoff.send.asking')} />

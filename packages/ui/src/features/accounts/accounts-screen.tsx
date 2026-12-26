@@ -1,10 +1,11 @@
 // The Accounts manager (S07, `#/accounts`; US-06 AC1–AC4; 05 §4.4, §4.14.1, §4.15.2, §4.16, §5.4,
-// §5.8): a lazy screen without the header (it isn't a section; 05 §4.4 TV wireframe).
-// - Top to bottom: ‹ Back (not on TV: it has its Back key), the title and **Add account** at the
-//   line's end; the sentence that says what the rows do; on a browser that keeps nothing, the
-//   notice that the account lasts for the page; then one row per saved account in the user's order
-//   (the kit's AccountRow in UI-04's VirtualList, so twenty accounts scroll as smoothly as two,
-//   AC2): nickname, host partly hidden, status chip, expiry, "In use" on the active one (AC1).
+// §5.8): a lazy screen, one level down.
+// - TV and laptop: the wall names the focused account, its state and its end; away from the rows, the
+//   screen and what its rows do. On the table **Add account**, then one row per saved account in the
+//   user's order (the kit's AccountRow in UI-04's VirtualList, so twenty accounts scroll as smoothly as
+//   two, AC2): nickname, host partly hidden, status chip, expiry, "In use" on the active one (AC1). On a
+//   browser that keeps nothing, the notice that the account lasts for the page.
+// - Touch: the title is the frame's, the sentence and the rows are the page, Add account is in the slot.
 // - TV and a wide desktop window: one line of columns that line up from row to row; the phone and
 //   a narrow window: the phone wireframe's three lines, with ⋯.
 // - Keys (05 §5.4): zones top actions · rows · foot (US-10); the focus starts on the account in use
@@ -37,9 +38,11 @@ import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import type { WallSays } from '../../shell/stage/types.ts';
+import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import { usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
+import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
@@ -47,11 +50,12 @@ import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { errorWords } from '../errors/words.ts';
 import { openActionMenu } from '../movie-detail/more-menu.tsx';
+import { PageTop } from '../tracks/page-top.tsx';
 import { createAccountsModel, type AccountsModel } from './accounts-model.ts';
 import styles from './accounts.module.css';
 import { showError } from './error-dialog.tsx';
 import { confirmRemoveAll } from './remove-all.tsx';
-import { rowWords } from './row-words.ts';
+import { rowWords, wallLine } from './row-words.ts';
 import type { AccountsDeps, ManagedAccount } from './types.ts';
 
 /** How the rows are drawn: TV and desktop columns, or the phone's three lines. */
@@ -67,7 +71,7 @@ const ROWS: Readonly<Record<RowShape, ListLayout>> = {
     scroll: 'transform',
     axis: 'block',
     tileSize: 96,
-    gap: 12,
+    gap: 4,
     padding: { start: 16, end: 16, cross: 16 },
     anchor: LIST_ANCHOR,
   },
@@ -433,92 +437,108 @@ function RemoveAll({ model }: { readonly model: AccountsModel }) {
   );
 }
 
+/** The wall (TV, laptop): the focused account, or the screen and what its rows do. */
+function useAccountsWall(accounts: readonly ManagedAccount[]): void {
+  const translator = useTranslator();
+  const { t } = translator;
+  const mode = useUiMode();
+  const { engine, scoped } = useFocusEngine();
+  const at = useStore(engine.focused);
+  const on = at?.id === scoped(LIST_ID) ? accounts[at.index ?? 0] : undefined;
+  let says: WallSays;
+  if (on !== undefined) {
+    const state = rowWords(on, null, translator).status.text;
+    says = { size: 1, title: isolate(on.nickname), facts: wallLine(on, state, translator) };
+  } else if (accounts.length > 0) {
+    const does = t(mode === 'tv' ? 'accounts.intro.tv' : 'accounts.intro');
+    says = { size: 1, title: t('accounts.title'), sentence: does };
+  } else {
+    says = {
+      size: 1,
+      title: t('accounts.title'),
+      sentence: t('accounts.empty'),
+      facts: t('accounts.empty.secondary'),
+    };
+  }
+  useWall(says);
+}
+
 function AccountsView({ model }: ScreenProps<AccountsModel>) {
   const { t } = useTranslator();
   const mode = useUiMode();
+  const touch = mode === 'touch';
   const narrow = useMediaQuery(mode === 'desktop' ? NARROW_QUERY : null, false);
   const shape: RowShape = narrow ? 'stacked' : mode;
   const accounts = useStore(model.accounts);
-  const receiving = useStore(model.receiving);
-  const titleId = useFocusEngine().scoped('title');
+  const receiving = useStore(model.receiving) && mode === 'tv';
   const any = accounts.length > 0;
-  // The phone's first line holds ‹ Back and "+ Add" (05 §4.4 phone, UI-06b): "Ajouter un compte"
-  // beside "Retour" is wider than the Fold's 344 px cover screen; the title Accounts says what.
-  const phone = useTouchLayout(mode) === 'phone';
   const sendable = useStore(model.canSend) && any && mode !== 'tv';
+  useStage({ tableTop: 376 });
+  useAccountsWall(accounts);
+  const add = { id: 'add', label: t('accounts.add'), onPress: () => model.add() };
+  useTableSlot(touch ? { main: add } : null);
   return (
-    <div class={cx(styles.page, mode === 'touch' && styles.touch)}>
+    <section class={cx(styles.page, touch && styles.touch)} aria-label={t('accounts.title')}>
       <FocusZone id="page" layout="column" defaultChild={any ? LIST_ID : 'top'} class={styles.zone}>
+        {touch && (
+          <>
+            <PageTop mode={mode} title={t('accounts.title')} onBack={() => model.back()} />
+            {any && <p class={styles.intro}>{t('accounts.intro')}</p>}
+          </>
+        )}
         {/* 05 §5.4: "top actions · rows"; Up from the first row lands on Add account. */}
-        <FocusZone id="top" layout="row" defaultChild="add" class={styles.top}>
-          {mode !== 'tv' && (
-            <div class={styles.backSlot}>
-              <Button
-                id="back"
-                label={t('accounts.back')}
-                icon="back"
-                variant="ghost"
-                onPress={() => model.back()}
-              />
-            </div>
-          )}
-          <h1 id={titleId} class={styles.title}>
-            {t('accounts.title')}
-          </h1>
-          {/* With the companion, TV mode puts Receive from my phone before it (05 §4.4). */}
-          {mode === 'tv' && receiving && (
-            <div class={styles.addSlot}>
-              <Button
-                id="receive"
-                label={t('handoff.receive.open')}
-                focus={{ order: 0.5 }}
-                onPress={() => model.receive()}
-              />
-            </div>
-          )}
-          <div class={cx(styles.addSlot, mode === 'tv' && receiving && styles.nextSlot)}>
+        <FocusZone id="top" layout="row" defaultChild={touch ? 'send' : 'add'} class={styles.top}>
+          {mode === 'desktop' && (
             <Button
-              id="add"
-              label={t(phone ? 'accounts.add.short' : 'accounts.add')}
+              id="back"
+              label={t('accounts.back')}
+              icon="back"
+              variant="ghost"
+              onPress={() => model.back()}
+            />
+          )}
+          {/* With the companion, TV mode puts Receive from my phone before it (05 §4.4). */}
+          {receiving && (
+            <Button
+              id="receive"
+              icon="phone"
+              label={t('handoff.receive.open')}
+              focus={{ order: 0.5 }}
+              onPress={() => model.receive()}
+            />
+          )}
+          {!touch && (
+            <Button
+              {...add}
               icon="account"
               variant={any ? 'secondary' : 'primary'}
               focus={{ order: 1 }}
-              onPress={() => model.add()}
             />
-          </div>
-          {/* Send to TV after Add account (05 §4.4), with the companion and an account to send; an
-              icon with its name on the phone. TV receives instead (US-05a). */}
+          )}
+          {/* Send to TV after Add account (05 §4.4), with the companion and an account to send. TV
+              receives instead (US-05a). */}
           {sendable && (
-            <div class={styles.sendSlot}>
-              <Button
-                id="send"
-                label={t('accounts.send')}
-                icon="live-tv"
-                iconOnly={phone}
-                focus={{ order: 2 }}
-                onPress={() => model.send()}
-              />
-            </div>
+            <Button
+              id="send"
+              label={t('accounts.send')}
+              icon="live-tv"
+              focus={{ order: 2 }}
+              onPress={() => model.send()}
+            />
           )}
         </FocusZone>
-        {any && (
-          <p class={styles.intro}>{t(mode === 'tv' ? 'accounts.intro.tv' : 'accounts.intro')}</p>
-        )}
         {model.keeping === 'page' && (
           <div class={styles.notice}>
             <Notice text={t('accounts.page')} />
           </div>
         )}
-        {any ? (
-          <AccountList model={model} accounts={accounts} shape={shape} />
-        ) : (
-          <div class={styles.empty}>
-            <EmptyState text={t('accounts.empty')} secondary={t('accounts.empty.secondary')} />
-          </div>
+        {any && <AccountList model={model} accounts={accounts} shape={shape} />}
+        {!any && touch && (
+          <EmptyState text={t('accounts.empty')} secondary={t('accounts.empty.secondary')} />
         )}
         {any && <RemoveAll model={model} />}
       </FocusZone>
-    </div>
+    </section>
   );
 }
 

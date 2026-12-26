@@ -1,81 +1,29 @@
-/* An account's Status (S08; US-50; 05 §2, §3.1–§3.3, §4.13) on the design tokens (UI-02a), in the
-   screen's own lazy chunk. Logical longhands only, no flexbox gap (04 §1.6): spacing is margins
-   between siblings. The kit's chips, buttons, error panel and empty line keep their own look
-   (05 §8.3): this sheet places them and draws the rows' card (surface-1, as Diagnostics' facts and
-   the check card).
+/* An account's Status (S08; US-50; 05 §4.13) on the design tokens (UI-02a), in the screen's own lazy chunk.
+   Logical longhands only, no flexbox gap (04 §1.6): spacing is margins between siblings. The kit's chips,
+   buttons, error panel and empty line keep their own look (05 §8.3): this sheet places them.
 
-   TV and a wide desktop window: the card at the start, Check now beside it, so the whole page fits
-   the TV's safe area (it never scrolls there). The phone and a narrow window (`.stacked`): one
-   column, as 05 §4.13's phone wireframe, and the window scrolls. */
-
+   TV and a wide desktop window: the rows at the start, Check now beside them, at the top end, so the whole
+   page fits the TV's screen (it never scrolls there). Touch and a narrow window (`.stacked`): one column,
+   what the check says first, and the window scrolls. */
 .page {
-  padding-block-start: calc(var(--page-margin-block) + var(--space-5));
-  padding-block-end: calc(var(--page-margin-block) + var(--space-6));
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-6);
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
 }
 
 :root[data-ui='tv'] .page {
-  padding-block-start: var(--page-margin-block);
+  padding-block-end: var(--page-margin-block);
 }
 
-.touch {
-  padding-block-start: var(--space-3);
-  padding-block-end: var(--space-6);
-}
-
-/* ---- ‹ Back (pointer and touch), then the title on one line (05 P4) ---- */
-.top {
-  display: flex;
-  align-items: center;
-  margin-block-end: var(--space-6);
-}
-
-.backSlot {
-  flex: none;
-  margin-inline-end: var(--space-3);
-}
-
-/* A long nickname ends in … rather than wrapping under ‹ Back. */
-.title {
-  overflow: hidden;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  margin-block-start: 0;
-  margin-block-end: 0;
-  font-size: var(--type-title-1-size);
-  font-weight: var(--type-title-1-weight);
-  line-height: var(--type-title-1-line);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.touch .title {
-  font-size: var(--type-title-2-size);
-  font-weight: var(--type-title-2-weight);
-  line-height: var(--type-title-2-line);
-}
-
-/* ---- The card and Check now side by side; one column when stacked ---- */
 .body {
   display: flex;
   align-items: flex-start;
 }
 
-.card {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  max-inline-size: 46rem;
-  padding-block-start: var(--space-5);
-  padding-block-end: var(--space-5);
-  padding-inline-start: var(--space-6);
-  padding-inline-end: var(--space-6);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-surface-1);
-}
-
 .side {
   flex: 0 1 26rem;
+  order: 1;
   min-inline-size: 0;
   margin-inline-start: var(--space-7);
 }
@@ -84,33 +32,21 @@
   display: block;
 }
 
-.stacked .card {
-  max-inline-size: none;
-}
-
 .stacked .side {
+  margin-block-end: var(--space-5);
   margin-inline-start: 0;
-  margin-block-start: var(--space-5);
-}
-
-.touch .card {
-  padding-block-start: var(--space-4);
-  padding-block-end: var(--space-4);
-  padding-inline-start: var(--space-4);
-  padding-inline-end: var(--space-4);
 }
 
 /* TV is never stacked: wider columns at 10 ft. */
-:root[data-ui='tv'] .card {
-  max-inline-size: 64rem;
-}
-
 :root[data-ui='tv'] .side {
   flex-basis: 40rem;
 }
 
 /* ---- The rows: label and value on one line (TV, desktop), the label above it on the phone ---- */
 .facts {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 64rem;
   margin-block-start: 0;
   margin-block-end: 0;
 }
@@ -186,11 +122,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Full width on the phone, as its other main buttons (05 §4.13 phone wireframe). */
-.touch .checkNow {
-  inline-size: 100%;
-}
-
 .line {
   margin-block-start: var(--space-3);
 }
@@ -210,25 +141,7 @@
   color: var(--color-success);
 }
 
-/* The check's message: the kit's panel in place (05 §4.14.1), on surface-1 as the rows. */
+/* The check's message: the kit's panel in place (05 §4.14.1). */
 .result {
   margin-block-start: var(--space-4);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-surface-1);
-}
-
-/* The phone (touch, under 600 wide; UI-06b): ‹ Back has the first line and the nickname the next,
-   whole on as many lines as it needs, as on the check card and in Accounts. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .top {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .title {
-    flex-basis: 100%;
-    margin-block-start: var(--space-3);
-    overflow-wrap: break-word;
-    white-space: normal;
-  }
 }

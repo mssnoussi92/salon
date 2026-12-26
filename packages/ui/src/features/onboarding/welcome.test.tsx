@@ -161,7 +161,7 @@ describe('with the home server (US-05a; 05 §4.1)', () => {
     expect(pressed.focused()).toBe('about');
   });
 
-  it('it is expected and silent: says so, and Try again asks it once', async () => {
+  it('expected and silent: says so, and Try again asks it once', async () => {
     const server = silentServer();
     const w = await startWelcome({ uiMode: 'tv', ...server.options });
     expect(w.text()).toContain(en['onboarding.welcome.silent']);
@@ -186,7 +186,7 @@ describe('with the home server (US-05a; 05 §4.1)', () => {
     expect(w.focused()).toBe('receive');
   });
 
-  it('it answers Try again without the handoff: the focus is on Add an account', async () => {
+  it('answers Try again without the handoff: the focus is on Add an account', async () => {
     const server = silentServer();
     const w = await startWelcome({ uiMode: 'tv', ...server.options });
     w.press('right');

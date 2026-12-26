@@ -60,7 +60,8 @@
   align-items: center;
 }
 
-.pages > * {
+.pages > .window,
+.pages > .words {
   flex: 1 1 0;
   min-inline-size: 0;
 }

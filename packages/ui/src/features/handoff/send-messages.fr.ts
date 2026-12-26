@@ -13,7 +13,6 @@ const OUT: Readonly<Record<OutReason, string>> = {
 
 export const handoffSendFr = {
   'handoff.send.title': 'Envoyer vers la TV',
-  'handoff.send.back': 'Retour',
   'handoff.send.code': 'Code affiché sur la TV',
   'handoff.send.code.hint': 'Six chiffres',
   'handoff.send.list': 'Comptes à envoyer',

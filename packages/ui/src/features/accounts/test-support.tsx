@@ -20,11 +20,11 @@ import type { ComponentType } from 'preact';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
 import { Button } from '../../components/button.tsx';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell, type ShellOptions } from '../../shell/create-shell.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { CategoryChoices } from '../../shell/stage/types.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
@@ -60,6 +60,7 @@ warmUp(
   () => import('./switcher.tsx'),
   () => import('./expiry-sheet.tsx'),
   () => import('../../shell/update-sheet.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
 );
 
 /** Runs `fn` and flushes Preact's renders and effects. */
@@ -228,7 +229,7 @@ export interface AccountsOptions {
   readonly uiMode?: UiMode;
   /** The window's width in CSS px. Default happy-dom's 1024. */
   readonly width?: number;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   /** The shell's clock (default: `NOW`, its timers never firing). */
   readonly clock?: ShellOptions['clock'];
   /** The account switcher the root makes over the same deps (default: none). */
@@ -302,7 +303,7 @@ async function mountShell(
   },
 ): Promise<AccountsHarness> {
   if (options.width !== undefined) setWindowWidth(options.width);
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({ detected: options.uiMode ?? 'desktop' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
@@ -315,6 +316,7 @@ async function mountShell(
     ui,
     features: setup.features,
     root: '/home',
+    header: { account: { active: writable(null) } },
     address: { read: () => '', write: () => undefined },
     engine,
     focus: engineFocusKeeper(engine, document),
@@ -343,7 +345,10 @@ async function mountShell(
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
+    heading: () =>
+      host.querySelector('main section[aria-label]')?.getAttribute('aria-label') ??
+      host.querySelector('h1')?.textContent ??
+      undefined,
     path: () => shell.context.navigation.path.get(),
     focused() {
       const id = engine.focused.get()?.id;

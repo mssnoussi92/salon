@@ -23,9 +23,9 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { WallSays } from '../../shell/stage/types.ts';
@@ -269,7 +269,7 @@ export function stopForms(): void {
 export interface FormOptions {
   readonly uiMode?: UiMode;
   readonly session?: FakeSession;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   /** The first screen: the form's own page (default), or the welcome that shows it (US-01). */
   readonly root?: string;
   /** The account switcher (US-07) the shell gives screens; none by default. */
@@ -299,7 +299,7 @@ function headerView(account: SignedInAccount | null): HeaderAccountView | null {
  * stand-in Home and About, and the header (UI-07), the root's way.
  */
 export async function startForm(options: FormOptions = {}): Promise<FormHarness> {
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const session = options.session ?? fakeSession(null);
   const writes: string[] = [];
@@ -425,6 +425,14 @@ export const SERVER = 'http://provider.example:8080';
 
 /** The fields' labels and the main button. */
 type Labels = Readonly<Record<'server' | 'username' | 'password' | 'submit', string>>;
+
+/** As the French catalogue words them. */
+export const FR_LABELS: Labels = {
+  server: 'Adresse du serveur',
+  username: 'Identifiant',
+  password: 'Mot de passe',
+  submit: 'Vérifier le compte',
+};
 
 /** As the English catalogue words them. */
 const EN_LABELS: Labels = {
