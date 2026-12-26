@@ -22,6 +22,7 @@ export const liveFr = {
   'live.sources.title': (n: number) => plural('fr', n, { one: 'Source', other: 'Sources' }),
   'live.sources.first': '(lue en premier)',
   'live.awaiting': 'Chargement des autres comptes…',
+  'live.awaiting.late': (nicknames: string) => `Toujours en attente\u202f: ${nicknames}`,
   'live.left.out': (nickname: string) => `«\u00a0${isolate(nickname)}\u00a0» n’a pas répondu.`,
   'live.left.out.large': (nickname: string) =>
     `«\u00a0${isolate(nickname)}\u00a0»\u00a0: cette catégorie est trop volumineuse pour cet appareil.`,

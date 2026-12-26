@@ -34,6 +34,7 @@ export const liveEn = {
   'live.sources.first': '(plays first)',
   /** The list's foot: other accounts still being read, then each account left out. */
   'live.awaiting': 'Loading the other accounts…',
+  'live.awaiting.late': (nicknames: string) => `Still waiting for: ${nicknames}`,
   'live.left.out': (nickname: string) => `“${isolate(nickname)}” didn’t answer.`,
   'live.left.out.large': (nickname: string) =>
     `“${isolate(nickname)}”: this category is too big for this device.`,

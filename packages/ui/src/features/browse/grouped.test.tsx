@@ -470,6 +470,20 @@ describe('routes (§12.2)', () => {
 });
 
 describe('accounts that are slow, or down (AC10)', () => {
+  it('one that never answers is named after ten seconds', async () => {
+    const all = together({ titles: fakeTitles() });
+    give(all.titles);
+    all.titles.rail.mockReturnValue(new Promise(() => undefined));
+    const b = await start(all);
+    railSoFar(all.titles, {
+      groups: [group('Action', { n: 1, in: [MONDAY] })],
+      notes: [note(SPARE)],
+    });
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    expect(statuses(b)[0]).toBe(liveEn['live.awaiting.late']('Backup'));
+  });
+
   it('the foot says others are still read, then who didn’t answer; what is on screen stays', async () => {
     const all = together({ titles: fakeTitles() });
     give(all.titles);

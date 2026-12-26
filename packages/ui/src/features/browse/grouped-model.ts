@@ -8,6 +8,8 @@
 //   within the device's bound, and another entry lets the one before go.
 // - An account that couldn't join (too many films, a list too large, or that failed) is one press away,
 //   in From (US-71 AC11): its own grid takes the place of the cards. Without one there is no From.
+//   So is one still awaited after ten seconds, and the foot names it: a server may take the call and
+//   never answer (`late`).
 // - The route names the entry's first member, or the account whose own grid is shown (`?acc=`). Back
 //   finds the entry as it was left: the core keeps the last one.
 // - The first entry shown: what Back brings back, else the entry that holds the route's category,
@@ -73,6 +75,11 @@ const NO_CARDS: readonly TitleCard[] = [];
  * (US-71 AC5): choosing one reads the names of a card's copies. Further, it is the one the card shows.
  */
 const NEIGHBOURS = 50;
+
+/** An account still awaited after this is named at the foot, and From has it (05 §4.7). */
+const LATE_MS = 10_000;
+
+const NOBODY: readonly AccountItem['accountId'][] = [];
 
 const refOf = ({ accountId, category }: CategoryGroupMember): MemberRef => ({
   accountId,
@@ -168,6 +175,40 @@ export function createGroupedModel(
     onEntries: follow,
   });
   const { rail } = entries;
+  const awaiting = derived(
+    [entries.partial, grid.cards],
+    ([partial, state]) => partial || (state?.s === 'ready' && state.coming.length > 0),
+  );
+  /** What is awaited has been for long. It counts again for another entry, and after a Try again. */
+  const long = writable(false);
+  let counting: Unsubscribe | undefined;
+  const count = derived([awaiting, selected], ([waits, entry]) => (waits ? entry?.id : undefined));
+
+  /** The accounts still awaited after that time: their films of the entry, or their categories. */
+  const late = derived(
+    [long, entries.partial, entries.notes, rail, grid.cards],
+    ([isLong, partial, notes, of, state]) => {
+      if (!isLong) return NOBODY;
+      const ids = new Set(state?.s === 'ready' ? state.coming : NOBODY);
+      if (partial && of.s === 'ready') {
+        const answered = new Set([
+          ...of.shown.flatMap(({ group }) => group?.members ?? []).map((one) => one.accountId),
+          ...notes.map((note) => note.accountId),
+        ]);
+        for (const id of shared.takingPart?.get() ?? []) if (!answered.has(id)) ids.add(id);
+      }
+      return [...ids];
+    },
+  );
+  /** The members of the entry that aren't with the others: they couldn't join, or are late. */
+  function asideNow(group: CategoryGroup): readonly CategoryGroupMember[] {
+    const state = grid.cards.get();
+    if (state?.s !== 'ready') return [];
+    const slow = late.get().filter((id) => state.coming.includes(id));
+    const awaited = visibleIn(group).filter(({ accountId }) => slow.includes(accountId));
+    return [...state.apart.map((one) => one.member), ...awaited];
+  }
+
   const pause = createSelectOnFocus(ctx.clock, () => selected.get()?.id, select);
 
   function askedFirst(): AskedEntry | null {
@@ -345,7 +386,7 @@ export function createGroupedModel(
   }
 
   const across: AcrossTitles = {
-    source: derived([selected, grid.cards], ([entry, state]): SourceShown | null => {
+    source: derived([selected, grid.cards, late], ([entry, state]): SourceShown | null => {
       if (entry === null || entry.group === null) return null;
       const { group, member, id } = entry;
       if (member === null && state?.s === 'failed') {
@@ -356,13 +397,7 @@ export function createGroupedModel(
         return { nicknames, together: false, other: accountId !== inUse(), choices: [] };
       }
       const apart =
-        member !== null
-          ? aside?.entry === id
-            ? aside.members
-            : [member]
-          : state?.s === 'ready'
-            ? state.apart.map((one) => one.member)
-            : [];
+        member !== null ? (aside?.entry === id ? aside.members : [member]) : asideNow(group);
       if (apart.length === 0) return null;
       const coming = state?.s === 'ready' ? state.coming : [];
       const choices = choicesOf(group, apart, coming, member);
@@ -387,10 +422,8 @@ export function createGroupedModel(
       }
       return [...notes.values()];
     }),
-    awaiting: derived(
-      [entries.partial, grid.cards],
-      ([partial, state]) => partial || (state?.s === 'ready' && state.coming.length > 0),
-    ),
+    awaiting,
+    late,
     failing: derived([rail, list, selected, grid.cards], ([of, on, entry, state]) => {
       if (of.s === 'failed') return entries.failing();
       if (on.s !== 'failed') return null;
@@ -409,9 +442,8 @@ export function createGroupedModel(
         return;
       }
       if (current.member !== null && same(current.member, member) && stays) return;
-      const state = grid.cards.get();
-      if (state?.s === 'ready') {
-        aside = { entry: current.id, members: state.apart.map((one) => one.member) };
+      if (grid.cards.get()?.s === 'ready') {
+        aside = { entry: current.id, members: asideNow(current.group) };
       }
       open(current, member);
     },
@@ -466,6 +498,13 @@ export function createGroupedModel(
   }
 
   stops.push(
+    count.subscribe((entryId) => {
+      counting?.();
+      counting = undefined;
+      long.set(false);
+      if (entryId !== undefined) counting = ctx.clock.after(LATE_MS, () => long.set(true));
+    }),
+    () => counting?.(),
     byTitle.favourites[kind].subscribe(() => entries.loadFavourites()),
     titles.onChanged((change) => {
       if (change.what === 'rail') entries.load(true);
