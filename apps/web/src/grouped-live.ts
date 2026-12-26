@@ -9,7 +9,7 @@
 // TV hands the player are kept with their rows in the root's `zap` (US-67b), for other sources and
 // the list over the video.
 // Salon's own categories of Live TV (US-72) are a chunk beside it (./salon-live-parts.ts), over the same
-// parts, for every look.
+// parts, for every look; what the household chose about them is a third, which Settings has too.
 import type {
   AcrossAccounts,
   GroupedLists,
@@ -18,13 +18,15 @@ import type {
   LoadLanguageServers,
   SalonLive,
 } from '@salon/ui';
-import type { GroupedLiveSetting } from '@salon/core/app';
+import type { GroupedLiveSetting, SmartSettingDeps } from '@salon/core/app';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
+import type { SalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveDeps, SalonLiveParts } from './salon-live-parts.ts';
 
 export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** What Salon's own categories need besides. */
-  readonly salon: Pick<SalonLiveDeps, 'replacedSince' | 'db' | 'maxCategoryBytes'>;
+  readonly salon: Pick<SalonLiveDeps, 'replacedSince' | 'maxCategoryBytes'> &
+    Pick<SmartSettingDeps, 'db'>;
   /** CORE-19d: whether Live TV is grouped now. */
   readonly setting: Pick<GroupedLiveSetting, 'enabled'>;
   readonly view: GroupedPartsDeps['view'] & LiveAccounts['view'];
@@ -47,6 +49,13 @@ export interface GroupedLiveSlot {
     readonly load: () => Promise<GroupedParts | null>;
     readonly loaded: () => GroupedParts | null;
   } & AcrossAccounts;
+  /** Salon's own categories, as chosen. */
+  readonly choices: {
+    /** For Settings: null with one saved account, or when it didn't load. Never rejects. */
+    readonly get: () => Promise<SalonChoicesPart | null>;
+    /** Read again after an import; nothing when nobody has them yet. */
+    readonly reload: () => Promise<void>;
+  };
   /** The root's stop: the lists let go, before the library and the account services. */
   dispose(): void;
 }
@@ -63,20 +72,29 @@ export type LoadSalonLive = () => Promise<{
   readonly createSalonLive: (
     deps: SalonLiveDeps,
     parts: Pick<GroupedParts, 'languages' | 'turns'>,
-  ) => Promise<SalonLiveParts>;
+  ) => SalonLiveParts;
 }>;
 
 const loadSalonLive: LoadSalonLive = () => import('./salon-live-parts.ts');
+
+/** And of what the household chose about them. */
+export type LoadSalonChoices = () => Promise<{
+  readonly createSalonChoicesPart: (deps: SmartSettingDeps) => Promise<SalonChoicesPart>;
+}>;
+
+const loadSalonChoices: LoadSalonChoices = () => import('./salon-choices.ts');
 
 export function createGroupedLiveSlot(
   deps: GroupedLiveDeps,
   load: LoadGroupedParts = loadParts,
   loadSalon: LoadSalonLive = loadSalonLive,
+  loadChoices: LoadSalonChoices = loadSalonChoices,
 ): GroupedLiveSlot {
   let parts: GroupedParts | null = null;
   let making: Promise<GroupedParts | null> | null = null;
   let salon: SalonLiveParts | null = null;
   let makingSalon: Promise<SalonLive | null> | null = null;
+  let choosing: Promise<SalonChoicesPart | null> | null = null;
   let disposed = false;
   const several = (): boolean => deps.accounts.get().length >= 2;
   /** The chunk's parts, made once; null with one saved account, or when it didn't load. */
@@ -101,13 +119,32 @@ export function createGroupedLiveSlot(
     );
     return making;
   }
+  const didNotLoad = (caught: unknown): null => {
+    deps.log.warn('grouped live: Salon’s categories did not load', {
+      kind: caught instanceof Error ? caught.name : typeof caught,
+    });
+    return null;
+  };
+  function choices(): Promise<SalonChoicesPart | null> {
+    if (disposed || !several()) return Promise.resolve(null);
+    choosing ??= loadChoices()
+      .then((chunk) =>
+        chunk.createSalonChoicesPart({ db: deps.salon.db, clock: deps.clock, log: deps.log }),
+      )
+      .catch((caught: unknown) => {
+        choosing = null;
+        return didNotLoad(caught);
+      });
+    return choosing;
+  }
   /** Salon's own categories over the same parts, made once; null as `made`. */
   async function makeSalon(): Promise<SalonLive | null> {
     const grouped = await made();
     if (grouped === null) return null;
     try {
-      const chunk = await loadSalon();
-      const live = await chunk.createSalonLive({ ...deps, ...deps.salon }, grouped);
+      const [chunk, chosen] = await Promise.all([loadSalon(), choices()]);
+      if (chosen === null) return null;
+      const live = chunk.createSalonLive({ ...deps, ...deps.salon, choices: chosen }, grouped);
       if (disposed) {
         live.dispose();
         return null;
@@ -115,10 +152,7 @@ export function createGroupedLiveSlot(
       salon = live;
       return live;
     } catch (caught) {
-      deps.log.warn('grouped live: Salon’s categories did not load', {
-        kind: caught instanceof Error ? caught.name : typeof caught,
-      });
-      return null;
+      return didNotLoad(caught);
     }
   }
   function madeSalon(): Promise<SalonLive | null> {
@@ -138,6 +172,7 @@ export function createGroupedLiveSlot(
     loaded: () => parts?.live ?? null,
     languages: () => made().then((each) => each?.languages ?? null),
     across: { load: made, loaded: () => parts, missing: () => parts === null && several() },
+    choices: { get: choices, reload: async () => (await choosing)?.load() },
     dispose() {
       disposed = true;
       salon?.dispose();

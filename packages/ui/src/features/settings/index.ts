@@ -11,7 +11,7 @@ import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 export type { SettingsData, SettingsDeps, SettingsPages } from './types.ts';
 export { ABOUT_PATH, SETTINGS_PATH };
 
-export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule {
+export function settingsFeature({ data, salon, ...deps }: SettingsDeps): FeatureModule {
   const shared: SettingsShared = { ...deps, known: null, knownLicences: null, knownFilms: false };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
@@ -35,10 +35,14 @@ export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule 
         section: 'settings',
         // Data and privacy's actions with the screen: neither is in the first download.
         load: () =>
-          Promise.all([import('./settings-screen.tsx'), data?.()]).then(([m, actions]) => {
-            if (actions !== undefined) shared.data = actions;
-            return m.settingsScreen(shared);
-          }),
+          Promise.all([import('./settings-screen.tsx'), data?.(), salon?.()]).then(
+            ([m, actions, chosen]) => {
+              if (actions !== undefined) shared.data = actions;
+              if (chosen == null) delete shared.salon;
+              else shared.salon = chosen;
+              return m.settingsScreen(shared);
+            },
+          ),
       },
       {
         pattern: ABOUT_PATH,

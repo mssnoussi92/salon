@@ -35,6 +35,7 @@ export interface WebBackupDeps extends Pick<
     readonly otherSources: Reload;
     readonly groupedLive: Reload;
     readonly language: Reload;
+    readonly salonCategories: Reload;
   };
   /** `parseLanguageChoice`, given and not imported: see setting-keys.ts. */
   readonly parseLanguage: typeof parseLanguageChoice;
@@ -56,9 +57,7 @@ const portableSettings = ({
   },
   { key: GROUPED_LIVE_SETTING, read: isSwitch, changed: reload.groupedLive },
   { key: LANGUAGE_SETTING, read: parseLanguage, changed: reload.language },
-  // Nothing in the page holds it before the rails do (US-64, pull request 5): they read it when they
-  // open, and from then on an import has to tell them.
-  { key: SMART_CATEGORIES_SETTING, read: readSmartCategories, changed: () => Promise.resolve() },
+  { key: SMART_CATEGORIES_SETTING, read: readSmartCategories, changed: reload.salonCategories },
 ];
 
 export function webBackupService(deps: WebBackupDeps): BackupService {

@@ -214,7 +214,7 @@ function Rail<E extends LiveEntry, R>(
   const label = t('live.categories');
   // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
   const pillText = usePillText();
-  const options = useCategoryOptions<E>((category) => model.hide(category));
+  const options = useCategoryOptions<E>((category) => model.hide(category), useCategoryName());
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];

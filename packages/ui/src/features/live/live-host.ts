@@ -64,6 +64,8 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
   let disposed = false;
   /** How many times everybody was asked anew. */
   let round = 0;
+  /** Salon's list, as it was left for the providers', had found no category in any account. */
+  let isNone = false;
   /** Where each list was left while this screen was open. */
   const left = new Map<string, LiveVisit | null>();
 
@@ -85,6 +87,8 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
     isSalon() ? 'salon' : `${isGrouped() ? 'grouped' : 'one'}${hasSalon() ? '+' : ''}`;
 
   function choose(view: 'salon' | 'provider'): void {
+    const rail = live.get().model.rail.get();
+    if (view === 'provider') isNone = rail.s === 'ready' && rail.total === 0;
     shared.chosen = view;
     refresh();
   }
@@ -112,7 +116,11 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
         : model;
     if (lists !== null && isGrouped()) {
       const all = createGroupedModel(ctx, shared, lists, from);
-      return { ...which, s: 'grouped', model: both(all, WAY_BACK) };
+      // It can't tell an empty provider from a hidden list; Salon's, left for it, has.
+      const rail = derived([all.rail], ([state]) =>
+        isNone && state.s === 'ready' && state.shown.length === 0 ? { ...state, total: 0 } : state,
+      );
+      return { ...which, s: 'grouped', model: both({ ...all, rail }, WAY_BACK) };
     }
     const own = createLiveModel(ctx, shared, ownParams(shared, from));
     return { ...which, s: 'one', model: both(own, WAY_BACK) };
