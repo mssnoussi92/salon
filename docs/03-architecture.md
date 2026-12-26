@@ -1177,7 +1177,7 @@ interface CompanionClient {
     send(code: string, env: HandoffEnvelope): Promise<void>;
   };
   index: {
-    /** onceADay: a section that opened asks, not a person (US-72): 409 when the provider's server had a build in 24 h. */
+    /** onceADay: a section that opened asks, not a person (US-72): 409 when the provider's server had its day. */
     ensure(src: { type: SourceType; config: unknown; secrets: SourceSecrets; onceADay?: true }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
     /** Stops the build, for a film that starts; resolves when nothing runs too (CORE-01e). */

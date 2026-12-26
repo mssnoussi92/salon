@@ -12,8 +12,9 @@
 // - One server after another. A film that starts, or an app that is hidden, keeps the next ones for the
 //   next two quiet minutes; the one that runs is stopped by the film, and goes on when the app is hidden.
 // - **Once a day at most for each provider's server.** A server whose account has an index of less than
-//   24 h, whoever made it, has had its day. So has one for which this device started a build or was
-//   refused one, also when a film stopped it. What is only wanted has cost nothing.
+//   24 h, whoever made it, has had its day. So has one for which a section of this device started a
+//   build or was refused one, also when a film stopped it or its answer was lost. What is only wanted has
+//   cost nothing, and neither has a build of Search's that a film stopped.
 // - The other devices: before it asks for a build, it asks how the known indexes are. One that another
 //   device has built since counts, and a server whose build runs is left alone. The companion runs one
 //   build at a time, and gives two devices with one login the same one.
@@ -85,6 +86,7 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
   /** The servers that had their turn since the last opening, whatever came of it. */
   const tried = new Set<SourceKey>();
   let isVisible = true;
+  let isDisposed = false;
   let isLooking = false;
   let step: Step | null = null;
   let quiet: Unsubscribe | undefined;
@@ -158,7 +160,7 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
       const canAnswer = deps.capabilities.get()?.features.salonTitles === true;
       const next = SECTIONS_MAY_PREPARE && canAnswer ? await nextOne() : null;
       if (next === null) isWanted = false;
-      else if (isQuiet()) begin(next);
+      else if (isWanted && isQuiet()) begin(next);
     } catch (caught) {
       // The companion is away: the lists are there, and the next opening asks.
       isWanted = false;
@@ -200,10 +202,13 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
       return;
     }
     step.phase = phase;
-    const isAway = phase.at === 'gave-up' && phase.error === 'COMPANION_UNAVAILABLE';
-    if ((phase.at === 'running' || (phase.at === 'gave-up' && !isAway)) && !isBegunToday(server)) {
-      begun.set(server, clock.monotonic());
-    }
+    const isAway =
+      phase.at === 'gave-up' &&
+      (phase.error === 'COMPANION_UNAVAILABLE' || phase.error === 'DEVICE_OFFLINE');
+    const isBegun =
+      phase.at === 'running' ||
+      (phase.at === 'gave-up' && (!isAway || phase.mayHaveStarted === true));
+    if (isBegun && !isBegunToday(server)) begun.set(server, clock.monotonic());
     if (phase.at === 'waiting' || phase.at === 'running') return;
     tried.add(server);
     if (isAway) isWanted = false;
@@ -249,12 +254,14 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
   return {
     open() {
       return clock.after(SMART_PAGES.stayMs, () => {
+        if (isDisposed) return;
         isWanted = true;
         tried.clear();
         check();
       });
     },
     dispose() {
+      isDisposed = true;
       for (const stop of stops) stop();
       quiet?.();
       isWanted = false;

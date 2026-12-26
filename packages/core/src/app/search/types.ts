@@ -207,7 +207,12 @@ export type BuildPhase =
       readonly askAt: number;
     }
   /** Not asked for again while Search is open. Without `error`: another screen stopped it. */
-  | { readonly at: 'gave-up'; readonly error?: ErrorCode };
+  | {
+      readonly at: 'gave-up';
+      readonly error?: ErrorCode;
+      /** `ensure` was sent and got no answer: the companion may have started the build all the same. */
+      readonly mayHaveStarted?: true;
+    };
 
 /** One account of a plan. */
 export interface PlannedBuild {
