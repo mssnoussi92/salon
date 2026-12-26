@@ -283,7 +283,7 @@ describe('one account’s category at a time (ADR-0020 §11.2; non-negotiable 5)
     expect(t.transport.requests.map(({ n, call, priority }) => [n, call, priority])).toEqual([
       [1, 'get_vod_streams:6140', 'visible'],
     ]);
-    expect(t.holds).toEqual(['hold:lookup:1', 'release:1']);
+    expect(t.holds).toEqual(['hold:read:1', 'release:1']);
     t.clear();
     await movie.items(movie.shown(only), { priority: 'user' });
     expect(t.transport.requests.map(({ n, call, priority }) => [n, call, priority])).toEqual([
@@ -382,7 +382,7 @@ describe('one account’s category at a time (ADR-0020 §11.2; non-negotiable 5)
     expect(await left).toMatchObject({ code: 'UNKNOWN', op: 'load-category' });
     await flush();
     expect(t.transport.requests.map(({ n, aborted }) => [n, aborted])).toEqual([[2, true]]);
-    expect(t.holds).toEqual(['hold:lookup:2', 'release:2']);
+    expect(t.holds).toEqual(['hold:read:2', 'release:2']);
   });
 
   it('adult: a category shows with its own server’s switch and marks its films; a flagged film hides without it', async () => {

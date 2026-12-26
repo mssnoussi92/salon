@@ -37,6 +37,8 @@ describe('the types', () => {
 describe('the bounds', () => {
   it('leave turns of the accounts for the rest of the app', () => {
     expect(SALON_READING.serversAtOnce).toBeLessThan(POOL_LIMITS.maxLookupSessions);
+    expect(SALON_READING.serversOnceLate).toBeLessThan(POOL_LIMITS.maxLookupSessions);
+    expect(SALON_READING.askNextAfterMs).toBe(CARD_LIMITS.askNextAfterMs);
     expect(SALON_READING.overtakeAfterMs).toBe(CARD_LIMITS.overtakeAfterMs);
   });
 

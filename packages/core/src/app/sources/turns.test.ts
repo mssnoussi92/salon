@@ -1,11 +1,11 @@
 // The turns accounts are read in (CORE-19d1; ADR-0020 §1.4). How they keep the pool from closing a
 // session in use is grouped-live.test.ts's.
 import { describe, expect, it } from 'vitest';
-import { flush } from '../../data/catalogue.test-support.ts';
+import { flush, testClock } from '../../data/catalogue.test-support.ts';
 import { fail } from '../../domain/index.ts';
 import { writable } from '../../ports/index.ts';
 import { LATER, viewOf } from './accounts-view.test-support.ts';
-import { POOL_LIMITS } from './limits.ts';
+import { POOL_LIMITS, TURN_LIMITS } from './limits.ts';
 import { accountOf, nameOf } from './sources.test-support.ts';
 import { createAccountTurns, createTurns } from './turns.ts';
 
@@ -110,4 +110,77 @@ it('createAccountTurns: as many accounts as the pool keeps lookup sessions; the 
   ask(7);
   await flush();
   expect(started).toEqual([2, 3, 4, 5, 1, 7]);
+});
+
+describe('accounts that are late (ADR-0020 §1.6)', () => {
+  const { lateMs, openAtMost } = TURN_LIMITS;
+
+  /** Two at once; account `n`'s work goes on until `end(n)`. */
+  function timed() {
+    const clock = testClock();
+    const turns = createTurns(2, () => false, clock);
+    const started: number[] = [];
+    const ends = new Map<number, () => void>();
+    const ask = (n: number, signal?: AbortSignal): Promise<void> =>
+      turns.run(accountOf(n).id, signal, () => {
+        started.push(n);
+        return new Promise((resolve) => ends.set(n, resolve));
+      });
+    const pass = async (ms: number): Promise<void> => {
+      await flush();
+      clock.advance(ms);
+      await flush();
+    };
+    const end = async (n: number): Promise<void> => {
+      ends.get(n)?.();
+      await flush();
+    };
+    return { started, ask, pass, end };
+  }
+
+  it('one that is late gives its turn to the next, and goes on', async () => {
+    const t = timed();
+    const first = t.ask(1);
+    for (const n of [2, 3, 4, 5]) void t.ask(n);
+    await t.pass(lateMs - 1);
+    expect(t.started).toEqual([1, 2]);
+    await t.pass(1);
+    expect(t.started).toEqual([1, 2, 3, 4]);
+    // Its turn isn't given twice.
+    await t.end(1);
+    await first;
+    expect(t.started).toEqual([1, 2, 3, 4]);
+    await t.end(3);
+    expect(t.started).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('it goes after the others from then on, until it ends in time', async () => {
+    const t = timed();
+    void t.ask(1);
+    await t.pass(lateMs);
+    await t.end(1);
+    for (const n of [2, 3, 1, 4]) void t.ask(n);
+    await flush();
+    await t.end(2);
+    expect(t.started).toEqual([1, 2, 3, 4]);
+    await t.end(3);
+    expect(t.started).toEqual([1, 2, 3, 4, 1]);
+    await t.end(1);
+    await t.end(4);
+    for (const n of [2, 3, 1, 4]) void t.ask(n);
+    await flush();
+    await t.end(2);
+    expect(t.started.slice(5)).toEqual([2, 3, 1]);
+  });
+
+  it('never reads more than the bound at once; an abort leaves the queue', async () => {
+    const t = timed();
+    const away = new AbortController();
+    for (let n = 1; n <= openAtMost + 2; n += 1) void t.ask(n, away.signal);
+    for (let i = 0; i < openAtMost; i += 1) await t.pass(lateMs);
+    expect(t.started).toHaveLength(openAtMost);
+    away.abort();
+    await t.end(1);
+    expect(t.started).toHaveLength(openAtMost);
+  });
 });

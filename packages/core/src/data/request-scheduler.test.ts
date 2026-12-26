@@ -10,7 +10,12 @@ import type {
   Logger,
   RequestPriority,
 } from '../ports/index.ts';
-import { createRequestScheduler, MAX_CONCURRENT_REQUESTS } from './request-scheduler.ts';
+import {
+  createRequestScheduler,
+  LATE_ANSWER_MS,
+  MAX_CONCURRENT_REQUESTS,
+  MAX_OPEN_REQUESTS,
+} from './request-scheduler.ts';
 
 // Placeholders only (AGENTS.md rule 2): the URL stands for one that carries credentials.
 const URL_WITH_SECRETS = 'http://provider.example:8080/player_api.php?username=USER&password=PASS';
@@ -317,6 +322,114 @@ describe('createRequestScheduler: concurrency and lanes', () => {
       }
     }
     expect(results.every((r) => r.state !== 'pending')).toBe(true);
+    expect(scheduler.stats()).toEqual({ inFlight: 0, queued: queuedNone });
+    expect(clock.pending).toBe(0);
+  });
+});
+
+describe('createRequestScheduler: servers that keep a request waiting (ADR-0020 §1.6)', () => {
+  /** A request to server `n`. */
+  const to = (n: number, extra: Partial<HttpRequest> = {}): HttpRequest =>
+    request('load-category', {
+      url: `http://provider${String(n)}.example:8080/player_api.php?username=USER`,
+      endpoint: `s${String(n)}`,
+      ...extra,
+    });
+  const asked = (calls: readonly Call[]): (string | undefined)[] =>
+    calls.map((one) => one.request.endpoint);
+
+  it('gives the slot of one that is late to the next; it stays open and is answered later, sent once', async () => {
+    const { scheduler, calls, clock } = setup();
+    const results = [1, 2, 3, 4, 5, 6].map((n) => track(scheduler.send(to(n))));
+    await clock.advance(LATE_ANSWER_MS - 1);
+    expect(calls).toHaveLength(4);
+    await clock.advance(1);
+    expect(asked(calls)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6']);
+    expect(scheduler.stats().inFlight).toBe(6);
+    await clock.advance(20_000);
+    expect(calls.every(({ request: { signal } }) => signal?.aborted !== true)).toBe(true);
+    call(calls, 0).respond(200, { body: '[]' });
+    await flush();
+    expect(results[0]?.state).toBe('resolved');
+    expect(calls).toHaveLength(6);
+  });
+
+  it('never opens more to one server than the slots, late or not', async () => {
+    const { scheduler, calls, clock } = setup();
+    for (let i = 0; i < 9; i += 1) track(scheduler.send(to(1)));
+    track(scheduler.send(to(2)));
+    await clock.advance(20_000);
+    expect(asked(calls)).toEqual(['s1', 's1', 's1', 's1', 's2']);
+  });
+
+  it('past the slots, a server that keeps a request waiting gets no other', async () => {
+    const { scheduler, calls, clock } = setup();
+    for (const n of [1, 2, 3, 4]) track(scheduler.send(to(n)));
+    await clock.advance(LATE_ANSWER_MS);
+    for (const n of [1, 2, 5]) track(scheduler.send(to(n)));
+    expect(asked(calls).slice(4)).toEqual(['s5']);
+    // It answers: its next one goes.
+    call(calls, 0).respond(200);
+    await flush();
+    expect(asked(calls).slice(4)).toEqual(['s5', 's1']);
+  });
+
+  it('never has more open than the bound; the next goes when one ends', async () => {
+    const { scheduler, calls, clock } = setup();
+    for (let n = 1; n <= MAX_OPEN_REQUESTS + 3; n += 1) track(scheduler.send(to(n)));
+    await clock.advance(MAX_OPEN_REQUESTS * LATE_ANSWER_MS);
+    expect(scheduler.stats().inFlight).toBe(MAX_OPEN_REQUESTS);
+    expect(calls).toHaveLength(MAX_OPEN_REQUESTS);
+    call(calls, 3).respond(200);
+    await flush();
+    expect(calls).toHaveLength(MAX_OPEN_REQUESTS + 1);
+  });
+
+  it('reads at most 4 bodies at once: a late answer waits for a slot, before any new request', async () => {
+    const { scheduler, calls, clock } = setup();
+    for (const n of [1, 2, 3, 4]) track(scheduler.send(to(n)));
+    await clock.advance(LATE_ANSWER_MS);
+    const never = (): Promise<string> => new Promise(() => undefined);
+    for (const n of [5, 6, 7, 8, 9]) track(scheduler.send(to(n)));
+    for (const i of [5, 6, 7]) call(calls, i).respond(200, { text: never });
+    await flush();
+    const late = call(calls, 0).respond(200, { body: '[]' });
+    await flush();
+    expect(late.text).not.toHaveBeenCalled();
+    call(calls, 4).respond(200);
+    await flush();
+    expect(late.text).toHaveBeenCalledTimes(1);
+    expect(asked(calls)).toContain('s9');
+  });
+
+  it('a late one that fails is asked again after those that were never sent', async () => {
+    const { scheduler, calls, clock } = setup();
+    for (const n of [1, 2, 3, 4]) track(scheduler.send(to(n)));
+    await clock.advance(LATE_ANSWER_MS);
+    for (const n of [5, 6, 7, 8, 9]) track(scheduler.send(to(n)));
+    call(calls, 0).failWith(fail('PROVIDER_UNREACHABLE', 'load-category'));
+    await clock.advance(LATE_ANSWER_MS - 1);
+    // Its second try is due with the slots of 5 to 8.
+    await clock.advance(1);
+    expect(asked(calls).slice(4)).toEqual(['s5', 's6', 's7', 's8', 's9', 's1']);
+  });
+
+  it('an abort lets go of a late one, and of one whose answer waits for a slot', async () => {
+    const { scheduler, calls, clock } = setup();
+    const away = new AbortController();
+    const mine = [1, 2, 3, 4].map((n) => track(scheduler.send(to(n, { signal: away.signal }))));
+    await clock.advance(LATE_ANSWER_MS);
+    const others = [5, 6, 7, 8].map((n) => track(scheduler.send(to(n))));
+    const { text } = call(calls, 0).respond(200);
+    await flush();
+    away.abort();
+    await flush();
+    expect(mine.map(({ state }) => state)).toEqual(Array(4).fill('rejected'));
+    expect(scheduler.stats().inFlight).toBe(4);
+    for (const i of [4, 5, 6, 7]) call(calls, i).respond(200);
+    await flush();
+    expect(others.map(({ state }) => state)).toEqual(Array(4).fill('resolved'));
+    expect(text).not.toHaveBeenCalled();
     expect(scheduler.stats()).toEqual({ inFlight: 0, queued: queuedNone });
     expect(clock.pending).toBe(0);
   });
