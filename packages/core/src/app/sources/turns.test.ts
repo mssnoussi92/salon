@@ -94,7 +94,7 @@ it('createAccountTurns: as many accounts as the pool keeps lookup sessions; the 
   const views = (inUse: number) =>
     [1, 2, 3, 4, 5, 6, 7].map((n) => viewOf(accountOf(n), LATER, n === inUse));
   const accounts = writable(views(1));
-  const turns = createAccountTurns(accounts);
+  const turns = createAccountTurns(accounts, { after: () => () => undefined });
   const started: number[] = [];
   const ask = (n: number): void => {
     void turns.run(accountOf(n).id, undefined, () => {

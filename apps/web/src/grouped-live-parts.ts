@@ -113,7 +113,7 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     clock,
     log,
   });
-  const shared = { ...deps, languages, turns: createAccountTurns(accounts) };
+  const shared = { ...deps, languages, turns: createAccountTurns(accounts, clock) };
   const live = createGroupedLive(shared);
   const titles = {
     movie: createGroupedTitles('movie', shared),

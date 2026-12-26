@@ -157,10 +157,17 @@ export interface CardLimits {
   /** The cards of a list being read are published at most this often, after its first slice. */
   readonly publishEveryMs: number;
   /**
-   * The accounts are read one after another, in their order. One that hasn't answered after this
-   * lets the next one start: it joins when it comes.
+   * An account that has another list to come, and doesn't give it for this long: what it gave before
+   * is shown.
    */
   readonly overtakeAfterMs: number;
+  /**
+   * The accounts are read one after another, in their order. One that takes longer than this lets the
+   * next ones start, and joins when it comes (ADR-0020 §1.6).
+   */
+  readonly askNextAfterMs: number;
+  /** From the first one that took so long: the lists asked for side by side, the late ones apart. */
+  readonly askedAtOnce: number;
   /** Copies of the entry that is open or kept for a Back, all accounts together: all that is held. */
   readonly maxCopies: number;
 }

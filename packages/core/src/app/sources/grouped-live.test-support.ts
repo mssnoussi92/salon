@@ -179,7 +179,7 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     languages: choices,
     library: app,
     records: library.repo,
-    turns: createAccountTurns(t.views),
+    turns: createAccountTurns(t.views, t.clock),
     account,
     clock: t.clock,
     log,

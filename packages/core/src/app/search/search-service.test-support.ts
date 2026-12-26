@@ -279,7 +279,7 @@ export function setupSearch(o: Options = {}) {
             answer('device', Number(nameOf(one)), request, more?.signal),
         }) as unknown as CatalogueRepository,
     },
-    turns: createAccountTurns(session.accounts),
+    turns: createAccountTurns(session.accounts, clock),
     clock,
     log,
     ...(o.limits === undefined ? {} : { limits: o.limits }),

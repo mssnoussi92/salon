@@ -6,11 +6,11 @@
 //
 // - What it reads (AGENTS.md rule 5): each taking-part account's category list of the kind, and the
 //   one category of a member it is asked for, through the byte guard; never another category, never
-//   `listAllItems`. Each call is under a `lookup` hold, the account in use's too (on its open
+//   `listAllItems`. Each call is under a `read` hold, the account in use's too (on its open
 //   session that opens nothing).
 // - At most as many accounts at once as the pool keeps lookup sessions (./turns.ts), whatever the
-//   kinds being read: four. A fifth waits for one to answer or fail, so four that are down keep it
-//   waiting; never the account in use.
+//   kinds being read: four. A fifth waits for one to answer, to fail or to be late (1 s); never the
+//   account in use.
 // - An account that fails is left out with a note; what is in so far goes to `onPartial` as each
 //   account answers.
 // - Who is shown, and in which order: AccountsView's taking-part accounts, the account in use first.

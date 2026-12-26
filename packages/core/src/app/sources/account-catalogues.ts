@@ -10,7 +10,7 @@
 //     and the account CatalogueService follows (SessionService.active): at a switch SessionService
 //     publishes `active` a little after `activeId`, and CatalogueService must never get a call
 //     meant for another account;
-//   - otherwise `DataClient.catalogue(accountId)` under a `lookup` hold, taken before the call and
+//   - otherwise `DataClient.catalogue(accountId)` under a `read` hold, taken before the call and
 //     released when it settles: the pool's idle delay keeps the session between calls. An aborted
 //     signal rejects at once (UNKNOWN), with nothing held. A hold that fails rejects with its
 //     AppFailure and the method's op: STORAGE_LOST, UNKNOWN (an account no longer saved).
@@ -143,14 +143,14 @@ export function createAccountCatalogues(deps: AccountCataloguesDeps): AccountCat
       letGo();
     }
 
-    /** Another account's call: under a `lookup` hold, released when it settles. */
+    /** Another account's call: under a `read` hold, released when it settles. */
     async function lookup<T>(
       op: OperationId,
       signal: AbortSignal | undefined,
       run: (repository: CatalogueRepository) => Promise<T>,
     ): Promise<T> {
       if (signal?.aborted === true) throw fail('UNKNOWN', op);
-      const held = await pool.hold(id, 'lookup', op);
+      const held = await pool.hold(id, 'read', op);
       try {
         return await run(data.catalogue(id));
       } catch (caught) {

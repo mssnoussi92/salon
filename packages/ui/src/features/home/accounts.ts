@@ -6,7 +6,7 @@
 //   §1.4). The account in use never waits. These turns are Home's own: grouped Live TV's never
 //   wait for them.
 // - The warm-up starts with the account in use, as Home does with one account; the others' lists
-//   wait until the rows are drawn. An account that is slow or down takes its turn and nothing else;
+//   wait until the rows are drawn. An account that is slow or down keeps its turn for 1 s, and nothing else;
 //   its failure is Live TV's to show.
 // - Home closed: what waits for its turn is dropped; what runs goes on, and Live TV joins it.
 import {
@@ -16,7 +16,7 @@ import {
   type CatalogueService,
 } from '@salon/core/app';
 import { fail, type AccountId } from '@salon/core/domain';
-import type { ReadableStore, Unsubscribe } from '@salon/core/ports';
+import type { Clock, ReadableStore, Unsubscribe } from '@salon/core/ports';
 import type { AccountPages } from '../../shell/types.ts';
 
 /** The accounts Home reads at once. */
@@ -34,10 +34,13 @@ export interface HomeCatalogues {
 
 export function createHomeCatalogues(
   accounts: Pick<AccountPages, 'list' | 'catalogue'>,
+  clock: Pick<Clock, 'after'>,
 ): HomeCatalogues {
   const closed = new AbortController();
-  const turns = createTurns(HOME_TURNS, (id) =>
-    accounts.list.get().some((account) => account.isActive && account.id === id),
+  const turns = createTurns(
+    HOME_TURNS,
+    (id) => accounts.list.get().some((account) => account.isActive && account.id === id),
+    clock,
   );
   const made = new Map<AccountId, HomeCatalogue>();
 

@@ -60,7 +60,7 @@ export function createSearchParts(deps: SearchPartsDeps): SearchParts {
   const alone = (): SearchAcross =>
     (own ??= {
       languages: createLibraryLanguages({ ...shared, languages, library }),
-      turns: createAccountTurns(shared.accounts),
+      turns: createAccountTurns(shared.accounts, shared.clock),
     });
   return {
     service(across) {

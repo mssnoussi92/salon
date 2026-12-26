@@ -198,7 +198,7 @@ function togetherSource(
 ): HomeSource {
   const { library, live } = lists;
   const titles = rowsByTitle(lists, true);
-  const catalogues = createHomeCatalogues(accounts);
+  const catalogues = createHomeCatalogues(accounts, ctx.clock);
   const upNext = createUpNext({
     library: titles.upNext,
     catalogueOf: ({ accountId }) =>
