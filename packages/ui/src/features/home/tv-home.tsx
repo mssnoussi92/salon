@@ -776,7 +776,21 @@ function Content({ model, onFirstRow }: TvHomeProps) {
           </section>
         );
       }),
-    [rows, cards, plated, movies, series, shown, top, evening, t, ...Object.values(looks)],
+    [
+      rows,
+      cards,
+      plated,
+      movies,
+      series,
+      shown,
+      top,
+      evening,
+      t,
+      looks.cards,
+      looks.movies,
+      looks.series,
+      looks.channels,
+    ],
   );
 
   return (
