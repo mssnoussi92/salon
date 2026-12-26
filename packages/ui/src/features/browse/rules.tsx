@@ -158,7 +158,7 @@ const orderName = (model: BrowseModel, order: SortOrder) =>
     : ORDER_NAME[order];
 
 /** The four orders by their names; `chosen` applies one, and says in a toast when it couldn't be saved. */
-export function useOrders(model: BrowseModel): {
+function useOrders(model: BrowseModel): {
   readonly names: readonly (readonly [SortOrder, string])[];
   readonly choose: (order: string) => void;
 } {
@@ -298,8 +298,8 @@ export function useChoices(model: BrowseModel, on = true): void {
 }
 
 /**
- * "From: Backup", under the title on touch and at the end of the wall's line on the TV (05 §4.7): only when the grid isn't the account in use's, or its
- * source failed. It changes with the grid and never before: while another list loads, the last words stay.
+ * "From: Backup", under the title on touch and at the end of the wall's line on the TV (05 §4.7): only when
+ * the grid isn't the account in use's, or its source failed. It changes with the grid and never before: while another list loads, the last words stay.
  * `from`: All accounts with one alone taking part, for as long as the screen is open.
  */
 export function useWhose(model: BrowseModel, from: string | null): string | null {

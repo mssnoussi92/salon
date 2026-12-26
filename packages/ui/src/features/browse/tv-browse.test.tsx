@@ -119,11 +119,18 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     return ids;
   };
 
+  const inRail = async (options?: BrowseOptions): Promise<Browse> => {
+    const b = await onTv(options);
+    b.press('left');
+    expect(b.focused()).toBe('rail');
+    return b;
+  };
+
   it.each([
     ['Movies', MOVIES],
     ['Series', SERIES],
   ])('%s: 300 ms after the key is up, 1 s after a step without one', async (_name, section) => {
-    const b = await onTv({ sections: [section] });
+    const b = await inRail({ sections: [section] });
     opened(b);
     b.press('down');
     sync(() => b.clock.advance(999));
@@ -142,7 +149,7 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
   });
 
   it('stepping at the remote’s pace: one and a half times that, from the key-up', async () => {
-    const b = await onTv();
+    const b = await inRail();
     opened(b);
     b.press('down');
     b.press('down', 'up');
@@ -156,7 +163,7 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
   });
 
   it('Right before it has opened: it opens at once, and the focus goes into its wall', async () => {
-    const b = await onTv();
+    const b = await inRail();
     b.press('down');
     b.press('down', 'up');
     opened(b);
@@ -169,7 +176,7 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
   });
 
   it('Right while it is still loading: into its wall when it comes', async () => {
-    const b = await onTv();
+    const b = await inRail();
     const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
     b.catalogue.items.mockReturnValue(wait.promise);
     b.press('down');
@@ -184,8 +191,8 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     expect(b.index()).toBe(0);
   });
 
-  it('Right once it is slow: to its Cancel; Up from there is Sort', async () => {
-    const b = await onTv();
+  it('Right once it is slow: to its Cancel; Up from there is the top line', async () => {
+    const b = await inRail();
     b.catalogue.items.mockReturnValue(deferred<never>().promise);
     b.press('down');
     b.press('down', 'up');
@@ -194,21 +201,51 @@ describe('the rail opens the category the remote rests on (05 §5.3 rule 5)', ()
     b.press('right');
     expect(b.focused()).toBe('cancel');
     b.press('up');
-    expect(b.focused()).toBe('sort');
+    expect(b.engine.focused.get()?.id).toBe('header/tab.movies');
   });
 });
 
 describe('the posters and the wall', () => {
-  it('the rail first: the wall says the open category and how many films', async () => {
+  it('the focus opens on the first poster; Up from there is the top line, Down comes back', async () => {
     const b = await onTv();
+    expect([b.focused(), b.index()]).toEqual(['grid-100-provider', 0]);
+    b.press('right');
+    b.press('up');
+    expect(b.engine.focused.get()?.id).toBe('header/tab.movies');
+    b.press('down');
+    expect([b.focused(), b.index()]).toEqual(['grid-100-provider', 1]);
+  });
+
+  it('coming back to the screen: on the poster left there', async () => {
+    const b = await onTv({ root: '/home' });
+    await b.open('/movies');
+    for (const key of ['down', 'down', 'right'] as const) b.press(key);
+    expect(b.index()).toBe(13);
+    await b.open('/home');
+    await b.open('/movies');
+    expect([b.focused(), b.index()]).toEqual(['grid-100-provider', 13]);
+    expect(wall(b)[0]).toBe('Film 14');
+  });
+
+  it('with the remote on the categories: the open one and how many films; before them, what loads', async () => {
+    const wait = deferred<Awaited<ReturnType<FakeCatalogue['items']>>>();
+    const catalogue = lists();
+    catalogue.items.mockReturnValue(wait.promise);
+    const b = await onTv({ catalogue });
     expect(b.focused()).toBe('rail');
+    expect(wall(b)).toEqual(['Category 1', '']);
+    sync(() => b.clock.advance(500));
+    expect(wall(b)).toEqual(['Category 1', 'Loading Category 1…']);
+    wait.resolve(cached(films(40)));
+    await settle();
+    expect(b.focused()).toBe('grid-100-provider');
+    b.press('left');
     expect(wall(b)).toEqual(['Category 1', '40 films']);
   });
 
   it('in the grid the wall says the focused film, its year and its rating, with the key', async () => {
     const list = [film('1', { year: 2024, rating: 7.66 }), ...films(20, 2)];
     const b = await onTv({ catalogue: lists(list) });
-    b.press('right');
     expect(b.index()).toBe(0);
     expect(wall(b)[0]).toBe('Film 1');
     expect(wall(b)[1]).toContain('2024');
@@ -221,7 +258,6 @@ describe('the posters and the wall', () => {
 
   it('a film with no picture has its title on the ornament; the frame’s copy too, unread', async () => {
     const b = await onTv();
-    b.press('right');
     const poster = b.posters().find((p) => p.dataset['focusIndex'] === '0');
     expect(poster?.textContent).toContain('Film 1');
     const copies = [...b.host.querySelectorAll('main [aria-hidden="true"] [data-part="poster"]')];
@@ -235,7 +271,6 @@ describe('the posters and the wall', () => {
 
   it('films with no picture: a poster used again has the title of its own film', async () => {
     const b = await onTv({ catalogue: lists(films(90)) });
-    b.press('right');
     for (let row = 1; row < 15; row += 1) {
       b.press('down');
       expect(b.index()).toBe(row * 6);
@@ -286,7 +321,6 @@ describe('the posters and the wall', () => {
           .forEach((img) => img.dispatchEvent(new Event('load')));
         sync(() => dom.frames());
       };
-      if (before.length > 0) b.press('right');
       await look();
       const old = b.posters();
       const rail = `${(b.engine.focused.get()?.id ?? '').split('/')[0] ?? ''}/rail`;
@@ -368,7 +402,6 @@ describe('the posters and the wall', () => {
       ),
     );
     const b = await onTv({ catalogue: lists(list), library });
-    b.press('right');
     expect([...marksOf(b).values()]).not.toContain('');
     b.press('down');
     for (let gone = 0; gone < 2_000; gone += 50) {
@@ -389,7 +422,6 @@ describe('the posters and the wall', () => {
 
   it('OK opens the film', async () => {
     const b = await onTv();
-    b.press('right');
     b.press('ok');
     b.press('ok', 'up');
     expect(b.writes[b.writes.length - 1]).toContain('1');

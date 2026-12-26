@@ -12,12 +12,10 @@ import type { ItemSummary } from '@salon/core/domain';
 import { useMemo, useRef } from 'preact/hooks';
 import { PosterCardSkeleton } from '../../components/cards.tsx';
 import { cx } from '../../components/control.ts';
-import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import type { ChoiceRow } from '../../shell/stage/types.ts';
-import { useCategoryChoices, useWall } from '../../shell/stage/use-stage.ts';
+import { useWall } from '../../shell/stage/use-stage.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -51,13 +49,12 @@ import {
   useLoadingWords,
   useMainEntry,
   useOpenName,
-  useOrders,
   useRailGone,
   useWhose,
   WORDS,
   type Restore,
 } from './rules.tsx';
-import { Source, sourceName, useSource } from './source.tsx';
+import { Source, useSource } from './source.tsx';
 import { useStill } from './still.ts';
 
 /** Two columns on the laptop's table: 240 for the categories, and two posters at least. */

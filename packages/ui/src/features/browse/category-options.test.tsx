@@ -1,5 +1,5 @@
-// Movies' and Series' category options (US-63b; US-48 AC1–AC3; 05 §4.7, §4.16, §5.8): ⋯ after
-// Sort ▾ (keys, the mouse), the Hide row of the title line's ⋯ on touch, a right click on a rail
+// Movies' and Series' category options (US-63b; US-48 AC1–AC3; 05 §4.7, §4.16, §5.8): the group
+// that the TV's accounts' sheet has, ⋯ after Sort ▾ on the laptop, the Hide row of the title line's ⋯ on touch, a right click on a rail
 // category, a long press in the phone's whole list; Hide this category writes
 // the override through CORE-18b's ContentLanguageService and selects the next category; with every
 // category hidden, Content languages leads to Settings (05 §4.15.2). The real shell, focus engine
@@ -112,32 +112,27 @@ async function start(options: BrowseOptions = {}): Promise<Setup> {
   return { b, languages, prefs };
 }
 
-describe('keys: ⋯ after Sort ▾ (05 §4.7, §5.4)', () => {
-  it('from the grid, Up then Right; Hide this category hides it and selects the next', async () => {
+describe('the TV: in the accounts’ sheet (J3; 05 §4.4, §4.7)', () => {
+  it('Hide this category hides the open one, selects the next, says so', async () => {
     const { b, prefs } = await start({ uiMode: 'tv' });
-    b.press('ok');
-    await settle();
-    expect(b.focused()).toBe('grid-100-provider');
-    b.press('up');
-    b.press('right');
-    expect(b.focused()).toBe('options');
-    b.press('ok');
-    await settle();
-    expect(menuTitle()).toBe('Category 1');
-    expect(menuItems()).toEqual([
-      languagesEn['languages.options.hide'],
-      languagesEn['languages.options.cancel'],
+    expect(options(b)).toBeNull();
+    expect(b.choices()?.heading).toContain('Category 1');
+    expect(b.choices()?.rows.map(({ id, label }) => [id, label])).toEqual([
+      ['sort', browseEn['browse.sort.title']],
+      ['hide', languagesEn['languages.options.hide']],
     ]);
-    b.press('ok');
-    await settle();
-    expect(dialog()).toBeNull();
+    await b.pick('hide');
     expect(prefs.overrides().get('movie:100')).toBe('hide');
     expect(names(b)).toEqual(['Category 2', 'Category 3']);
     expect(selected(b)).toBe('Category 2');
+    expect(b.choices()?.heading).toContain('Category 2');
     expect(b.catalogue.items).toHaveBeenLastCalledWith('movie', '101', expect.anything());
     expect(b.text()).toContain(languagesEn['languages.options.hidden']('Category 1'));
+    expect(b.host.contains(document.activeElement)).toBe(true);
   });
+});
 
+describe('the laptop’s ⋯ (05 §4.7)', () => {
   it('Series writes its own section’s override', async () => {
     const { b, prefs } = await start({
       uiMode: 'desktop',

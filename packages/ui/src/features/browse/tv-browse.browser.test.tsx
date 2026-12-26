@@ -1,8 +1,9 @@
 // The line of words over the TV's wall of posters (UI-21; 05 §3.6, §4.7), in a real Chromium with the
-// real stylesheets: a film's title, its year and rating and its language chips stand on one line, which ends
-// before the choices at the wall's end, and it is the title that gives way: to a smaller size, then to two
+// real stylesheets: a film's title, its year and rating, the account when it isn't the one in use, and its
+// language chips stand on one line, and it is the title that gives way: to a smaller size, then to two
 // lines. happy-dom lays nothing out, so tv-browse.test.tsx checks what is written and this file that it is
 // whole. Placeholders only: made-up names, no provider.
+import type { GroupedRail } from '@salon/core/app';
 import type { ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -13,13 +14,23 @@ import tokensCss from '../../styles/tokens.css?raw';
 import { mouse, onScreen, swipe, wheelOver } from '../../components/press.test-support.ts';
 import { EDGE_WAIT_MS } from '../../shell/pointer-scroll.ts';
 import { atRest } from '../../shell/test-support.tsx';
-import { BACKUP, fakeTitles, group, MONDAY, SPARE, together } from './grouped.test-support.ts';
+import {
+  BACKUP,
+  fakeTitles,
+  group,
+  MONDAY,
+  railSoFar,
+  SPARE,
+  together,
+} from './grouped.test-support.ts';
 import {
   cached,
   categories,
+  deferred,
   fakeCatalogue,
   film,
   films,
+  plain,
   settle,
   startBrowse,
   stopBrowses,
@@ -69,7 +80,6 @@ it.each([
     );
     const b = await startBrowse({ uiMode: 'tv', catalogue });
     await settle();
-    b.press('right');
     for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const words = b.host.querySelector("[data-stage='words']");
@@ -105,6 +115,8 @@ it('a long category’s name is whole on the wall (05 §4.7)', async () => {
   catalogue.items.mockResolvedValue(cached(films(30)));
   const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
+  // With the remote on the categories: in the grid the wall says the film.
+  b.press('left');
   await atRest();
   const name = b.host.querySelector("[data-stage='words'] bdi");
   if (name === null) throw new Error('no name on the wall');
@@ -134,7 +146,7 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
   catalogue.items.mockResolvedValue(cached(films(30)));
   const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
-  for (const key of ['right', 'right', 'down'] as const) b.press(key);
+  for (const key of ['right', 'down'] as const) b.press(key);
   await atRest();
   const poster = document.activeElement;
   const halo = b.host.querySelector("[data-look='halo']");
@@ -160,29 +172,11 @@ it("the focused poster's halo: 1.7 × its width, 2.2 × its height, the poster i
     .filter((each) => each === halo || words.contains(each));
   expect(both.length).toBeGreaterThan(1);
   expect(both[both.length - 1]).toBe(halo);
-
-  // The fifth poster's reaches Sort, which is over it too.
-  for (let i = 0; i < 3; i++) b.press('right');
-  await atRest();
-  const sort = b.host.querySelector('main [aria-haspopup="menu"]');
-  if (sort === null) throw new Error('no Sort');
-  const [at, near] = [box(sort), box(halo)];
-  const [x, y] = [Math.max(at.left, near.left) + 20, (at.top + at.bottom) / 2];
-  expect(x).toBeLessThan(near.right);
-  expect(near.top).toBeLessThan(y);
-  const there = document.elementsFromPoint(x, y);
-  const [key, under] = [there.findIndex((each) => sort.contains(each)), there.indexOf(halo)];
-  expect(key).toBeGreaterThanOrEqual(0);
-  expect(under).toBeGreaterThan(key);
 });
 
-describe("the choices at the wall's end (CHORE-TV-21)", () => {
+describe("whose the films are, at the end of the wall's line (UI-15; 05 §4.7)", () => {
   const FACTS = { year: 2026, rating: 7.4 };
   const SHORT = 'Example 2';
-  const two = (title: string): ItemSummary[] => [
-    film('1', { name: title, title, ...FACTS }),
-    film('2', { name: SHORT, title: SHORT, ...FACTS }),
-  ];
   /** Nicknames as long as a household writes them, and the longest that French and Arabic have. */
   const NICKNAME = {
     usual: 'Backup',
@@ -190,7 +184,11 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     arabic: 'اشتراك الغرفة الثانية في آخر البيت',
   } as const;
 
-  /** Movies in French, these films; `nickname`: under All accounts, "Depuis : Ensemble : …" too (US-71 AC11). */
+  const frames = async (): Promise<void> => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  /** Movies in French; `nickname`: the films of that account, chosen in the accounts' sheet (US-71 AC11). */
   async function open(
     shown: readonly ItemSummary[],
     dir: 'ltr' | 'rtl',
@@ -199,106 +197,89 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     await page.viewport(1920, 1080);
     document.documentElement.setAttribute('data-ui', 'tv');
     document.documentElement.dir = dir;
-    const list = categories(1).map((each) => ({ ...each, langTags: ['fr', 'sub'] as const }));
-    const catalogue = fakeCatalogue();
-    catalogue.categories.mockResolvedValue(cached(list));
-    catalogue.items.mockResolvedValue(cached([...shown]));
-    let accounts: ReturnType<typeof together> | undefined;
-    if (nickname !== null) {
-      const saved = [{ ...MONDAY, nickname }, BACKUP, SPARE];
-      const titles = fakeTitles('movie', saved);
-      const entry = group('Category 1', { n: 1, in: saved });
-      titles.rail.mockResolvedValue({ groups: [entry], notes: [] });
-      titles.items.mockResolvedValue([...shown]);
-      titles.categories.mockReturnValue(list);
-      // The others' films are too many to be shown with its own.
-      accounts = together({ accounts: saved, titles, maxCopies: shown.length });
-    }
-    const b = await startBrowse({
-      uiMode: 'tv',
-      locale: 'fr-FR',
-      ...(accounts === undefined ? { catalogue } : { accounts }),
+    const saved = [MONDAY, { ...BACKUP, nickname: nickname ?? BACKUP.nickname }, SPARE];
+    const titles = fakeTitles('movie', saved);
+    titles.rail.mockResolvedValue({
+      groups: [group('Category 1', { n: 1, in: saved })],
+      notes: [],
     });
+    titles.items.mockResolvedValue([...shown]);
+    titles.categories.mockReturnValue(
+      categories(1).map((each) => ({ ...each, langTags: ['fr', 'sub'] as const })),
+    );
+    // The others' films are too many to be shown with its own.
+    const accounts = together({ accounts: saved, titles, maxCopies: shown.length });
+    const b = await startBrowse({ uiMode: 'tv', locale: 'fr-FR', accounts });
     await settle();
+    if (nickname !== null) await b.pick('from', nickname);
     await frames();
     return b;
   }
 
-  const frames = async (): Promise<void> => {
-    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  };
-
-  /** The wall's words and the choices beside them, as they stand. */
-  function wall(b: Browse) {
+  /** The wall's line as it stands: all of it on the wall, the chips whole, each after the one before. */
+  function wall(b: Browse, dir: 'ltr' | 'rtl') {
     const words = b.host.querySelector("[data-stage='words']");
     const [line, facts, end] = [...(words?.children ?? [])];
     const name = line?.firstElementChild;
-    const keys = [...b.host.querySelectorAll('main [aria-haspopup="menu"]')];
     if (!words || !line || !name || !facts || !end) throw new Error('no words on the wall');
-    if (keys.length === 0) throw new Error('no choices on the wall');
     const chips = [...end.querySelectorAll('*')].filter((each) => each.childElementCount === 0);
-    return { words, line, name, facts, chips, keys };
-  }
-
-  /** The words end before the first choice; the facts and the chips are whole; the choices are too. */
-  function apart(b: Browse, dir: 'ltr' | 'rtl'): ReturnType<typeof wall> {
-    const w = wall(b);
     const screen = document.documentElement.clientWidth;
     const start = (of: Element): number => (dir === 'ltr' ? box(of).left : screen - box(of).right);
-    const end = (of: Element): number => (dir === 'ltr' ? box(of).right : screen - box(of).left);
-    const first = Math.min(...w.keys.map(start));
-    for (const each of [w.words, w.line, w.facts, ...w.chips]) {
-      expect(end(each)).toBeLessThan(first);
-      expect(start(each)).toBeGreaterThanOrEqual(96 - 0.5);
+    const till = (of: Element): number => (dir === 'ltr' ? box(of).right : screen - box(of).left);
+    let last = 96 - 0.5;
+    for (const each of [line, facts, ...chips]) {
+      expect(start(each)).toBeGreaterThanOrEqual(last);
+      last = till(each) - 0.5;
     }
-    for (const each of [w.facts, ...w.chips]) {
-      expect(end(each)).toBeLessThanOrEqual(end(w.words));
-      expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth);
-    }
-    for (const key of w.keys) expect(end(key)).toBeLessThanOrEqual(1824 + 0.5);
-    return w;
+    // The arch window begins at 1,404.
+    expect(last).toBeLessThanOrEqual(96 + 1078);
+    for (const chip of chips) expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+    return { name, facts, chips };
   }
 
   it.each([
-    ['one choice', null],
-    ['two choices', NICKNAME.usual],
-    ['two, an account with a long name', NICKNAME.long],
-    ['two, an account with a long Arabic name', NICKNAME.arabic],
-  ] as const)(
-    '%s: the words end before the first, the title gives way',
-    async (_name, nickname) => {
-      for (const dir of ['ltr', 'rtl'] as const) {
-        for (const title of [LATIN, ARABIC]) {
-          const b = await open(two(title), dir, nickname);
-          // On the categories: the open one's name and its count.
-          const rail = apart(b, dir);
-          expect([rail.name.textContent, rail.facts.textContent]).toEqual([
-            'Category 1',
-            '2 films',
-          ]);
-          const from = rail.keys.filter((key) => key.textContent?.startsWith('Depuis'));
-          expect(from).toHaveLength(nickname === null ? 0 : 1);
-
-          b.press('right');
-          await frames();
-          const long = apart(b, dir);
-          expect(long.name.textContent).toBe(title);
-          expect(long.chips.map((chip) => chip.textContent)).toEqual(['FR', 'VOST']);
-          // In two lines: whole beside one choice, with an ellipsis at their end beside two.
-          expect(box(long.name).height).toBe(IN_TWO);
-          expect(nickname !== null || whole(long.name)).toBe(true);
-
-          // A short one is whole, whatever the choices leave.
-          b.press('right');
-          await frames();
-          const short = apart(b, dir);
-          expect(short.name.textContent).toBe(SHORT);
-          expect(whole(short.name)).toBe(true);
-          stopBrowses();
+    ['the account in use', null],
+    ['another', NICKNAME.usual],
+    ['one with a long name', NICKNAME.long],
+    ['one with a long Arabic name', NICKNAME.arabic],
+  ] as const)('%s: the title gives way, the facts begin whole', async (_name, nickname) => {
+    for (const dir of ['ltr', 'rtl'] as const) {
+      for (const title of [LATIN, ARABIC]) {
+        const shown = [
+          film('1', { name: title, title, ...FACTS }),
+          film('2', { name: SHORT, title: SHORT, ...FACTS }),
+        ];
+        const b = await open(shown, dir, nickname);
+        const long = wall(b, dir);
+        expect(long.name.textContent).toBe(title);
+        expect(box(long.name).height).toBe(IN_TWO);
+        expect(long.chips.map((chip) => chip.textContent)).toEqual(['FR', 'VOST']);
+        const said = plain(long.facts.textContent);
+        expect(said.startsWith('2026')).toBe(true);
+        expect(said.includes('Depuis')).toBe(nickname !== null);
+        if (nickname !== null) expect(said.endsWith(nickname)).toBe(true);
+        // A usual name is whole; a long one ends with an ellipsis.
+        if (nickname === null || nickname === NICKNAME.usual) {
+          expect(long.facts.scrollWidth).toBeLessThanOrEqual(long.facts.clientWidth);
         }
+
+        b.press('right');
+        await frames();
+        const short = wall(b, dir);
+        expect(short.name.textContent).toBe(SHORT);
+        expect(whole(short.name)).toBe(true);
+
+        // On the categories: the open one's name, its count, and whose.
+        b.press('left');
+        b.press('left');
+        await frames();
+        const rail = wall(b, dir);
+        expect(rail.name.textContent).toBe('Category 1');
+        expect(plain(rail.facts.textContent).startsWith('2 films')).toBe(true);
+        stopBrowses();
       }
-    },
-  );
+    }
+  });
 
   it('a title takes the largest size that its room holds: full, smaller, then two lines', async () => {
     // One letter more at a time, so that each step shows whatever this machine's font is.
@@ -306,13 +287,12 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     const sizes = async (nickname: string | null): Promise<number[]> => {
       const list = titles.map((title, i) => film(String(i + 1), { name: title, title, ...FACTS }));
       const b = await open(list, 'ltr', nickname);
-      b.press('right');
       const grid = b.engine.focused.get()?.id ?? '';
       const px: number[] = [];
       for (const index of titles.keys()) {
         b.engine.focus(grid, { index });
         await frames();
-        px.push(Number.parseFloat(getComputedStyle(apart(b, 'ltr').name).fontSize));
+        px.push(Number.parseFloat(getComputedStyle(wall(b, 'ltr').name).fontSize));
       }
       stopBrowses();
       return px;
@@ -320,9 +300,36 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     const [alone, beside] = [await sizes(null), await sizes(NICKNAME.long)];
     expect([...new Set(beside)]).toEqual([84, 56, 40]);
     expect(beside).toEqual([...beside].sort((a, b) => b - a));
-    // The same title has more room beside one choice.
+    // The same title has more room when nothing says whose.
     expect(alone[beside.indexOf(56)]).toBe(84);
   });
+});
+
+it('nothing moves when the other accounts answer, and no key stands over the posters', async () => {
+  await page.viewport(1920, 1080);
+  document.documentElement.setAttribute('data-ui', 'tv');
+  const titles = fakeTitles('movie', [MONDAY, BACKUP, SPARE]);
+  const whenAll = deferred<GroupedRail>();
+  titles.rail.mockReturnValue(whenAll.promise);
+  titles.items.mockResolvedValue(films(40));
+  const accounts = together({ accounts: [MONDAY, BACKUP, SPARE], titles, maxCopies: 40 });
+  const b = await startBrowse({ uiMode: 'tv', locale: 'fr-FR', accounts });
+  railSoFar(titles, { groups: [group('Category 1', { n: 1, in: [MONDAY] })], notes: [] });
+  await settle();
+  await atRest();
+  const poster = document.activeElement;
+  if (poster === null || b.index() !== 0) throw new Error('not on the first poster');
+  const at = box(poster);
+  whenAll.resolve({
+    groups: [group('Category 1', { n: 1, in: [MONDAY, BACKUP, SPARE] })],
+    notes: [],
+  });
+  await settle();
+  await atRest();
+  expect(document.activeElement).toBe(poster);
+  expect([box(poster).left, box(poster).top]).toEqual([at.left, at.top]);
+  expect(b.host.querySelector('main [aria-haspopup]')).toBeNull();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1920);
 });
 
 it('by hand: the wall follows a finger to the px, the wheel a line a notch (CHORE-SCREEN-20)', async () => {

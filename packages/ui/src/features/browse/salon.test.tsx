@@ -218,8 +218,8 @@ describe('the providers’ list, one step away', () => {
 
   it('the TV: OK alone opens it, and the focus is in the new list, never in the header', async () => {
     const b = await start(answered(), { uiMode: 'tv' });
-    expect(b.focused()).toBe('rail');
-    await press(b, 'down', 'down', 'down');
+    expect(b.focused()).toMatch(/^grid-/);
+    await press(b, 'left', 'down', 'down', 'down');
     await rested(b);
     await press(b, 'down');
     await rested(b);
@@ -336,7 +336,7 @@ describe('an entry without a film', () => {
     const error = appError('COMPANION_UNAVAILABLE', 'search');
     salon.setTitles('movie/all/top', { s: 'failed', accountId: MONDAY.id, error });
     const b = await start(salon, { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     await rested(b);
     expect(main(b)).toContain('Couldn’t load Top rated');
     expect(main(b)).toContain(browseEn['browse.salon.away']);
@@ -413,7 +413,7 @@ describe('from a film and back', () => {
     const salon = answered();
     const opens = vi.fn<ItemOpener['open']>((pages) => pages.navigate('/settings/languages'));
     const b = await start(salon, { uiMode: 'tv', details: { open: opens } });
-    await press(b, 'down', 'down', 'down');
+    await press(b, 'left', 'down', 'down', 'down');
     await rested(b);
     await press(b, 'right', 'down', 'right');
     const at = [b.focused(), b.index()];

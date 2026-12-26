@@ -68,7 +68,6 @@ async function grid(index: number): Promise<Grid> {
   const b = await startBrowse({ uiMode: 'tv', catalogue });
   await vi.waitFor(() => expect(b.posters().length).toBeGreaterThan(0), LOADED);
   await settle();
-  b.press('right');
   await vi.waitFor(() => expect(b.index()).toBe(0), LOADED);
   for (let at = 0; at < index; at += at + COLUMNS <= index ? COLUMNS : 1) {
     b.press(at + COLUMNS <= index ? 'down' : 'right');
