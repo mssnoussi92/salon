@@ -37,7 +37,7 @@ afterEach(() => {
 const SETTLE_MS = 400;
 const FILMS = films(5);
 const title = (index: number): string => FILMS[index]?.title ?? '';
-const heading = (d: Detail): string => d.host.querySelector('h1')?.textContent ?? '';
+const heading = (d: Detail): string => d.title() ?? '';
 const plays = (d: Detail): readonly PlayContext[] => d.playback.play.mock.calls.map(([ctx]) => ctx);
 const lastPlay = (d: Detail): PlayContext | undefined => plays(d)[plays(d).length - 1];
 

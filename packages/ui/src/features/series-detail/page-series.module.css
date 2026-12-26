@@ -1,0 +1,232 @@
+/* The series' page on the phone, the Fold and the laptop (UI-16; 05 §4.9): the seasons as chips and the
+   episodes as rows; the rest is the film page's page-parts.module.css, or the laptop's wall. Logical
+   longhands only, no flexbox gap, no inset-* (04 §1.6). */
+.table {
+  padding-block-end: var(--space-8);
+}
+
+/* ---- The seasons: one line that a finger flings, out to the page's edges ---- */
+.seasons {
+  display: flex;
+  overflow: auto hidden;
+  margin-block-start: var(--space-4);
+  margin-block-end: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+  padding-block-start: 0.375rem;
+  padding-block-end: 0.375rem;
+  padding-inline-start: 0.375rem;
+  overscroll-behavior-inline: contain;
+}
+
+.table .seasons {
+  margin-block-start: 0;
+}
+
+:root[data-ui='touch'] .seasons {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
+  scrollbar-width: none;
+}
+
+:root[data-ui='touch'] .seasons::-webkit-scrollbar {
+  display: none;
+}
+
+/* What scrolls drops its end padding in some engines: the last chip's space is a box of its own. */
+.seasons::after {
+  flex: none;
+  inline-size: var(--page-margin-inline);
+  content: '';
+}
+
+/* The open one is a key, the others are their word; 48 high under the finger, as the slot's chips. */
+.season {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: relative;
+  flex: none;
+  min-block-size: 2.75rem;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.season::before {
+  position: absolute;
+  top: -0.125rem;
+  bottom: -0.125rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  right: 0;
+  content: '';
+}
+
+.season.open {
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Past six, one key with its sheet; a single one, its name. */
+.pick {
+  margin-block-start: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.only {
+  margin-block-start: var(--space-5);
+  margin-block-end: var(--space-4);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.table .pick,
+.table .only {
+  margin-block-start: 0;
+}
+
+/* The second page starts under the line, as the window does. */
+.lists:first-child .seasons,
+.lists:first-child .pick,
+.lists:first-child .only {
+  margin-block-start: 0;
+}
+
+/* ---- An episode: 112 from one to the next, its picture 172 × 97 (05 §4.9) ---- */
+.episode {
+  --focus-ring-radius: var(--radius-md);
+
+  display: flex;
+  align-items: flex-start;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The words come first in the document, so that the name is said first. */
+.words {
+  flex: 1 1 0;
+  order: 1;
+  min-inline-size: 0;
+  max-inline-size: var(--measure-plot);
+  margin-inline-start: 0.875rem;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.name {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-body-line);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.line > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+.plot {
+  overflow: hidden;
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  margin-block-start: var(--space-1);
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.still {
+  position: relative;
+  flex: none;
+  inline-size: 10.75rem;
+  max-inline-size: 46%;
+}
+
+.words + .still:empty {
+  block-size: 6.0625rem;
+}
+
+.thread {
+  display: block;
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+}
+
+.tick {
+  position: absolute;
+  top: var(--space-2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: var(--space-2);
+}
+
+[dir='rtl'] .tick {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: var(--space-2);
+}
+
+/* ---- The episodes' box: as tall as its rows, or a screen for a long season ---- */
+.box {
+  position: relative;
+}
+
+:root[data-ui='desktop'] .box {
+  margin-inline-start: -0.5rem;
+  margin-inline-end: -0.5rem;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  right: 0;
+}
+
+/* As tall as its rows: no scroller at all, as a px of spill would take the whole gesture. */
+.whole > .fill > * {
+  overflow: visible;
+}
+
+/* A finger or a wheel over a list moves the page too. UI-04's viewport (`.native`) is a scroller with
+   `overscroll-behavior: contain`, and the episodes can fill the screen: once at their start, or with nothing
+   of their own to scroll, they kept every gesture, and one could go down the page but never up again
+   (BUG-SHOW-1). A long season scrolls itself first, then hands over. */
+.box > .fill > * {
+  overscroll-behavior-block: auto;
+}

@@ -8,18 +8,19 @@
 import { itemKeyOf, type Progress } from '@salon/core/domain';
 import type { PlayContext } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import overlayStyles from '../../components/overlays.module.css';
+import { headerEn } from '../../shell/header/messages.en.ts';
+import wallStyles from '../../shell/stage/wall.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from './messages.en.ts';
 import { movieFr } from './messages.fr.ts';
-import styles from './movie-detail.module.css';
 import {
   ACCOUNT,
   cached,
   chosenFilm,
   detail,
   detailCatalogue,
+  phone,
   settle,
   startDetail,
   stopDetails,
@@ -56,7 +57,7 @@ function played(positionSec: number, durationSec?: number, watched = false): Pro
 /** 2,530 s of 6,120 s: "Resume from 42:10", "42 min of 1 h 42 min" (41 %). */
 const AT_41 = played(2530, 6120);
 const RESUME = 'Resume from 42:10';
-const LINE = '42 min of 1 h 42 min';
+const LINE = /^59.min left, ends at /;
 
 /** A catalogue answering Film 42's details (1 h 42 min) at once. */
 function answeringFilm() {
@@ -67,11 +68,15 @@ function answeringFilm() {
 
 const toast = (): string | null | undefined =>
   document.querySelector('[role="status"]')?.textContent;
-const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
+const menu = (): HTMLElement | null => document.querySelector('[role="dialog"]');
+/** The sheet's rows, without its own Close. */
 const menuItems = (): string[] =>
-  [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent ?? '');
+  [...(menu()?.querySelectorAll('button') ?? [])]
+    .filter((each) => !(each.dataset['focusId'] ?? '').endsWith('.close'))
+    .map((each) => each.textContent?.trim() ?? '');
+/** The words beside the wall's thread. */
 const progressLine = (d: Detail): string | undefined =>
-  d.host.querySelector(`.${styles['progress'] ?? 'none'}`)?.textContent ?? undefined;
+  d.host.querySelector(`.${wallStyles['threadWords'] ?? 'none'}`)?.textContent ?? undefined;
 const has = (d: Detail, text: string): boolean =>
   [...d.host.querySelectorAll('button')].some(
     (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
@@ -98,23 +103,23 @@ async function filmPage(
 describe('a film with a resume point (AC2, AC3)', () => {
   it('Resume from 42:10 first, Favourite, Start over, ⋯; OK resumes at the saved second', async () => {
     const { d } = await filmPage([AT_41]);
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     expect(has(d, movieEn['movie.play'])).toBe(false);
-    expect(progressLine(d)).toBe(LINE);
+    expect(progressLine(d)).toMatch(LINE);
     // The bar draws 41 % (2,530 of 6,120 s).
     expect(d.host.querySelector('[style*="--at: 0.41"]')).not.toBeNull();
     // 05 §5.9: Favourite stays Right · OK from the first action; Start over and ⋯ follow.
     d.press('right');
-    expect(d.focused()).toBe('favourite');
+    expect(d.focused()).toBe('wall/favourite');
     d.press('right');
-    expect(d.focused()).toBe('startover');
+    expect(d.focused()).toBe('wall/startover');
     d.press('right');
-    expect(d.focused()).toBe('options');
-    expect(d.button(movieEn['movie.actions']).getAttribute('aria-haspopup')).toBe('menu');
+    expect(d.focused()).toBe('wall/options');
+    expect(d.button(movieEn['movie.actions']).getAttribute('aria-haspopup')).toBe('dialog');
     d.press('left');
     d.press('left');
     d.press('left');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -129,7 +134,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
     d.press('back');
     await settle();
     expect(d.writes[d.writes.length - 1]).toBe('#/movie/42');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     expect(has(d, RESUME)).toBe(true);
   });
 
@@ -148,7 +153,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
 
   it('desktop: a click on Resume, on Start over', async () => {
     const { d } = await filmPage([AT_41], { uiMode: 'desktop' });
-    sync(() => d.button(movieEn['movie.startover']).click());
+    sync(() => d.button(movieEn['movie.fromstart']).click());
     await settle();
     expect(lastPlay(d)?.startAtSec).toBeUndefined();
     d.press('back');
@@ -161,7 +166,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
   it('a position saved while the page is open changes the button and the line at once', async () => {
     const { d, library } = await filmPage([]);
     expect(has(d, movieEn['movie.play'])).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(false);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(false);
     const input = {
       itemKey: FILM,
       libraryKey: ACCOUNT.libraryKey,
@@ -173,7 +178,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
     sync(() => library.service.recordProgress(input));
     await settle();
     expect(has(d, RESUME)).toBe(true);
-    expect(progressLine(d)).toBe(LINE);
+    expect(progressLine(d)).toMatch(LINE);
     sync(() => library.service.recordProgress({ ...input, positionSec: 6120 }, { ended: true }));
     await settle();
     expect(has(d, movieEn['movie.play'])).toBe(true);
@@ -183,7 +188,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
   it('no duration known: the button says where it resumes, with no line', async () => {
     const { d } = await filmPage([played(900)]);
     expect(has(d, 'Resume from 15:00')).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(true);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(true);
     expect(progressLine(d)).toBeUndefined();
   });
 });
@@ -197,8 +202,8 @@ describe('no resume point: Play alone (CORE-09a)', () => {
   ] as const)('%s', async (_name, progress) => {
     const { d } = await filmPage(progress);
     expect(has(d, movieEn['movie.play'])).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(false);
-    expect(has(d, movieEn['movie.actions'])).toBe(false);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(false);
+    expect(has(d, movieEn['movie.actions'])).toBe(true);
     expect(progressLine(d)).toBeUndefined();
     d.press('ok');
     d.press('ok', 'up');
@@ -210,12 +215,12 @@ describe('no resume point: Play alone (CORE-09a)', () => {
     const d = await startDetail({ uiMode: 'desktop', catalogue: answeringFilm() });
     await d.choose(chosenFilm('42'));
     expect(has(d, movieEn['movie.play'])).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(false);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(false);
   });
 });
 
 describe('⋯ More: Remove from Continue watching (AC4)', () => {
-  it('the menu’s one entry takes the point away; Play comes back with the focus', async () => {
+  it('its last row takes the point away; Play comes back, the focus on More', async () => {
     const { d, library } = await filmPage([AT_41]);
     d.press('right');
     d.press('right');
@@ -225,8 +230,10 @@ describe('⋯ More: Remove from Continue watching (AC4)', () => {
     await settle();
     expect(menu()).not.toBeNull();
     expect(document.getElementById('movie-more-title')?.textContent).toBe('Film 42');
-    expect(menuItems()).toEqual([movieEn['movie.continue.remove']]);
+    expect(menuItems()).toEqual([movieEn['movie.about'], movieEn['movie.continue.remove']]);
     expect(d.button(movieEn['movie.actions']).getAttribute('aria-expanded')).toBe('true');
+    expect(d.focused()).toBe('movie-more.about');
+    d.press('down');
     expect(d.focused()).toBe('movie-more.remove');
     d.press('ok');
     d.press('ok', 'up');
@@ -236,10 +243,10 @@ describe('⋯ More: Remove from Continue watching (AC4)', () => {
     expect(library.service.resumeAt(FILM)).toBeUndefined();
     expect(library.service.continueWatching.get()).toEqual([]);
     expect(has(d, movieEn['movie.play'])).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(false);
-    expect(has(d, movieEn['movie.actions'])).toBe(false);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(false);
+    expect(has(d, movieEn['movie.actions'])).toBe(true);
     expect(progressLine(d)).toBeUndefined();
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/options');
   });
 
   it('Back closes the menu and the focus goes back to ⋯', async () => {
@@ -253,7 +260,7 @@ describe('⋯ More: Remove from Continue watching (AC4)', () => {
     d.press('back');
     await settle();
     expect(menu()).toBeNull();
-    expect(d.focused()).toBe('options');
+    expect(d.focused()).toBe('wall/options');
     expect(d.button(movieEn['movie.actions']).getAttribute('aria-expanded')).toBe('false');
     expect(has(d, RESUME)).toBe(true);
   });
@@ -263,7 +270,6 @@ describe('⋯ More: Remove from Continue watching (AC4)', () => {
     library.failWrites(true);
     sync(() => d.button(movieEn['movie.actions']).click());
     await settle();
-    expect(document.querySelector(`.${overlayStyles['sheet'] ?? 'none'}`)).toBeNull();
     sync(() => d.button(movieEn['movie.continue.remove']).click());
     await settle();
     expect(toast()).toBe(movieEn['movie.continue.failed']);
@@ -282,7 +288,7 @@ describe('opened by its path alone (a reload, Home’s Continue watching)', () =
     expect(has(d, movieEn['movie.play'])).toBe(true);
     await library.release();
     expect(has(d, RESUME)).toBe(true);
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -290,64 +296,31 @@ describe('opened by its path alone (a reload, Home’s Continue watching)', () =
   });
 });
 
-describe('the phone layout (05 §4.8 phone, §5.8)', () => {
-  it('a narrow desktop window: Up to ‹ Back, Right to ⋯; Remove brings the focus to Play', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const { d, library } = await filmPage([AT_41], { uiMode: 'desktop' });
-    expect(d.focused()).toBe('play');
-    d.press('up');
-    expect(d.focused()).toBe('back');
-    d.press('right');
-    expect(d.focused()).toBe('options');
-    d.press('ok');
-    d.press('ok', 'up');
-    await settle();
-    expect(document.querySelector(`.${overlayStyles['sheet'] ?? 'none'}`)).toBeNull();
-    expect(d.focused()).toBe('movie-more.remove');
-    d.press('ok');
-    d.press('ok', 'up');
-    await settle();
-    expect(library.service.resumeAt(FILM)).toBeUndefined();
-    expect(has(d, movieEn['movie.actions'])).toBe(false);
-    expect(d.focused()).toBe('play');
-    // Down from ‹ Back still reaches the actions.
-    d.press('up');
-    expect(d.focused()).toBe('back');
-    d.press('down');
-    expect(d.focused()).toBe('play');
-  });
-
-  it('Resume spans the page, Favourite and Start over under it, ⋯ on ‹ Back’s line; the Sheet', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+describe('the phone (05 §4.8)', () => {
+  it('the slot has Resume with its hour and its thread, the small keys under it; ⋯ has the rest', async () => {
+    phone();
     const { d, library } = await filmPage([AT_41], { uiMode: 'touch' });
-    const resume = d.button(RESUME);
-    expect(resume.classList.contains(styles['actionWide'] ?? 'none')).toBe(true);
-    const favourite = resume.nextElementSibling;
-    expect(favourite?.textContent?.trim()).toBe(movieEn['movie.favourite']);
-    expect(favourite?.nextElementSibling).toBe(d.button(movieEn['movie.startover']));
-    expect(favourite?.nextElementSibling?.nextElementSibling).toBeNull();
-    // 05 §4.8 phone: "‹ Back … ⋯", the row under Resume having no room for a third button.
-    expect(d.button(movieEn['movie.back']).nextElementSibling).toBe(
-      d.button(movieEn['movie.actions']),
-    );
-    expect(progressLine(d)).toBe(LINE);
-    sync(() => d.button(movieEn['movie.actions']).click());
+    const resume = d.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
+    expect(resume?.textContent).toMatch(/^Resumeends at /);
+    expect(resume?.getAttribute('aria-label')).toMatch(/^Resume from 42:10, ends at /);
+    expect(
+      [...d.host.querySelectorAll('[data-focus-id$="/under"] button')].map((b) => b.textContent),
+    ).toEqual([movieEn['movie.fromstart'], movieEn['movie.favourite']]);
+    sync(() => resume?.click());
     await settle();
-    expect(document.querySelector(`.${overlayStyles['sheet'] ?? 'none'}`)).not.toBeNull();
-    expect(menuItems()).toEqual([movieEn['movie.continue.remove']]);
+    expect(lastPlay(d)?.startAtSec).toBe(2530);
+    d.press('back');
+    await settle();
+    sync(() => d.button(headerEn['header.more']).click());
+    await settle();
+    expect(menuItems()).toEqual([movieEn['movie.about'], movieEn['movie.continue.remove']]);
     sync(() => d.button(movieEn['movie.continue.remove']).click());
     await settle();
-    expect(document.querySelector(`.${overlayStyles['sheet'] ?? 'none'}`)).toBeNull();
+    expect(menu()).toBeNull();
     expect(library.service.resumeAt(FILM)).toBeUndefined();
-    expect(has(d, movieEn['movie.play'])).toBe(true);
+    expect(d.host.querySelector('[data-focus-id$="/slot"]')?.textContent).toMatch(/^Play/);
+    // One small key has the main one's line (05 §4.8).
+    expect(d.host.querySelector('[data-focus-id$="/under"]')).toBeNull();
   });
 });
 
@@ -355,16 +328,17 @@ describe('French', () => {
   it('Reprendre à 42:10, Recommencer, the line and the menu', async () => {
     const { d } = await filmPage([AT_41], { locale: 'fr-FR' });
     expect(has(d, 'Reprendre à 42:10')).toBe(true);
-    expect(has(d, movieFr['movie.startover'])).toBe(true);
+    expect(has(d, movieFr['movie.fromstart'])).toBe(true);
     expect(has(d, movieFr['movie.actions'])).toBe(true);
-    expect(progressLine(d)).toBe('42 min sur 1 h 42 min');
+    expect(progressLine(d)).toMatch(/^reste 59.min, fin à /);
     d.press('right');
     d.press('right');
     d.press('right');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
-    expect(menuItems()).toEqual([movieFr['movie.continue.remove']]);
+    expect(menuItems()).toEqual([movieFr['movie.about'], movieFr['movie.continue.remove']]);
+    d.press('down');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
