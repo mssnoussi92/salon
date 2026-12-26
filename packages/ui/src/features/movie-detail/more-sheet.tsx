@@ -46,7 +46,7 @@ const WORD_KEYS = {
 /** The copies as rows: the account's name, under it the copy's own where that tells it from another. */
 function useSourceRows(
   rows: readonly SourceRow[],
-  choose: PageSources['choose'],
+  sources: PageSources | null | undefined,
 ): readonly SideSheetRow[] {
   const { t } = useTranslator();
   const nickname = useNicknames();
@@ -67,7 +67,8 @@ function useSourceRows(
       ...(words.length === 0 ? {} : { line: words.join(' · ') }),
       chosen: at === 0,
       onPress: () => {
-        if (row.kind === 'copy') choose(row.candidate);
+        if (row.kind === 'copy') sources?.choose(row.candidate);
+        else sources?.playOpen();
       },
     };
   });
@@ -84,7 +85,7 @@ function MoreSheet(
 ) {
   const { t } = useTranslator();
   const { sheet, titleId, title, sources, list, close, then } = props;
-  const copies = useSourceRows(useStore(list.rows), sources?.choose ?? (() => undefined));
+  const copies = useSourceRows(useStore(list.rows), sources);
   const acting = (rows: readonly SideSheetRow[]): readonly SideSheetRow[] =>
     rows.map((row) => ({ ...row, onPress: then(row.onPress) }));
   const heading = t('player.options.sources');

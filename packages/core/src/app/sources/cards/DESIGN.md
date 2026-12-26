@@ -225,6 +225,8 @@ The words are in 05 §4.11.7.
 - *Ask me:* **Play another version** stands first, Try here anyway after it;
 - *Do nothing,* or no next copy: Try here anyway, as today.
 
+**A copy that has played wins over the rule** (`US-71` b3): one whose picture came since the app started, for §6's first point too, or the copy begun last. The rules are starting values. The page's own copy can always be tried: OK on its ticked row in Sources plays it.
+
 A next copy that is known not to play is neither tried nor offered; it stays in Sources. A copy that only warns ("Likely no sound: AC-3") is tried. So is one that **a learned failure** speaks against (US-28 AC3): such a memo is about a container, not a film, because `resolvePlayback` knows no codec. The memo of a 4K MKV that failed a second ago would rule out the HD one, an MKV too. So `cannotPlay` reads the profile's rules (`ruledOut`, `core/capabilities`: no rule, another app first, or the badge "format not supported"), never the memos.
 
 Today no rule of the capability table is about a picture's codec, only about sound (DTS, AC-3). A browser finds out that it can't play HEVC by trying (below). The Android app can say it from its decoders (ADR-0021); a rule is data, and nothing here changes for it.
@@ -257,7 +259,7 @@ The account check comes on top. The second try stays for a copy that fails befor
 - **Another account's copies on the card** are tried and offered in §6's order too (`inCardOrder`), after the finder has found them; the ones that aren't on the card come last.
 - **On screen,** a next copy that fails by itself, after one that hadn't played, becomes the film on screen, as one that plays does: Try again, Next film, Back's page and the account that the words name are its own. A copy that a person chose, and that showed no picture, leaves the film on screen as it was; the words name the account of the copy that failed.
 - **`cards.choice`** (`apps/web/src/other-sources-parts.ts`) has `cannotPlay`, from the profile's rules. It has no `out`: within one account nothing changes with it. The page needs it, to choose between accounts (`US-71` b).
-- **P1 to P3 are the page's** (the key Play, before any stream): `US-71` b, with `nextCopies` and `ruledOut`.
+- **P1 to P3 are the page's** (the key Play, before any stream): `US-71` b3, with `nextCopies` and `ruledOut` (`versionInstead`, `apps/web/src/copy-choice.ts`). A list doesn't say what the details said, so `cards.choice` keeps the copies ruled out by their codecs, for as long as the app runs: when the version that Play started fails, the policy doesn't go to one of them.
 
 ## 8. Progress, seen, favourites
 
@@ -396,9 +398,9 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 | **5. Series in two accounts.** **Done** (#138) | `episodes.ts`: `sameEpisode` and `nextElsewhere` in use: the minute (`card-library.ts`), the next copy of an episode that fails, in another series of its account (§7; `core/app/playback/other-sources.ts`, L7's), and the end screen's offer (`ui/features/player`, L6's). What the code added: §9, "As built" | L3, L7, L6 | M |
 | **`US-71` a. The grids.** In review ([brief](../../../../../../docs/briefs/US-71.md)) | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart; accounts that join an open entry (§3) | L6, L3 | M |
 | **`US-71` b1. One star, one minute.** In review | After 3 and `UI-16`: the shared star and minute on the pages, Continue watching, Up next and favourites once; the card of one copy that a page makes when one account is left (§11); "Clear watch progress" by title | L6, L3 | M |
-| **`US-71` b2. Sources on the pages.** In review | After 4 and b1: Sources (§7) | L6 | M |
-| **`US-71` b3. A copy known not to play** | After b2: the page's Play (§7, P1 to P3) | L6 | S |
-| **`US-71` c. The next episode elsewhere** | After 5, which has built the offer: its short name on the new end screen (`UI-18`; 05 §4.11.2). In review. The TV's screen is `UI-18`'s | L6 | S |
+| **`US-71` b2. Sources on the pages.** Done (#222) | After 4 and b1: Sources (§7) | L6 | M |
+| **`US-71` b3. A copy known not to play.** In review | After b2: the page's Play (§7, P1 to P3) | L6 | S |
+| **`US-71` c. The next episode elsewhere.** Done (#234) | After 5, which has built the offer: its short name on the new end screen (`UI-18`; 05 §4.11.2). The TV's screen is `UI-18`'s | L6 | S |
 
 0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
 
