@@ -56,7 +56,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 >
 > **Changed again by [OD-16](decisions-log.md) (2026-12-20), for the handoff only.** Phone-to-TV login, now with several accounts at once, comes forward into **round 14**, beside the rest of the Fold 4 phase: the companion skeleton (`CMP-01`), the handoff (`CMP-02`, `CORE-17`, `US-05a`, `US-05b`) and the server extension (`INF-7`, in its own owner window). `QA-15`, `GZ-02`, whole-catalogue search and the rest of v0.2 keep their place after the Fold 4. [OD-17](decisions-log.md) adds previous and next film (`US-70`) to the same round. The rounds and their items are in **§4.9**.
 >
-> **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the Ramadan evenings of [OD-21](decisions-log.md) (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
+> **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the rest of the plan in OD-14's order, then films and series, then five more phases. **Since [OD-33](decisions-log.md) (2026-12-26) five features come first, one at a time;** the Ramadan evenings of OD-21 are the fifth. The whole order is in **§6**.
 >
 > **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** ([ADR-0021](adr/0021-android-app.md), which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
 
@@ -621,7 +621,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 `CORE-01c` (row 30) was made in this round too. **Round 15 is complete, and on staging since 2026-12-23.**
 
 - **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
-- **After round 15** come the new look and the Ramadan evenings (§6.1, §6.1.1; the orchestrator's order, OD-20, OD-21), then OD-22's order: what is left of the Fold 4 phase, the CHiQ, the companion's search, the iPhone, the LG.
+- **After round 15** come the new look (§6.1; the orchestrator's order, OD-20), then the features of OD-33 (§6), then OD-22's order: what is left of the Fold 4 phase, the CHiQ, the companion's search, the iPhone, the LG.
 
 ---
 
@@ -697,12 +697,22 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 ## 6. Every other feature, in phases (OD-20)
 [OD-20](decisions-log.md) gives every remaining feature a place. The phases below run one after the other; the items inside a phase are in order too. A phase becomes rounds, as in §4.9, when its turn comes: only then does each item get its PRD story, its ID where it has none, its size checked and its brief. Sizes here are first estimates (UNVERIFIED). The ideas are described in [ideas-beyond-the-provider.md](ideas-beyond-the-provider.md).
 
+**Now: five features, one at a time** ([OD-33](decisions-log.md), 2026-12-26). They come before everything in the table below that isn't done; the rest of the table keeps its order after them.
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
+| 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found | §6.2 row 3, [ADR-0024](adr/0024-salon-categories.md) |
+| 3 | The actors' pages | §6.2 row 5 |
+| 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first.** Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
+| 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
+
 **The whole order**
 
 | Step | What | Where |
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone. **Done** | §4.9 |
-| 2 | **The new look** (the TV first), then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
+| 2 | **The new look** (the TV first), then **Ramadan evenings** (OD-21): fifth in the table above since OD-33 | §6.1, §6.1.1 |
 | 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of [ADR-0021](adr/0021-android-app.md), whose items (`AND-01` and on, in its "Delivery") replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). `AND-00`, the measure on the TV, is **done** ([results](qa/and-00-results.md)): and `UI-21`'s rebuilt lists pass there, so the TV keeps web screens (§6.1, OD-28). `AND-01`, the app's contract, is **done** (#155). The rest of the app may start since `UI-21`'s result (2026-12-25); `INF-4b` waits for the owner's answer about the copies. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
@@ -712,7 +722,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 9 | The relay | §6.7 |
 | 10 | When something calls for it | §6.8 |
 
-**Why this order.** Films and series right after the existing plan (step 4) is the owner's choice. The new look at step 2 is the orchestrator's order, proposed to the owner, who has since chosen its direction (OD-22). The Ramadan evenings follow it because they are tied to a date; that is the orchestrator's order too. Then the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
+**Why this order.** Films and series right after the existing plan (step 4) is the owner's choice. The new look at step 2 is the orchestrator's order, proposed to the owner, who has since chosen its direction (OD-22). The Ramadan evenings followed it because they were tied to a date; since OD-33 they come after "Salon anywhere", the owner's order. Then the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
 
 ### 6.1 The new look
 Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22](decisions-log.md)), "Le salon" in its colouring Velours, and said yes to its 18 changes: modern and simple, **the TV with its remote as the target**, to ship as an Android app. [docs/05](05-ux-design.md) has the rules and [docs/design](design/README.md) the pictures. (refined 2026-12-22, `UI-12`)
@@ -778,7 +788,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 - **The live banner that jumps from 202 to 74 to 202 px at each channel change on the TV:** **UI-18**, first PR. The table has one height whatever is known (05 §4.11.3); the test zaps 20 times on slow data and the table's box never changes.
 
 #### 6.1.1 Ramadan evenings, prayer times and adhkar
-An option, off until a household turns it on ([OD-21](decisions-log.md)). It has a date: Ramadan 2027 is expected on 8 February. The mosque, the city and the texts stay on the home server, never in the repository.
+An option, off until a household turns it on ([OD-21](decisions-log.md)). It comes right after "Salon anywhere" (OD-33). Ramadan 2027 is expected on 8 February: the option may miss it. The mosque, the city and the texts stay on the home server, never in the repository.
 
 **Language** ([OD-22](decisions-log.md), "How"): everything the option shows (screens, lines, notices) is in Arabic only, the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch it. Digits are always 0 to 9. How an Arabic block stands in a French or English screen: 05 §7.8. The option's own switch and settings follow the language of the menus.
 
@@ -848,7 +858,7 @@ Row 1 is the base of most of the others: which screens exist, what each one play
 |---|---|---|---|---|
 | 1 | The shared base: names of the screens, who is watching what. These are the heartbeats of OD-10 item 3 and ADR-0020 §5 | SYNC-05 | The companion | M |
 | 2 | **Play on the TV**, from the phone, at the same minute; the phone as a remote, with the keyboard for search | SYNC-07, NAV-11 | 1 | M |
-| 3 | Favourites, resume points and choices shared by every screen | SYNC-01 to SYNC-04, SYNC-08 | 1; a database, and backups outside the server (O-26, OD-05); `SYNC-02` only if the owner says yes (Q5) | L |
+| 3 | Favourites, resume points and choices shared by every screen | SYNC-01 to SYNC-04, SYNC-08 | 1; a database, and backups outside the server (O-26, OD-05); the first four come earlier, with "Salon anywhere" (OD-33), after its ADR | L |
 | 4 | "May I have the connection?": now, after this episode, or no | SYNC-06 | 1 | M |
 | 5 | The server's hand on the TV: turn it on, open Salon, really turn it off at the end of the sleep timer (UNVERIFIED on both TVs) | | 1, and **an ADR first:** the companion's outbound guard refuses home addresses (03 §7.2) | M per TV |
 | 6 | "Fix the TV from my phone": see its error, put a channel on, use the other account, reload; the TV shows that someone is helping | DIAG-07 | 1 | M |
@@ -885,8 +895,8 @@ A new container (`CT 111 salon-media`, `INF-5`) with the graphics chip, in an ow
 | Packaged LG app | DIST-02, SRV-14, INF-6 | Only under D-9 (`WOS-04`) |
 | M3U lists and other sources | ACC-10 | The household gets such an account |
 | Several server addresses per account | ACC-08 | A provider gives them |
-| HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin |
-| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner says yes (Q5); §6.2 rows 2 and 9 get fresher |
+| HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin; else with "Salon anywhere" (OD-33) |
+| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner said yes, encrypted (OD-32 point 3): with "Salon anywhere" (OD-33), after its ADR; §6.2 rows 2 and 9 get fresher |
 | Backups outside the server, notifications when something is down | INF-5, CTO m-16 | O-26; **required before** §6.5 row 3 |
 | Watch the same film at the same time from two homes | SYNC-11 | Two homes use Salon |
 
