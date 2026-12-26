@@ -987,7 +987,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | … for a new account | Check and send | Vérifier et envoyer |
 | … disabled | Enter the 6 digits shown on the TV. · Tick at least one account. | Saisissez les 6 chiffres affichés sur la TV. · Cochez au moins un compte. |
 | While sending | Sending… | Envoi… |
-| Sent | Sent. Look at the TV. · ‹3› accounts sent. Choose on the TV the ones to keep. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. Choisissez sur la TV ceux à garder. · Terminé |
+| Sent | Sent. Look at the TV. · ‹3› accounts sent. Look at the TV. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. Regardez la TV. · Terminé |
 | A code that doesn't work | This code doesn't work. Check the 6 digits on the TV: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois. |
 | Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
 | The helper refuses it (503) | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |

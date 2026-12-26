@@ -38,10 +38,11 @@ export const handoffSendEn = {
   'handoff.send.block.many': 'Tick 40 accounts at most: that’s the most one code carries.',
   'handoff.send.block.wait': 'Too many wrong codes. Wait a minute, then try again.',
   'handoff.send.sent': 'Sent. Look at the TV.',
+  /** Not what the TV does next, which only the TV knows: it asks, or keeps them (ADR-0012 §8.1). */
   'handoff.send.sent.count': (n: number) =>
     plural('en', n, {
-      one: '1 account sent. Choose on the TV whether to keep it.',
-      other: '# accounts sent. Choose on the TV the ones to keep.',
+      one: '1 account sent. Look at the TV.',
+      other: '# accounts sent. Look at the TV.',
     }),
   /** "Save it on this phone too" didn't work, though the account went to the TV. */
   'handoff.send.sent.unsaved':
