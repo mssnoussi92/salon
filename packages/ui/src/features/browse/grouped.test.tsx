@@ -1,11 +1,11 @@
-// Movies and Series across the accounts on screen (US-69 AC3, AC7, AC8, AC10; ADR-0020 §11, §12.2;
-// 05 §4.7, §4.16), through the real shell, engine and virtualiser: one rail, one account's grid, the
-// source switch with keys, a mouse and touch, what the address says, the accounts left out, a source
-// that fails, the phone's lines, and one account's screen as before, in English and French.
+// Movies and Series across the accounts on screen (US-69, US-71; ADR-0020 §11 to §13; 05 §4.7, §4.16),
+// through the real shell, engine, virtualiser and cards (CORE-20): one rail, one card for each title,
+// films that join a grid somebody looks at, with keys and a finger, From for an account that couldn't
+// join, what the address says, and one account's screen as before, in English and French.
 import type { GroupedRail } from '@salon/core/app';
-import { fail } from '@salon/core/domain';
+import { fail, type ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, viewport, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { languagesEn } from '../languages/messages.en.ts';
 import { liveEn } from '../live/messages.en.ts';
@@ -17,13 +17,15 @@ import {
   filmOf,
   filmsOf,
   group,
-  member,
   MONDAY,
   note,
   railSoFar,
+  sharedFilm,
   SPARE,
+  starsOf,
   together,
   type FakeTitles,
+  type SavedAccount,
   type Together,
 } from './grouped.test-support.ts';
 import { MOVIES, SERIES } from './index.ts';
@@ -34,6 +36,7 @@ import {
   categories,
   deferred,
   fakeCatalogue,
+  fakePrefs,
   films,
   plain,
   settle,
@@ -58,19 +61,31 @@ const DRAMA = group('Drama', { n: 2, in: [MONDAY] });
 const WESTERNS = group('Westerns', { n: 3, in: [BACKUP] });
 const RAIL: GroupedRail = { groups: [ACTION, DRAMA, WESTERNS], notes: [] };
 
-/** Every list answered: two films from the account in use, three from Backup, four from Spare. */
-function answering(rail: GroupedRail = RAIL): Together {
+const SAVED = [MONDAY, BACKUP, SPARE];
+
+/** Two films of its own in the account in use, three in Backup, four in Spare, and one they all have. */
+const listOf = (account: SavedAccount): ItemSummary[] => [
+  ...filmsOf(account, SAVED.indexOf(account) + 2),
+  sharedFilm(account, 90),
+];
+
+/** `maxCopies` 7: Spare's films don't fit with the others. */
+function answering(rail: GroupedRail = RAIL, maxCopies = 10_000): Together {
   const titles = fakeTitles();
   titles.rail.mockResolvedValue(rail);
   give(titles);
-  return together({ titles });
+  return together({ titles, maxCopies });
 }
+const crowded = (): Together => answering(RAIL, 7);
 
-function give(titles: FakeTitles): void {
-  const saved = [MONDAY, BACKUP, SPARE];
+/** Every list answers, or as `by` says. */
+function give(
+  titles: FakeTitles,
+  by: ReadonlyMap<SavedAccount, () => Promise<readonly ItemSummary[]>> = new Map(),
+): void {
   titles.items.mockImplementation((of) => {
-    const at = saved.findIndex(({ id }) => id === of.accountId);
-    return Promise.resolve(filmsOf(saved[at] ?? MONDAY, at + 2));
+    const account = SAVED.find(({ id }) => id === of.accountId) ?? MONDAY;
+    return by.get(account)?.() ?? Promise.resolve(listOf(account));
   });
 }
 
@@ -83,7 +98,11 @@ const heading = (b: Browse): string => b.heading();
 const railNames = (b: Browse): string[] =>
   [...b.host.querySelectorAll('main nav [data-focus-index]')].map((row) => plain(row.textContent));
 const posters = (b: Browse): string[] =>
-  b.posters().map((poster) => poster.querySelector('[dir="auto"]')?.textContent ?? '');
+  b
+    .posters()
+    // The TV's wall keeps the cells it doesn't need, hidden (virtual/DESIGN.md).
+    .filter((poster) => poster.closest('[hidden]') === null)
+    .map((poster) => poster.querySelector('[dir="auto"]')?.textContent ?? '');
 const statuses = (b: Browse): string[] =>
   [...b.host.querySelectorAll('main [role="status"] p, main p[role="status"]')].map((each) =>
     plain(each.textContent),
@@ -107,7 +126,7 @@ function sourceSwitch(b: Browse, label?: string): HTMLButtonElement {
 
 /** What the closed switch says: its label and its value. */
 const shownIn = (b: Browse, label?: string): string =>
-  plain(sourceSwitch(b, label).textContent).replace(/\s?:\s?/, ': ');
+  plain(sourceSwitch(b, label).textContent).replace(/\s?:\s?/g, ': ');
 
 /** Opens the switch with a click and chooses its `n`th row. */
 async function choose(b: Browse, n: number, label?: string): Promise<void> {
@@ -126,25 +145,25 @@ const phone = (): void =>
   }));
 
 describe('TV and desktop', () => {
-  it('one rail over the accounts, the account in use’s films, and the switch in the toolbar', async () => {
-    const b = await start(answering(), { uiMode: 'tv' });
-    expect(railNames(b)).toEqual(['Action', 'Drama', 'Westerns']);
-    expect(heading(b)).toBe('Action · 2 films');
-    expect(posters(b)).toEqual(['Film 1 of Trial Monday', 'Film 2 of Trial Monday']);
-    const from = sourceSwitch(b);
-    expect(shownIn(b)).toBe('From: Trial Monday');
-    expect(plain(from.getAttribute('aria-label'))).toBe(
-      'Source: Trial Monday. 3 sources for this category.',
-    );
-    expect(from.getAttribute('aria-expanded')).toBe('false');
-    expect(lastRoute(b)).toBe('#/movies/c/1001');
-    expect(b.catalogue.categories).not.toHaveBeenCalled();
-    expect(b.catalogue.items).not.toHaveBeenCalled();
+  it('one rail over the accounts, a film that all have once, and no From', async () => {
+    for (const uiMode of ['tv', 'desktop'] as const) {
+      const b = await start(answering(), { uiMode });
+      expect(railNames(b)).toEqual(['Action', 'Drama', 'Westerns']);
+      expect(heading(b)).toBe('Action · 10 films');
+      expect(posters(b).filter((title) => title === 'Shared 90')).toHaveLength(1);
+      expect(findSwitch(b)).toBeUndefined();
+      expect(main(b)).not.toContain('From');
+      expect(lastRoute(b)).toBe('#/movies/c/1001');
+      expect(b.catalogue.categories).not.toHaveBeenCalled();
+      expect(b.catalogue.items).not.toHaveBeenCalled();
+      stopBrowses();
+    }
   });
 
-  it('by keys: Up from the grid is the switch, OK opens it on the source shown, another opens its films', async () => {
-    const all = answering();
+  it('by keys: Up from the grid is From, OK opens it on what is shown, the account apart opens its films', async () => {
+    const all = crowded();
     const b = await start(all, { uiMode: 'tv' });
+    expect(shownIn(b)).toBe('From: Together: Trial Monday, Backup');
     b.press('ok');
     await settle();
     b.press('up');
@@ -153,15 +172,10 @@ describe('TV and desktop', () => {
     await settle();
     expect(plain(dialog()?.textContent)).toContain(browseEn['browse.source.title']);
     expect(choices().map((each) => plain(each.textContent))).toEqual([
-      'Trial Monday',
-      'Backup',
+      'Together: Trial Monday, Backup',
       'Spare',
     ]);
-    expect(choices().map((each) => each.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false',
-      'false',
-    ]);
+    expect(choices().map((each) => each.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(document.activeElement).toBe(choices()[0]);
     const answer = deferred<ReturnType<typeof filmsOf>>();
     all.titles.items.mockReturnValue(answer.promise);
@@ -173,13 +187,13 @@ describe('TV and desktop', () => {
     expect(b.posters()).toEqual([]);
     expect(b.focused()).toBe('source');
     sync(() => b.clock.advance(500));
-    expect(main(b)).toContain('Loading Action from “Backup”…');
-    answer.resolve(filmsOf(BACKUP, 3));
+    expect(main(b)).toContain('Loading Action from “Spare”…');
+    answer.resolve(filmsOf(SPARE, 4));
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 of Backup');
+    expect(posters(b)[0]).toBe('Film 1 of Spare');
     expect(b.focused()).toBe('source');
-    expect(shownIn(b)).toBe('From: Backup');
-    expect(lastRoute(b)).toBe(`#/movies/c/2001?acc=${BACKUP.id}`);
+    expect(shownIn(b)).toBe('From: Spare');
+    expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
     // Down is its first film.
     b.press('down');
     expect(b.index()).toBe(0);
@@ -187,13 +201,14 @@ describe('TV and desktop', () => {
   });
 
   it('Back in the open switch changes nothing', async () => {
-    const all = answering();
+    const all = crowded();
     const b = await start(all, { uiMode: 'tv' });
+    all.titles.items.mockClear();
     sync(() => sourceSwitch(b).click());
     b.press('back');
     await settle();
     expect(dialog()).toBeNull();
-    expect(all.titles.items).toHaveBeenCalledOnce();
+    expect(all.titles.items).not.toHaveBeenCalled();
   });
 
   it('on the TV’s stage: 300 ms after the key is up; Right opens it at once and goes in (UI-21)', async () => {
@@ -219,37 +234,13 @@ describe('TV and desktop', () => {
     expect(b.focused()).toContain('grid');
   });
 
-  it('an account with two categories in the entry: the rows and the closed switch say which', async () => {
-    const twice = group('Action', [
-      member(MONDAY, 1, 'Action'),
-      member(SPARE, 1, 'Action'),
-      member(SPARE, 9, 'FR | Action'),
-    ]);
-    const b = await start(answering({ groups: [twice], notes: [] }));
-    sync(() => sourceSwitch(b).click());
-    expect(choices().map((each) => plain(each.textContent))).toEqual([
-      'Trial Monday',
-      'Spare · Action',
-      'Spare · FR | Action',
-    ]);
-    sync(() => choices()[2]?.click());
-    await settle();
-    expect(shownIn(b)).toBe('From: Spare · FR | Action');
-    expect(lastRoute(b)).toBe(`#/movies/c/3009?acc=${SPARE.id}`);
-  });
-
-  it('one source: nothing to choose; named in plain words when it is another account’s', async () => {
+  it('an entry of one account: its films, and nothing says whose', async () => {
     const b = await start(answering());
-    sync(() => b.rows()[1]?.click());
-    await settle();
-    expect(heading(b)).toBe('Drama · 2 films');
-    expect(findSwitch(b)).toBeUndefined();
-    expect(main(b)).not.toContain('From:');
     sync(() => b.rows()[2]?.click());
     await settle();
-    expect(heading(b)).toBe('Westerns · 3 films');
+    expect(heading(b)).toBe('Westerns · 4 films');
     expect(findSwitch(b)).toBeUndefined();
-    expect(main(b)).toContain('From: Backup');
+    expect(main(b)).not.toContain('From');
   });
 
   it('⋯ hides the entry on every account that has it; the next one opens', async () => {
@@ -265,46 +256,167 @@ describe('TV and desktop', () => {
     await settle();
     expect(all.titles.hide).toHaveBeenCalledExactlyOnceWith(ACTION);
     expect(railNames(b)).toEqual(['Drama', 'Westerns']);
-    expect(heading(b)).toBe('Drama · 2 films');
+    expect(heading(b)).toBe('Drama · 3 films');
   });
 
-  it('another film’s page and Back: the source, the place, the address', async () => {
+  it('another account’s film and Back: its card, the place, the address', async () => {
     const all = answering();
     const b = await start(all, {
       details: { open: (shell) => shell.navigate('/settings/languages') },
     });
-    await choose(b, 2);
-    expect(posters(b)).toHaveLength(4);
-    sync(() => b.posters()[3]?.click());
+    expect(posters(b)).toHaveLength(10);
+    all.titles.items.mockClear();
+    sync(() => b.posters()[8]?.click());
     await settle();
     expect(lastRoute(b)).toBe('#/settings/languages');
     b.press('back');
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 of Spare');
-    expect(b.index()).toBe(3);
-    expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
+    expect(posters(b)[8]).toBe('Film 3 of Spare');
+    expect(b.index()).toBe(8);
+    expect(lastRoute(b)).toBe('#/movies/c/1001');
+    expect(all.titles.items).not.toHaveBeenCalled();
   });
 
   it('Series does the same, at its own address', async () => {
-    const all = answering();
-    const b = await start(all, { sections: [SERIES], uiMode: 'tv' });
+    const b = await start(crowded(), { sections: [SERIES], uiMode: 'tv' });
+    expect(heading(b)).toBe('Action · 6 series');
+    expect(main(b)).toContain('“Spare” has too many series here to show with the others.');
     await choose(b, 1);
-    expect(heading(b)).toBe('Action · 3 series');
-    expect(lastRoute(b)).toBe(`#/series/c/2001?acc=${BACKUP.id}`);
+    expect(heading(b)).toBe('Action · 5 series');
+    expect(lastRoute(b)).toBe(`#/series/c/3001?acc=${SPARE.id}`);
   });
 
-  it('Favourites first, every library’s, with no source to choose', async () => {
+  it('Favourites first, each title once, with no source to choose', async () => {
     const all = answering();
-    all.titles.favourites.mockResolvedValue([
-      favourite(BACKUP, filmOf(BACKUP, 1, { id: '7' })),
-      favourite(MONDAY, filmOf(MONDAY, 1, { id: '7' })),
+    all.stars.set([
+      starsOf(favourite(BACKUP, sharedFilm(BACKUP, 90)), favourite(MONDAY, sharedFilm(MONDAY, 90))),
+      starsOf(favourite(MONDAY, filmOf(MONDAY, 1))),
     ]);
     const b = await start(all);
     expect(railNames(b)[0]).toContain(browseEn['browse.favourites']);
-    expect(posters(b)).toEqual(['Film 1 of Backup', 'Film 1 of Trial Monday']);
+    expect(posters(b)).toEqual(['Shared 90', 'Film 1 of Trial Monday']);
     expect(findSwitch(b)).toBeUndefined();
     expect(main(b)).not.toContain('From:');
     expect(all.titles.items).not.toHaveBeenCalled();
+  });
+});
+
+describe('films that join a grid somebody looks at (AC3)', () => {
+  const BY_TITLE = () =>
+    fakePrefs({
+      libraryKey: MONDAY.libraryKey,
+      sort: { movie: 'a-z' },
+      showAdult: false,
+      updatedAt: 1,
+    });
+  /** Twenty-four films of the account in use, "Film 02" to "Film 48", and Backup's between them, late. */
+  const named = (account: SavedAccount, n: number): ItemSummary => {
+    const title = `Film ${String(n).padStart(2, '0')}`;
+    return filmOf(account, n, { name: title, title, year: 2020 });
+  };
+  const evens = Array.from({ length: 24 }, (_, i) => named(MONDAY, 2 * i + 2));
+  const odds = Array.from({ length: 24 }, (_, i) => named(BACKUP, 2 * i + 1));
+  /** Backup's all before the other's. */
+  const first = Array.from({ length: 24 }, (_, i) =>
+    filmOf(BACKUP, i, { name: `Act ${String(i + 10)}`, title: `Act ${String(i + 10)}` }),
+  );
+  async function late(uiMode: 'tv' | 'desktop' | 'touch', theirs = odds) {
+    if (uiMode === 'touch') phone();
+    const all = answering({ groups: [group('Action', { n: 1, in: [MONDAY, BACKUP] })], notes: [] });
+    const slow = deferred<readonly ItemSummary[]>();
+    give(
+      all.titles,
+      new Map([
+        [MONDAY, () => Promise.resolve(evens)],
+        [BACKUP, () => slow.promise],
+      ]),
+    );
+    const b = await start(all, { uiMode, prefs: BY_TITLE() });
+    return {
+      b,
+      join: async () => {
+        slow.resolve(theirs);
+        await settle();
+      },
+    };
+  }
+
+  for (const uiMode of ['tv', 'desktop'] as const) {
+    it(`${uiMode}: the posters on screen and the focus stay; leaving the grid puts all in order`, async () => {
+      const { b, join } = await late(uiMode);
+      if (uiMode === 'tv') b.press('right');
+      await settle();
+      b.press('right');
+      expect(b.index()).toBe(1);
+      const before = posters(b).slice(0, 6);
+      await join();
+      expect(posters(b).slice(0, 6)).toEqual(before);
+      expect(b.index()).toBe(1);
+      expect(heading(b)).toMatch(/^Action · (2[5-9]|3\d|4[0-7]) films$/);
+      b.press('up');
+      await settle();
+      expect(posters(b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+      expect(heading(b)).toBe('Action · 48 films');
+    });
+  }
+
+  it('the laptop: Back up the grid lands on the first film of now', async () => {
+    const { b, join } = await late('desktop');
+    for (let i = 0; i < 4; i += 1) b.press('down');
+    const at = b.index();
+    await join();
+    expect(b.index()).toBe(at);
+    b.press('back');
+    await settle();
+    expect(b.index()).toBe(0);
+    expect(posters(b)[0]).toBe('Film 01');
+  });
+
+  it('nobody in the grid: all in order at once', async () => {
+    const { b, join } = await late('tv');
+    await join();
+    expect(posters(b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+  });
+
+  it('a finger on the posters holds them; none, and at the top, they are in order at once', async () => {
+    const { b, join } = await late('touch');
+    sync(() => void b.posters()[0]?.dispatchEvent(new Event('touchstart', { bubbles: true })));
+    const before = posters(b).slice(0, 6);
+    await join();
+    expect(posters(b).slice(0, 6)).toEqual(before);
+    // Down and back up: all in order once the finger is up, not before.
+    const list = viewport(b.host.querySelector<HTMLElement>('main') ?? b.host);
+    for (const top of [400, 0]) {
+      list.scrollTop = top;
+      sync(() => void list.dispatchEvent(new Event('scroll')));
+      sync(() => dom.frames());
+    }
+    expect(posters(b).slice(0, 6)).toEqual(before);
+    sync(() => void b.posters()[0]?.dispatchEvent(new Event('touchend', { bubbles: true })));
+    await settle();
+    expect(posters(b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+    expect(list.scrollTop).toBe(0);
+    stopBrowses();
+    const free = await late('touch');
+    await free.join();
+    expect(posters(free.b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+  });
+
+  it('a whole screen of films comes above a grid at its top: they are what it shows', async () => {
+    const top = (b: Browse): number =>
+      viewport(b.host.querySelector<HTMLElement>('main section') ?? b.host).scrollTop;
+    const phone = await late('touch', first);
+    await phone.join();
+    expect(posters(phone.b)[0]).toBe('Act 10');
+    expect(top(phone.b)).toBe(0);
+    stopBrowses();
+    const { b, join } = await late('desktop', first);
+    await join();
+    expect(posters(b)[0]).toBe('Film 02');
+    b.press('up');
+    await settle();
+    expect(posters(b)[0]).toBe('Act 10');
+    expect(top(b)).toBe(0);
   });
 });
 
@@ -320,7 +432,7 @@ describe('a desktop window too narrow for one line', () => {
 
   it('by keys: Up from the grid is the switch; Right is Sort ▾, then ⋯; Down is the grid again', async () => {
     narrow();
-    const b = await start(answering());
+    const b = await start(crowded());
     expect(b.index()).toBe(0);
     b.press('up');
     expect(b.focused()).toBe('wall/source');
@@ -347,19 +459,18 @@ describe('a desktop window too narrow for one line', () => {
 });
 
 describe('routes (§12.2)', () => {
-  it('/movies/c/:catId?acc= opens that account’s category in its entry', async () => {
+  it('/movies/c/:catId?acc= opens the entry that holds that account’s category', async () => {
     const all = answering();
     const b = await start(all, { root: '/home' });
     await b.open(`/movies/c/3001?acc=${SPARE.id}`);
-    expect(heading(b)).toBe('Action · 4 films');
-    expect(shownIn(b)).toBe('From: Spare');
-    expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
+    expect(heading(b)).toBe('Action · 10 films');
+    expect(lastRoute(b)).toBe('#/movies/c/1001');
     expect(b.focused()).toContain('grid-');
   });
 });
 
 describe('accounts that are slow, or down (AC10)', () => {
-  it('the foot says others are still read, then who didn’t answer; the grid stays as it was', async () => {
+  it('the foot says others are still read, then who didn’t answer; what is on screen stays', async () => {
     const all = together({ titles: fakeTitles() });
     give(all.titles);
     const whole = deferred<GroupedRail>();
@@ -369,7 +480,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await settle();
     sync(() => b.clock.advance(500));
     expect(statuses(b)).toEqual([liveEn['live.awaiting']]);
-    expect(findSwitch(b)).toBeUndefined();
+    expect(posters(b)).toHaveLength(3);
     const before = b.posters();
     whole.resolve({
       groups: [group('Action', { n: 1, in: [MONDAY, BACKUP] }), WESTERNS],
@@ -378,75 +489,42 @@ describe('accounts that are slow, or down (AC10)', () => {
     await settle();
     expect(statuses(b)).toEqual(['“Spare” didn’t answer.']);
     expect(railNames(b)).toEqual(['Action', 'Westerns']);
-    expect(b.posters()).toEqual(before);
-    expect(shownIn(b)).toBe('From: Trial Monday');
-    expect(all.titles.items).toHaveBeenCalledOnce();
+    expect(b.posters().slice(0, 3)).toEqual(before);
+    expect(posters(b)).toHaveLength(6);
+    expect(all.titles.items).toHaveBeenCalledTimes(2);
   });
 
-  it('the account in use late: the open switch is on the one on screen, and OK there changes nothing', async () => {
-    const all = together({ titles: fakeTitles() });
-    give(all.titles);
-    const whole = deferred<GroupedRail>();
-    all.titles.rail.mockReturnValue(whole.promise);
-    const b = await start(all, { uiMode: 'tv' });
-    railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
-    sync(() => b.clock.advance(PARTIAL_WAIT_MS));
-    await settle();
-    expect(posters(b)[0]).toBe('Film 1 of Backup');
-    whole.resolve(RAIL);
-    await settle();
-    expect(shownIn(b)).toBe('From: Backup');
-    b.press('ok');
-    await settle();
-    b.press('up');
-    expect(b.focused()).toBe('source');
-    b.press('ok');
-    await settle();
-    expect(choices().map((each) => plain(each.textContent))).toEqual([
-      'Trial Monday',
-      'Backup',
-      'Spare',
-    ]);
-    expect(choices().map((each) => each.getAttribute('aria-checked'))).toEqual([
-      'false',
-      'true',
-      'false',
-    ]);
-    expect(document.activeElement).toBe(choices()[1]);
-    b.press('ok');
-    await settle();
-    expect(dialog()).toBeNull();
-    expect(shownIn(b)).toBe('From: Backup');
-    expect(posters(b)[0]).toBe('Film 1 of Backup');
-    expect(all.titles.items).toHaveBeenCalledOnce();
-  });
-
-  it('a source that fails is named, about its account, and the switch still opens another', async () => {
+  it('an account whose films don’t come: said under the grid, and in From; its own grid says why', async () => {
     const all = answering();
+    give(
+      all.titles,
+      new Map([[BACKUP, () => Promise.reject(fail('PROVIDER_DOWN', 'load-category'))]]),
+    );
     const b = await start(all, { uiMode: 'tv' });
-    all.titles.items.mockRejectedValueOnce(fail('PROVIDER_DOWN', 'load-category'));
+    expect(posters(b)).toHaveLength(7);
+    expect(statuses(b)).toEqual(['“Backup” didn’t answer.']);
     await choose(b, 1);
     expect(shownIn(b)).toBe('From: Backup');
     expect(main(b)).toContain('Couldn’t load Action from “Backup”');
-    await choose(b, 2);
-    expect(posters(b)[0]).toBe('Film 1 of Spare');
-    all.titles.items.mockRejectedValueOnce(fail('AUTH_REFUSED', 'load-category'));
-    await choose(b, 1);
-    // The condition's own title: the toolbar names the account, and the panel's actions are its own.
-    expect(shownIn(b)).toBe('From: Backup');
-    sync(() => b.button(labelFor('replace')).click());
-    await settle();
-    expect(lastRoute(b)).toBe(`#/accounts/${BACKUP.id}/replace`);
-  });
-
-  it('Try again reads the same source again', async () => {
-    const all = answering();
-    const b = await start(all, { uiMode: 'tv' });
-    all.titles.items.mockRejectedValueOnce(fail('PROVIDER_DOWN', 'load-category'));
-    await choose(b, 1);
+    // Try again reads that one; it is there.
+    give(all.titles);
     sync(() => b.button(labelFor('retry')).click());
     await settle();
     expect(posters(b)[0]).toBe('Film 1 of Backup');
+    // Together again, it is asked again and joins.
+    await choose(b, 0);
+    expect(posters(b)).toHaveLength(10);
+    expect(findSwitch(b)).toBeUndefined();
+  });
+
+  it('none of the accounts gives its films: the panel, about the first one', async () => {
+    const all = answering();
+    all.titles.items.mockRejectedValue(fail('AUTH_REFUSED', 'load-category'));
+    const b = await start(all, { uiMode: 'tv' });
+    expect(b.posters()).toEqual([]);
+    sync(() => b.button(labelFor('replace')).click());
+    await settle();
+    expect(lastRoute(b)).toBe(`#/accounts/${MONDAY.id}/replace`);
   });
 
   it('no category list came: the panel in place of the screen, about the first account', async () => {
@@ -466,50 +544,38 @@ describe('accounts that are slow, or down (AC10)', () => {
 });
 
 describe('touch', () => {
-  it('From in the sheet of ⋯, with its sources; one chosen opens, and the page says whose it is', async () => {
+  it('together: ⋯ has no From; an account apart is there, and the page says whose grid it is', async () => {
     phone();
     const b = await start(answering(), { uiMode: 'touch' });
-    expect(findSwitch(b)).toBeUndefined();
-    expect(main(b)).not.toContain('From:');
-    await b.more(browseEn['browse.source']);
-    expect(plain(dialog()?.textContent)).toContain(browseEn['browse.source']);
-    expect(b.focused()).toBe('choices-from.0');
-    sync(() => b.button('Backup').click());
+    expect(main(b)).not.toContain('From');
+    await b.more();
+    expect(plain(dialog()?.textContent)).not.toContain(browseEn['browse.source']);
+    stopBrowses();
+    const c = await start(crowded(), { uiMode: 'touch' });
+    expect(main(c)).not.toContain('From:');
+    expect(main(c)).toContain('“Spare” has too many films here to show with the others.');
+    await c.more(browseEn['browse.source']);
+    expect(c.focused()).toBe('choices-from.0');
+    sync(() => c.button('Spare').click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(posters(b)[0]).toBe('Film 1 of Backup');
-    expect(main(b)).toContain('From: Backup');
+    expect(posters(c)[0]).toBe('Film 1 of Spare');
+    expect(main(c)).toContain('From: Spare');
   });
 
   it('whose list it is changes with the grid, not before', async () => {
     phone();
-    const all = answering();
+    const all = crowded();
     const b = await start(all, { uiMode: 'touch' });
     const answer = deferred<ReturnType<typeof filmsOf>>();
     all.titles.items.mockReturnValue(answer.promise);
     await b.more(browseEn['browse.source']);
-    sync(() => b.button('Backup').click());
+    sync(() => b.button('Spare').click());
     await settle();
     expect(main(b)).not.toContain('From:');
-    answer.resolve(filmsOf(BACKUP, 3));
+    answer.resolve(filmsOf(SPARE, 3));
     await settle();
-    expect(main(b)).toContain('From: Backup');
-  });
-
-  it('one source: no row for it, and named under the title when it is another account’s', async () => {
-    phone();
-    const b = await start(answering(), { uiMode: 'touch' });
-    sync(() => b.button('Drama').click());
-    await settle();
-    expect(heading(b)).toBe('Drama · 2 films');
-    expect(main(b)).not.toContain('From:');
-    await b.more();
-    expect(plain(dialog()?.textContent)).not.toContain('Trial Monday');
-    b.press('back');
-    await settle();
-    sync(() => b.button('Westerns').click());
-    await settle();
-    expect(main(b)).toContain('From: Backup');
+    expect(main(b)).toContain('From: Spare');
   });
 });
 
@@ -567,7 +633,7 @@ describe('one account’s screen (AC8)', () => {
   });
 
   it('chosen while the screen is open: in place, and back', async () => {
-    const all = answering();
+    const all = crowded();
     const b = await start(all, { catalogue: own() });
     await choose(b, 1);
     sync(() => all.grouped.set(false));
@@ -590,12 +656,13 @@ describe('one account’s screen (AC8)', () => {
 
 describe('French', () => {
   it('the switch, its name, its title, the loading and the failure', async () => {
-    const all = answering();
+    const all = crowded();
     const b = await start(all, { locale: 'fr-FR', uiMode: 'tv' });
+    expect(main(b)).toMatch(/«\sSpare\s» a trop de films ici pour les montrer/);
     const from = sourceSwitch(b, 'Depuis');
-    expect(shownIn(b, 'Depuis')).toBe('Depuis: Trial Monday');
+    expect(shownIn(b, 'Depuis')).toBe('Depuis: Ensemble: Trial Monday, Backup');
     expect(plain(from.getAttribute('aria-label'))).toMatch(
-      /^Source\s: Trial Monday\. 3 sources pour cette catégorie\.$/,
+      /^Source\s: Ensemble\s: Trial Monday, Backup\. 2 sources/,
     );
     sync(() => from.click());
     expect(plain(dialog()?.textContent)).toContain(browseFr['browse.source.title']);
@@ -604,9 +671,9 @@ describe('French', () => {
     sync(() => choices()[1]?.click());
     await settle();
     sync(() => b.clock.advance(PARTIAL_WAIT_MS));
-    expect(main(b)).toMatch(/Chargement de Action depuis «\sBackup\s»…/);
+    expect(main(b)).toMatch(/Chargement de Action depuis «\sSpare\s»…/);
     answer.reject(fail('PROVIDER_DOWN', 'load-category'));
     await settle();
-    expect(main(b)).toMatch(/Impossible de charger Action depuis «\sBackup\s»/);
+    expect(main(b)).toMatch(/Impossible de charger Action depuis «\sSpare\s»/);
   });
 });

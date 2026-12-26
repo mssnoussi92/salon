@@ -2,7 +2,9 @@
 // own, not a CORE-01 contract. In one file so the shell's modules share them without an import
 // cycle (dependency-cruiser counts type-only imports).
 import type {
+  AccountItem,
   AccountsLibrary,
+  CardLibrary,
   CatalogueService,
   ContentLanguageService,
   Countdown,
@@ -11,6 +13,8 @@ import type {
   LibraryLanguages,
   OneLibrary,
   PlayabilityService,
+  TitleCard,
+  TitleCards,
   TitleKind,
   TrackService,
   UpdateService,
@@ -143,6 +147,12 @@ export interface TogetherLists {
   readonly live: Omit<GroupedLive, 'dispose'>;
   /** Movies' and Series' rails, one account's category at a time (CORE-19f). */
   readonly titles: Readonly<Record<TitleKind, Omit<GroupedTitles, 'dispose'>>>;
+  /** Their open entry with one card for each title, whichever accounts have it (CORE-20; US-71). */
+  readonly titleCards: Pick<TitleCards, 'open'>;
+  /** The copy that a card opens (US-71 AC5). */
+  readonly copyOf: (card: TitleCard) => AccountItem;
+  /** The household's library by title: the favourites, each once (US-71 AC7). */
+  readonly cards: Pick<CardLibrary, 'state' | 'favourites'>;
   /** Any one server's content-language choices (CORE-19d): what a page of its account shows. */
   readonly languages: Pick<LibraryLanguages, 'of'>;
 }

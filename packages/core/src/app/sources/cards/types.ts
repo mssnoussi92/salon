@@ -120,13 +120,15 @@ export interface TitleCards {
    *
    * To call again with the new rail's entry when the rail changed (`GroupedTitles.onChanged`): the
    * same accounts, servers, categories and adult switches are the same entry, and what is held stays
-   * held; else it is read anew. `order` is the same function for the same order. The visit before,
-   * whichever screen has it, does nothing any more.
+   * held; accounts that joined are read after the others, and nothing moves; else it is read anew.
+   * `more`: accounts are still to answer (`onPartial`), so one that the entry has and `group` hasn't
+   * may be one of them, and its films stay. `order` is the same function for the same order. The
+   * visit before, whichever screen has it, does nothing any more.
    *
    * `group` has a visible category, as every entry of the rail: with none there is nothing to read,
    * and the state stays `loading`.
    */
-  open(kind: TitleKind, group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
+  open(kind: TitleKind, group: CategoryGroup, order: ItemOrder, more?: boolean): TitleCardsVisit;
   /**
    * Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops.
    * An entry that is open goes too: its state says `loading`, and its visit does nothing any more.
