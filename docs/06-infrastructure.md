@@ -1193,12 +1193,14 @@ ExecStop=-/usr/sbin/nft delete table inet salon
 
 ---
 
-### 4.10 The way out through home (OD-32)
+### 4.10 The way out through home (OD-32): not used
+**Not used since [OD-33](decisions-log.md) (2026-12-26).** Step 12c ran on CT 110 on 2026-12-26, but the exit node was never approved in the admin console, so no device can take it. The next server window that the owner opens undoes it ("Undo" below). The text stays as the record of what is on the server until then.
+
 Some provider accounts answer only from the home's internet connection. A household device that is away can take CT 110 as its Tailscale **exit node**: all its traffic, Salon's calls and streams included, then leaves from home. Salon itself doesn't change, and keeps its address, so the device keeps its accounts and library.
 
 - **Server:** step 12c (`infra/runbook/12c-exit-node.sh`): `tailscale set --advertise-exit-node`, IPv4 forwarding (`/etc/sysctl.d/90-salon-exit.conf`) and the `prerouting` and `forward` chains of §4.9. No package, no new container.
 - **Owner, in the admin console:** the grant to `autogroup:internet` (§4.4), then Machines → `salon` → Edit route settings → **Use as exit node**. **On the device:** the Tailscale app → Exit node → `salon`; back to None at home.
-- **Nothing at home is reached through it:** the tailnet's grant covers public addresses only, and the `forward` chain refuses the home network and every private range. A LAN device can't use the CT as a router either.
+- **No private address at home is reached through it:** the tailnet's grant covers public addresses only, and the `forward` chain refuses the home network and every private range. The router's own public address stays reachable, as from any connection at home. A LAN device can't use the CT as a router either.
 - **IPv4 only.** IPv6 is refused at once, so a device falls back to IPv4. With IPv6 forwarding on, the kernel would ignore the router's announcements, and Tailscale could lose its direct IPv6 paths.
 - **Limits:** a stream away from home uses the home's **upload**. When no direct path is found, Tailscale relays through its own servers, which can be too slow for video (`tailscale status` says "relay"). One stream per account still holds.
 - **Undo:** `tailscale set --advertise-exit-node=false`, delete the sysctl file, `sysctl -w net.ipv4.ip_forward=0`.
