@@ -169,6 +169,49 @@ describe('SideSheet', () => {
     expect(s.focused()).toMatch(/sheet\.(home|spare)$/);
   });
 
+  it('a group at the foot (TV): Right goes to its first row from any, Left back to the row one left; Down walks there', async () => {
+    const foot: SideSheetGroup = {
+      id: 'foot',
+      heading: 'Drama',
+      foot: true,
+      rows: [HIDE, { ...HIDE, id: 'sort' }],
+    };
+    await open([FROM, actions(20), foot], { mode: 'tv' });
+    for (let i = 0; i < 4; i += 1) s.press('down');
+    expect(s.focused()).toMatch(/sheet\.a3$/);
+    s.press('right');
+    expect(s.focused()).toMatch(/sheet\.hide$/);
+    s.press('down');
+    expect(s.focused()).toMatch(/sheet\.sort$/);
+    s.press('left');
+    expect(s.focused()).toMatch(/sheet\.a3$/);
+    s.press('right');
+    expect(s.focused()).toMatch(/sheet\.hide$/);
+    s.press('up');
+    expect(s.focused()).toMatch(/sheet\.a3$|sheet\.a19$/);
+    // It goes with the focus in it: the focus stays in the sheet.
+    s.press('right');
+    s.stop();
+    const shown = await open([FROM, foot], { mode: 'tv' });
+    s.press('right');
+    sync(() => shown.set([FROM]));
+    expect(s.focused()).toMatch(/sheet\.(home|spare)$/);
+  });
+
+  it('a row’s second line, its badge and what is only read', async () => {
+    const row: SideSheetRow = {
+      id: 'one',
+      label: 'Example',
+      onPress: vi.fn(),
+      line: 'In use',
+      badge: { kind: 'warning', icon: 'warning', text: '5 h' },
+      spoken: 'Active',
+      chosen: true,
+    };
+    await open([{ id: 'more', rows: [row] }], { mode: 'tv' });
+    expect(buttons()[0]?.textContent).toBe('ExampleIn use5 hActive');
+  });
+
   it('a row that can’t be chosen says why and does nothing', async () => {
     const onPress = vi.fn();
     const rows = [{ ...HIDE, value: 'not playable here', disabled: true, onPress }];

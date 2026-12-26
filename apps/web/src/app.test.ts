@@ -262,8 +262,8 @@ function watchedController() {
 const heading = () =>
   document.querySelector('#app main section[aria-label="Home"]')?.getAttribute('aria-label') ??
   document.querySelector('#app h1')?.textContent;
-/** Live TV's list and its count: under the wall on a laptop (UI-17), the page's own heading on the TV. */
-const liveHeading = () =>
+/** The open category and its count, in Live TV and Movies: under the wall on a laptop (UI-17, UI-15), the page's own heading on the TV. */
+const listHeading = () =>
   (document.querySelector('#app main section > div > h2')?.textContent ?? heading())?.replace(
     /[\u2068\u2069]/g,
     '',
@@ -599,7 +599,7 @@ describe('the saved account (WSK-02)', () => {
     stored.close();
     const started = await start(browser(''), parts);
     started.shell.context.navigation.navigate('/movies');
-    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
     const methods = worker.posted.map((sent) => (sent as { readonly method?: string }).method);
     expect(worker.posted[methods.lastIndexOf('catalogue.items') - 1]).toEqual({
       salonIndexPlace: 1,
@@ -839,7 +839,9 @@ describe('the account switcher (US-07)', () => {
       expect(found?.textContent).toContain('sec•••');
       expect(found?.textContent).toContain('In use');
     }, FIRST_CHUNK);
-    const row = [...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] li button')];
+    const row = [
+      ...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] [role="radio"]'),
+    ];
     row.find((each) => each.textContent?.includes('pro•••') === true)?.click();
     await vi.waitFor(() => expect(started.session.active.get()?.libraryKey).toBe(first.libraryKey));
     // Playback stopped before the sessions changed (US-07 AC2): the one left closes after it. The
@@ -870,7 +872,7 @@ describe('the account chooser (US-69)', () => {
   const chip = (): HTMLButtonElement | null =>
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
   const rows = (): HTMLButtonElement[] => [
-    ...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] li button'),
+    ...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] [role="radio"]'),
   ];
   /** Opens the chooser and presses the row whose text holds `text`. */
   async function choose(text: string): Promise<void> {
@@ -1005,7 +1007,7 @@ describe('Live TV across the accounts (US-67)', () => {
   };
   const openLive = async (started: App, title: string): Promise<void> => {
     started.shell.context.navigation.navigate('/live');
-    await vi.waitFor(() => expect(liveHeading()).toBe(title), FIRST_CHUNK);
+    await vi.waitFor(() => expect(listHeading()).toBe(title), FIRST_CHUNK);
   };
   /** Pages whose AccountIds differ from one account to the next, across reloads too. */
   function pages(): () => Browser {
@@ -1143,7 +1145,7 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
         { worker: () => fakeWorker(answers), storage },
       );
       started.shell.context.navigation.navigate('/live');
-      await vi.waitFor(() => expect(liveHeading()).toMatch(/^Example News/), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toMatch(/^Example News/), FIRST_CHUNK);
       expect(document.querySelector("[data-stage='words']") !== null).toBe(tv);
     },
     15_000,
@@ -1180,10 +1182,10 @@ describe('Movies across the accounts (US-69c)', () => {
     });
     const openMovies = async (): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
-      await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
     };
     const from = (): HTMLButtonElement | undefined =>
-      [...document.querySelectorAll<HTMLButtonElement>('#app main [aria-haspopup="menu"]')].find(
+      [...document.querySelectorAll<HTMLButtonElement>('#app [aria-haspopup="menu"]')].find(
         (each) => each.textContent?.startsWith('From'),
       );
     await logIn();
@@ -1207,7 +1209,7 @@ describe('Movies across the accounts (US-69c)', () => {
     other?.click();
     await vi.waitFor(() => expect(from()?.textContent).toMatch(/pro•••/));
     expect(page.location.hash).toMatch(/^#\/movies\/c\/9\?acc=[0-9a-f]{32}$/);
-    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'));
+    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'));
   }, 20_000);
 });
 
@@ -1275,20 +1277,20 @@ describe('another account’s film page (US-69b)', () => {
   }, 20_000);
 });
 
-describe('the expiry chip and banner (US-09)', () => {
-  it('an account with 5 h left: the mark on the header’s accounts and the banner on Home, whose Replace opens its replace form; ✕ hides it', async () => {
+describe('the expiry line (US-09)', () => {
+  it('an account with 5 h left: the mark on the header’s accounts and the line on Home, whose sheet’s Replace opens its replace form; Not now hides it', async () => {
     // The account check's answer: 5 h 12 min left (and 30 s to spare), by the provider's clock.
     const now = Date.now();
     const soon = { ...ACTIVE, checkedAt: now, expiresAt: now + (5 * 60 + 12) * 60_000 + 30_000 };
     const worker = fakeWorker({ ...SESSION_ANSWERS, checkDraft: soon, checkAccount: soon });
     const started = await start(browser(''), { worker: () => worker });
     await logIn();
-    const banner = (): Element | null =>
-      document.querySelector('#app section[data-focus-id="banner/expiry"]');
-    await vi.waitFor(() => expect(banner()).not.toBeNull());
+    const line = (): HTMLButtonElement | null =>
+      document.querySelector('#app [data-focus-id="banner/notice"]');
+    await vi.waitFor(() => expect(line()).not.toBeNull());
     const text = (element: Element | null | undefined): string =>
       (element?.textContent ?? '').replace(/ /g, ' ');
-    expect(text(banner())).toContain('This account expires in 5 h 12 min.');
+    expect(text(line())).toContain('This account ends in 5 h 12 min');
     // On the laptop the control's mark says it ends, its accessible name when (05 §4.4).
     const accounts = document.querySelector('#app header [aria-haspopup]');
     expect(accounts?.querySelector('[href$="#warning"]')).not.toBeNull();
@@ -1299,18 +1301,17 @@ describe('the expiry chip and banner (US-09)', () => {
     if (active === null) throw new Error('no account in use');
     // An error about the account in use offers its Status (US-50's Check account).
     expect(started.shell.context.statusActive?.get()).toBe(`/accounts/${active.id}`);
-    button('Replace').click();
+    line()?.click();
+    await vi.waitFor(() => button('Replace').click(), FIRST_CHUNK);
     await vi.waitFor(() => expect(heading()).toMatch(/^Replace details/), FIRST_CHUNK);
     expect(started.shell.context.navigation.path.get()).toBe(`/accounts/${active.id}/replace`);
-    expect(banner()).toBeNull();
+    expect(line()).toBeNull();
     started.shell.back();
     await vi.waitFor(() => expect(heading()).toBe(HOME));
-    expect(banner()).not.toBeNull();
-    const close = [...(banner()?.querySelectorAll('button') ?? [])].find(
-      (each) => each.getAttribute('aria-label') === 'Close',
-    );
-    close?.click();
-    await vi.waitFor(() => expect(banner()).toBeNull());
+    expect(line()).not.toBeNull();
+    line()?.click();
+    await vi.waitFor(() => button('Not now').click());
+    await vi.waitFor(() => expect(line()).toBeNull());
   });
 });
 
@@ -1995,15 +1996,16 @@ describe('the UpdateService (CORE-13)', () => {
     expect(given?.playback).toBe(app?.playback);
     await logIn();
     const text = () => document.querySelector('#app')?.textContent ?? '';
-    expect(text()).not.toContain('A new version of Salon is ready.');
+    expect(text()).not.toContain('Update available');
     // A read (a chunk that didn't load here; on the device, Home 30 min on) finds it.
     await made?.chunkFailed();
-    await vi.waitFor(() => expect(text()).toContain('A new version of Salon is ready.'));
-    button('Reload now').click();
+    await vi.waitFor(() => expect(text()).toContain('Update available'));
+    button('Update available').click();
+    await vi.waitFor(() => button('Reload now').click(), FIRST_CHUNK);
     expect(page.reload).toHaveBeenCalledTimes(1);
     // Another screen: none.
     app?.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(text()).not.toContain('A new version of Salon is ready.'));
+    await vi.waitFor(() => expect(text()).not.toContain('Update available'));
   });
 });
 

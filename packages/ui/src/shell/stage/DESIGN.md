@@ -111,7 +111,15 @@ One step, one commit, green each time.
 | The end of `proof/`: its walls are `walls.test-support.tsx`, which both frames' layout tests draw | `tv-layout.browser.test.tsx` |
 
 **At 270 and at 376 without a window** (Settings, the accounts received) the lamp has a place of its own over the end of the wall, and the words go as far as 1,078.
-**The second pull request** (b7, b8) takes the accounts' sheet (`useCategoryChoices` under it) and the notice's line, which on the TV is drawn on Home's first row (678) only (05 §4.5).
+
+**Done, the second pull request** (b7, b8):
+
+| Step | Where |
+|---|---|
+| **The accounts' sheet** is a `SideSheet` on the TV and the laptop. A group with `foot` stays under the list, which alone scrolls; Right reaches it from any row | `features/accounts/switcher.tsx`, `components/side-sheet.tsx` |
+| **The category's group** is what `useCategoryChoices` says, read while the sheet is open; a row with options opens a second sheet over the first | the same |
+| **The notice's line** (`useNoticeLine`'s claim, else the update): `WallNotice` on the TV and the laptop, `TouchNotice` on touch. Out of the flow, so it moves nothing. **On the plain stage** (the TV's Home until its wall comes) there is no wall to hold it: it stands on the table, which gives it its room (`--notice-room`) | `stage/notice.tsx`, `shell-view.tsx` |
+| **Gone:** the kit's `Banner`, the shell's two banner slots, the dialog's popover placement | |
 
 ## 10. Which chunk each part is in
 The estimates are of 2026-12-24, with each group built into the entry in turn (gzip); what the laptop's half weighs is `pnpm build:check`'s, before and after it: first-download JS 145.2 → 144.8 KB (limit 150), entry CSS 10.1 → 9.8 (15), all CSS 42.0 → 44.5 (45).

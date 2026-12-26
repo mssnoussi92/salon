@@ -10,7 +10,7 @@
 // - SP: Spain, but sport as often. SW (Sweden or Switzerland?), SU (Sudan?), ME, CL and Georgia
 //   (also a state of the USA), GEO, PAL, EST: short for something else as often;
 // - Flandre, in French: also in France. The Arabic name of Somalia: its channels speak both;
-// - MULTI before a code: such a list has more than that one language.
+// - MULTI before a code: such a list has more than that one language. MULTISUB, MULTI-SUBS too.
 import type { CategoryNameRules } from './types.ts';
 
 /** A long list, written several to a line. */
@@ -27,9 +27,10 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
       'Dubbed in Arabic',
     ],
   },
-  // With "and" joined to it too: `مترجمة وغير مترجمة`.
+  // With "and" joined to it too: `مترجمة وغير مترجمة`. The last two say several languages (`several`), as
+  // MULTISUBS does, though words.ts has them as markers for the titles.
   notMarkers: {
-    sub: ['غير مترجم', 'وغير مترجم'],
+    sub: ['غير مترجم', 'وغير مترجم', 'MULTI-SUBS', 'MULTISUB'],
     'dub-ar': ['غير مدبلج', 'وغير مدبلج'],
   },
   // Pipes and colons in other shapes, bullets, guillemets, closing brackets; arrows, boxes, stars
@@ -193,7 +194,7 @@ export const CATEGORY_NAME_RULES: CategoryNameRules = {
   beforeLowerCase: ['EN', 'DE'],
   afterLowerCase: ['EN', 'DE', 'ES', 'IT', 'US', 'SE'],
   several: listed(
-    'MULTI, MULTILANG, MULTILANGUE, MULTILINGUAL, MULTILINGUE, MULTIAUDIO, MULTISUBS',
+    'MULTI, MULTILANG, MULTILANGUE, MULTILINGUAL, MULTILINGUE, MULTIAUDIO, MULTISUB, MULTISUBS',
     'DUAL, BILINGUAL',
   ),
   // PL is also the Premier League, CN a children's channel. `PL | SPORTS` is Poland's.

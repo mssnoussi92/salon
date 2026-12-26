@@ -10,7 +10,8 @@ import { useApp } from '../context.ts';
 import { screenScope, type NavigationController } from '../navigation.ts';
 import type { HeaderModel } from '../header/header-model.ts';
 import { ArchWindow } from '../stage/arch-window.tsx';
-import type { StageControl } from '../stage/types.ts';
+import { WallNotice } from '../stage/notice.tsx';
+import type { NoticeLine, StageControl } from '../stage/types.ts';
 import { useLight } from '../stage/use-light.ts';
 import { Wall } from '../stage/wall.tsx';
 import { useStore } from '../use-store.ts';
@@ -23,9 +24,11 @@ export interface DesktopStageProps {
   readonly model: HeaderModel;
   readonly stage: StageControl;
   readonly navigation: NavigationController;
+  /** An account that ends, or an update (05 §4.5). */
+  readonly notice: NoticeLine | null;
 }
 
-export function DesktopStage({ model, stage, navigation }: DesktopStageProps) {
+export function DesktopStage({ model, stage, navigation, notice }: DesktopStageProps) {
   const now = useStore(stage.now);
   const says = useStore(stage.parts.wall);
   const { key } = useStore(navigation.screen);
@@ -45,6 +48,7 @@ export function DesktopStage({ model, stage, navigation }: DesktopStageProps) {
     >
       <div class={styles.lamp} />
       <TopLine model={model} />
+      {notice !== null && <WallNotice line={notice} />}
       <ArchWindow stage={stage} says={says} look={WINDOW} />
       {says !== null && (
         <Wall says={says} top={now.tableTop} scope={screenScope(key)} covered={covered} />

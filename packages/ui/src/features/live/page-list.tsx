@@ -26,6 +26,7 @@ import { useCategoryPress } from '../languages/category-options.tsx';
 import { useRowSources } from './across.tsx';
 import { openChannelSheet } from './channel-sheet.tsx';
 import { listExtent } from './foot.tsx';
+import frame from './frame.module.css';
 import { starIdOf } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './page.module.css';
@@ -292,7 +293,7 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
   const layout = touch ? TOUCH_ROWS : LAPTOP_ROWS;
   return (
     <div
-      class={cx(styles.list, !props.footed && styles.toFoot)}
+      class={cx(frame.list, !props.footed && frame.toFoot)}
       {...(shown && props.footed
         ? { style: { maxBlockSize: listExtent(layout, channels.length) } }
         : {})}
@@ -306,7 +307,7 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
             onPointerLeave: () => onHover(null),
           })}
     >
-      <div class={styles.fill}>
+      <div class={frame.fill}>
         <VirtualList
           key={listId}
           id={listId}
@@ -318,7 +319,7 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
           Placeholder={RowPlaceholder}
           label={{ labelledBy: titleId }}
           layout={layout}
-          class={styles.scroller ?? ''}
+          class={frame.scroller ?? ''}
           entryIndex={() => model.entryIndex()}
           onAction={onAction}
           onVisible={onVisible}

@@ -1,10 +1,9 @@
 // What a screen shows instead of content (UI-02b; 05 §4.14, §4.15, §8.2): EmptyState, Notice,
-// ErrorPanel, Banner, and the loading shapes.
+// ErrorPanel, and the loading shapes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import buttonStyles from './button.module.css';
-import { Button } from './button.tsx';
 import styles from './feedback.module.css';
-import { Banner, EmptyState, ErrorPanel, Notice } from './feedback.tsx';
+import { EmptyState, ErrorPanel, Notice } from './feedback.tsx';
 import spinnerStyles from './spinner.module.css';
 import { LoadingLine, Skeleton, Spinner } from './spinner.tsx';
 import { byClass, cls, kit, spokenText, type Kit, unmountKits } from './test-support.tsx';
@@ -125,83 +124,6 @@ describe('ErrorPanel', () => {
     const panel = byClass(k.host, styles, 'panel');
     expect(panel?.classList.contains(cls(styles, 'compact'))).toBe(true);
     expect(panel?.querySelector('h2')?.textContent).toBe('T');
-  });
-});
-
-describe('Banner', () => {
-  it.each([
-    ['info', 'info'],
-    ['warning', 'warning'],
-    ['danger', 'alert'],
-  ] as const)('%s: its shape and words, its actions, then ✕', (kind, icon) => {
-    k = kit();
-    const onDismiss = vi.fn();
-    const onRenew = vi.fn();
-    k.show(
-      <Banner
-        id="exp"
-        kind={kind}
-        text="Your account expires in 5 h 12 min."
-        actions={[{ id: 'renew', label: 'Details', onPress: onRenew }]}
-        onDismiss={onDismiss}
-      />,
-    );
-    const banner = k.item('exp');
-    expect(banner.tagName).toBe('SECTION');
-    expect(banner.classList.contains(cls(styles, kind))).toBe(true);
-    expect(banner.querySelector('use')?.getAttribute('href')).toContain(`#${icon}`);
-    expect(spokenText(banner)).toBe('Your account expires in 5 h 12 min. Details Close');
-    k.focus('exp');
-    expect(k.focused()).toBe('renew');
-    k.press('ok');
-    expect(onRenew).toHaveBeenCalledTimes(1);
-    k.press('right');
-    expect(k.focused()).toBe('exp.close');
-    k.press('ok');
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it('reachable with Up from the content below, never taking the focus itself', () => {
-    k = kit();
-    k.show(
-      <>
-        <Banner id="exp" kind="warning" text="Expires soon." onDismiss={() => undefined} />
-        <Button id="below" label="Continue watching" />
-      </>,
-    );
-    k.focus('below');
-    expect(k.focused()).toBe('below');
-    k.press('up');
-    expect(k.focused()).toBe('exp.close');
-  });
-
-  it('without onDismiss it has no ✕', () => {
-    k = kit();
-    k.show(<Banner id="upd" kind="info" text="An update is ready." />);
-    expect(k.host.querySelector('button')).toBeNull();
-  });
-
-  it('marks its buttons and its ✕ for the phone layout (actions under the words, ✕ at the end)', () => {
-    k = kit();
-    k.show(
-      <Banner
-        id="exp"
-        kind="warning"
-        text="Expires in 5 h 12 min."
-        actions={[
-          { id: 'replace', label: 'Replace', onPress: () => undefined },
-          { id: 'switch', label: 'Switch', onPress: () => undefined },
-        ]}
-        onDismiss={() => undefined}
-      />,
-    );
-    const buttons = Array.from(k.item('exp').querySelectorAll('button'));
-    expect(buttons.map((b) => b.classList.contains(cls(styles, 'bannerButton')))).toEqual([
-      true,
-      true,
-      false,
-    ]);
-    expect(buttons[2]?.classList.contains(cls(styles, 'bannerClose'))).toBe(true);
   });
 });
 

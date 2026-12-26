@@ -48,15 +48,8 @@ export type {
 export type { ControlBinding, FocusableProps } from './control.ts';
 export { EndsAt } from './ends-at.tsx';
 export type { EndsAtProps } from './ends-at.tsx';
-export { Banner, EmptyState, ErrorPanel, Notice } from './feedback.tsx';
-export type {
-  BannerKind,
-  BannerProps,
-  EmptyStateProps,
-  ErrorPanelProps,
-  NoticeProps,
-  PanelAction,
-} from './feedback.tsx';
+export { EmptyState, ErrorPanel, Notice } from './feedback.tsx';
+export type { EmptyStateProps, ErrorPanelProps, NoticeProps, PanelAction } from './feedback.tsx';
 export { PasswordField, SHOW_PASSWORD_MS, TextField } from './field.tsx';
 export { createImagePipeline, IMAGE_LOADS_AT_ONCE, watchImageScreen } from './image-pipeline.ts';
 export type { ImagePipeline, ImagePipelineOptions } from './image-pipeline.ts';

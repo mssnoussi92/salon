@@ -260,14 +260,6 @@ export interface DialogSpec {
   readonly onClose?: (reason: CloseReason) => void;
   /** The id of the dialog's title, for `aria-labelledby`. */
   readonly labelledBy?: string;
-  /**
-   * Where the frame sits on the scrim: `center` (default, 05 §4.16), or `top-end`, under the
-   * header's account chip, for a popover (05 §4.4: the account switcher on TV and desktop). A click
-   * or tap on a popover's scrim closes it as Back does (`'back'`), and so does one on a Sheet's
-   * (UI-06a); a centred dialog's scrim does nothing. A press on any scrim leaves the focus where
-   * it is.
-   */
-  readonly placement?: 'center' | 'top-end';
 }
 
 export interface ToastSpec {
@@ -400,9 +392,8 @@ export interface AccountPages {
 }
 
 /**
- * Where the account switcher was opened from (US-07; 05 §4.4): the header's account chip (a
- * popover under it on TV and desktop), or a screen's **Switch account** (US-51 AC2: the check
- * card's; a panel in the middle). The phone's is a sheet either way.
+ * Where the account switcher was opened from (US-07; 05 §4.4): the line's accounts, whose sheet
+ * has the open category's choices too, or a screen's **Switch account** (US-51 AC2: the check card's).
  */
 export interface SwitcherOpening {
   readonly from: 'chip' | 'screen';
@@ -422,37 +413,16 @@ export interface AccountSwitcher {
    * account being checked offers Switch account only then.
    */
   readonly canSwitch: ReadableStore<boolean>;
-  /** Opens it over the screen: a popover or a panel (TV, desktop), a sheet (the phone). */
+  /** Opens it over the screen: a sheet, or a popover beside its key (desktop, when it is short). */
   open(ctx: AppContext, opening: SwitcherOpening): void;
 }
 
 /**
- * CORE-13's UpdateService as the shell uses it (US-62 AC4; 05 §4.5, §4.14.1 "Banner", §4.16): the
- * "Update available" banner at the top of Home, which never takes the focus, and a screen whose
+ * CORE-13's UpdateService as the shell uses it (US-62 AC4; 05 §4.5 item 5, §4.16): the
+ * "Update available" line at the top of Home, which never takes the focus, and a screen whose
  * chunk didn't load after a deploy, which offers Reload now instead of a broken screen.
  */
 export type ShellUpdates = Pick<UpdateService, 'banner' | 'chunkFailed' | 'dismiss' | 'reload'>;
-
-/**
- * A banner a feature puts at the top of Home (05 §4.5 item 1, §4.14.1 "Banner", §8.2 `Banner`):
- * the account in use's expiry (US-09 AC4, US-07 AC3; the accounts feature's `expiryBanner`), or
- * under All accounts up to two, each naming its account (US-69 AC6). The shell draws it above
- * "Update available", most urgent first, two at most in all; in the banner scope
- * between the header and the screen, while Home is the top screen. The feature decides whether it
- * has anything to say; the banner never takes the focus (Up from Home's first row reaches it).
- */
-export interface HomeBanner {
-  /**
-   * How many banners the view draws now, most urgent first: 0 or 1, and up to 2 under All accounts
-   * (US-69 AC6). The view is drawn while it's above 0 and Home is open.
-   */
-  readonly count: ReadableStore<number>;
-  /**
-   * The kit's `Banner`s, each with a focus ID of its own inside the banner scope and its place from
-   * the top as `order` (0, then 1): one that joins above another keeps the keys' order.
-   */
-  readonly View: ComponentType;
-}
 
 /** The header (UI-07), when the root gives one; tests' shells may have none. */
 export interface HeaderOptions {

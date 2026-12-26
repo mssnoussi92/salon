@@ -1,7 +1,7 @@
 // "Update available" and a screen whose chunk didn't load after a deploy (CORE-13; US-62 AC4; 05
 // §4.5, §4.14.1, §4.16, §5.4) in the real shell, header, focus engine and kit, with a stand-in for
-// the UpdateService (its rules are core/app/update's tests): where the banner shows, the focus map,
-// Reload now and ✕ by keys, mouse and touch, the TV slide, a dialog over it, French; and the panel
+// the UpdateService (its rules are core/app/update's tests): where the line shows, the focus map,
+// its sheet's Reload now and Not now by keys, mouse and touch, a dialog over it, French; and the panel
 // that offers the reload instead of Try again. happy-dom; placeholders and made-up build IDs only.
 import type { UpdateOffer } from '@salon/core/app';
 import { writable, type Clock, type InputAction, type UiMode } from '@salon/core/ports';
@@ -17,10 +17,12 @@ import { createShell, type Shell, type ShellOptions } from './create-shell.ts';
 import { FocusZone } from './focus/index.ts';
 import { engineFocusKeeper } from './focus-keeper.ts';
 import { defineScreen } from './screen.ts';
-import styles from './shell.module.css';
-import { settle } from './test-support.tsx';
+import { settle, warmUp } from './test-support.tsx';
+
 import type { AppContext, FeatureModule, ScreenModel, ScreenProps } from './types.ts';
 import { createUiMode } from './ui-mode.ts';
+
+warmUp(() => import('./update-sheet.tsx'));
 
 const sync = (fn: () => void): void => void act(fn);
 const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
@@ -130,99 +132,98 @@ async function start(options: StartOptions = {}) {
   const press = (action: InputAction): void =>
     sync(() => void created.handle({ action, phase: 'down', heldMs: 0, at: 0, source: 'keys' }));
   const focused = (): string | undefined => engine.focused.get()?.id.replace(/^s\d+\//, 's/');
-  const banner = () => element.querySelector(`.${styles.bannerHost}`);
+  const line = () => element.querySelector<HTMLButtonElement>('[data-focus-id="banner/notice"]');
   const button = (text: string, within: ParentNode = element) =>
     [...within.querySelectorAll<HTMLButtonElement>('button')].find(
       (found) => found.textContent === text || found.getAttribute('aria-label') === text,
     );
-  const frame = () => element.firstElementChild;
-  /** The shell's frame carries the banner's class (the screen's space below it). */
-  const withBanner = (): boolean => frame()?.classList.contains(styles.withBanner ?? '') === true;
-  return { shell: created, element, updates, press, focused, banner, button, withBanner, engine };
+  /** OK on the line, then its sheet's rows once they are there. */
+  const sheet = async (): Promise<HTMLButtonElement[]> => {
+    sync(() => line()?.click());
+    return await vi.waitFor(() => {
+      const rows = [...element.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
+      if (rows.length === 0) throw new Error('no sheet');
+      return rows;
+    });
+  };
+  return { shell: created, element, updates, press, focused, line, button, sheet, engine };
 }
 
-describe('"Update available" at the top of Home (05 §4.5, §4.14.1, §4.16)', () => {
-  it('a full-width row between the top line and the screen: the sentence, Reload now and ✕; the focus stays on the screen', async () => {
-    const s = await start();
-    const host = s.banner();
-    expect(host?.textContent).toContain('A new version of Salon is ready.');
-    expect(s.button('Reload now', host ?? s.element)).toBeDefined();
-    expect(s.button('Close', host ?? s.element)).toBeDefined();
-    // In the page's order: the frame with its line, the banner, then the screen.
-    expect(host?.previousElementSibling?.querySelector('header')).not.toBeNull();
-    expect(host?.nextElementSibling?.tagName).toBe('MAIN');
-    expect(s.withBanner()).toBe(true);
-    // Never taken (05 §4.14.1): the screen's first item has the focus.
-    expect(s.focused()).toBe('s/a');
-  });
+describe('"Update available" at the top of Home (05 §4.5 item 5, §4.16)', () => {
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    '%s: one line between the top line and the screen; the focus stays on the screen',
+    async (mode) => {
+      const s = await start({ mode });
+      expect(s.line()?.textContent).toBe('Update available');
+      expect(s.line()?.querySelector('use')?.getAttribute('href')).toMatch(/#refresh$/);
+      expect(s.focused()).toBe('s/a');
+      const main = s.element.querySelector('main') as HTMLElement;
+      const after = s.line()?.compareDocumentPosition(main) ?? 0;
+      expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
 
   it('nothing without an offer, and nowhere without the top line’s sections (a detail page)', async () => {
-    const none = await start({ offer: null });
-    expect(none.banner()).toBeNull();
-    expect(none.withBanner()).toBe(false);
-    sync(() => none.updates.banner.set({ buildId: NEWER }));
-    expect(none.banner()).not.toBeNull();
-    sync(() => void none.shell.context.navigation.navigate('/detail'));
+    const s = await start({ offer: null });
+    expect(s.line()).toBeNull();
+    sync(() => s.updates.banner.set({ buildId: NEWER }));
+    expect(s.line()).not.toBeNull();
+    sync(() => void s.shell.context.navigation.navigate('/detail'));
     await settle();
-    expect(none.banner()).toBeNull();
+    expect(s.line()).toBeNull();
   });
 
   it('keys (05 §5.4): Up from the first row reaches it, Up again the tab; Down comes back through it', async () => {
     const s = await start();
     s.press('up');
-    expect(s.focused()).toBe('banner/update.reload');
-    s.press('right');
-    expect(s.focused()).toBe('banner/update.close');
-    s.press('left');
+    expect(s.focused()).toBe('banner/notice');
     s.press('up');
     expect(s.focused()).toBe('header/tab.home');
     s.press('down');
-    expect(s.focused()).toBe('banner/update.reload');
+    expect(s.focused()).toBe('banner/notice');
     s.press('down');
     expect(s.focused()).toBe('s/a');
   });
 
-  it('OK on Reload now reloads; OK on ✕ hides it and the focus goes back to the screen', async () => {
-    const s = await start();
-    s.press('up');
-    s.press('ok');
-    expect(s.updates.reload).toHaveBeenCalledTimes(1);
-    s.press('right');
-    s.press('ok');
-    expect(s.updates.dismiss).toHaveBeenCalledTimes(1);
-    expect(s.banner()).toBeNull();
-    expect(s.withBanner()).toBe(false);
-    expect(s.focused()).toBe('s/a');
-  });
-
-  it('a click or a tap does the same, on the desktop and on the phone', async () => {
-    for (const mode of ['desktop', 'touch'] as const) {
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    '%s: its sheet has Reload now, then Not now, which hides the line; the focus goes back to the screen',
+    async (mode) => {
       const s = await start({ mode });
-      expect(s.banner()).not.toBeNull();
-      sync(() => s.button('Reload now')?.click());
+      const names = (rows: readonly HTMLButtonElement[]) =>
+        rows.map((row) => row.textContent).filter((text) => text !== '');
+      const rows = await s.sheet();
+      expect(names(rows)).toEqual(['Reload now', 'Not now']);
+      expect(s.element.querySelector('[role="dialog"] h2')?.textContent).toBe(
+        'A new version of Salon is ready.',
+      );
+      expect(s.focused()).toBe('update.reload');
+      s.press('ok');
       expect(s.updates.reload).toHaveBeenCalledTimes(1);
-      sync(() => s.button('Close')?.click());
+      s.press('down');
+      s.press('ok');
       expect(s.updates.dismiss).toHaveBeenCalledTimes(1);
-      expect(s.banner()).toBeNull();
-      sync(() => shell?.unmount());
-      document.body.replaceChildren();
-    }
-  });
+      expect(s.line()).toBeNull();
+      expect(s.focused()).toBe('s/a');
+    },
+  );
 
   it('hidden from screen readers while a dialog covers the page, as the screen is', async () => {
     const s = await start({ mode: 'desktop' });
     sync(() => s.button('Open')?.click());
-    expect(s.banner()?.getAttribute('aria-hidden')).toBe('true');
+    expect(s.line()?.closest('[aria-hidden="true"]')).not.toBeNull();
     s.press('back');
-    expect(s.banner()?.hasAttribute('aria-hidden')).toBe(false);
+    expect(s.line()?.closest('[aria-hidden="true"]')).toBeNull();
   });
 
   it('in French', async () => {
     const french = await createI18n({ deviceLanguage: 'fr-FR' });
     const s = await start({ overrides: { i18n: french } });
-    expect(s.banner()?.textContent).toContain(fr['shell.update.text']);
-    expect(s.button(fr['shell.update.reload'])).toBeDefined();
-    expect(s.button('Fermer')).toBeDefined();
+    expect(s.line()?.textContent).toBe(fr['shell.update.line']);
+    const rows = await s.sheet();
+    expect(rows.map((row) => row.textContent)).toEqual([
+      fr['shell.update.reload'],
+      fr['shell.update.later'],
+    ]);
   });
 });
 

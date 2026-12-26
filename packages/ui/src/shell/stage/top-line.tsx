@@ -3,7 +3,6 @@
 // above every screen's in the engine's root column: Up from a screen's first line reaches the open
 // section, Right past the last one the accounts, Down the wall's keys or the screen (05 §5.4). How it
 // looks, and when the accounts have their words, is each frame's (shell/tv, shell/desktop).
-import { useRef } from 'preact/hooks';
 import { Tab } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
@@ -105,7 +104,6 @@ function Accounts(
   const { account, several, look } = props;
   const translator = useTranslator();
   const { open, onOpen } = useSwitcher();
-  const box = useRef<HTMLSpanElement>(null);
   const { icon, name, mark, left } = accountsWords(account, several, translator);
   const all = several?.view === 'all';
   const { onFocus } = look;
@@ -116,16 +114,6 @@ function Accounts(
     order: 1,
     ...(onFocus === undefined ? {} : { next: { down: 'tabs' } }),
   });
-  const press = (): void => {
-    // Where the popover stands: under the icon, whatever the language and the nickname before it.
-    const at = box.current;
-    if (at !== null) {
-      const { left: start, right } = at.getBoundingClientRect();
-      const from = document.dir === 'rtl' ? document.documentElement.clientWidth - right : start;
-      document.documentElement.style.setProperty('--popover-start', `${String(from)}px`);
-    }
-    onOpen();
-  };
   return (
     <button
       ref={ref}
@@ -140,9 +128,9 @@ function Accounts(
       aria-haspopup="dialog"
       aria-expanded={open ? 'true' : 'false'}
       aria-label={name}
-      onClick={press}
+      onClick={onOpen}
     >
-      <span ref={box} class={look.accountsIcon}>
+      <span class={look.accountsIcon}>
         <Icon name={icon} />
         {mark !== null && (onFocus === undefined || mark.soon) && (
           <span class={cx(look.mark, mark.danger && look.danger)}>
