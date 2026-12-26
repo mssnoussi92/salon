@@ -174,6 +174,24 @@ export function toastText(outcome: KeepOutcome, words: Pick<Translator, 't'>): s
   return null;
 }
 
+/** The names the notice says; the others are counted. */
+const NAMES_SAID = 3;
+
+/**
+ * What a TV without any account kept without asking (J11; ADR-0012 §8.1): how many, which ones, and
+ * where one is removed. Null when nothing was saved.
+ */
+export function keptByItselfText(
+  names: readonly string[],
+  { t }: Pick<Translator, 't'>,
+): string | null {
+  if (names.length === 0) return null;
+  const said = names.slice(0, NAMES_SAID).map(isolate).join(', ');
+  const others = names.length - NAMES_SAID;
+  const list = others > 0 ? t('handoff.receive.itself.others', said, others) : said;
+  return t('handoff.receive.itself.kept', names.length, list);
+}
+
 /** Nothing received can be kept any more: no row can be ticked and none is saved (05 §4.3.1). */
 export function noneCanBeKept(rows: readonly ReceivedAccount[], counts: ReceivedCounts): boolean {
   return counts.answered === counts.total && counts.canKeep === 0 && !rows.some((row) => row.kept);

@@ -38,6 +38,13 @@ export const receiveEn = {
     plural('en', n, { one: '# account received', other: '# accounts received' }),
   'handoff.receive.choose.one': 'Keep it on this TV?',
   'handoff.receive.choose.many': 'Choose the ones to keep on this TV.',
+  /** A TV that has no account yet keeps them without a press (J11): the line, then the notice. */
+  'handoff.receive.itself.one': 'This TV keeps it as soon as it has been checked.',
+  'handoff.receive.itself.many': 'This TV keeps them as soon as they have been checked.',
+  'handoff.receive.itself.kept': (n: number, names: string) =>
+    `${plural('en', n, { one: '# account kept on this TV', other: '# accounts kept on this TV' })}: ${names}. To remove one: Settings → Accounts.`,
+  'handoff.receive.itself.others': (names: string, n: number) =>
+    `${names} and ${plural('en', n, { one: '# other', other: '# others' })}`,
   /** The list's accessible name (05 §7.3). */
   'handoff.receive.list': 'Accounts received',
   'handoff.receive.all': 'All',

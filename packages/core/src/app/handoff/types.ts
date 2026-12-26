@@ -93,6 +93,11 @@ export type ReceiveState =
       readonly accounts: readonly ReceivedAccount[];
       readonly counts: ReceivedCounts;
       readonly saving: boolean;
+      /**
+       * This TV has no account yet, every account so far answered Active and nobody changed a tick:
+       * `keepByItself` keeps them once each has answered (ADR-0012 §8.1). Once false, it stays so.
+       */
+      readonly byItself: boolean;
     };
 
 /** What `keep` did: the toast, the focus in Accounts, the language step. */
@@ -133,6 +138,14 @@ export interface HandoffReceiver {
    * ticked row is being checked or a save is running.
    */
   keep(): Promise<KeepOutcome | null>;
+  /**
+   * `keep`, without a press (ADR-0012 §8.1): only while `byItself`, once every account has
+   * answered. It looks again whether this TV still has no account; if one was saved meanwhile,
+   * null, and the list waits for `keep`.
+   */
+  keepByItself(): Promise<KeepOutcome | null>;
+  /** The person is deciding (Back's question): from now on the list waits for `keep`. */
+  waitForKeep(): void;
   /** Stops the polling and the checks and forgets what was received. */
   dispose(): void;
 }
@@ -193,6 +206,11 @@ export interface HandoffServiceDeps {
   readonly calls: HandoffCalls;
   readonly accounts: Pick<AccountService, 'draft' | 'validate' | 'keepAll'>;
   readonly session: Pick<SessionService, 'accounts'>;
+  /**
+   * This device keeps no account, and nothing is left of old ones that keeping would remove
+   * (ADR-0012 §8.1). Absent: the accounts received always wait for `keep`.
+   */
+  readonly noAccounts?: () => boolean;
   /** `AccountServices.account`: the saved records (server, nickname as typed). */
   readonly account: (id: AccountId) => Account | undefined;
   /** Read for the match and for the accounts sent; nothing of it is kept or shown. */

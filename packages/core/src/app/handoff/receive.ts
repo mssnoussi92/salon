@@ -11,6 +11,8 @@
 //   server, each once. They tick, untick and lock the rows, and make the offers to replace.
 // - Keep: the ticked rows through `AccountService.keepAll`, in one go. Until then the received
 //   accounts are in this closure only; `dispose` and `newCode` drop them.
+// - A TV without any account keeps them without a press (`byItself`, ADR-0012 §8.1), when all of them
+//   answered Active and nobody changed a tick. Anything else ends that for good: the list waits.
 // - The poll token stays in the closure. Logs carry counts and error codes: no code, no token, no
 //   account.
 import {
@@ -133,6 +135,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
   let open: OpenCode | null = null;
   let entries: readonly Entry[] = [];
   let saving = false;
+  let byItself = false;
   let disposed = false;
   let stopPoll: Unsubscribe | undefined;
   let stopTick: Unsubscribe | undefined;
@@ -151,6 +154,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     run = newRun();
     closeCode();
     entries = [];
+    byItself = false;
     return run;
   }
 
@@ -286,6 +290,16 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     return list;
   }
 
+  /** Which rows update an account saved here (ADR-0012 §9). */
+  async function match(list: readonly Entry[]): Promise<void> {
+    const saved = await savedOn(new Set(list.map((entry) => entry.server)), deps);
+    for (const entry of list) {
+      const identity = identityOf(entry.server, entry.draft.secrets.username);
+      const updates = identity === null ? undefined : saved.get(identity);
+      if (updates !== undefined) entry.row = { ...entry.row, updates };
+    }
+  }
+
   async function receive(envelope: HandoffEnvelope, mine: Run): Promise<void> {
     closeCode();
     const list = read(envelope);
@@ -293,14 +307,10 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
       unreadable(undefined);
       return;
     }
-    const saved = await savedOn(new Set(list.map((entry) => entry.server)), deps);
+    await match(list);
     if (mine.signal.aborted) return;
-    for (const entry of list) {
-      const identity = identityOf(entry.server, entry.draft.secrets.username);
-      const updates = identity === null ? undefined : saved.get(identity);
-      if (updates !== undefined) entry.row = { ...entry.row, updates };
-    }
     entries = list;
+    byItself = deps.noAccounts?.() === true;
     log.info('handoff: accounts received', {
       count: list.length,
       known: list.filter((entry) => entry.row.updates !== null).length,
@@ -311,7 +321,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   function publish(): void {
     const rows = entries.map((entry) => entry.row);
-    state.set({ phase: 'received', accounts: rows, counts: countsOf(rows), saving });
+    state.set({ phase: 'received', accounts: rows, counts: countsOf(rows), saving, byItself });
   }
 
   /** Starts the checks that may run now. */
@@ -343,6 +353,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     const stays = result === 'active' || (result === 'no-answer' && entry.anyway);
     entry.row = { ...entry.row, ...answer, canKeep, ticked: entry.row.ticked && canKeep && stays };
     if (result === 'active') offerOn(entry);
+    else byItself = false;
     publish();
     pump(mine);
   }
@@ -378,6 +389,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     to: (row: ReceivedAccount) => ReceivedAccount,
   ): void {
     if (saving || state.get().phase !== 'received') return;
+    byItself = false;
     for (const entry of entries) {
       if (entry.row.canKeep && which(entry.row)) entry.row = to(entry.row);
     }
@@ -411,6 +423,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     if (now.phase !== 'received' || saving) return null;
     if (now.counts.ticked === 0 || now.counts.waiting) return null;
     const chosen = entries.filter((entry) => entry.row.ticked);
+    byItself = false;
     saving = true;
     publish();
     const mine = run;
@@ -453,6 +466,31 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     }
   }
 
+  async function keepByItself(): Promise<KeepOutcome | null> {
+    const now = state.get();
+    if (now.phase !== 'received' || saving || !byItself) return null;
+    if (now.counts.answered < now.counts.total) return null;
+    if (deps.noAccounts?.() === true) return keep();
+    // An account was saved meanwhile: the person chooses, with the rows matched again.
+    const mine = run;
+    byItself = false;
+    saving = true;
+    publish();
+    await match(entries);
+    saving = false;
+    if (mine.signal.aborted) return null;
+    log.info('handoff: an account was saved meanwhile, the list waits');
+    for (const entry of entries) offerOn(entry);
+    publish();
+    return null;
+  }
+
+  function waitForKeep(): void {
+    if (!byItself || saving) return;
+    byItself = false;
+    publish();
+  }
+
   void start();
   return {
     state,
@@ -486,6 +524,8 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
       ),
     checkAgain,
     keep,
+    keepByItself,
+    waitForKeep,
     dispose() {
       disposed = true;
       restart();

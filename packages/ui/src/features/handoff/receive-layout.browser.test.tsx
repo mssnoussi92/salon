@@ -220,6 +220,34 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
     expectNothingSideways();
   });
 
+  for (const [width, height] of [
+    [1920, 1080],
+    [960, 540],
+  ] as const) {
+    for (const words of ['fr-FR', 'en-GB', 'pseudo'] as const) {
+      it(`tv ${words} ${String(width)}×${String(height)}, no account yet: what is said, then the notice over Home, whole`, async () => {
+        const page = await start('tv', width, height, words);
+        const long = (n: number) =>
+          row(n, { nickname: `Living room backup with a long name ${String(n)}` });
+        const slow = row(40, { result: 'checking', status: null, countdown: null });
+        const some = Array.from({ length: 39 }, (_, i) => long(i + 1));
+        sync(() => page.receiver.receiveFirst([...some, slow]));
+        await atRest();
+        expect(page.focused()).toBe('keep');
+        expectOnScreen(focusedBox());
+        expectNothingSideways();
+        sync(() => page.receiver.receiveFirst([...some, long(40)]));
+        await atRest();
+        expect(page.path()).toBe('/home');
+        const notice = [...document.querySelectorAll('[role="status"] p')].find((each) =>
+          each.textContent?.includes('backup'),
+        );
+        expectOnScreen(boxOf(notice ?? null));
+        expect(notice?.scrollWidth).toBeLessThanOrEqual((notice?.clientWidth ?? 0) + 1);
+      });
+    }
+  }
+
   it('touch 412×915: the rows stack, Keep shows, nothing sideways', async () => {
     const page = await start('touch', 412, 915);
     sixAccounts(page);
