@@ -20,6 +20,8 @@ import {
   type TitlesRequest,
 } from '../../ports/index.ts';
 import { TITLES } from '../smart/smart-titles.test-support.ts';
+import type { TestGrouped } from '../sources/grouped-live.test-support.ts';
+import { createIndexEntries } from './index-entries.ts';
 import { createSalonEntryTitles, type SalonEntryTitlesDeps } from './entry-titles.ts';
 import { setupTitles, type Panel } from './titles.test-support.ts';
 
@@ -28,6 +30,7 @@ const SALON: ServerCapabilities = {
   features: { ...TITLES.features, salonTitles: true },
 };
 const DAY = 86_400_000;
+const indexOf = (n: number): IndexId => `index-${String(n)}` as IndexId;
 
 interface Question {
   readonly n: number;
@@ -39,24 +42,49 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
   readonly indexed?: readonly number[];
   readonly capabilities?: ServerCapabilities | null;
   readonly limits?: SalonEntryTitlesDeps['limits'];
+  /** The rails ask the indexes for the entries that no list says. */
+  readonly railAsks?: boolean;
   readonly pages?: SalonEntryTitlesDeps['pages'];
 }
 
+/** The rating of a title, here from its name: "Example ★9 (2021)". */
+const ratingOf = (name: string): number => Number(/★(\d)/.exec(name)?.[1] ?? 0);
+
 export async function setupIndexed(
   panels: Readonly<Record<number, Panel>>,
-  { indexed, capabilities = SALON, limits, pages, ...rest }: IndexedOptions = {},
+  { indexed, capabilities = SALON, limits, pages, railAsks = false, ...rest }: IndexedOptions = {},
 ) {
-  const s = await setupTitles(panels, rest);
-  const { t } = s;
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
+  const said = writable(capabilities);
+  const indexesOf = (t: TestGrouped) => ({
+    refOf: (id: AccountId) => {
+      const n = t.number(id);
+      return have.has(n) ? { indexId: indexOf(n), builtAt: 1 } : null;
+    },
+  });
+  const s = await setupTitles(panels, {
+    ...rest,
+    ...(railAsks
+      ? {
+          byIndex: (kind, t, rail) =>
+            createIndexEntries(kind, {
+              ...t.deps,
+              rail,
+              indexes: indexesOf(t),
+              capabilities: said,
+              index: { titles },
+              replacedSince: () => false,
+            }),
+        }
+      : {}),
+  });
+  const { t } = s;
   const questions: Question[] = [];
   /** How long each answer takes, and what it is instead of titles. */
   const answer: { ms: (n: number) => number; status: (n: number) => number | undefined } = {
     ms: () => 20,
     status: () => undefined,
   };
-  const said = writable(capabilities);
-  const indexOf = (n: number): IndexId => `index-${String(n)}` as IndexId;
 
   function titlesOf(n: number, request: TitlesRequest): TitlesPage {
     const { kind, where, alsoIn = [], unsaid, alsoMarkedAdult, excludeCategoryIds } = request;
@@ -93,7 +121,8 @@ export async function setupIndexed(
         if (alsoIn.includes(category)) return true;
         if (alsoMarkedAdult === true && item.adult === true) return true;
         if (where === null) return false;
-        const { genres: wanted, languages, yearFrom = 0, yearTo = 9_999 } = where;
+        const { genres: wanted, languages, ratingMin = 0, yearFrom = 0, yearTo = 9_999 } = where;
+        if (ratingOf(item.name) < ratingMin) return false;
         const needsYear = where.yearFrom !== undefined || where.yearTo !== undefined;
         if (needsYear && (year === undefined || year < yearFrom || year > yearTo)) return false;
         if (unsaid === true && item.langTags.length > 0) return false;
@@ -141,12 +170,7 @@ export async function setupIndexed(
     playback: s.playback,
     maxCopies: 10_000,
     replacedSince: () => false,
-    indexes: {
-      refOf: (id: AccountId) => {
-        const n = t.number(id);
-        return have.has(n) ? { indexId: indexOf(n), builtAt: 1 } : null;
-      },
-    },
+    indexes: indexesOf(t),
     capabilities: said,
     index: { titles },
     ...(limits === undefined ? {} : { limits }),

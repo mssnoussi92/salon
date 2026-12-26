@@ -12,6 +12,7 @@ import type {
   CatalogueKind,
   Category,
   CountryId,
+  FilmYear,
   PlatformId,
   SalonCategory,
   SalonCategoryId,
@@ -176,6 +177,25 @@ export interface SalonRails {
    */
   placed(id: AccountId): readonly string[];
   dispose(): void;
+}
+
+/** What the indexes add to a rail of films or of series (./index-entries.ts). */
+export interface IndexEntries {
+  /**
+   * By the ID of an entry that no list says: `there`; `may`: nobody has said it, so it doesn't come, but
+   * one that is there stays; `no`: no account shows its language, or adult titles.
+   */
+  now(): (id: SalonCategoryId) => 'there' | 'may' | 'no';
+  /**
+   * Asks for what the rail lacks: `hasList` says which entries it has by their names. `changed`: something
+   * was found. It ends by itself, and never rejects.
+   */
+  ask(
+    hasList: (id: SalonCategoryId) => boolean,
+    year: FilmYear,
+    signal: AbortSignal,
+    changed: () => void,
+  ): Promise<void>;
 }
 
 /** What the plan has to know of a member besides its category. In memory only: never in a log. */
