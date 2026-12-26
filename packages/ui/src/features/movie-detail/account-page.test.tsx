@@ -247,6 +247,7 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
     libraryKey,
     kind: 'movie',
     addedAt: 1,
+    updatedAt: 1,
     snapshot: { ...FILM, title },
   });
 
