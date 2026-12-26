@@ -1,5 +1,5 @@
-// Live TV's category options (US-63b; US-48 AC1–AC3; 05 §4.6, §4.16, §5.8): ⋯ Category options in
-// the TV's toolbar, on a category's row on the laptop and in the phone's title line, a right click on
+// Live TV's category options (US-63b; US-48 AC1–AC3; 05 §4.6, §4.16, §5.8): the group that the TV's
+// accounts' sheet has, ⋯ on a category's row on the laptop and in the phone's title line, a right click on
 // a rail category, a long press in the phone's category sheet; Hide this category writes the override through
 // CORE-18b's ContentLanguageService, selects the next category and says where it comes back.
 // Favourites has none. The real shell, focus engine and virtualiser; placeholders only.
@@ -61,8 +61,6 @@ const selectedCategory = (l: Live): string | undefined =>
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
 const menuTitle = (): string | undefined =>
   document.querySelector('[role="dialog"] h2')?.textContent ?? undefined;
-const menuItems = (): string[] =>
-  [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent ?? '');
 const menuItem = (text: string): HTMLElement => {
   const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === text,
@@ -120,69 +118,54 @@ async function start(options: LiveOptions = {}): Promise<Setup> {
   return { l, languages, prefs };
 }
 
-describe('keys: ⋯ in the toolbar (05 §4.6, §5.4)', () => {
-  it('Up from the first row reaches ⋯; Hide this category hides it, selects the next, says so', async () => {
+/** The open category's group in the accounts' sheet (J3): what the TV's screen gives it. */
+const choices = (l: Live) => l.shell.context.stage?.parts.choices.get() ?? null;
+const hide = (l: Live): void => sync(() => choices(l)?.rows[0]?.onChoose());
+
+describe('the TV: in the accounts’ sheet (J3; 05 §4.4, §4.6)', () => {
+  it('Hide this category hides the open one, selects the next, says so', async () => {
     const { l, prefs } = await start({ uiMode: 'tv' });
-    expect(l.focused()).toBe('channels-100');
-    l.press('up');
-    expect(l.focused()).toBe('options');
-    l.press('ok');
-    await settle();
-    expect(menuTitle()).toBe('Category 1');
-    expect(menuItems()).toEqual([
-      languagesEn['languages.options.hide'],
-      languagesEn['languages.options.cancel'],
+    expect(options(l)).toBeNull();
+    const given = choices(l);
+    expect(given?.heading).toContain('Category 1');
+    expect(given?.rows.map(({ id, label }) => [id, label])).toEqual([
+      ['hide', languagesEn['languages.options.hide']],
     ]);
-    expect(l.focused()).toBe('category-options.hide');
-    l.press('ok');
+    hide(l);
     await settle();
-    expect(dialog()).toBeNull();
     expect(prefs.overrides().get('live:100')).toBe('hide');
     expect(railRows(l)).toEqual(['Category 2', 'Category 3']);
     expect(selectedCategory(l)).toBe('Category 2');
     expect(l.heading()).toBe('Category 2 · 5 channels');
+    expect(choices(l)?.heading).toContain('Category 2');
     expect(document.body.textContent).toContain(
       languagesEn['languages.options.hidden']('Category 1'),
     );
   });
 
-  it('Up again from ⋯ reaches the header’s tabs; Back closes the menu and hides nothing', async () => {
-    const { l, prefs } = await start({ uiMode: 'tv' });
-    l.press('up');
-    l.press('ok');
-    await settle();
-    l.press('back');
-    await settle();
-    expect(dialog()).toBeNull();
-    expect(l.focused()).toBe('options');
-    expect(prefs.overrides().size).toBe(0);
-    expect(railRows(l)).toEqual(['Category 1', 'Category 2', 'Category 3']);
-    l.press('up');
-    expect(l.engine.focused.get()?.id).toBe('header/tab.live');
-  });
-
   it('a write the device refuses puts the category back and says so', async () => {
     const { l, prefs } = await start({ uiMode: 'tv' });
     prefs.failWrites(true);
-    l.press('up');
-    l.press('ok');
-    await settle();
-    l.press('ok');
+    hide(l);
     await settle();
     expect(railRows(l)).toEqual(['Category 1', 'Category 2', 'Category 3']);
     expect(document.body.textContent).toContain(languagesEn['languages.options.unsaved']);
   });
 
-  it('Favourites is the household’s, not the provider’s: no ⋯', async () => {
+  it('Favourites is the household’s, not the provider’s: no group', async () => {
     const library = fakeLibraryStore([favourite(channels(1)[0]!, 1)]);
     const { l } = await start({ uiMode: 'tv', library });
     expect(selectedCategory(l)).toBe(liveEn['live.favourites']);
-    expect(options(l)).toBeNull();
+    expect(choices(l)).toBeNull();
   });
 
-  it('without the ContentLanguageService there is no ⋯', async () => {
+  it('none without the ContentLanguageService, and none once the screen is left', async () => {
     const l = await startLive({ uiMode: 'tv', setup: standard });
-    expect(options(l)).toBeNull();
+    expect(choices(l)).toBeNull();
+    const other = await start({ uiMode: 'tv' });
+    expect(choices(other.l)).not.toBeNull();
+    await other.l.open('/settings');
+    expect(choices(other.l)).toBeNull();
   });
 });
 
@@ -261,15 +244,8 @@ describe('touch (05 §5.8)', () => {
 describe('French', () => {
   it('Masquer cette catégorie, and where it comes back', async () => {
     const { l } = await start({ uiMode: 'tv', locale: 'fr-FR' });
-    l.press('up');
-    expect(options(l)).toBeNull();
-    expect(
-      l.host.querySelector(`main button[aria-label="${languagesFr['languages.options']}"]`),
-    ).not.toBeNull();
-    l.press('ok');
-    await settle();
-    expect(menuItems()[0]).toBe(languagesFr['languages.options.hide']);
-    l.press('ok');
+    expect(choices(l)?.rows[0]?.label).toBe(languagesFr['languages.options.hide']);
+    hide(l);
     await settle();
     expect(document.body.textContent).toContain(
       languagesFr['languages.options.hidden']('Category 1'),
