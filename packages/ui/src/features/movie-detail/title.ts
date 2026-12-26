@@ -28,6 +28,8 @@ export interface ShownCopy {
 export interface PageTitle {
   /** Null until the item is known. */
   readonly shown: ReadableStore<ShownCopy | null>;
+  /** The title's copy begun last; null when none was, or while the libraries are read. */
+  readonly begun: ReadableStore<ItemKey | null>;
   /** Any copy of the title has the star, one that isn't on the page's card too. */
   readonly starred: ReadableStore<boolean>;
   /** The star of the title, `extras` kept with this page's copy. Rejects when it wasn't saved. */
@@ -104,6 +106,14 @@ export function pageTitle(
 
   return {
     shown,
+
+    begun: derived(
+      [shown, library.badges, library.saved.progress] as readonly ReadableStore<unknown>[],
+      () => {
+        const card = shown.get()?.card;
+        return (card && cards.begun(card)?.copy?.itemKey) ?? null;
+      },
+    ),
 
     starred: derived(starStores, () => {
       const now = shown.get();

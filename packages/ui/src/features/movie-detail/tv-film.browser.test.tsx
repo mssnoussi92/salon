@@ -17,6 +17,7 @@ import {
   fakePages,
   listOf,
   OTHER,
+  routeSelector,
   settle,
   startDetail,
   stopDetails,
@@ -50,6 +51,9 @@ interface Page {
   readonly alone?: boolean;
   /** The nickname of the account in use, one of three. */
   readonly account?: string;
+  /** Another app stands before Play. */
+  readonly led?: boolean;
+  readonly pseudo?: boolean;
 }
 
 async function open(options: Page = {}): Promise<Detail> {
@@ -79,7 +83,9 @@ async function open(options: Page = {}): Promise<Detail> {
   );
   const d = await startDetail({
     uiMode: 'tv',
-    locale: 'fr-FR',
+    locale: options.pseudo === true ? 'en-GB' : 'fr-FR',
+    pseudo: options.pseudo === true,
+    ...(options.led === true ? { playability: routeSelector('android-browser') } : {}),
     catalogue,
     ...(options.account === undefined
       ? {}
@@ -95,6 +101,7 @@ async function open(options: Page = {}): Promise<Detail> {
         }),
     library: { ...library.service, continueWatching: writable([]) },
   });
+  if (options.led === true) d.playback.externalOptions.mockReturnValue(['android-intent']);
   await d.choose(film, options.alone === true ? undefined : listOf(films, 2));
   await settle();
   await document.fonts.ready;
@@ -162,6 +169,17 @@ describe('the film’s page on the TV (05 §4.8)', () => {
     await picture('film-long');
     expect(box(control('wall/plot')).bottom).toBeLessThan(768);
   });
+
+  it.each([false, true])(
+    'the widest row, something before Play in a film begun: it holds (35 %% longer: %s)',
+    async (pseudo) => {
+      await open({ led: true, at: 3000, film: { container: 'avi' }, pseudo });
+      const keys = [...document.querySelectorAll('[data-focus-id$="/actions"] button')];
+      expect(keys).toHaveLength(4);
+      // As wide as the other lead, "Play another version", with a character to spare.
+      expect(Math.max(...keys.map((key) => key.getBoundingClientRect().right))).toBeLessThan(1800);
+    },
+  );
 
   it('More and the sheet about the film', async () => {
     const d = await open({ at: 3000, film: { title: LONG, name: `FR - ${LONG} VOSTFR 4K` } });
