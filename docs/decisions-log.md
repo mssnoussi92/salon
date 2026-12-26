@@ -231,7 +231,7 @@ Owner decision, given in chat on 2026-12-22, after OD-20. Recorded by the orches
 2. **Films and episodes can be kept on the phone, on the phone only.** This answers Q18 for downloads (`MOV-13`) and replaces PRD L9, [ADR-0001](adr/0001-content-free-household-only-player.md) item 7 and the parking in OD-20 item 1 for them. Recording (`LIVE-22`) stays parked.
 
 **How, proposed by the orchestrator:**
-- **When:** *(replaced by OD-33 point 1)* the Ramadan evenings come right after the new look, to be ready before Ramadan 2027 (expected on 8 February). Films on the phone are in the films and series phase (07 §6.2).
+- **When:** *(for the Ramadan evenings, replaced by OD-33 point 1)* the Ramadan evenings come right after the new look, to be ready before Ramadan 2027 (expected on 8 February). Films on the phone are in the films and series phase (07 §6.2).
 - **Prayer times come from a mosque's own yearly calendar, imported as a file.** Mawaqit states that its API isn't authorised outside its official applications, so Salon neither calls it nor reads its pages. Its help page says a user of its app can download a mosque's yearly calendar, then print, share or save it. UNVERIFIED: the format of that file, and whether loading it into another app is accepted. The ADR settles both first. A calculation serves only to check the file, or when there is none, and then says "calculated": it can be a few minutes early at maghrib.
 - **The start of the month and Eid** are shown as expected and confirmed by the household.
 - **Private:** the mosque and the city are settings on the home server. They are never in the repository, a build, a log, a fixture or a report.

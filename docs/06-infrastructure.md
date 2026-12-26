@@ -1202,7 +1202,7 @@ Some provider accounts answer only from the home's internet connection. A househ
 - **No private address at home is reached through it:** the tailnet's grant covers public addresses only, and the `forward` chain refuses the home network and every private range. The router's own public address stays reachable, as from any connection at home. A LAN device can't use the CT as a router either.
 - **IPv4 only.** IPv6 is refused at once, so a device falls back to IPv4. With IPv6 forwarding on, the kernel would ignore the router's announcements, and Tailscale could lose its direct IPv6 paths.
 - **Limits:** a stream away from home uses the home's **upload**. When no direct path is found, Tailscale relays through its own servers, which can be too slow for video (`tailscale status` says "relay"). One stream per account still holds.
-- **Undo:** `tailscale set --advertise-exit-node=false`, delete the sysctl file, `sysctl -w net.ipv4.ip_forward=0`. The `prerouting` and `forward` chains of §4.9 may stay: they only refuse, and with forwarding off nothing passes. In the console, remove the grant to `autogroup:internet` if it was added.
+- **Undo:** `tailscale set --advertise-exit-node=false`, delete the sysctl file, `sysctl -w net.ipv4.ip_forward=0`. The `prerouting` and `forward` chains of §4.9 may stay: with forwarding off, nothing passes through them. If it came back on, `forward` would let a device of the tailnet out to the internet again. In the console, remove the grant to `autogroup:internet` if it was added.
 - **UNVERIFIED** until the owner's test: a video through it on mobile data, and which accounts it opens.
 
 ## 5. Delivery pipelines
