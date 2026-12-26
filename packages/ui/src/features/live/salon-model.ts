@@ -20,6 +20,7 @@ import type {
   SalonChannelsState,
   SalonChannelsVisit,
   SalonPlace,
+  SalonEntry,
   SalonRail,
   SalonRailState,
 } from '@salon/core/app';
@@ -59,11 +60,12 @@ const NO_NOTES: readonly GroupNote[] = [];
 const NOBODY: readonly AccountId[] = [];
 const NOT_AWAITING = writable(false);
 
-/** What may be taken off the rail: nothing until there is a place that shows it again (US-72 AC12). */
-const MAY_HIDE: ReadonlySet<string> = new Set();
-
 /** What the screen opens on: a row, or the entry that has a provider's category. */
 type Asked = { readonly id: string } | { readonly member: NonNullable<SalonPlace['member']> };
+
+/** An entry of its own, not a country under one. */
+const isEntry = (row: RailEntry | null): row is SalonRailEntry & { readonly entry: SalonEntry } =>
+  row !== null && 'entry' in row && row.entry !== null && row.salon?.isUnder !== true;
 
 const isSameRows = (a: readonly SalonRailEntry[], b: readonly SalonRailEntry[]): boolean =>
   a.length === b.length && a.every((row, at) => row === b[at]);
@@ -348,6 +350,14 @@ export function createSalonModel(
     if (state.s !== 'loading' || rail.get().s !== 'loading') rail.set(state);
   }
 
+  /** All have answered, with no category at all: there is nothing that the household hides. */
+  function hasNone(): boolean {
+    const own = shared.session.active.get()?.id;
+    const isOne = shared.accounts?.view.view.get() === 'one' && own !== undefined;
+    const ids = isOne ? [own] : (shared.accounts?.view.takingPart.get() ?? []);
+    return ids.every((id) => salon.rails.categories(id).length === 0);
+  }
+
   /** The rail of now, and what is open in it. */
   function show(): void {
     if (disposed || said === null || !hasFavourites) return;
@@ -355,7 +365,7 @@ export function createSalonModel(
     if (salonRows(now, null, withFavourites()).length === 0) {
       const [failed] = now.notes;
       if (!now.settled || now.waiting.length > 0) showNone({ s: 'loading' });
-      else if (failed === undefined) showNone({ s: 'ready', shown: [], total: 1 });
+      else if (failed === undefined) showNone({ s: 'ready', shown: [], total: hasNone() ? 0 : 1 });
       else {
         showNone({ s: 'failed', error: failed.error });
         failing.set(failed.accountId);
@@ -505,8 +515,21 @@ export function createSalonModel(
       list.set({ s: 'cancelled' });
     },
 
-    canHide: (entry): entry is RailEntry => entry !== null && MAY_HIDE.has(entry.id),
-    hide: () => undefined,
+    // Not a country nor Favourites; nor the last entry left, which would leave an empty rail.
+    canHide: (entry): entry is SalonRailEntry =>
+      isEntry(entry) && said !== null && salonEntriesOf(said).length > 1,
+    hide(entry) {
+      if (!isEntry(entry)) return;
+      const { id } = entry.entry.category;
+      // The rail comes back without it, and opens the next one when it was open.
+      const words = () => ctx.i18n.translator.get().t;
+      const say = (text: string): void => void ctx.overlays.showToast({ text });
+      const name = (): string => entry.salon?.name(words(), false) ?? '';
+      salon.hide(id).then(
+        () => say(words()('live.salon.hidden', name())),
+        () => say(words()('live.salon.hidden.unsaved', name())),
+      );
+    },
 
     snapshot(): LivePlace {
       return {

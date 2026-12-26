@@ -16,6 +16,7 @@ import {
   salonCategoryOf,
   SALON_GROUPS,
   type AccountId,
+  type Category,
   type CountryId,
   type SalonCategoryId,
 } from '@salon/core/domain';
@@ -91,6 +92,8 @@ export const channelsOf = (
 export interface FakeSalon extends SalonLive {
   /** The rail's state, the same for every visit. */
   setRail(state: SalonRailState): void;
+  /** No account has a category at all; otherwise a rail without entries has hidden ones. */
+  setEmpty(): void;
   /** The state of an entry's channels by its lists' key; loading until the test says. */
   setChannels(key: string, state: SalonChannelsState): void;
   /** The keys that were opened, in turn: what is asked of a provider. */
@@ -101,7 +104,17 @@ export interface FakeSalon extends SalonLive {
   readonly updated: string[];
   readonly retryRail: Mock<() => void>;
   readonly retryChannels: Mock<() => void>;
+  readonly hide: Mock<SalonLive['hide']>;
 }
+
+const HIDDEN: Category = {
+  id: '1',
+  name: 'Hidden',
+  kind: 'live',
+  order: 0,
+  adult: false,
+  langTags: [],
+};
 
 export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
   const rail = writable(first);
@@ -111,6 +124,7 @@ export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
     channels.set(key, store);
     return store;
   };
+  let isEmpty = false;
   let held: SalonCategoryId | null = null;
   const opened: string[] = [];
   const updated: string[] = [];
@@ -118,6 +132,7 @@ export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
   const retryChannels = vi.fn<() => void>();
   return {
     rails: {
+      categories: () => (isEmpty ? [] : [HIDDEN]),
       open: () => ({
         state: rail,
         hold: (id) => void (held = id),
@@ -138,6 +153,7 @@ export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
     },
     entryIn,
     view: () => 'salon',
+    setEmpty: () => void (isEmpty = true),
     setRail: (state) => sync(() => rail.set(state)),
     setChannels: (key, state) => sync(() => stateOf(key).set(state)),
     opened,
@@ -145,6 +161,7 @@ export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
     updated,
     retryRail,
     retryChannels,
+    hide: vi.fn<SalonLive['hide']>(() => Promise.resolve()),
   };
 }
 
