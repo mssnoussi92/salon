@@ -45,6 +45,12 @@ function silent() {
   return { said, port, clock, log, bridge, hear, tell, greet };
 }
 
+/** Why a question got no answer; undefined when it got one. */
+const codeOf = (asked: Promise<unknown>): Promise<string | undefined> =>
+  asked.then(
+    () => undefined,
+    (error: unknown) => (error instanceof NativeRefused ? error.code : String(error)),
+  );
 const load = (bridge: ReturnType<typeof silent>['bridge']) => bridge.ask({ type: 'library.load' });
 const copy = (id: number, to: number, value: string | null) => ({
   type: 'library.copy',
@@ -80,9 +86,9 @@ describe('hello', () => {
   it('gives up on an app that says nothing', async () => {
     const { bridge, clock } = silent();
     const hello = bridge.hello();
-    const refused = expect(hello).rejects.toBeInstanceOf(NativeRefused);
+    const refused = codeOf(hello);
     await clock.advance(NATIVE_ANSWER_MS);
-    await refused;
+    expect(await refused).toBe('failed');
     expect(clock.pending).toBe(0);
   });
 });
@@ -116,12 +122,12 @@ describe('answers', () => {
   it('refuses an answer of the wrong type, or an unreadable one, and ends the question', async () => {
     const { bridge, tell, greet, said } = silent();
     await greet();
-    const wrong = expect(load(bridge)).rejects.toMatchObject({ code: 'invalid' });
+    const wrong = codeOf(load(bridge));
     tell({ type: 'ok', id: 2, to: 2 });
-    await wrong;
-    const unreadable = expect(load(bridge)).rejects.toMatchObject({ code: 'invalid' });
+    expect(await wrong).toBe('invalid');
+    const unreadable = codeOf(load(bridge));
     tell({ type: 'library.copy', id: 3, to: 3, copy: 7 });
-    await unreadable;
+    expect(await unreadable).toBe('invalid');
     expect(said[said.length - 1]).toMatchObject({ type: 'error', to: 3, code: 'invalid' });
   });
 
@@ -139,9 +145,9 @@ describe('answers', () => {
   it('comes to nothing when the app goes away in the middle, and a late answer changes nothing', async () => {
     const { bridge, tell, greet, clock, port } = silent();
     await greet();
-    const asked = expect(load(bridge)).rejects.toMatchObject({ code: 'failed' });
+    const asked = codeOf(load(bridge));
     await clock.advance(NATIVE_ANSWER_MS);
-    await asked;
+    expect(await asked).toBe('failed');
     expect(() => tell(copy(2, 2, 'late'))).not.toThrow();
     // A port that is dead.
     port.postMessage = () => {

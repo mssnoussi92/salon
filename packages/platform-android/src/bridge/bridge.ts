@@ -238,10 +238,7 @@ export function createNativeBridge(deps: NativeBridgeDeps): NativeBridge {
     ask: <Q extends Exclude<Question, 'hello'>>(
       message: SaidOf<Q>,
       o: { readonly timeoutMs?: number } = {},
-    ) =>
-      question(message as SaidOf<Question>, o.timeoutMs ?? NATIVE_ANSWER_MS) as Promise<
-        AnswerTo<Q>
-      >,
+    ) => question(message, o.timeoutMs ?? NATIVE_ANSWER_MS) as Promise<AnswerTo<Q>>,
     tell: send,
     on(type, listener) {
       const entry: Listening = { type, fn: listener };

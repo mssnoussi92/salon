@@ -196,7 +196,7 @@ describe('GET', () => {
   ])('is unreachable for %s', async (_what, headers, status) => {
     const { transport, at } = setup();
     const sent = failure(transport.send(request()));
-    at(0).respond(headers as Record<string, string>, status);
+    at(0).respond(headers, status);
     expect((await sent).code).toBe('PROVIDER_UNREACHABLE');
   });
 

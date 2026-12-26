@@ -14,7 +14,6 @@
     { "path": "packages/focus" },
     { "path": "packages/ui" },
     { "path": "packages/platform-web" },
-    { "path": "packages/platform-android" },
     { "path": "packages/test-fixtures" },
     { "path": "apps/web" },
     { "path": "server/companion" },
