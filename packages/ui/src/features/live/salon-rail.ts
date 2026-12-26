@@ -1,7 +1,9 @@
 // The rows of the rail over Salon's own categories (US-72; ADR-0024 §2), pure, for every look: Favourites
 // while there are some, a language's entries after the other's, the Arab countries under the entry that is
-// open when its lists name two or more (OD-30), the adult entry, and last the way to the providers' list.
+// open when its lists name two or more (OD-30), under a year the genres that the home server has counted,
+// the adult entry, and last the way to the providers' list.
 import type { CategoryGroup, SalonEntry, SalonRail, SalonRow } from '@salon/core/app';
+import { salonCategoryOf, THEMES_OF } from '@salon/core/domain';
 import type { RailEntry } from './grouped-rail.ts';
 import { FAVOURITES_ID } from './lists.ts';
 import { salonName } from './salon-words.ts';
@@ -61,7 +63,7 @@ export function countriesOf(entry: SalonEntry): readonly SalonRailEntry[] {
     rows = entry.narrowBy.filter(isCountry).map((row) => ({
       id: row.lists.key,
       name: '',
-      salon: { name: salonName(category, row.by.id), isUnder: true },
+      salon: { name: salonName(category, row.by), isUnder: true },
       group: row.lists,
       entry,
       by: row,
@@ -70,6 +72,44 @@ export function countriesOf(entry: SalonEntry): readonly SalonRailEntry[] {
   }
   return rows;
 }
+
+/** A row that didn't change is the same object, for the entry of now. */
+const rowOfGenre = new WeakMap<SalonRow, SalonRailEntry>();
+
+/** The genres under a year: no list says them, so each is a question to the home server. */
+export function genresOf(entry: SalonEntry, rows: readonly SalonRow[]): readonly SalonRailEntry[] {
+  const { category } = entry;
+  return rows.flatMap((row) => {
+    const { by } = row;
+    if (by.by !== 'theme') return [];
+    let known = rowOfGenre.get(row);
+    if (known?.entry !== entry) {
+      known = {
+        id: `${category.id}/${by.id}`,
+        name: '',
+        salon: { name: salonName(category, by), isUnder: true },
+        group: null,
+        entry,
+        by: row,
+      };
+      rowOfGenre.set(row, known);
+    }
+    return [known];
+  });
+}
+
+/** The genre that a row's ID names under a year, when nobody has counted it here: Back brings it back. */
+export function genreNamed(rowId: string): SalonRow | undefined {
+  const category = salonCategoryOf(entryIdOf(rowId));
+  const [, , , named] = rowId.split('/');
+  if (typeof category?.about !== 'number') return undefined;
+  const id = THEMES_OF[category.kind].find((theme) => theme === named);
+  return id === undefined ? undefined : { by: { by: 'theme', id }, lists: null };
+}
+
+/** The genres known under each entry, by its ID. */
+export type KnownGenres = ReadonlyMap<string, readonly SalonRow[]>;
+const NO_GENRES: KnownGenres = new Map();
 
 export const salonEntriesOf = ({ blocks, adult }: SalonRail): readonly SalonEntry[] => [
   ...blocks.flatMap(({ entries }) => entries),
@@ -81,12 +121,15 @@ export function salonRows(
   rail: SalonRail,
   open: string | null,
   withFavourites: boolean,
+  genres: KnownGenres = NO_GENRES,
 ): readonly SalonRailEntry[] {
   const openEntry = open === null ? null : entryIdOf(open);
   const entries = salonEntriesOf(rail).flatMap((entry) => {
     const row = rowOf(entry);
     if (row === null) return [];
-    return row.id === openEntry ? [row, ...countriesOf(entry)] : [row];
+    return row.id === openEntry
+      ? [row, ...countriesOf(entry), ...genresOf(entry, genres.get(row.id) ?? [])]
+      : [row];
   });
   const shown = withFavourites ? [FAVOURITES_ROW, ...entries] : entries;
   return shown.length === 0 ? shown : [...shown, TO_PROVIDER];

@@ -73,6 +73,7 @@ export const browseFr = {
   'browse.salon.year': (year: string) => `Films ${year}`,
   'browse.salon.theme.new': 'Nouveautés',
   'browse.salon.theme.general': 'Tous genres',
+  'browse.salon.theme.general.short': 'Tout',
   'browse.salon.theme.ramadan': 'Ramadan',
   'browse.salon.theme.action': 'Action',
   'browse.salon.theme.comedy': 'Comédie',

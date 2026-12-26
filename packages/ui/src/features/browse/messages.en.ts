@@ -94,6 +94,8 @@ export const browseEn = {
   'browse.salon.year': (year: string) => `Films ${year}`,
   'browse.salon.theme.new': 'New arrivals',
   'browse.salon.theme.general': 'All kinds',
+  /** In the rail, after its language: the whole name is cut there on the TV. */
+  'browse.salon.theme.general.short': 'All',
   'browse.salon.theme.ramadan': 'Ramadan',
   'browse.salon.theme.action': 'Action',
   'browse.salon.theme.comedy': 'Comedy',

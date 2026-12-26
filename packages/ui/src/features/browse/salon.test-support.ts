@@ -18,6 +18,7 @@ import {
   type CountryId,
   type ItemSummary,
   type SalonCategoryId,
+  type ThemeId,
 } from '@salon/core/domain';
 import { writable, type WritableStore } from '@salon/core/ports';
 import { vi, type Mock } from 'vitest';
@@ -72,6 +73,16 @@ export const titlesOf = (
   notes: readonly GroupNote[] = [],
 ): SalonTitlesState => ({ s: 'ready', rows, reading: { ...WHOLE, ...reading }, notes });
 
+/** The genres that the home server counted under a year. */
+export const genres = (...ids: readonly ThemeId[]): readonly SalonRow[] =>
+  ids.map((id) => ({ by: { by: 'theme', id }, lists: null }));
+
+/** A year's films, once its genres are counted. */
+export const yearOf = (
+  rows: readonly TitleCard[],
+  narrowBy: readonly SalonRow[],
+): SalonTitlesState => ({ s: 'ready', rows, reading: WHOLE, notes: [], narrowBy });
+
 export interface FakeSalonTitles extends SalonTitleLists {
   /** The rail's state, the same for every visit. */
   setRail(state: SalonRailState): void;
@@ -103,7 +114,8 @@ export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeS
     return store;
   };
   const idOf = (entry: SalonEntry, row?: SalonRow | null): string =>
-    row?.lists?.key ?? entry.category.id;
+    row?.lists?.key ??
+    (row?.by.by === 'theme' ? `${entry.category.id}/${row.by.id}` : entry.category.id);
   let held: SalonCategoryId | null = null;
   const sections = { now: 0 };
   const asked: string[] = [];
