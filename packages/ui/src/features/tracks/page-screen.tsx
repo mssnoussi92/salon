@@ -29,6 +29,7 @@ import {
   type TrackSettingsModel,
 } from './page-model.ts';
 import { usePageReveal } from './page-scroll.ts';
+import { PageTop } from './page-top.tsx';
 import styles from './tracks.module.css';
 
 const HEADING = {
@@ -105,21 +106,11 @@ function TrackSettingsView({ model }: ScreenProps<TrackSettingsModel>) {
     <div class={styles.page} ref={page}>
       <FocusZone id="page" layout="column" defaultChild={rowId('audio', 0)} reveal={reveal}>
         <div class={styles.content}>
-          <div class={styles.top}>
-            {/* ‹ Back where there's a pointer or a finger (05 P4, §5.6); TV has its Back key. */}
-            {mode !== 'tv' && (
-              <div class={styles.backSlot}>
-                <Button
-                  id="back"
-                  label={t('tracks.settings.back')}
-                  icon="back"
-                  variant="ghost"
-                  onPress={() => model.back()}
-                />
-              </div>
-            )}
-            <h1 class={styles.title}>{t('tracks.settings.title')}</h1>
-          </div>
+          <PageTop
+            mode={mode}
+            title={t('tracks.settings.title')}
+            onBack={() => model.back()}
+          />
           <p class={styles.intro}>{t('tracks.settings.intro')}</p>
           <OrderList model={model} list="audio" order={prefs.audio} />
           <div class={styles.switchSlot}>

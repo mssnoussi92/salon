@@ -108,6 +108,11 @@
   padding-inline-end: var(--page-margin-inline);
 }
 
+:root[data-ui='touch'] .page {
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-6);
+}
+
 /* The rows stay readable on a wide screen (UX §4.12.2 wireframe: about two thirds of the TV). */
 .content {
   max-inline-size: 46rem;
@@ -115,26 +120,6 @@
 
 :root[data-ui='tv'] .content {
   max-inline-size: 75rem;
-}
-
-/* ‹ Back (pointer and touch), then the title, as Settings' own pages (UX P4). */
-.top {
-  display: flex;
-  align-items: center;
-  margin-block-end: var(--space-3);
-}
-
-.backSlot {
-  flex: none;
-  margin-inline-end: var(--space-3);
-}
-
-.title {
-  margin-block-start: 0;
-  margin-block-end: 0;
-  font-size: var(--type-title-1-size);
-  font-weight: var(--type-title-1-weight);
-  line-height: var(--type-title-1-line);
 }
 
 .intro {
@@ -179,19 +164,4 @@
   margin-block-start: var(--space-7);
   margin-block-end: 0;
   color: var(--color-text-secondary);
-}
-
-/* The phone (touch, under 600 wide; UI-06b): ‹ Back has the first line and the title the next, as
-   on the check card and in Accounts, so a long French title ("Audio et sous-titres") never wraps
-   word by word beside Back. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .top {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .top .title {
-    flex-basis: 100%;
-    margin-block-start: var(--space-3);
-  }
 }

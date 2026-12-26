@@ -45,7 +45,7 @@ describe('the page (from Settings’ Playback row)', () => {
     expect(text).not.toContain(tracksEn['tracks.settings.manual.hint']);
     // The focus starts on the first sound; TV has its Back key and no ‹ Back.
     expect(page.focused()).toBe('audio.0.row');
-    expect(page.buttons(tracksEn['tracks.settings.back'])).toHaveLength(0);
+    expect(page.buttons('Back')).toHaveLength(0);
   });
 });
 
@@ -119,7 +119,7 @@ describe('the mouse and the finger', () => {
       expect(lastWrite(page)?.audio).toEqual(['fr', 'en', 'ar']);
       await page.click(page.buttons(DOWN)[3] as HTMLButtonElement);
       expect(lastWrite(page)?.subtitles).toEqual(['fr', 'ar', 'en']);
-      const back = page.buttons(tracksEn['tracks.settings.back'])[0];
+      const back = page.buttons('Back')[0];
       expect(back).toBeDefined();
       await page.click(back as HTMLButtonElement);
       expect(page.heading()).toBe('Settings');

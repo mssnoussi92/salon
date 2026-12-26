@@ -26,8 +26,6 @@ export const settingsFr = {
   'settings.languages': 'Langues des contenus',
   'settings.languages.hint':
     'Choisissez les catégories affichées dans TV en direct, Films et Séries.',
-  'settings.languages.summary': (names: string, shown: string, total: string) =>
-    `${names} · ${shown} sur ${total} affichées`,
   'settings.languages.count': (shown: string, total: string) =>
     `${shown} sur ${total} catégories affichées`,
   'settings.languages.none': 'Aucune langue activée',
@@ -176,7 +174,7 @@ export const settingsFr = {
   'settings.data.progress.scope': (name: string) => `Le compte utilisé : « ${name} »`,
   'settings.data.progress.none': 'Aucun compte utilisé',
   'settings.data.progress.hint':
-    'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur. Les favoris restent.',
+    'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur, et la dernière chaîne regardée, quel que soit son compte. Les favoris restent.',
   'settings.data.accounts.scope': (n: string) => `Tous les comptes enregistrés (${n})`,
   'settings.data.accounts.none': 'Aucun compte enregistré',
   'settings.data.accounts.hint':

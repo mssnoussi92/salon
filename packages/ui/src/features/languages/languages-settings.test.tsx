@@ -46,7 +46,7 @@ describe('arrival (US-63 AC10; 05 §4.17 Settings)', () => {
     expect(s.text()).not.toContain(languagesEn['languages.title']);
     expect(s.focused()).toBe('switch-fr');
     expect(() => s.button(languagesEn['languages.save'])).toThrow();
-    expect(() => s.button(languagesEn['languages.back'])).toThrow();
+    expect(() => s.button('Back')).toThrow();
     const reset = s.button(languagesEn['languages.reset']);
     expect(disabled(reset)).toBe(true);
     expect(s.text()).toContain(languagesEn['languages.reset.none']);
@@ -89,7 +89,7 @@ describe('Back (05 §5.2 rows 6 and 8)', () => {
     expect(s.focused()).toBe('back');
     s.press('down');
     expect(s.focused()).toBe('switch-fr');
-    sync(() => s.button(languagesEn['languages.back']).click());
+    sync(() => s.button('Back').click());
     await settle();
     expect(s.heading()).toBe(SETTINGS_HEADING);
   });
@@ -171,7 +171,7 @@ describe('touch and French', () => {
   it('the phone: ‹ Back and the title, Reset after the list, Back from the list opens Settings', async () => {
     const s = await startLanguages({ settings: true, uiMode: 'touch' });
     expect(s.heading()).toBe(languagesEn['languages.settings.title']);
-    const back = s.button(languagesEn['languages.back']);
+    const back = s.button('Back');
     const reset = s.button(languagesEn['languages.reset']);
     const list = s.host.querySelector('[role="tablist"]');
     expect(list).not.toBeNull();

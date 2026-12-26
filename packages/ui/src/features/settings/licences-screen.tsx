@@ -25,8 +25,8 @@ import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { usePageReveal } from '../tracks/page-scroll.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import { createLicencesModel, type LicencesModel } from './licences-model.ts';
-import { PageTop } from './parts.tsx';
 import styles from './settings.module.css';
 import type { LicenceEntry, LicencesState, SettingsShared } from './types.ts';
 
@@ -115,16 +115,16 @@ function LicencesBody(props: { readonly model: LicencesModel; readonly state: Li
   );
 }
 
-/** Where the focus starts (05 §5.4): the first card, or Try again; on TV nothing until either. */
+/** Where the focus starts (05 §5.4): the first card, or Try again; but for the laptop's ‹ Back nothing until either. */
 function firstFocus(state: LicencesState, mode: UiMode): string | undefined {
   if (state.s === 'unavailable') return RETRY;
   if (state.s === 'ready' && state.packages.length > 0) return cardId(0);
-  return mode === 'tv' ? undefined : 'back';
+  return mode === 'desktop' ? 'back' : undefined;
 }
 
 /**
  * Once the list shows, the first card takes the focus (05 §5.4) from Try again, which goes, from
- * nowhere (TV, while it loaded), or from ‹ Back where the screen's entry put it while the list
+ * nowhere (while it loaded), or from ‹ Back where the screen's entry put it while the list
  * loaded; a focus the user moved by a key or the pointer stays where they put it.
  */
 function useFocusOnArrival(ready: boolean, moved: { readonly current: boolean }): void {
@@ -161,12 +161,10 @@ function LicencesView({ model }: ScreenProps<LicencesModel>) {
         }}
         {...(first === undefined ? {} : { defaultChild: first })}
       >
-        <PageTop model={model} mode={mode} title={t('settings.licences')} />
-        <div class={styles.aboutPage}>
-          <div class={styles.about}>
-            <p class={styles.lead}>{t('settings.licences.intro')}</p>
-            <LicencesBody model={model} state={state} />
-          </div>
+        <PageTop mode={mode} title={t('settings.licences')} onBack={() => model.back()} />
+        <div class={styles.about}>
+          <p class={styles.lead}>{t('settings.licences.intro')}</p>
+          <LicencesBody model={model} state={state} />
         </div>
       </FocusZone>
     </div>

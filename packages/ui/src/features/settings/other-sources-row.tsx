@@ -1,15 +1,10 @@
-// Playback → When a stream fails (US-66; 05 §4.12.4, ADR-0020 §3.1): the other-sources policy's
-// device setting (PLY-28) as a radio group of three rows, Switch automatically · Ask me (the
-// default) · Do nothing, each with its help line under its name. The filled circle carries the
-// choice, never colour alone (05 §2.8, §7.5); each row is a `radio` whose name is its choice and
-// whose description is its help line, in a `radiogroup` named by the title, so a screen reader
-// says "When a stream fails" and then "Ask me, selected". OK, a click and a tap choose at once (no
-// Save button): the engine clicks the focused row on OK, so one path serves keys, mouse and touch.
-// TV and desktop: three boxed rows in the Playback pane; touch: one card with a line between the
-// rows (the phone frame). Entering the group lands on the choice made (a radio group's rule), then
-// on the row last visited; Up and Down walk the rows and leave the group at its ends.
+// Playback → When a stream fails on touch (US-66; 05 §4.12.4, ADR-0020 §3.1): its three choices as a radio
+// group on the section's page, each with its help line under its name, a tick on the one in use. A tap
+// chooses at once (no Save button). Entering by keys lands on the choice made, then on the row last
+// visited. The TV and the laptop have one row (parts.tsx).
 import type { OtherSourcesMode } from '@salon/core/app';
 import { cx } from '../../components/control.ts';
+import { Icon } from '../../icons/index.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -24,7 +19,7 @@ import styles from './settings.module.css';
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 
 /** A choice's focus ID inside the group's zone `group`: the same in both layouts. */
-export const choiceFocusId = (group: string, mode: OtherSourcesMode): string => `${group}.${mode}`;
+const choiceFocusId = (group: string, mode: OtherSourcesMode): string => `${group}.${mode}`;
 
 function Choice(props: {
   readonly id: string;
@@ -43,19 +38,17 @@ function Choice(props: {
       ref={ref}
       type="button"
       role="radio"
-      class={cx(styles.choice, props.chosen && styles.chosen, ...CONTROL)}
+      class={cx(styles.choice, ...CONTROL)}
       aria-checked={props.chosen ? 'true' : 'false'}
       aria-labelledby={nameId}
       aria-describedby={helpId}
       onClick={props.onChoose}
     >
       <span class={styles.choiceLine}>
-        <span class={styles.radio} aria-hidden="true">
-          <span class={styles.dot} />
-        </span>
         <span id={nameId} class={styles.choiceName}>
           {t(words.name)}
         </span>
+        {props.chosen && <Icon name="check" />}
       </span>
       <span id={helpId} class={styles.choiceHelp}>
         {t(words.help)}

@@ -4,7 +4,6 @@
 
 export const diagnosticsEn = {
   'diagnostics.title': 'Diagnostics',
-  'diagnostics.back': 'Back',
 
   /** The facts (05 §4.13 wireframe: "App · Interface · Content rules"), label then value. */
   'diagnostics.facts': 'About this device',

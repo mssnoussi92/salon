@@ -22,10 +22,10 @@ import type { MessageKey } from '../../i18n/types.ts';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
 import { createBackupModel, type BackupModel } from './backup-model.ts';
-import { createDataModel, type DataModel } from './data-model.ts';
+import { createDataModel, type DataModel, type DataScope } from './data-model.ts';
 import { hasFilmDatabase } from './film-database.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
-import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS } from './paths.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './paths.ts';
 import { visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
 import { fetchVersionJson, parseVersionInfo } from './version.ts';
@@ -63,6 +63,8 @@ export const OTHER_SOURCES_WORDS = {
 /** Without the group (a test's shell): the policy's default. */
 const ASK: ReadableStore<OtherSourcesMode> = writable(DEFAULT_OTHER_SOURCES_MODE);
 
+const NOBODY: ReadableStore<DataScope> = writable({ inUse: null, saved: 0 });
+
 /** No Content languages row: no summary to read. */
 const NO_SUMMARY: ReadableStore<LanguagesSummary | null> = writable(null);
 
@@ -90,12 +92,16 @@ export interface SettingsBaseModel extends ScreenModel {
 export interface SettingsModel extends SettingsBaseModel {
   /** What Settings shows, in 05 §4.12's order (05 P6: nothing that isn't built). */
   readonly sections: readonly Section[];
+  /** The address names one section: where there is one page at a time, its rows are the page. */
+  readonly page: boolean;
   /** The section the pane shows (TV, desktop): it follows the focus in the section list. */
   readonly selected: ReadableStore<SectionId>;
   select(id: SectionId): void;
   /** The Interface mode row's state: US-15's mode, what the device gives, the stored choice. */
   readonly uiMode: ReadableStore<UiModeState>;
   open(row: PageRow): void;
+  /** The phone's list: a section's page, or at once the page its one row opens. */
+  openSection(id: SectionId): void;
   chooseLanguage(choice: LanguageChoice): void;
   chooseMode(choice: UiModeChoice): void;
   /** Content → Show adult categories (US-49 AC2): off by default, and off without the switch. */
@@ -123,6 +129,8 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly languagesSummary: ReadableStore<LanguagesSummary | null>;
   /** Data and privacy (US-53): null when the root gives no actions (the section is hidden). */
   readonly data: DataModel | null;
+  /** Whom its rows act on; nobody without it. */
+  readonly dataScope: ReadableStore<DataScope>;
   /** Its Export and Import library (US-41): null when the root gives none (both rows are hidden). */
   readonly backup: BackupModel | null;
 }
@@ -184,20 +192,37 @@ function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel 
   };
 }
 
-export function createSettingsModel(ctx: AppContext, shared: SettingsShared): SettingsModel {
+/** `asked`: the section of the address, on its own page. */
+export function createSettingsModel(
+  ctx: AppContext,
+  shared: SettingsShared,
+  asked?: string,
+): SettingsModel {
   const base = createBase(ctx, shared);
   const sections = visibleSections(shared);
   const summary = sections.some((s) => s.rows.includes('languages'))
     ? createLanguagesSummary(ctx)
     : undefined;
   const ids = new Set(sections.map((s) => s.id));
-  const selected = writable<SectionId>(sections[0]?.id ?? 'about');
+  const known = (id: string | undefined): id is SectionId => ids.has(id as SectionId);
+  const opened = [asked, shared.section].find(known);
+  if (opened !== undefined) shared.section = opened;
+  const selected = writable<SectionId>(opened ?? sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
   const { adult, autoplay, liveTogether } = shared;
   const sources = shared.otherSources?.setting;
   const working: Working = (shared.working ??= writable(null));
   const { data } = shared;
+  const open = (row: PageRow): void => {
+    if (row === 'accounts') {
+      // Accounts → Manage accounts: the Accounts manager (US-06), shown only when it is given.
+      if (shared.accounts !== undefined) ctx.navigation.navigate(shared.accounts);
+      return;
+    }
+    ctx.navigation.navigate(row === 'about' ? ABOUT_PATH : PAGE_PATHS[row]);
+  };
+  const actions = data === undefined ? null : createDataModel(ctx, data, working);
   const backup =
     data?.backup === undefined ? null : createBackupModel(ctx, data.backup, data.accounts, working);
   /**
@@ -214,18 +239,22 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
   return {
     ...base,
     sections,
+    page: known(asked),
     selected,
     select(id) {
-      if (ids.has(id)) selected.set(id);
+      if (!ids.has(id)) return;
+      shared.section = id;
+      selected.set(id);
     },
     uiMode: ctx.ui.state,
-    open(row) {
-      if (row === 'accounts') {
-        // Accounts → Manage accounts: the Accounts manager (US-06), shown only when it is given.
-        if (shared.accounts !== undefined) ctx.navigation.navigate(shared.accounts);
-        return;
-      }
-      ctx.navigation.navigate(row === 'about' ? ABOUT_PATH : PAGE_PATHS[row]);
+    open,
+    openSection(id) {
+      shared.section = id;
+      selected.set(id);
+      const [row, ...more] = sections.find((section) => section.id === id)?.rows ?? [];
+      if (more.length === 0 && (row === 'accounts' || row === 'diagnostics' || row === 'about')) {
+        open(row);
+      } else ctx.navigation.navigate(`${SETTINGS_PATH}/${id}`);
     },
     chooseLanguage(choice) {
       // In the new language once it applies: the translator has switched (05 §4.12.3). Nothing when
@@ -307,7 +336,8 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       );
     },
     languagesSummary: summary?.summary ?? NO_SUMMARY,
-    data: data === undefined ? null : createDataModel(ctx, data, working),
+    data: actions,
+    dataScope: actions?.scope ?? NOBODY,
     backup,
     snapshot: () => selected.get(),
     restore(saved) {
