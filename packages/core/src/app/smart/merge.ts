@@ -5,6 +5,7 @@
 import type { AccountId, ItemSummary } from '../../domain/index.ts';
 import { createCardJoin, keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
+import type { AccountItem } from '../sources/types.ts';
 
 /** What an account has given so far. */
 export interface AccountPages {
@@ -59,6 +60,13 @@ export interface MergedCards {
   readonly awaited: readonly AccountId[];
 }
 
+/** A place where the join may stop for a moment, so that the page draws and takes keys. */
+type Steps<T> = Generator<undefined, T, undefined>;
+
+/** Titles put in order, and copies put on cards, from one such place to the next. */
+const ORDER_AT_ONCE = 500;
+const JOIN_AT_ONCE = 50;
+
 const addedAt = ({ addedAt: at = 0 }: ItemSummary): number => at;
 
 /**
@@ -66,43 +74,56 @@ const addedAt = ({ addedAt: at = 0 }: ItemSummary): number => at;
  * that comes first. It stops where an account has more that isn't here yet: what comes next could be
  * its own.
  */
-function inOrder(accounts: readonly AccountPages[]): {
+function* inOrder(accounts: readonly AccountPages[]): Steps<{
   readonly copies: readonly KeyedCopy[];
   readonly awaited: readonly AccountId[];
-} {
+}> {
   const copies: KeyedCopy[] = [];
-  const taken = accounts.map(() => 0);
+  const silent = accounts.filter((one) => one.hasMore && one.copies.length === 0);
+  if (silent.length > 0) return { copies, awaited: silent.map(({ accountId }) => accountId) };
+  // One step for each title of each account: nothing is made in it but the place in the list.
+  const heads = accounts.flatMap((account) => {
+    const [next] = account.copies;
+    return next === undefined ? [] : [{ account, at: 0, next, added: addedAt(next.copy.item) }];
+  });
   for (;;) {
-    let newest = -1;
-    let head: KeyedCopy | undefined;
-    const awaited: AccountId[] = [];
-    accounts.forEach((account, at) => {
-      const next = account.copies[taken[at] as number];
-      if (next === undefined) {
-        if (account.hasMore) awaited.push(account.accountId);
-      } else if (head === undefined || addedAt(next.copy.item) > addedAt(head.copy.item)) {
-        head = next;
-        newest = at;
-      }
-    });
-    if (awaited.length > 0 || head === undefined) return { copies, awaited };
-    copies.push(head);
-    (taken[newest] as number) += 1;
+    let newest = heads[0];
+    if (newest === undefined) return { copies, awaited: [] };
+    for (const head of heads) if (head.added > newest.added) newest = head;
+    copies.push(newest.next);
+    if (copies.length % ORDER_AT_ONCE === 0) yield;
+    newest.at += 1;
+    const { account, at } = newest;
+    const next = account.copies[at];
+    if (next !== undefined) {
+      newest.next = next;
+      newest.added = addedAt(next.copy.item);
+    } else if (account.hasMore) return { copies, awaited: [account.accountId] };
+    else heads.splice(heads.indexOf(newest), 1);
   }
 }
 
 /** The copies of the held cards with their keys: read again only for one that no page has any more. */
-function copiesOf(
+function* copiesOf(
   held: readonly TitleCard[],
   accounts: readonly AccountPages[],
-): readonly KeyedCopy[] {
+): Steps<readonly KeyedCopy[]> {
   if (held.length === 0) return [];
-  const known = new Map(
-    accounts.flatMap(({ copies }) => copies.map((one) => [one.copy, one] as const)),
-  );
-  return held.flatMap(({ sources }) =>
-    sources.flatMap((copy) => known.get(copy) ?? keyCopies([copy])),
-  );
+  const wanted = new Set(held.flatMap(({ sources }) => sources));
+  const known = new Map<AccountItem, KeyedCopy>();
+  for (const { copies } of accounts) {
+    for (const one of copies) if (wanted.has(one.copy)) known.set(one.copy, one);
+    yield;
+  }
+  const found: KeyedCopy[] = [];
+  for (const { sources } of held) {
+    for (const copy of sources) {
+      const one = known.get(copy);
+      if (one === undefined) yield;
+      found.push(...(one === undefined ? keyCopies([copy]) : [one]));
+    }
+  }
+  return found;
 }
 
 /**
@@ -130,11 +151,13 @@ function copiesOf(
  * gave is newer, it adds no card: copies behind those that are there, and the rest waits.
  *
  * An account that is left out, because it didn't answer, isn't in `accounts`.
+ *
+ * In steps: 22 accounts' pages take a TV longer than a key may wait (DESIGN.md §5).
  */
-export function mergePages(
+export function* mergeSteps(
   accounts: readonly AccountPages[],
   { together, wanted, maxCards, held = [], serverOf }: MergeOptions,
-): MergedCards {
+): Steps<MergedCards> {
   const last = held[held.length - 1]?.sources[0].item;
   const isAbove = (item: ItemSummary): boolean =>
     last !== undefined && addedAt(item) > addedAt(last);
@@ -142,20 +165,23 @@ export function mergePages(
     const end = copies[copies.length - 1];
     return hasMore && last !== undefined && (end === undefined || isAbove(end.copy.item));
   };
-  const { copies, awaited } = inOrder(
+  const { copies, awaited } = yield* inOrder(
     accounts.map((account) => (isLate(account) ? { ...account, hasMore: false } : account)),
   );
 
   const join = createCardJoin();
-  const all = [
-    ...copiesOf(held, accounts),
-    ...copies.filter(({ copy }) => !isAbove(copy.item)),
-    ...copies.filter(({ copy }) => isAbove(copy.item)),
-  ];
+  const all = [...(yield* copiesOf(held, accounts))];
+  const newer: KeyedCopy[] = [];
+  for (const one of copies) (isAbove(one.copy.item) ? newer : all).push(one);
+  for (const one of newer) all.push(one);
   // Without a key a copy joins nothing: a title that two pages have is still there once.
   const keyed = together ? all : all.map(({ copy }) => ({ copy, match: null }));
-  if (serverOf === undefined) join.add(keyed);
-  else for (const one of keyed) join.add([one], serverOf(one.copy));
+  for (let at = 0; at < keyed.length; at += JOIN_AT_ONCE) {
+    yield;
+    const some = keyed.slice(at, at + JOIN_AT_ONCE);
+    if (serverOf === undefined) join.add(some);
+    else for (const one of some) join.add([one], serverOf(one.copy));
+  }
   const cards = join.cards();
   const others = cards.slice(held.length);
   const after = others.filter(({ sources: [first] }) => !isAbove(first.item));
@@ -169,4 +195,13 @@ export function mergePages(
     above: above.slice(0, maxCards),
     awaited: [...late.map(({ accountId }) => accountId), ...(isEnough ? [] : awaited)],
   };
+}
+
+/** All the steps at once: for a few pages. */
+export function mergePages(accounts: readonly AccountPages[], options: MergeOptions): MergedCards {
+  const steps = mergeSteps(accounts, options);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
 }

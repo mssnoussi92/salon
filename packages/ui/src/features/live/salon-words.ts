@@ -17,7 +17,7 @@ const OF_TITLES: Readonly<Partial<Record<ThemeId, MessageKey & `browse.s${string
   drama: 'browse.salon.theme.drama',
   crime: 'browse.salon.theme.crime',
   horror: 'browse.salon.theme.horror',
-  'science-fiction': 'browse.salon.theme.science-fiction',
+  'science-fiction': 'browse.salon.theme.scifi',
   platform: 'browse.salon.theme.platform',
   saga: 'browse.salon.theme.saga',
   uhd: 'browse.salon.theme.uhd',
