@@ -3,8 +3,7 @@
 // account in use's (./live-model.ts). Framework-free. It follows `LiveAccounts` while the screen is open:
 // an account that expires, or the setting, changes the model in place; the chooser opens the section
 // again by itself (US-69).
-// - Salon's own open first, unless the household chose otherwise, on every look but the TV's, which
-//   doesn't draw them yet. The providers' list is one step away and has a way back; which one was chosen
+// - Salon's own open first, unless the household chose otherwise. The providers' list is one step away and has a way back; which one was chosen
 //   holds for the session, and each keeps its place.
 // - Under All accounts with two or more saved accounts and Live TV not grouped (the setting off, or
 //   one account only taking part), `from` names the account whose channels these are.
@@ -15,7 +14,7 @@ import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts'
 import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
 import type { RailEntry } from './grouped-rail.ts';
 import { createLiveModel, type LiveModel } from './live-model.ts';
-import { loadSalon, type HostShared } from './salon-part.ts';
+import type { HostShared } from './salon-part.ts';
 import type { LiveVisit } from './types.ts';
 
 /** Another `key` is another screen. Salon's own have the grouped lists' shape. */
@@ -40,7 +39,7 @@ const WAY_BACK: RailEntry & Category = {
   order: -2,
   adult: false,
   langTags: [],
-  salon: { name: (t) => t('live.salon.to.salon') },
+  salon: { name: (t) => t('live.salon.to.salon'), isWay: true },
 };
 
 /** The account in use's screen shows no other account's category (§12.2): it opens as its own. */
@@ -52,7 +51,6 @@ function ownParams(shared: HostShared, params: RouteParams): RouteParams {
 export function createLiveHost(ctx: AppContext, shared: HostShared, params: RouteParams): LiveHost {
   const { accounts, lists } = shared;
   const saved = ctx.accounts;
-  const { mode } = ctx.ui;
   let disposed = false;
   /** Where each list was left while this screen was open. */
   const left = new Map<string, LiveVisit | null>();
@@ -66,7 +64,6 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
     shared.salon !== null &&
     lists !== null &&
     accounts !== undefined &&
-    mode.get() !== 'tv' &&
     (isGrouped() ||
       accounts.view.view.get() === 'one' ||
       accounts.view.takingPart.get().length < 2);
@@ -118,15 +115,6 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
           accounts.grouped.subscribe(refresh),
           accounts.view.view.subscribe(refresh),
           accounts.view.takingPart.subscribe(refresh),
-          mode.subscribe((now) => {
-            refresh();
-            // Another look, chosen in Settings (US-15), that draws what the one before didn't ask for.
-            if (now === 'tv' || shared.salon !== null) return;
-            void loadSalon(accounts.salon).then((salon) => {
-              shared.salon ??= salon;
-              refresh();
-            });
-          }),
         ];
 
   return {

@@ -439,6 +439,11 @@
   margin-inline-start: 0;
 }
 
+/* A country under its entry (US-72): set in under its name. */
+.category.under {
+  padding-inline-start: var(--space-7);
+}
+
 /* The selected one is drawn from aria-current, not a class: a row that re-renders on its own (a
    rail whose selection follows the focus) keeps the focus engine's class (US-19). */
 .category[aria-current='true'] {

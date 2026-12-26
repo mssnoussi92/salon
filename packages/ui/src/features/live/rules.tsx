@@ -16,7 +16,7 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AppErrorPanel } from '../errors/index.ts';
-import { selectedIn, useCategoryName } from './entries.ts';
+import { isWhole, selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
 import { starIdOf } from './lists.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
@@ -67,8 +67,7 @@ export function useCount<E extends LiveEntry, R>(model: LiveTv<E, R>): Count | n
   if (list.s !== 'ready') return null;
   const here = t('live.count', list.channels.length);
   // Some of the entry's lists aren't here (US-72): the count is no total.
-  const isWhole = reading === null || reading.read === reading.lists;
-  const count = isWhole ? here : t('live.salon.count.more', here);
+  const count = isWhole(reading) ? here : t('live.salon.count.more', here);
   if (spans < 2) return { long: count, short: count };
   return {
     long: `${count} · ${t('live.accounts', spans)}`,

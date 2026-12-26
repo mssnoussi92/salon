@@ -9,7 +9,7 @@
 // TV hands the player are kept with their rows in the root's `zap` (US-67b), for other sources and
 // the list over the video.
 // Salon's own categories of Live TV (US-72) are a chunk beside it (./salon-live-parts.ts), over the same
-// parts: only a look that draws them asks for it.
+// parts, for every look.
 import type {
   AcrossAccounts,
   GroupedLists,

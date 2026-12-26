@@ -41,6 +41,8 @@ export interface LiveEntry {
     readonly name: (t: Translator['t'], inRail: boolean) => string;
     /** A country's row, set in under its entry. */
     readonly isUnder?: true;
+    /** The way to the other list: OK or a tap opens it, never the focus nor an arrow. */
+    readonly isWay?: true;
   };
 }
 

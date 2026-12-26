@@ -11,8 +11,9 @@
 //   says whose channels they are when the accounts aren't together.
 // - Across the accounts (US-67; ADR-0020 §4): the same screen over either model of ./live-host.ts. Grouped, a
 //   row says how many sources it has, and the list's foot names the accounts left out (./foot.tsx).
-// - An entry of the rail is drawn from its name alone. Salon's own categories (US-72 PR 7) add a heading over
-//   a group, a count, and the countries under the open entry: more kinds of rows in the same list.
+// - Salon's own categories (US-72) are the rail with several accounts: the countries are rows set in under
+//   the open entry, and the last row, on OK, is the way to the providers' list, whose first leads back. A
+//   heading over a language, and a count, come with PR 7.
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useMemo } from 'preact/hooks';
@@ -32,6 +33,7 @@ import { sourcesSaid } from './across.tsx';
 import { useChannelSheet } from './channel-sheet.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { useFailing } from './from.tsx';
+import { useKeptPlace } from './kept-place.ts';
 import { isFavourites } from './lists.ts';
 import type { LiveParts } from './live-root.tsx';
 import type { LiveEntry, LiveTv } from './live-view.ts';
@@ -52,6 +54,8 @@ import {
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
+import { SalonFoot, useSalonLines } from './salon-foot.tsx';
+import { useSwitched, useSwitchedFocus } from './switched.ts';
 import {
   channelRows,
   LiveWall,
@@ -79,13 +83,14 @@ function ChannelPlaceholder() {
 function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   return function CategoryTile({ item, control }: TileProps<E>) {
     const selected = useStore(model.selected);
-    const nameOf = useCategoryName();
+    const nameOf = useCategoryName(true);
     return (
       <CategoryRow
         control={control}
         name={nameOf(item)}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
         selected={selected?.id === item.id}
+        under={item.salon?.isUnder === true}
         onSelect={() => model.select(item.id)}
       />
     );
@@ -141,6 +146,7 @@ function ChannelArea<E extends LiveEntry, R>(
   const painted = usePaintedRows(model);
   const shown = list.s === 'ready' && channels.length > 0;
   useListEntry(model, shown);
+  useKeptPlace(model, shown);
   const onVisible = useMemo(
     () => (range: { start: number; end: number }) => model.visible(range),
     [model],
@@ -219,7 +225,11 @@ function Rail<E extends LiveEntry, R>(
   // OK selects at once and moves into the list's column (05 §5.4).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
     const category = at.index === undefined ? undefined : shown[at.index];
-    const enters = category !== undefined && railKey(model, category, event, dir);
+    // Right on the way to the other list goes into the channels that are there.
+    const enters =
+      category !== undefined &&
+      railKey(model, category, event, dir) &&
+      category.salon?.isWay !== true;
     if (event.action !== 'ok' && !enters) return undefined;
     if (event.phase === 'down' && category !== undefined) {
       model.select(category.id);
@@ -251,9 +261,23 @@ function Rail<E extends LiveEntry, R>(
   );
 }
 
+/** What the list is without, under it: a Salon entry's lines, or the grouped lists'. */
+function TvFoot<E extends LiveEntry, R>(props: ModelProps<E, R> & { readonly ready: boolean }) {
+  const { model, ready } = props;
+  const lines = useSalonLines(model.across, useStore(model.channels).length);
+  return model.across?.salon === undefined ? (
+    <Foot across={model.across} ready={ready} />
+  ) : (
+    <SalonFoot lines={ready ? lines : []} />
+  );
+}
+
 /** The wall, and on the table the rail and the list; or the panel alone, without a rail to show. */
 function Live<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
+  props: ModelProps<E, R> & {
+    readonly from: ReadableStore<string | null>;
+    readonly switched: boolean;
+  },
 ) {
   const { model } = props;
   const { engine, scoped } = useFocusEngine();
@@ -267,6 +291,7 @@ function Live<E extends LiveEntry, R>(
   const toRail = (): void => engine.focus(scoped('rail'));
   const onEnter = useEnterList(entry);
   useFocusFollow(model, RAIL_STEP_MS);
+  useSwitchedFocus(props.switched, entry);
   useChoices(model);
   // The TV takes the table's edge from its screens, not from their routes (stage/DESIGN.md §3).
   useStage(STAGE);
@@ -295,7 +320,7 @@ function Live<E extends LiveEntry, R>(
                 <StatusLine model={model} />
               </div>
               <ChannelArea model={model} titleId={titleId} toRail={toRail} />
-              <Foot across={model.across} ready={list.s === 'ready'} />
+              <TvFoot model={model} ready={list.s === 'ready'} />
             </FocusZone>
           </section>
         </FocusZone>
@@ -304,13 +329,14 @@ function Live<E extends LiveEntry, R>(
   );
 }
 
-/** The accounts' Live TV together, or the account in use's: another one is another screen. */
+/** Salon's own, the accounts' Live TV together, or the account in use's: another one is another screen. */
 export const TvLive: LiveParts['View'] = ({ host }) => {
   const live = useStore(host.live);
+  const switched = useSwitched(live.key);
   return live.s === 'grouped' ? (
-    <Live key="grouped" model={live.model} from={host.from} />
+    <Live key={live.key} model={live.model} from={host.from} switched={switched} />
   ) : (
-    <Live key="one" model={live.model} from={host.from} />
+    <Live key={live.key} model={live.model} from={host.from} switched={switched} />
   );
 };
 

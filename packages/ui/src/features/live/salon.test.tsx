@@ -1,10 +1,11 @@
-// Salon's own categories on Live TV of the phone, the Fold and the laptop (US-72 PR 3c; ADR-0024; OD-30;
+// Salon's own categories on Live TV, of the phone, the Fold and the laptop, and of the TV (US-72; ADR-0024; OD-30;
 // 05 §4.6), through the real shell, engine and virtualiser: the rail by default, a country under its
 // entry, the providers' list one step away and back, accounts that answer late or never, a list whose
 // rows go and come back, and Back from the player. Placeholders only: every name is made up.
 import { fail } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
+import { RAIL_STEP_MS } from '../../shell/tv/rail.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import frame from './frame.module.css';
 import {
@@ -122,16 +123,6 @@ describe('the rail', () => {
     await click(l.button('Égypte'));
     expect(l.heading()).toBe('Arabe · Généralistes · Égypte · 2 chaînes');
     expect(l.button(liveFr['live.salon.to.provider'])).toBeDefined();
-  });
-
-  it('the TV keeps the providers’ list: Salon’s own isn’t asked for', async () => {
-    const salon = answered();
-    const accounts = salonAccounts(salon);
-    accounts.lists.rail.mockResolvedValue({ groups: [group('News', 1, [MONDAY])], notes: [] });
-    accounts.lists.channels.mockResolvedValue({ rows: ROWS, notes: [] });
-    const l = await start(salon, { uiMode: 'tv' }, accounts);
-    expect(railNames(l)).toEqual(['News']);
-    expect(salon.opened).toEqual([]);
   });
 });
 
@@ -363,5 +354,121 @@ describe('from elsewhere and back', () => {
   it('a route of a provider’s category opens the entry that has it (ADR-0020 §12.2)', async () => {
     const l = await start(answered(), { open: `/live/c/2002?acc=${BACKUP.id}` });
     expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+  });
+});
+
+describe('the TV’s rail', () => {
+  const wall = (l: Live): string[] =>
+    [...l.host.querySelectorAll("[data-stage='words'] p")].map((p) => plain(p.textContent));
+  /** One press on the remote, let go at once; then the rail opens what it is on. */
+  const press = async (l: Live, ...keys: readonly ('up' | 'down' | 'left' | 'right' | 'ok')[]) => {
+    for (const key of keys) {
+      l.press(key);
+      l.press(key, 'up');
+      await settle();
+    }
+  };
+  const rested = async (l: Live): Promise<void> => {
+    l.clock.advance(RAIL_STEP_MS);
+    await settle();
+  };
+  const onTv = async (salon = answered(), options: LiveOptions = {}): Promise<Live> => {
+    const accounts = salonAccounts(salon);
+    accounts.lists.rail.mockResolvedValue({
+      groups: [group('News', 1, [MONDAY]), group('Films', 2, [BACKUP])],
+      notes: [],
+    });
+    accounts.lists.channels.mockResolvedValue({ rows: ROWS.slice(0, 3), notes: [] });
+    return start(salon, { uiMode: 'tv', ...options }, accounts);
+  };
+
+  it('Salon’s own, the countries set in under the open entry, and the wall with its name', async () => {
+    const l = await onTv();
+    expect(railNames(l)).toEqual([
+      'Arabic · General',
+      'Egypt',
+      'Morocco',
+      'Arabic · Sport',
+      'French · News',
+      liveEn['live.salon.to.provider'],
+    ]);
+    const set = (name: string): boolean => l.row(name).className.includes('under');
+    expect([set('Arabic · General'), set('Egypt'), set('Arabic · Sport')]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    await press(l, 'left');
+    expect(l.focused()).toBe('rail');
+    expect(wall(l)[0]).toBe('Arabic · General');
+    expect(wall(l).join(' ')).toContain('6 channels');
+  });
+
+  it('the wall names the country with its entry, in French', async () => {
+    const l = await onTv(answered(), { locale: 'fr-FR' });
+    await press(l, 'left', 'down');
+    await rested(l);
+    expect(wall(l)[0]).toBe('Arabe · Généralistes · Égypte');
+  });
+
+  it('the remote stays on the entry it is on while the countries above it leave', async () => {
+    const l = await onTv();
+    await press(l, 'left', 'down', 'down', 'down');
+    expect(railNames(l)[l.index() ?? -1]).toBe('Arabic · Sport');
+    await rested(l);
+    expect(railNames(l)).toEqual([
+      'Arabic · General',
+      'Arabic · Sport',
+      'French · News',
+      liveEn['live.salon.to.provider'],
+    ]);
+    expect([l.focused(), railNames(l)[l.index() ?? -1]]).toEqual(['rail', 'Arabic · Sport']);
+    await press(l, 'up');
+    expect(railNames(l)[l.index() ?? -1]).toBe('Arabic · General');
+    await rested(l);
+    expect(railNames(l)).toHaveLength(6);
+    expect(railNames(l)[l.index() ?? -1]).toBe('Arabic · General');
+  });
+
+  it('the way to the providers’ list opens on OK alone, and back', async () => {
+    const l = await onTv();
+    await press(l, 'left', 'down', 'down', 'down', 'down', 'down');
+    await rested(l);
+    expect(railNames(l)[l.index() ?? -1]).toBe(liveEn['live.salon.to.provider']);
+    expect(wall(l)).toEqual([liveEn['live.salon.to.provider'], liveEn['live.salon.way']]);
+    // Right goes to the channels that are there.
+    await press(l, 'right');
+    expect(railNames(l)[0]).toBe('Arabic · General');
+    expect(l.focused()).toContain('channels-');
+    await press(l, 'left', 'down', 'down', 'down', 'down', 'down', 'ok');
+    expect(railNames(l)).toEqual([liveEn['live.salon.to.salon'], 'News', 'Films']);
+    expect(l.focused()).toBe('channels-en%20news');
+    await press(l, 'left', 'up', 'ok');
+    expect(railNames(l)[0]).toBe('Arabic · General');
+    expect(l.focused()).toContain('channels-');
+  });
+
+  it('a list still being read: “and more” on the wall, and how far under the list', async () => {
+    const salon = answered();
+    salon.setChannels('live/ar/general', channelsOf(ROWS, { read: 1, lists: 3, rest: 'coming' }));
+    const l = await onTv(salon);
+    await press(l, 'left');
+    expect(wall(l).join(' ')).toContain('6 channels and more');
+    salon.setChannels('live/ar/general', channelsOf(ROWS));
+    await settle();
+    expect(wall(l).join(' ')).not.toContain('and more');
+  });
+
+  it('rows that leave and come back: the focus is on the same channel', async () => {
+    const salon = answered();
+    const l = await onTv(salon);
+    await press(l, 'down', 'down', 'down');
+    const at = [l.focused(), l.index()];
+    expect(at[1]).toBe(3);
+    salon.setChannels('live/ar/general', { s: 'loading' });
+    await settle();
+    salon.setChannels('live/ar/general', channelsOf(ROWS));
+    await settle();
+    expect([l.focused(), l.index()]).toEqual(at);
   });
 });
