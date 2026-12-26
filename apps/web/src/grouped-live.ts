@@ -16,7 +16,6 @@ import type {
   GroupedZapLists,
   LiveAccounts,
   LoadLanguageServers,
-  SalonLive,
   SalonTitleLists,
 } from '@salon/ui';
 import type { GroupedLiveSetting, SmartSettingDeps } from '@salon/core/app';
@@ -178,7 +177,7 @@ export function createGroupedLiveSlot(
       }
     }
     return {
-      get(): Promise<T | null> {
+      get: (): Promise<T | null> => {
         if (part !== null) return Promise.resolve(part);
         makingPart ??= makePart().finally(() => (makingPart = null));
         return makingPart;

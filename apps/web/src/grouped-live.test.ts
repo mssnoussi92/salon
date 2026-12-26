@@ -316,6 +316,9 @@ describe('the parts', () => {
 
   it('one grid of cards on the device: a provider’s entry lets Salon’s go, and the other way round (US-72)', () => {
     const { given } = deps(2);
+    vi.mocked(given.data.catalogue).mockReturnValue({
+      onRevalidated: () => () => undefined,
+    } as never);
     const parts = createGroupedParts(given);
     const film: AccountItem = {
       accountId: A,

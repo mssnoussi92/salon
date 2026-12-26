@@ -245,7 +245,11 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
 
     follow(open, again) {
       running?.abort();
-      if (!again) startLoading();
+      if (!again) {
+        // Two entries may have the same array: both empty, for one.
+        drawn = null;
+        startLoading();
+      }
       // The visit before is let go by the one that opens: closed first, it would stop its reading.
       unfollow?.();
       orderedBy = orderNow();

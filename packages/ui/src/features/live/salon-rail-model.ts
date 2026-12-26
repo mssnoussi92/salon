@@ -22,7 +22,7 @@ import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/port
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext } from '../../shell/types.ts';
 import type { RailEntry } from './grouped-rail.ts';
-import { FAVOURITES_ID, isFavourites } from './lists.ts';
+import { FAVOURITES_ID } from './lists.ts';
 import { createSelectOnFocus, type RailState } from './live-view.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
@@ -95,13 +95,13 @@ export interface SalonRailModel {
   askedId(): string | null;
   /** The favourites came, or changed. */
   show(): void;
-  select(id: string): void;
-  focus(id: string | null, waitMs?: number): void;
-  touch(isOn: boolean): void;
+  readonly select: (id: string) => void;
+  readonly focus: (id: string | null, waitMs?: number) => void;
+  readonly touch: (isOn: boolean) => void;
   /** Asks the accounts that failed again. True: the rail itself had failed. */
   retry(): boolean;
-  canHide(entry: RailEntry | null): boolean;
-  hide(entry: RailEntry): void;
+  readonly canHide: (entry: RailEntry | null) => boolean;
+  readonly hide: (entry: RailEntry) => void;
   /** Follows the rail from now: once the host is made. */
   start(): void;
   dispose(): void;

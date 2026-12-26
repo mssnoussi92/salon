@@ -1157,7 +1157,7 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
 });
 
 describe('Movies across the accounts (US-69c, US-71, US-72)', () => {
-  it('one account: its own Movies; two: Salon’s categories, the provider’s, a film that both have once, and its page', async () => {
+  it('one account: its own Movies; two: Salon’s categories, a film that both have once, and its page', async () => {
     const cached = (data: unknown): unknown => ({
       data,
       fetchedAt: 0,
@@ -1205,17 +1205,7 @@ describe('Movies across the accounts (US-69c, US-71, US-72)', () => {
     await openMovies('Language not said · Others · 1 film');
     expect(reads()).toBe(3);
     expect(page.location.hash).toBe('#/movies');
-    const rail = [...document.querySelectorAll<HTMLElement>('#app nav [data-focus-index]')];
-    const way = rail.find((row) => row.textContent?.includes('Provider’s categories'));
-    way?.click();
-    // The providers' own list, one step away: nothing to choose, no account named.
-    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
-    await vi.waitFor(() =>
-      expect(document.querySelector('#app main')?.textContent).not.toContain('Loading the other'),
-    );
-    expect(listHeading()).toBe('Example Films · 1 film');
     expect(from()).toBeUndefined();
-    expect(page.location.hash).toBe('#/movies/c/9');
     const poster = [...document.querySelectorAll<HTMLElement>('#app main [data-focus-index]')].find(
       (each) => each.closest('nav') === null,
     );

@@ -46,8 +46,8 @@ export const favouriteCards = (
 
 export interface CardParts {
   /** The newest record of a title, of any of its copies (AC4). */
-  newestOf(item: ItemSummary): Progress | undefined;
-  badgeKey(item: ItemSummary): ItemKey | null;
+  readonly newestOf: (item: ItemSummary) => Progress | undefined;
+  readonly badgeKey: (item: ItemSummary) => ItemKey | null;
   /** The cards of `list` as they stand, for Previous film and Next film (US-70 AC2), `copy` being opened. */
   filmsAt(item: ItemSummary, copy: AccountItem, list: string): FilmList;
 }
