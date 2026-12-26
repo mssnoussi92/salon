@@ -43,8 +43,6 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     channelNumber: undefined,
     channel: writable<ChannelBanner | null>(null),
     banner: writable<ChannelBanner | null>(null),
-    timeOfDay: writable(0),
-    keyHint: writable(false),
     canZap,
     lastWatched: writable<ChannelBanner | null>(null),
     beside: writable({ up: null, down: null }),

@@ -15,6 +15,7 @@ import { labelFor } from '../errors/test-support.ts';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
+import styles from './player.module.css';
 import {
   CHANNEL,
   FILM,
@@ -104,7 +105,7 @@ function refuse(h: Harness, ctx: PlayContext): void {
 }
 
 const statusLine = (p: Player): string =>
-  p.host.querySelector('[role="status"]')?.textContent ?? '';
+  p.host.querySelector(`.${styles.statusBar ?? 'none'}`)?.textContent ?? '';
 
 /** What the table says and offers, off the TV (UI-18): the words in one, a key by its label. */
 const halt = (p: Player): string => (haltOf(p)?.words ?? '').replace(/[\u2066-\u2069]/g, '');

@@ -1,7 +1,8 @@
-// The player's controls on the phone, the Fold and the laptop (UI-18; 05 §4.11.4, §4.14): the round keys at the
+// The player's controls on their table (UI-18; 05 §4.11.3, §4.11.4, §4.14): the round keys at the
 // top, what stands on the middle of the picture, and the table with the words and the keys (./live-table.tsx,
 // ./film-table.tsx). When nothing plays, the wall's words are here on touch, and the table says and offers
-// the rest over the same keys (./halt.tsx). The TV has its own (./controls.tsx).
+// the rest over the same keys (./halt.tsx). On the TV, a channel that plays: the table alone. Its films, and
+// what it says when nothing plays, are still ./controls.tsx's.
 import type { ComponentChildren, RefObject } from 'preact';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
@@ -40,6 +41,8 @@ export interface TableControlsProps {
   readonly box: RefObject<HTMLDivElement>;
   readonly host: KeyHost;
   readonly fullscreen: FullscreenControl;
+  /** A pointer is on the TV's picture: the table's parts are keys. */
+  readonly pointed: boolean;
   readonly files: FileRows | undefined;
   /** The options sheet, for Right on a channel's picture (J6). */
   readonly options: { current: MoreMenuControl | null };
@@ -75,6 +78,7 @@ export function TableControls(props: TableControlsProps) {
   const { t } = useTranslator();
   const film = !model.live;
   const touch = model.uiMode === 'touch';
+  const tv = layout === 'tv';
   const halt = useHalt(model, view, halted);
   const sheet = useMore(model, useSheets(), { details: halt?.details ?? null, files });
   // Nothing is left to act on after a stop.
@@ -82,18 +86,19 @@ export function TableControls(props: TableControlsProps) {
   options.current = more;
   const playing = view.s === 'playing' ? view : null;
   const starting = useStore(model.stepped) && view.s === 'starting';
-  const table = { model, view, layout, on, fullscreen, more, halt, box, children: props.children };
+  const keys = !tv || props.pointed;
+  const table = { model, view, layout, on, fullscreen, keys, more, halt, box };
   // The laptop's wall has its own line at the top: Back is a key of the table then.
-  const top = touch || halt === null;
+  const top = !tv && (touch || halt === null);
   return (
     <div class={styles.overlay} data-shown={shown ? '' : undefined} data-layout={layout}>
       <FocusZone
         id="controls"
         layout="column"
         class={styles.controls}
-        defaultChild={film ? 'seek' : 'top'}
+        defaultChild={film ? 'seek' : tv ? 'live-row' : 'top'}
         // Up from the top bar stays there: the picture below the controls is not a place to go.
-        next={{ up: 'top' }}
+        {...(tv ? {} : { next: { up: 'top' } })}
         onAction={(event) => handleKey(host, event, 'control')}
       >
         {top && (
@@ -127,7 +132,13 @@ export function TableControls(props: TableControlsProps) {
             <Transport model={model} paused={playing?.paused === true} />
           </FocusZone>
         )}
-        {film ? <FilmTable {...table} host={host} files={files} /> : <LiveTable {...table} />}
+        {film ? (
+          <FilmTable {...table} host={host} files={files}>
+            {props.children}
+          </FilmTable>
+        ) : (
+          <LiveTable {...table}>{props.children}</LiveTable>
+        )}
       </FocusZone>
     </div>
   );

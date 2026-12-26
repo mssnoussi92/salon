@@ -4,8 +4,8 @@
 // and a phone's, in English and French. The account that plays, with two or more saved accounts, never
 // cut: the channel's name is. The table keeps its box, its keys and its words' places as a channel
 // starts, and the Staging badge lies on nothing (CHORE-PLAYER-15).
-// TV keeps its one line and Last channel's word. happy-dom lays nothing out:
-// player-last, player-banner and player-sources.test.tsx check the behaviour. Placeholders only.
+// The TV's table: tv-live.browser.test.tsx. happy-dom lays nothing out: player-last and
+// player-sources.test.tsx check the behaviour. Placeholders only.
 import { lineOf, listWith, type AccountView } from '@salon/core/app';
 import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
 import { writable, type PlaybackTracks, type UiMode } from '@salon/core/ports';
@@ -197,7 +197,6 @@ const keyNames = (size: readonly [number, number], locale: Locale, last: boolean
 ];
 
 /** Last channel's word is drawn beside its icon (TV). */
-const lastWord = (p: Player): boolean => box(part(p, 'pillWord')).width > 0;
 
 describe('the live table’s keys on touch: every one whole', () => {
   for (const size of TOUCH) {
@@ -356,25 +355,6 @@ describe('the Staging badge on touch (CHORE-PLAYER-15)', () => {
           at.bottom > other.top + 0.5;
         expect(over ? each.textContent : '').toBe('');
       }
-    });
-  }
-});
-
-describe('TV, unchanged: one line, and Last channel’s word', () => {
-  for (const [mode, size] of [['tv', [1920, 1080]]] as const) {
-    it(`${mode} ${size.join('×')}, fr-FR`, async () => {
-      const p = await start(mode, size, 'fr-FR');
-      await live(p);
-      for (const [host, name] of [
-        ['title', 'name'],
-        ['bannerHead', 'bannerName'],
-      ] as const) {
-        const account = expectAccountWhole(part(p, host), ACCOUNT);
-        expect(cut(part(p, name))).toBe(false);
-        expect(account.top).toBeLessThan(box(part(p, name)).bottom - 1);
-        expect(account.left).toBeGreaterThanOrEqual(box(part(p, name)).right);
-      }
-      expect(lastWord(p)).toBe(true);
     });
   }
 });

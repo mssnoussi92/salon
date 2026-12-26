@@ -3,8 +3,7 @@
 // Controls fading out take no tap from the moment they start to hide, in every mode (the layer
 // stays visible through its fade, so on main a tap 120 ms after they hid pressed Pause); the
 // controls a side tap has just shown leave the next tap to the picture while a slow double-tap may
-// still come, then take taps again; keys move the focus as before. The TV's live title keeps
-// "En direct" on one line in French. The double-tap's plain arrow points the way the head went in both
+// still come, then take taps again; keys move the focus as before. The double-tap's plain arrow points the way the head went in both
 // writing directions (CHORE-PLAYER-13). Placeholders only.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,9 +15,8 @@ import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { DOUBLE_TAP_MS, SEEK_RUN_MS } from './gestures.ts';
 import { playerEn } from './messages.en.ts';
-import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
-import { FILM, liveChannels, startPlayer, stopPlayers, zapContextOf } from './test-support.tsx';
+import { FILM, startPlayer, stopPlayers } from './test-support.tsx';
 import type { Player } from './test-support.tsx';
 
 beforeAll(() => {
@@ -198,41 +196,6 @@ describe('the double-tap’s arrow (CHORE-PLAYER-13)', () => {
       } finally {
         document.documentElement.removeAttribute('dir');
       }
-    });
-  }
-});
-
-describe('the live title (CHORE-PLAYER-12)', () => {
-  for (const [mode, width, height] of [
-    // The phone, the Fold and the laptop have the live table: live-table.browser.test.tsx (UI-18).
-    ['tv', 1920, 1080],
-  ] as const) {
-    it(`${mode} ${String(width)}×${String(height)}, French: "En direct" on one line, the long name whole`, async () => {
-      const p = await start(mode, width, height, 'fr-FR');
-      const channels = liveChannels(6).map((item) => ({
-        ...item,
-        title: `${item.title} Example Long Channel Name For The Title Bar`,
-      }));
-      await p.openContext(zapContextOf(channels, 3));
-      p.act(() => p.playback.playing());
-      // Live opens with its banner alone: a tap brings the controls and the title.
-      p.act(() => p.picture().click());
-      await atRest();
-      const title = p.host.querySelector<HTMLElement>(`.${styles.title ?? 'none'}`);
-      if (title === null) throw new Error('no title');
-      const tag = [...title.children].find(
-        (child) => child.textContent === playerFr['player.live'],
-      );
-      if (tag === undefined) throw new Error('no Live tag');
-      const line = Number.parseFloat(getComputedStyle(tag).lineHeight);
-      const tagBox = tag.getBoundingClientRect();
-      expect(tagBox.height).toBeLessThanOrEqual(line + 1);
-      expect(tagBox.right).toBeLessThanOrEqual(title.getBoundingClientRect().right + 0.5);
-      expect(tagBox.right).toBeLessThanOrEqual(window.innerWidth);
-      // TV has room for the name.
-      const name = title.querySelector<HTMLElement>(`.${styles.name ?? 'none'}`);
-      if (name === null) throw new Error('no name');
-      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
     });
   }
 });

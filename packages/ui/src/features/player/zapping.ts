@@ -5,9 +5,6 @@
 // for 4 s each time a channel starts or a zap is pressed, kept while the channel starts and for 4 s
 // once it plays (US-23 AC1; 05 §4.11.6); and the context the player starts again on Try again, the
 // last one tuned. It reads stores only, never a stream URL (AGENTS.md rule 12).
-// The info banner (US-23a): the time of day in it, read as it shows and moved on at each minute
-// while it shows (no timer otherwise); and the key hint a device's first 10 zaps carry in TV mode
-// (05 §4.11.3, ./hint-count.ts).
 // Last channel (US-22; LIVE-05): the controller goes back to the channel watched before
 // (`previousChannel()`, DESIGN.md §8.3), through the zap's path: the banner within the press, the
 // stream let go before the next one is asked for. Its history is the controller's and has no read
@@ -32,14 +29,10 @@ import {
   type Unsubscribe,
   type ZapEntry,
 } from '@salon/core/ports';
-import type { KeyHintCount } from './hint-count.ts';
 import type { Handoff } from './types.ts';
 
 /** The banner shows this long after a press, and again once the channel plays (05 §4.11.3). */
 export const BANNER_MS = 4_000;
-
-/** The banner's clock moves on as each minute starts ("21:40", 05 §4.11.3). */
-const MINUTE_MS = 60_000;
 
 /** The view's state, as the banner's timing reads it. */
 type ViewState = 'starting' | 'playing' | 'recovering' | 'failed' | 'stopped';
@@ -57,10 +50,6 @@ export interface Zapping {
   readonly channel: ReadableStore<ChannelBanner | null>;
   /** The passive banner while it shows, else null. It never takes the focus. */
   readonly banner: ReadableStore<ChannelBanner | null>;
-  /** The time of day the banner shows (epoch ms): read as it shows, renewed each minute after. */
-  readonly timeOfDay: ReadableStore<number>;
-  /** The banner shown carries the key hint: TV mode, and fewer than 10 zaps carried it (05 §4.11.3). */
-  readonly keyHint: ReadableStore<boolean>;
   /**
    * The channel Last channel goes to now (US-22): the one tuned before the channel on screen, or,
    * while a press's channel waits, the one playing. Null for a film, and before a second channel.
@@ -68,7 +57,7 @@ export interface Zapping {
   readonly last: ReadableStore<ChannelBanner | null>;
   /**
    * The channels Up and Down lead to from the one on screen, in the list it plays from (UI-18; 05
-   * §4.11.3): the laptop's table names them. Null without a list.
+   * §4.11.3): the table of the TV and the laptop names them. Null without a list.
    */
   readonly beside: ReadableStore<Beside>;
   /** The item this screen is on now: the handed-over one, then the last press's target. */
@@ -179,10 +168,8 @@ export function createZapping(deps: {
   readonly clock: Clock;
   readonly item: PlayContext;
   readonly handoff: Handoff;
-  /** The device's count of zaps that carried the key hint; null where it never shows (not TV). */
-  readonly hints: KeyHintCount | null;
 }): Zapping {
-  const { playback, clock, item, handoff, hints } = deps;
+  const { playback, clock, item, handoff } = deps;
   const live = item.item.kind === 'live';
   const list = item.zapList;
   const canZap = live && list !== undefined && list.entries.length > 1;
@@ -256,29 +243,7 @@ export function createZapping(deps: {
     if (timer === undefined) timer = clock.after(BANNER_MS, due);
   };
 
-  // The banner's clock: read as the banner shows, then at the start of each minute while it shows.
-  const timeOfDay = writable(clock.now());
-  let tick: Unsubscribe | undefined;
-  const stopTick = (): void => {
-    tick?.();
-    tick = undefined;
-  };
-  const tickClock = (): void => {
-    const at = clock.now();
-    timeOfDay.set(at);
-    tick = clock.after(MINUTE_MS - (at % MINUTE_MS), tickClock);
-  };
-  const stopClock = shown.subscribe((on) => {
-    stopTick();
-    if (on) tickClock();
-  });
-
-  // The key hint (05 §4.11.3): a press carries it while the count allows; a banner without a press
-  // carries it while the count is still under 10.
-  const keyHint = writable(false);
-  const hintDue = (): boolean => hints !== null && hints.due();
-  const reveal = (hint: boolean): void => {
-    keyHint.set(hint);
+  const reveal = (): void => {
     shown.set(true);
     arm();
   };
@@ -287,8 +252,6 @@ export function createZapping(deps: {
     canZap,
     channel,
     banner: derived([shown, channel], ([on, now]) => (on ? now : null)),
-    timeOfDay,
-    keyHint,
     last,
     beside,
     mine,
@@ -298,24 +261,24 @@ export function createZapping(deps: {
       if (!canZap) return false;
       // The controller sets its banner within this call (US-20 AC3): the top bar follows it.
       playback.zap(step);
-      reveal(hints !== null && hints.zap(clock.now()));
+      reveal();
       return true;
     },
     back() {
       if (last.get() === null) return false;
       // The controller sets its banner within this call, as for a zap (DESIGN.md §8.3, §8.4).
       playback.previousChannel();
-      reveal(hints !== null && hints.zap(clock.now()));
+      reveal();
       return true;
     },
     show() {
-      if (live) reveal(hintDue());
+      if (live) reveal();
     },
     tune(ctx) {
       if (!live || ctx.item.kind !== 'live') return;
       // `play()` never rejects (PlaybackController); it sets the banner within this call.
       void playback.play(ctx);
-      reveal(hintDue());
+      reveal();
     },
     relist(ctx, from) {
       const now = started(playback.state.get());
@@ -349,8 +312,6 @@ export function createZapping(deps: {
     },
     dispose() {
       cancel();
-      stopClock();
-      stopTick();
       stopChannel();
       stopTuned();
       stopHistory();

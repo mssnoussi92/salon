@@ -342,7 +342,7 @@
 }
 
 /* A failure's panel (US-51c; OD-14 item 3): over the controls' bottom row rather than in place of
-   the player, in the middle, on the live banner's card (the 05 §4.14.2 wireframe's box). The auto
+   the player, in the middle, on a card (the 05 §4.14.2 wireframe's box). The auto
    margin puts it just above the row, or above the safe area's foot when there is none. On a short
    screen (a phone held sideways) it gives up height and scrolls, the bars keep theirs: it never
    covers them. */
@@ -385,8 +385,7 @@
   margin-inline-start: var(--space-3);
 }
 
-/* What comes next (US-35, US-70; UX §4.11.2, OD-17): one card at the bottom end of the picture, on
-   the live banner's surface, above the controls' row while it shows (`data-raised`, by the height
+/* What comes next (US-35, US-70; UX §4.11.2, OD-17): one card at the bottom end of the picture, above the controls' row while it shows (`data-raised`, by the height
    the screen measured for the subtitles). Once a film ended, the line at the bar's start says the
    stream was let go. It fades in as the controls do. */
 .cardBar {
@@ -583,197 +582,6 @@
   top: calc(var(--page-margin-block) + 2 * var(--control-height) + var(--space-7));
 }
 
-/* The live info banner (US-20, US-23a; UX §4.11.3, §2.7): at the bottom of the safe area, above
-   the live controls' row while they show (`data-raised`, the row's height: its button and the
-   space under it), never focusable and never a tap target. The card is on the strong scrim, so its
-   words keep their contrast over any picture: number, logo, name, and the clock at the inline end
-   of its row (the wireframe's "21:40"). It spans the safe area as the wireframe draws it, so
-   now/next (US-23b) has its room under the name; the key hint sits under the card. */
-.bannerBar {
-  position: absolute;
-  bottom: calc(var(--page-margin-block) + var(--space-4));
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
-  right: 0;
-  display: flex;
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
-  pointer-events: none;
-}
-
-.bannerBar[data-raised] {
-  bottom: calc(var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6));
-}
-
-/* The card and the key hint under it, start-aligned, over the safe area of the TV's 1920 canvas: only
-   the TV has this banner since UI-18 (the others have the live table). */
-.bannerStack {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  min-inline-size: 0;
-}
-
-/* As the wireframe draws it: the number, the logo, then the name with "Starting…" beside it and the
-   clock at the inline end, on the number's baseline; under the name, now and next (US-23b), from
-   the name's start to the card's end. Without them the card is one row: the logo's height. */
-.banner {
-  display: flex;
-  align-items: baseline;
-  align-self: stretch;
-  min-inline-size: 0;
-  padding-block-start: var(--space-3);
-  padding-block-end: var(--space-3);
-  padding-inline-start: var(--space-4);
-  padding-inline-end: var(--space-5);
-  border: var(--edge-width) solid var(--color-line-subtle);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-scrim-strong);
-  box-shadow: var(--shadow-raised);
-}
-
-/* The number in tabular digits, with room for two, so the logo stays put between channels 1 and 99
-   as it zaps; a longer number widens it. */
-.bannerNumber {
-  flex-shrink: 0;
-  min-inline-size: 1.25em;
-  font-size: var(--type-title-1-size);
-  font-weight: var(--type-title-1-weight);
-  line-height: var(--type-title-1-line);
-  text-align: end;
-}
-
-.bannerLogo {
-  flex-shrink: 0;
-  align-self: center;
-  inline-size: 8rem;
-  margin-inline-start: var(--space-4);
-}
-
-.bannerWords {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-inline-size: 0;
-  margin-inline-start: var(--space-4);
-}
-
-/* The name's row: the name takes what is left (cut with an ellipsis), the clock its end. */
-.bannerHead {
-  display: flex;
-  align-items: baseline;
-  min-inline-size: 0;
-}
-
-.bannerName {
-  display: block;
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  font-size: var(--type-title-2-size);
-  font-weight: var(--type-title-2-weight);
-  line-height: var(--type-title-2-line);
-}
-
-/* The source line in the banner (US-65): the name's size, in secondary words. */
-.bannerSource {
-  font-size: var(--type-title-2-size);
-  line-height: var(--type-title-2-line);
-}
-
-.bannerState {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  margin-inline-start: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-.bannerState > * + * {
-  margin-inline-start: var(--space-2);
-}
-
-/* The time of day (US-23 AC1), in tabular digits so it doesn't move as it changes; quieter than
-   the name, as the header's clock. */
-.bannerClock {
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-5);
-  color: var(--color-text-secondary);
-  font-size: var(--type-title-2-size);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--type-title-2-line);
-}
-
-/* Now and next (US-23b; UX §4.11.3): one grid, so "Now" and "Next", their times and their titles
-   line up in columns; the bar and what is left at the end of the "Now" row. Grid gaps are not
-   flexbox gaps (Chromium 79 has them, docs/04 §1.6 CSS 2). */
-.programmes {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-4);
-  margin-block-start: var(--space-2);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-line);
-}
-
-.programmeTag {
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-semibold);
-}
-
-.programmeTime {
-  color: var(--color-text-secondary);
-}
-
-/* Provider text, cut at its own end (UX §7.6); the "Next" row's title spans to the card's end.
-   Only as wide as its text, at most its cell, from the interface's side: an Arabic title lines up
-   with the Latin ones and its times instead of sitting at the cell's far end, as in the kit's
-   channel rows (rows.module.css). */
-.programmeTitle {
-  display: block;
-  justify-self: start;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.programmeTitle:last-child {
-  grid-column: 3 / -1;
-}
-
-.programmeProgress {
-  display: flex;
-  align-items: center;
-  align-self: center;
-}
-
-/* The bar keeps one length, so the time left stays in the same place from channel to channel. */
-.programmeBar {
-  flex: none;
-}
-
-/* Heavier than the thread's own width (components/thread.tsx). */
-:root[data-ui='tv'] .programmeBar {
-  inline-size: 14rem;
-}
-
-.programmeLeft {
-  flex: none;
-  min-inline-size: 7.5em;
-  margin-inline-start: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-.bannerHint {
-  margin-block-start: var(--space-3);
-}
-
 /* A film's three buttons on one line, in the longer language. */
 :root[data-ui='tv'] .card {
   max-inline-size: 48rem;
@@ -801,7 +609,7 @@
 }
 
 /* The phone and the tablet edge to edge (`viewport-fit=cover`, UX §3.5; UI-06b): the video still
-   bleeds to the edges, the controls and the live banner keep clear of a camera cut-out and the
+   bleeds to the edges, the controls keep clear of a camera cut-out and the
    system bars by the safe-area insets (zero where there are none). */
 :root[data-ui='touch'] .top {
   padding-block-start: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-top));
@@ -827,7 +635,7 @@
   margin-block-start: var(--safe-area-top);
 }
 
-/* The phone, the Fold and the laptop (UI-18; UX §4.11.4). The words and the keys are on the table
+/* The phone, the Fold, the laptop and the TV's channel (UI-18; UX §4.11.3, §4.11.4). The words and the keys are on the table
    (table.module.css), which comes and goes apart from the round keys at the top: the
    layer stays, its parts fade. Nothing is painted over the picture but the keys' own plates (UX §3.7). */
 .overlay[data-layout] {
@@ -862,6 +670,16 @@
 .player[data-layout='laptop'] .statusBar,
 .player[data-layout='laptop'] .autoBar {
   top: calc(var(--control-height) + var(--space-6));
+}
+
+/* The TV: no key stands over the picture, so a chip is at the safe area's edge. */
+.player[data-layout='tv'] {
+  --table-room: 22.75rem;
+}
+
+.player[data-layout='tv'] .statusBar,
+.player[data-layout='tv'] .autoBar {
+  top: var(--page-margin-block);
 }
 
 /* A phone upright: the picture in 16:9 at one place in every state, higher than the middle of the room

@@ -30,6 +30,7 @@ import { tracksEn } from '../tracks/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
+import tableStyles from './table.module.css';
 import {
   FILM,
   handOver,
@@ -101,6 +102,9 @@ const panelButtons = (p: Player): string[] =>
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 const byClass = (p: Player, name: string): HTMLElement | null =>
   p.host.querySelector<HTMLElement>(`.${styles[name] ?? 'none'}`);
+/** The programme's line of the TV's live table. */
+const tableLine = (p: Player): string =>
+  p.host.querySelector(`.${tableStyles.what ?? 'none'}`)?.textContent ?? '';
 const statusChip = (p: Player): string => byClass(p, 'statusBar')?.textContent ?? '';
 
 /** `a` comes before `b` in the page. */
@@ -183,9 +187,9 @@ describe('a failed live channel: its words above the bottom row, the row still t
     p.press('left');
     expect(p.focused()).toBe('channel-up');
     p.press('ok');
-    // The banner names it at once; the panel goes, "Starting…" in the banner (05 §4.11.3).
+    // The table names it at once; the panel goes, "Starting…" in the table (05 §4.11.3).
     expect(p.banner()).toContain('Channel 15');
-    expect(p.banner()).toContain(playerEn['player.starting']);
+    expect(tableLine(p)).toBe(playerEn['player.starting']);
     expect(panelOf(p)).toBeNull();
     expect(p.playback.tuned).toEqual([]);
     p.clock.advance(400);
@@ -305,10 +309,11 @@ describe('a failed live channel: its words above the bottom row, the row still t
     }
   });
 
-  it('reconnecting keeps its words in the state chip, the controls as they were, no panel', async () => {
+  it('reconnecting says so in the table, no chip and no panel', async () => {
     const { p, ctx } = await channel('tv');
     p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
-    expect(statusChip(p)).toBe('Reconnecting… (2 of 3)');
+    expect(tableLine(p)).toBe('Reconnecting… (2 of 3)');
+    expect(statusChip(p)).toBe('');
     expect(panelOf(p)).toBeNull();
     fail(p, ctx);
     expect(statusChip(p)).toBe('');

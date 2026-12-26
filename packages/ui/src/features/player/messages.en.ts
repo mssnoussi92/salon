@@ -71,26 +71,13 @@ export const playerEn = {
   'player.guide.close': 'Close the channel list',
   /** The list's title when it names no category. */
   'player.guide.channels': 'Channels',
+  /** On the TV, under a channel the provider's guide knows nothing of. */
+  'player.guide.unknown': 'Programme unknown',
   /** What the title does, for screen readers: "Sports · 124 channels, show the categories". */
   'player.guide.categories.show': 'Show the categories',
   'player.guide.categories': 'Categories',
   /** A channel opened without a list: the categories first, the channel panel empty beside them. */
   'player.guide.choose': 'Choose a category to see its channels.',
-  /** The keys on TV (05 §4.11.3): "▲ ▼ browse · OK switch · ◄ categories · ► favourite · Back close". */
-  'player.guide.key.ok': 'OK',
-  'player.guide.key.back': 'Back',
-  'player.guide.hint.browse': 'browse',
-  'player.guide.hint.switch': 'switch',
-  'player.guide.hint.categories': 'categories',
-  'player.guide.hint.favourite': 'favourite',
-  'player.guide.hint.close': 'close',
-  'player.guide.hint.open': 'open',
-  'player.guide.hint.channels': 'channels',
-  /** The live banner's key hint on a device's first 10 zaps (TV, 05 §4.11.3): "▲ ▼ change channel · OK channel list". */
-  'player.banner.hint.zap': 'change channel',
-  'player.banner.hint.list': 'channel list',
-  /** "◄ last channel" (US-22), when there is one to go back to. */
-  'player.banner.hint.last': 'last channel',
   /** The picture's name: what a tap or OK on it does now. */
   'player.picture.show': 'Show the controls',
   'player.picture.hide': 'Hide the controls',
@@ -164,7 +151,6 @@ export const playerEn = {
   'player.sources.version.next': 'Another version takes over',
   'player.sources.version.now': 'Now playing another version',
   /** ⋯ More's entry and the sheet's title. */
-  'player.sources.title': 'Other sources',
   /** The sheet: the source playing, or the one that failed (choosing it is Try again). */
   'player.sources.playing': 'Playing',
   'player.sources.retry': 'Try again',

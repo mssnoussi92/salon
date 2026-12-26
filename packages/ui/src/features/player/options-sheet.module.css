@@ -1,44 +1,16 @@
-/* The options sheet's own parts (UI-18; J6): the plate before the title, and the channel's evening. */
+/* The options sheet's own parts (UI-18; J6): the plate before the title. */
 .art {
   flex: none;
   inline-size: 4rem;
 }
 
+:root[data-ui='tv'] .art {
+  inline-size: 6rem;
+  margin-inline-end: 1.25rem;
+}
+
 .plate {
   --plate-radius: var(--radius-sm);
-}
-
-.evening {
-  padding-inline-start: 0;
-  list-style: none;
-}
-
-.line {
-  display: flex;
-  align-items: baseline;
-  padding-block-start: var(--space-2);
-  padding-block-end: var(--space-2);
-  padding-inline-start: var(--space-3);
-  padding-inline-end: var(--space-3);
-  border-radius: var(--radius-md);
-}
-
-/* On now: the piece a chosen row has. */
-.now {
-  background-color: var(--color-key-low);
-  font-weight: var(--font-weight-semibold);
-}
-
-.hours {
-  flex: none;
-  min-inline-size: 7rem;
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-regular);
-}
-
-.programme {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
 }
 
 .details {
