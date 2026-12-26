@@ -306,7 +306,7 @@ export interface ToastSpec {
 export interface Overlays {
   /** Opens a modal dialog on top; the focus moves into it and comes back to the opener on close. Returns `close`. */
   openDialog(spec: DialogSpec): () => void;
-  /** Shows a toast at the bottom end; returns `dismiss`. */
+  /** Shows a toast (on touch and on the TV at the top, on the laptop at the bottom end); returns `dismiss`. */
   showToast(spec: ToastSpec): () => void;
   readonly dialogOpen: ReadableStore<boolean>;
 }

@@ -744,7 +744,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 - **First wave:** 2, 2d, 3 and 4 are done, and so is `AND-00`. **Now:** what is left of 10, then 11.
 - **The TV's part** of 5 to 10 followed 3's TV half, screen by screen: all of it is merged.
 - **Second wave, together:** 5, 6 and 7 (three folders that share no file). **Done:** everything a household does every day is in the new look on the Fold, the phone, the laptop and the TV.
-- **Third wave, together:** 8, 9 and 10. 8 and 9 are done, 10 but for J11 and J14.
+- **Third wave, together:** 8, 9 and 10. 8 and 9 are done, 10 but for J11.
 - **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). The accounts' sheet and the expiry line are drawn over every section by the shell, so their five files go to 3 too; `UI-14`, `UI-15`, `UI-17` and `UI-19` use them and write none of them. A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
 
 **How the app stays whole**
