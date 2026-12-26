@@ -26,7 +26,9 @@ import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
   type LoadGroupedParts,
+  type LoadSalonLive,
 } from './grouped-live.ts';
+import type { SalonLiveParts } from './salon-live-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
 const A = idOf(1);
@@ -144,6 +146,37 @@ describe('the slot in the first download', () => {
     expect(loader.load).toHaveBeenCalledOnce();
     slot.dispose();
     expect(await slot.languages()).toBeNull();
+  });
+
+  it('Salon’s own categories (US-72): over the same parts, made once, when they are asked for', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const stop = vi.fn();
+    const live = { dispose: stop } as unknown as SalonLiveParts;
+    const createSalonLive = vi.fn(() => Promise.resolve(live));
+    const loadSalon = vi.fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive }));
+    const slot = createGroupedLiveSlot(given, loader.load, loadSalon);
+    // One saved account: Live TV is its own, as before.
+    expect(await slot.live.salon?.()).toBeNull();
+    accounts.set([view(A, 1), view(B, 2)]);
+    await slot.live.lists();
+    expect(loadSalon).not.toHaveBeenCalled();
+    expect(await Promise.all([slot.live.salon?.(), slot.live.salon?.()])).toEqual([live, live]);
+    expect(createSalonLive).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts);
+    slot.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('Salon’s own did not load: null, a warning with no detail, and the next opening tries again', async () => {
+    warnings.length = 0;
+    const live = { dispose: vi.fn() } as unknown as SalonLiveParts;
+    const loadSalon = vi
+      .fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive: () => Promise.resolve(live) }))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const slot = createGroupedLiveSlot(deps(2).given, fakeLoader().load, loadSalon);
+    expect(await slot.live.salon?.()).toBeNull();
+    expect(warnings).toEqual(['grouped live: Salon’s categories did not load']);
+    expect(await slot.live.salon?.()).toBe(live);
   });
 
   it('stopped while the chunk loads: nothing is made', async () => {

@@ -101,6 +101,7 @@ async function setup(...servers: readonly string[]) {
     records,
     lastChannel,
     playback,
+    salon: { replacedSince: () => false, db: stored.db, maxCategoryBytes: 20_000_000 },
     clock: on.clock,
     log,
   });

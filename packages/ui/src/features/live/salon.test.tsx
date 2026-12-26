@@ -1,0 +1,367 @@
+// Salon's own categories on Live TV of the phone, the Fold and the laptop (US-72 PR 3c; ADR-0024; OD-30;
+// 05 §4.6), through the real shell, engine and virtualiser: the rail by default, a country under its
+// entry, the providers' list one step away and back, accounts that answer late or never, a list whose
+// rows go and come back, and Back from the player. Placeholders only: every name is made up.
+import { fail } from '@salon/core/domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import frame from './frame.module.css';
+import {
+  BACKUP,
+  group,
+  MONDAY,
+  note,
+  row,
+  source,
+  SPARE,
+  type FakeAccounts,
+} from './grouped.test-support.ts';
+import { liveEn } from './messages.en.ts';
+import { liveFr } from './messages.fr.ts';
+import { PARTIAL_WAIT_MS } from './parts.ts';
+import {
+  channelsOf,
+  entry,
+  fakeSalon,
+  railOf,
+  salonAccounts,
+  type FakeSalon,
+} from './salon.test-support.ts';
+import {
+  cached,
+  categories,
+  channels,
+  settle,
+  startLive,
+  stopLive,
+  sync,
+  type Live,
+  type LiveOptions,
+} from './test-support.tsx';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopLive();
+  dom.restore();
+});
+
+/** From one row of the rail to the next on touch: 48 and 8. */
+const ROW_PITCH = 56;
+const FOLD = { width: 884, height: 1104 };
+const GENERAL = entry('live/ar/general', 1, [MONDAY, BACKUP], ['eg', 'ma']);
+const SPORT = entry('live/ar/sport', 2);
+const FRENCH = entry('live/fr/news', 3);
+const ENTRIES = [GENERAL, SPORT, FRENCH];
+const ROWS = Array.from({ length: 6 }, (_, i) => row(source(i + 1, MONDAY)));
+
+/** Every entry answered: six channels in each, two under Egypt. */
+function answered(): FakeSalon {
+  const salon = fakeSalon(railOf(ENTRIES));
+  for (const { category } of ENTRIES) salon.setChannels(category.id, channelsOf(ROWS));
+  salon.setChannels('live/ar/general/eg', channelsOf(ROWS.slice(0, 2)));
+  return salon;
+}
+
+const start = (
+  salon: FakeSalon,
+  options: LiveOptions = {},
+  accounts: FakeAccounts = salonAccounts(salon),
+): Promise<Live> => startLive({ ...options, accounts });
+
+const plain = (text: string | null | undefined): string =>
+  (text ?? '').replace(/[\u2066-\u2069]/g, '');
+const railNames = (l: Live): string[] =>
+  [...l.host.querySelectorAll('main nav [data-focus-index]')].map((each) =>
+    plain(each.textContent),
+  );
+const main = (l: Live): string => plain(l.host.querySelector('main')?.textContent);
+const click = async (target: HTMLElement): Promise<void> => {
+  sync(() => target.click());
+  await settle();
+};
+
+describe('the rail', () => {
+  it('Salon’s own, by default: the first entry open, its countries under it, the providers’ last', async () => {
+    const l = await start(answered());
+    expect(railNames(l)).toEqual([
+      'Arabic · General',
+      'Egypt',
+      'Morocco',
+      'Arabic · Sport',
+      'French · News',
+      liveEn['live.salon.to.provider'],
+    ]);
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+    expect(l.focused()).toContain('channels-');
+  });
+
+  it('a country asks for its own lists alone, and closes with its entry (OD-30, AC10)', async () => {
+    const salon = answered();
+    const l = await start(salon, { uiMode: 'touch', viewport: FOLD });
+    await click(l.row('Egypt'));
+    expect(l.heading()).toBe('Arabic · General · Egypt · 2 channels');
+    expect(salon.opened).toEqual(['live/ar/general', 'live/ar/general/eg']);
+    expect(salon.held()).toBe('live/ar/general');
+    await click(l.row('Arabic · Sport'));
+    expect(railNames(l)).toEqual([
+      'Arabic · General',
+      'Arabic · Sport',
+      'French · News',
+      liveEn['live.salon.to.provider'],
+    ]);
+    expect(salon.held()).toBe('live/ar/sport');
+  });
+
+  it('the phone: the entries are the chips, in French', async () => {
+    const l = await start(answered(), { uiMode: 'touch', locale: 'fr-FR' });
+    expect(l.button('Arabe · Généralistes').getAttribute('aria-current')).toBe('true');
+    await click(l.button('Égypte'));
+    expect(l.heading()).toBe('Arabe · Généralistes · Égypte · 2 chaînes');
+    expect(l.button(liveFr['live.salon.to.provider'])).toBeDefined();
+  });
+
+  it('the TV keeps the providers’ list: Salon’s own isn’t asked for', async () => {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.lists.rail.mockResolvedValue({ groups: [group('News', 1, [MONDAY])], notes: [] });
+    accounts.lists.channels.mockResolvedValue({ rows: ROWS, notes: [] });
+    const l = await start(salon, { uiMode: 'tv' }, accounts);
+    expect(railNames(l)).toEqual(['News']);
+    expect(salon.opened).toEqual([]);
+  });
+});
+
+describe('the providers’ list', () => {
+  async function both(): Promise<{ readonly l: Live; readonly salon: FakeSalon }> {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.lists.rail.mockResolvedValue({
+      groups: [group('News', 1, [MONDAY]), group('Films', 2, [BACKUP])],
+      notes: [],
+    });
+    accounts.lists.channels.mockResolvedValue({ rows: ROWS.slice(0, 3), notes: [] });
+    return { l: await start(salon, {}, accounts), salon };
+  }
+
+  it('one step away and back, each where it was left', async () => {
+    const { l } = await both();
+    await click(l.row('Arabic · Sport'));
+    await click(l.row(liveEn['live.salon.to.provider']));
+    expect(railNames(l)).toEqual([liveEn['live.salon.to.salon'], 'News', 'Films']);
+    expect(l.heading()).toMatch(/^News · 3 channels/);
+    await click(l.row('Films'));
+    await click(l.row(liveEn['live.salon.to.salon']));
+    expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+    await click(l.row(liveEn['live.salon.to.provider']));
+    expect(l.heading()).toMatch(/^Films/);
+  });
+
+  it('the focus on its row opens nothing, OK does; the keys go on from the new list', async () => {
+    const { l } = await both();
+    l.press('left');
+    for (let i = 0; i < 8; i += 1) l.press('down');
+    l.clock.advance(SELECT_DELAY_MS * 2);
+    await settle();
+    expect(railNames(l)[0]).toBe('Arabic · General');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(railNames(l)[0]).toBe(liveEn['live.salon.to.salon']);
+    // The page is another one: the focus is in its channels, not in the header.
+    expect(l.focused()).toBe('channels-en%20news');
+    l.press('down');
+    expect(l.index()).toBe(1);
+  });
+});
+
+describe('who has Salon’s own', () => {
+  /** The account in use's own lists, beside Salon's. */
+  const own: LiveOptions = {
+    setup: (catalogue) => {
+      catalogue.categories.mockResolvedValue(cached(categories(2)));
+      catalogue.items.mockResolvedValue(cached(channels(4)));
+    },
+  };
+
+  it('one account chosen: Salon’s too, and its provider’s own list one step away', async () => {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.view.set('one');
+    accounts.grouped.set(false);
+    const l = await start(salon, own, accounts);
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+    await click(l.row(liveEn['live.salon.to.provider']));
+    expect(railNames(l)).toEqual([liveEn['live.salon.to.salon'], 'Category 1', 'Category 2']);
+    expect(l.heading()).toBe('Category 1 · 4 channels');
+    await click(l.row(liveEn['live.salon.to.salon']));
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+  });
+
+  it('“Live TV from every account” off under All accounts: one account’s, as before', async () => {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.grouped.set(false);
+    const l = await start(salon, own, accounts);
+    expect(railNames(l)).toEqual(['Category 1', 'Category 2']);
+    expect(salon.opened).toEqual([]);
+  });
+
+  it('a chunk that didn’t load: the providers’, as before', async () => {
+    const accounts = salonAccounts(answered());
+    accounts.lists.rail.mockResolvedValue({ groups: [group('News', 1, [MONDAY])], notes: [] });
+    accounts.lists.channels.mockResolvedValue({ rows: ROWS, notes: [] });
+    const none = { ...accounts, live: { ...accounts.live, salon: () => Promise.resolve(null) } };
+    const l = await start(fakeSalon(), {}, none);
+    expect(railNames(l)).toEqual(['News']);
+  });
+});
+
+describe('accounts that answer late, or never', () => {
+  it('what has come is shown; what comes later moves neither the open entry nor its rows', async () => {
+    const salon = fakeSalon(railOf([SPORT], { settled: false, waiting: [SPARE] }));
+    salon.setChannels('live/ar/sport', channelsOf(ROWS, { read: 1, lists: 4, rest: 'coming' }));
+    const l = await start(salon, {}, salonAccounts(salon, [MONDAY, BACKUP, SPARE]));
+    l.press('down');
+    const at = l.index();
+    expect(l.heading()).toBe('Arabic · Sport · 6 channels and more');
+    expect(main(l)).toContain(liveEn['live.salon.read']('1', '4'));
+    expect(main(l)).toContain('Not all here yet: Spare.');
+    salon.setRail(railOf(ENTRIES));
+    await settle();
+    expect(l.heading()).toMatch(/^Arabic · Sport/);
+    expect(l.index()).toBe(at);
+    expect(salon.opened).toEqual(['live/ar/sport']);
+    salon.setChannels('live/ar/sport', channelsOf([...ROWS, row(source(7, BACKUP))]));
+    await settle();
+    expect(l.heading()).toBe('Arabic · Sport · 7 channels · 2 accounts');
+    expect(l.index()).toBe(at);
+    expect(main(l)).not.toContain('Not all here');
+  });
+
+  it('the Fold’s rail: an entry that comes above leaves the open one where the finger sees it', async () => {
+    const salon = fakeSalon(railOf([SPORT, FRENCH], { settled: false, waiting: [SPARE] }));
+    salon.setChannels('live/fr/news', channelsOf(ROWS));
+    const l = await start(salon, { uiMode: 'touch', viewport: FOLD });
+    await click(l.row('French · News'));
+    const box = l.host.querySelector(`main nav .${frame.scroller ?? ''}`);
+    const from = box?.scrollTop ?? NaN;
+    salon.setRail(railOf([entry('live/ar/news', 5), SPORT, FRENCH]));
+    await settle();
+    expect(railNames(l)).toHaveLength(4);
+    expect(box?.scrollTop).toBe(from + ROW_PITCH);
+  });
+
+  it('the account in use is waited for a second, then what there is opens', async () => {
+    const salon = fakeSalon(railOf([FRENCH], { settled: false, waiting: [MONDAY] }));
+    salon.setChannels('live/fr/news', channelsOf(ROWS));
+    const l = await start(salon);
+    expect(salon.opened).toEqual([]);
+    l.clock.advance(PARTIAL_WAIT_MS);
+    await settle();
+    expect(l.heading()).toBe('French · News · 6 channels');
+  });
+
+  it('a household’s twenty accounts, most of them down: one line names two and counts the others', async () => {
+    const salon = fakeSalon(railOf(ENTRIES, { notes: [note(SPARE), note(BACKUP), note(MONDAY)] }));
+    salon.setChannels('live/ar/general', channelsOf(ROWS));
+    const l = await start(salon, {}, salonAccounts(salon, [MONDAY, BACKUP, SPARE]));
+    expect(main(l)).toContain('No answer from: Spare, Backup and 1 other.');
+  });
+
+  it('“you hide everything” only when all have answered', async () => {
+    const salon = fakeSalon(railOf([], { settled: true, waiting: [BACKUP] }));
+    const l = await start(salon);
+    const words = liveEn['live.hidden'];
+    expect(l.host.textContent).not.toContain(words);
+    salon.setRail(railOf([], { notes: [note(BACKUP)] }));
+    await settle();
+    expect(l.host.textContent).not.toContain(words);
+    salon.setRail(railOf([]));
+    await settle();
+    expect(l.host.textContent).toContain(words);
+  });
+
+  it('nobody answered: the first account’s failure, and Try again asks', async () => {
+    const salon = fakeSalon({
+      s: 'failed',
+      accountId: BACKUP.id,
+      error: fail('PROVIDER_DOWN', 'load-category').error,
+    });
+    const l = await start(salon);
+    expect(plain(l.host.textContent)).toContain('Backup');
+    l.press('ok');
+    l.press('ok', 'up');
+    expect(salon.retryRail).toHaveBeenCalledOnce();
+    salon.setRail(railOf(ENTRIES));
+    await settle();
+    expect(salon.opened).toEqual(['live/ar/general']);
+  });
+});
+
+describe('a list whose rows leave for a moment', () => {
+  it('ready, loading, ready: the focus is on the same channel again', async () => {
+    const salon = answered();
+    const l = await start(salon);
+    for (let i = 0; i < 3; i += 1) l.press('down');
+    const [on, at] = [l.focused(), l.index()];
+    expect(at).toBe(3);
+    salon.setChannels('live/ar/general', { s: 'loading' });
+    await settle();
+    expect(main(l)).not.toContain('Channel 4');
+    salon.setChannels('live/ar/general', channelsOf(ROWS));
+    await settle();
+    expect([l.focused(), l.index()]).toEqual([on, at]);
+  });
+
+  it('gone elsewhere meanwhile, the focus stays where the person took it', async () => {
+    const salon = answered();
+    const l = await start(salon);
+    l.press('down');
+    salon.setChannels('live/ar/general', { s: 'loading' });
+    await settle();
+    l.press('left');
+    l.press('down');
+    const on = l.focused();
+    expect(on).toBe('rail');
+    salon.setChannels('live/ar/general', channelsOf(ROWS));
+    await settle();
+    expect(l.focused()).toBe(on);
+  });
+
+  it('an adult entry that may no longer show: another opens, nothing of it is left', async () => {
+    const adult = entry('live/all/adult', 9);
+    const salon = fakeSalon(railOf([...ENTRIES, adult]));
+    for (const { category } of [...ENTRIES, adult]) {
+      salon.setChannels(category.id, channelsOf(ROWS));
+    }
+    const l = await start(salon);
+    await click(l.row('Adult'));
+    expect(l.heading()).toMatch(/^Adult/);
+    salon.setRail(railOf(ENTRIES));
+    await settle();
+    expect(plain(l.host.textContent)).not.toContain('Adult');
+    expect(l.heading()).toBe('French · News · 6 channels');
+  });
+});
+
+describe('from elsewhere and back', () => {
+  it('Back from the player lands on the row in its entry (05 §5.5)', async () => {
+    const l = await start(answered());
+    await click(l.row('Arabic · Sport'));
+    await click(l.row('Channel 3'));
+    expect(l.playback.play).toHaveBeenCalledOnce();
+    l.press('back');
+    await settle();
+    expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+    expect(l.index()).toBe(2);
+  });
+
+  it('a route of a provider’s category opens the entry that has it (ADR-0020 §12.2)', async () => {
+    const l = await start(answered(), { open: `/live/c/2002?acc=${BACKUP.id}` });
+    expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+  });
+});
