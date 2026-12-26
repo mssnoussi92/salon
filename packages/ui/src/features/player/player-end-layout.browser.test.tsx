@@ -76,15 +76,15 @@ describe('the offer of another account’s next episode', () => {
         const at = `${mode} ${String(width)}×${String(height)}`;
         it(`${at}, ${what}, ${locale ?? 'en-GB'}: all of it on screen, nothing over another`, async () => {
           const p = await offered(mode, [width, height], nickname, locale);
-          // The TV's panel; elsewhere the wall's words, the shell's on the laptop, and the table's keys (UI-18).
+          // The wall's words, which the shell draws on the TV and the laptop, and the table's keys (UI-18).
           const keys = `.${haltStyles.row ?? 'none'} button`;
           const wanted = {
-            tv: 'h2, h2 + p, h2 ~ div button',
+            tv: keys,
             desktop: keys,
             touch: `h1, h1 + p, ${keys}`,
           }[mode];
           const parts = [...p.host.querySelectorAll(wanted)];
-          expect(parts).toHaveLength(mode === 'desktop' ? 3 : 5);
+          expect(parts).toHaveLength(mode === 'touch' ? 5 : 3);
           expect(p.focused()).toBe('next');
           const boxes = parts.map(inkOf);
           for (const [i, one] of boxes.entries()) {

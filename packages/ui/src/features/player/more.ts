@@ -7,7 +7,7 @@ export interface MoreMenu {
   chosen(act: () => void): void;
 }
 
-/** The options sheet (J6; UI-18) in the menu's place, on touch and the laptop. */
+/** What the options sheet is told (J6; UI-18). */
 export interface MoreOptions {
   /** A failure's technical line (05 §4.14.1 Details); null while something plays. */
   readonly details: string | null;

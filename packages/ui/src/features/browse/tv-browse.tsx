@@ -230,17 +230,24 @@ export function WallPlaceholder() {
 
 /**
  * The wall of Movies and Series (05 §4.7): the focused title, its year and rating, "Watched" or how much
- * of it is left (05 §2.3: in words where there is room), its language chips;
- * with the remote on the categories, the open one and how many titles it has. In the toolbar's row, before
- * its choices: however many and long they are, the words end before them, and the title is what gives way,
- * to two smaller lines when it must.
+ * of it is left (05 §2.3: in words where there is room), its language chips; with the remote elsewhere, the
+ * open category and how many titles it has, or what `loading` says. `whose`: the account, at the line's end.
+ * A long title gives way to the rest, in two smaller lines when it must.
  */
-export function BrowseWall({ model }: { readonly model: BrowseModel }) {
+export function BrowseWall(props: {
+  readonly model: BrowseModel;
+  readonly loading: string | null;
+  readonly whose: string | null;
+}) {
+  const { model, loading, whose } = props;
   const app = useApp();
   const { engine, scoped } = useFocusEngine();
   const { t, format } = useTranslator();
   const nameOf = useCategoryName();
   const host = useRef<HTMLDivElement>(null);
+  const around = useRef({ loading, whose });
+  around.current = { loading, whose };
+  const follow = useRef<() => void>();
   const words = useMemo(() => {
     const focused = (): ItemSummary | undefined => {
       const at = engine.focused.get();
@@ -258,7 +265,7 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       const entry = rail.shown[at.index];
       return entry?.salon?.isWay === true ? entry : undefined;
     };
-    return (): WallWords => {
+    const what = (): WallWords => {
       const other = way();
       if (other !== undefined) return { title: nameOf(other), facts: t('live.salon.way') };
       const on = focused();
@@ -266,7 +273,10 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
         const entry = model.selected.get();
         return {
           title: entry === null ? '' : nameOf(entry),
-          facts: model.list.get().s === 'ready' ? countOf(t, model, model.items.get().length) : '',
+          facts:
+            model.list.get().s === 'ready'
+              ? countOf(t, model, model.items.get().length)
+              : (around.current.loading ?? ''),
         };
       }
       const facts: string[] = [];
@@ -287,6 +297,11 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       }
       return { title: on.title, facts: facts.join(', '), chips: model.chips.get().all(on) };
     };
+    return (): WallWords => {
+      const now = what();
+      const facts = [now.facts, around.current.whose ?? ''].filter((each) => each !== '');
+      return { ...now, facts: facts.join(' · ') };
+    };
   }, [model, engine, scoped, t, format, nameOf]);
 
   useLayoutEffect(() => {
@@ -299,8 +314,9 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       ),
     );
     host.current?.append(board.node);
-    const follow = (): void => board.say(words);
-    follow();
+    const say = (): void => board.say(words);
+    follow.current = say;
+    say();
     const stops = [
       engine.focused,
       model.rail,
@@ -310,12 +326,13 @@ export function BrowseWall({ model }: { readonly model: BrowseModel }) {
       model.items,
       model.chips,
       model.badges,
-    ].map((store: ReadableStore<unknown>) => store.subscribe(follow));
+    ].map((store: ReadableStore<unknown>) => store.subscribe(say));
     return () => {
       stops.forEach((stop) => stop());
       board.leave();
       board.node.remove();
     };
   }, [app, engine, model, words]);
+  useLayoutEffect(() => follow.current?.(), [loading, whose]);
   return <div ref={host} class={tvStyles.line} />;
 }

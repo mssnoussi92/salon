@@ -38,6 +38,7 @@ import type { SearchDeps } from './types.ts';
 
 warmUp(
   () => import('./search-screen.tsx'),
+  () => import('./tv-search.tsx'),
   () => import('../../shell/header/coming-soon.tsx'),
 );
 

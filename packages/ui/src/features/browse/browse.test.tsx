@@ -266,8 +266,6 @@ describe('the rail and the grid', () => {
     const catalogue = lists(categories(30), films(5000));
     const b = await startBrowse({ catalogue, uiMode: 'tv' });
     expect(pageElements()).toBeLessThanOrEqual(1500);
-    b.press('ok');
-    await settle();
     b.press('down');
     pass(b, dom, 3_000, 'down');
     const at = b.index() ?? 0;
@@ -282,10 +280,9 @@ describe('the rail and the grid', () => {
     b.press('down');
     expect(b.focused()).toBe('grid-100-provider');
     expect(b.index()).toBe(at);
-    // Sort, whose key-up the grid never sees, then Down held from there: it races again.
-    sync(() => b.engine.focus(b.engine.focused.get()?.id.replace(/[^/]+$/, 'sort') ?? ''));
-    expect(b.focused()).toBe('sort');
-    b.press('up', 'up');
+    // Down held from the top line, whose key-up the grid never sees: it races again.
+    b.press('back');
+    b.press('down');
     b.press('down');
     pass(b, dom, 3_000, 'down');
     expect(b.index() ?? 0).toBeGreaterThan(at);
@@ -386,6 +383,48 @@ describe('sorting (AC3)', () => {
   });
 });
 
+describe('the TV: Sort in the accounts’ sheet (J3; AC3)', () => {
+  const list = [
+    film('1', { title: 'Charlie', rating: 5, addedAt: 300 }),
+    film('2', { title: 'alpha', rating: 9, addedAt: 100 }),
+    film('3', { title: 'Bravo', addedAt: 200 }),
+  ];
+  /** The posters' names: the title alone, without a year. */
+  const shown = (b: Browse): string[] =>
+    b.posters().map((poster) => plain(poster.getAttribute('aria-label')));
+
+  it('the four orders, one chosen, under the category’s name and its number of films', async () => {
+    const prefs = fakePrefs();
+    const b = await startBrowse({ uiMode: 'tv', catalogue: lists(categories(2), list), prefs });
+    // No key stands over the films.
+    expect(b.host.querySelector('main [aria-haspopup]')).toBeNull();
+    expect([plain(b.choices()?.heading), b.choices()?.note]).toEqual(['Category 1', '3 films']);
+    const sort = () => b.choices()?.rows.find(({ id }) => id === 'sort');
+    expect(sort()?.options?.map(({ label, chosen }) => [label, chosen])).toEqual([
+      [browseEn['browse.sort.provider'], true],
+      [browseEn['browse.sort.added'], false],
+      [browseEn['browse.sort.az'], false],
+      [browseEn['browse.sort.rating'], false],
+    ]);
+    for (const [name, titles] of [
+      ['browse.sort.az', ['alpha', 'Bravo', 'Charlie']],
+      ['browse.sort.rating', ['alpha', 'Charlie', 'Bravo']],
+      ['browse.sort.added', ['Charlie', 'Bravo', 'alpha']],
+      ['browse.sort.provider', ['Charlie', 'alpha', 'Bravo']],
+    ] as const) {
+      // The sheet opens from the top line.
+      b.press('up');
+      await b.pick('sort', browseEn[name]);
+      expect(shown(b)).toEqual(titles);
+      expect(sort()?.value).toBe(browseEn[name]);
+      // The new order is its own grid: Down goes to its top.
+      b.press('down');
+      expect([b.focused()?.startsWith('grid-100-'), b.index()]).toEqual([true, 0]);
+    }
+    expect(prefs.stored()?.sort).toEqual({ movie: 'provider' });
+  });
+});
+
 describe('loading and failures (05 §4.14, §4.15)', () => {
   it('placeholders and "Loading ‹name›…" while the films load; after 8 s, Cancel', async () => {
     const catalogue = lists();
@@ -438,7 +477,6 @@ describe('loading and failures (05 §4.14, §4.15)', () => {
     expect(b.text()).toContain(words.title);
     expect(b.text()).toContain(words.sentence);
     expect(() => b.button(browseEn['browse.retry'])).toThrow();
-    b.press('right');
     expect(b.focused()).toBe('back');
     b.press('ok');
     b.press('ok', 'up');

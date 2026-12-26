@@ -36,10 +36,6 @@
   padding-block-end: var(--space-3);
 }
 
-:root[data-ui='tv'] .head {
-  padding-block-end: var(--space-5);
-}
-
 .field {
   display: flex;
   flex: 1 1 auto;
@@ -51,10 +47,6 @@
 :root[data-ui='desktop'] .field {
   inline-size: 26rem;
   max-inline-size: 100%;
-}
-
-:root[data-ui='tv'] .field {
-  max-inline-size: 60rem;
 }
 
 .box {
@@ -86,6 +78,12 @@
   min-block-size: 2.75rem;
 }
 
+/* The TV's: 80 high, its words read from the sofa. */
+:root[data-ui='tv'] .box {
+  min-block-size: 5rem;
+  padding-inline-start: 1.75rem;
+}
+
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only: Chromium 79 has it */
 :root[data-ui='tv'] .box:focus-within:not(:focus) {
   border-color: var(--focus-ring-color);
@@ -111,6 +109,11 @@
   line-height: var(--type-body-lg-line);
   text-overflow: ellipsis;
   outline: none;
+}
+
+:root[data-ui='tv'] .input {
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
 }
 
 /* The hint is the interface's, whatever the way the text itself runs. */
@@ -266,21 +269,12 @@
   overscroll-behavior: contain;
 }
 
-/* The room of a ring over the first group. */
-:root[data-ui='tv'] .results {
-  scroll-padding-block: var(--space-5);
-}
-
 .groups {
   padding-block-end: var(--space-7);
 }
 
 .group + .group {
   margin-block-start: var(--space-5);
-}
-
-:root[data-ui='tv'] .group + .group {
-  margin-block-start: var(--space-4);
 }
 
 .groupLine {
@@ -381,13 +375,6 @@
   right: -0.5rem;
 }
 
-:root[data-ui='tv'] .fill {
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: -1rem;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: -1rem;
-}
-
 /* ---- Before the first letters ---- */
 
 .start {
@@ -408,11 +395,6 @@
   background-image: var(--matter-key);
   box-shadow: var(--key-edge);
   color: var(--color-accent);
-}
-
-:root[data-ui='tv'] .startIcon {
-  inline-size: 6rem;
-  block-size: 6rem;
 }
 
 [data-screen='landscape'] .start {

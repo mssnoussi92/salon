@@ -45,14 +45,6 @@ async function zapping(uiMode: PlayerOptions['uiMode'] = 'tv', index = 3): Promi
 
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 
-/** The panel's buttons, in order (Details last). */
-const panelButtons = (p: Player): string[] => {
-  const host = p.host.querySelector('h2')?.closest('section, div') ?? null;
-  return host === null
-    ? []
-    : Array.from(host.querySelectorAll('button'), (b) => b.textContent ?? '');
-};
-
 /**
  * The controller reconnecting the channel on screen three times, then failing (US-24 AC1, AC2;
  * playback DESIGN.md §7.1): "Reconnecting… (n of 3)", the release, then STREAM_FAILED.
@@ -124,7 +116,7 @@ describe('by keys (TV, desktop)', () => {
     expect(p.playback.zap.mock.calls.map(([step]) => step)).toEqual([-1, -1, 1, -1]);
   });
 
-  it('a failed channel: the top bar names it over its panel, and CH+ zaps on to the next', async () => {
+  it('a failed channel: the wall names it, and CH+ zaps on to the next', async () => {
     const p = await zapping();
     p.press('up');
     p.clock.advance(400);
@@ -138,20 +130,18 @@ describe('by keys (TV, desktop)', () => {
         external: [],
       }),
     );
-    // A channel that didn't start (05 §4.14.2): "This channel isn’t playing".
-    expect(p.text()).toContain(wordsFor(appError('STREAM_FAILED', 'play'), { live: true }).title);
+    // A channel that didn't start (05 §4.14.2), by its name.
+    expect(haltOf(p)?.words).toContain('Channel 15');
     expect(p.focused()).toBe('retry');
     p.clock.advance(BANNER_MS * 2);
-    // The banner gives way to the panel (US-51c); the controls' top bar names the channel.
     expect(p.banner()).toBeNull();
-    expect(heading(p)).toContain('Channel 15');
     expect(p.press('channelUp')).toBe(true);
     expect(p.banner()).toContain('Channel 16');
     p.clock.advance(400);
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 15', 'Channel 16']);
   });
 
-  it('a channel that stopped after three tries: Try again · Next channel · Back; Next channel zaps on (US-24 AC2)', async () => {
+  it('a channel that stopped after three tries: Try again; Up zaps on, whichever key is lit (US-24 AC2, UI-18)', async () => {
     const p = await zapping();
     const ctx = zapContextOf(LIST, 3);
     p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
@@ -163,17 +153,11 @@ describe('by keys (TV, desktop)', () => {
       title: 'This channel isn’t playing',
       sentence: 'We tried 3 times. The channel may be down at the provider.',
     });
-    expect(p.text()).toContain(words.sentence);
-    expect(panelButtons(p)).toEqual([
-      labelFor('retry'),
-      labelFor('next-channel'),
-      labelFor('back'),
-      'Details',
-    ]);
+    expect(haltOf(p)?.words).toContain(words.sentence);
+    expect(haltOf(p)?.keys).toEqual([labelFor('retry')]);
     expect(p.focused()).toBe('retry');
     p.press('right');
-    expect(p.focused()).toBe('next-channel');
-    p.press('ok');
+    p.press('up');
     expect(p.banner()).toContain('Channel 15');
     expect(p.playback.tuned).toEqual([]);
     p.clock.advance(400);

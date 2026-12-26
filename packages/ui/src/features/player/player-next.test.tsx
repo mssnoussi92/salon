@@ -323,12 +323,9 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(2, 1)));
   });
 
-  it('by keys: Down to the transport, Right to Next episode, OK', async () => {
+  it('the TV, by keys: Down lands on Next episode, OK plays it: two presses (05 §5.9)', async () => {
     const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
     p.press('down');
-    expect(p.focused()).toBe('toggle');
-    p.press('right');
-    p.press('right');
     expect(p.focused()).toBe('next-episode');
     p.press('ok');
     await settle();
@@ -350,29 +347,24 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     }
   });
 
-  it.each(['tv'] as const)(
-    '%s, by keys: the row’s end as drawn, Audio, Subtitles, Next episode, ⋯, though the menus came last (CHORE-PLAYER-12)',
-    async (uiMode) => {
-      const { p } = await watching(ep(1, 2), { uiMode, external: ['copy-link'] });
-      expect(has(p, NEXT)).toBe(true);
-      // The engine reports two sounds and a subtitle track after Next episode and ⋯ showed.
-      p.act(() => p.playback.tracks.set(TRACKS));
-      p.press('down');
-      expect(p.focused()).toBe('toggle');
-      const walked: (string | undefined)[] = [];
-      for (let i = 0; i < 6; i++) {
-        p.press('right');
-        walked.push(p.focused());
-      }
-      expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'next-episode', 'more', 'more']);
-      for (const back of ['next-episode', 'subtitles', 'audio', 'forward10']) {
-        p.press('left');
-        expect(p.focused()).toBe(back);
-      }
-    },
-  );
+  it('the TV, by keys: Next episode, Audio, Subtitles, ⋯, though the menus came last (CHORE-PLAYER-12); no transport', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv', external: ['copy-link'] });
+    // The engine reports two sounds and a subtitle track after Next episode and ⋯ showed.
+    p.act(() => p.playback.tracks.set(TRACKS));
+    p.press('down');
+    expect(p.focused()).toBe('next-episode');
+    for (const id of ['audio', 'subtitles', 'more', 'more']) {
+      p.press('right');
+      expect(p.focused()).toBe(id);
+    }
+    for (const id of ['subtitles', 'audio', 'next-episode', 'next-episode']) {
+      p.press('left');
+      expect(p.focused()).toBe(id);
+    }
+    expect(p.host.querySelector('[data-focus-id$="/toggle"]')).toBeNull();
+  });
 
-  it('by keys, Next episode found after the menus showed: still after Subtitles, before ⋯', async () => {
+  it('by keys, Next episode found after the menus showed: first still, as drawn', async () => {
     const fake = fakeCatalogue(ALL);
     fake.state.hold();
     const library = { resumeAt: () => undefined } as unknown as LibraryService;
@@ -390,12 +382,13 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     await settle();
     expect(has(p, NEXT)).toBe(true);
     p.press('down');
+    expect(p.focused()).toBe('next-episode');
     const walked: (string | undefined)[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       p.press('right');
       walked.push(p.focused());
     }
-    expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'next-episode', 'more']);
+    expect(walked).toEqual(['audio', 'subtitles', 'more', 'more']);
   });
 
   it('moves to the next episode at once while the details refresh', async () => {
@@ -460,21 +453,17 @@ describe('a failed episode keeps Next episode, in a row under its panel (US-51c)
     );
   }
 
-  it('by keys: Try again focused, Down to Next episode, OK plays the next one', async () => {
+  it('by keys: Try again focused, Right to Next episode, OK plays the next one', async () => {
     const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
     fails(p);
     expect(p.focused()).toBe('retry');
-    expect(p.button(NEXT).closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
-    p.press('down');
+    // Its own place on the line, after what the failure offers.
+    p.press('right');
     expect(p.focused()).toBe('next-episode');
-    // Back from the row comes back to the panel; Down again, then OK.
-    p.press('back');
-    expect(p.focused()).toBe('retry');
-    p.press('down');
     p.press('ok');
     await settle();
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
-    expect(heading(p)).toBe('Example Series · S01E03');
+    expect(heading(p)).toBe('Example Series, Season 1, episode 3');
     expect(p.text()).not.toContain(labelFor('retry'));
   });
 
@@ -506,10 +495,13 @@ describe('the panel once an episode ended, with autoplay off (US-35 AC2)', () =>
   it('names the next one and offers it first; OK plays it', async () => {
     const { p } = await watching(ep(1, 2), { uiMode: 'tv', autoplay });
     ends(p);
-    expect(p.text()).toContain(playerEn['player.next.title']('S01E03', 'Third'));
+    expect(p.text()).toContain(playerEn['player.next.title']('S1 E3', 'Third'));
     expect(p.text()).toContain(playerEn['player.ended.sentence']);
     expect(p.focused()).toBe('next');
     expect(has(p, playerEn['player.again'])).toBe(true);
+    // Once: the player's own key gives way to it.
+    const keys = [...p.host.querySelectorAll('button')].map((key) => key.textContent);
+    expect(keys.filter((words) => words === playerEn['player.next'])).toHaveLength(1);
     p.press('ok');
     await settle();
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
@@ -554,7 +546,7 @@ describe('the panel once an episode ended, with autoplay off (US-35 AC2)', () =>
     const { p } = await watching(ep(1, 2), { uiMode: 'tv', locale: 'fr-FR', autoplay });
     expect(has(p, playerFr['player.next'])).toBe(true);
     ends(p);
-    expect(p.text()).toContain(playerFr['player.next.title']('S01E03', 'Third'));
+    expect(p.text()).toContain(playerFr['player.next.title']('S1 É3', 'Third'));
     expect(p.text()).toContain(playerFr['player.ended.sentence']);
     stopPlayers();
     const last = await watching(ep(2, 1), { uiMode: 'tv', locale: 'fr-FR' });

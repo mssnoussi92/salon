@@ -1085,3 +1085,139 @@
 .tv .next {
   margin-block-start: 1.25rem;
 }
+
+.table.tv.film {
+  block-size: 21rem;
+}
+
+.film.tv .page {
+  display: flex;
+  flex-direction: column;
+  padding-block-start: 1.5rem;
+  padding-block-end: 4rem;
+}
+
+.film.tv .foot {
+  margin-block-start: auto;
+}
+
+/* One line of keys, 88 high. */
+.film.tv,
+.tv[data-halt] {
+  --key-size: 5.5rem;
+}
+
+.film.tv .foot .key,
+.tv[data-halt] .foot .key {
+  flex: none;
+  padding-inline-start: 2rem;
+  padding-inline-end: 2.25rem;
+}
+
+.film.tv .foot .key.ahead {
+  padding-inline-start: 2.25rem;
+  padding-inline-end: 2rem;
+}
+
+.film.tv .foot .key.round,
+.tv[data-halt] .foot .key.round {
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+.tv .value {
+  max-inline-size: 16rem;
+}
+
+/* Too long for the line: what goes on keeps its icon, and under a failure all the player's keys do. */
+.film.tv [data-tight] .keys > .ahead,
+.tv[data-halt] [data-tight] .keys > .key {
+  inline-size: var(--key-size);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+.tv[data-halt] [data-tight] .keys .word,
+.film.tv [data-tight] .keys > .ahead > .word {
+  display: none;
+}
+
+/* Nothing plays (UX §4.14): the wall and the table are the shell's, and this is what stands on it. */
+.table.tv[data-halt] {
+  top: 41.125rem;
+  block-size: auto;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  transform: none;
+}
+
+.table.tv[data-alone] {
+  --key-size: 6.5rem;
+
+  top: 48rem;
+}
+
+.tv[data-halt] .page {
+  padding-block-start: 3.25rem;
+  padding-block-end: 5.125rem;
+}
+
+.tv[data-alone] .page {
+  padding-block-start: 2rem;
+}
+
+.tv[data-halt] .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tv[data-halt] .foot .keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.tv[data-halt] .foot .keys > * + * {
+  margin-inline-start: 1.25rem;
+}
+
+/* Of the other keys' matter: the linen is the half that the remote is on, and its ring is whole. */
+.tv[data-halt] .rocker {
+  overflow: visible;
+  inline-size: 19rem;
+  block-size: var(--key-size);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+}
+
+.tv[data-halt] .half {
+  align-items: center;
+  border-radius: var(--radius-pill);
+}
+
+.tv[data-halt] .half:first-of-type {
+  justify-content: flex-start;
+  padding-inline-start: 1.75rem;
+}
+
+.tv[data-halt] .half:last-of-type {
+  justify-content: flex-end;
+  padding-inline-end: 1.75rem;
+}
+
+/* Its plate says which channel it is. */
+.tv[data-halt] .foot .key.last {
+  --last-plate: 6.5rem;
+
+  padding-inline-start: 2rem;
+  padding-inline-end: 0.75rem;
+}
+
+.tv[data-halt] .last > .lastArt {
+  margin-inline-start: 1.25rem;
+}

@@ -20,7 +20,7 @@ export interface SectionDef {
 /** A section whose tab is always there, with a "coming soon" screen until its feature plugs in. */
 type FixedSection = SectionDef & { readonly id: Exclude<TopSection, 'search'> };
 
-/** v0.1's tabs, in order (05 UX-5): the TV's, and the others' beside {@link SEARCH_SECTION}. */
+/** v0.1's tabs, in order (05 UX-5): beside {@link SEARCH_SECTION}. */
 export const TOP_SECTIONS: readonly FixedSection[] = [
   { id: 'home', path: '/home', label: 'header.tab.home', icon: 'home' },
   { id: 'live', path: '/live', label: 'header.tab.live', icon: 'live-tv' },
@@ -36,8 +36,8 @@ export const TOP_SECTIONS: readonly FixedSection[] = [
 ];
 
 /**
- * Search (US-37): before Home on the laptop, the fifth tab on touch, and only where its route is
- * registered ({@link hasSearch}). The TV waits for a way to type with its remote (UV-4, UI-10).
+ * Search (US-37): before Home in the top line, the fifth tab on touch, and only where its route is
+ * registered ({@link hasSearch}).
  */
 export const SEARCH_SECTION: SectionDef = {
   id: 'search',

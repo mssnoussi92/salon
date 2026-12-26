@@ -316,7 +316,6 @@ export function createSalonModel(
     gridId: grid.gridId,
     badges: library.badges,
     chips,
-    start: params['catId'] !== undefined || visit !== undefined ? 'grid' : 'rail',
     across: {
       source: NO_SOURCE,
       notes: derived([rail.notes, titles], ([of, now]) => {

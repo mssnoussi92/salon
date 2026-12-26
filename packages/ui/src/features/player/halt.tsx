@@ -1,11 +1,10 @@
-// Nothing plays, on the phone, the Fold and the laptop (UI-18; 05 §4.14, §4.11.2): a failure, a stop, a film's
+// Nothing plays (UI-18; 05 §4.14, §4.11.2): a failure, a stop, a film's
 // end. The wall is back with its lamp, low, and says what happened, with the name of what failed and of the
 // account; the table says what Salon does about it (the accounts tried, as stops on a thread; the offers of
 // "Ask me"; one line of words) and what the person can do. The keys of the player stay under it, in their
 // places (./table-frame.tsx).
-// The laptop's words and window are the shell's (`useWall`). On touch they stand here, in the picture's own
-// box: the thing they are about small over them, in an arch window beside them on a tablet.
-// The TV has its panels still (./panels.tsx).
+// The TV's and the laptop's words and window are the shell's (`useWall`). On touch they stand here, in the
+// picture's own box: the thing they are about small over them, in an arch window beside them on a tablet.
 import type { FailedPlay } from '@salon/core/app';
 import { appError, type AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
@@ -17,7 +16,7 @@ import type { PanelAction } from '../../components/feedback.tsx';
 import { Plate } from '../../components/plate.tsx';
 import { Spinner } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
-import type { MessageKey, Translator } from '../../i18n/types.ts';
+import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
@@ -35,9 +34,16 @@ import { useFailure, useStopSays, type FailedView } from './panels.tsx';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import { useSheets } from './sheets.ts';
 import { nicknameOf, type SourcesRun, type Stop } from './sources-model.ts';
-import { offerWords, SOURCES_LAST, sourceWords, useSourceName } from './sources.tsx';
+import {
+  foundWords,
+  listOf,
+  offerWords,
+  SOURCES_LAST,
+  sourceWords,
+  useSourceName,
+} from './sources.tsx';
 import { Key } from './table-keys.tsx';
-import type { TableLayout } from './table-layout.ts';
+import { isWide, type TableLayout } from './table-layout.ts';
 import { clockOf } from './time.ts';
 
 const NO_RUN = writable({ s: 'idle' } as const);
@@ -99,13 +105,6 @@ const STREAM = ['stream-failed', 'channel-failed', 'provider-unreachable', 'prov
 const STOPPED = ['stream-stopped', 'channel-stopped'];
 /** No failure on screen: the hook under it still wants one. */
 const NO_ERROR = appError('UNKNOWN', 'play');
-
-/** "A, B and C", each name isolated. */
-function listOf(names: readonly string[], t: Translator['t']): string {
-  const all = names.map(isolate);
-  const last = all.pop() ?? '';
-  return all.length === 0 ? last : t('player.fail.and', all.join(', '), last);
-}
 
 /** What the screen is about: a channel's plate, a film's or an episode's picture. */
 function usePicture(model: PlayerModel): WindowPicture {
@@ -182,7 +181,7 @@ function useFailedHalt(model: PlayerModel, view: FailedView | null): Halt {
       sentence: t(
         'player.fail.tried',
         listOf(
-          stops.map((stop) => nick(stop.accountId)),
+          stops.map((stop) => isolate(nick(stop.accountId))),
           t,
         ),
       ),
@@ -247,11 +246,14 @@ function useStoppedHalt(model: PlayerModel, view: PlayerView): Halt {
     sentence: says.sentence,
     actions: says.actions,
     main: says.actions[0]?.id,
+    // The last film's end and an episode's, too, have their own keys alone on the TV: Next episode is one of
+    // them, and Previous film goes with More.
+    alone: ended && model.uiMode === 'tv',
   };
 }
 
 /**
- * What stands while nothing plays, else null: said to the shell too, for its lamp and the laptop's wall.
+ * What stands while nothing plays, else null: said to the shell too, for its lamp and, on the TV and the laptop, its wall.
  * Called for as long as the player is there, so that its table and its keys never leave.
  */
 export function useHalt(model: PlayerModel, view: PlayerView, on: boolean): Halt | null {
@@ -259,7 +261,14 @@ export function useHalt(model: PlayerModel, view: PlayerView, on: boolean): Halt
   const stopped = useStoppedHalt(model, view);
   const halt = !on ? null : view.s === 'failed' ? failed : stopped;
   const light = model.live ? 'live' : model.episode ? 'series' : 'films';
-  const spec: StageSpec | null = halt === null ? null : { tableTop: 658, light, lamp: halt.lamp };
+  const spec: StageSpec | null =
+    halt === null
+      ? null
+      : {
+          tableTop: model.uiMode === 'tv' && halt.alone === true ? 768 : 658,
+          light,
+          lamp: halt.lamp,
+        };
   const { over, title, sentence, facts = [], picture } = halt ?? {};
   const words = sentence ?? over;
   const wall: WallSays | null =
@@ -300,11 +309,11 @@ function SmallPicture({ picture }: { readonly picture: WindowPicture }) {
   );
 }
 
-/** The wall's words: in the picture's place on touch; on the laptop the shell draws them, and this reads them out. */
+/** The wall's words: in the picture's place on touch; elsewhere the shell draws them, and this reads them out. */
 export function HaltWords({ halt, layout }: { readonly halt: Halt; readonly layout: TableLayout }) {
   const { title, sentence, facts, over } = halt;
   const role = halt.alert ? 'alert' : 'status';
-  if (layout === 'laptop') {
+  if (isWide(layout)) {
     return (
       <p class={UTILITY_CLASSES.visuallyHidden} role={role}>
         {[over, title, sentence, ...facts].filter(Boolean).join('. ')}
@@ -368,27 +377,28 @@ export function HaltBlock(props: {
   readonly model: PlayerModel;
   /** The table is wider than tall. */
   readonly lying: boolean;
-  /** A phone held sideways: its offers have a third of a narrow line. */
-  readonly side: boolean;
+  readonly layout: TableLayout;
 }) {
-  const { halt, model, lying, side } = props;
+  const { halt, model, lying, layout } = props;
   const { run, note } = halt;
   if (run === null || model.sources === null) {
     return (
-      <div class={styles.block}>{note !== undefined && <p class={styles.line}>{note}</p>}</div>
+      <div class={cx(styles.block, layout === 'tv' && styles.tv)}>
+        {note !== undefined && <p class={styles.line}>{note}</p>}
+      </div>
     );
   }
-  return <Sources run={run} model={model} lying={lying} side={side} />;
+  return <Sources run={run} model={model} lying={lying} layout={layout} />;
 }
 
 interface SourcesProps {
   readonly run: SourcesRun;
   readonly model: PlayerModel;
   readonly lying: boolean;
-  readonly side: boolean;
+  readonly layout: TableLayout;
 }
 
-function Sources({ run, model, lying, side }: SourcesProps) {
+function Sources({ run, model, lying, layout }: SourcesProps) {
   const { t } = useTranslator();
   const { sources } = model;
   const stops = useStore(sources?.stops ?? NO_STOPS);
@@ -400,24 +410,28 @@ function Sources({ run, model, lying, side }: SourcesProps) {
   }
   const line = sources?.lineOf(run) ?? null;
   if (sources === null || line === null) return null;
-  const offers = run.s === 'offers' ? run.offers.slice(0, PLACES) : [];
-  const roomy = offering.current === run.failure && run.s !== 'none';
+  // A phone held sideways: the offers have a third of a narrow line.
+  const side = layout === 'side';
+  // The TV says where they are: Up and Down change channel there, so nothing stands over its keys.
+  const tv = layout === 'tv';
+  const offers = run.s === 'offers' && !tv ? run.offers.slice(0, PLACES) : [];
+  const roomy = !tv && offering.current === run.failure && run.s !== 'none';
   const asks = run.s === 'looking' && run.offering === true;
   const thread = stops.length > 1 || (run.s !== 'offers' && !asks);
   const words = sourceWords(run, line, accounts, t);
   const doubt = run.s === 'none' ? run.doubt : undefined;
   // The wall and the thread say these already: for a screen reader alone.
   const said = thread && (line.line === 'trying' || line.line === 'also-tried');
-  let shown = line.line === 'unsure' ? t('player.sources.unsure.choose') : words;
+  let shown = tv && run.s === 'offers' ? foundWords(run, accounts, t) : words;
   if (said) {
     shown = null;
     if (doubt !== undefined) {
-      shown = t(doubt === 'unsure' ? 'player.sources.unsure.choose' : 'player.sources.partly');
+      shown = t(doubt === 'unsure' ? 'player.sources.unsure' : 'player.sources.partly');
     }
   }
-  const busy = line.line === 'looking';
+  const busy = line.line === 'looking' || (tv && run.s === 'offers' && run.looking === true);
   return (
-    <div class={styles.block}>
+    <div class={cx(styles.block, tv && styles.tv)}>
       {thread && <Stops model={model} stops={stops} lying={lying} />}
       {(offers.length > 0 || roomy) && (
         <div
@@ -454,13 +468,14 @@ function Sources({ run, model, lying, side }: SourcesProps) {
 
 /**
  * What the person can do (05 §4.14): Choose the source while other accounts are asked, Try again, and what
- * the condition offers. Back is the round key at the top on touch, so it stands here on the laptop, or
- * when there is nothing else to do.
+ * the condition offers. Back is the round key at the top on touch and the remote's own key on the TV, so it
+ * stands here for a mouse or a pointer, or when there is nothing else to do.
  */
 export function HaltKeys(props: {
   readonly halt: Halt;
   readonly model: PlayerModel;
   readonly lying: boolean;
+  readonly pointer: boolean;
   readonly box: RefObject<HTMLDivElement>;
 }) {
   const { halt, model } = props;
@@ -469,10 +484,10 @@ export function HaltKeys(props: {
   const { overlays } = useApp();
   const sheets = useSheets();
   const { run, main } = halt;
-  const laptop = model.uiMode === 'desktop';
+  const tv = model.uiMode === 'tv';
   const failed = halt.details !== null;
   const shown =
-    failed && !laptop && halt.actions.length > 1
+    failed && !props.pointer && halt.actions.length > 1
       ? halt.actions.filter(({ id }) => id !== 'back')
       : halt.actions;
   const choose = run !== null;
@@ -499,7 +514,7 @@ export function HaltKeys(props: {
       <FocusZone
         id="panel"
         layout="row"
-        class={cx(styles.row, !props.lying && styles.stacked)}
+        class={cx(styles.row, !props.lying && styles.stacked, tv && styles.tvRow)}
         order={1}
         rememberLast={false}
       >
@@ -521,7 +536,8 @@ export function HaltKeys(props: {
             icon={ICONS[id] ?? 'info'}
             label={label}
             word={label}
-            main={id === main}
+            // On the TV the linen is where the remote is: no second key stands out.
+            main={id === main && !tv}
             order={i + 1}
             onPress={onPress}
           />

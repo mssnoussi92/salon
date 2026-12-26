@@ -1,5 +1,5 @@
 // The one line at the top, on the TV and on the laptop (UI-13b; 05 §3.2, §4.4): the mark, Search as a
-// magnifier where it has a screen (US-37; the laptop), the five sections, the accounts, and the clock at the far end; one level down the clock alone. Its scope sits
+// magnifier where it has a screen (US-37, UI-10), the five sections, the accounts, and the clock at the far end; one level down the clock alone. Its scope sits
 // above every screen's in the engine's root column: Up from a screen's first line reaches the open
 // section, Right past the last one the accounts, Down the wall's keys or the screen (05 §5.4). How it
 // looks, and when the accounts have their words, is each frame's (shell/tv, shell/desktop).
@@ -50,7 +50,6 @@ function Sections(
     readonly model: HeaderModel;
     readonly section: TopSection;
     readonly icons: boolean;
-    readonly tv: boolean;
     /** The TV: Up goes to the accounts, though they stand in the same line (05 §5.4, US-07's 4 presses). */
     readonly up: boolean;
   },
@@ -58,8 +57,7 @@ function Sections(
   const { t } = useTranslator();
   const { model } = props;
   const keys = useTabKeys(model, 'down');
-  // The TV waits for a way to type with its remote (UV-4, UI-10).
-  const sections = model.search && !props.tv ? [SEARCH_SECTION, ...TOP_SECTIONS] : TOP_SECTIONS;
+  const sections = model.search ? [SEARCH_SECTION, ...TOP_SECTIONS] : TOP_SECTIONS;
   return (
     <nav aria-label={t('header.sections')}>
       <FocusZone
@@ -190,7 +188,6 @@ export function TopLine({ model, look, icons = false }: TopLineProps) {
               section={section}
               look={look}
               icons={icons}
-              tv={look.onFocus !== undefined}
               up={look.onFocus !== undefined && account !== null}
             />
             {account !== null && <Accounts account={account} several={several} look={look} />}

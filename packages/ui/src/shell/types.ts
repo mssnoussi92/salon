@@ -121,7 +121,7 @@ export type TouchLight = 'home' | 'section' | 'player' | Extract<StageLight, 'fi
 /**
  * The top-level sections, in the order of the header's tabs (05 UX-5). Each has one path (03 §3.6):
  * `/home`, `/live`, `/movies`, `/series`, `/settings`; and `/search` (US-37), which has a tab only
- * where a feature registered it, and none on the TV yet.
+ * where a feature registered it.
  */
 export type TopSection = 'home' | 'live' | 'movies' | 'series' | 'settings' | 'search';
 

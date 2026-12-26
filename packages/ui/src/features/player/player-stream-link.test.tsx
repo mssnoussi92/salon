@@ -80,13 +80,13 @@ async function failedFilm(
 }
 
 describe('the format panel on the desktop (05 §4.14.2)', () => {
-  it('Copy stream link first and focused, then Back; the warning, then the link; the panel stays', async () => {
+  it('Copy stream link first and focused, on the TV too, which needs no Back; the warning, then the link; the panel stays', async () => {
     const p = await failedFilm({ uiMode: 'tv' });
     const title = wordsFor(UNSUPPORTED).title;
     expect(p.text()).toContain(title);
     expect(p.focused()).toBe('open-external');
     expect(p.button(COPY).textContent).toBe(COPY);
-    expect(() => p.button(labelFor('back'))).not.toThrow();
+    expect(() => p.button(labelFor('back'))).toThrow();
     p.press('ok');
     p.press('ok', 'up');
     await settle();
@@ -125,12 +125,10 @@ describe('the format panel on the desktop (05 §4.14.2)', () => {
     expect(p.playback.openExternally).toHaveBeenLastCalledWith('copy-link', p.playback.last());
     p.press('back');
     await settle();
-    // Try here anyway (US-28 AC4, US-51b), then Back, which leaves the player.
+    // Try here anyway (US-28 AC4, US-51b); the remote's Back leaves the player.
     p.press('right');
     expect(p.focused()).toBe('retry');
-    p.press('right');
-    expect(p.focused()).toBe('back');
-    p.press('ok');
+    p.press('back');
     await settle();
     expect(p.text()).toContain(HOME_TITLE);
   });

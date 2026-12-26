@@ -99,7 +99,7 @@ describe('the channel list is a part of a channel’s screen alone (CHORE-SIZE-1
 
 describe('the table and the TV’s rows are parts of their own too (UI-18)', () => {
   it.each([
-    ['tv', FILM, 0, 0],
+    ['tv', FILM, 1, 0],
     ['tv', CHANNEL, 1, 1],
     ['desktop', FILM, 1, 0],
     ['touch', CHANNEL, 1, 0],

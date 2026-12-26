@@ -1,16 +1,18 @@
-// The options sheet of what is on screen (J6, J7; UI-18; 05 §4.11.1, §4.11.3): ⋯ More, and Right on a channel on
-// the laptop. The favourite first, with the focus (an episode's is its series); a channel's sound and
-// subtitles on the laptop and, in one row, on the TV (elsewhere they are keys of their own); Sources, a row
-// that opens the list of the accounts, so that none is asked before it is opened, or on the TV a heading over
-// a row for each (./options-sources.tsx); another app or the stream's link; then the channel's evening, or a
-// failure's details, which take no focus. It closes with Back, and by itself 10 s after the last press.
-// On the TV CH± zap on while it is open: it is then the next channel's.
+// The options sheet of what is on screen (J6, J7; UI-18; 05 §4.11.1, §4.11.3): ⋯ More, and Right on a channel
+// with the remote or on the laptop. The favourite first, with the focus (an episode's is its series); on the TV
+// the film before this one, where Next film alone is a key; a channel's sound and subtitles on the laptop and,
+// in one row, on the TV (elsewhere they are keys of their own); Sources, a row that opens the list of the
+// accounts, so that none is asked before it is opened, or on the TV a heading over a row for each
+// (./options-sources.tsx); another app or the stream's link; then the channel's evening, or a failure's details,
+// which take no focus. It closes with Back, and by itself 10 s after the last press. On the TV CH± go on to
+// another channel or film while it is open: it is then that one's.
 import { chosenOf } from '@salon/core/app';
 import { splitItemKey } from '@salon/core/domain';
 import { writable, type Unsubscribe } from '@salon/core/ports';
 import { useEffect, useMemo } from 'preact/hooks';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
@@ -23,10 +25,11 @@ import { openTrackSheet } from '../tracks/track-sheet.tsx';
 import { readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
 import { openExternal } from './external.ts';
+import { useFilmsBeside } from './film-steps.tsx';
 import styles from './options-sheet.module.css';
 import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
-import { zapKey } from './keys.ts';
+import { filmKey, zapKey } from './keys.ts';
 import { useSourceRows } from './options-sources.tsx';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
@@ -118,6 +121,7 @@ function OptionsSheet(props: {
   const { guide, sources } = model;
   const channel = useStore(model.channel);
   const heading = useStore(model.heading);
+  const { previous } = useFilmsBeside(model);
   const starred = useStore(guide?.onAir ?? NEVER);
   const kinds = useStore(model.external);
   const several = useStore(sources?.several ?? NEVER);
@@ -155,7 +159,16 @@ function OptionsSheet(props: {
       onPress: then(() => void own.toggle()),
     });
   }
-  if (tv && model.live && (audio.shown || text.shown)) {
+  if (tv && previous !== null) {
+    rows.push({
+      id: 'previous-film',
+      icon: 'previous-film',
+      label: t('player.table.film.previous'),
+      line: isolate(previous.item.title),
+      onPress: then(() => void model.stepFilm(-1)),
+    });
+  }
+  if (tv && model.live && details === null && (audio.shown || text.shown)) {
     rows.push({
       id: 'tracks',
       icon: 'audio',
@@ -247,7 +260,9 @@ function OptionsSheet(props: {
           }
         : {})}
       groups={groups}
-      onAction={(event) => (tv ? zapKey(model, event, false) : undefined)}
+      onAction={(event) =>
+        tv ? (zapKey(model, event, false) ?? filmKey(model, event)) : undefined
+      }
       onClose={close}
     />
   );

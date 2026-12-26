@@ -22,6 +22,8 @@ import {
   contextOf,
   filmContextOf,
   filmList,
+  haltOf,
+  moreRows,
   HOME_TITLE,
   settle,
   startPlayer,
@@ -123,7 +125,6 @@ describe('the buttons (AC1, AC5)', () => {
   it('Next: the title at once, the film 400 ms later, the one before never stopped by hand', async () => {
     const library = libraryOf({ '703': 750 }, { '703': 6420 });
     const p = await watching(1, { services: { library } });
-    expect(has(p, PREVIOUS(0))).toBe(true);
     p.act(() => p.button(NEXT(2)).click());
     expect(heading(p)).toContain('Film 3');
     // The film that plays goes on until then; the bar shows where the next one starts.
@@ -140,39 +141,66 @@ describe('the buttons (AC1, AC5)', () => {
     expect(p.playback.stop).not.toHaveBeenCalled();
     plays(p);
     expect(has(p, NEXT(3))).toBe(true);
-    expect(has(p, PREVIOUS(1))).toBe(true);
   });
 
-  it('by keys: after the menus and before ⋯; OK, OK moves two films on, the focus on the button', async () => {
+  it('Previous film: a key on the laptop and the phone, a row of ⋯ More on the TV', async () => {
+    for (const uiMode of ['desktop', 'touch'] as const) {
+      const p = await watching(1, { uiMode });
+      expect(has(p, PREVIOUS(0))).toBe(true);
+      stopPlayers();
+    }
+    // Seven presses without the channel keys (05 §5.9): Down, Right to More, OK, its row, OK.
+    const p = await watching(1);
+    expect(has(p, PREVIOUS(0))).toBe(false);
+    p.act(() => p.playback.tracks.set(TRACKS));
+    p.press('down');
+    for (let i = 0; i < 6 && p.focused() !== 'more'; i++) p.press('right');
+    expect(p.focused()).toBe('more');
+    p.press('ok');
+    await settle();
+    expect(moreRows()).toContain(playerEn['player.table.film.previous']);
+    for (let i = 0; i < 6 && p.focused() !== 'player-options.previous-film'; i++) p.press('down');
+    p.press('ok');
+    await settle();
+    p.clock.advance(SETTLE_MS);
+    expect(played(p)).toEqual(['702', '701']);
+  });
+
+  it('by keys on the TV: after the menus and before ⋯; OK, OK moves two films on, the focus on the key', async () => {
     const p = await startPlayer({ uiMode: 'tv' });
     p.playback.externalOptions.mockReturnValue(['copy-link']);
     await p.openContext(filmContextOf(FILMS, 1));
     plays(p);
     p.act(() => p.playback.tracks.set(TRACKS));
     p.press('down');
-    const walked: (string | undefined)[] = [];
-    for (let i = 0; i < 6; i++) {
+    const walked = [p.focused()];
+    for (let i = 0; i < 4; i++) {
       p.press('right');
       walked.push(p.focused());
     }
-    expect(walked).toEqual([
-      'forward10',
-      'audio',
-      'subtitles',
-      'previous-film',
-      'next-film',
-      'more',
-    ]);
+    expect(walked).toEqual(['audio', 'subtitles', 'next-film', 'more', 'more']);
     p.press('left');
     p.press('ok');
     expect(p.focused()).toBe('next-film');
     p.press('ok');
-    // The last film: Next has gone, the focus is on Previous.
+    // The last film: Next has gone, the focus is on a key still there.
     expect(heading(p)).toContain('Film 4');
     expect(has(p, NEXT(3))).toBe(false);
-    expect(p.focused()).toBe('previous-film');
+    const after = p.focused();
+    expect(['subtitles', 'more']).toContain(after);
     p.clock.advance(SETTLE_MS);
     expect(played(p)).toEqual(['702', '704']);
+    plays(p);
+    expect(p.focused()).toBe(after);
+  });
+
+  it('the laptop: at the last film the focus goes from Next to Previous', async () => {
+    const p = await watching(2, { uiMode: 'desktop' });
+    p.press('down');
+    for (let i = 0; i < 9 && p.focused() !== 'next-film'; i++) p.press('right');
+    p.press('ok');
+    expect(p.focused()).toBe('previous-film');
+    p.clock.advance(SETTLE_MS);
     plays(p);
     expect(p.focused()).toBe('previous-film');
   });
@@ -217,12 +245,8 @@ describe('the buttons (AC1, AC5)', () => {
 
   it('in French', async () => {
     const p = await watching(1, { locale: 'fr-FR' });
-    expect(p.button(playerFr['player.film.next.to']('Film 3')).textContent).toBe(
-      playerFr['player.film.next'],
-    );
-    expect(p.button(playerFr['player.film.previous.to']('Film 1')).textContent).toBe(
-      playerFr['player.film.previous'],
-    );
+    // The owner keeps it a key of its own on the TV.
+    expect(p.button(playerFr['player.film.next.to']('Film 3')).textContent).toBe('Film suivant');
   });
 });
 
@@ -340,7 +364,7 @@ describe('a film from outside its grid (AC2, AC8)', () => {
     expect(catalogue.items).not.toHaveBeenCalled();
     plays(p);
     await settle();
-    expect(has(p, PREVIOUS(0))).toBe(true);
+    expect(has(p, NEXT(2))).toBe(true);
     p.press('channelUp');
     p.clock.advance(SETTLE_MS);
     expect(played(p)).toEqual(['702', '703']);
@@ -365,13 +389,16 @@ describe('a film from outside its grid (AC2, AC8)', () => {
 });
 
 describe('a failed film (AC9)', () => {
-  it('keeps both buttons under its panel; one press passes it', async () => {
+  it('keeps Next film among its keys; one press passes it', async () => {
     const p = await watching(1);
     fails(p, filmContextOf(FILMS, 1));
     expect(p.focused()).toBe('retry');
+    // Neither Up nor Down goes anywhere: a film has no channels, and there is one line of keys.
     p.press('down');
-    expect(p.focused()).toBe('previous-film');
+    p.press('up');
+    expect(p.focused()).toBe('retry');
     p.press('right');
+    expect(p.focused()).toBe('next-film');
     p.press('ok');
     expect(heading(p)).toContain('Film 3');
     expect(p.text()).not.toContain(labelFor('retry'));
@@ -402,11 +429,18 @@ describe('the end of a film: the next one, never by itself (AC6)', () => {
     const library = libraryOf({ '703': 750 }, { '703': 6420 });
     const p = await watching(1, { services: { library } });
     ends(p);
-    expect(card(p)).toContain(playerEn['player.ended.film']);
-    expect(card(p)).toContain(playerEn['player.film.next.to']('Film 3 (2003)'));
-    expect(card(p)).toMatch(/1\s?h 47\s?min · Resume from 12:30/);
+    // The wall says it, on the TV too (UI-18; 05 §4.11.2), and its own keys are the table's only ones.
+    expect(card(p)).toBeNull();
+    const { words = '', keys } = haltOf(p) ?? {};
+    expect(words).toContain(playerEn['player.ended.film']);
+    expect(words).toContain(playerEn['player.film.next.to']('Film 3'));
+    expect(words).toMatch(/2003 · 1\s?h 47\s?min · Resume from 12:30/);
+    expect(keys).toEqual([
+      playerEn['player.card.film'],
+      playerEn['player.again'],
+      playerEn['player.back'],
+    ]);
     expect(p.text()).toContain(playerEn['player.ended.released']);
-    // The top bar stays, with ‹ Close alone; the end's panel is this card.
     expect(p.shown()).toBe(true);
     expect(has(p, playerEn['player.more'])).toBe(false);
     expect(p.focused()).toBe('card-play');
@@ -418,7 +452,7 @@ describe('the end of a film: the next one, never by itself (AC6)', () => {
       ...filmContextOf(FILMS, 2),
       startAtSec: 750,
     });
-    expect(card(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     expect(p.focused()).toBe('seek');
   });
 
@@ -445,11 +479,11 @@ describe('the end of a film: the next one, never by itself (AC6)', () => {
     expect(p.focused()).toBe('card-back');
   });
 
-  it('Up reaches ‹ Close, Down comes back to the card', async () => {
+  it('Up and Down leave the focus where it is: one line of keys', async () => {
     const p = await watching(1);
     ends(p);
     p.press('up');
-    expect(p.focused()).toBe('close');
+    expect(p.focused()).toBe('card-play');
     p.press('down');
     expect(p.focused()).toBe('card-play');
   });
@@ -476,8 +510,8 @@ describe('the end of a film: the next one, never by itself (AC6)', () => {
   it('in French', async () => {
     const p = await watching(1, { locale: 'fr-FR' });
     ends(p);
-    expect(card(p)).toContain(playerFr['player.ended.film']);
-    expect(card(p)).toContain(playerFr['player.film.next.to']('Film 3 (2003)'));
+    expect(haltOf(p)?.words).toContain(playerFr['player.ended.film']);
+    expect(haltOf(p)?.words).toContain(playerFr['player.film.next.to']('Film 3'));
     expect(has(p, playerFr['player.card.film'])).toBe(true);
     expect(has(p, playerFr['player.again'])).toBe(true);
     expect(has(p, playerFr['player.back'])).toBe(true);

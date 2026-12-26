@@ -116,11 +116,6 @@ export interface BrowseModel extends ScreenModel {
    * category shares, `all` for the TV's wall. One per list, a Map lookup per tile.
    */
   readonly chips: ReadableStore<ListChips>;
-  /**
-   * Where the focus goes first (05 §5.4 Movies): the rail on the first visit; the grid when a
-   * category is already chosen (the route's, or the one this section was left on).
-   */
-  readonly start: 'rail' | 'grid';
   /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
   readonly other?: OtherList;
   /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
