@@ -6,8 +6,6 @@ import {
   cardMatchOf,
   ITEM_MATCHING_RULES,
   type CardMatch,
-  type ItemKey,
-  type LibraryKey,
   type ItemMatchingRules,
 } from '../../../domain/index.ts';
 import type { AccountItem } from '../types.ts';
@@ -33,8 +31,11 @@ export interface CardJoin {
   /**
    * The next copies of the account in hand, in the order they are shown. The first account's come
    * slice by slice, so its first films are drawn at once; the others' lists are given whole.
+   *
+   * `server`: the provider's (`sourceKey`), for whom two accounts may share a library and not a server
+   * (one was replaced and kept it): the same IDs are other films then. Absent: a library is one server's.
    */
-  add(copies: readonly KeyedCopy[]): void;
+  add(copies: readonly KeyedCopy[], server?: string): void;
   /** That was all of this account's: the next copies are another's. */
   endAccount(): void;
   /**
@@ -66,26 +67,29 @@ export function createCardJoin(): CardJoin {
   /** Where the card of a match key stands: dated ones, and undated ones of the accounts before. */
   const places = new Map<string, number>();
   /** Where the card of a stream stands. */
-  const streams = new Map<ItemKey, number>();
+  const streams = new Map<string, number>();
   /** The undated keys that an account has had, by its server: no other account of it joins by them. */
-  const settled = new Map<LibraryKey, Set<string>>();
+  const settled = new Map<string, Set<string>>();
   /** This account's undated cards: where, or -1 when there are two by a key. */
   let undated = new Map<string, number>();
-  let server: LibraryKey | undefined;
+  let server: string | undefined;
+  /** What tells a stream from every other one. */
+  let streamOf = ({ itemKey }: AccountItem): string => itemKey;
 
   function join(at: number, copies: readonly AccountItem[]): void {
     const card = cards[at];
     if (card == null) return;
     cards[at] = { key: card.key, sources: [...card.sources, ...copies] };
-    for (const { itemKey } of copies) streams.set(itemKey, at);
+    for (const copy of copies) streams.set(streamOf(copy), at);
   }
 
   return {
-    add(copies) {
+    add(copies, givenBy) {
+      if (givenBy !== undefined) streamOf = ({ item }) => `${givenBy}|${item.kind}|${item.id}`;
       for (const { copy, match } of copies) {
         const { accountId, itemKey, libraryKey } = copy;
-        server = libraryKey;
-        const same = streams.get(itemKey);
+        server = givenBy ?? libraryKey;
+        const same = streams.get(streamOf(copy));
         const at = same ?? (match?.dated ? places.get(match.key) : undefined);
         if (at !== undefined) {
           // Asked of the card, not of this turn: an account's second list may come after others'.
@@ -97,11 +101,11 @@ export function createCardJoin(): CardJoin {
         if (match !== null) {
           const { key, dated } = match;
           if (dated) places.set(key, cards.length);
-          else if (!settled.get(libraryKey)?.has(key)) {
+          else if (!settled.get(server)?.has(key)) {
             undated.set(key, undated.has(key) ? -1 : cards.length);
           }
         }
-        streams.set(itemKey, cards.length);
+        streams.set(streamOf(copy), cards.length);
         cards.push({ key: match?.dated ? match.key : ownKey(copy), sources: [copy] });
       }
     },

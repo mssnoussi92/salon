@@ -181,6 +181,21 @@ describe('two accounts on one server: the same streams', () => {
     expect(ids(cards)).toEqual([[`${A} 1`, `${B} 1`]]);
   });
 
+  it('tells two servers behind one kept library, when it is given the server', () => {
+    const lists = [[onFirst(1, '1', 'Larkhollow')], [onFirst(2, '1', 'Harrowmere (2019)')]];
+    expect(cardsOf(...lists)).toHaveLength(1);
+    const joinOf = (servers: readonly string[]): number => {
+      const join = createCardJoin();
+      for (const [at, list] of lists.entries()) {
+        join.add(keyCopies(list), servers[at]);
+        join.endAccount();
+      }
+      return join.cards().length;
+    };
+    expect(joinOf(['one', 'one'])).toBe(1);
+    expect(joinOf(['one', 'other'])).toBe(2);
+  });
+
   it('never joins two streams of the server by a title alone, whichever accounts give them', () => {
     const cards = cardsOf(
       [onFirst(1, '1', 'Larkhollow')],
