@@ -17,6 +17,7 @@ import tokensCss from '../../styles/tokens.css?raw';
 import {
   fakeAdult,
   fakeAutoplay,
+  fakeStart,
   fakeData,
   fakeLiveTogether,
   fakeOtherSources,
@@ -70,6 +71,7 @@ async function start(mode: UiMode, words: Words, width: number, height: number, 
     // When a stream fails (US-66): two saved accounts, so Playback has its group.
     otherSources: fakeOtherSources(),
     liveTogether: fakeLiveTogether(),
+    start: fakeStart(),
     autoplay: fakeAutoplay(),
     data: fakeData(),
     // The header, fixed over the screen's top (no account chip: it changes nothing in its height).

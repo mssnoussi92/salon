@@ -8,7 +8,7 @@ import type { FeatureModule, RouteDef } from '../../shell/types.ts';
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SECTION_PATH, SETTINGS_PATH } from './paths.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 
-export type { SettingsData, SettingsDeps, SettingsPages } from './types.ts';
+export type { SettingsData, SettingsDeps, SettingsPages, StartScreen } from './types.ts';
 export { ABOUT_PATH, SETTINGS_PATH };
 
 /** Two panes under a wall that explains the row in hand (05 §3.2, §4.12). */

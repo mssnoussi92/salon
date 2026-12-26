@@ -16,7 +16,11 @@ import {
 import type { Db, Logger } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTOPLAY_SETTING } from './setting-keys.ts';
-import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
+import {
+  createAutoplaySetting,
+  createLastChannelSetting,
+  createStartSetting,
+} from './stored-setting.ts';
 
 const NOW = 1_766_000_000_000;
 const clock = { now: () => NOW };
@@ -92,6 +96,27 @@ describe('createAutoplaySetting', () => {
     expect(log.warn).toHaveBeenCalledExactlyOnceWith('autoplay: the setting was not saved', {
       code: 'STORAGE_FULL',
     });
+  });
+});
+
+describe('createStartSetting (PERS-05)', () => {
+  it('Home on a new device; the last channel kept under `start.screen` and read back', async () => {
+    const { db, rows } = memoryDb();
+    const setting = createStartSetting({ db, clock, log: logger() });
+    await setting.load();
+    expect(setting.value.get()).toBe('home');
+    await setting.set('last-channel');
+    expect(rows.get('start.screen')).toMatchObject({ value: 'last-channel' });
+    const next = createStartSetting({ db, clock, log: logger() });
+    await next.load();
+    expect(next.value.get()).toBe('last-channel');
+  });
+
+  it.each([true, 'movies', null, { screen: 'last-channel' }])('%j is Home', async (value) => {
+    const { db } = memoryDb(value, 'start.screen');
+    const setting = createStartSetting({ db, clock, log: logger() });
+    await setting.load();
+    expect(setting.value.get()).toBe('home');
   });
 });
 
