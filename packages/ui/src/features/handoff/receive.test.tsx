@@ -2,6 +2,7 @@
 // engine and kit, S04 over a fake of CORE-17's receiver. The code, its expiry, the helper not
 // answering, several accounts arriving, unticking one, an update against a new account, the offer
 // to replace, Keep and where the app goes, Back's question, and the words in French.
+import type { ContentLanguageService, KeepOutcome } from '@salon/core/app';
 import { appError } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -422,6 +423,191 @@ describe('Keep, and where the app goes (05 §4.3.1 "After Keep")', () => {
     await settle();
     expect(r.path()).toBe('/receive');
     expect(r.dialog()).not.toBeNull();
+  });
+});
+
+describe('a TV without any account keeps them without a press (J11; ADR-0012 §8.1)', () => {
+  const undecided = {
+    ready: () => Promise.resolve(),
+    selection: writable(null),
+  } as unknown as ContentLanguageService;
+  const checking = (n: number) => row(n, { result: 'checking', status: null, countdown: null });
+  /** The notice, without the isolates around the names. */
+  const said = (toasts: readonly string[]) =>
+    toasts.map((text) => text.replace(/[\u2068\u2069]/g, ''));
+
+  it('during the checks: the rows, what will happen, Keep focused and waiting; then Home at once, past the language step', async () => {
+    const r = await startReceive({ from: ['/welcome'], languages: undecided });
+    sync(() => r.receiver.receiveFirst([row(1), checking(2), row(3)]));
+    await settle();
+    expect(r.heading()).toBe('3 accounts received');
+    expect(r.shell.context.stage?.parts.wall.get()?.facts).toBe(
+      'This TV keeps them as soon as they have been checked.',
+    );
+    expect(r.focused()).toBe('keep');
+    r.press('ok');
+    expect(r.receiver.keep).not.toHaveBeenCalled();
+    expect(r.receiver.keepByItself).not.toHaveBeenCalled();
+    sync(() => r.receiver.receiveFirst([row(1), row(2), row(3)]));
+    await settle();
+    expect(r.receiver.keepByItself).toHaveBeenCalledTimes(1);
+    expect(r.path()).toBe('/home');
+    expect(r.shell.context.navigation.depth.get()).toBe(1);
+    expect(said(r.toasts())).toEqual([
+      '3 accounts kept on this TV: Phone 1, Phone 2, Phone 3. To remove one: Settings → Accounts.',
+    ]);
+  });
+
+  it('one account, from the form: past it, Home, and its name', async () => {
+    const r = await startReceive({ from: ['/welcome', '/add'], fromForm: true });
+    sync(() => r.receiver.receiveFirst([checking(1)]));
+    await settle();
+    expect(r.shell.context.stage?.parts.wall.get()?.facts).toBe(
+      'This TV keeps it as soon as it has been checked.',
+    );
+    sync(() => r.receiver.receiveFirst([row(1)]));
+    await settle();
+    expect(r.path()).toBe('/home');
+    expect(said(r.toasts())).toEqual([
+      '1 account kept on this TV: Phone 1. To remove one: Settings → Accounts.',
+    ]);
+  });
+
+  it('the most there can be: three names, and how many others', async () => {
+    const r = await startReceive({ from: ['/welcome'], locale: 'fr-FR' });
+    sync(() => r.receiver.receiveFirst(Array.from({ length: 40 }, (_, i) => row(i + 1))));
+    await settle();
+    expect(said(r.toasts())).toEqual([
+      '40 comptes gardés sur cette TV\u202f: Phone 1, Phone 2, Phone 3 et 37 autres. Pour en retirer un\u202f: Réglages → Comptes.',
+    ]);
+  });
+
+  it('one that expired, or none that works: nothing kept, the list or its other keys, focused', async () => {
+    const out = { result: 'expired', ticked: false, canKeep: false } as const;
+    const r = await startReceive({ from: ['/welcome'] });
+    sync(() => r.receiver.receiveFirst([row(1), row(2, out)]));
+    await settle();
+    expect(r.focused()).toBe('keep');
+    expect(r.button('Keep 1 account')).toBeDefined();
+    expect(r.shell.context.stage?.parts.wall.get()?.facts).toBe(
+      'Choose the ones to keep on this TV.',
+    );
+    sync(() => r.receiver.receiveFirst([row(1, out), row(2, out)]));
+    await settle();
+    expect(r.focused()).toBe('newcode');
+    expect(r.path()).toBe('/receive');
+    expect(r.receiver.keepByItself).not.toHaveBeenCalled();
+    expect(r.toasts()).toEqual([]);
+  });
+
+  it('Back during the checks asks and keeps nothing, though they end meanwhile; Keep choosing, then Keep', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    sync(() => r.receiver.receiveFirst([row(1), checking(2)]));
+    await settle();
+    r.press('back');
+    await settle();
+    expect(r.focused()).toBe('receive-leave.stay');
+    expect(r.receiver.waitForKeep).toHaveBeenCalledTimes(1);
+    sync(() => r.receiver.receive([row(1), row(2)]));
+    await settle();
+    expect(r.receiver.keepByItself).not.toHaveBeenCalled();
+    r.press('ok');
+    await settle();
+    expect(r.path()).toBe('/receive');
+    expect(r.focused()).toBe('keep');
+    r.press('ok');
+    await settle();
+    expect(r.receiver.keep).toHaveBeenCalledTimes(1);
+    expect(r.path()).toBe('/home');
+  });
+
+  it('Back, then Leave: Welcome, and nothing kept', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    sync(() => r.receiver.receiveFirst([checking(1)]));
+    await settle();
+    r.press('back');
+    await settle();
+    sync(() => r.button('Leave', r.dialog() ?? document).click());
+    await settle();
+    expect(r.path()).toBe('/welcome');
+    expect(r.receiver.dispose).toHaveBeenCalled();
+    expect(r.receiver.keepByItself).not.toHaveBeenCalled();
+  });
+
+  it('while they are being saved, Back doesn’t say that they won’t be', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    let done: (kept: KeepOutcome) => void = () => undefined;
+    r.receiver.keepByItself.mockImplementation(() => {
+      const now = r.receiver.state.get();
+      if (now.phase === 'received') r.receiver.state.set({ ...now, byItself: false, saving: true });
+      return new Promise((resolve) => (done = resolve));
+    });
+    sync(() => r.receiver.receiveFirst([row(1)]));
+    await settle();
+    r.press('back');
+    await settle();
+    expect(r.dialog()).toBeNull();
+    expect(r.path()).toBe('/receive');
+    r.receiver.receive([row(1, { kept: true, canKeep: false, ticked: false })]);
+    done(outcome());
+    await settle();
+    expect(r.path()).toBe('/home');
+  });
+
+  it('an account saved meanwhile: the list, Keep focused, nothing said', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    r.receiver.keepByItself.mockImplementation(() => {
+      r.receiver.receive([row(1, { updates: idOf(9) }), row(2)]);
+      return Promise.resolve(null);
+    });
+    sync(() => r.receiver.receiveFirst([row(1), row(2)]));
+    await settle();
+    expect(r.receiver.keepByItself).toHaveBeenCalledTimes(1);
+    expect(r.path()).toBe('/receive');
+    expect(r.focused()).toBe('keep');
+    expect(r.boxes()[1]?.textContent).toContain('Already on this TV');
+    expect(r.toasts()).toEqual([]);
+  });
+
+  it('the account to use didn’t open afterwards: what was kept, Accounts, and why, OK focused', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    r.receiver.keepByItself.mockImplementation(() => {
+      r.receiver.receive([row(1, { kept: true, canKeep: false, ticked: false })]);
+      return Promise.resolve(outcome({ openError: appError('AUTH_REFUSED', 'switch-account') }));
+    });
+    sync(() => r.receiver.receiveFirst([row(1)]));
+    await settle();
+    expect(r.path()).toBe('/accounts');
+    expect(said(r.toasts())[0]).toContain('1 account kept on this TV: Phone 1.');
+    expect(r.focused()).toBe('receive-error.ok');
+    r.press('ok');
+    await settle();
+    expect(r.dialog()).toBeNull();
+  });
+
+  it('one that couldn’t be written: the list stays with why, and the notice names the other', async () => {
+    const r = await startReceive({ from: ['/welcome'] });
+    r.receiver.keepByItself.mockImplementation(() => {
+      r.receiver.receive([
+        row(1, { kept: true, canKeep: false, ticked: false }),
+        row(2, { saveError: appError('STORAGE_FULL', 'save-account') }),
+      ]);
+      return Promise.resolve(outcome({ failed: 1 }));
+    });
+    sync(() => r.receiver.receiveFirst([row(1), row(2)]));
+    await settle();
+    expect(r.path()).toBe('/receive');
+    expect(r.focused()).toBe('keep');
+    expect(said(r.toasts())[0]).toContain('1 account kept on this TV: Phone 1.');
+    expect(r.boxes()[1]?.textContent).toMatch(/Not saved: /);
+  });
+
+  it('off the TV, after a change of the interface mode, the list waits for Keep', async () => {
+    const r = await startReceive({ uiMode: 'desktop' });
+    sync(() => r.receiver.receiveFirst([row(1)]));
+    await settle();
+    expect(r.receiver.keepByItself).not.toHaveBeenCalled();
+    expect(r.button('Keep 1 account')).toBeDefined();
   });
 });
 

@@ -12,6 +12,9 @@
 //   stop of its own, then the keys, **Keep ‹n› accounts** focused (it waits, focused, while a ticked row
 //   is checked) and **Check again** once one didn't answer. The rows scroll, the keys stay. None can be
 //   kept: **Get a new code** focused and **Type it with the remote**.
+// A TV without any account keeps them without a press once every one has answered Active (J11; ADR-0012
+// §8.1): the wall says so during the checks. A tick changed, Back, or one that needs a decision, and the
+// list waits for Keep.
 // Keys first (TV): Up from the keys reaches the last row, Down from the last row the keys; OK on a row
 // ticks or unticks it. The same controls take a click or a tap; off the TV, where only a change of the
 // interface mode leads, there is a ‹ Back and, on touch, the wall's words are on the page.
@@ -22,7 +25,7 @@ import type { ReceivedCounts, ReplaceOffer } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { StatusBadge } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
@@ -437,16 +440,22 @@ function OfferBox(props: {
 }
 
 /** What the wall says under the count: the focused account, or what to do while the keys have the focus. */
-function useSaid(accounts: readonly ReceivedAccount[], none: boolean): string | undefined {
+function useSaid(
+  accounts: readonly ReceivedAccount[],
+  none: boolean,
+  byItself: boolean,
+): string | undefined {
   const translator = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const at = useStore(engine.focused)?.id;
   const on = accounts.find((_, i) => at === scoped(rowId(i)) || at === scoped(offerId(i)));
   if (on !== undefined) return rowSays(on, translator);
   if (none) return undefined;
-  return translator.t(
-    accounts.length === 1 ? 'handoff.receive.choose.one' : 'handoff.receive.choose.many',
-  );
+  const one = accounts.length === 1;
+  if (byItself) {
+    return translator.t(one ? 'handoff.receive.itself.one' : 'handoff.receive.itself.many');
+  }
+  return translator.t(one ? 'handoff.receive.choose.one' : 'handoff.receive.choose.many');
 }
 
 /** The accounts received: the rows on the table, the keys at its foot, which stay. */
@@ -462,7 +471,9 @@ function Received(props: {
   const { model, state, none } = props;
   const { accounts, counts } = state;
   const keys = useKeys(model);
-  const said = useSaid(accounts, none);
+  // The TV's own (J11): after a change of the interface mode, the list waits for Keep.
+  const byItself = state.byItself && mode === 'tv';
+  const said = useSaid(accounts, none, byItself);
   const box = useRef<HTMLDivElement>(null);
   const button = keepButton(counts, translator);
   const lastIndex = accounts.length - 1;
@@ -480,10 +491,13 @@ function Received(props: {
       node.scrollIntoView({ block: 'nearest' });
     }
   };
-  const keep = async (): Promise<void> => {
-    const failed = await model.keep();
+  const say = (failed: AppError | null): void => {
     if (failed !== null) showOpenError(overlays, failed);
   };
+  const ready = byItself && !state.saving && counts.answered === counts.total;
+  useEffect(() => {
+    if (ready) void model.keepByItself().then(say);
+  }, [ready, model]);
   return (
     <>
       <Says
@@ -524,7 +538,7 @@ function Received(props: {
               label={button.label}
               loading={state.saving || button.waiting}
               disabled={button.reason !== undefined}
-              onPress={() => void keep()}
+              onPress={() => void model.keep().then(say)}
               {...(button.reason === undefined ? {} : { reason: button.reason })}
             />
           </div>
@@ -552,6 +566,9 @@ function ReceiveView({ model }: ScreenProps<ReceiveModel>) {
   /** Back: asks first once accounts came and some aren't kept; true when it asked. */
   const ask = (): boolean => {
     if (!model.asksBeforeLeaving()) return false;
+    // Being saved: too late to say that they won't be. The app leaves by itself in a moment.
+    if (state.phase === 'received' && state.saving) return true;
+    model.waitForKeep();
     overlays.openDialog({
       labelledBy: `${LEAVE_ID}-title`,
       render: (close) => <LeaveDialog close={close} leave={() => model.leave()} />,

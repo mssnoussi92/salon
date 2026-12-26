@@ -38,6 +38,16 @@ export interface SettingsAdult {
   setShowAdult(on: boolean): Promise<void>;
 }
 
+/** What Salon opens on: Home, or the channel watched last with Home under it. */
+export type StartScreen = 'home' | 'last-channel';
+
+/** Playback → When Salon opens (PERS-05, J14; 05 §4.12): this device's `start.screen`, Home by default. */
+export interface SettingsStart {
+  readonly value: ReadableStore<StartScreen>;
+  /** Kept for the next start; a write that fails puts the old choice back and rejects. */
+  set(next: StartScreen): Promise<void>;
+}
+
 /**
  * Playback → Autoplay next episode (US-35 AC2; 05 §4.12): a switch of this device
  * (`playback.autoplayNext`), on by default. The player follows the same store.
@@ -146,6 +156,8 @@ export interface SettingsDeps {
   readonly accounts?: string;
   /** Absent: no library service (a test's shell), and the switch is hidden. */
   readonly adult?: SettingsAdult;
+  /** Playback → When Salon opens (PERS-05). Absent: the row is hidden. */
+  readonly start?: SettingsStart;
   /** Playback → Autoplay next episode (US-35). Absent: the switch is hidden. */
   readonly autoplay?: SettingsAutoplay;
   /** Playback → When a stream fails (US-66). Absent: the group is hidden. */
@@ -192,6 +204,7 @@ export type SectionId =
 export type RowId =
   | 'accounts'
   | 'live-together'
+  | 'start'
   | 'autoplay'
   | 'other-sources'
   | 'tracks'

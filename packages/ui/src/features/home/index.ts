@@ -6,6 +6,7 @@
 // together come through AppServices (CORE-11b, CORE-10, US-69b).
 import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
+import type { StartChannelDeps } from './start-channel.ts';
 import type { HomeDeps, HomeMemory } from './types.ts';
 import { viewOf } from './views.ts';
 
@@ -36,3 +37,7 @@ export function homeFeature(deps: HomeDeps): FeatureModule {
     ],
   };
 }
+
+/** "When Salon opens: the last channel" (PERS-05): its lazy part (start-channel.ts). */
+export const startOnChannel = (deps: StartChannelDeps) =>
+  import('./start-channel.ts').then((m) => m.startChannel(deps));

@@ -850,7 +850,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 ### 4.3 Receive from my phone (S04, TV) and Send to TV (S05, phone, tablet, desktop)
 **The look** (OD-22)
 - **TV, the code:** the wall says "On your phone, scan this, or type this code in Salon", then the code alone, very large (176 / 196), in two groups of three. The QR code fills the window (ink on linen, quiet zone kept). The table says what is happening, with the phone icon: "Waiting for your phone", then "9 min left", and one key, **Type it with the remote**.
-- **TV, the accounts received:** the wall says how many came ("4 accounts received") and one line under it: "Choose the ones to keep on this TV." while the remote is on the keys, the account's name, state and end while it is on a row or its box; the table (376) holds the rows with their boxes and, at its foot, the focused key **Keep 4 accounts**. The rules, the states and the words of §4.3.1 hold. **A TV that has no account yet** keeps what it receives by itself, Home opens, and one line says "3 accounts received" (J11, §5.4: decided by the owner, built once the tech lead has amended ADR-0012; until then it asks like the others).
+- **TV, the accounts received:** the wall says how many came ("4 accounts received") and one line under it: "Choose the ones to keep on this TV." while the remote is on the keys, the account's name, state and end while it is on a row or its box; the table (376) holds the rows with their boxes and, at its foot, the focused key **Keep 4 accounts**. The rules, the states and the words of §4.3.1 hold. **A TV that has no account yet** keeps what it receives by itself once every account has answered Active, Home opens, and a notice says how many and which (J11, §5.4; the rules are in §4.3.1).
 - **Fold and phone, Send to TV:** the accounts are rows with a tick box; **Send 4 accounts** is the slot's main key, with the number in it. The code is typed in one field of six digits (§2.16) that opens the number pad.
 
 **Release: round 14** (`ONB-05`, `SRV-19`, US-05; OD-16), with the companion ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md)). (Rewritten 2026-12-21, `DOC-0012b`: one or several accounts in one go.)
@@ -897,6 +897,9 @@ Accounts that come from the phone don't use this card: they have their own list,
   - **Never offered:** a saved account that another row updates ("Already on this TV"), whatever that row's result or tick. So one saved account never gets two new logins.
   - **Each saved account is offered on one row,** the first new account of its server that answered Active, and a row has one offer at most. An account that is out, or that didn't answer (even ticked by hand), gets no offer. An offer that is shown doesn't move to another row after **Check again**.
 - **After Keep:** everything ticked is saved in one go, and a toast says what happened ("3 accounts saved, 1 updated."). The account in use doesn't change, unless there was none, or it is **still out after the ticked rows are saved**: then the first account kept as Active is used. An account in use that was just updated or replaced works again, so it stays in use (US-08 AC1). The app goes back to where the person came from: Accounts (the focus on the first account kept), or Home from Welcome and the banner. **The language step (S20) comes once** when the account in use is on a server with no content-language choice yet (US-63 AC1); the other servers keep the defaults, and Settings → Content languages changes them (§4.17).
+- **A TV that has no account yet doesn't ask** (J11; [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §8.1). The list shows during the checks, its keys focused as above, and the wall says "This TV keeps them as soon as they have been checked." Once **every** account has answered Active they are saved, **Home opens** (the language step is skipped, its defaults hold), and a notice stays 10 s over it with how many, the first three names and where one is removed.
+  - **It asks like the others** when one account is expired, disabled, refused or didn't answer, when a row was ticked or unticked, when Back asked its question, or when an account was saved on the TV meanwhile. Back, then **Leave**, keeps nothing.
+  - An account that couldn't be written, or the one to use that doesn't open: as after **Keep**.
 - **None can be kept:** the title stays, the rows say why, and the actions are **Get a new code** (focused) and **Type it with the remote**.
 - **Back** asks first, because the accounts would have to be sent again: "Leave without keeping them?" (§4.16). The received accounts live in the page's memory only. A reload loses them, and `#/receive` then shows a new code.
 - **A row never shows a user name or a password** (US-10). The host is partly hidden, as in Accounts.
@@ -916,6 +919,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 | What came can't be read | Salon couldn't read what your phone sent. Reload Salon on both devices, then try again. · Get a new code | Salon n’a pas pu lire l’envoi de votre téléphone. Rechargez Salon sur les deux appareils, puis réessayez. · Obtenir un nouveau code |
 | Title, once received | 1 account received · ‹4› accounts received | 1 compte reçu · ‹4› comptes reçus |
 | The line under it | Keep it on this TV? · Choose the ones to keep on this TV. | Le garder sur cette TV ? · Choisissez ceux à garder sur cette TV. |
+| … on a TV that has no account yet | This TV keeps it as soon as it has been checked. · This TV keeps them as soon as they have been checked. | Cette TV le garde dès qu’il est vérifié. · Cette TV les garde dès qu’ils sont vérifiés. |
 | The first row | All | Tous |
 | A result | Checking… · Active · Expired · Disabled · Login refused · Not an Xtream server · Didn't answer | Vérification… · Actif · Expiré · Désactivé · Accès refusé · Pas un serveur Xtream · Pas de réponse |
 | Under a new account | New | Nouveau |
@@ -929,6 +933,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 | … nothing ticked | Keep accounts · Tick at least one account. | Garder les comptes · Cochez au moins un compte. |
 | Check again | Check again | Vérifier de nouveau |
 | The toast | ‹3› accounts saved. · ‹1› account updated. · ‹3› accounts saved, ‹1› updated. | ‹3› comptes enregistrés. · ‹1› compte mis à jour. · ‹3› comptes enregistrés, ‹1› mis à jour. |
+| The notice, on a TV that had no account | ‹5› accounts kept on this TV: ‹name›, ‹name›, ‹name› and ‹2› others. To remove one: Settings → Accounts. | ‹5› comptes gardés sur cette TV : ‹nom›, ‹nom›, ‹nom› et ‹2› autres. Pour en retirer un : Réglages → Comptes. |
 | Back's question | Leave without keeping them? · The accounts you received won't be saved on this TV. · **Keep choosing** · Leave | Quitter sans les garder ? · Les comptes reçus ne seront pas enregistrés sur cette TV. · **Continuer à choisir** · Quitter |
 
 **Focus (TV)**
@@ -945,6 +950,7 @@ flowchart TB
   ALL -- "Up" --> BACK["‹ Back (laptop)"]
   LAST -- "OK" --> LAST
   KEEP -- "OK" --> DONE["Saved: toast, then Accounts, Home or S20"]
+  KEEP -- "no account on this TV yet:<br/>by itself, once all are Active" --> HOME["Home, with the notice"]
   KEEP -- "Back, from anywhere" --> ASK["Leave without keeping them?"]
 ```
 
@@ -981,7 +987,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | … for a new account | Check and send | Vérifier et envoyer |
 | … disabled | Enter the 6 digits shown on the TV. · Tick at least one account. | Saisissez les 6 chiffres affichés sur la TV. · Cochez au moins un compte. |
 | While sending | Sending… | Envoi… |
-| Sent | Sent. Look at the TV. · ‹3› accounts sent. Choose on the TV the ones to keep. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. Choisissez sur la TV ceux à garder. · Terminé |
+| Sent | Sent. Look at the TV. · ‹3› accounts sent. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. · Terminé |
 | A code that doesn't work | This code doesn't work. Check the 6 digits on the TV: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois. |
 | Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
 | The helper refuses it (503) | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
@@ -2230,6 +2236,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 - **TV:** two panes. The section list on the inline-start side selects on focus; Right moves into the pane; Back from the pane returns to the section list; Back from the list goes to Home.
 - **Phone:** a grouped list; each section opens as its own screen with ‹ Back.
 - **About → Film database** (`CMP-06`; FR "Base de films"): a card under the licences' row, so that nothing moves when the home server's answer comes. It has a line in the app's language on what Salon asks and takes, then TMDB's notice **word for word, in English in every language**, then `www.themoviedb.org` as text, not a link: "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB." TMDB's logo comes at the end of the title's line, smaller than Salon's own mark and in its own colours; on TV the page's dark stays around it when the card has the focus. The app's line ends by saying that this is the one exception to About's sentence above, "Salon sends nothing to anyone…". The card takes the focus, to be read with the remote, and does nothing on OK. **Without a key, without a companion or without an answer there is nothing at all.** A key that TMDB refuses is still a key: what it gave before is in use.
+- **When Salon opens → The last channel** (J14, `PERS-05`, `UI-19c`): a fresh start opens the player on the channel watched last, with Home under it: one Back is Home, and the next does what it does there. It is the channel Home shows in "Continue" (one that played 60 s), from the account that has it, with the favourites to zap through when it is one of them. **It is Home** when the page is reloaded (an update, Reset app), when its address names a screen (a link, the TV's code), at the first use, and when the channel can't be shown: its account deleted or ended, its category hidden. A channel that doesn't play shows the player's own failure (§4.14), with Back to Home. A browser may refuse sound before the first press: the player starts muted and says so, as anywhere ("Press OK for sound", §4.11). The row shows on every device; the choice stays on it (not in the export). Home asks a provider for nothing before Back shows it.
 - Switches change at once (no Save button). The new state is announced ("Autoplay next episode, on").
 - **Clear catalogue cache** keeps the content-language choices and the track preferences: they're settings, not cache (US-63 AC9). **Reset app** removes them with everything else, so the language step runs again after the next login.
 - **Export library** (US-41, v0.2): the press makes `salon-backup-2026-12-23.json` and hands it to the browser's downloads; a file that holds the accounts is `salon-backup-with-passwords-2026-12-23.json`, so the household knows which one to delete. Under the row, what the file holds and that it names the provider's server; then the box **Include accounts (contains passwords)**, off each time Settings opens, with its warning while it is ticked. Ticking or unticking it takes the last export's line away: that file was made with the box as it was. The file carries the content-language choices and the track preferences (`LIB-08`).
@@ -3127,7 +3134,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 | J8 | **The series page opens on the episode to watch,** the seasons under it, Favourite above | The main button above the episodes, on the TV | `UI-16` | US-34 AC1 |
 | J9 ● | **When a source fails, Salon tries the next account by itself and says so:** "Switch automatically" is the default for films, episodes and channels. A household that has chosen keeps its choice | It can take a connection that another screen at home is using | `CHORE-PLAYER-16`, lane L7 (07 §6.1 row 7a), one constant; the screens are `UI-18`'s | US-65 AC1, US-66 AC1; ADR-0020 open question 2, OD-15 item 4 |
 | J10 | **The category is remembered after Salon was closed,** and one arrives in the grid, not on the categories | Another category is one Left away | `UI-15`, `UI-17` | — |
-| J11 | **First start: a TV without any account keeps the accounts it receives** without asking, and the language step is skipped (its defaults; it stays in Settings). A TV that has accounts still asks | One chance to refuse what the phone sent; an account is removed in Accounts | `UI-19`, **after the tech lead's yes too:** it changes [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §8 | OD-16 item 2, US-63 AC1 |
+| J11 | **First start: a TV without any account keeps the accounts it receives** without asking, and the language step is skipped (its defaults; it stays in Settings). A TV that has accounts still asks | One chance to refuse what the phone sent; an account is removed in Accounts | `UI-19`; [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §8.1 has the tech lead's terms (AM-75) | OD-16 item 2, US-63 AC1 |
 | J12 | **On the TV a setting changes on the spot with OK,** when it has two or three values | The list of the values is seen only from four on | `UI-19` | — |
 | J13 | **A long OK exists on the TV,** as a shortcut only (§6.3) | — | `UI-13b` (the key), each screen its sheet | `NAV-07` |
 | J14 | **A setting "When Salon opens":** Home, or the last channel. Home by default | — | `UI-19` | `PERS-05` |
@@ -3613,7 +3620,7 @@ Components are named as the design system names them in code. Each lists its sta
 17. **The look** (OD-22): one window at most, one main key; the wall names the focus within 100 ms and a picture leaves at most 1 s after the words stop naming it, during a long hold too; the table's box doesn't move while data arrives, nor during 20 zaps; "ends at" shows only with a known length and moves on at each minute.
 18. **Missing pictures:** a Home, a grid and a page without any image, and one with failing addresses: ornaments with their titles, plates with initials, nothing jumps.
 19. **Arabic** (§7.8): a long Arabic title on the wall, in a row, on an ornament; digits 0 to 9 everywhere; with the option on, its texts in Arabic in both interfaces.
-20. **J1 to J18** (§5.4): each screen does what its row says, and nothing of the older design is left beside it. J11 waits for the tech lead.
+20. **J1 to J18** (§5.4): each screen does what its row says, and nothing of the older design is left beside it.
 21. **The Android app's rules** (§3.7): the player's screen paints nothing behind its controls; no raw `100vh`; every screen without the home server.
 
 ---

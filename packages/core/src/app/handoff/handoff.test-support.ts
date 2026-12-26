@@ -103,6 +103,7 @@ export async function setupHandoff(): Promise<TestHandoff> {
       calls: companion,
       accounts: t.accounts,
       session: t.session,
+      noAccounts: () => t.session.accounts.get().length === 0,
       account: t.account,
       secrets: t.secretStore,
       clock: t.clock,

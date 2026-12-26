@@ -31,6 +31,7 @@ export const SECTION_TITLE = {
 const LABEL = {
   accounts: 'settings.accounts',
   'live-together': 'settings.live',
+  start: 'settings.start',
   autoplay: 'settings.autoplay',
   'other-sources': 'settings.sources',
   tracks: 'settings.tracks',
@@ -53,6 +54,7 @@ const LABEL = {
 const HINT = {
   accounts: 'settings.accounts.hint',
   'live-together': 'settings.live.hint',
+  start: 'settings.start.hint',
   autoplay: 'settings.autoplay.hint',
   tracks: 'settings.tracks.hint',
   languages: 'settings.languages.hint',

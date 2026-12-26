@@ -42,6 +42,8 @@ import type {
   SettingsData,
   SettingsLiveTogether,
   SettingsOtherSources,
+  SettingsStart,
+  StartScreen,
   SettingsSalon,
   SettingsPages,
 } from './types.ts';
@@ -103,6 +105,22 @@ export function fakeAdult(on = false): FakeAdult {
     },
   };
   return fake;
+}
+
+/** When Salon opens as the root gives it (PERS-05): Home, and what each call asked. */
+export function fakeStart(failing = false) {
+  const value = writable<StartScreen>('home');
+  const calls = vi.fn<(next: StartScreen) => void>();
+  return {
+    value,
+    calls,
+    set(next: StartScreen): Promise<void> {
+      calls(next);
+      if (failing) return Promise.reject(new Error('the device refused the write'));
+      value.set(next);
+      return Promise.resolve();
+    },
+  };
 }
 
 /** Autoplay next episode as the root gives it (US-35), with what each call asked. */
@@ -358,6 +376,8 @@ export interface SettingsOptions {
   readonly accounts?: string | null;
   /** Show adult categories (US-49); absent: no switch. */
   readonly adult?: SettingsAdult;
+  /** When Salon opens (PERS-05); absent: no row. */
+  readonly start?: SettingsStart;
   /** Autoplay next episode (US-35); absent: no switch. */
   readonly autoplay?: SettingsAutoplay;
   /** When a stream fails (US-66); absent: no group. */
@@ -462,6 +482,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         version,
         ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
         ...(options.adult === undefined ? {} : { adult: options.adult }),
+        ...(options.start === undefined ? {} : { start: options.start }),
         ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
         ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
         ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),

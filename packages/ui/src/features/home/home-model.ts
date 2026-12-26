@@ -21,20 +21,12 @@
 // - Every device shows Continue watching and Up next as one row by date
 //   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
 //   (`evening`), which nobody asks for before a view shows them.
-import type { BadgeIndex, GroupedChannel } from '@salon/core/app';
+import type { BadgeIndex } from '@salon/core/app';
 import type { AccountId, ItemKey, LibrarySnapshot, Progress } from '@salon/core/domain';
-import {
-  writable,
-  type PlayContext,
-  type ReadableStore,
-  type Unsubscribe,
-  type ZapEntry,
-} from '@salon/core/ports';
+import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { accountPath } from '../../shell/account-routes.ts';
 import { sectionDef } from '../../shell/header/sections.ts';
 import type { AppContext, ScreenModel, TopSection } from '../../shell/types.ts';
-import { FAVOURITES_ID, FAVOURITES_LIST, zapEntriesOf } from '../live/lists.ts';
-import { groupListIdOf, zapEntriesWith } from '../live/zap-rows.ts';
 import { removeFromContinue, sayRemoved } from '../movie-detail/resume.ts';
 import { createEveningProgrammes, type EveningProgrammes } from './evening-programmes.ts';
 import {
@@ -57,6 +49,7 @@ import type {
   HomeRow,
   UpNextCard,
 } from './types.ts';
+import { createWatch } from './watch.ts';
 
 /** After this long still reading the library, the rows' skeleton shows (05 §4.15.1). */
 export const HOME_SLOW_MS = 500;
@@ -216,72 +209,14 @@ export function createHomeModel(
     slow.set(false);
   });
 
-  // The zap list of the favourite channels, built once per list (the controller keeps the array).
-  let zapFor: readonly HomeChannel[] | undefined;
-  let zapEntries: readonly ZapEntry[] = [];
-  const zapList = (channels: readonly HomeChannel[]): readonly ZapEntry[] => {
-    if (channels === zapFor) return zapEntries;
-    zapFor = channels;
-    // One list or the other: a source gives records, or channels with their sources.
-    const grouped = channels.filter(isGrouped);
-    if (grouped.length === 0) {
-      zapEntries = zapEntriesOf(channels.flatMap((each) => (isGrouped(each) ? [] : [each])));
-    } else {
-      zapEntries = zapEntriesWith(grouped);
-      deps.accounts?.zap.keep(zapEntries, grouped);
-    }
-    return zapEntries;
-  };
   const channelsShown = (): readonly HomeChannel[] => itemsIn(rows.get(), 'channels');
 
   /** The account a record's card opens or plays from: its own, or the one in use. */
   const accountOf = (record: { readonly accountId?: AccountId }): AccountId | undefined =>
     record.accountId ?? deps.account.get()?.id;
 
-  /** Hands `ctx` to the player for the record's account; false with no account or item. */
-  const play = (
-    record: LibrarySnapshot & { readonly accountId?: AccountId },
-    extra: Partial<PlayContext> = {},
-  ): boolean => {
-    const accountId = accountOf(record);
-    const item = summaryOf(record);
-    if (accountId === undefined || item === null) return false;
-    const tags = record.snapshot.langTags;
-    return deps.player.play(ctx.navigation, {
-      accountId,
-      item,
-      itemKey: record.itemKey,
-      ...(tags === undefined ? {} : { langHint: tags }),
-      ...extra,
-    });
-  };
-
-  /** A channel several accounts may have: its first source plays, the row's others behind it. */
-  const playGrouped = (row: GroupedChannel): void => {
-    const { accountId, item, itemKey, langHint } = row.sources[0];
-    const entries = zapList(channelsShown());
-    const index = entries.findIndex((entry) => entry.itemKey === itemKey);
-    deps.player.play(ctx.navigation, {
-      accountId,
-      item,
-      itemKey,
-      ...(langHint.length === 0 ? {} : { langHint }),
-      ...(index === -1
-        ? {}
-        : { zapList: { listId: groupListIdOf(FAVOURITES_ID), entries, index } }),
-    });
-  };
-
-  /** A favourite channel plays with the favourites as its zap list. */
-  const playFavourite = (channel: HomeChannel): void => {
-    if (isGrouped(channel)) {
-      playGrouped(channel);
-      return;
-    }
-    const entries = zapList(channelsShown());
-    const index = entries.findIndex((entry) => entry.itemKey === channel.itemKey);
-    play(channel, index === -1 ? {} : { zapList: { listId: FAVOURITES_LIST, entries, index } });
-  };
+  const watch = createWatch(ctx.navigation, deps);
+  const { play } = watch;
 
   const libraryOf = (record: LibrarySnapshot) => source.libraryOf(record.libraryKey);
 
@@ -321,16 +256,7 @@ export function createHomeModel(
       const path = `/show/${encodeURIComponent(seriesId)}`;
       ctx.navigation.navigate(accountPath(path, last.accountId, deps.account.get()?.id));
     },
-    watch(channel) {
-      const { itemKey } = channel;
-      const favourite = channelsShown().find((each) =>
-        isGrouped(each)
-          ? each.sources.some((of) => of.itemKey === itemKey)
-          : each.itemKey === itemKey,
-      );
-      if (favourite === undefined) play(channel);
-      else playFavourite(favourite);
-    },
+    watch: (channel) => watch.last(channel, channelsShown()),
     startOver(record) {
       source.titles?.open(record);
       play(record, seriesOf(record));
@@ -344,7 +270,7 @@ export function createHomeModel(
     },
     open(favourite) {
       if (isGrouped(favourite) || favourite.kind === 'live') {
-        playFavourite(favourite);
+        watch.favourite(favourite, channelsShown());
         return;
       }
       const item = summaryOf(favourite);
