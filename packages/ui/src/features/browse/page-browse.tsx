@@ -50,6 +50,7 @@ import {
   type Restore,
 } from './rules.tsx';
 import { Source, sourceName, useSource } from './source.tsx';
+import { useStill } from './still.ts';
 
 /** Two columns on the laptop's table: 240 for the categories, and two posters at least. */
 const COLUMNS_QUERY = '(min-width: 800px)';
@@ -201,11 +202,12 @@ function Posters(
   const Tile = useMemo(() => posterTile(model), [model]);
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  const still = useStill(model, items, gridId, !touch);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
   return (
     <div class={cx(frame.list, styles.posters, !props.footed && frame.toFoot)}>
-      <div class={frame.fill}>
+      <div class={frame.fill} {...(touch ? still.finger : {})}>
         <VirtualGrid
           key={gridId}
           id={gridId}
@@ -219,6 +221,7 @@ function Posters(
           layout={layout === null ? LAPTOP_GRID : TOUCH_GRIDS[layout]}
           class={frame.scroller ?? ''}
           entryIndex={() => model.entryIndex()}
+          {...still.grid}
         />
       </div>
       {loading && <Loading model={model} touch={touch} />}

@@ -1,6 +1,6 @@
 // Test support for Movies and Series across the accounts (US-69): three saved accounts,
-// GroupedTitles' answers as each test gives them (the member shown, the choice and the switch's
-// rows as CORE-19f's), and the library across the accounts. Placeholders only: the servers are
+// GroupedTitles' answers as each test gives them (the switch's rows as CORE-19f's), over them the real
+// cards of CORE-20 with no pause between two tasks, and the library across the accounts. Placeholders only: the servers are
 // *.example, the nicknames, categories and films are made up. Imported by tests only.
 import type {
   AccountItem,
@@ -13,7 +13,9 @@ import type {
   GroupNote,
   LibraryBadge,
   TitleKind,
+  TitleRecords,
 } from '@salon/core/app';
+import { CARD_LIMITS, copiesInOrder, createTitleCards, itemSnapshotOf } from '@salon/core/app';
 import {
   accountIdFromBytes,
   appError,
@@ -23,12 +25,13 @@ import {
   type AccountId,
   type Category,
   type ErrorCode,
+  type Favourite,
   type ItemKey,
   type ItemSummary,
   type LangTag,
   type Progress,
 } from '@salon/core/domain';
-import { writable, type WritableStore } from '@salon/core/ports';
+import { writable, type Clock, type Logger, type WritableStore } from '@salon/core/ports';
 import { vi, type Mock } from 'vitest';
 import type { AccountPages, AcrossAccounts, TogetherLists } from '../../shell/types.ts';
 import { ACCOUNT, fakeCatalogue, sync } from './test-support.tsx';
@@ -121,6 +124,19 @@ export const favourite = (
   langHint,
 });
 
+/** The same film in every account that has it: its name and its year are what makes it one card. */
+export const sharedFilm = (
+  account: SavedAccount,
+  n: number,
+  extra: Partial<ItemSummary> = {},
+): ItemSummary =>
+  filmOf(account, n, {
+    name: `Shared ${String(n)} (2021)`,
+    title: `Shared ${String(n)}`,
+    year: 2021,
+    ...extra,
+  });
+
 export const note = (account: SavedAccount, code: ErrorCode = 'PROVIDER_DOWN'): GroupNote => ({
   accountId: account.id,
   error: appError(code, 'load-categories'),
@@ -196,6 +212,32 @@ export function railSoFar(titles: FakeTitles, soFar: GroupedRail): void {
   sync(() => titles.rail.mock.lastCall?.[0]?.onPartial?.(soFar));
 }
 
+/** The stars of one title, as the libraries read by title give them: one for each account's copy. */
+export function starsOf(
+  ...copies: readonly [AccountItem, ...AccountItem[]]
+): TitleRecords<Favourite> {
+  const [first, ...others] = copies.map(({ accountId, libraryKey, item, itemKey, langHint }) => ({
+    accountId,
+    libraryKey,
+    itemKey,
+    kind: item.kind,
+    snapshot: { ...itemSnapshotOf(item), langTags: langHint },
+    addedAt: 1,
+    updatedAt: 1,
+  }));
+  if (first === undefined) throw new Error('no star');
+  return [first, ...others];
+}
+
+const NO_LOG = (): void => undefined;
+const SILENT: Logger = {
+  debug: NO_LOG,
+  info: NO_LOG,
+  warn: NO_LOG,
+  error: NO_LOG,
+  child: () => SILENT,
+};
+
 type Saved = ReturnType<AccountPages['list']['get']>;
 
 export interface Together {
@@ -211,6 +253,12 @@ export interface Together {
   /** `AppServices.across`, loaded at once. */
   readonly across: AcrossAccounts;
   readonly badges: WritableStore<BadgeIndex>;
+  /** The libraries by title: the favourites, each once. */
+  readonly stars: WritableStore<readonly TitleRecords<Favourite>[]>;
+  /** The libraries are read. */
+  readonly loaded: WritableStore<{ readonly loaded: boolean }>;
+  /** Three seconds: an account that hasn't answered lets the next one be asked. */
+  overtake(): void;
 }
 
 const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
@@ -223,6 +271,8 @@ export function together(
     readonly titles?: FakeTitles;
     readonly badges?: ReadonlyMap<ItemKey, LibraryBadge>;
     readonly progress?: ReadonlyMap<ItemKey, Progress>;
+    /** The device's bound on the copies of an entry. */
+    readonly maxCopies?: number;
   } = {},
 ): Together {
   const accounts = o.accounts ?? SAVED;
@@ -232,10 +282,45 @@ export function together(
     get: (key) => known.get(key) ?? NO_BADGE,
     size: known.size,
   });
+  const waits = new Set<() => void>();
+  // Between two tasks nothing waits; only an account that is slow does.
+  const clock: Clock = {
+    now: () => 0,
+    monotonic: () => 0,
+    after(ms, fn) {
+      if (ms > 0) {
+        waits.add(fn);
+        return () => void waits.delete(fn);
+      }
+      let on = true;
+      queueMicrotask(() => {
+        if (on) fn();
+      });
+      return () => (on = false);
+    },
+  };
+  const titleCards = createTitleCards({
+    titles: { movie: titles, series: titles },
+    account: () => undefined,
+    languages: {
+      of: () => ({ state: writable({ showAdult: false }) }),
+      onChanged: () => () => undefined,
+    } as unknown as Parameters<typeof createTitleCards>[0]['languages'],
+    limits: { ...CARD_LIMITS, maxCopies: o.maxCopies ?? 10_000 },
+    clock,
+    log: SILENT,
+  });
+  const takingPart = writable(accounts.map(({ id }) => id));
+  const stars = writable<readonly TitleRecords<Favourite>[]>([]);
+  const loaded = writable({ loaded: true });
   const lists = {
+    titleCards,
+    copyOf: (card) =>
+      copiesInOrder(card, { accounts: takingPart.get(), languages: [] })[0] ?? card.sources[0],
+    cards: { state: loaded, favourites: { movie: stars, series: stars } },
     library: { badges, progressOf: (key: ItemKey) => o.progress?.get(key) },
     titles: { movie: titles, series: titles },
-  } as unknown as TogetherLists;
+  } as Partial<TogetherLists> as TogetherLists;
   const grouped = writable(true);
   const list = writable<Saved>(
     accounts.map(({ id, nickname }, i) => ({
@@ -247,7 +332,10 @@ export function together(
   );
   return {
     titles,
-    takingPart: writable(accounts.map(({ id }) => id)),
+    takingPart,
+    stars,
+    loaded,
+    overtake: () => sync(() => [...waits].forEach((fn) => fn())),
     grouped,
     view: writable('all'),
     badges,

@@ -55,6 +55,7 @@ import {
   type Restore,
 } from './rules.tsx';
 import { Source, useSource } from './source.tsx';
+import { useStill } from './still.ts';
 import {
   BrowseWall,
   posters,
@@ -114,6 +115,7 @@ function GridArea(props: {
   );
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  const still = useStill(model, items, gridId, true);
   const pillText = usePillText();
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
@@ -133,6 +135,7 @@ function GridArea(props: {
           layout={TV_WALL}
           painted={painted}
           entryIndex={() => model.entryIndex()}
+          {...still.grid}
           brisk
           byHand
           pillText={pillText}

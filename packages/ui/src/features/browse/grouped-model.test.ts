@@ -1,13 +1,15 @@
-// Movies and Series across the accounts, without a view (US-69; ADR-0020 §11, §12.2; 05 §4.7): the
-// member shown and the switch, one list at a time, answers that come account by account, what the
-// address says and Back brings back, a source that fails, Favourites, chips and badges by library,
-// hiding, what changes behind the screen, and what leaving it stops.
+// Movies and Series across the accounts, without a view (US-69, US-71; ADR-0020 §11 to §13; 05 §4.7):
+// one card for a title that several accounts have, accounts that come one by one and move nothing that
+// is held, an account that couldn't join and its own grid in From, what the address says and Back
+// brings back, the copy a card opens, Favourites, chips and badges by title, hiding, what changes
+// behind the screen, and what leaving it stops. The cards are the real ones (CORE-20).
 import type { GroupedRail } from '@salon/core/app';
 import {
   appError,
   AppFailure,
   fail,
   itemKeyOf,
+  type ItemKey,
   type ItemSummary,
   type Progress,
 } from '@salon/core/domain';
@@ -29,9 +31,10 @@ import {
   group,
   member,
   MONDAY,
-  note,
   railSoFar,
+  sharedFilm,
   SPARE,
+  starsOf,
   together,
   type FakeTitles,
   type SavedAccount,
@@ -40,7 +43,7 @@ import {
 import { MOVIES } from './index.ts';
 import { createSortMemory } from './sort-memory.ts';
 import { cached, categories, deferred, fakeCatalogue, films } from './test-support.tsx';
-import type { BrowseAccount, BrowseShared, ItemOpener } from './types.ts';
+import type { BrowseAccount, BrowseShared, ItemOpener, LastShown } from './types.ts';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -48,16 +51,35 @@ const ACTION = group('Action', { n: 1, in: [MONDAY, BACKUP, SPARE] });
 const DRAMA = group('Drama', { n: 2, in: [MONDAY] });
 const WESTERNS = group('Westerns', { n: 3, in: [BACKUP] });
 const RAIL: GroupedRail = { groups: [ACTION, DRAMA, WESTERNS], notes: [] };
+const SAVED = [MONDAY, BACKUP, SPARE];
 
-/** Every member's films: two of the account in use, three of Backup, four of Spare. */
+/** Two films of its own in the account in use, three in Backup, four in Spare, and one they all have. */
+const listOf = (account: SavedAccount): ItemSummary[] => [
+  ...filmsOf(account, SAVED.indexOf(account) + 2),
+  sharedFilm(account, 90),
+];
+
 function answering(titles: FakeTitles, rail: GroupedRail = RAIL): FakeTitles {
   titles.rail.mockResolvedValue(rail);
-  titles.items.mockImplementation((of) => {
-    const index = [MONDAY, BACKUP, SPARE].findIndex(({ id }) => id === of.accountId);
-    return Promise.resolve(filmsOf([MONDAY, BACKUP, SPARE][index] ?? MONDAY, index + 2));
-  });
+  titles.items.mockImplementation((of) =>
+    Promise.resolve(listOf(SAVED.find(({ id }) => id === of.accountId) ?? MONDAY)),
+  );
   return titles;
 }
+
+/** What each account's list answers, in place of its films. */
+function answers(
+  titles: FakeTitles,
+  by: ReadonlyMap<SavedAccount, () => Promise<readonly ItemSummary[]>>,
+): void {
+  titles.items.mockImplementation((of) => {
+    const account = SAVED.find(({ id }) => id === of.accountId) ?? MONDAY;
+    return by.get(account)?.() ?? Promise.resolve(listOf(account));
+  });
+}
+const down = () => Promise.reject(fail('PROVIDER_DOWN', 'load-category'));
+const tooLarge = () =>
+  Promise.reject(new AppFailure(appError('CATEGORY_TOO_LARGE', 'load-category')));
 
 interface Setup {
   readonly host: BrowseHost;
@@ -81,6 +103,7 @@ interface SetupOptions {
   readonly shared?: BrowseShared;
   readonly saved?: unknown;
   readonly inUse?: SavedAccount;
+  readonly lastShown?: LastShown;
 }
 
 const hosts: BrowseHost[] = [];
@@ -116,7 +139,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
   } as unknown as AppContext;
   const host = createBrowseHost(
     ctx,
-    { ...shared, details: { open: details, lastShown: () => null } },
+    { ...shared, details: { open: details, lastShown: () => options.lastShown ?? null } },
     MOVIES,
     options.params ?? {},
   );
@@ -148,20 +171,32 @@ const railNames = ({ model }: Pick<Setup, 'model'>): string[] | string => {
 };
 const shownFilms = ({ model }: Pick<Setup, 'model'>): string[] =>
   model.items.get().map(({ title }) => title);
-const source = ({ across }: Pick<Setup, 'across'>): string | null =>
-  across.source.get()?.nickname ?? null;
+/** What the closed switch, or the line in its place, says; null: neither. */
+const source = ({ across }: Pick<Setup, 'across'>): string | null => {
+  const shown = across.source.get();
+  if (shown === null) return null;
+  return shown.together ? `together: ${shown.nicknames.join(', ')}` : (shown.nicknames[0] ?? '');
+};
+const choices = ({ across }: Pick<Setup, 'across'>) =>
+  (across.source.get()?.choices ?? []).map(
+    ({ nicknames, together: all, shown }) =>
+      `${shown ? '> ' : ''}${all ? 'together: ' : ''}${nicknames.join(', ')}`,
+  );
 const address = ({ locate }: Pick<Setup, 'locate'>) => locate.mock.lastCall?.[0];
 /** The categories read, call by call: "Backup 2001". */
 const read = ({ titles }: Pick<Setup, 'titles'>): string[] =>
   titles.items.mock.calls.map(([{ accountId, category }]) => {
-    const account = [MONDAY, BACKUP, SPARE].find(({ id }) => id === accountId);
+    const account = SAVED.find(({ id }) => id === accountId);
     return `${account?.nickname ?? '?'} ${category.id}`;
   });
-/** Chooses `account` in the source switch. */
-function chooseSource(s: Setup, account: SavedAccount, n = 0): void {
-  const choices = s.across.source.get()?.choices ?? [];
-  const chosen = choices.filter(({ member: { accountId } }) => accountId === account.id)[n];
-  if (chosen === undefined) throw new Error(`no source ${account.nickname}`);
+/** Chooses the accounts together, or one apart, in From. */
+function chooseSource(s: Setup, account: SavedAccount | 'together'): void {
+  const chosen = s.across.source
+    .get()
+    ?.choices.find(({ member }) =>
+      account === 'together' ? member === null : member?.accountId === account.id,
+    );
+  if (chosen === undefined) throw new Error('no such source');
   s.across.show(chosen);
 }
 const select = (s: Setup, name: string): void => {
@@ -170,137 +205,275 @@ const select = (s: Setup, name: string): void => {
   if (found === undefined) throw new Error(`no entry ${name}`);
   s.model.select(found.id);
 };
+const film = (s: Setup, title: string): ItemSummary => {
+  const found = s.model.items.get().find((item) => item.title === title);
+  if (found === undefined) throw new Error(`no film ${title}`);
+  return found;
+};
+const keyIn = (account: SavedAccount, item: ItemSummary): ItemKey =>
+  itemKeyOf(account.libraryKey, item.kind, item.id);
 
-describe('one rail, one account’s grid', () => {
-  it('opens on the first entry, with the account in use’s films only', async () => {
+const OWN = ['Film 1 of Trial Monday', 'Film 2 of Trial Monday', 'Shared 90'];
+const THEIRS = ['Film 1 of Backup', 'Film 2 of Backup', 'Film 3 of Backup'];
+const SPARES = [1, 2, 3, 4].map((n) => `Film ${String(n)} of Spare`);
+
+describe('one card for each title', () => {
+  it('the accounts of the entry together: a film that all have is there once, with no From', async () => {
     const s = await setup();
     expect(railNames(s)).toEqual(['Action', 'Drama', 'Westerns']);
-    expect(s.model.selected.get()?.name).toBe('Action');
-    expect(shownFilms(s)).toEqual(['Film 1 of Trial Monday', 'Film 2 of Trial Monday']);
-    expect(read(s)).toEqual(['Trial Monday 1001']);
-    expect(s.titles.items.mock.lastCall?.[1]).toMatchObject({ priority: 'user' });
-    // Nothing is asked of the account in use by itself.
+    expect(shownFilms(s)).toEqual([...OWN, ...THEIRS, ...SPARES]);
+    expect(source(s)).toBeNull();
+    expect(s.across.awaiting.get()).toBe(false);
+    // One category of each account, one after another, and nothing of the account in use by itself.
+    expect(read(s)).toEqual(['Trial Monday 1001', 'Backup 2001', 'Spare 3001']);
+    expect(s.titles.items.mock.calls[0]?.[1]).toMatchObject({ priority: 'user' });
     expect(s.catalogue.categories).not.toHaveBeenCalled();
     expect(s.catalogue.items).not.toHaveBeenCalled();
     expect(s.model.start).toBe('rail');
-    expect(s.across.source.get()).toMatchObject({
-      nickname: 'Trial Monday',
-      other: false,
-      named: true,
-    });
-    expect(s.across.source.get()?.choices.map(({ nickname }) => nickname)).toEqual([
-      'Trial Monday',
-      'Backup',
-      'Spare',
-    ]);
   });
 
-  it('one source: named when it is another account’s, never a choice', async () => {
+  it('an entry of one account: its films, and no From, another account’s too', async () => {
     const s = await setup();
-    select(s, 'Drama');
-    expect(s.across.source.get()).toEqual({
-      nickname: 'Trial Monday',
-      other: false,
-      named: false,
-      choices: [],
-    });
     select(s, 'Westerns');
-    expect(s.across.source.get()).toEqual({
-      nickname: 'Backup',
-      other: true,
-      named: true,
-      choices: [],
-    });
     await flush();
-    expect(shownFilms(s)).toHaveLength(3);
+    expect(shownFilms(s)).toEqual([...THEIRS, 'Shared 90']);
+    expect(source(s)).toBeNull();
   });
 
-  it('another source: the list on screen goes first, that one category is read, its call is the only one', async () => {
+  it('the order chosen is the cards’, whichever account they come from', async () => {
     const s = await setup();
-    const answer = deferred<readonly ItemSummary[]>();
-    s.titles.items.mockReturnValue(answer.promise);
-    chooseSource(s, BACKUP);
-    expect(s.model.list.get()).toEqual({ s: 'loading', slow: false });
-    expect(shownFilms(s)).toEqual([]);
-    expect(source(s)).toBe('Backup');
-    expect(read(s)).toEqual(['Trial Monday 1001', 'Backup 2001']);
-    // Another one before it came: its call is aborted.
-    const signal = s.titles.items.mock.lastCall?.[1]?.signal;
-    chooseSource(s, SPARE);
-    expect(signal?.aborted).toBe(true);
-    answer.resolve(filmsOf(SPARE, 4));
+    const grid = s.model.gridId.get();
+    await s.model.chooseOrder('a-z');
     await flush();
-    expect(shownFilms(s)[0]).toBe('Film 1 of Spare');
-    // The one shown again: nothing to do.
-    chooseSource(s, SPARE);
+    expect(s.model.gridId.get()).not.toBe(grid);
+    expect(shownFilms(s).slice(0, 4)).toEqual([
+      'Film 1 of Backup',
+      'Film 1 of Spare',
+      'Film 1 of Trial Monday',
+      'Film 2 of Backup',
+    ]);
     expect(read(s)).toHaveLength(3);
   });
 
-  it('an account with two categories in the entry: the switch says which, closed too', async () => {
-    const twice = group('Action', [
-      member(MONDAY, 1, 'Action'),
-      member(SPARE, 1, 'Action'),
-      member(SPARE, 9, 'ACTION'),
-    ]);
-    const s = await setup({
-      titles: answering(fakeTitles(), { groups: [twice], notes: [] }),
+  it('another entry lets the one before go: its reading stops', async () => {
+    const titles = answering(fakeTitles());
+    titles.items.mockReturnValue(new Promise(() => undefined));
+    const s = await setup({ titles });
+    const signal = titles.items.mock.lastCall?.[1]?.signal;
+    select(s, 'Drama');
+    expect(signal?.aborted).toBe(true);
+    expect(s.model.list.get()).toEqual({ s: 'loading', slow: false });
+  });
+});
+
+describe('accounts answer at their own pace (AC3)', () => {
+  it('what has come shows at once; a slow account joins the end, a dead one is said', async () => {
+    const titles = answering(fakeTitles());
+    const slow = deferred<readonly ItemSummary[]>();
+    answers(
+      titles,
+      new Map([
+        [BACKUP, () => slow.promise],
+        [SPARE, down],
+      ]),
+    );
+    const s = await setup({ titles });
+    expect(shownFilms(s)).toEqual(OWN);
+    expect(s.across.awaiting.get()).toBe(true);
+    s.all.overtake();
+    await flush();
+    expect(read(s)).toHaveLength(3);
+    expect(s.across.notes.get().map(({ accountId }) => accountId)).toEqual([SPARE.id]);
+    slow.resolve(listOf(BACKUP));
+    await flush();
+    expect(shownFilms(s)).toEqual([...OWN, ...THEIRS]);
+    expect(s.across.awaiting.get()).toBe(false);
+  });
+
+  it('accounts whose categories come later join the entry that is open; its grid never goes', async () => {
+    const titles = answering(fakeTitles());
+    const whole = deferred<GroupedRail>();
+    titles.rail.mockReturnValue(whole.promise);
+    const s = await setup({ titles });
+    const states: string[] = [];
+    railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY] }), DRAMA], notes: [] });
+    await flush();
+    expect(shownFilms(s)).toEqual(OWN);
+    s.model.list.subscribe(({ s: state }) => states.push(state));
+    railSoFar(titles, {
+      groups: [group('Action', { n: 1, in: [MONDAY, SPARE] }), DRAMA],
+      notes: [],
     });
-    chooseSource(s, SPARE, 1);
-    expect(s.across.source.get()).toMatchObject({ nickname: 'Spare', category: 'ACTION' });
-    expect(read(s).pop()).toBe('Spare 3009');
-    const grid = s.model.gridId.get();
-    chooseSource(s, SPARE, 0);
-    // A list of its own, with its own place.
-    expect(s.model.gridId.get()).not.toBe(grid);
+    await flush();
+    expect(shownFilms(s)).toEqual([...OWN, ...SPARES]);
+    // Backup is the second of the rail and comes last: its films do too.
+    whole.resolve(RAIL);
+    await flush();
+    expect(railNames(s)).toEqual(['Action', 'Drama', 'Westerns']);
+    expect(shownFilms(s)).toEqual([...OWN, ...SPARES, ...THEIRS]);
+    expect(states).not.toContain('loading');
+    expect(read(s)).toEqual(['Trial Monday 1001', 'Spare 3001', 'Backup 2001']);
   });
 
-  it('the choice is the entry’s, for the session: another entry and back; not after the view left All accounts', async () => {
-    const s = await setup();
-    chooseSource(s, BACKUP);
-    select(s, 'Drama');
-    select(s, 'Action');
-    expect(source(s)).toBe('Backup');
-    s.titles.forget();
-    select(s, 'Drama');
-    select(s, 'Action');
-    expect(source(s)).toBe('Trial Monday');
-  });
-
-  it('"Use this account" keeps it: Backup in use, Spare still chosen', async () => {
-    const s = await setup();
-    chooseSource(s, SPARE);
-    const again = await setup({ all: s.all, inUse: BACKUP });
-    expect(source(again)).toBe('Spare');
-  });
-
-  it('sort is the device’s, for every account’s list', async () => {
-    const s = await setup();
+  it('nothing moves above what is held; it takes its place once the grid is at its top', async () => {
+    const titles = answering(fakeTitles());
+    const slow = deferred<readonly ItemSummary[]>();
+    answers(titles, new Map([[BACKUP, () => slow.promise]]));
+    const s = await setup({ titles });
     await s.model.chooseOrder('a-z');
-    chooseSource(s, BACKUP);
-    expect(s.model.order.get()).toBe('a-z');
+    await flush();
+    expect(shownFilms(s)).toEqual(OWN);
+    s.model.hold?.(2);
+    slow.resolve(listOf(BACKUP));
+    await flush();
+    // "Film 1 of Backup" goes before both; "Film 3 of Backup" between the second and the last.
+    expect(shownFilms(s).slice(0, 2)).toEqual(OWN.slice(0, 2));
+    expect(shownFilms(s)).toContain('Film 3 of Backup');
+    expect(shownFilms(s)).not.toContain('Film 1 of Backup');
+    s.model.settle?.();
+    expect(shownFilms(s)[0]).toBe('Film 1 of Backup');
+  });
+
+  it('the first account slow: another’s films show, and one that stays silent is slow to answer', async () => {
+    const titles = answering(fakeTitles());
+    answers(titles, new Map([[MONDAY, () => new Promise(() => undefined)]]));
+    const s = await setup({ titles });
+    expect(s.model.list.get()).toEqual({ s: 'loading', slow: false });
+    s.all.overtake();
+    await flush();
+    expect(shownFilms(s)).toEqual([...THEIRS, 'Shared 90', ...SPARES]);
+  });
+
+  it('no account answered the rail: the failure is the first one’s; Try again reads again', async () => {
+    const titles = fakeTitles();
+    titles.rail.mockRejectedValueOnce(fail('ACCOUNT_EXPIRED', 'load-categories'));
+    const s = await setup({ titles });
+    expect(s.model.rail.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_EXPIRED' } });
+    expect(s.across.failing.get()).toBe(MONDAY.id);
+    answering(titles);
+    s.model.retry();
+    await flush();
+    expect(railNames(s)).toHaveLength(3);
+    expect(s.across.failing.get()).toBeNull();
+  });
+});
+
+describe('an account that couldn’t join (AC11)', () => {
+  /** The three accounts, Spare over the device's bound. */
+  const bounded = () => together({ titles: answering(fakeTitles()), maxCopies: 7 });
+
+  it('too many films: From has those together and it; its own grid opens, and back', async () => {
+    const s = await setup({ all: bounded() });
+    expect(shownFilms(s)).toEqual([...OWN, ...THEIRS]);
+    expect(source(s)).toBe('together: Trial Monday, Backup');
+    expect(choices(s)).toEqual(['> together: Trial Monday, Backup', 'Spare']);
+    expect(s.across.source.get()?.other).toBe(false);
+    expect(s.across.notes.get()).toMatchObject([{ accountId: SPARE.id, tooMany: true }]);
+    const grid = s.model.gridId.get();
+    chooseSource(s, SPARE);
+    expect(s.model.list.get()).toEqual({ s: 'loading', slow: false });
+    await flush();
+    expect(s.model.gridId.get()).not.toBe(grid);
+    expect(shownFilms(s)).toEqual([...SPARES, 'Shared 90']);
+    expect(source(s)).toBe('Spare');
+    expect(s.across.source.get()?.other).toBe(true);
+    expect(choices(s)).toEqual(['together: Trial Monday, Backup', '> Spare']);
+    expect(address(s)).toBe(`/movies/c/3001?acc=${SPARE.id}`);
+    const calls = read(s).length;
+    // The one shown again: nothing to do.
+    chooseSource(s, SPARE);
+    expect(read(s)).toHaveLength(calls);
+    chooseSource(s, 'together');
+    await flush();
+    expect(shownFilms(s)).toEqual([...OWN, ...THEIRS]);
+    // They were kept: nothing is read again.
+    expect(read(s)).toHaveLength(calls);
+  });
+
+  it('a list over the byte guard, or that failed: said, and in From', async () => {
+    const titles = answering(fakeTitles());
+    answers(
+      titles,
+      new Map([
+        [BACKUP, tooLarge],
+        [SPARE, down],
+      ]),
+    );
+    const s = await setup({ titles });
+    expect(shownFilms(s)).toEqual(OWN);
+    expect(choices(s)).toEqual(['> together: Trial Monday', 'Backup', 'Spare']);
+    expect(
+      s.across.notes.get().map(({ error, tooMany }) => [error.code, tooMany ?? false]),
+    ).toEqual([
+      ['CATEGORY_TOO_LARGE', false],
+      ['PROVIDER_DOWN', false],
+    ]);
+    chooseSource(s, SPARE);
+    await flush();
+    expect(s.model.list.get().s).toBe('failed');
+    expect(s.across.failing.get()).toBe(SPARE.id);
+    // Together again: the one that failed is asked again, the one too large isn't.
+    answers(titles, new Map([[BACKUP, tooLarge]]));
+    titles.items.mockClear();
+    chooseSource(s, 'together');
+    await flush();
+    expect(read(s)).toEqual(['Spare 3001']);
+    expect(shownFilms(s)).toEqual([...OWN, ...SPARES]);
+    expect(choices(s)).toEqual(['> together: Trial Monday, Spare', 'Backup']);
+  });
+
+  it('none gave anything: the first one’s failure, named; Try again reads them again', async () => {
+    const titles = answering(fakeTitles());
+    answers(titles, new Map(SAVED.map((account) => [account, down])));
+    const s = await setup({ titles });
+    expect(s.model.list.get()).toMatchObject({ s: 'failed', error: { code: 'PROVIDER_DOWN' } });
+    expect(s.across.failing.get()).toBe(MONDAY.id);
+    expect(source(s)).toBe('Trial Monday');
+    expect(choices(s)).toEqual([]);
+    answering(titles);
+    s.model.retry();
+    await flush();
+    expect(shownFilms(s)).toHaveLength(10);
+    expect(s.across.failing.get()).toBeNull();
+    expect(source(s)).toBeNull();
+  });
+
+  it('cancelled while nothing had come: not an error, and what answers later doesn’t start it', async () => {
+    const titles = answering(fakeTitles());
+    answers(titles, new Map(SAVED.map((account) => [account, () => new Promise(() => undefined)])));
+    const s = await setup({ titles });
+    s.model.cancel();
+    expect(s.model.list.get()).toEqual({ s: 'cancelled' });
+    expect(s.across.failing.get()).toBeNull();
+    s.titles.change({ what: 'rail' });
+    await flush();
+    expect(s.model.list.get()).toEqual({ s: 'cancelled' });
+    answering(titles);
+    s.model.retry();
+    await flush();
+    expect(shownFilms(s)).toHaveLength(10);
   });
 });
 
 describe('the address and Back (§12.2)', () => {
-  it('names the member shown, its account when it isn’t the one in use; Favourites the section', async () => {
-    const titles = answering(fakeTitles());
-    titles.favourites.mockResolvedValue([favourite(BACKUP, filmOf(BACKUP, 1))]);
-    const s = await setup({ titles });
+  it('names the entry’s first member, its account when it isn’t the one in use; Favourites the section', async () => {
+    const all = together({ titles: answering(fakeTitles()) });
+    all.stars.set([starsOf(favourite(BACKUP, filmOf(BACKUP, 1)))]);
+    const s = await setup({ all });
     expect(railNames(s)).toEqual([FAVOURITES_ID, 'Action', 'Drama', 'Westerns']);
     expect(address(s)).toBe('/movies');
     select(s, 'Action');
     expect(address(s)).toBe('/movies/c/1001');
-    chooseSource(s, BACKUP);
-    expect(address(s)).toBe(`/movies/c/2001?acc=${BACKUP.id}`);
+    select(s, 'Westerns');
+    expect(address(s)).toBe(`/movies/c/2003?acc=${BACKUP.id}`);
     s.model.select(FAVOURITES_ID);
     expect(address(s)).toBe('/movies');
   });
 
-  it('a route opens the entry that holds its category, on that account', async () => {
+  it('a route opens the entry that holds its category, whichever account’s it is', async () => {
     const s = await setup({ params: { catId: '3001', acc: SPARE.id } });
     expect(s.model.selected.get()?.name).toBe('Action');
-    expect(source(s)).toBe('Spare');
-    expect(read(s)).toEqual(['Spare 3001']);
+    expect(shownFilms(s)).toHaveLength(10);
     expect(s.model.start).toBe('grid');
     const own = await setup({ params: { catId: '1002' } });
     expect(own.model.selected.get()?.name).toBe('Drama');
@@ -309,54 +482,83 @@ describe('the address and Back (§12.2)', () => {
     expect(gone.model.selected.get()?.name).toBe('Action');
   });
 
-  it('Back comes back to the member and the place, waiting for that account’s answer', async () => {
+  it('Back finds the entry as it was left, on its card, whichever account’s, with no request', async () => {
     const s = await setup();
-    chooseSource(s, SPARE);
-    await flush();
-    s.model.remember(s.model.items.get()[2] ?? null);
+    s.model.remember(film(s, 'Film 2 of Spare'));
     const saved = s.host.snapshot?.();
+    s.host.dispose();
+    s.titles.items.mockClear();
+    const back = await setup({ all: s.all, saved });
+    expect(back.model.items.get()[back.model.entryIndex()]?.title).toBe('Film 2 of Spare');
+    expect(shownFilms(back)).toHaveLength(10);
+    expect(read(back)).toEqual([]);
+  });
 
+  it('left while accounts were still to come: Back shows what was there, and they go on', async () => {
     const titles = answering(fakeTitles());
+    answers(titles, new Map([[SPARE, () => new Promise(() => undefined)]]));
+    const s = await setup({ titles });
+    s.model.remember(film(s, 'Film 2 of Backup'));
+    const saved = s.host.snapshot?.();
+    s.host.dispose();
+    answering(titles);
+    titles.items.mockClear();
     const whole = deferred<GroupedRail>();
     titles.rail.mockReturnValue(whole.promise);
-    const back = await setup({ titles, saved });
+    const back = await setup({ all: s.all, saved });
+    // The rail comes account by account again, and takes nothing off the grid: the entry knows its own.
+    railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
+    expect(shownFilms(back)).toEqual([...OWN, ...THEIRS]);
+    expect(back.model.items.get()[back.model.entryIndex()]?.title).toBe('Film 2 of Backup');
+    whole.resolve(RAIL);
+    await flush();
+    expect(shownFilms(back)).toEqual([...OWN, ...THEIRS, ...SPARES]);
+    expect(read(back)).toEqual(['Spare 3001']);
+  });
+
+  it('Back comes back to an account’s own grid, waiting for its answer', async () => {
+    const all = together({ titles: answering(fakeTitles()), maxCopies: 7 });
+    const s = await setup({ all });
+    chooseSource(s, SPARE);
+    await flush();
+    s.model.remember(film(s, 'Film 3 of Spare'));
+    const saved = s.host.snapshot?.();
+    s.host.dispose();
+    const { titles } = s;
+    const whole = deferred<GroupedRail>();
+    titles.rail.mockReturnValue(whole.promise);
+    titles.items.mockClear();
+    const back = await setup({ all, saved });
     railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
     expect(railNames(back)).toBe('loading');
     railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY, SPARE] })], notes: [] });
     await flush();
     expect(source(back)).toBe('Spare');
     expect(back.model.entryIndex()).toBe(2);
-    // What is on screen is no choice: another visit of the entry has the account in use's.
-    expect(titles.choose).not.toHaveBeenCalled();
     expect(read(back)).toEqual(['Spare 3001']);
   });
 
-  it('later than a second: the account in use’s list shows, and stays', async () => {
-    const s = await setup();
+  it('left before its rail came: the next Back still knows the entry and the account', async () => {
+    const all = together({ titles: answering(fakeTitles()), maxCopies: 7 });
+    const s = await setup({ all });
     chooseSource(s, SPARE);
-    const saved = s.host.snapshot?.();
-    const titles = answering(fakeTitles());
-    const whole = deferred<GroupedRail>();
-    titles.rail.mockReturnValue(whole.promise);
-    const back = await setup({ titles, saved });
-    railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
-    back.clock.advance(PARTIAL_WAIT_MS);
-    expect(source(back)).toBe('Trial Monday');
-    whole.resolve(RAIL);
-    await flush();
-    expect(source(back)).toBe('Trial Monday');
-    expect(read(back)).toEqual(['Trial Monday 1001']);
-  });
-
-  it('left before its rail came: the next Back still knows the entry and the member', async () => {
-    const s = await setup();
-    chooseSource(s, BACKUP);
     const saved = s.host.snapshot?.();
     const early = await setup({ titles: fakeTitles(), saved });
     expect(early.host.snapshot?.()).toMatchObject({
       categoryId: ACTION.key,
-      source: { accountId: BACKUP.id, categoryId: '2001' },
+      source: { accountId: SPARE.id, categoryId: '3001' },
     });
+  });
+
+  it('later than a second: what has come shows', async () => {
+    const titles = answering(fakeTitles());
+    titles.rail.mockReturnValue(new Promise(() => undefined));
+    const s = await setup({ titles });
+    railSoFar(titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
+    expect(railNames(s)).toBe('loading');
+    s.clock.advance(PARTIAL_WAIT_MS);
+    await flush();
+    expect(shownFilms(s)).toEqual([...THEIRS, 'Shared 90']);
   });
 
   it('a later visit in the session: the entry and the place; one account’s visit is not taken', async () => {
@@ -375,295 +577,182 @@ describe('the address and Back (§12.2)', () => {
     expect(fresh.model.selected.get()?.name).toBe('Action');
     expect(fresh.model.start).toBe('rail');
   });
-});
 
-describe('accounts answer at their own pace', () => {
-  it('what is in shows; the rest joins the end, and nothing of the open entry changes', async () => {
-    const titles = answering(fakeTitles());
-    const whole = deferred<GroupedRail>();
-    titles.rail.mockReturnValue(whole.promise);
-    const s = await setup({ titles });
-    railSoFar(titles, { groups: [group('Action', { n: 1, in: [MONDAY] }), DRAMA], notes: [] });
-    await flush();
-    expect(railNames(s)).toEqual(['Action', 'Drama']);
-    expect(s.across.awaiting.get()).toBe(true);
-    expect(s.across.source.get()).toMatchObject({ named: false, choices: [] });
-    const list = s.model.list.get();
-    whole.resolve({ ...RAIL, notes: [note(SPARE)] });
-    await flush();
-    expect(railNames(s)).toEqual(['Action', 'Drama', 'Westerns']);
-    expect(s.across.awaiting.get()).toBe(false);
-    expect(s.across.notes.get().map(({ accountId }) => accountId)).toEqual([SPARE.id]);
-    expect(s.across.source.get()?.choices).toHaveLength(3);
-    // The same films, not read again.
-    expect(s.model.list.get()).toBe(list);
-    expect(read(s)).toEqual(['Trial Monday 1001']);
-  });
-
-  it('the account in use late: the list on screen stays the other’s; the entry’s next visit has its own', async () => {
-    const titles = answering(fakeTitles());
-    const whole = deferred<GroupedRail>();
-    titles.rail.mockReturnValue(whole.promise);
-    const s = await setup({ titles });
-    railSoFar(titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
-    expect(railNames(s)).toBe('loading');
-    s.clock.advance(PARTIAL_WAIT_MS);
-    await flush();
-    expect(source(s)).toBe('Backup');
-    whole.resolve(RAIL);
-    await flush();
-    expect(source(s)).toBe('Backup');
-    expect(read(s)).toEqual(['Backup 2001']);
-    // The switch marks the one on screen, not the one the entry would open on now.
-    expect(s.across.source.get()?.choices.map((each) => [each.nickname, each.shown])).toEqual([
-      ['Trial Monday', false],
-      ['Backup', true],
-      ['Spare', false],
-    ]);
-    select(s, 'Drama');
-    select(s, 'Action');
-    expect(source(s)).toBe('Trial Monday');
-  });
-
-  it('but one that failed gives way to it', async () => {
-    const titles = answering(fakeTitles());
-    const whole = deferred<GroupedRail>();
-    titles.rail.mockReturnValue(whole.promise);
-    titles.items.mockRejectedValueOnce(fail('PROVIDER_DOWN', 'load-category'));
-    const s = await setup({ titles });
-    railSoFar(titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
-    s.clock.advance(PARTIAL_WAIT_MS);
-    await flush();
-    expect(s.model.list.get().s).toBe('failed');
-    whole.resolve(RAIL);
-    await flush();
-    expect(source(s)).toBe('Trial Monday');
-    expect(shownFilms(s)).toHaveLength(2);
-  });
-
-  it('no account answered: the failure is the first one’s; Try again reads again', async () => {
-    const titles = fakeTitles();
-    titles.rail.mockRejectedValueOnce(fail('ACCOUNT_EXPIRED', 'load-categories'));
-    const s = await setup({ titles });
-    expect(s.model.rail.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_EXPIRED' } });
-    expect(s.across.failing.get()).toBe(MONDAY.id);
-    answering(titles);
-    s.model.retry();
-    await flush();
-    expect(railNames(s)).toHaveLength(3);
-    expect(s.across.failing.get()).toBeNull();
-  });
-});
-
-describe('a source that fails', () => {
-  async function failed(): Promise<Setup> {
-    const s = await setup({
-      titles: answering(fakeTitles(), { ...RAIL, notes: [note(SPARE)] }),
+  it('Back from the player lands on the card of the film it was moved to, by any of its copies', async () => {
+    const s = await setup();
+    const saved = s.host.snapshot?.();
+    s.model.open(film(s, 'Film 1 of Trial Monday'));
+    const list = s.details.mock.lastCall?.[3];
+    s.host.dispose();
+    const spares = sharedFilm(SPARE, 90);
+    const back = await setup({
+      all: s.all,
+      saved,
+      lastShown: { id: spares.id, listId: list?.listId ?? '', itemKey: keyIn(SPARE, spares) },
     });
-    s.titles.items.mockRejectedValueOnce(
-      new AppFailure(appError('CATEGORY_TOO_LARGE', 'load-category')),
-    );
-    chooseSource(s, BACKUP);
-    await flush();
-    return s;
-  }
-
-  it('is named, about its account, and the switch still opens another', async () => {
-    const s = await failed();
-    expect(s.model.list.get()).toMatchObject({ s: 'failed' });
-    expect(s.across.failing.get()).toBe(BACKUP.id);
-    expect(s.across.source.get()).toMatchObject({ nickname: 'Backup', named: true });
-    chooseSource(s, MONDAY);
-    await flush();
-    expect(s.across.failing.get()).toBeNull();
-    expect(shownFilms(s)).toHaveLength(2);
-  });
-
-  it('chosen again, OK on its entry and Try again load it again, and ask the accounts the rail is without', async () => {
-    const s = await failed();
-    const rails = s.titles.rail.mock.calls.length;
-    s.titles.items.mockRejectedValueOnce(fail('PROVIDER_DOWN', 'load-category'));
-    chooseSource(s, BACKUP);
-    await flush();
-    expect(s.model.list.get().s).toBe('failed');
-    s.model.select(ACTION.key);
-    await flush();
-    expect(source(s)).toBe('Backup');
-    expect(shownFilms(s)).toHaveLength(3);
-    expect(s.titles.rail.mock.calls.length).toBe(rails + 1);
-  });
-
-  it('the account in use’s only source that fails is named too', async () => {
-    const s = await setup();
-    s.titles.items.mockRejectedValueOnce(fail('PROVIDER_DOWN', 'load-category'));
-    select(s, 'Drama');
-    await flush();
-    expect(s.across.source.get()).toMatchObject({ nickname: 'Trial Monday', named: true });
-    expect(s.across.failing.get()).toBe(MONDAY.id);
-  });
-
-  it('a slow one cancelled: not an error; Try again takes the same source', async () => {
-    const s = await setup();
-    s.titles.items.mockReturnValueOnce(new Promise(() => undefined));
-    chooseSource(s, BACKUP);
-    s.model.cancel();
-    expect(s.model.list.get()).toEqual({ s: 'cancelled' });
-    expect(s.across.failing.get()).toBeNull();
-    // An answer behind it doesn't start it again.
-    s.titles.change({ what: 'rail' });
-    await flush();
-    expect(s.model.list.get()).toEqual({ s: 'cancelled' });
-    s.model.retry();
-    await flush();
-    expect(shownFilms(s)[0]).toBe('Film 1 of Backup');
+    const at = back.model.landing();
+    expect(back.model.items.get()[at ?? -1]?.title).toBe('Shared 90');
   });
 });
 
-describe('cards, badges and chips are the member’s', () => {
-  it('a film opens its account’s page over that account’s films (OD-17)', async () => {
+describe('the copy a card opens (AC5)', () => {
+  it('an account’s own film: its page there, over the grid’s cards (OD-17, US-70 AC2)', async () => {
     const s = await setup();
-    chooseSource(s, BACKUP);
-    await flush();
-    const item = s.model.items.get()[1];
-    if (item === undefined) throw new Error('no film');
-    s.model.open(item);
+    s.model.open(film(s, 'Film 2 of Backup'));
     const [, opened, account, list] = s.details.mock.lastCall ?? [];
-    expect(opened).toBe(item);
+    expect(opened?.id).toBe('2002');
     expect(account).toBe(BACKUP.id);
-    expect(list?.index).toBe(1);
-    expect(list?.entries.map(({ itemKey }) => itemKey)).toEqual(
-      s.model.items.get().map((each) => itemKeyOf(BACKUP.libraryKey, 'movie', each.id)),
-    );
+    expect(list?.index).toBe(4);
+    // Each title once, each in its own account.
+    expect(list?.entries).toHaveLength(10);
+    expect(list?.entries[0]?.itemKey).toBe(keyIn(MONDAY, filmOf(MONDAY, 1)));
+    expect(list?.entries[9]?.itemKey).toBe(keyIn(SPARE, filmOf(SPARE, 4)));
   });
 
-  it('the account in use’s names no account', async () => {
+  it('one that all have opens in the account in use, whoever the card’s picture is from', async () => {
     const s = await setup();
-    const item = s.model.items.get()[0];
-    if (item === undefined) throw new Error('no film');
-    s.model.open(item);
+    s.model.open(film(s, 'Shared 90'));
     expect(s.details.mock.lastCall?.[2]).toBeUndefined();
+    expect(s.details.mock.lastCall?.[1]?.id).toBe(sharedFilm(MONDAY, 90).id);
+    s.all.takingPart.set([BACKUP.id, MONDAY.id, SPARE.id]);
+    s.model.open(film(s, 'Shared 90'));
+    const [, opened, account, list] = s.details.mock.lastCall ?? [];
+    expect(account).toBe(BACKUP.id);
+    expect(opened?.id).toBe(sharedFilm(BACKUP, 90).id);
+    // The player's place in the list is that copy's.
+    expect(list?.entries[list.index]?.itemKey).toBe(keyIn(BACKUP, sharedFilm(BACKUP, 90)));
   });
 
-  it('ticks and bars come from its library', async () => {
-    const item = filmOf(BACKUP, 1);
-    const key = itemKeyOf(BACKUP.libraryKey, 'movie', item.id);
-    const record = { itemKey: key } as Progress;
+  it('in an account’s own grid: that account’s films', async () => {
+    const s = await setup({ all: together({ titles: answering(fakeTitles()), maxCopies: 7 }) });
+    chooseSource(s, SPARE);
+    await flush();
+    s.model.open(film(s, 'Shared 90'));
+    const [, , account, list] = s.details.mock.lastCall ?? [];
+    expect(account).toBe(SPARE.id);
+    expect(list?.entries).toHaveLength(5);
+  });
+});
+
+describe('ticks, bars and chips of every copy (AC4)', () => {
+  it('the newest record of any copy', async () => {
+    const [mine, theirs] = [MONDAY, BACKUP].map((account) =>
+      keyIn(account, sharedFilm(account, 90)),
+    ) as [ItemKey, ItemKey];
+    const old = { itemKey: mine, updatedAt: 1 } as Progress;
+    const newer = { itemKey: theirs, updatedAt: 2 } as Progress;
     const all = together({
       titles: answering(fakeTitles()),
-      badges: new Map([[key, { fav: true, progress: 'watched' }]]),
-      progress: new Map([[key, record]]),
+      badges: new Map([[theirs, { fav: false, progress: 'watched' }]]),
+      progress: new Map([
+        [mine, old],
+        [theirs, newer],
+      ]),
     });
     const s = await setup({ all });
-    chooseSource(s, BACKUP);
-    await flush();
-    const first = s.model.items.get()[0];
-    if (first === undefined) throw new Error('no film');
-    expect(s.model.badgeKey(first)).toBe(key);
-    expect(s.model.badges.get()?.get(key)).toEqual({ fav: true, progress: 'watched' });
-    expect(s.model.progressOf(first)).toBe(record);
+    const card = film(s, 'Shared 90');
+    expect(s.model.badgeKey(card)).toBe(theirs);
+    expect(s.model.badges.get()?.get(theirs)).toEqual({ fav: false, progress: 'watched' });
+    expect(s.model.progressOf(card)).toBe(newer);
+    // None: its first copy's.
+    expect(s.model.badgeKey(film(s, 'Film 1 of Spare'))).toBe(keyIn(SPARE, filmOf(SPARE, 1)));
   });
 
-  it('chips: every category of its account, hidden ones too, without what the shown one says', async () => {
-    const french = group('Action', [
+  it('every copy’s chips, each by its own account’s categories, without what the whole entry says', async () => {
+    const entry = group('Action', [
       member(MONDAY, 1, 'FR | Action', { langTags: ['fr'] }),
-      member(BACKUP, 1, 'Action'),
+      member(BACKUP, 1, 'FR | Action AR', { langTags: ['fr', 'ar'] }),
     ]);
-    const titles = answering(fakeTitles(), { groups: [french], notes: [] });
+    const titles = answering(fakeTitles(), { groups: [entry], notes: [] });
     titles.categories.mockImplementation((id) =>
-      id === MONDAY.id
-        ? [
-            member(MONDAY, 1, 'FR | Action', { langTags: ['fr'] }).category,
-            member(MONDAY, 7, 'AR | Action', { langTags: ['ar'] }).category,
-          ]
-        : [],
+      entry.members.filter(({ accountId }) => accountId === id).map(({ category }) => category),
     );
     const s = await setup({ titles });
-    const both = filmOf(MONDAY, 1, { categoryIds: ['1001', '1007'] });
-    expect(s.model.chips.get().all(both)).toEqual(['FR', 'AR']);
-    expect(s.model.chips.get().card(both)).toEqual(['AR']);
-    chooseSource(s, BACKUP);
-    // Backup's 1001 and 1007 are other categories.
-    expect(s.model.chips.get().all(both)).toEqual([]);
+    expect(s.model.chips.get().all(film(s, 'Shared 90'))).toEqual(['FR', 'AR']);
+    expect(s.model.chips.get().card(film(s, 'Shared 90'))).toEqual(['AR']);
+    expect(s.model.chips.get().card(film(s, 'Film 1 of Trial Monday'))).toEqual([]);
   });
 });
 
-describe('Favourites across the accounts (§11.1)', () => {
-  /** Two servers that number two films the same. */
+describe('Favourites across the accounts (AC7)', () => {
   const MINE = favourite(MONDAY, filmOf(MONDAY, 1, { id: '7' }), ['fr']);
-  const THEIRS = favourite(BACKUP, filmOf(BACKUP, 1, { id: '7', categoryIds: ['2001'] }));
-  const starred = (titles = answering(fakeTitles())): FakeTitles => {
-    titles.favourites.mockResolvedValue([THEIRS, MINE]);
+  const BACKUPS = favourite(BACKUP, filmOf(BACKUP, 1, { id: '7', categoryIds: ['2001'] }));
+  const starred = (): Together => {
+    const titles = answering(fakeTitles());
     titles.categories.mockImplementation((id) =>
       id === BACKUP.id ? [member(BACKUP, 1, 'AR | Action', { langTags: ['ar'] }).category] : [],
     );
-    return titles;
+    const all = together({ titles });
+    all.stars.set([starsOf(BACKUPS), starsOf(MINE)]);
+    return all;
   };
 
-  it('head the rail and open first, as the libraries order them, with no request and no source', async () => {
-    const s = await setup({ titles: starred() });
+  it('head the rail and open first, in the libraries’ order, with no request and no From', async () => {
+    const s = await setup({ all: starred() });
     expect(railNames(s)).toEqual([FAVOURITES_ID, 'Action', 'Drama', 'Westerns']);
     expect(shownFilms(s)).toEqual(['Film 1 of Backup', 'Film 1 of Trial Monday']);
     expect(s.titles.items).not.toHaveBeenCalled();
-    expect(s.across.source.get()).toBeNull();
+    expect(source(s)).toBeNull();
     expect(s.model.canHide(s.model.selected.get())).toBe(false);
   });
 
-  it('each card is its own account’s: its page, its badge, its chips, its place', async () => {
-    const s = await setup({ titles: starred() });
-    s.model.open(THEIRS.item);
-    expect(s.details.mock.lastCall?.slice(1)).toEqual([THEIRS.item, BACKUP.id, undefined]);
-    s.model.open(MINE.item);
+  it('a title starred in two accounts is there once', async () => {
+    const all = starred();
+    const [mine, theirs] = [MONDAY, BACKUP].map((account) =>
+      favourite(account, sharedFilm(account, 90)),
+    );
+    if (mine === undefined || theirs === undefined) throw new Error('no star');
+    all.stars.set([starsOf(theirs, mine)]);
+    const s = await setup({ all });
+    expect(shownFilms(s)).toEqual(['Shared 90']);
+    // In the account in use, which has it too.
+    s.model.open(film(s, 'Shared 90'));
     expect(s.details.mock.lastCall?.[2]).toBeUndefined();
-    expect(s.model.badgeKey(THEIRS.item)).toBe(THEIRS.itemKey);
-    expect(s.model.badgeKey(MINE.item)).toBe(MINE.itemKey);
-    // The tags its record saved, else its categories' in its own account.
-    expect(s.model.chips.get().card(MINE.item)).toEqual(['FR']);
-    expect(s.model.chips.get().card(THEIRS.item)).toEqual(['AR']);
-    s.model.remember(MINE.item);
+  });
+
+  it('not before every library is read: the rail waits for them', async () => {
+    const all = starred();
+    all.loaded.set({ loaded: false });
+    const s = await setup({ all });
+    expect(railNames(s)).toBe('loading');
+    all.loaded.set({ loaded: true });
+    await flush();
+    expect(railNames(s)).toContain(FAVOURITES_ID);
+  });
+
+  it('each card is its own account’s: its page, its badge, its chips, its place', async () => {
+    const s = await setup({ all: starred() });
+    const [theirs, mine] = [film(s, 'Film 1 of Backup'), film(s, 'Film 1 of Trial Monday')];
+    s.model.open(theirs);
+    expect(s.details.mock.lastCall?.slice(1)).toEqual([theirs, BACKUP.id, undefined]);
+    s.model.open(mine);
+    expect(s.details.mock.lastCall?.[2]).toBeUndefined();
+    expect(s.model.badgeKey(theirs)).toBe(BACKUPS.itemKey);
+    expect(s.model.badgeKey(mine)).toBe(MINE.itemKey);
+    // The tags its record saved.
+    expect(s.model.chips.get().card(mine)).toEqual(['FR']);
+    s.model.remember(mine);
     expect(s.model.entryIndex()).toBe(1);
   });
 
   it('one saved before clean titles: clean on its card and for its page, with its chips (US-29b)', async () => {
     const raw = 'FR - Film 9 (2021) [مترجم] 4K';
-    const old = favourite(BACKUP, filmOf(BACKUP, 9, { name: raw, title: raw }));
-    const titles = starred();
-    titles.favourites.mockResolvedValue([old, MINE]);
-    const s = await setup({ titles });
-    const state = s.model.list.get();
-    const [first, second] = state.s === 'ready' ? state.items : [];
-    expect(first).toEqual({ ...old.item, title: 'Film 9', year: 2021 });
-    expect(second).toBe(MINE.item);
-    // Its own name's marks, and the tags of its category in its own account.
-    expect(s.model.chips.get().card(first!)).toEqual(['FR', 'AR', 'SUB']);
-    // Still its own account's.
-    s.model.open(first!);
-    expect(s.details.mock.lastCall?.slice(1)).toEqual([first, BACKUP.id, undefined]);
-    expect(s.model.badgeKey(first!)).toBe(old.itemKey);
-  });
-
-  it('an account’s categories that come later give its favourites their chips', async () => {
-    const titles = answering(fakeTitles());
-    const whole = deferred<GroupedRail>();
-    titles.rail.mockReturnValue(whole.promise);
-    titles.favourites.mockResolvedValue([THEIRS]);
-    const s = await setup({ titles });
-    railSoFar(titles, { groups: [DRAMA], notes: [] });
-    await flush();
-    expect(s.model.chips.get().card(THEIRS.item)).toEqual([]);
-    starred(titles);
-    whole.resolve(RAIL);
-    await flush();
-    expect(s.model.chips.get().card(THEIRS.item)).toEqual(['AR']);
+    const all = starred();
+    all.stars.set([starsOf(favourite(BACKUP, filmOf(BACKUP, 9, { name: raw, title: raw })))]);
+    const s = await setup({ all });
+    const item = film(s, 'Film 9');
+    expect(item.year).toBe(2021);
+    expect(s.model.chips.get().card(item)).toContain('SUB');
+    s.model.open(item);
+    expect(s.details.mock.lastCall?.slice(1)).toEqual([item, BACKUP.id, undefined]);
   });
 
   it('a star on another screen: they follow; emptied, they stay until left', async () => {
-    const s = await setup({ titles: starred() });
-    s.titles.favourites.mockResolvedValue([THEIRS]);
-    s.titles.change({ what: 'favourites' });
+    const s = await setup({ all: starred() });
+    s.all.stars.set([starsOf(BACKUPS)]);
     await flush();
     expect(shownFilms(s)).toEqual(['Film 1 of Backup']);
-    s.titles.favourites.mockResolvedValue([]);
-    s.titles.change({ what: 'favourites' });
+    s.all.stars.set([]);
     await flush();
     expect(s.model.list.get()).toEqual({ s: 'ready', items: [] });
     expect(railNames(s)).toContain(FAVOURITES_ID);
@@ -686,21 +775,20 @@ describe('hiding, and what changes behind the screen', () => {
     expect(s.toast).toHaveBeenCalledOnce();
   });
 
-  it('the list shown was revalidated: read again in place; another account’s isn’t', async () => {
+  it('one account’s list changed: it alone is read again, in place', async () => {
     const s = await setup();
+    s.titles.items.mockClear();
+    s.titles.items.mockResolvedValue([...listOf(BACKUP), filmOf(BACKUP, 8)]);
     s.titles.change({ what: 'items', accountId: BACKUP.id, categoryId: '2001' });
-    expect(read(s)).toHaveLength(1);
-    s.titles.items.mockResolvedValue(filmsOf(MONDAY, 3));
-    s.titles.change({ what: 'items', accountId: MONDAY.id, categoryId: '1001' });
     expect(s.model.list.get().s).toBe('ready');
     await flush();
-    expect(shownFilms(s)).toHaveLength(3);
+    expect(read(s)).toEqual(['Backup 2001']);
+    expect(shownFilms(s)).toContain('Film 8 of Backup');
+    expect(shownFilms(s)).toHaveLength(11);
   });
 
-  it('the source shown is hidden in its library: the entry’s first takes its place', async () => {
+  it('an account hidden in its library: the entry without its films', async () => {
     const s = await setup();
-    chooseSource(s, BACKUP);
-    await flush();
     s.titles.rail.mockResolvedValue({
       groups: [
         group('Action', [
@@ -712,8 +800,7 @@ describe('hiding, and what changes behind the screen', () => {
     });
     s.titles.change({ what: 'rail' });
     await flush();
-    expect(source(s)).toBe('Trial Monday');
-    expect(shownFilms(s)).toHaveLength(2);
+    expect(shownFilms(s)).toEqual(OWN);
   });
 
   it('nothing left to show: the household hides it all', async () => {
