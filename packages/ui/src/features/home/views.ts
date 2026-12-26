@@ -5,7 +5,7 @@ import type { ComponentType } from 'preact';
 import { lazyPart } from '../../shell/lazy-part.ts';
 import type { HomeModel } from './home-model.ts';
 
-export interface HomeLook {
+interface HomeLook {
   readonly View: ComponentType<{
     readonly model: HomeModel;
     /** On the TV, which shows one row at a time: whether it is the first. */

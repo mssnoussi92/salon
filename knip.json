@@ -4,9 +4,6 @@
     "catalog": "warn"
   },
   "workspaces": {
-    "packages/ui": {
-      "ignoreDependencies": ["preact"]
-    },
     "tools": {
       "project": ["**/*.ts"],
       "ignore": ["eslint-rules/fixtures/**"]

@@ -20,7 +20,7 @@ import { resumePointOf, samePoint, type ResumePoint } from './resume.ts';
 import type { DetailAccount } from './types.ts';
 
 /** The page's copy, and the card it is on. */
-export interface ShownCopy {
+interface ShownCopy {
   readonly card: TitleCard;
   readonly copy: AccountItem;
 }

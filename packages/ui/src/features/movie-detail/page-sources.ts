@@ -27,7 +27,7 @@ import type { PageTitle } from './title.ts';
 import type { SourceLists } from './types.ts';
 
 /** What an account without a copy to choose says at the row's end. */
-export type SourceRowWord =
+type SourceRowWord =
   | 'looking'
   | 'not-found'
   | 'partly'
