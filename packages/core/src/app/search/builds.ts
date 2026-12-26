@@ -143,7 +143,14 @@ export function afterEnsureFailed(
       return { ...one, phase: { at: 'waiting', from } };
     }
     if (one.accountId !== accountId && !isAway(error)) return one;
-    return { ...one, phase: { at: 'gave-up', error: code } };
+    const isLost =
+      one.accountId === accountId &&
+      (code === 'COMPANION_UNAVAILABLE' || code === 'DEVICE_OFFLINE') &&
+      mayHaveStarted(error);
+    return {
+      ...one,
+      phase: { at: 'gave-up', error: code, ...(isLost ? { mayHaveStarted: true as const } : {}) },
+    };
   });
 }
 

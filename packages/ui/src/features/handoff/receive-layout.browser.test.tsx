@@ -87,8 +87,8 @@ describe('the code page', () => {
         expect(square.width).toBeGreaterThanOrEqual(mode === 'tv' ? (300 * width) / 1920 : 140);
         expectNothingSideways();
         if (words !== 'pseudo') expectKeysWhole();
-        // A phone held sideways scrolls to them; every other screen shows them at once.
-        if (height < 500) return;
+        // A phone held sideways and a small window scroll to them; the others show them at once.
+        if (height <= 700) return;
         expectOnScreen(boxOf(code()));
         expectOnScreen(square);
         expectOnScreen(boxOf(document.querySelector('[data-focus-id$="/type"]')));

@@ -250,12 +250,11 @@ describe('the phone: every part in reach and rows to tap at any height (US-63a r
         expect(tappable(tab)).toBe(true);
       }
       // Behind them the wall and the lamp's light, as beside them: no box shows.
-      if (upright) {
-        const light = getComputedStyle(p.tabs, '::after');
-        expect(light.backgroundImage).toContain('radial-gradient');
-        expect(light.backgroundAttachment).toBe('fixed');
-        expect(getComputedStyle(p.tabs).backgroundAttachment).toBe('fixed');
-      }
+      const light = getComputedStyle(p.tabs, '::after');
+      const lit =
+        light.backgroundImage.includes('radial-gradient') && light.backgroundAttachment === 'fixed';
+      expect(lit).toBe(upright);
+      expect(getComputedStyle(p.tabs).backgroundAttachment === 'fixed').toBe(upright);
       const least = height < 400 ? 2 : 3;
       const seen = rowsInView(p);
       expect(seen.length).toBeGreaterThanOrEqual(least);

@@ -87,9 +87,10 @@ it('Rename at 344 px: the field is as wide as its sheet, never wider (#96)', asy
   const field = dialog?.querySelector('input');
   if (dialog === null || field === null || field === undefined) throw new Error('no field');
   const box = field.getBoundingClientRect();
-  const around = dialog.getBoundingClientRect();
+  const save = s.button('Enregistrer', dialog).getBoundingClientRect();
   expect(box.width).toBeGreaterThan(200);
-  expect(box.left).toBeGreaterThanOrEqual(around.left);
-  expect(box.right).toBeLessThanOrEqual(around.right);
+  expect(box.left).toBeGreaterThanOrEqual(16);
+  expect(Math.abs(window.innerWidth - box.right - box.left)).toBeLessThanOrEqual(1);
+  expect(box.right).toBeGreaterThanOrEqual(save.right - 0.5);
   expectNothingSideways();
 });

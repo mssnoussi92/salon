@@ -17,6 +17,10 @@
   padding-inline-end: var(--page-margin-inline);
 }
 
+:root[data-ui='touch'] .page {
+  --row-pad: var(--space-2);
+}
+
 :root[data-ui='tv'] .page {
   --ring-room: 1rem;
   --row-pad: 1.5rem;
