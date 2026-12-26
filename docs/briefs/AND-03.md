@@ -8,7 +8,7 @@
 | Reviewer | A different agent; for the first pull request, one that starts from "how could this lose the accounts?" |
 | Design PR first? | No: the contract is `AND-01`'s |
 | Brief written by, date | PLT, 2026-12-26 |
-| Status | In progress (PR #249: the databases) |
+| Status | In progress (#249 and #258: the databases; #260: the package; then the composition) |
 
 ## 1. Goal
 The web app's screens run inside the Android app: they say hello to it, reach the provider and the home server through it, and take Back, keys and lifecycle from it. Before that, and for the web too: going back to an older build keeps the household's accounts. **The web version doesn't change:** same first download, same behaviour, but for that one database rule.

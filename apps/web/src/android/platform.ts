@@ -57,7 +57,7 @@ function app(): NonNullable<typeof entered> {
  */
 export let WEB_COMPANION_BASE_URL = '';
 
-const transport = (clock: NativeApp['clock'], isOnline?: () => boolean) => {
+const transport = (clock: Pick<Clock, 'after' | 'now'>, isOnline?: () => boolean) => {
   const { bridge, names } = app();
   return createNativeTransport({
     clock,
