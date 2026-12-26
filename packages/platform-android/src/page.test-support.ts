@@ -1,11 +1,7 @@
 // What the tests of this package share: a clock moved by hand, a logger that keeps its lines, a page
-// joined to the fake app (@salon/test-fixtures/salon-native). Placeholders only (AGENTS.md rule 2).
+// joined to the fake app that the test makes (only a test file may import the
+// fixtures). Placeholders only (AGENTS.md rule 2).
 import type { Clock, LogFields, Logger, SalonNativePort } from '@salon/core/ports';
-import {
-  createFakeSalonNative,
-  type FakeSalonNative,
-  type FakeSalonNativeOptions,
-} from '@salon/test-fixtures/salon-native';
 import { createNativeBridge, type NativeBridge } from './bridge/index.ts';
 
 export const SECRET_URL = 'http://provider.example:8080/player_api.php?username=USER&password=PASS';
@@ -70,8 +66,12 @@ export function keptLog(): KeptLog {
   };
 }
 
-export interface Joined {
-  readonly app: FakeSalonNative;
+interface FakeApp {
+  connect(): SalonNativePort;
+}
+
+export interface Joined<App extends FakeApp> {
+  readonly app: App;
   readonly bridge: NativeBridge;
   readonly port: SalonNativePort;
   readonly clock: HandClock;
@@ -79,8 +79,7 @@ export interface Joined {
 }
 
 /** A page and its app, before `hello`. */
-export function join(options?: FakeSalonNativeOptions): Joined {
-  const app = createFakeSalonNative(options);
+export function join<App extends FakeApp>(app: App): Joined<App> {
   const port = app.connect();
   const clock = handClock();
   const log = keptLog();
@@ -89,8 +88,8 @@ export function join(options?: FakeSalonNativeOptions): Joined {
   return { app, bridge, port, clock, log };
 }
 
-export async function greeted(options?: FakeSalonNativeOptions): Promise<Joined> {
-  const joined = join(options);
+export async function greeted<App extends FakeApp>(app: App): Promise<Joined<App>> {
+  const joined = join(app);
   await joined.bridge.hello();
   await flush();
   return joined;

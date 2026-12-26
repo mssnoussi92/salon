@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest';
+import { createFakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { flush, greeted } from '../page.test-support.ts';
 import { createNativeLifecycle } from './index.ts';
 
-async function setup(options?: Parameters<typeof greeted>[0]) {
-  const { app, bridge, log } = await greeted(options);
+async function setup(options?: Parameters<typeof createFakeSalonNative>[0]) {
+  const { app, bridge, log } = await greeted(createFakeSalonNative(options));
   const window = new EventTarget();
   const lifecycle = createNativeLifecycle({ bridge, window, navigator: { onLine: true }, log });
   const events: string[] = [];

@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Node's own fetch types: happy-dom's Response has no real stream.
+import { createFakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { describe, expect, it, vi } from 'vitest';
 import { AppFailure, type AppError, type ErrorCode } from '@salon/core/domain';
 import {
@@ -321,7 +322,7 @@ describe('POST and PUT', () => {
   };
 
   async function withApp(http?: () => NativeHttpResult | Promise<NativeHttpResult>) {
-    const joined = await greeted(http === undefined ? {} : { http });
+    const joined = await greeted(createFakeSalonNative(http === undefined ? {} : { http }));
     const { transport, asked } = setup({ bridge: joined.bridge, clock: joined.clock });
     return { ...joined, transport, asked };
   }
@@ -375,7 +376,7 @@ describe('POST and PUT', () => {
 
 describe('giving up from the worker', () => {
   it('passes by the page to the app, and nothing else does', async () => {
-    const { app, bridge } = await greeted();
+    const { app, bridge } = await greeted(createFakeSalonNative());
     const { port1, port2 } = new MessageChannel();
     listenForAborts(
       { addEventListener: (type, listener) => port1.addEventListener(type, listener) },

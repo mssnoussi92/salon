@@ -1,10 +1,11 @@
 import { expect, it, vi } from 'vitest';
+import { createFakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { writable, type InputEvent, type InputSource } from '@salon/core/ports';
 import { flush, greeted } from '../page.test-support.ts';
 import { withNativeInput } from './index.ts';
 
 async function setup() {
-  const { app, bridge, clock } = await greeted();
+  const { app, bridge, clock } = await greeted(createFakeSalonNative());
   let page: (event: InputEvent) => boolean | void = () => undefined;
   const dispose = vi.fn();
   const source = {

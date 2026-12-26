@@ -6,7 +6,7 @@ import {
   type SalonNativePort,
 } from '@salon/core/ports';
 import { readPageMessage } from '@salon/core/schemas';
-import { FAKE_FACTS } from '@salon/test-fixtures/salon-native';
+import { FAKE_FACTS, createFakeSalonNative } from '@salon/test-fixtures/salon-native';
 import {
   SECRETS,
   SECRET_URL,
@@ -69,14 +69,14 @@ const copy = (id: number, to: number, value: string | null) => ({
 
 describe('hello', () => {
   it('gives the facts and the protocol that both speak', async () => {
-    const { bridge } = join({ ui: 'touch' });
+    const { bridge } = join(createFakeSalonNative({ ui: 'touch' }));
     const { facts, protocol } = await bridge.hello();
     expect(facts.ui).toBe('touch');
     expect(protocol).toBe(NATIVE_PROTOCOL.newest);
   });
 
   it('with an app that shares no protocol, sends nothing but the way out', async () => {
-    const { app, bridge } = join({ protocol: newer });
+    const { app, bridge } = join(createFakeSalonNative({ protocol: newer }));
     expect((await bridge.hello()).protocol).toBeNull();
     await expect(load(bridge)).rejects.toMatchObject({ code: 'unsupported' });
     expect(bridge.tell({ type: 'http.abort', request: 'r-1' })).toBe(false);
@@ -86,7 +86,7 @@ describe('hello', () => {
   });
 
   it('comes first: nothing goes before it', async () => {
-    const { app, bridge } = join();
+    const { app, bridge } = join(createFakeSalonNative());
     await expect(load(bridge)).rejects.toMatchObject({ code: 'not-ready' });
     expect(app.heard).toEqual([]);
   });
@@ -140,7 +140,7 @@ describe('answers', () => {
   });
 
   it('says the code of the error that the app sends', async () => {
-    const { bridge } = await greeted({ facts: { features: [] } });
+    const { bridge } = await greeted(createFakeSalonNative({ facts: { features: [] } }));
     const asked = bridge.ask({
       type: 'app.saveFile',
       name: 'salon.json',
@@ -202,7 +202,7 @@ describe('what cannot be read', () => {
   });
 
   it('sends no message that is too long', async () => {
-    const { app, bridge } = await greeted();
+    const { app, bridge } = await greeted(createFakeSalonNative());
     const url = `http://provider.example:8080/${'x'.repeat(NATIVE_MAX_CHARS.usual)}`;
     expect(bridge.tell({ type: 'http.abort', request: url })).toBe(false);
     expect(app.heard.map(({ type }) => type)).toEqual(['hello']);
@@ -212,7 +212,7 @@ describe('what cannot be read', () => {
 describe('listeners', () => {
   it('hear the last state at once, whenever they come', async () => {
     const insets = { top: 24, right: 0, bottom: 16, left: 0 };
-    const { app, bridge } = await greeted({ insets });
+    const { app, bridge } = await greeted(createFakeSalonNative({ insets }));
     const heard = vi.fn();
     bridge.on('insets', heard);
     expect(heard).toHaveBeenCalledWith(expect.objectContaining(insets));
@@ -225,7 +225,7 @@ describe('listeners', () => {
   });
 
   it('are each called, though one throws, until they leave', async () => {
-    const { app, bridge, log } = await greeted();
+    const { app, bridge, log } = await greeted(createFakeSalonNative());
     const second = vi.fn();
     bridge.on('back', () => {
       throw new Error(SECRET_URL);
@@ -242,7 +242,7 @@ describe('listeners', () => {
   });
 
   it('leaves the app when Back finds nobody', async () => {
-    const { app } = await greeted();
+    const { app } = await greeted(createFakeSalonNative());
     app.back();
     await flush();
     expect(app.left).toBe(true);
@@ -250,7 +250,7 @@ describe('listeners', () => {
 });
 
 it('logs a type, a number and a code: never a login or an address', async () => {
-  const { app, bridge, log, port } = await greeted();
+  const { app, bridge, log, port } = await greeted(createFakeSalonNative());
   await bridge.ask(POST);
   const account = '00112233445566778899aabbccddeeff' as never;
   const secrets = { username: 'USER', password: 'PASS' };
