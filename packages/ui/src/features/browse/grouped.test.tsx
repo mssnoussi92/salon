@@ -527,7 +527,10 @@ describe('accounts that are slow, or down (AC10)', () => {
 
   it('the same with an account that failed: From comes back with its answer, the focus stays', async () => {
     const all = answering();
-    give(all.titles, new Map([[BACKUP, () => Promise.reject(fail('PROVIDER_DOWN'))]]));
+    give(
+      all.titles,
+      new Map([[BACKUP, () => Promise.reject(fail('PROVIDER_DOWN', 'load-category'))]]),
+    );
     const b = await start(all);
     expect(shownIn(b)).toBe('From: Together: Trial Monday, Spare');
     b.press('up');
@@ -545,7 +548,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await settle();
     expect(findSwitch(b)).toBeUndefined();
     expect(b.focused()).toContain('grid-');
-    slow.reject(fail('PROVIDER_DOWN'));
+    slow.reject(fail('PROVIDER_DOWN', 'load-category'));
     await settle();
     expect(findSwitch(b)).toBeDefined();
     expect(b.focused()).toContain('grid-');
