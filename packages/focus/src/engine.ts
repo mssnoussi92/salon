@@ -44,7 +44,15 @@ type Pending =
       readonly index: number | undefined;
       readonly source: FocusSource;
     }
-  | { readonly kind: 'restore'; readonly target: SnapshotTarget; readonly scope: FocusId };
+  | {
+      readonly kind: 'restore';
+      readonly target: SnapshotTarget;
+      readonly scope: FocusId;
+      /** The target itself, when only an open trap keeps the focus from it (a menu's opener). */
+      readonly behind: FocusNode | undefined;
+      /** It went while the trap closed: nothing to wait for once the focus is in the scope. */
+      gone: boolean;
+    };
 
 interface OpenTrap {
   readonly node: FocusNode;
@@ -158,7 +166,12 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
       else if (wait.index < node.count) at = { node, index: wait.index };
     }
     if (at === null) {
-      if (wait.kind === 'restore') holdOnScope(wait.scope);
+      if (wait.kind !== 'restore') return;
+      holdOnScope(wait.scope);
+      const scope = tree.get(wait.scope);
+      if (wait.gone && usable(scope) && current !== null && tree.contains(scope, current.node)) {
+        pending = null;
+      }
       return;
     }
     pending = null;
@@ -222,6 +235,9 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
     const { parent } = node;
     const place = parent === undefined ? 0 : tree.ordered(parent).indexOf(node);
     const previous = closeTraps(node);
+    if (pending?.kind === 'restore' && pending.behind !== undefined) {
+      if (tree.contains(node, pending.behind)) pending.gone = true;
+    }
     tree.remove(node);
     if (parent !== undefined && isFree(parent)) schedule(parent);
     if (held && !(previous !== null && returnTo(previous))) rescueFrom(parent, place);
@@ -424,10 +440,13 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
 
     restore(snapshot) {
       memory.put(snapshot.memory);
+      const target = snapshot.focused;
+      const node = target === null ? undefined : tree.get(target.id);
+      const behind = node !== undefined && tree.attached(node) && !allowed(node) ? node : undefined;
       pending =
-        snapshot.focused === null
+        target === null
           ? null
-          : { kind: 'restore', target: snapshot.focused, scope: snapshot.scope };
+          : { kind: 'restore', target, scope: snapshot.scope, behind, gone: false };
       settle();
     },
 
