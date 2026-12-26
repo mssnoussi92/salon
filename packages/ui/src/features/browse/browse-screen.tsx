@@ -34,6 +34,7 @@ import {
 import { FromLine } from '../live/from.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { entryKey, selectedIn, useCategoryName } from '../live/entries.ts';
+import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
 import styles from './browse.module.css';
@@ -45,9 +46,11 @@ import {
   RailPanel,
   SortSelect,
   StatusLine,
+  useCanSort,
   useCount,
   useFocusFollow,
   useGridFocus,
+  useGridPlace,
   useMainEntry,
   useOpenName,
   useRailGone,
@@ -78,13 +81,14 @@ function RowPlaceholder() {
 function categoryTile(model: BrowseModel) {
   return function CategoryTile({ item, control }: TileProps<BrowseEntry>) {
     const selected = useStore(model.selected);
-    const nameOf = useCategoryName();
+    const nameOf = useCategoryName(true);
     return (
       <CategoryRow
         control={control}
         name={nameOf(item)}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
         selected={selected?.id === item.id}
+        under={item.salon?.isUnder === true}
         onSelect={() => model.select(item.id)}
       />
     );
@@ -115,6 +119,7 @@ function GridArea(props: {
   );
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  useGridPlace(model, shown);
   const still = useStill(model, items, gridId, true);
   const pillText = usePillText();
   const loading = list.s === 'loading' || list.s === 'none';
@@ -164,7 +169,10 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   const label = t(WORDS[model.section.kind].categories);
   // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
   const pillText = usePillText();
-  const options = useCategoryOptions<BrowseEntry>((category) => model.hide(category));
+  const options = useCategoryOptions<BrowseEntry>(
+    (category) => model.hide(category),
+    useCategoryName(),
+  );
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];
@@ -176,11 +184,14 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   // focus stays on the rail while the category loads (05 §4.15.1).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
     const category = at.index === undefined ? undefined : shown[at.index];
-    const enters = category !== undefined && railKey(model, category, event, dir);
+    // Right on the way to the other list goes into the posters that are there.
+    const isWay = category?.salon?.isWay === true;
+    const enters = category !== undefined && !isWay && railKey(model, category, event, dir);
     if (event.action !== 'ok' && !enters) return undefined;
     if (event.phase === 'down' && category !== undefined) {
       model.select(category.id);
-      engine.focus(scoped(model.gridId.get()));
+      // Another list is another screen, which takes the focus itself (../live/switched.ts).
+      if (!isWay) engine.focus(scoped(model.gridId.get()));
     }
     return true;
   };
@@ -215,6 +226,8 @@ function Toolbar(props: { readonly model: BrowseModel; readonly titleId: string 
   const source = useSource(model);
   const name = useOpenName(model);
   const count = useCount(model);
+  const canSort = useCanSort(model);
+  const nameOf = useCategoryName();
   return (
     <div class={TV_PLACES.tools}>
       <h1 id={titleId} class={UTILITY_CLASSES.visuallyHidden}>
@@ -224,9 +237,13 @@ function Toolbar(props: { readonly model: BrowseModel; readonly titleId: string 
       {category !== null && (
         <FocusZone id="toolbar" layout="row" order={0} class={cx(styles.tools, TV_PLACES.choices)}>
           {source !== null && <Source model={model} source={source} />}
-          <SortSelect model={model} />
+          {canSort && <SortSelect model={model} />}
           {model.canHide(category) && (
-            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+            <CategoryOptionsButton
+              category={category}
+              hide={(c) => model.hide(c)}
+              nameOf={nameOf}
+            />
           )}
         </FocusZone>
       )}
@@ -238,6 +255,7 @@ function Paned(props: {
   readonly model: BrowseModel;
   /** All accounts with one alone taking part: whose films these are (05 §4.7); null: no line. */
   readonly from: string | null;
+  readonly switched: boolean;
 }) {
   const { model, from } = props;
   const { engine, scoped } = useFocusEngine();
@@ -249,6 +267,7 @@ function Paned(props: {
   // The slow line's Cancel, while it is all the column has to offer (05 §4.15.1).
   const into = entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
   useFocusFollow(model, RAIL_STEP_MS);
+  useSwitchedFocus(props.switched, entry, gone);
   useStage(gone ? null : { tableTop: 270 });
   if (gone) {
     return (
@@ -284,7 +303,9 @@ function Paned(props: {
               toRail={() => engine.focus(scoped('rail'))}
               restore={restore}
             />
-            <GridFoot model={model} />
+            <div class={styles.under}>
+              <GridFoot model={model} />
+            </div>
           </FocusZone>
         </section>
       </FocusZone>
@@ -292,11 +313,13 @@ function Paned(props: {
   );
 }
 
-/** The accounts together, or the account in use's: another model is another screen (US-69). */
+/** Salon's own, the accounts together, or the account in use's: another list is another screen (US-72). */
 export function TvBrowse({ host }: { readonly host: BrowseHost }) {
   const model = useStore(host.browse);
   const from = useStore(host.from);
-  return <Paned key={model.across === undefined ? 'one' : 'together'} model={model} from={from} />;
+  const { screen = '' } = model;
+  const switched = useSwitched(screen);
+  return <Paned key={screen} model={model} from={from} switched={switched} />;
 }
 
 export { browseScreen } from './browse-root.tsx';

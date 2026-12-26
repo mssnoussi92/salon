@@ -19,12 +19,11 @@ import { AppErrorPanel } from '../errors/index.ts';
 import { isWhole, selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
 import { starIdOf } from './lists.ts';
-import { RAIL_PANEL } from './switched.ts';
+import { OtherWay, SilentRail } from './rail-panel.tsx';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './rules.module.css';
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
-const NOT_LATE: ReadableStore<boolean> = writable(false);
 const NO_SPAN: ReadableStore<number> = writable(1);
 const NO_READING: ReadableStore<ReadingState | null> = writable(null);
 
@@ -110,6 +109,8 @@ export function useChoices<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
       : null,
   );
 }
+
+export { useRailGone } from './rail-panel.tsx';
 
 /** What every part of the screen takes: the model behind it. */
 export interface ModelProps<E extends LiveEntry, R> {
@@ -231,34 +232,12 @@ function PanelWords<E extends LiveEntry, R>(props: PanelProps<E, R>) {
   );
 }
 
-const AGAIN = 'again';
-
 /** The panel in place of the whole screen: the categories didn't load, or none is shown. */
 export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
-  const { t } = useTranslator();
-  const { other } = model;
-  const { engine, scoped } = useFocusEngine();
-  const state = useStore(model.rail).s;
-  const was = useRef({ state, isOnRetry: false });
-  // While it renders, as the button is about to go: silence became a failure under the focus.
-  if (was.current.state !== state) {
-    was.current = { state, isOnRetry: engine.focused.get()?.id === scoped(AGAIN) };
-  }
-  useLayoutEffect(() => {
-    if (state === 'failed' && was.current.isOnRetry) engine.focus(scoped('panel'));
-  }, [engine, scoped, state]);
-  const panel = <RailWords model={model} />;
-  if (other === undefined) return panel;
   return (
-    <FocusZone id={RAIL_PANEL} layout="column" class={styles.stuck}>
-      {panel}
-      <Button
-        id="other-list"
-        variant="secondary"
-        label={other.name(t, false)}
-        onPress={() => other.open()}
-      />
-    </FocusZone>
+    <OtherWay model={model}>
+      <RailWords model={model} />
+    </OtherWay>
   );
 }
 
@@ -280,21 +259,7 @@ function RailWords<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
       </div>
     );
   }
-  if (rail.s === 'loading') {
-    return (
-      <div class={styles.panelArea}>
-        <EmptyState
-          text={t('live.late')}
-          action={{
-            id: AGAIN,
-            label: t('live.late.again'),
-            icon: 'refresh',
-            onPress: () => model.other?.again(),
-          }}
-        />
-      </div>
-    );
-  }
+  if (rail.s === 'loading') return <SilentRail model={model} />;
   if (rail.s === 'ready' && rail.shown.length === 0) {
     // Every category hidden (05 §4.15.2): the one action is Content languages.
     return (
@@ -316,13 +281,6 @@ function RailWords<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
     );
   }
   return null;
-}
-
-/** Whether the rail can't be shown: it failed, it is silent, or no category is left to show. */
-export function useRailGone<E extends LiveEntry, R>(model: LiveTv<E, R>): boolean {
-  const rail = useStore(model.rail);
-  const isLate = useStore(model.other?.late ?? NOT_LATE);
-  return isLate || rail.s === 'failed' || (rail.s === 'ready' && rail.shown.length === 0);
 }
 
 /** Where the focus enters the list's column: the list, the panel, else nothing yet. */

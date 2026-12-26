@@ -660,6 +660,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         }),
   });
   late.library = library;
+  let search: SearchSlot | undefined;
   // Live TV, the library and the film and series rails across the accounts (US-67, US-69b): one
   // lazy chunk, loaded by the first screen that needs it with two or more saved accounts.
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
@@ -682,11 +683,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         profile,
         engineMajor: device.engine.major,
       },
-      // Salon's own categories of Live TV (US-72).
+      // Salon's own categories (US-72).
       salon: {
         replacedSince: accounts.services.replacedSince,
         db: stored.db,
         maxCategoryBytes: profile.limits.maxCategoryBytes,
+        lifecycle,
+        home: () => search?.home() ?? Promise.reject(new Error('no search')),
       },
       clock,
       log,
@@ -694,7 +697,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   }
   // Search across the accounts (US-37): a lazy chunk, loaded when Search first opens. Only where the
   // accounts are saved: the page's own session has neither its tab nor its screen.
-  let search: SearchSlot | undefined;
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
     search = createSearchSlot({
       across: () => groupedLive?.across.load() ?? Promise.resolve(null),
@@ -926,6 +928,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
+        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
       }),
       movieDetail,
       // Series (US-32): the same grid, its sort in the same record; US-33's page is its `details`.
@@ -937,6 +940,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
+        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
       }),
       seriesDetail,
       // Search (US-37): channels, films and series of every account, each in its own screens.

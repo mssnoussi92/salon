@@ -40,6 +40,23 @@
   min-block-size: 0;
 }
 
+/* The lines under the posters: these go on below their own place, down to the edge of the picture.
+   Its words begin where the posters do. */
+.under {
+  --foot-inset: 1rem;
+
+  position: relative;
+  z-index: 1;
+  flex: none;
+  max-block-size: 30%;
+  overflow-y: auto;
+  background: var(--color-table-low);
+}
+
+.under > div {
+  max-block-size: none;
+}
+
 /* From, Sort ▾ and ⋯ at the end of the wall's line. */
 .tools {
   display: flex;

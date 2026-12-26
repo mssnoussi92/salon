@@ -22,7 +22,12 @@ const NO_SALON: NonNullable<Across['salon']> = {
 };
 
 /** The lines of now; none when the entry and the rail are whole. */
-export function useSalonLines(across: Across | undefined, channels: number): readonly string[] {
+export function useSalonLines(
+  across: Across | undefined,
+  rows: number,
+  /** What is said when the device holds no more: of channels, films or series. */
+  over: 'live.salon.over' | 'browse.movie.over' | 'browse.series.over' = 'live.salon.over',
+): readonly string[] {
   const { t, format } = useTranslator();
   const nickname = useNicknames();
   const reading = useStore(across?.salon?.reading ?? NO_SALON.reading);
@@ -39,8 +44,9 @@ export function useSalonLines(across: Across | undefined, channels: number): rea
   const large = names(notes.flatMap((note) => (isLarge(note.error.code) ? note.accountId : [])));
   const late = names(waiting.filter((id) => !notes.some((note) => note.accountId === id)));
   const lines: string[] = [];
-  if (reading?.rest === 'over') lines.push(t('live.salon.over', format.number(channels)));
-  else if (reading !== null && reading.rest !== 'none') {
+  if (reading?.rest === 'over') lines.push(t(over, format.number(rows)));
+  else if (reading !== null && reading.rest !== 'none' && reading.read > 0) {
+    // Titles that the home server gives come without a list read: there is no number to say.
     lines.push(t('live.salon.read', format.number(reading.read), format.number(reading.lists)));
   }
   if (out !== '') lines.push(t('live.salon.out', out));

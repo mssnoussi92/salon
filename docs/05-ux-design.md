@@ -1759,6 +1759,14 @@ flowchart TB
 
 **The categories:** Favourites first when not empty, then the provider's order minus the categories that aren't shown (US-63) and adult ones (US-49).
 
+**Salon's own categories** (US-72, [ADR-0024](adr/0024-salon-categories.md)) are what the rail shows first here too, with two or more saved accounts, on every device, by Live TV's rules (§4.6): the way to the provider's list and back, the countries set in under the open Arabic entry, the rail without rows, what waits under a finger, and **Hide this category**. What is their own:
+- **Films begin with the last three years** ("Films 2026", "Films 2025", "Films 2024") and "Top rated", then a language's entries ("Arabic · Action"). Series have no years.
+- **One card for each title,** whichever accounts have it; it opens the page of the account in use when that one has it. There is no From.
+- **The cards come as one goes down,** at the end: none that is there moves. Until the entry is whole the count is "240 films and more" and there is **no Sort**, which would put a part in order and move the cards with each list. Then Sort is there, first in "Salon’s order"; it holds for the entry that is open.
+- **An entry without a film says so:** "No films from 2024 yet.", "Nothing here for now." While something may still come it loads.
+- **An entry that only the home server can make** says what is missing when it doesn't answer: "Couldn’t load Top rated. Your home server doesn’t answer, and it alone can make this list. The others still work." with **Try again**. The others work without it.
+- **The lines under the grid** are Live TV's ("Lists read: 2 of 9", who didn't answer). On the TV they stand over the lowest posters.
+
 **Rules**
 - **The focus starts in the grid,** at the place it was left, in the category opened last, kept after Salon was closed (J10, §5.5). The very first time it is the first category's grid. It starts on the rail only when that grid has nothing to focus (empty, failed).
 - The rail selects on focus after a 350 ms pause; on the TV once the key is up: 300 ms after a lone press, one and a half times the remote's own pace while it steps on, 1 s at most (§5.3 rule 5). Right or OK moves into the grid.

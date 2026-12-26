@@ -9,6 +9,8 @@ import { salonName } from './salon-words.ts';
 /** A row of it: Favourites and the last one have no entry. */
 export interface SalonRailEntry extends RailEntry {
   readonly entry: SalonEntry | null;
+  /** The filter that a row under the entry is; absent: the entry itself. */
+  readonly by?: SalonRow;
 }
 
 export const FAVOURITES_ROW: SalonRailEntry = {
@@ -34,10 +36,10 @@ export const entryIdOf = (rowId: string): string => rowId.split('/').slice(0, 3)
 const rowOfEntry = new WeakMap<SalonEntry, SalonRailEntry>();
 const rowsOfCountries = new WeakMap<SalonEntry, readonly SalonRailEntry[]>();
 
-/** Null: only an index can fill it, which Live TV has none of. */
+/** `group` null: only the home server's index can fill it. The row itself is null when nothing can. */
 export function rowOf(entry: SalonEntry): SalonRailEntry | null {
-  const { category, lists } = entry;
-  if (lists === null) return null;
+  const { category, lists, where } = entry;
+  if (lists === null && where === null) return null;
   let row = rowOfEntry.get(entry);
   if (row === undefined) {
     row = { id: category.id, name: '', salon: { name: salonName(category) }, group: lists, entry };
@@ -56,12 +58,13 @@ export function countriesOf(entry: SalonEntry): readonly SalonRailEntry[] {
   let rows = rowsOfCountries.get(entry);
   if (rows === undefined) {
     const { category } = entry;
-    rows = entry.narrowBy.filter(isCountry).map(({ by, lists }) => ({
-      id: lists.key,
+    rows = entry.narrowBy.filter(isCountry).map((row) => ({
+      id: row.lists.key,
       name: '',
-      salon: { name: salonName(category, by.id), isUnder: true },
-      group: lists,
+      salon: { name: salonName(category, row.by.id), isUnder: true },
+      group: row.lists,
       entry,
+      by: row,
     }));
     rowsOfCountries.set(entry, rows);
   }

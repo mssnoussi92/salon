@@ -58,7 +58,13 @@ import {
   type ManualClock,
 } from '../player/test-support.tsx';
 import { browseFeature, MOVIES } from './index.ts';
-import type { BrowseAccount, BrowseSection, ItemOpener, SourcePrefsStore } from './types.ts';
+import type {
+  BrowseAccount,
+  BrowseSection,
+  ItemOpener,
+  SalonTitleLists,
+  SourcePrefsStore,
+} from './types.ts';
 
 export { settle };
 
@@ -427,6 +433,8 @@ export interface BrowseOptions {
     readonly takingPart: ReadableStore<readonly AccountId[]>;
     readonly view: ReadableStore<'all' | 'one'>;
   };
+  /** Salon's own categories (US-72, ./salon.test-support.ts); omitted: the chunk didn't load. */
+  readonly salon?: SalonTitleLists;
   /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
   readonly root?: string;
 }
@@ -482,6 +490,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     ...(options.accounts === undefined
       ? {}
       : { takingPart: options.accounts.takingPart, view: options.accounts.view }),
+    ...(options.salon === undefined ? {} : { salon: () => Promise.resolve(options.salon ?? null) }),
   };
   const browsed = sections.map((section) => browseFeature(section, deps));
   const shell = createShell({

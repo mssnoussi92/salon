@@ -2,11 +2,11 @@
 // (./browse-screen.tsx) and the page of the phone, the Fold and the laptop (./page-browse.tsx). A poster,
 // the words of a count and of what loads, the lines and panels in the grid's place, Sort ▾, and the rules
 // that read the focus. The panels' and lines' own look is Live TV's (../live/rules.module.css).
-import type { LibraryBadge } from '@salon/core/app';
+import type { GroupNote, LibraryBadge, ReadingState } from '@salon/core/app';
 import type { ItemSummary, SortOrder } from '@salon/core/domain';
-import type { InputEvent } from '@salon/core/ports';
+import { writable, type InputEvent, type ReadableStore } from '@salon/core/ports';
 import { isArrow, type ActionResult } from '@salon/focus';
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { PosterCard } from '../../components/cards.tsx';
 import { OptionsMenu, Select } from '../../components/choice.tsx';
@@ -23,15 +23,23 @@ import type { TileProps } from '../../virtual/types.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { Foot } from '../live/foot.tsx';
 import { AboutFailing, FromLine, useFailing } from '../live/from.tsx';
-import { isFavourites } from '../live/lists.ts';
-import styles from '../live/rules.module.css';
 import { useCategoryName } from '../live/entries.ts';
+import { useKeptPlace } from '../live/kept-place.ts';
+import { isFavourites } from '../live/lists.ts';
+import { OtherWay, SilentRail } from '../live/rail-panel.tsx';
+import styles from '../live/rules.module.css';
+import { SalonFoot, useSalonLines } from '../live/salon-foot.tsx';
 import type { BrowseModel, ListState, TitleNote } from './browse-view.ts';
 import { markerOf } from './markers.ts';
 import { sourceName, useSource } from './source.tsx';
 import type { BrowseKind } from './types.ts';
 
+export { useRailGone } from '../live/rail-panel.tsx';
+
 const SORT_MENU = 'browse-sort';
+const NO_READING: ReadableStore<ReadingState | null> = writable(null);
+const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
+const ALWAYS: ReadableStore<boolean> = writable(true);
 
 /** The words that name the kind: films (US-26), series (US-32). */
 export const WORDS = {
@@ -43,6 +51,7 @@ export const WORDS = {
     failed: 'browse.movie.failed',
     noFavourites: 'browse.movie.favourites.empty',
     tooMany: 'browse.movie.many',
+    over: 'browse.movie.over',
   },
   series: {
     tab: 'header.tab.series',
@@ -52,6 +61,7 @@ export const WORDS = {
     failed: 'browse.series.failed',
     noFavourites: 'browse.series.favourites.empty',
     tooMany: 'browse.series.many',
+    over: 'browse.series.over',
   },
 } as const satisfies Readonly<Record<BrowseKind, Readonly<Record<string, MessageKey>>>>;
 
@@ -136,6 +146,15 @@ export function useFocusFollow(model: BrowseModel, waitMs?: number): void {
   );
 }
 
+/** Whether Sort is there: not while an entry of Salon's own still gets cards (US-72). */
+export const useCanSort = (model: BrowseModel): boolean => useStore(model.canSort ?? ALWAYS);
+
+/** An order's name: the one that Salon's own entries come in isn't a provider's. */
+const orderName = (model: BrowseModel, order: SortOrder) =>
+  order === 'provider' && model.across?.salon !== undefined
+    ? 'browse.salon.order'
+    : ORDER_NAME[order];
+
 /** The four orders by their names; `chosen` applies one, and says in a toast when it couldn't be saved. */
 export function useOrders(model: BrowseModel): {
   readonly names: readonly (readonly [SortOrder, string])[];
@@ -144,7 +163,7 @@ export function useOrders(model: BrowseModel): {
   const { t } = useTranslator();
   const { overlays } = useApp();
   return {
-    names: ORDERS.map((order) => [order, t(ORDER_NAME[order])]),
+    names: ORDERS.map((order) => [order, t(orderName(model, order))]),
     choose: (order) => {
       model.chooseOrder(order as SortOrder).catch(() => {
         overlays.showToast({ text: t('browse.sort.unsaved') });
@@ -183,19 +202,32 @@ export function SortSelect({ model }: { readonly model: BrowseModel }) {
     <Select
       id="sort"
       label={t('browse.sort')}
-      value={t(ORDER_NAME[order])}
+      value={t(orderName(model, order))}
       expanded={expanded}
       onOpen={open}
     />
   );
 }
 
-/** "1,240 films" once the list is there. */
+/** "1,240 films"; "1,240 films and more" while an entry of Salon's own isn't whole (US-72). */
+export function countOf(
+  t: ReturnType<typeof useTranslator>['t'],
+  { section, across }: BrowseModel,
+  count: number,
+): string {
+  const here = t(WORDS[section.kind].count, count);
+  const reading = across?.salon?.reading.get() ?? null;
+  const isAll = reading === null || (reading.rest === 'none' && reading.read === reading.lists);
+  return isAll || count === 0 ? here : t('live.salon.count.more', here);
+}
+
+/** The number of titles, once the list is there. */
 export function useCount(model: BrowseModel): string | null {
   const { t } = useTranslator();
   const list = useStore(model.list);
   const items = useStore(model.items);
-  return list.s === 'ready' ? t(WORDS[model.section.kind].count, items.length) : null;
+  useStore(model.across?.salon?.reading ?? NO_READING);
+  return list.s === 'ready' ? countOf(t, model, items.length) : null;
 }
 
 /** The open category's name as a line of the interface shows it; the section's until one is open. */
@@ -212,12 +244,13 @@ export function useLoadingWords(model: BrowseModel): string | null {
   const rail = useStore(model.rail);
   const list = useStore(model.list);
   const category = useStore(model.selected);
+  const nameOf = useCategoryName();
   const source = useSource(model);
   if (rail.s === 'loading') return t('browse.loading.categories');
   if (list.s !== 'loading' || category === null) return null;
   return source?.other === true
-    ? t('browse.loading.from', category.name, sourceName(t, source))
-    : t('browse.loading', category.name);
+    ? t('browse.loading.from', nameOf(category), sourceName(t, source))
+    : t('browse.loading', nameOf(category));
 }
 
 /**
@@ -268,32 +301,65 @@ export function Panel(props: PanelProps) {
   );
 }
 
+/** The empty state's Try again, when an account is missing from what came. */
+const EMPTY_RETRY = 'retry';
+
+/** An entry of Salon's own is without an account's titles: trying again may bring some. */
+function useWithout(model: BrowseModel): boolean {
+  const notes = useStore(model.across?.notes ?? NO_NOTES);
+  return model.across?.salon !== undefined && notes.length > 0;
+}
+
+/** Nothing in an entry of Salon's own; a year is named. */
+function SalonEmpty({ model }: { readonly model: BrowseModel }) {
+  const { t } = useTranslator();
+  const id = useStore(model.selected)?.id ?? '';
+  const isWithout = useWithout(model);
+  const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
+  const retry = { id: EMPTY_RETRY, label: t('browse.retry'), onPress: () => model.retry() };
+  return (
+    <EmptyState
+      text={year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year)}
+      {...(isWithout ? { action: retry } : {})}
+    />
+  );
+}
+
 function PanelWords(props: PanelProps) {
   const { t } = useTranslator();
   const { model, list } = props;
   const category = useStore(model.selected);
+  const nameOf = useCategoryName();
   const source = useSource(model);
   if (list.s === 'ready') {
+    if (model.across?.salon !== undefined && !isFavourites(category)) {
+      return <SalonEmpty model={model} />;
+    }
     const words = WORDS[model.section.kind];
     return <EmptyState text={t(isFavourites(category) ? words.noFavourites : 'browse.empty')} />;
   }
   if (list.s !== 'failed' && list.s !== 'cancelled') return null;
-  const name = category?.name ?? '';
+  const name = category === null ? '' : nameOf(category);
   // Under All accounts, whose category it is.
   const title =
     source === null
       ? t('browse.failed', name)
       : t('browse.failed.from', name, sourceName(t, source));
   const retry = () => model.retry();
-  if (list.s === 'cancelled') {
+  // The home server alone makes some of Salon's own (US-72): the error table speaks of the search.
+  const isAway =
+    list.s === 'failed' &&
+    list.error.code === 'COMPANION_UNAVAILABLE' &&
+    model.across?.salon !== undefined;
+  if (list.s === 'cancelled' || isAway) {
     // The user stopped a slow load (05 §4.15.1): not an error, so not the error table's.
     return (
       <ErrorPanel
         id="panel"
         icon="info"
-        alert={false}
+        alert={isAway}
         title={title}
-        sentence={t('browse.failed.cancelled')}
+        sentence={t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')}
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
       />
     );
@@ -346,8 +412,17 @@ export function useGridFocus(model: BrowseModel, restore: Restore, shown: boolea
   }, [engine, scope, scoped, gridId, shown, settledList, restore]);
 }
 
-/** The panel in place of the whole screen: the categories didn't load, or none is shown. */
+/** The panel in place of the whole screen, with the way to the other list when there are two (US-72). */
 export function RailPanel({ model }: { readonly model: BrowseModel }) {
+  return (
+    <OtherWay model={model}>
+      <RailWords model={model} />
+    </OtherWay>
+  );
+}
+
+/** The categories didn't load, their accounts are silent, or none is shown. */
+function RailWords({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const failing = useFailing(model.across);
@@ -367,6 +442,7 @@ export function RailPanel({ model }: { readonly model: BrowseModel }) {
       </div>
     );
   }
+  if (rail.s === 'loading') return <SilentRail model={model} />;
   if (rail.s === 'ready' && rail.shown.length === 0) {
     // Every category hidden (05 §4.15.2): the one action is Content languages.
     return (
@@ -390,26 +466,46 @@ export function RailPanel({ model }: { readonly model: BrowseModel }) {
   return null;
 }
 
-/** Whether the rail can't be shown: it failed, or no category is left to show. */
-export function useRailGone(model: BrowseModel): boolean {
-  const rail = useStore(model.rail);
-  return rail.s === 'failed' || (rail.s === 'ready' && rail.shown.length === 0);
-}
-
 /** Where the focus enters the grid area: the grid, the panel, else the toolbar. */
 export function useMainEntry(model: BrowseModel): string | undefined {
   const list = useStore(model.list);
   const items = useStore(model.items);
   const gridId = useStore(model.gridId);
+  const isWithout = useWithout(model);
   if (list.s === 'ready' && items.length > 0) return gridId;
+  if (list.s === 'ready' && isWithout) return EMPTY_RETRY;
   if (list.s === 'failed' || list.s === 'cancelled') return 'panel';
   return undefined;
+}
+
+/** What the foot says of an entry of Salon's own (US-72), a line each; null: the other lists' foot. */
+export function useGridLines(model: BrowseModel): readonly string[] | null {
+  const count = useStore(model.items).length;
+  const lines = useSalonLines(model.across, count, WORDS[model.section.kind].over);
+  return model.across?.salon === undefined ? null : lines;
+}
+
+/** An entry of Salon's own can go to loading and back: the focus comes back to its poster. */
+export function useGridPlace(model: BrowseModel, shown: boolean): void {
+  const grid = useMemo(
+    () => ({
+      list: model.list,
+      listId: model.gridId,
+      channels: model.items,
+      keyOf: (item: ItemSummary) => model.keyOf(item),
+      entryIndex: () => model.entryIndex(),
+    }),
+    [model],
+  );
+  useKeptPlace(grid, shown);
 }
 
 /** The accounts still being read and the ones left out, under the grid (US-69; 05 §4.6, §4.7). */
 export function GridFoot({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const list = useStore(model.list);
+  const lines = useGridLines(model);
+  if (lines !== null) return <SalonFoot lines={list.s === 'ready' ? lines : []} />;
   return (
     <Foot
       across={model.across}
