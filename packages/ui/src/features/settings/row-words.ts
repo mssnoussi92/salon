@@ -140,9 +140,13 @@ export function useRowWords(model: SettingsModel, row: RowId): Words {
   }
 }
 
-/** A section on the wall: its name, and what is in it. */
+/** What the wall has room for on a narrow laptop: Data and privacy has six rows. */
+const NAMES_AT_MOST = 3;
+
+/** A section on the wall: its name, and the names of its (first) rows. */
 export function sectionWords(id: SectionId, rows: readonly RowId[], t: Translator['t']): Words {
   const label = t(SECTION_TITLE[id]);
   if (id === 'about' || id === 'diagnostics') return { label, hint: t(HINT[id]) };
-  return { label, hint: rows.map((row) => t(LABEL[row])).join(', ') };
+  const names = rows.slice(0, NAMES_AT_MOST).map((row) => t(LABEL[row]));
+  return { label, hint: `${names.join(', ')}${rows.length > NAMES_AT_MOST ? '…' : ''}` };
 }
