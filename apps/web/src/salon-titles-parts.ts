@@ -35,8 +35,8 @@ export type SalonIndexes = Pick<IndexEntriesDeps, 'index' | 'capabilities'> &
 export interface SalonTitlesPartsDeps
   extends
     Pick<GroupedPartsDeps, 'pool' | 'data' | 'accounts' | 'view' | 'account' | 'clock' | 'log'>,
-    Pick<SalonEntryTitlesDeps, 'playback' | 'replacedSince'>,
-    Pick<SectionBuildsDeps, 'lifecycle'> {
+    Pick<SalonEntryTitlesDeps, 'replacedSince'>,
+    Pick<SectionBuildsDeps, 'playback' | 'lifecycle'> {
   readonly choices: Pick<SalonChoicesSetting, 'value' | 'hide'>;
   /** The device's byte guard for one list (`CapabilityProfile.limits`): it bounds an entry too. */
   readonly maxCategoryBytes: number;
