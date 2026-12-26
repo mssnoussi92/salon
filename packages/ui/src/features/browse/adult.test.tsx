@@ -99,7 +99,7 @@ describe('adult categories in Movies (US-49 AC1)', () => {
     const b = await start(languages());
     expect(names(b)).toEqual(['Category 1', 'Category 4']);
     expect(titles(b)).toEqual(['Film 1', 'Film 3']);
-    expect(b.text()).toContain('Category 1 · 2 films');
+    expect(b.heading()).toBe('Category 1 · 2 films');
   });
 
   it('show with the switch, and hide again at once when it is turned off', async () => {

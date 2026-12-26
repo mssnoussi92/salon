@@ -369,13 +369,15 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
 
   /**
    * Whether a list of before may stay in an entry that has none now: it left its account, or has
-   * another name. Not one that is hidden; nor an adult one that is gone, of which nobody can say it.
+   * another name. Not one that is hidden; nor an adult one that is gone, of which nobody can say it;
+   * nor one that has been marked as adult since, whose only entry is the adult one.
    */
   function mayStay({ accountId, category }: CategoryGroupMember): boolean {
     const now = accounts
       .find((account) => account.accountId === accountId)
       ?.categories.find((one) => one.category.id === category.id);
-    return now?.visible ?? !isAdult(category);
+    if (now === undefined) return !isAdult(category);
+    return now.visible && (isAdult(category) || !isAdult(now.category));
   }
 
   /** An entry of a settled rail, with the lists of now. */

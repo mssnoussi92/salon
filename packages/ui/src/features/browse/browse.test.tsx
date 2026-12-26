@@ -23,6 +23,7 @@ import {
   fakePrefs,
   film,
   films,
+  plain,
   settle,
   startBrowse,
   stopBrowses,
@@ -54,20 +55,12 @@ function lists(
 const titles = (b: Browse): string[] =>
   b.posters().map((poster) => poster.querySelector('[dir="auto"]')?.textContent ?? '');
 
+const names3 = ['Category 1', 'Category 2', 'Category 3'];
 const names = (b: Browse): string[] => b.rows().map((row) => row.textContent ?? '');
-
-/** The toolbar's Select by its label (Sort, or the phone's Category). */
-function select(b: Browse, label: string): HTMLButtonElement {
-  const found = [...b.host.querySelectorAll('main button[aria-haspopup="menu"]')].find(
-    (button) => button.textContent?.includes(label) === true,
-  );
-  if (!(found instanceof HTMLButtonElement)) throw new Error(`no ${label} ▾`);
-  return found;
-}
 
 /** Opens Sort ▾ and chooses `name`. */
 async function sortBy(b: Browse, name: string): Promise<void> {
-  sync(() => select(b, browseEn['browse.sort']).click());
+  sync(() => b.select(browseEn['browse.sort']).click());
   const option = [...document.querySelectorAll('[role="menu"] button')].find(
     (button) => button.textContent?.includes(name) === true,
   );
@@ -77,7 +70,7 @@ async function sortBy(b: Browse, name: string): Promise<void> {
 }
 
 describe('the rail and the grid', () => {
-  it('first visit: the rail in focus, its first category selected and only its films loaded (AC1)', async () => {
+  it('first visit: the first category open, only its films loaded, the first poster in focus (AC1, 05 §4.7)', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue });
     expect(catalogue.categories).toHaveBeenCalledExactlyOnceWith('movie', {
@@ -88,14 +81,15 @@ describe('the rail and the grid', () => {
     expect(names(b)).toEqual(['Category 1', 'Category 2', 'Category 3']);
     expect(b.rows()[0]?.getAttribute('aria-current')).toBe('true');
     expect(titles(b)).toEqual(['Film 1', 'Film 2', 'Film 3', 'Film 4']);
-    expect(b.host.querySelector('main h1')?.textContent).toBe('Category 1 · 4 films');
-    expect(b.focused()).toBe('rail');
+    expect(b.heading()).toBe('Category 1 · 4 films');
+    expect(b.focused()).toBe('grid-100-provider');
     expect(b.index()).toBe(0);
   });
 
   it('the rail selects on focus after 350 ms; a quick pass loads only where it stops (UX-7)', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue });
+    b.press('left');
     b.press('down');
     b.clock.advance(200);
     b.press('down');
@@ -113,6 +107,7 @@ describe('the rail and the grid', () => {
   it('OK selects at once and moves into the grid; toward inline-start from column 1 returns to the rail', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue });
+    b.press('left');
     b.press('down');
     b.press('ok');
     await settle();
@@ -130,13 +125,14 @@ describe('the rail and the grid', () => {
     expect(b.focused()).toBe('grid-101-provider');
   });
 
-  it('Up from the grid’s first row reaches the toolbar, then the header', async () => {
+  it('Up from the grid’s first row reaches the keys of the wall’s line, then the header; Down comes back', async () => {
     const b = await startBrowse({ catalogue: lists() });
-    b.press('ok');
-    await settle();
     expect(b.focused()).toBe('grid-100-provider');
     b.press('up');
-    expect(b.focused()).toBe('sort');
+    expect(b.focused()).toBe('wall/sort');
+    b.press('down');
+    expect(b.focused()).toBe('grid-100-provider');
+    b.press('up');
     b.press('up');
     expect(b.engine.focused.get()?.id.startsWith('header')).toBe(true);
   });
@@ -147,7 +143,7 @@ describe('the rail and the grid', () => {
     sync(() => b.rows()[2]?.click());
     await settle();
     expect(catalogue.items).toHaveBeenLastCalledWith('movie', '102', expect.anything());
-    expect(b.host.querySelector('main h1')?.textContent).toBe('Category 3 · 4 films');
+    expect(b.heading()).toBe('Category 3 · 4 films');
   });
 
   it('the route’s category opens with the focus in its grid (05 §5.4 later visits)', async () => {
@@ -162,6 +158,7 @@ describe('the rail and the grid', () => {
   it('the accounts’ view changed: Movies opens as on a first visit (US-69 AC10)', async () => {
     const b = await startBrowse({ catalogue: lists(categories(3), films(12)), root: '/home' });
     await b.open('/movies');
+    b.press('left');
     b.press('down');
     b.press('ok');
     await settle();
@@ -174,7 +171,7 @@ describe('the rail and the grid', () => {
     await settle();
     await b.open('/movies');
     expect(b.rows()[0]?.getAttribute('aria-current')).toBe('true');
-    expect(b.focused()).toBe('rail');
+    expect(b.focused()).toBe('grid-100-provider');
     expect(b.index()).toBe(0);
   });
 
@@ -182,6 +179,7 @@ describe('the rail and the grid', () => {
     const catalogue = lists(categories(3), films(12));
     const b = await startBrowse({ catalogue, root: '/home' });
     await b.open('/movies');
+    b.press('left');
     b.press('down');
     b.press('ok');
     await settle();
@@ -311,12 +309,12 @@ describe('sorting (AC3)', () => {
     });
     const b = await startBrowse({ catalogue: lists(categories(2), list), prefs });
     expect(titles(b)).toEqual(['Charlie', 'alpha', 'Bravo']);
-    expect(select(b, browseEn['browse.sort']).textContent).toContain(
+    expect(b.select(browseEn['browse.sort']).textContent).toContain(
       browseEn['browse.sort.provider'],
     );
     await sortBy(b, browseEn['browse.sort.az']);
     expect(titles(b)).toEqual(['alpha', 'Bravo', 'Charlie']);
-    expect(select(b, browseEn['browse.sort']).textContent).toContain(browseEn['browse.sort.az']);
+    expect(b.select(browseEn['browse.sort']).textContent).toContain(browseEn['browse.sort.az']);
     expect(prefs.stored()).toEqual({
       libraryKey: ACCOUNT.libraryKey,
       sort: { live: 'a-z', movie: 'a-z' },
@@ -333,8 +331,6 @@ describe('sorting (AC3)', () => {
 
   it('a new order is its own grid, entered at its top', async () => {
     const b = await startBrowse({ catalogue: lists(categories(2), list) });
-    b.press('ok');
-    await settle();
     b.press('right');
     expect(b.index()).toBe(1);
     // The menu was opened from the grid (a click); its grid is gone, so the focus enters the new one.
@@ -343,7 +339,7 @@ describe('sorting (AC3)', () => {
     expect(b.index()).toBe(0);
     b.press('right');
     b.press('up');
-    expect(b.focused()).toBe('sort');
+    expect(b.focused()).toBe('wall/sort');
     b.press('down');
     expect(b.focused()).toBe('grid-100-a-z');
     expect(b.index()).toBe(1);
@@ -359,9 +355,7 @@ describe('sorting (AC3)', () => {
     const b = await startBrowse({ catalogue: lists(categories(2), list), prefs });
     await settle();
     expect(titles(b)).toEqual(['alpha', 'Charlie', 'Bravo']);
-    expect(select(b, browseEn['browse.sort']).textContent).toContain(
-      browseEn['browse.sort.rating'],
-    );
+    expect(b.select(browseEn['browse.sort']).textContent).toContain(browseEn['browse.sort.rating']);
   });
 
   it('the menu has its own title, apart from the select’s label: "Trier par", not "Tri" (CHORE-UI-9)', async () => {
@@ -370,7 +364,7 @@ describe('sorting (AC3)', () => {
       ['fr-FR', browseFr],
     ] as const) {
       const b = await startBrowse({ catalogue: lists(categories(2), list), locale });
-      sync(() => select(b, words['browse.sort']).click());
+      sync(() => b.select(words['browse.sort']).click());
       await settle();
       const menu = document.querySelector('[role="menu"]');
       const title = document.getElementById(menu?.getAttribute('aria-labelledby') ?? 'none');
@@ -507,6 +501,7 @@ describe('a chosen film', () => {
   it('Back from the player: the category and the poster as they were (05 §5.5)', async () => {
     const catalogue = lists(categories(3), films(8));
     const b = await startBrowse({ catalogue });
+    b.press('left');
     b.press('down');
     b.press('down');
     b.press('ok');
@@ -561,34 +556,94 @@ describe('a chosen film', () => {
 });
 
 describe('the phone (05 §4.7)', () => {
-  it('Category ▾ opens the sheet; a category chosen there loads and closes it', async () => {
+  const chips = (b: Browse): HTMLButtonElement[] => [
+    ...b.host.querySelectorAll<HTMLButtonElement>('[data-focus-id$="/chips"] button'),
+  ];
+
+  it('the title is the open category; a chip opens another', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue, uiMode: 'touch' });
     expect(b.host.querySelector('main nav')).toBeNull();
-    const category = select(b, browseEn['browse.category']);
-    expect(category.textContent).toContain('Category 1');
-    sync(() => category.click());
+    const title = (): string => plain(b.host.querySelector('header p')?.textContent);
+    expect(title()).toBe('Category 1');
+    expect(chips(b).map((chip) => chip.textContent)).toEqual(names3);
+    expect(chips(b)[0]?.getAttribute('aria-current')).toBe('true');
+    sync(() => chips(b)[2]?.click());
     await settle();
-    expect(names(b)).toEqual(['Category 1', 'Category 2', 'Category 3']);
-    sync(() => b.rows()[2]?.click());
-    await settle();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(catalogue.items).toHaveBeenLastCalledWith('movie', '102', expect.anything());
-    expect(select(b, browseEn['browse.category']).textContent).toContain('Category 3');
-    expect(b.text()).toContain('4 films');
+    expect(title()).toBe('Category 3');
+    expect(chips(b)[2]?.getAttribute('aria-current')).toBe('true');
   });
 
-  it('Sort ▾ opens the kit’s sheet, entered on the chosen order; ✕ closes it (UI-06a)', async () => {
-    const b = await startBrowse({ catalogue: lists(), uiMode: 'touch' });
-    sync(() => select(b, browseEn['browse.sort']).click());
+  it('the key after the chips opens the whole list, with a filter; a choice closes it', async () => {
+    const catalogue = lists();
+    const b = await startBrowse({ catalogue, uiMode: 'touch' });
+    sync(() => b.button(en['live.category.all']).click());
     await settle();
-    const sheet = document.querySelector('[role="dialog"]');
-    expect(sheet?.querySelector('[role="menu"]')).not.toBeNull();
-    expect(sheet?.querySelector('button[aria-label="Close"]')).not.toBeNull();
-    expect(b.focused()).toBe('browse-sort.provider');
-    expect(document.activeElement?.textContent).toContain(browseEn['browse.sort.provider']);
-    sync(() => sheet?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click());
+    expect(document.querySelector('[role="dialog"] input')).not.toBeNull();
+    expect(names(b)).toEqual(names3);
+    sync(() => b.rows()[1]?.click());
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(catalogue.items).toHaveBeenLastCalledWith('movie', '101', expect.anything());
+  });
+
+  it('⋯: the category and its number of films, then Sort; an order chosen applies and closes both sheets', async () => {
+    const list = [film('1', { title: 'Zebra' }), film('2', { title: 'Mango' })];
+    const b = await startBrowse({ catalogue: lists(categories(2), list), uiMode: 'touch' });
+    await b.more();
+    const sheet = document.querySelector('[role="dialog"]');
+    expect(plain(sheet?.textContent)).toContain('Category 1');
+    expect(sheet?.textContent).toContain('2 films');
+    expect(sheet?.textContent).toContain(browseEn['browse.sort.provider']);
+    // Without the household's choices to write to there is nothing to hide with.
+    expect(sheet?.textContent).not.toContain(en['languages.options.hide']);
+    b.press('back');
+    await b.more(browseEn['browse.sort.title']);
+    expect(b.focused()).toBe('choices-sort.provider');
+    sync(() => b.button(browseEn['browse.sort.az']).click());
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(titles(b)).toEqual(['Mango', 'Zebra']);
+  });
+
+  it('the Fold opened: the slot’s key has the open category’s name; held sideways, the list’s', async () => {
+    const b = await startBrowse({
+      catalogue: lists(),
+      uiMode: 'touch',
+      viewport: { width: 884, height: 1104 },
+    });
+    expect(chips(b)).toHaveLength(0);
+    const slot = b.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
+    expect(plain(slot?.textContent)).toBe('Category 1');
+    sync(() => slot?.click());
+    await settle();
+    expect(names(b)).toEqual(names3);
+    stopBrowses();
+    const c = await startBrowse({
+      catalogue: lists(),
+      uiMode: 'touch',
+      viewport: { width: 882, height: 344 },
+    });
+    sync(() => c.button(en['live.category.all']).click());
+    await settle();
+    expect(names(c)).toEqual(names3);
+  });
+});
+
+describe('a laptop’s window too narrow for two columns', () => {
+  it('has the open category as a key, which opens the list', async () => {
+    const catalogue = lists();
+    const b = await startBrowse({ catalogue, viewport: { width: 700, height: 800 } });
+    expect(b.host.querySelector('main nav')).toBeNull();
+    expect(b.focused()).toBe('grid-100-provider');
+    b.press('up');
+    expect(b.focused()).toBe('category');
+    sync(() => b.select(en['live.category']).click());
+    await settle();
+    expect(names(b)).toEqual(names3);
+    sync(() => b.rows()[2]?.click());
+    await settle();
+    expect(catalogue.items).toHaveBeenLastCalledWith('movie', '102', expect.anything());
   });
 });

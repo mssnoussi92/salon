@@ -65,8 +65,8 @@ export { settle };
 // The grid's chunk (Movies and Series), with the player's (registered by its support), before the
 // tests of every file that imports this support (CHORE-FLAKE-9).
 warmUp(
+  () => import('./page-browse.tsx'),
   () => import('./browse-screen.tsx'),
-  () => import('./tv-browse.tsx'),
   loadRace,
 );
 
@@ -362,6 +362,12 @@ export interface Browse {
   focused(): string | undefined;
   index(): number | undefined;
   text(): string;
+  /** The page's own heading, "Action · 1,240 films": what the grid is named after. */
+  heading(): string;
+  /** From ▾ or Sort ▾ on the TV and the laptop, by its label. */
+  select(label: string): HTMLButtonElement;
+  /** Touch: opens the title line's ⋯; the row of its sheet that starts with `label` is pressed when given. */
+  more(label?: string): Promise<void>;
   /** What the TV's wall says; null in the other layouts. */
   wall(): HTMLElement | null;
   stop(): void;
@@ -369,13 +375,36 @@ export interface Browse {
 
 const running: Browse[] = [];
 
+/** Without the marks that keep a name's direction apart (i18n/bidi.ts). */
+export const plain = (text: string | null | undefined): string =>
+  (text ?? '').replace(/[\u2066-\u2069]/g, '');
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** happy-dom's own window, which every test starts from; and a phone's. */
+const WINDOW: Size = { width: 1024, height: 768 };
+const PHONE: Size = { width: 412, height: 915 };
+
+/** Resizes happy-dom's window: its media queries follow. A real browser has its own. */
+function setViewport(size: Size): void {
+  (
+    window as unknown as { readonly happyDOM?: { setViewport(viewport: Size): void } }
+  ).happyDOM?.setViewport(size);
+}
+
 /** Unmounts every screen the test started: `afterEach(stopBrowses)`. */
 export function stopBrowses(): void {
   for (const browse of running.splice(0)) browse.stop();
   document.body.replaceChildren();
+  setViewport(WINDOW);
 }
 
 export interface BrowseOptions {
+  /** The window; default a phone's in touch, else happy-dom's 1024 × 768. */
+  readonly viewport?: Size;
   readonly uiMode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
   /** Where the sort is kept; omitted: for the page only. */
@@ -441,6 +470,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
   const host = document.createElement('div');
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
+  setViewport(options.viewport ?? (uiMode === 'touch' ? PHONE : WINDOW));
   const player = playerFeature({ uiMode });
   const sections = options.sections ?? [MOVIES];
   const deps = {
@@ -538,6 +568,31 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     },
     index: () => engine.focused.get()?.index,
     text: () => document.body.textContent ?? '',
+    heading: () => {
+      const id = host.querySelector('main section')?.getAttribute('aria-labelledby') ?? 'none';
+      return plain(document.getElementById(id)?.textContent);
+    },
+    select(label) {
+      const found = [
+        ...host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'),
+      ].find((each) => each.textContent?.includes(label) === true);
+      if (found === undefined) throw new Error(`no ${label} ▾`);
+      return found;
+    },
+    async more(label) {
+      sync(() => browse.button(i18n.translator.get().t('header.more')).click());
+      await vi.waitFor(() => {
+        if (document.querySelector('[role="dialog"]') === null) throw new Error('no sheet');
+      });
+      await settle();
+      if (label === undefined) return;
+      const row = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (each) => each.textContent?.startsWith(label) === true,
+      );
+      if (row === undefined) throw new Error(`no ${label} in the sheet`);
+      sync(() => row.click());
+      await settle();
+    },
     wall: () => host.querySelector<HTMLElement>('[data-stage="words"]'),
     stop() {
       sync(() => shell.unmount());
