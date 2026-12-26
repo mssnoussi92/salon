@@ -9,7 +9,7 @@
 // under the open entry, set in. A heading over each language, and a count, come with PR 7.
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { TextField } from '../../components/field.tsx';
 import { Sheet } from '../../components/overlays.tsx';
@@ -60,6 +60,8 @@ export interface CategoryModel<E extends LiveEntry> {
   /** Whether it has options: Favourites has none. */
   canHide(entry: E | null): boolean;
   hide(entry: E): void;
+  /** A finger or the mouse is on the list: rows that would only be added wait. */
+  hold?(isOn: boolean): void;
 }
 
 export interface CategoriesProps<E extends LiveEntry> {
@@ -202,8 +204,22 @@ export function CategoryRail<E extends LiveEntry>(
     [nav],
   );
   useSteadyRail(scroller, ids, useStore(model.selected)?.id, layout.tileSize + layout.gap);
+  const hold = (isOn: boolean): void => model.hold?.(isOn);
+  // The finger or the mouse can leave with the list: another layout.
+  useEffect(() => () => model.hold?.(false), [model]);
   return (
-    <nav ref={nav} class={cx(styles.rail, touch && styles.toFoot)} aria-label={label} {...press}>
+    <nav
+      ref={nav}
+      class={cx(styles.rail, touch && styles.toFoot)}
+      aria-label={label}
+      {...press}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && hold(true)}
+      onPointerLeave={(event) => event.pointerType === 'mouse' && hold(false)}
+      // Not a finger's pointer, which ends when the browser takes it over to scroll.
+      onTouchStart={() => hold(true)}
+      onTouchEnd={(event) => hold(event.touches.length > 0)}
+      onTouchCancel={() => hold(false)}
+    >
       <div class={styles.fill}>
         <VirtualList
           id="rail"

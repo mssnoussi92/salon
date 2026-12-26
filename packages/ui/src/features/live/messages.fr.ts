@@ -64,6 +64,8 @@ export const liveFr = {
   'live.salon.country.tn': 'Tunisie',
   'live.salon.country.ye': 'Yémen',
   'live.salon.country.gulf': 'Golfe',
+  'live.late': 'Pas encore de réponse. Salon continue de demander.',
+  'live.late.again': 'Réessayer',
   'live.salon.to.provider': 'Catégories du fournisseur',
   'live.salon.to.salon': 'Catégories de Salon',
   'live.salon.way': 'Appuyez sur OK pour les ouvrir',

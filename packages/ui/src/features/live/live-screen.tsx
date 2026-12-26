@@ -291,7 +291,7 @@ function Live<E extends LiveEntry, R>(
   const toRail = (): void => engine.focus(scoped('rail'));
   const onEnter = useEnterList(entry);
   useFocusFollow(model, RAIL_STEP_MS);
-  useSwitchedFocus(props.switched, entry);
+  useSwitchedFocus(props.switched, entry, gone);
   useChoices(model);
   // The TV takes the table's edge from its screens, not from their routes (stage/DESIGN.md §3).
   useStage(STAGE);

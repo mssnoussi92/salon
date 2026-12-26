@@ -132,7 +132,7 @@ export function useEpisodeLine(
   // The name shortens, never the hour.
   return yieldingLine(
     [t('show.episode.untitled', format.number(current.number))],
-    title === undefined ? undefined : isolate(title),
+    [title === undefined ? undefined : isolate(title)],
     [left === undefined ? undefined : t('home.ends', format.time(now + left))],
   );
 }

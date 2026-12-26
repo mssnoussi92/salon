@@ -149,12 +149,41 @@ function Progress({ progress }: { readonly progress: NonNullable<WallSays['progr
   );
 }
 
+/** A part cut shorter than this says nothing any more ("D…"): it goes. */
+const STUMP_EM = 4;
+
 /** A line whose middle gives way (types.ts). */
 function Yielding({ line }: { readonly line: YieldingLine }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const middle = ref.current;
+    const column = middle?.parentElement?.parentElement;
+    if (!middle || !column) return undefined;
+    const parts = [...middle.children].filter((each) => each instanceof HTMLElement);
+    const fit = (): void => {
+      for (const part of parts) part.hidden = false;
+      for (const part of [...parts].reverse()) {
+        if (middle.scrollWidth <= middle.clientWidth) return;
+        const least = STUMP_EM * parseFloat(getComputedStyle(middle).fontSize);
+        if (part === parts[0] && middle.clientWidth >= least) return;
+        part.hidden = true;
+      }
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(fit);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [line]);
   return (
     <>
       <span class={styles.before}>{line.before}</span>
-      <span class={styles.gives}>{line.gives}</span>
+      <span ref={ref} class={styles.gives}>
+        {line.gives.map((part, i) => (
+          <span key={i}>{part}</span>
+        ))}
+      </span>
       <span class={styles.after}>{line.after}</span>
     </>
   );

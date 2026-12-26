@@ -196,7 +196,7 @@ function Page<E extends LiveEntry, R>(
   const from = own ?? failing;
   const titleId = scoped('title');
   useFocusFollow(model);
-  useSwitchedFocus(props.switched, entry);
+  useSwitchedFocus(props.switched, entry, gone);
   useChoices(model);
 
   const frame = touch ? (

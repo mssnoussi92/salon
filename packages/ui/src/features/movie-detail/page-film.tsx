@@ -20,7 +20,7 @@ import { ENTER_ATTRIBUTE } from '../../shell/focus-keeper.ts';
 import { pageReveal } from '../../shell/page-reveal.ts';
 import type { SlotKey, WallSays } from '../../shell/stage/types.ts';
 import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
-import type { TouchLayout } from '../../shell/touch-layout.ts';
+import { useMediaQuery, type TouchLayout } from '../../shell/touch-layout.ts';
 import { Window } from '../../shell/touch/window.tsx';
 import { useStore } from '../../shell/use-store.ts';
 import { RAIL_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
@@ -306,11 +306,15 @@ function Category(props: { readonly model: MovieDetailModel; readonly neighbours
   );
 }
 
+/** Under this the row with "From the start" in words, begun and in French, is wider than its place. */
+const NARROW_WALL_QUERY = '(max-width: 1365.98px)';
+
 /** The wall's keys, the first one focused (05 §4.8's table of situations), then ‹ Back for the mouse. */
 function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
   const { t } = useTranslator();
   const { model, item, point, playable, lead, rows } = props;
   const waits = item === null;
+  const narrow = useMediaQuery(NARROW_WALL_QUERY, false);
   const play = (
     <Button
       id="play"
@@ -342,6 +346,7 @@ function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
           id="startover"
           label={t('movie.fromstart')}
           icon="refresh"
+          iconOnly={narrow}
           loading={waits}
           onPress={() => void model.startOver()}
         />

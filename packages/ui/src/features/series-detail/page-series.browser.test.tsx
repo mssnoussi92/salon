@@ -16,6 +16,7 @@ import {
   picture,
   rect,
   styled,
+  tooWide,
   yielding,
 } from '../movie-detail/tv-page.test-support.ts';
 import {
@@ -120,6 +121,15 @@ describe('the series’ page (05 §4.9)', () => {
       expect(whole).toEqual([true, width >= 1920, true]);
     });
   }
+
+  it('the phone held sideways: the main key names its episode and its hour, whole', async () => {
+    await open('touch', [882, 344]);
+    await picture('page-series-side');
+    const key = control('main');
+    expect(key.innerText).toMatch(/Reprendre S2 É2\s+fin à \d\d:\d\d/);
+    expect(tooWide(key)).toEqual([]);
+    expect(rect(key).bottom).toBeLessThanOrEqual(344);
+  });
 
   it('the phone: the window of 372 × 300, the title, the plot, the seasons, the episodes', async () => {
     await open('touch', [412, 915]);

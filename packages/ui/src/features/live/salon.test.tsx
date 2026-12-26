@@ -21,6 +21,7 @@ import {
 import { languagesEn } from '../languages/messages.en.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
+import { SLOW_MS } from './live-view.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
   channelsOf,
@@ -355,6 +356,127 @@ describe('from elsewhere and back', () => {
   it('a route of a provider’s category opens the entry that has it (ADR-0020 §12.2)', async () => {
     const l = await start(answered(), { open: `/live/c/2002?acc=${BACKUP.id}` });
     expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+  });
+});
+
+describe('nobody is stuck in a rail without rows', () => {
+  const MODES = ['tv', 'desktop', 'touch'] as const;
+  const toProvider = liveEn['live.salon.to.provider'];
+  const toSalon = liveEn['live.salon.to.salon'];
+
+  it.each(MODES)(
+    'the %s: the providers’ list fails, or is empty: Salon’s is one press away',
+    async (uiMode) => {
+      for (const answer of ['fails', 'is empty']) {
+        const salon = answered();
+        const accounts = salonAccounts(salon);
+        if (answer === 'fails')
+          accounts.lists.rail.mockRejectedValue(fail('PROVIDER_DOWN', 'load-categories'));
+        else accounts.lists.rail.mockResolvedValue({ groups: [], notes: [] });
+        const l = await start(salon, { uiMode, viewport: FOLD }, accounts);
+        await click(l.row(toProvider));
+        expect(l.focused()).not.toContain('tab');
+        await click(l.button(toSalon));
+        expect(railNames(l)[0]).toBe('Arabic · General');
+        stopLive();
+      }
+    },
+  );
+
+  it.each(MODES)(
+    'the %s: silent accounts: after 8 s what happens, Try again and the other list',
+    async (uiMode) => {
+      const salon = fakeSalon(railOf([], { settled: false, waiting: [MONDAY, BACKUP] }));
+      const accounts = salonAccounts(salon);
+      accounts.lists.rail.mockResolvedValue({ groups: [group('News', 1, [MONDAY])], notes: [] });
+      accounts.lists.channels.mockResolvedValue({ rows: ROWS, notes: [] });
+      const l = await start(salon, { uiMode, viewport: FOLD }, accounts);
+      expect(main(l)).not.toContain(liveEn['live.late']);
+      const wait = async (): Promise<void> => {
+        sync(() => l.clock.advance(SLOW_MS));
+        await settle();
+      };
+      await wait();
+      expect(main(l)).toContain(liveEn['live.late']);
+      await click(l.button(liveEn['live.late.again']));
+      expect(main(l)).not.toContain(liveEn['live.late']);
+      await wait();
+      // Somebody answers after all: the rail takes its place again.
+      salon.setRail(railOf([SPORT], { settled: false, waiting: [BACKUP] }));
+      sync(() => l.clock.advance(PARTIAL_WAIT_MS));
+      salon.setChannels('live/ar/sport', channelsOf(ROWS));
+      await settle();
+      expect(l.heading()).toBe('Arabic · Sport · 6 channels');
+      expect(l.focused()).toContain('channels-');
+      stopLive();
+      const again = await start(salon, { uiMode, viewport: FOLD }, accounts);
+      salon.setRail(railOf([], { settled: false, waiting: [MONDAY, BACKUP] }));
+      await settle();
+      sync(() => again.clock.advance(SLOW_MS));
+      await settle();
+      await click(again.button(toProvider));
+      expect(railNames(again)).toEqual([toSalon, 'News']);
+    },
+  );
+});
+
+describe('a rail that somebody is on (05 §4.6)', () => {
+  const late = async (): Promise<{
+    readonly l: Live;
+    readonly salon: FakeSalon;
+    readonly nav: Element;
+  }> => {
+    const salon = fakeSalon(railOf([SPORT, FRENCH], { settled: false, waiting: [BACKUP] }));
+    for (const each of ENTRIES) salon.setChannels(each.category.id, channelsOf(ROWS));
+    const l = await start(salon, { uiMode: 'desktop' });
+    const nav = l.host.querySelector('main nav');
+    if (nav === null) throw new Error('no rail');
+    return { l, salon, nav };
+  };
+  const ENGLISH = entry('live/en/news', 4);
+  const WAY = liveEn['live.salon.to.provider'];
+  const before = ['Arabic · Sport', 'French · News', WAY];
+  const after = ['Arabic · Sport', 'French · News', 'English · News', WAY];
+  const comes = async (salon: FakeSalon, settled = true): Promise<void> => {
+    salon.setRail(railOf([SPORT, FRENCH, ENGLISH], { settled }));
+    await settle();
+  };
+
+  it('under the mouse the rows wait, and come once it has left', async () => {
+    const { l, salon, nav } = await late();
+    const mouse = (type: string): void =>
+      sync(() => void nav.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' })));
+    mouse('pointerenter');
+    await comes(salon);
+    expect(railNames(l)).toEqual(before);
+    mouse('pointerleave');
+    expect(railNames(l)).toEqual(after);
+  });
+
+  it('under a finger too, and one that opens an entry lets them in', async () => {
+    const { l, salon, nav } = await late();
+    sync(() => void nav.dispatchEvent(new Event('touchstart', { bubbles: true })));
+    await comes(salon);
+    expect(railNames(l)).toEqual(before);
+    await click(l.row('French · News'));
+    expect(railNames(l)).toEqual(after);
+  });
+
+  it('with the focus on it, until it goes to the channels, or the rail has settled', async () => {
+    const { l, salon } = await late();
+    l.press('left');
+    await comes(salon, false);
+    expect(railNames(l)).toEqual(before);
+    l.press('right');
+    await settle();
+    expect(railNames(l)).toEqual(after);
+    stopLive();
+    const other = await late();
+    other.l.press('left');
+    await comes(other.salon, false);
+    expect(railNames(other.l)).toEqual(before);
+    await comes(other.salon);
+    expect(railNames(other.l)).toEqual(after);
   });
 });
 
