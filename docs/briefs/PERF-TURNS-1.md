@@ -7,7 +7,7 @@
 | Lane, author | L2 and L3; BE-1. Announced: `ui/features/home/accounts.ts` (L6) and the root pass the clock |
 | Reviewer | A different agent |
 | Design PR first? | no |
-| Status | In progress (PR #226) |
+| Status | Merged (#226), with the three later points of its review (#242) |
 
 ## 1. Goal
 The household has 22 accounts. One that answers shows its films, series and channels within a few seconds, however many others hang.
