@@ -3,7 +3,7 @@
 import type { PlayerParts } from './parts.ts';
 
 export interface ScreenParts extends PlayerParts {
-  /** The controls on their table: a channel's everywhere, a film's but on the TV. */
+  /** The controls on their table: on every device. */
   table?: typeof import('./table-part.ts');
   /** The TV's channel list paints its rows. */
   rows?: typeof import('../live/tv-rows.tsx');

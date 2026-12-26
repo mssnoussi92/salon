@@ -1,14 +1,12 @@
 // The audio and subtitle menus of the player (US-44a, US-44b; PRD US-44 AC1–AC3, AC7; 05 §4.11.1,
-// §4.11.3, §4.11.4, §4.18, §8.2 Select / OptionsMenu): their triggers, and what each shows. The
-// menu a press opens is a part of its own (./track-panel.tsx, CHORE-SIZE-18): the player opens it.
+// §4.11.3, §4.11.4, §4.18): what each has to choose from, and what is on. The sheet a press opens is a part of
+// its own (./track-sheet.tsx, CHORE-SIZE-18): the player opens it.
 // A menu with nothing to choose is never shown (US-44 AC3: Subtitles needs one text track, Audio
 // two audio tracks). The tracks are the PlaybackController's store: names only, never a URL.
 // Where the device has a file picker (PLY-07a; OD-09 §2), the Subtitles menu of a film or an
 // episode is always offered, even with no text track (US-44 AC3 as OD-09 amended it).
 import type { OutsideTextState } from '@salon/core/app';
 import type { PlaybackTracks, ReadableStore } from '@salon/core/ports';
-import { Select } from '../../components/choice.tsx';
-import type { FocusableProps } from '../../components/control.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -70,7 +68,7 @@ function valueOf(now: PlaybackTracks, kind: TrackKind, names: readonly TrackName
   return names[index] ?? { text: off };
 }
 
-/** What a trigger shows, for the player's controls (05 §4.11.1: "Subtitles: Off ▾"). */
+/** What its key shows (05 §4.11.1: "Subtitles off"). */
 export function useTrackMenu({ kind, tracks, files }: TrackMenuOptions): TrackMenu {
   const words = useTranslator();
   const now = useStore(tracks);
@@ -79,27 +77,4 @@ export function useTrackMenu({ kind, tracks, files }: TrackMenuOptions): TrackMe
     shown: hasMenu(now, kind, files),
     value: valueOf(now, kind, names, words.t('tracks.off')),
   };
-}
-
-export interface TrackSelectProps extends FocusableProps, TrackMenuOptions {
-  readonly onOpen: () => void;
-}
-
-/** The trigger on TV and the desktop: "Subtitles: Off ▾", hidden when there's nothing to choose. */
-export function TrackSelect(props: TrackSelectProps) {
-  const { t } = useTranslator();
-  const menu = useTrackMenu(props);
-  if (!menu.shown) return null;
-  return (
-    <Select
-      id={props.id}
-      label={t(MENU_TITLES[props.kind])}
-      value={menu.value.text}
-      // A track's or a file's name can run long (a release name with no space): one line, cut with
-      // an ellipsis; the menu, the toast and the accessible name keep it whole (05 §3).
-      truncate
-      onOpen={props.onOpen}
-      {...(props.focus === undefined ? {} : { focus: props.focus })}
-    />
-  );
 }

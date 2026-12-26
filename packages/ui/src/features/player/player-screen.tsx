@@ -46,7 +46,7 @@
 // Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
 // menus and the toasts beside it, and they must show there too (US-35 AC3).
 import { writable, type ReadableStore } from '@salon/core/ports';
-import type { ComponentChildren, JSX, RefObject } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { Spinner } from '../../components/spinner.tsx';
@@ -62,7 +62,7 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
-import { Controls, type FullscreenControl, type MoreMenuControl } from './controls.tsx';
+import type { FullscreenControl, MoreMenuControl } from './controls.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import { filmPagePart } from './film-page-part.ts';
@@ -71,12 +71,11 @@ import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
 import { trackNames } from '../tracks/names.ts';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
-import { FailurePanel, StoppedPanel } from './panels.tsx';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import type { ScreenParts } from './screen-parts.ts';
 import { SheetsContext, useNewSheets, useSheets } from './sheets.ts';
-import { SourceNotice, SourceOffers } from './sources.tsx';
+import { SourceNotice } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
 import { useDim, useTableLayout } from './table-layout.ts';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
@@ -263,26 +262,21 @@ function useSubtitlePicker(model: PlayerModel) {
 }
 
 /**
- * How far the subtitles rise while the controls are up (PLY-07a): the controls' bottom block
- * without its fading top, measured, so the cues sit just above the seek bar or the bottom row in
- * every mode. A custom property set through the CSSOM, as the series page's `--fold` (no style
+ * How far the subtitles rise while the controls are up (PLY-07a): the table's height, measured, so the
+ * cues sit just above it in every mode. A custom property set through the CSSOM, as the series page's `--fold` (no style
  * attribute in the markup, 03 §7.3). `key` measures again when the controls or the state change.
  */
 function useCueLift(root: { readonly current: HTMLElement | null }, key: string): void {
   useLayoutEffect(() => {
     const host = root.current;
-    // A film's rows, or the live table where it covers the picture's foot.
-    const bottom =
-      host?.querySelector<HTMLElement>(`.${styles.bottom ?? ''}, [data-covers]`) ?? null;
+    // The table, where it covers the picture's foot.
+    const bottom = host?.querySelector<HTMLElement>('[data-covers]') ?? null;
     if (host === null || bottom === null) {
       host?.style.removeProperty('--cue-lift');
       return undefined;
     }
     const measure = (): void => {
-      const fade = bottom.hasAttribute('data-covers')
-        ? 0
-        : parseFloat(getComputedStyle(bottom).paddingTop) || 0;
-      host.style.setProperty('--cue-lift', `${String(Math.max(0, bottom.offsetHeight - fade))}px`);
+      host.style.setProperty('--cue-lift', `${String(bottom.offsetHeight)}px`);
     };
     measure();
     if (typeof ResizeObserver !== 'function') return undefined;
@@ -513,8 +507,7 @@ function PlayerScreenView({
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
   const fullscreen = useFullscreen(model.uiMode !== 'tv');
-  const placed = useTableLayout(model, fullscreen.on, panelUp(view));
-  const layout = TableControls === undefined ? null : placed;
+  const layout = useTableLayout(model, fullscreen.on);
   // The upright Fold's second page is always there (J17): no panel over the picture, whatever it shows.
   const docked = layout === 'fold';
   const panelOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
@@ -533,7 +526,7 @@ function PlayerScreenView({
   useStillWatching(model.autoplay, leave);
   const film = !model.live;
   const phase = view.s;
-  useCueLift(root, `${phase} ${String(shown)} ${String(layout)}`);
+  useCueLift(root, `${phase} ${String(shown)} ${layout}`);
   /** The options sheet of a channel, as the table's part opens it (./table-controls.tsx). */
   const options = useRef<MoreMenuControl | null>(null);
   /** Where the last key sent the focus as the controls showed: the seek bar, or the keys (J7). */
@@ -587,11 +580,9 @@ function PlayerScreenView({
   // the film stepped to shows its controls while it starts, so the focus is theirs then too.
   const underPanel = panelUp(view);
   const controlsUp = underPanel ? null : shown;
-  // The end of a film is the wall and the table where there is one, not a card (05 §4.11.2).
-  const named = useNextCard(model, view);
-  const card = layout !== null && named === 'film' ? null : named;
-  const halted = underPanel && card === null;
-  const cardTakes = card !== null && (underPanel || !shown);
+  const card = useNextCard(model);
+  const halted = underPanel && !card;
+  const cardTakes = card && (underPanel || !shown);
   const beside = useFilmsBeside(model);
   const rowUp = useStore(model.stepped) && phase === 'starting';
   // What has the focus before this render's changes: the engine moves it when its button goes.
@@ -600,7 +591,6 @@ function PlayerScreenView({
   const covered = useStore(overlays.dialogOpen);
   const wasCovered = useRef(covered);
   const afterPanel = useRef(false);
-  const panelBox = useRef<HTMLDivElement>(null);
   const dockBox = useRef<HTMLDivElement>(null);
   const cardBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -616,11 +606,9 @@ function PlayerScreenView({
     const row = scoped('live-row');
     const [next, previous] = [scoped(STEP_IDS.next), scoped(STEP_IDS.previous)];
     if (underPanel || cardTakes) {
-      // The card, or the panel on screen: a stopped film's in place, or the one in the controls
-      // (US-51c).
-      const boxNow = (): HTMLElement | null =>
-        card === null ? (panelBox.current ?? dockBox.current) : cardBox.current;
-      const to = scoped(card === null ? 'panel' : CARD_ZONE);
+      // The card, or the first keys of the table (US-51c).
+      const boxNow = (): HTMLElement | null => (card ? cardBox : dockBox).current;
+      const to = scoped(card ? CARD_ZONE : 'panel');
       // Not when the shell gave it back to the panel's action that opened a dialog, nor to ⋯ More
       // under a failure (CHORE-PLAYER-13), which stays there with the panel.
       const stays = (): boolean =>
@@ -642,7 +630,7 @@ function PlayerScreenView({
         if (at !== button) engine.focus(button);
         return;
       }
-      const fromCard = card === null && held?.startsWith(scoped('card-')) === true;
+      const fromCard = !card && held?.startsWith(scoped('card-')) === true;
       const loose = fromPanel || fromCard || at === picture || at === undefined;
       if (film && loose) engine.focus(scoped(fromPanel ? 'seek' : wanted.current));
       else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
@@ -678,8 +666,11 @@ function PlayerScreenView({
   });
   const banner = useStore(model.banner) !== null;
   // The live table: with the controls, by itself after a zap, always on the upright Fold.
-  const tableOn = docked || (!guideOpen && (underPanel || shown || (model.live && banner)));
-  // The TV's table has keys once a pointer is there, until it goes.
+  // The TV's table goes once an episode ended: its card says all there is (05 §4.11.2).
+  const alone = layout === 'tv' && card && underPanel;
+  const tableOn =
+    docked || (!guideOpen && !alone && (underPanel || shown || (model.live && banner)));
+  // The TV's table has the pointer's keys once one is there, until the table goes.
   const [pointed, setPointed] = useState(false);
   useEffect(() => {
     if (!tableOn) setPointed(false);
@@ -696,7 +687,7 @@ function PlayerScreenView({
       guide={model.guide}
       mode={model.uiMode}
       docked={docked}
-      place={LIST_FROM[layout ?? 'tv']}
+      place={LIST_FROM[layout]}
       {...(parts.rows === undefined ? {} : { rows: parts.rows })}
       leave={() => model.leave()}
     />
@@ -714,9 +705,9 @@ function PlayerScreenView({
         data-guide={guideOpen ? '' : undefined}
         data-controls={shown && !underPanel ? '' : undefined}
         data-settling={settling ? '' : undefined}
-        data-card={card === null ? undefined : ''}
-        data-halt={halted && layout !== null ? '' : undefined}
-        data-layout={layout ?? undefined}
+        data-card={card ? '' : undefined}
+        data-halt={halted ? '' : undefined}
+        data-layout={layout}
         data-live={model.live ? '' : undefined}
         data-dim={dim ? '' : undefined}
         onPointerMove={(event) => {
@@ -773,7 +764,7 @@ function PlayerScreenView({
             {...touchHandlers(touch)}
           />
           {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
-          {TableControls !== undefined && layout !== null ? (
+          {TableControls !== undefined && (
             <TableControls
               model={model}
               view={view}
@@ -790,20 +781,10 @@ function PlayerScreenView({
             >
               {docked && (film ? filmPage !== null && <filmPage.FilmPage model={model} /> : list)}
             </TableControls>
-          ) : (
-            <TvControls
-              model={model}
-              view={view}
-              shown={underPanel ? !guideOpen : shown}
-              host={host}
-              files={picker.rows}
-              card={card !== null}
-              boxes={{ panel: panelBox, dock: dockBox }}
-            />
           )}
           <div class={styles.statusBar} role="status">
             {model.sources !== null && <SourceNotice sources={model.sources} />}
-            <StatusChip model={model} view={view} said={layout !== null && model.live && tableOn} />
+            <StatusChip model={model} view={view} said={model.live && tableOn} />
             <EdgeChip model={model} />
           </div>
           <div class={styles.autoBar} role="status">
@@ -811,9 +792,9 @@ function PlayerScreenView({
           </div>
           {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
           {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}
-          {card !== null && (
+          {card && (
             <div ref={cardBox}>
-              <NextCard kind={card} model={model} host={host} raised={shown && !underPanel} />
+              <NextCard model={model} host={host} raised={tableOn} />
             </div>
           )}
           {guideOpen && list}
@@ -821,62 +802,6 @@ function PlayerScreenView({
         </FocusZone>
       </section>
     </SheetsContext.Provider>
-  );
-}
-
-/**
- * The TV's controls and panels while a film is on, or nothing plays: a stopped film's panel in the picture's place, every other one in the
- * controls (US-51c, BUG-PLY-13).
- */
-function TvControls(props: {
-  readonly model: PlayerModel;
-  readonly view: PlayerView;
-  readonly shown: boolean;
-  readonly host: KeyHost;
-  readonly files: FileRows | undefined;
-  /** A card says what comes next. */
-  readonly card: boolean;
-  readonly boxes: Readonly<Record<'panel' | 'dock', RefObject<HTMLDivElement>>>;
-}) {
-  const { model, view, card, boxes } = props;
-  const sheets = useSheets();
-  const { overlays } = useApp();
-  const stopped = view.s === 'stopped' ? view : null;
-  if (stopped !== null && !model.live && !card) {
-    return (
-      <div ref={boxes.panel} class={styles.panel}>
-        <StoppedPanel model={model} ended={stopped.ended === true} />
-      </div>
-    );
-  }
-  return (
-    <Controls
-      model={model}
-      view={view}
-      // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
-      // (BUG-PLY-13); the channel list covers them.
-      shown={props.shown}
-      host={props.host}
-      files={props.files}
-      ended={stopped !== null && card}
-      panel={
-        !panelUp(view) || card ? undefined : (
-          <div ref={boxes.dock}>
-            {view.s === 'failed' ? (
-              <FailurePanel model={model} view={view} />
-            ) : (
-              <StoppedPanel model={model} ended={false} />
-            )}
-            {view.s === 'failed' && model.sources !== null && (
-              <SourceOffers
-                sources={model.sources}
-                openSheet={() => sheets.open((part) => part.openSourcesSheet(overlays, model))}
-              />
-            )}
-          </div>
-        )
-      }
-    />
   );
 }
 

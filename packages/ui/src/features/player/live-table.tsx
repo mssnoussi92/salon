@@ -169,13 +169,17 @@ function LastKey(props: {
   /** The wide table's, while a channel plays: a plate with its name under it. */
   readonly plate?: boolean;
   readonly keys?: boolean;
+  /** Its place by keys. */
+  readonly order?: number;
+  /** The plate says it: the TV's line under a failure. */
+  readonly bare?: boolean;
 }) {
-  const { model, last, plate = false, keys = true } = props;
+  const { model, last, plate = false, keys = true, order = 1, bare = false } = props;
   const { t } = useTranslator();
   return (
     <Part
       id="last-channel"
-      order={1}
+      order={order}
       keys={keys}
       class={cx(plate ? styles.lastPlate : styles.key, styles.last)}
       label={t('player.table.back.to', last.title)}
@@ -185,19 +189,26 @@ function LastKey(props: {
       <span class={styles.lastArt}>
         <Plate name={last.title} logo={last.image} />
       </span>
-      <span class={styles.lastWords}>
-        {!plate && <span class={styles.backTo}>{t('player.table.back')} </span>}
-        <ProviderText as="span" text={last.title} class={cx(styles.lastName, truncate)} />
-      </span>
+      {!bare && (
+        <span class={styles.lastWords}>
+          {!plate && <span class={styles.backTo}>{t('player.table.back')} </span>}
+          <ProviderText as="span" text={last.title} class={cx(styles.lastName, truncate)} />
+        </span>
+      )}
     </Part>
   );
 }
 
 /** One half of the rocker. */
-function RockerKey({ model, step }: { readonly model: PlayerModel; readonly step: 1 | -1 }) {
+function RockerKey(props: {
+  readonly model: PlayerModel;
+  readonly step: 1 | -1;
+  readonly order: number;
+}) {
+  const { model, step, order } = props;
   const { t } = useTranslator();
   const up = step === 1;
-  const ref = useFocusItem(up ? 'channel-up' : 'channel-down', { order: up ? 5 : 6 });
+  const ref = useFocusItem(up ? 'channel-up' : 'channel-down', { order });
   return (
     <button
       ref={ref}
@@ -216,11 +227,11 @@ function Rocker({ model, lying }: { readonly model: PlayerModel; readonly lying:
   const { t } = useTranslator();
   return (
     <span class={styles.rocker}>
-      <RockerKey model={model} step={lying ? -1 : 1} />
+      <RockerKey model={model} step={lying ? -1 : 1} order={5} />
       <span class={styles.rockerWord} aria-hidden="true">
         {t('player.table.channel')}
       </span>
-      <RockerKey model={model} step={lying ? 1 : -1} />
+      <RockerKey model={model} step={lying ? 1 : -1} order={6} />
     </span>
   );
 }
@@ -438,16 +449,17 @@ function Said({ model, on }: { readonly model: PlayerModel; readonly on: boolean
   );
 }
 
-/** The channel's keys while nothing plays: in the places they have on touch, and here with ⋯ More. */
-function LaptopKeys({ model, fullscreen, more }: LiveTableProps) {
+/** The channel's keys while nothing plays (05 §4.14): in the places they have on touch, and here with ⋯ More. */
+function HaltedKeys({ model, layout, fullscreen, more }: LiveTableProps) {
+  const tv = layout === 'tv';
   const last = useStore(model.lastWatched);
   return (
     <>
       {model.guide !== null && <ListKey model={model} words />}
       {model.canZap && <Rocker model={model} lying />}
-      {last !== null && <LastKey model={model} last={last} plate={false} />}
-      {more !== null && <MoreKey more={more} order={7} />}
-      {fullscreen.enabled && <FullKey fullscreen={fullscreen} words={false} order={8} />}
+      {last !== null && <LastKey model={model} last={last} order={7} bare={tv} />}
+      {more !== null && <MoreKey more={more} order={8} words={tv} />}
+      {fullscreen.enabled && <FullKey fullscreen={fullscreen} words={false} order={9} />}
     </>
   );
 }
@@ -465,11 +477,12 @@ export function LiveTable(props: LiveTableProps) {
       on={on}
       halt={halt}
       box={props.box}
+      pointer={wide && props.keys}
       words={!wide && <TouchWords {...props} />}
       keysClass={cx(playerStyles.liveRow, plays && styles.block3)}
       {...(plays ? { entry: 'middle' } : {})}
       keys={
-        plays ? <Wide {...props} /> : wide ? <LaptopKeys {...props} /> : <TouchKeys {...props} />
+        plays ? <Wide {...props} /> : wide ? <HaltedKeys {...props} /> : <TouchKeys {...props} />
       }
       after={<Said model={model} on={on} />}
     >

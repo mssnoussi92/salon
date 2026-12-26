@@ -14,7 +14,6 @@ import {
 } from '@salon/core/ports';
 import type { AccountId } from '@salon/core/domain';
 import type { AppServices } from '../../shell/types.ts';
-import { codeOf } from '../series-detail/episodes.ts';
 import type { PlayerSources } from './types.ts';
 
 /** An answer this soon stands first and takes the focus; a later one stands last, and doesn't. */
@@ -22,7 +21,8 @@ const SOON_MS = 1_000;
 
 export interface NextElsewhere {
   /** "S02E05". */
-  readonly code: string;
+  readonly season: number;
+  readonly number: number;
   /** Its account's, as screens show it (US-10). */
   readonly nickname: string;
   readonly ctx: PlayContext;
@@ -73,7 +73,8 @@ export function watchNextElsewhere(deps: {
       const at = servicesOf(accountId).library?.resumeAt(itemKey);
       const start = at === undefined ? {} : { startAtSec: at };
       offer.set({
-        code: codeOf(found.episode),
+        season: found.episode.season,
+        number: found.episode.number,
         nickname,
         ctx: { accountId, item, itemKey, langHint, seriesId, ...start },
         soon: clock.monotonic() - since <= SOON_MS,

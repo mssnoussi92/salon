@@ -5,8 +5,10 @@
 import type { InputEvent } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import type { ComponentChildren, RefObject } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { useStore } from '../../shell/use-store.ts';
 import { ScrollHint } from './controls.tsx';
 import { HaltBlock, HaltKeys, type Halt } from './halt.tsx';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
@@ -27,6 +29,8 @@ export interface TableFrameProps {
   readonly box: RefObject<HTMLDivElement>;
   readonly words: ComponentChildren;
   readonly keys: ComponentChildren;
+  /** A pointer is there: Back is a key too (05 §5.6). */
+  readonly pointer: boolean;
   readonly keysClass?: string | undefined;
   /** The key that Down from the picture enters. */
   readonly entry?: string;
@@ -35,24 +39,54 @@ export interface TableFrameProps {
   readonly after?: ComponentChildren;
 }
 
+/**
+ * On the TV the keys stand on one line, whatever the language, the track and the failure make of their words:
+ * when they are too long for it, the player's keys keep their icons (05 §4.14).
+ */
+function useOneLine(model: PlayerModel, on: boolean): RefObject<HTMLDivElement> {
+  const line = useRef<HTMLDivElement>(null);
+  // The keys' words follow it by themselves; all else that changes them draws the table again.
+  useStore(model.tracks);
+  useLayoutEffect(() => {
+    const row = line.current?.lastElementChild;
+    if (!on || !row) return undefined;
+    let gone = false;
+    const fit = (): void => {
+      if (gone) return;
+      row.removeAttribute('data-tight');
+      if (row.scrollWidth > row.clientWidth + 1) row.setAttribute('data-tight', '');
+    };
+    fit();
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(fit);
+    return () => {
+      gone = true;
+      row.removeAttribute('data-tight');
+    };
+  });
+  return line;
+}
+
 export function TableFrame(props: TableFrameProps) {
   const { id, model, layout, halt, entry } = props;
   const { engine, scoped } = useFocusEngine();
   const sheets = useSheets();
-  const laptop = layout === 'laptop';
+  const wide = isWide(layout);
   const tall = isTall(layout);
-  /** The laptop's channel still zaps with Up and Down, whichever key is lit (05 §4.14). */
+  const tv = layout === 'tv';
+  const line = useOneLine(model, tv && props.on && (halt !== null || !model.live));
+  /** With the remote and on the laptop a channel still zaps with Up and Down, whichever key is lit (05 §4.14). */
   const zaps = (event: InputEvent): ActionResult => {
     if (halt === null) return undefined;
-    if (!laptop || !model.canZap) {
-      // Nothing is under one line of keys, or a film's end: not the picture, which has gone.
-      return event.action === 'down' && (!tall || halt.alone === true) ? true : undefined;
-    }
     const { action, phase } = event;
+    if (!wide || !model.canZap) {
+      // Nothing is under one line of keys, or a film's end: not the picture, which has gone. Over them the
+      // TV has only words.
+      const nowhere = action === 'down' ? !tall || halt.alone === true : action === 'up' && tv;
+      return nowhere ? true : undefined;
+    }
     if (action !== 'up' && action !== 'down') return undefined;
-    // Offers stand over the keys: Up goes to them.
-    const { run } = halt;
-    if (action === 'up' && run?.s === 'offers') return undefined;
+    // Offers stand over the laptop's keys: Up goes to them.
+    if (!tv && action === 'up' && halt.run?.s === 'offers') return undefined;
     if (phase !== 'up') model.zap(action === 'up' ? 1 : -1, 'key');
     return true;
   };
@@ -62,7 +96,7 @@ export function TableFrame(props: TableFrameProps) {
         playerStyles.slot,
         styles.table,
         styles[layout],
-        !isWide(layout) && (tall ? styles.tall : styles.low),
+        !wide && (tall ? styles.tall : styles.low),
         !model.live && styles.film,
       )}
       data-on={props.on ? '' : undefined}
@@ -70,14 +104,14 @@ export function TableFrame(props: TableFrameProps) {
       // No accounts to tell of: what to do is all there is.
       data-bare={halt !== null && halt.run === null ? '' : undefined}
       // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).
-      data-covers={isWide(layout) || layout === 'side' ? '' : undefined}
+      data-covers={wide || layout === 'side' ? '' : undefined}
     >
-      <div class={styles.page}>
+      <div ref={line} class={styles.page}>
         {halt === null ? (
           props.words
         ) : (
           <div class={styles.halt}>
-            <HaltBlock halt={halt} model={model} lying={!tall} side={layout === 'side'} />
+            <HaltBlock halt={halt} model={model} lying={!tall} layout={layout} />
             <ScrollHint />
           </div>
         )}
@@ -88,7 +122,15 @@ export function TableFrame(props: TableFrameProps) {
           order={3}
           onAction={zaps}
         >
-          {halt !== null && <HaltKeys halt={halt} model={model} lying={!tall} box={props.box} />}
+          {halt !== null && (
+            <HaltKeys
+              halt={halt}
+              model={model}
+              lying={!tall}
+              pointer={props.pointer}
+              box={props.box}
+            />
+          )}
           {halt?.alone !== true && (
             <FocusZone
               id={id}
@@ -98,12 +140,14 @@ export function TableFrame(props: TableFrameProps) {
               {...(entry === undefined ? {} : { defaultChild: entry })}
               onAction={(event) =>
                 // Under it is the picture, where Up and Down would zap instead of coming back (US-51c).
-                event.action === 'down' && !laptop && panelUp(model.view.get()) ? true : undefined
+                event.action === 'down' && !wide && panelUp(model.view.get()) ? true : undefined
               }
               onBack={() => {
                 if (!sheets.cancel()) {
-                  if (panelUp(model.view.get())) engine.focus(scoped('panel'));
-                  else if (model.live) engine.focus(scoped('picture'));
+                  const panel = panelUp(model.view.get());
+                  // The remote's Back leaves from any key (05 §4.14).
+                  if (panel && !tv) engine.focus(scoped('panel'));
+                  else if (model.live && !panel) engine.focus(scoped('picture'));
                   else return false;
                 }
                 return true;

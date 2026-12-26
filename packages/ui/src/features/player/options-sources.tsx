@@ -1,4 +1,4 @@
-// Sources in the TV's options sheet (UI-18; J6; 05 §4.11.3): one row per saved account, the first source's own
+// Sources in the TV's options sheet (UI-18; J6; 05 §4.11.1, §4.11.3): one row per saved account, the first source's own
 // at the top, in the same place from the start. No account is asked before the remote reaches the rows;
 // then each says what it found. An account with one sure copy keeps its one row; one with several, or
 // with an unsure one, has a row for each, which says which. OK on an account still being read plays its copy
@@ -13,7 +13,7 @@ import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
-import type { PlayerModel } from './player-model.ts';
+import { panelUp, type PlayerModel } from './player-model.ts';
 import {
   COPY_LABEL_KEYS,
   copyLabel,
@@ -27,11 +27,11 @@ const NO_ACCOUNTS: PlayerSourcesModel['accounts'] = writable([]);
 const NOWHERE = writable<null>(null);
 const PREFIX = 'source-';
 
-/** The search, from the first time the focus is on one of the rows until the sheet or the channel goes. */
+/** The search, from the first time the focus is on one of the rows until the sheet or the item goes. */
 function useSearch(
   sheet: string,
   sources: PlayerSourcesModel | null,
-  channel: string | undefined,
+  item: string,
 ): OtherSourcesList | null {
   const { engine, scoped } = useFocusEngine();
   const [list, setList] = useState<OtherSourcesList | null>(null);
@@ -52,28 +52,31 @@ function useSearch(
       ac.abort();
       setList(null);
     };
-  }, [engine, scoped, sheet, sources, channel]);
+  }, [engine, scoped, sheet, sources, item]);
   return list;
 }
 
 /** The rows under "Sources", none without `sources`. `then`: the sheet goes first. */
 export function useSourceRows(
   sheet: string,
-  { channel: onScreen }: PlayerModel,
+  model: PlayerModel,
   sources: PlayerSourcesModel | null,
   then: (act: () => void) => () => void,
 ): readonly SideSheetRow[] {
   const { t } = useTranslator();
   const views = useStore(sources?.accounts ?? NO_ACCOUNTS);
   const on = useStore(sources?.on ?? NOWHERE);
-  const channel = useStore(onScreen)?.itemKey;
-  const list = useSearch(sheet, sources, channel);
+  const channel = useStore(model.channel)?.itemKey;
+  const film = useStore(model.onScreen).itemKey;
+  const item = channel ?? film;
+  const failed = panelUp(useStore(model.view));
+  const list = useSearch(sheet, sources, item);
   const found = useStore(list?.rows ?? NO_ROWS);
   /** The account pressed while it was being read. */
   const wanted = useRef<AccountId | null>(null);
   useEffect(() => {
     wanted.current = null;
-  }, [channel]);
+  }, [item]);
 
   const origin = list?.origin.accountId ?? on?.origin;
   const playing = list === null ? null : list.playing;
@@ -97,12 +100,15 @@ export function useSourceRows(
     const key = `${PREFIX}${String(at)}`;
     const said = t('player.sources.playing');
     if (isOrigin) {
-      const plays = list === null ? on.playing === id : playing?.itemKey === list.origin.itemKey;
+      const plays =
+        list === null
+          ? on.playing === id && !failed
+          : playing !== null && playing.itemKey === list.origin.itemKey;
       rows.push({
         id: key,
         icon: 'play',
         label,
-        ...(plays ? { value: said } : {}),
+        ...(plays || failed ? { value: plays ? said : t('player.sources.retry') } : {}),
         onPress: then(() => {
           if (!plays) sources?.retry();
         }),
@@ -111,7 +117,7 @@ export function useSourceRows(
       const word = row === undefined ? null : row.word;
       const value =
         row === undefined
-          ? on.playing === id
+          ? on.playing === id && !failed
             ? said
             : undefined
           : word !== null

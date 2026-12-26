@@ -1,8 +1,7 @@
 // The player's controls on their table (UI-18; 05 §4.11.3, §4.11.4, §4.14): the round keys at the
 // top, what stands on the middle of the picture, and the table with the words and the keys (./live-table.tsx,
 // ./film-table.tsx). When nothing plays, the wall's words are here on touch, and the table says and offers
-// the rest over the same keys (./halt.tsx). On the TV, a channel that plays: the table alone. Its films, and
-// what it says when nothing plays, are still ./controls.tsx's.
+// the rest over the same keys (./halt.tsx). The TV has the table alone, and for a pointer on a film Back.
 import type { ComponentChildren, RefObject } from 'preact';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
@@ -88,8 +87,8 @@ export function TableControls(props: TableControlsProps) {
   const starting = useStore(model.stepped) && view.s === 'starting';
   const keys = !tv || props.pointed;
   const table = { model, view, layout, on, fullscreen, keys, more, halt, box };
-  // The laptop's wall has its own line at the top: Back is a key of the table then.
-  const top = !tv && (touch || halt === null);
+  // On a wall that the shell draws, Back is a key of the table.
+  const top = touch || (halt === null && (!tv || (film && keys)));
   return (
     <div class={styles.overlay} data-shown={shown ? '' : undefined} data-layout={layout}>
       <FocusZone
@@ -98,7 +97,7 @@ export function TableControls(props: TableControlsProps) {
         class={styles.controls}
         defaultChild={film ? 'seek' : tv ? 'live-row' : 'top'}
         // Up from the top bar stays there: the picture below the controls is not a place to go.
-        {...(tv ? {} : { next: { up: 'top' } })}
+        {...(top ? { next: { up: 'top' } } : {})}
         onAction={(event) => handleKey(host, event, 'control')}
       >
         {top && (

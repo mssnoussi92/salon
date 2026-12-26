@@ -97,15 +97,20 @@ export function FullKey(props: {
   );
 }
 
-/** ⋯ More as a round key of the table: the laptop's. */
-export function MoreKey(props: { readonly more: MoreMenuControl; readonly order: number }) {
+/** ⋯ More as a key of the table: round on the laptop, with its word on the TV. */
+export function MoreKey(props: {
+  readonly more: MoreMenuControl;
+  readonly order: number;
+  readonly words?: boolean;
+}) {
   const { t } = useTranslator();
-  const { more, order } = props;
+  const { more, order, words = false } = props;
   return (
     <Key
       id="more"
       icon="more"
       label={t('player.more')}
+      {...(words ? { word: t('player.table.more') } : {})}
       order={order}
       sheet={{ expanded: more.expanded }}
       onPress={() => more.open()}
