@@ -195,7 +195,7 @@ export function TitleLine({
           }}
           class={styles.lineKeys}
         >
-          {!top && (
+          {!top && said?.onBack !== null && (
             <RoundKey
               id="back"
               order={0}
@@ -203,7 +203,7 @@ export function TitleLine({
               name={t('header.back')}
               class={styles.back}
               onPress={() =>
-                said?.onBack === undefined ? void app.navigation.back() : said.onBack()
+                typeof said?.onBack === 'function' ? said.onBack() : void app.navigation.back()
               }
             />
           )}

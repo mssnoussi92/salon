@@ -12,7 +12,9 @@
   padding-inline-end: var(--page-margin-inline);
 }
 
+/* The plain stage takes the page's top margin back (05 §3.2): it is written here. */
 :root[data-ui='tv'] .page {
+  padding-block-start: calc(var(--page-margin-block) + var(--space-4));
   padding-block-end: var(--page-margin-block);
 }
 

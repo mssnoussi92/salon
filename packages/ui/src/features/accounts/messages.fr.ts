@@ -8,9 +8,9 @@ export const accountsFr = {
   'accounts.add': 'Ajouter un compte',
   'accounts.send': 'Envoyer vers la TV',
   'accounts.intro':
-    'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
+    'Choisissez un compte pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.intro.tv':
-    'Les comptes enregistrés sur cet appareil. Appuyez sur OK sur l’un d’eux pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
+    'Appuyez sur OK sur un compte pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.list': 'Comptes enregistrés',
   'accounts.page':
     'Ce navigateur ne laisse pas Salon enregistrer de données : ce compte ne reste que jusqu’au rechargement de la page.',

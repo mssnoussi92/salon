@@ -17,7 +17,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
+import { useStage, useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { Window } from '../../shell/touch/window.tsx';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -92,6 +92,7 @@ function OnTable({ model }: { readonly model: WelcomeModel }) {
   const silent = useStore(model.silent);
   const { asking, asked, again } = useAgain(model);
   const pressed = useRef(false);
+  useStage({ tableTop: 768 });
   useWall({ size: 1, title: greeting, sentence, facts: note, window });
   // The interface mode was changed on this screen (US-15 AC4): the key that had the focus is gone.
   useLayoutEffect(() => {
@@ -167,7 +168,7 @@ function OnPage({ model }: { readonly model: WelcomeModel }) {
   const { asking, again } = useAgain(model);
   const upright = useTouchLayout(useUiMode()) !== 'landscape';
   const pages = useMediaQuery(PAGES_QUERY, false);
-  useTitleLine({ title: t('shell.app.name') });
+  useTitleLine({ title: t('shell.app.name'), onBack: null });
   const about: ComponentChildren = (
     <Button
       id="about"

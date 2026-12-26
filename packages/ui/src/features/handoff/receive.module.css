@@ -24,6 +24,8 @@
 :root[data-ui='tv'] .page {
   --ring-room: 1rem;
   --row-pad: 1.5rem;
+  --box-size: 2.5rem;
+  --box-gap: 1.5rem;
 
   padding-block-start: 3.25rem;
   padding-block-end: 0;
@@ -97,6 +99,11 @@
 .keys > * {
   margin-block-start: var(--space-3);
   margin-inline-end: var(--space-4);
+}
+
+/* 88 TV px, as in the picture. */
+:root[data-ui='tv'] .keys {
+  --control-height: 5.5rem;
 }
 
 :root[data-ui='tv'] .keys > * {

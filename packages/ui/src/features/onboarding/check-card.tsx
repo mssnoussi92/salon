@@ -25,7 +25,6 @@ import { writable } from '@salon/core/ports';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { StatusBadge } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
-import { cx } from '../../components/control.ts';
 import { Notice } from '../../components/feedback.tsx';
 import { TextField } from '../../components/field.tsx';
 import { Dialog } from '../../components/overlays.tsx';
@@ -447,10 +446,7 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
       : null,
   );
   return (
-    <section
-      class={cx(styles.step, walled && styles.walled)}
-      aria-label={t('onboarding.card.title')}
-    >
+    <section class={walled ? styles.walled : undefined} aria-label={t('onboarding.card.title')}>
       <FocusZone id="check" layout="column" onBack={back}>
         {walled ? (
           ui === 'desktop' && (

@@ -20,8 +20,8 @@ import type {
   LibraryKey,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
-import type { SendToTvEntry } from '../accounts/types.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
+import type { SendToTvEntry } from '../handoff/send-entry.ts';
 import type { LoginFields, PasteReader, ServerChange } from './fields.ts';
 
 export type { LoginField, LoginFields, PasteReader, ServerChange } from './fields.ts';

@@ -202,8 +202,9 @@ export interface NoticeLine {
 /** Touch: the line at the top (05 §3.6). The shell adds ‹ Back one level down, else the accounts button. */
 export interface TitleLine {
   readonly title: string;
-  /** ‹ Back's step inside the page: the check card's to its form (05 §4.2). Without it, the page before. */
-  readonly onBack?: () => void;
+  /** ‹ Back's step inside the page: the check card's to its form (05 §4.2). Without it, the page before;
+   * null: no ‹ Back, for the first page (Welcome). */
+  readonly onBack?: (() => void) | null;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
   /**

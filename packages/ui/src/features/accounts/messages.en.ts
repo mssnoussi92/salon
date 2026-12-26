@@ -9,10 +9,10 @@ export const accountsEn = {
   /** US-05b: Accounts' top action with the companion, after Add account (05 §4.4). */
   'accounts.send': 'Send to TV',
   'accounts.intro':
-    'The accounts saved on this device. Choose one to use it, replace its details, see its status, rename it or delete it.',
+    'Choose one to use it, replace its details, see its status, rename it or delete it.',
   /** TV: OK on a row opens its menu (05 §4.4 TV wireframe's line under the list). */
   'accounts.intro.tv':
-    'The accounts saved on this device. Press OK on one to use it, replace its details, see its status, rename it or delete it.',
+    'Press OK on one to use it, replace its details, see its status, rename it or delete it.',
   /** The list's accessible name (05 §7.3). */
   'accounts.list': 'Saved accounts',
   /** The browser keeps no data for Salon (03 §6.4): the account lives for the page's life. */

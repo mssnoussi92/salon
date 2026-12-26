@@ -46,7 +46,7 @@ import {
 } from '@salon/core/ports';
 import { isolate } from '../../i18n/bidi.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
-import type { SendToTvEntry } from '../accounts/types.ts';
+import type { SendToTvEntry } from '../handoff/send-entry.ts';
 import { HOME_ROUTE, pathAfterAccountSaved } from '../languages/first-run.ts';
 import { createPasteReading, type PasteWait } from './paste-reading.ts';
 import type {

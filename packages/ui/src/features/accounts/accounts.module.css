@@ -10,6 +10,7 @@
 .page {
   --ring-room: 0.5rem;
   --row-pad: var(--space-2);
+  --key-gap: var(--space-3);
 
   display: flex;
   flex-direction: column;
@@ -26,6 +27,7 @@
 :root[data-ui='tv'] .page {
   --ring-room: 1rem;
   --row-pad: 1rem;
+  --key-gap: 1.5rem;
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
 
@@ -38,6 +40,10 @@
   --ring-room: 0rem;
   --row-pad: 0rem;
 
+  /* Between the title's line and the table, whose room the shell keeps around the screen. */
+  block-size: calc(
+    var(--viewport-block-size) - var(--screen-top, 0rem) - var(--nav-block-end-size, 0rem)
+  );
   padding-block-end: 0;
 }
 
@@ -57,7 +63,7 @@
 
 .top > * {
   margin-block-end: var(--space-3);
-  margin-inline-end: var(--space-3);
+  margin-inline-end: var(--key-gap);
 }
 
 .intro {

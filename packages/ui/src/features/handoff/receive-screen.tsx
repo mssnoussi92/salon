@@ -497,7 +497,7 @@ function Received(props: {
         <FocusZone id="rows" layout="column" reveal={reveal} class={styles.rows}>
           {!none && counts.canKeep >= 2 && <AllRow model={model} counts={counts} />}
           {accounts.map((row, index) => (
-            <div key={row.key} class={styles.rowSlot}>
+            <div key={row.key}>
               <ReceivedRow model={model} row={row} index={index} />
               {row.offer !== null && !row.kept && (
                 <OfferBox model={model} row={row} offer={row.offer} index={index} />

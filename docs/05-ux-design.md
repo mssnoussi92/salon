@@ -821,7 +821,7 @@ Pictures: [`tv-welcome`](design/tv-welcome.webp), [`tv-welcome-no-server`](desig
 
 **The look** (OD-22)
 - **TV:** the plain stage (§3.2): the title "Add an account" is in the table, the fields stand in one column of 880 TV px, 72 high, 24 apart, the label above each; **Check account** closes the column. A side sheet is never opened over a form. The system keyboard covers the lower half: the field being edited scrolls to the upper half first.
-- **The check card** takes the wall (376): the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows, the nickname's field, then its keys. A refused check says why on the wall and has its next step as the first key.
+- **The check card** takes the wall (376): the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows, the nickname's field, then its keys. A check that failed stays on the plain stage: why, then its next step, focused.
 - **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). ‹ Back on the check card, and the phone's own Back, return to the form. A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step.
 
 **Fields:** Server address · Username · Password (masked, **Show**/**Hide** button). The nickname comes on the check card, pre-filled with the host and today's date (US-04 AC1).

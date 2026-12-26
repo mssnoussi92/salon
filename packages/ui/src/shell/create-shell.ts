@@ -217,7 +217,7 @@ export function createShell(options: ShellOptions): Shell {
     let outcome: BackOutcome = 'root';
     const inside = stage.parts.titleLine.get()?.onBack;
     if (overlays.closeTopDialog()) outcome = 'overlay';
-    else if (inside !== undefined) {
+    else if (typeof inside === 'function') {
       // Touch: a step inside the page, as the title line's ‹ Back.
       inside();
       outcome = 'screen';

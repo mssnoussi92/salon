@@ -87,7 +87,16 @@
 }
 
 .codeBox {
-  inline-size: 60%;
+  inline-size: 81%;
+}
+
+/* On a wall the window is tall: the mark fills it as in the picture (05 §4.1). */
+:root[data-ui='desktop'] .mark {
+  font-size: 15rem;
+}
+
+:root[data-ui='tv'] .mark {
+  font-size: 23.5rem;
 }
 
 /* ---- The laptop's layers (stage/window.tsx) ---- */

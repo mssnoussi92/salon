@@ -70,7 +70,7 @@ export function QrCode({ text }: QrCodeProps) {
   const shown = drawn !== null && drawn.text === text ? drawn : null;
   const box = shown === null ? 0 : shown.size + 2 * QUIET;
   return (
-    <div class={styles.qr}>
+    <div>
       {shown !== null && (
         <svg
           class={styles.qrImage}

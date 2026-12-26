@@ -43,7 +43,14 @@ for (const [mode, width, height] of SCREENS) {
           await atRest();
           expectNothingSideways();
           if (locale !== 'pseudo') expectKeysWhole();
-          if (mode !== 'touch') expectFocusShown(mode);
+          if (mode === 'touch') {
+            // The first page: nothing to go back to.
+            expect(document.querySelector('header button')).toBeNull();
+            return;
+          }
+          expectFocusShown(mode);
+          // The wall's words and the window stand over the table's edge, never under it.
+          expect(document.querySelector('[data-top]')?.getAttribute('data-top')).toBe('768');
         });
       }
 

@@ -72,6 +72,10 @@ for (const [mode, width, height] of SCREENS) {
         if (mode === 'touch') return;
         expect(s.focused()).toBe('check-now');
         expectFocusShown(mode);
+        // The title is on the table, whole.
+        const title = document.querySelector('main h1')?.getBoundingClientRect().top ?? 0;
+        const table = document.querySelector('main')?.getBoundingClientRect().top ?? 0;
+        expect(title).toBeGreaterThanOrEqual(table);
       });
     });
   }

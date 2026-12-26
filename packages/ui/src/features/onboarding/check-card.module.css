@@ -104,7 +104,12 @@
 
 /* The name's field, or what a Replace keeps (US-08). */
 .below {
+  max-inline-size: 40rem;
   margin-block-end: var(--space-5);
+}
+
+:root[data-ui='tv'] .below {
+  max-inline-size: 55rem;
 }
 
 /* Each key in a slot, so that a disabled one's reason sits under it. */
@@ -117,6 +122,10 @@
 .slot {
   margin-block-end: var(--space-3);
   margin-inline-end: var(--space-4);
+}
+
+:root[data-ui='tv'] .slot {
+  margin-inline-end: 1.5rem;
 }
 
 :root[data-ui='touch'] .actions {
