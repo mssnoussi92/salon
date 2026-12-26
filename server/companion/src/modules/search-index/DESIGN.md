@@ -25,6 +25,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `worker-end.ts` | both | Ends the worker at once, but never while it makes a gzip or gunzip stream (`CHORE-CMP-20`) | here, tested |
 | `clock.ts` | both | Core's `Clock` on Node's own time | here |
 | `builds.ts` | main | The one build, and the ones that ended badly a moment ago | here, tested |
+| `server-days.ts` | main | When each provider's server had its build of the day (§3) | here, tested |
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `fill-file.ts` | the film database's worker | Writes a finished file again, with TMDB's facts where a title says nothing (`CMP-06`) | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
@@ -39,7 +40,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 
 | Request | Answer |
 |---|---|
-| `POST /api/v1/index/builds` with what `CompanionClient.index.ensure` is given, `{ type, config, secrets }` | **202** `building`: started or joined. **200** `ready` or `failed` (§3). **503** `build-running`, `Retry-After: 15`. **400** `invalid-body` with the names of the fields |
+| `POST /api/v1/index/builds` with what `CompanionClient.index.ensure` is given, `{ type, config, secrets }` | **202** `building`: started or joined. **200** `ready` or `failed` (§3). **503** `build-running`, `Retry-After: 15`. **409** `server-day-used`, `Retry-After`: only with `onceADay: true` (§3). **400** `invalid-body` with the names of the fields |
 | `GET /api/v1/index/:indexId` | **200** the state; **404** `not-found` |
 | `POST /api/v1/index/builds/:indexId/cancel` with `{}` | **204**, always |
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
@@ -65,10 +66,12 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 
 - **`builtAt` means it can be searched**, whatever the state. A refresh and a failure both keep the last good file, so the search never goes away because an update does.
 - **A file made by other rules is an old file** (`CHORE-SEARCH-17`), however new it is: it answers, and the next request for a build starts one. Nothing starts by itself, and the device isn't told: it asks when what it knows is 24 h old (`core/app/search/DESIGN.md` §3), so the titles of before last a day at most where Search is used. To say it in the answer would take a new field of the contract. The build that follows writes today's rules, so there is one more build after such a release, not one per request; one that fails rests like any other.
+- **Once a day a provider's server, when nobody asked for the build** (`US-72`; OD-30 item 2; AM-74): Movies or Series that opens sends `onceADay`. Where the table says "starts" or 503, it gets 409 when, in the last 24 h and for any account on that server, a build asked for in this way has started, however it ended, or any other has given an index. Before the 503: to wait for the build that runs would be for nothing. Search, a smart category and Settings go without the part, and are never refused by it.
+- **The days are on the disk** (`server-days.ts`), in `server-days.json` beside the indexes: `{"<HMAC of the server>": <epoch ms>}`, 0600, written whole before the build starts. A damaged file, or one that can't be written, costs one build too many, never a refusal; so does a date in the future, after the clock was moved back.
 - **Why the second account isn't queued.** Its login would wait in the server's memory while another build runs; US-37 AC3 allows it "only while the build runs". The device keeps its own logins and asks again: the account in use first, the others after (`CORE-16`).
 - **Why a failure rests for 5 minutes.** Two devices with Search open would otherwise ask a provider that refuses them in a loop. A stopped build rests too: it was stopped for a film (§8), and the phone in the next room would bring it back at once. The price: a search opened in those minutes looks in the categories already opened, as it does before the first build.
 - **Except after `AUTH_REFUSED`, for another login** (review of PR #91; M20). The index ID holds no password, so a corrected one would be told `AUTH_REFUSED` for 5 minutes. The companion keeps an HMAC of the refused login in memory for that time, and nothing else of it: the same login rests, another one builds.
-- **All of it but the file is in memory,** so a restart forgets the rests. One exception (review of PR #98): a build puts an empty part file in the folder before its worker starts, and a normal stop removes it. One found at the start is a build that ended the companion with it (§6): that index rests for 5 minutes with `UNKNOWN`, like any failure, instead of ending the companion again at once.
+- **All of it but the file and the servers' days is in memory,** so a restart forgets the rests. One exception (review of PR #98): a build puts an empty part file in the folder before its worker starts, and a normal stop removes it. One found at the start is a build that ended the companion with it (§6): that index rests for 5 minutes with `UNKNOWN`, like any failure, instead of ending the companion again at once.
 
 ## 4. Which index is whose
 
