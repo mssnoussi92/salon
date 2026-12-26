@@ -56,14 +56,19 @@ jobs:
 
       - name: The apps, lint and the unit tests
         run: |
+          set -o pipefail
           export JAVA_HOME="${JAVA_HOME_17_X64}"
-          run() { gradle -p apps/android --no-daemon --console=plain "$@"; }
-          # The Maven repositories refuse a request now and then: the downloads get three tries.
-          for try in 1 2 3; do
-            if run assembleProductionRelease assembleStagingRelease assembleCheckRelease assembleCheckReleaseAndroidTest; then break; fi
-            if [ "${try}" = 3 ]; then exit 1; fi
-            sleep 30
-          done
+          # The Maven repositories refuse a request now and then: a download that failed gets three
+          # tries. Anything else (the code, lint, a test) fails at once.
+          run() {
+            for try in 1 2 3; do
+              if gradle -p apps/android --no-daemon --console=plain "$@" 2>&1 | tee gradle.txt; then return 0; fi
+              if [ "${try}" = 3 ] || ! grep -qE 'Could not (GET|HEAD|download|resolve)|Failed to fetch maven artifact' gradle.txt; then return 1; fi
+              echo "A download failed (try ${try})."
+              sleep 60
+            done
+          }
+          run assembleProductionRelease assembleStagingRelease assembleCheckRelease assembleCheckReleaseAndroidTest
           run lintCheckRelease testCheckReleaseUnitTest
 
       - name: What came out
@@ -180,6 +185,12 @@ jobs:
         run: |
           adb -s emulator-5554 shell settings put global window_animation_scale 0
           adb -s emulator-5554 shell dumpsys webviewupdate | grep -i 'current webview package' || true
+          # The WebView of the Android 16 image is a developers' build: it ends the app when one of
+          # Chromium's own checks finds a stale pointer in Chromium. Off, on this emulator only.
+          if [[ "${IMAGE}" == *android-36* ]]; then
+            adb -s emulator-5554 shell "echo '_ --disable-features=PartitionAllocUnretainedDanglingPtr' > /data/local/tmp/webview-command-line"
+            adb -s emulator-5554 shell chmod 644 /data/local/tmp/webview-command-line
+          fi
           adb -s emulator-5554 install -t apk/salon-check.apk
           adb -s emulator-5554 install -t apk/salon-check-tests.apk
           # `am instrument` ends with 0 even when a test fails: its words decide.
