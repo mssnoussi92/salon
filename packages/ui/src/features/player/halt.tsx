@@ -211,7 +211,6 @@ function useStoppedHalt(model: PlayerModel, view: PlayerView): Halt {
   const ended = view.s === 'stopped' && view.ended === true;
   const says = useStopSays(model, view.s === 'stopped', ended);
   const { next } = useFilmsBeside(model);
-  const nextEpisode = useStore(model.next);
   const picture = usePicture(model);
   const base = { lamp: 'low', alert: false, run: null, details: null, facts: [], picture } as const;
   if (ended && next !== null && model.films !== null) {
@@ -242,20 +241,9 @@ function useStoppedHalt(model: PlayerModel, view: PlayerView): Halt {
       ],
     };
   }
-  let { title } = says;
-  if (ended && nextEpisode !== null) {
-    const { episode, ctx } = nextEpisode;
-    const code = t(
-      'player.next.code',
-      format.number(episode.season),
-      format.number(episode.number),
-    );
-    const { name } = ctx.item;
-    title = t('player.next.title', code, /^S\d+E\d+$/.test(name) ? '' : name);
-  }
   return {
     ...base,
-    title,
+    title: says.title,
     sentence: says.sentence,
     actions: says.actions,
     main: says.actions[0]?.id,

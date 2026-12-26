@@ -398,7 +398,7 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 | **`US-71` b1. One star, one minute.** In review | After 3 and `UI-16`: the shared star and minute on the pages, Continue watching, Up next and favourites once; the card of one copy that a page makes when one account is left (§11); "Clear watch progress" by title | L6, L3 | M |
 | **`US-71` b2. Sources on the pages.** In review | After 4 and b1: Sources (§7) | L6 | M |
 | **`US-71` b3. A copy known not to play** | After b2: the page's Play (§7, P1 to P3) | L6 | S |
-| **`US-71` c. The next episode elsewhere** | After 5, which has built the offer on today's end screen: what is left is its place on the new one (`UI-16`; 05 §4.11.2) | L6 | S |
+| **`US-71` c. The next episode elsewhere** | After 5, which has built the offer: its short name on the new end screen (`UI-18`; 05 §4.11.2). In review. The TV's screen is `UI-18`'s | L6 | S |
 
 0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
 
