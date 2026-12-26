@@ -92,6 +92,8 @@ const inA = (): ItemSummary[] => [
   ...titles(5, 'Mothwing', 'en'),
   ...titles(10, 'Velvetine', 'adult'),
   ...titles(20, 'Fogmarch', 'none', {}, { kind: 'series' }),
+  ...titles(20, 'Brumeval', 'en', {}, { kind: 'series' }),
+  ...titles(1, 'Nullwick', 'en', {}, { kind: 'series' }),
 ];
 /** The same films under a list that says more, and nothing of them is missing. */
 const inB = (): ItemSummary[] => titles(40, 'Brumeval', 'comedy', FULL);
@@ -262,7 +264,8 @@ describe('the measure of what TMDB recognises', () => {
     ]);
     // The copy in the comedies takes 40 films out of the theme "others".
     expect(row(stdout, 0, 'theme "others"')[0]).toBe('130');
-    expect(row(stdout, 1, 'all')).toEqual(['20', '0', '0', '0', '-', '0', '20', '0', '0']);
+    expect(row(stdout, 1, 'no mark')).toEqual(['20', '0', '0', '0', '-', '0', '20', '0', '0']);
+    expect(stdout).toContain('It includes titles whose TMDB number from the provider was wrong');
     // What TMDB put into the first file isn't the provider's; its answers are the second's copies' too.
     expect(row(stdout, 2, 'all').slice(0, 4)).toEqual(['260', '90', '150', '100']);
     expect(row(stdout, 2, 'theme "others"')[0]).toBe('170');
@@ -282,6 +285,11 @@ describe('the measure of what TMDB recognises', () => {
     expect(all).not.toContain(state);
   });
 
+  it('gives no share, and no exact sum, that would tell how many a group under 10 has', () => {
+    // 20 sure and 1 not: 95 % would say "1".
+    expect(row(run.stdout, 1, 'English mark').slice(2, 6)).toEqual(['30', '20', '-', '<10']);
+  });
+
   it('changes no file, not even the part of a save that goes on', () => {
     expect(before.map(([name]) => name)).toContain('answers.bin.part');
     expect(after).toEqual(before);
@@ -289,9 +297,14 @@ describe('the measure of what TMDB recognises', () => {
 
   it('leaves a broken index out, and stops at broken answers instead of calling them "never asked"', async () => {
     await prepare();
-    writeFileSync(indexFileOf(indexes(), B), 'Brumeval');
+    // Its first block of 500 is good, and its last one isn't.
+    await putIndex(B, Array.from({ length: 6 }, () => titles(100, 'Mothwing', 'none')).flat());
+    const index = readFileSync(indexFileOf(indexes(), B));
+    index.writeUInt8(index.readUInt8(index.length - 6) ^ 1, index.length - 6);
+    writeFileSync(indexFileOf(indexes(), B), index);
     const { status, stdout } = runStep();
     expect(status).toBe(0);
+    expect(row(stdout, 2, 'all')[0]).toBe('220');
     expect(stdout).toContain('left out (broken, or too old): <10');
 
     const bytes = readFileSync(answers());

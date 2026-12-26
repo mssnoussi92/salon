@@ -75,19 +75,21 @@ const markBit = (tag: LangTag): number => 1 << (FIRST_MARK + LANG_TAGS.indexOf(t
 
 /** How many have exactly these bits. */
 type Tally = Map<number, number>;
-const addTo = (tally: Tally, bits: number): void => {
-  tally.set(bits, (tally.get(bits) ?? 0) + 1);
+const addTo = (tally: Tally, bits: number, times = 1): void => {
+  tally.set(bits, (tally.get(bits) ?? 0) + times);
 };
 
+/** Of one index, or of all. */
 interface Measured {
   /** By a hash of the kind, the words and the year: no name stays in memory. */
   readonly titles: Map<number, number>;
   readonly copies: Tally;
   adult: number;
-  files: number;
-  /** Of another format, broken, or made before the numbers were in the files. */
-  leftOut: number;
 }
+const nothingYet = (): Measured => ({ titles: new Map(), copies: new Map(), adult: 0 });
+const addTitle = ({ titles }: Measured, key: number, bits: number): void => {
+  titles.set(key, (titles.get(key) ?? 0) | bits);
+};
 
 type Question = ReturnType<typeof questionOf>;
 
@@ -132,8 +134,12 @@ function categoriesOf({ categories }: FileHeader) {
     categoryIds.flatMap((id) => about.get(`${kind}:${id}`) ?? []);
 }
 
-/** One index file: its lists of numbers, then its titles, a block of 500 at a time. */
-async function measureFile(path: string, cache: TmdbCache, all: Measured): Promise<boolean> {
+/**
+ * One index file: its lists of numbers, then its titles, a block of 500 at a time. Undefined for one
+ * of another format, made before the numbers were in the files, or broken, be it in its last block.
+ */
+async function measureFile(path: string, cache: TmdbCache): Promise<Measured | undefined> {
+  const own = nothingYet();
   const read = await fromFile(path, async (file) => {
     const { header, end } = await headerIn(file);
     const { matcher, facts: lists = {}, counts } = header;
@@ -179,7 +185,7 @@ async function measureFile(path: string, cache: TmdbCache, all: Measured): Promi
         const item = tmdbId > 0 ? { ...listed, tmdbId } : listed;
         const its = categoriesIn(item);
         if (item.adult === true || its.some(({ isAdult }) => isAdult)) {
-          all.adult += 1;
+          own.adult += 1;
           continue;
         }
         const tags = [...new Set(its.flatMap(({ langTags }) => langTags))];
@@ -207,27 +213,34 @@ async function measureFile(path: string, cache: TmdbCache, all: Measured): Promi
         else if (/\p{Script=Latin}/u.test(item.title)) bits |= BIT.latin;
         if (tmdbId > 0) bits |= BIT.numbered;
 
-        addTo(all.copies, bits);
-        const key = hashOf(item, words, year);
-        all.titles.set(key, (all.titles.get(key) ?? 0) | bits);
+        addTo(own.copies, bits);
+        addTitle(own, hashOf(item, words, year), bits);
       }
     }
     check(at === titles, 'the titles do not add up');
     return true;
   });
-  return read.ok && read.value;
+  return read.ok && read.value ? own : undefined;
 }
 
 // ---- What is printed ----
 
 const SMALLEST = 10;
+const isSmall = (count: number): boolean => count > 0 && count < SMALLEST;
+const rounded = (count: number): number => Math.round(count / 10) * 10;
 /** Rounded, so that no small group is the difference of two large ones. */
-const shown = (count: number): string =>
-  count === 0 ? '0' : count < SMALLEST ? '<10' : String(Math.round(count / 10) * 10);
-const shareOf = (part: number, whole: number): string => {
-  if (whole < SMALLEST || (part > 0 && part < SMALLEST)) return '-';
-  return `${String(Math.round((100 * part) / whole))}%`;
-};
+const shown = (count: number): string => (isSmall(count) ? '<10' : String(rounded(count)));
+/**
+ * A sum and a share are made of the figures printed beside them, never of the exact ones: these would
+ * give a small part away. One under 10 is 5 here, whatever it is.
+ */
+const printed = (count: number): number => (isSmall(count) ? 5 : rounded(count));
+const sumOf = (parts: readonly number[]): string =>
+  isSmall(sum(parts)) ? '<10' : String(rounded(sum(parts.map(printed))));
+const shareOf = (part: number, rest: number): string =>
+  part + rest === 0 || isSmall(part) || isSmall(rest)
+    ? '-'
+    : `${String(Math.round((100 * rounded(part)) / (rounded(part) + rounded(rest))))}%`;
 
 const has = (bit: number) => (bits: number) => (bits & bit) !== 0;
 const lacks = (bit: number) => (bits: number) => (bits & bit) === 0;
@@ -281,14 +294,13 @@ function tableOf(name: string, tally: Tally): readonly string[] {
   const rows = GROUPS.map(([group, isIn]) => {
     const count = (is: Test): number => countIn(tally, (bits) => isIn(bits) && is(bits));
     const inState = (state: string): number => count((bits) => stateIn(bits) === state);
-    const all = count(() => true);
-    if (all > 0 && all < SMALLEST) return lineOf([group, '<10']);
+    if (isSmall(count(() => true))) return lineOf([group, '<10']);
     const sure = inState('sure');
-    const asked = sure + inState('nothing');
+    const rest = ['nothing', 'waiting', 'complete', 'cannot'].map(inState);
+    const [nothing = 0] = rest;
     return lineOf([
-      ...[group, shown(all), shown(count(has(BIT.yearAndGenre))), shown(asked), shown(sure)],
-      shareOf(sure, asked),
-      ...['nothing', 'waiting', 'complete', 'cannot'].map((state) => shown(inState(state))),
+      ...[group, sumOf([sure, ...rest]), shown(count(has(BIT.yearAndGenre)))],
+      ...[sumOf([sure, nothing]), shown(sure), shareOf(sure, nothing), ...rest.map(shown)],
     ]);
   });
   const of = (is: Test): string => shown(countIn(tally, is));
@@ -301,7 +313,7 @@ function tableOf(name: string, tally: Tally): readonly string[] {
     lineOf(COLUMNS),
     ...rows,
     `provider's TMDB numbers: confirmed ${of(has(BIT.numberSure))}, not confirmed ${of((bits) => has(BIT.numberNothing)(bits) && lacks(BIT.numberSure)(bits))}, not asked ${of((bits) => has(BIT.numbered)(bits) && lacks(BIT.numberSure | BIT.numberNothing)(bits))}`,
-    `theme "others", ${of(isOther)}: a genre from the provider ${repaired(has(BIT.ownGenre))}, from TMDB alone ${repaired((bits) => lacks(BIT.ownGenre)(bits) && has(BIT.tmdbGenre)(bits))}, no genre though asked ${repaired((bits) => bare(bits) && has(BIT.sure | BIT.nothing)(bits))}, no genre and never asked ${repaired((bits) => bare(bits) && lacks(BIT.sure | BIT.nothing)(bits))}`,
+    `theme "others": a genre from the provider ${repaired(has(BIT.ownGenre))}, from TMDB alone ${repaired((bits) => lacks(BIT.ownGenre)(bits) && has(BIT.tmdbGenre)(bits))}, no genre though asked ${repaired((bits) => bare(bits) && has(BIT.sure | BIT.nothing)(bits))}, no genre and never asked ${repaired((bits) => bare(bits) && lacks(BIT.sure | BIT.nothing)(bits))}`,
   ];
 }
 
@@ -346,6 +358,7 @@ function logLinesOf(text: string): readonly string[] {
 
 const LEGEND = [
   'Counts to the nearest 10; "<10" for 1 to 9. Adult titles are in no table.',
+  'titles and asked are the sums of the rounded columns; no share where a side is under 10.',
   'yr+genre  the year and the genre are there without TMDB (a list may say them: "Comedies 2026")',
   'sure      TMDB knows the title for sure; nothing: it was asked, and nothing is sure',
   'waiting   can be asked, not asked yet; complete: never asked, nothing was missing',
@@ -359,6 +372,8 @@ const WARNING = [
   '  poorly described titles: it is no share of the whole catalogue.',
   '- Without a number, only a title with a year is asked: a film without one counts under "cannot".',
   '- "nothing" is also a film that TMDB has twice, or under another year: not only one it lacks.',
+  '  It includes titles whose TMDB number from the provider was wrong: they were not searched by name,',
+  '  so "sure/asked" reads low.',
   "- The original language isn't stored: neither the cache nor an index has it. To measure it, a pass",
   '  would keep `original_language` of each answer (a byte more, a new format of the cache), and ask',
   '  again about the titles already known. For the "complete" ones it would have to ask a first time.',
@@ -393,10 +408,19 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
   }
   const answers = await answersIn(cacheFile);
   const cache = await openTmdbCache(cacheFile, Date.now);
-  const all: Measured = { titles: new Map(), copies: new Map(), adult: 0, files: 0, leftOut: 0 };
+  const all = nothingYet();
+  let files = 0;
+  let leftOut = 0;
   for (const name of (await readdir(dir)).filter((one) => one.endsWith('.rows')).sort()) {
-    if (await measureFile(`${dir}/${name}`, cache, all)) all.files += 1;
-    else all.leftOut += 1;
+    const own = await measureFile(`${dir}/${name}`, cache);
+    if (own === undefined) {
+      leftOut += 1;
+      continue;
+    }
+    files += 1;
+    all.adult += own.adult;
+    for (const [bits, times] of own.copies) addTo(all.copies, bits, times);
+    for (const [key, bits] of own.titles) addTitle(all, key, bits);
   }
   const titles: Tally = new Map();
   for (const bits of all.titles.values()) addTo(titles, bits);
@@ -409,7 +433,7 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
   const kindOf = (tally: Tally, isSeries: boolean): Tally =>
     new Map([...tally].filter(([bits]) => has(BIT.series)(bits) === isSeries));
   return [
-    `Index files read: ${shown(all.files)}; left out (broken, or too old): ${shown(all.leftOut)}`,
+    `Index files read: ${shown(files)}; left out (broken, or too old): ${shown(leftOut)}`,
     `Answers of TMDB on the disk: ${shown(answers)}; copies left out as adult: ${shown(all.adult)}`,
     ...LEGEND,
     ...tableOf('FILMS, equal ones counted once', kindOf(titles, false)),
