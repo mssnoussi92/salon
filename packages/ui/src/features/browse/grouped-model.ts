@@ -16,8 +16,8 @@
 //   cleaned for the screen (US-29b).
 // - A card opens one of its copies, in its account's page (`TogetherLists.copyOf`, AC5), over the grid's
 //   cards: the next film is the next card (US-70 AC2). Its tick and its bar are its newest record's.
-// - No card is noted for the player and the library (`CardMemory`) before Home goes by title (US-71 b),
-//   or a film left would be on Home twice (DESIGN.md §12).
+// - The card opened is noted (`CardMemory`): the page has one star and one minute for the title, and a
+//   film left keeps its minute in each account that has it (AC8, AC9).
 import {
   zapEntryOf,
   type AccountItem,
@@ -106,7 +106,7 @@ export function createGroupedModel(
   ctx: AppContext,
   shared: BrowseShared,
   section: BrowseSection,
-  { library, titles: ofKind, titleCards, cards: byTitle, copyOf }: TogetherLists,
+  { library, titles: ofKind, titleCards, cards: byTitle, cardMemory, copyOf }: TogetherLists,
   params: RouteParams,
 ): BrowseModel {
   const { kind } = section;
@@ -507,6 +507,7 @@ export function createGroupedModel(
       const card = cardOf(item);
       const copy = card === undefined ? copiesOf(item)[0] : copyOf(card);
       if (entry === null || copy === undefined) return;
+      if (card !== undefined) cardMemory.note(card);
       const { accountId, libraryKey } = copy;
       const { member, group } = entry;
       openPoster(ctx, shared, copy.item, {

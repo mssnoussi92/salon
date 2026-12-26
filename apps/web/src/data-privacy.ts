@@ -4,7 +4,9 @@
 // - Clear catalogue cache: every saved account's lists on this device (salon-cache), through
 //   CORE-11a's AccountService (the active session, else a short one); the page session's through
 //   its own data session (03 §6.4). Accounts, library and settings stay.
-// - Clear watch progress: the LibraryService's, for the account in use's server (LIB-05), then the
+// - Clear watch progress: the LibraryService's, for the account in use's server (LIB-05), or under
+//   All accounts every saved account's (CORE-20's CardLibrary, US-71 AC9: one that kept its minutes
+//   would give them back; without its chunk it fails, and clears nothing in part). Then the
 //   channel watched last (CORE-11e), the device's one record, whatever its server.
 // - Reset app (US-53 AC2: the first-launch state): salon-library goes first (the accounts and
 //   their secrets, the library, the settings records), then `salon.boot` (CORE-08's canary
@@ -20,12 +22,20 @@ import {
   retryAfterStorageAbort,
   type AccountService,
   type BootStorage,
+  type CardLibrary,
   type InstallCanary,
   type LibraryService,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
 import { toAppError, type AppError, type LastChannel, type OperationId } from '@salon/core/domain';
-import type { Clock, DbName, Logger, PlaybackController } from '@salon/core/ports';
+import {
+  writable,
+  type Clock,
+  type DbName,
+  type Logger,
+  type PlaybackController,
+  type ReadableStore,
+} from '@salon/core/ports';
 import type { SettingsData } from '@salon/ui';
 import type { WebSession } from './session.ts';
 import type { StoredSetting } from './stored-setting.ts';
@@ -38,6 +48,13 @@ export interface DataPrivacyDeps {
   /** The page session's cache clears through its open data session. */
   readonly data: Pick<DataClient, 'catalogue'>;
   readonly library: Pick<LibraryService, 'clearProgress'>;
+  /** The household's libraries by title, two or more accounts saved. Absent: none is saved. */
+  readonly household?: {
+    /** All accounts, with two or more saved: Clear watch progress takes them all. */
+    readonly byTitle: ReadableStore<boolean>;
+    /** Null when its chunk didn't load. */
+    readonly load: () => Promise<{ readonly cards: Pick<CardLibrary, 'clearProgress'> } | null>;
+  };
   readonly lastChannel: Pick<StoredSetting<LastChannel | null>, 'set'>;
   /**
    * Deletes one database (IdbStorage's `deleteDatabase`: it closes this page's connections first;
@@ -90,6 +107,7 @@ export function createDataPrivacy(deps: DataPrivacyDeps): SettingsData {
   return {
     accounts: session.saved,
     welcome: deps.welcome,
+    progressOfAll: deps.household?.byTitle ?? writable(false),
 
     async clearCache() {
       try {
@@ -112,7 +130,13 @@ export function createDataPrivacy(deps: DataPrivacyDeps): SettingsData {
       try {
         // The position this stop saves goes with the rest.
         await playback.stop('back');
-        await deps.library.clearProgress();
+        if (deps.household?.byTitle.get() === true) {
+          const all = await deps.household.load();
+          if (all === null) throw new Error('the libraries by title did not load');
+          await all.cards.clearProgress();
+        } else {
+          await deps.library.clearProgress();
+        }
         await deps.lastChannel.set(null);
         return null;
       } catch (caught) {

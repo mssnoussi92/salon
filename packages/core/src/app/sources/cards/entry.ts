@@ -28,6 +28,8 @@ export interface Entry {
   open(order: ItemOrder): TitleCardsVisit;
   /** Accounts that answered since: their lists are read after those it has, and nothing moves. */
   add(members: readonly CategoryGroupMember[]): void;
+  /** The cards as they are shown, also once the visit is closed. */
+  cards(): readonly TitleCard[];
   /** Lets everything go. */
   drop(): void;
 }
@@ -462,6 +464,11 @@ export function createEntry(
           stop();
         }),
       };
+    },
+
+    cards() {
+      const now = state.get();
+      return now.s === 'ready' ? now.cards : [];
     },
 
     drop() {

@@ -18,6 +18,7 @@ import type {
 } from '../../../domain/index.ts';
 import type { PlayOrigin, ReadableStore } from '../../../ports/index.ts';
 import type { OnAccount } from '../../library/accounts-library.ts';
+import type { SnapshotExtras } from '../../library/snapshot.ts';
 import type { EpisodeCopy } from '../episode-item.ts';
 import type {
   AccountItem,
@@ -129,6 +130,8 @@ export interface TitleCards {
    * and the state stays `loading`.
    */
   open(kind: TitleKind, group: CategoryGroup, order: ItemOrder, more?: boolean): TitleCardsVisit;
+  /** The cards of the entry that is open, or was last: what `CardMemory` knows the next film by. */
+  held(): readonly TitleCard[];
   /**
    * Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops.
    * An entry that is open goes too: its state says `loading`, and its visit does nothing any more.
@@ -331,12 +334,19 @@ export interface CardLibrary {
     Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
   >;
   /**
+   * The title has the star: a copy of the card, or one that isn't on it (another category's, a hidden
+   * one), found as `begun` finds a minute. It answers from the libraries read so far: ask again when
+   * `AccountsLibrary.badges` or the saved favourites change.
+   */
+  starred(card: TitleCard): boolean;
+  /**
    * The star of a card. On: `copy` gets it, and one copy in each other library (`copiesToWrite`).
    * Off: every copy that has it loses it, in every saved account's library, or `opened` would bring
-   * it back.
+   * it back. `extras`: what the page of `copy` knows beyond its summary, kept with that copy's star; an
+   * adult mark among them is the title's.
    * Rejects when a write failed, and every copy is as before.
    */
-  star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
+  star(card: TitleCard, copy: AccountItem, on: boolean, extras?: SnapshotExtras): Promise<void>;
   /**
    * The person left the film or the episode `itemKey`, the one that the position was saved for: its
    * record as it stands goes to the other libraries that have the title, then again to its own, so

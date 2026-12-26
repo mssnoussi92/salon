@@ -1,7 +1,8 @@
 // Search's model (US-37; 05 §4.10): one visit however it opens, what holds the results still under a
 // finger and what lets go, the slow bar, what a card opens, and what Back brings back.
 import type { ScopeLine, SearchCard } from '@salon/core/app';
-import { afterEach, describe, expect, it } from 'vitest';
+import { writable } from '@salon/core/ports';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext, Navigation } from '../../shell/types.ts';
 import { manualClock } from '../player/test-support.tsx';
 import { createSearchModel, SEARCH_SLOW_MS, type SearchModel } from './search-model.ts';
@@ -14,11 +15,11 @@ afterEach(() => {
 
 const navigation = { navigate: () => undefined } as unknown as Navigation;
 
-function start(restored?: unknown, said: ScopeLine | null = null) {
+function start(restored?: unknown, said: ScopeLine | null = null, across?: unknown) {
   const clock = manualClock();
   const search = fakeSearch(said);
   const deps = fakeDeps();
-  const ctx = { clock, navigation } as unknown as AppContext;
+  const ctx = { clock, navigation, services: { across } } as unknown as AppContext;
   const model = createSearchModel(ctx, deps, search.service);
   open.push(model);
   if (restored !== undefined) model.restore?.(restored);
@@ -33,7 +34,7 @@ describe('the visit', () => {
     expect(search.opened).toEqual([undefined]);
     const clock = manualClock();
     const early = fakeSearch();
-    const ctx = { clock, navigation } as unknown as AppContext;
+    const ctx = { clock, navigation, services: {} } as unknown as AppContext;
     const model = createSearchModel(ctx, fakeDeps(), early.service);
     open.push(model);
     model.type('a');
@@ -144,6 +145,16 @@ describe('the thin bar (05 §4.15.1)', () => {
 });
 
 describe('a card', () => {
+  it('by title, opens the copy that the grids open, and is known from then on (US-71 AC5)', () => {
+    const film = card('movie', '3', {}, [BACKUP, MAIN]);
+    const note = vi.fn();
+    const lists = { byTitle: writable(true), copyOf: () => film.sources[1], cardMemory: { note } };
+    const { model, deps } = start(undefined, null, { loaded: () => lists });
+    model.open('movie', film);
+    expect(deps.movies.open.mock.lastCall?.[2]).toBe(MAIN);
+    expect(note).toHaveBeenCalledExactlyOnceWith(film);
+  });
+
   it('opens the page of the copy it shows, in its account (AC7)', () => {
     const { model, deps } = start();
     const film = card('movie', '3', {}, [BACKUP, MAIN]);

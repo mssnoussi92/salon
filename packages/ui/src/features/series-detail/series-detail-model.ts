@@ -46,7 +46,8 @@ import { itemLanguages, readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
 import { completed, takeHandoff } from '../movie-detail/handoff.ts';
 import { playabilityReader, type Playable } from '../movie-detail/playability.ts';
-import { removeFromContinue } from '../movie-detail/resume.ts';
+import { removeFromContinue, sayRemoved } from '../movie-detail/resume.ts';
+import { pageTitle } from '../movie-detail/title.ts';
 import {
   continueSeries,
   episodeItem,
@@ -251,11 +252,24 @@ export function createSeriesDetailModel(
     ([action, tags]) =>
       action !== null && tracks?.subtitlesMayNotShow(action.episode, tags) === true,
   );
+  /**
+   * The series whichever accounts have it (US-71): one star, and its last episode, played on another
+   * account, comes to this one's library once the episodes are read.
+   */
+  const title = pageTitle(ctx, { kind: 'series', id, active: deps.session.active, item });
+  if (title !== null) {
+    const episodesRead = (state: DetailState): void => {
+      if (state.s === 'ready') title.read(state.detail);
+    };
+    stops.push(detail.subscribe(episodesRead));
+    episodesRead(detail.get());
+  }
   const favourite = createFavourite(ctx, {
     kind: 'series',
     id,
     active: deps.session.active,
     item,
+    title,
     categories: read.categories,
     extras: () => {
       const state = detail.get();
@@ -329,6 +343,8 @@ export function createSeriesDetailModel(
     },
 
     removeFromContinue() {
+      const removed = started.get().length === 0 ? null : title?.removeMinutes(started.get());
+      if (removed != null) return sayRemoved(ctx, removed);
       return removeFromContinue(ctx, started.get());
     },
 
@@ -386,6 +402,7 @@ export function createSeriesDetailModel(
       disposed = true;
       running?.abort();
       read.stop();
+      title?.dispose();
       for (const stop of stops.splice(0)) stop();
     },
   };

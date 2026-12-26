@@ -286,7 +286,7 @@ describe('the parts', () => {
     parts.dispose();
   });
 
-  it('an episode played and left asks nothing of anybody while no screen notes a card; with one, the other account’s list (CORE-20)', async () => {
+  it('an episode played and left asks nothing of anybody when no screen noted a card; with one, the other account’s list (CORE-20)', async () => {
     const { given } = deps(2);
     const series = (accountId: AccountId, id: string): AccountItem => ({
       accountId,

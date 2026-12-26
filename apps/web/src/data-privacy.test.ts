@@ -17,7 +17,7 @@ import {
   type LastChannel,
   type LibraryKey,
 } from '@salon/core/domain';
-import type { DbName } from '@salon/core/ports';
+import { writable, type DbName } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FIELDS,
@@ -226,6 +226,27 @@ describe('Clear watch progress', () => {
       code: 'STORAGE_FULL',
       op: 'clear-progress',
     });
+  });
+
+  it('under All accounts every library goes, through the cards; without them nothing does (US-71)', async () => {
+    const { on, started, session } = await twoAccounts();
+    const own = vi.fn(() => Promise.resolve());
+    const every = vi.fn(() => Promise.resolve());
+    const byTitle = writable(true);
+    const load = vi.fn(() => Promise.resolve({ cards: { clearProgress: every } }));
+    const over = { library: { clearProgress: own }, household: { byTitle, load } };
+    const { privacy } = dataPrivacyOf(on, started, session, over);
+    expect(privacy.progressOfAll.get()).toBe(true);
+    expect(await privacy.clearProgress()).toBeNull();
+    expect([every.mock.calls.length, own.mock.calls.length]).toEqual([1, 0]);
+    byTitle.set(false);
+    expect(await privacy.clearProgress()).toBeNull();
+    expect([every.mock.calls.length, own.mock.calls.length]).toEqual([1, 1]);
+
+    const household = { byTitle: writable(true), load: () => Promise.resolve(null) };
+    const without = dataPrivacyOf(on, started, session, { ...over, household });
+    expect(await without.privacy.clearProgress()).toMatchObject({ op: 'clear-progress' });
+    expect(own).toHaveBeenCalledOnce();
   });
 
   it('says why when it couldn’t, op clear-progress', async () => {

@@ -55,6 +55,7 @@ function scopeWords(row: DataRowId, scope: DataScope, translator: Translator): s
     case 'clear-cache':
       return t('settings.data.cache.scope');
     case 'clear-progress':
+      if (scope.progressOfAll) return t('settings.data.progress.scope.all');
       return scope.inUse === null
         ? t('settings.data.progress.none')
         : t('settings.data.progress.scope', isolate(scope.inUse));
@@ -80,11 +81,18 @@ const DIALOG_WORDS = {
 } as const satisfies Readonly<Record<OwnDialog, { title: MessageKey; confirm: MessageKey }>>;
 
 /** What will be lost, then what is kept or what follows (US-53 AC1). */
-function dialogLines(row: OwnDialog, inUse: string | null, t: Translator['t']): string[] {
+function dialogLines(
+  row: OwnDialog,
+  { inUse, progressOfAll }: DataScope,
+  t: Translator['t'],
+): string[] {
   switch (row) {
     case 'clear-cache':
       return [t('settings.data.cache.lost'), t('settings.data.cache.kept')];
     case 'clear-progress':
+      if (progressOfAll) {
+        return [t('settings.data.progress.lost.all'), t('settings.data.progress.kept.all')];
+      }
       return [
         t('settings.data.progress.lost', isolate(inUse ?? '')),
         t('settings.data.progress.kept'),
@@ -96,14 +104,14 @@ function dialogLines(row: OwnDialog, inUse: string | null, t: Translator['t']): 
 
 function DataDialog(props: {
   readonly row: OwnDialog;
-  readonly inUse: string | null;
+  readonly scope: DataScope;
   readonly cancel: () => void;
   readonly confirm: () => void;
 }) {
   const { t } = useTranslator();
   const id = `settings-data-${props.row}`;
   const words = DIALOG_WORDS[props.row];
-  const lines: ComponentChildren[] = dialogLines(props.row, props.inUse, t).map((line) => (
+  const lines: ComponentChildren[] = dialogLines(props.row, props.scope, t).map((line) => (
     <p key={line} class={styles.dialogText}>
       {line}
     </p>
@@ -144,13 +152,13 @@ function confirmRow(overlays: Overlays, model: DataModel, row: DataRowId): void 
     confirmRemoveAll(overlays, start);
     return;
   }
-  const { inUse } = model.scope.get();
+  const scope = model.scope.get();
   overlays.openDialog({
     labelledBy: `settings-data-${row}-title`,
     render: (close) => (
       <DataDialog
         row={row}
-        inUse={inUse}
+        scope={scope}
         cancel={close}
         confirm={() => {
           close();
@@ -177,7 +185,7 @@ export function DataRow(props: {
   // Nothing to act on: no account in use, or none saved. Still focusable on TV (05 §2.8); the
   // second line says why.
   const none =
-    (row === 'clear-progress' && scope.inUse === null) ||
+    (row === 'clear-progress' && !scope.progressOfAll && scope.inUse === null) ||
     (row === 'remove-accounts' && scope.saved === 0);
   return (
     <>
@@ -189,7 +197,13 @@ export function DataRow(props: {
         onSelect={() => confirmRow(overlays, model, row)}
         {...(working === row ? { value: t(words.busy) } : {})}
       />
-      <p class={styles.hint}>{t(words.hint)}</p>
+      <p class={styles.hint}>
+        {t(
+          row === 'clear-progress' && scope.progressOfAll
+            ? 'settings.data.progress.hint.all'
+            : words.hint,
+        )}
+      </p>
     </>
   );
 }

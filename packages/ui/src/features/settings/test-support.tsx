@@ -223,6 +223,7 @@ export interface FakeData extends SettingsData {
   readonly accounts: FakeAccounts;
   readonly clearCache: Mock<() => Promise<AppError | null>>;
   readonly clearProgress: Mock<() => Promise<AppError | null>>;
+  readonly progressOfAll: WritableStore<boolean>;
   readonly reset: Mock<() => Promise<AppError | null>>;
   readonly reload: Mock<() => void>;
 }
@@ -243,6 +244,7 @@ export function fakeData(
     welcome: '/welcome',
     clearCache: vi.fn(done),
     clearProgress: vi.fn(done),
+    progressOfAll: writable(false),
     reset: vi.fn(done),
     reload: vi.fn(),
   };
