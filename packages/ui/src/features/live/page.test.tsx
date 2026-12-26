@@ -316,5 +316,5 @@ describe('French', () => {
 });
 
 describe('Salon’s own categories (US-72 PR 7)', () => {
-  it.todo('the rail: a heading over each language, a count, the countries under the open entry');
+  it.todo('the rail: a heading over each language, and a count');
 });
