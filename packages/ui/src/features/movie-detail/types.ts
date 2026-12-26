@@ -26,6 +26,8 @@ export interface SourceLists extends Pick<PlayerSources, 'listWith'> {
     open: AccountItem,
     codecs: Codecs | undefined,
   ): AccountItem | null;
+  /** Its picture came here since the app started: what a rule says of it no longer holds. */
+  hasPlayed(copy: AccountItem): boolean;
   /** Settings' "When a stream fails" (US-66). */
   readonly mode: ReadableStore<OtherSourcesMode>;
 }

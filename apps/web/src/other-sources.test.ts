@@ -13,6 +13,7 @@ import {
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type SessionHold,
+  type AccountItem,
   type TitleCard,
 } from '@salon/core/app';
 import { capabilityProfileFor } from '@salon/core/capabilities';
@@ -532,6 +533,8 @@ describe('the parts', () => {
     state.set({ s: 'starting', ctx: second } as unknown as PlaybackState);
     expect(parts.player.versionInstead(card, second, dts)).toBe(first);
     state.set({ s: 'playing', ctx: second } as unknown as PlaybackState);
+    expect(parts.player.hasPlayed(second)).toBe(true);
+    expect(parts.player.hasPlayed(first)).toBe(false);
     expect(parts.player.versionInstead(card, second, dts)).toBeNull();
     expect(parts.player.versionInstead(card, first, dts)).toBe(second);
     parts.dispose();

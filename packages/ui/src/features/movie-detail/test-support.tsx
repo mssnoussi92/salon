@@ -184,6 +184,7 @@ export function sourceLists(
   o: {
     readonly mode?: OtherSourcesMode;
     readonly versionInstead?: SourceLists['versionInstead'];
+    readonly hasPlayed?: SourceLists['hasPlayed'];
   } = {},
 ) {
   const results = writable<readonly AccountSearch[]>([]);
@@ -201,6 +202,7 @@ export function sourceLists(
   const lists: SourceLists = {
     mode,
     versionInstead: o.versionInstead ?? (() => null),
+    hasPlayed: o.hasPlayed ?? (() => false),
     listWith,
     copies: (card, open) =>
       createCardCopies({ accounts: views, finder: { find } }, card, open, {

@@ -73,6 +73,8 @@ export interface PageSources {
   readonly playOpen: () => void;
   /** Null while nothing says that the page's copy doesn't play here, with Do nothing, or without another. */
   instead(codecs: ReadableStore<Codecs | undefined>): ReadableStore<VersionInstead | null>;
+  /** The page's copy has played here: its page says neither a badge nor Try here anyway. */
+  readonly played: ReadableStore<boolean>;
   /** The parts, once they are there. */
   loaded(): SourceLists | null;
   dispose(): void;
@@ -127,6 +129,7 @@ export function pageSources(
 ): PageSources | null {
   if (title === null || load === undefined) return null;
   let lists: SourceLists | null = null;
+  const there = writable(false);
   /** The setting, once the parts are there. */
   const mode = writable<OtherSourcesMode>('off');
   let unfollowMode: Unsubscribe | undefined;
@@ -141,6 +144,7 @@ export function pageSources(
         // The next opening tries again.
         if (brought === null) coming = null;
         else if (!disposed) {
+          there.set(true);
           unfollowMode = brought.mode.subscribe(() => mode.set(brought.mode.get()));
           mode.set(brought.mode.get());
         }
@@ -194,6 +198,10 @@ export function pageSources(
         },
         (a, b) => a?.copy.itemKey === b?.copy.itemKey && a?.byItself === b?.byItself,
       ),
+    played: derived(
+      [title.shown, there],
+      ([now]) => now !== null && lists?.hasPlayed(now.copy) === true,
+    ),
     loaded: () => lists,
     dispose() {
       disposed = true;

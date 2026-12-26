@@ -487,6 +487,7 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     options: Partial<DetailOptions> = {},
     next = true,
     container = 'mkv',
+    played = false,
   ) {
     const progress: Progress = {
       itemKey: HD.itemKey,
@@ -513,8 +514,9 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
       ],
       {
         mode,
+        hasPlayed: ({ itemKey }) => played && itemKey === UHD.itemKey,
         versionInstead: (_card, open, codecs) =>
-          next && open.itemKey === UHD.itemKey && codecs?.video === 'av1' ? HD : null,
+          next && !played && open.itemKey === UHD.itemKey && codecs?.video === 'av1' ? HD : null,
       },
     );
     const pair = await start({
@@ -619,6 +621,19 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     });
     expect(d.playback.play.mock.lastCall?.[0].origin).toBeUndefined();
   });
+
+  it.each(['auto', 'ask', 'off'] as const)(
+    'has played here (%s): Resume takes it, with no badge and nothing before it',
+    async (mode) => {
+      const { d } = await known(mode, { uiMode: 'tv' }, true, 'mkv', true);
+      expect(d.wall()).not.toContain('MKV');
+      expect(d.focused()).toBe('play');
+      expect(keys(d)[0]).toBe(movieEn['movie.resume.short']);
+      d.press('ok');
+      await settle();
+      expect(playedKey(d)).toBe(UHD.itemKey);
+    },
+  );
 
   it('Ask me: Try here anyway tries the page’s own', async () => {
     const { d } = await known('ask', { uiMode: 'tv' });

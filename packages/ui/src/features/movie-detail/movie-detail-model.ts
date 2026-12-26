@@ -277,10 +277,19 @@ export function createMovieDetailModel(
       derived([detail], ([state]) => (state.s === 'ready' ? state.detail.codecs : undefined)),
     ) ?? writable(null);
   const playable = derived(
-    [item, detail, deps.session.active, instead, reader.changes],
-    ([film, state, , other]) => {
+    [
+      item,
+      detail,
+      deps.session.active,
+      instead,
+      sources?.played ?? writable(false),
+      reader.changes,
+    ],
+    ([film, state, , other, played]) => {
       if (film === null) return null;
       const own = reader.of(film, state.s === 'ready' ? state.detail : undefined);
+      // It has played here: no rule stands against it, nor another app before it.
+      if (played && own !== null) return { ...own, badge: null, tryHere: false, lead: null };
       if (other?.byItself !== true || own === null) return own;
       // What Play starts has the badge. Another app, or the link, is still of the page's own copy.
       const next = reader.of(other.copy.item);

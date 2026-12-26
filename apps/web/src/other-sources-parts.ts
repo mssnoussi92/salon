@@ -212,6 +212,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
         else known.add(open.itemKey);
         return next;
       },
+      hasPlayed: ({ itemKey }) => played.has(itemKey),
       // The policy's, which has read the stored choice: Settings' store has when that screen opened.
       mode: policy.mode,
       list: (signal) => policy.list(signal),
