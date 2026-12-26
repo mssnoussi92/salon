@@ -41,3 +41,4 @@
 |---|---|---|
 | 2026-12-07 | New ADR (stub requested by the CTO review). | CTO M-8; OD-02 D-14 |
 | 2026-12-25 | This exit path covers the web version only; the Android app has its own (ADR-0021 §2). The trigger and the design don't change. | `AND-01`; OD-22; ADR-0021; AM-47 |
+| 2026-12-26 | Pointer only, no decision changed: OD-33 plans "Salon anywhere", a public `https` address behind a login, as the last of the next four features. Its own ADR will start from this design (the same-origin proxy, the origin migration) and replace what differs: a public domain in place of the tailnet's certificate, and the Android app included. Until it is accepted, this ADR holds. | OD-33 |

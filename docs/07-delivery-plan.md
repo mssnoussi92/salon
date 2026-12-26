@@ -697,6 +697,17 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 ## 6. Every other feature, in phases (OD-20)
 [OD-20](decisions-log.md) gives every remaining feature a place. The phases below run one after the other; the items inside a phase are in order too. A phase becomes rounds, as in §4.9, when its turn comes: only then does each item get its PRD story, its ID where it has none, its size checked and its brief. Sizes here are first estimates (UNVERIFIED). The ideas are described in [ideas-beyond-the-provider.md](ideas-beyond-the-provider.md).
 
+**Now: four features, one at a time** ([OD-33](decisions-log.md), 2026-12-26). They come before everything in the table below that isn't done; the rest of the table keeps its order after them.
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
+| 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found | §6.2 row 3, [ADR-0024](adr/0024-salon-categories.md) |
+| 3 | The actors' pages | §6.2 row 5 |
+| 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first.** Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
+
+The Ramadan evenings (§6.1.1) are tied to a date and have no place in these four: the owner is asked before the second one starts.
+
 **The whole order**
 
 | Step | What | Where |
@@ -885,8 +896,8 @@ A new container (`CT 111 salon-media`, `INF-5`) with the graphics chip, in an ow
 | Packaged LG app | DIST-02, SRV-14, INF-6 | Only under D-9 (`WOS-04`) |
 | M3U lists and other sources | ACC-10 | The household gets such an account |
 | Several server addresses per account | ACC-08 | A provider gives them |
-| HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin |
-| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner says yes (Q5); §6.2 rows 2 and 9 get fresher |
+| HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin; else with "Salon anywhere" (OD-33) |
+| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner said yes, encrypted (OD-32 point 3): with "Salon anywhere" (OD-33), after its ADR; §6.2 rows 2 and 9 get fresher |
 | Backups outside the server, notifications when something is down | INF-5, CTO m-16 | O-26; **required before** §6.5 row 3 |
 | Watch the same film at the same time from two homes | SYNC-11 | Two homes use Salon |
 
