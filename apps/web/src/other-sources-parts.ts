@@ -18,6 +18,7 @@
 //   screen asks for the next episode that only another account has. Without them, as before.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
+  createCardCopies,
   createIndexCalls,
   createOtherSources,
   createPlayHolds,
@@ -50,7 +51,7 @@ import {
   type Logger,
   type ReadableStore,
 } from '@salon/core/ports';
-import type { PlayerSources } from '@salon/ui';
+import type { PlayerSources, SourceLists } from '@salon/ui';
 import { copyChoice } from './copy-choice.ts';
 import type { GroupedParts } from './grouped-live-parts.ts';
 
@@ -100,8 +101,8 @@ export interface SourcesParts {
   readonly refuse: RefuseStart;
   /** The controller's `movesOn` hook (CORE-20). */
   readonly movesOn: OtherSourcesHandle['movesOn'];
-  /** The player's `sources` dep. */
-  readonly player: PlayerSources;
+  /** The player's `sources` dep, and the pages' (US-71). */
+  readonly player: PlayerSources & SourceLists;
   dispose(): void;
 }
 
@@ -192,6 +193,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       accounts,
       lineOf,
       listWith,
+      copies: (card, open) => createCardCopies({ accounts, finder }, card, open, choice(card)),
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
