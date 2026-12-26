@@ -21,7 +21,12 @@ async function buildModule(code: string): Promise<void> {
     logLevel: 'silent',
     customLogger: strict.logger,
     plugins: [strict.plugin],
-    build: { outDir: join(dir, 'out'), target: ['chrome79'] },
+    build: {
+      outDir: join(dir, 'out'),
+      target: ['chrome79'],
+      // As apps/web/vite.config.ts: only the advice about slow plugins is off, real warnings still fail.
+      rolldownOptions: { checks: { bundlerTimings: false } },
+    },
   });
 }
 

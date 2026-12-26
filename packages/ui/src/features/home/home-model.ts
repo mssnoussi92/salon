@@ -21,7 +21,7 @@
 // - Every device shows Continue watching and Up next as one row by date
 //   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
 //   (`evening`), which nobody asks for before a view shows them.
-import type { BadgeIndex } from '@salon/core/app';
+import type { BadgeIndex, ChannelSource, GroupedChannel } from '@salon/core/app';
 import type { AccountId, ItemKey, LibrarySnapshot, Progress } from '@salon/core/domain';
 import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { accountPath } from '../../shell/account-routes.ts';
@@ -93,6 +93,10 @@ export interface HomeModel extends ScreenModel {
   remove(record: HomeRecord<Progress>): Promise<boolean>;
   /** OK on a favourite: a channel plays (its first source), a film or a series opens its page. */
   open(favourite: HomeChannel): void;
+  /** A channel's sheet: plays it from another of its sources (US-67b). */
+  playFrom(channel: GroupedChannel, source: ChannelSource): void;
+  /** A channel's sheet: it leaves the favourites, and so the evening; a toast says so (US-25). */
+  unstar(channel: HomeChannel): void;
   /** A browse tile: opens the section, as its tab does. */
   openSection(section: TopSection): void;
 }
@@ -277,6 +281,13 @@ export function createHomeModel(
       if (item === null || (favourite.kind !== 'movie' && favourite.kind !== 'series')) return;
       const copy = source.titles?.open(favourite) ?? { item, accountId: favourite.accountId };
       deps.details[favourite.kind].open(ctx.navigation, copy.item, copy.accountId);
+    },
+    playFrom: (channel, source) => watch.from(channel, source, channelsShown()),
+    unstar(channel) {
+      const toast = (key: 'live.favourite.removed' | 'live.favourite.unsaved') => (): void => {
+        ctx.overlays.showToast({ text: ctx.i18n.translator.get().t(key) });
+      };
+      source.unstar(channel).then(toast('live.favourite.removed'), toast('live.favourite.unsaved'));
     },
     openSection(section) {
       ctx.navigation.navigate(sectionDef(section).path);

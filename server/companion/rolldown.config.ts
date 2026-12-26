@@ -20,7 +20,9 @@ const bundle = (
   platform: 'node',
   external: Object.keys(dependencies),
   transform: { target: 'node26', define },
-  // Any warning fails the build, an import nobody declared among them (04 §7.6 G8).
+  // The advice about slow plugins is about a loaded machine, not the code (apps/web/vite.config.ts).
+  checks: { bundlerTimings: false },
+  // Any other warning fails the build, an import nobody declared among them (04 §7.6 G8).
   onLog(level, log) {
     if (level === 'warn') throw new Error(`rolldown: ${log.message}`);
   },

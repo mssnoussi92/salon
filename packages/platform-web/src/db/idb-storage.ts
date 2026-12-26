@@ -71,6 +71,23 @@ interface UpgradeRun {
 
 const noop = (): void => undefined;
 
+/** Kept by an older build as a newer one left it (ports/storage.ts `StorageFactory`). */
+const opensNewer = (name: DbName): boolean => name !== 'salon-cache';
+
+/**
+ * Opens `name` at the version it has, with no upgrade. Never makes it: if it went away meanwhile
+ * ("Reset app" in another tab), an empty database without a store would stand in its place for good,
+ * so its creation is undone and the open fails with AbortError, which `openLibraryDb` tries again.
+ */
+function openAsFound(name: DbName): Promise<IDBDatabase> {
+  return openDB(name, undefined, {
+    upgrade(_database, _oldVersion, _newVersion, transaction) {
+      transaction.done.catch(noop);
+      transaction.abort();
+    },
+  }).then((database) => unwrap(database));
+}
+
 function toKeyPath(path: string | readonly string[]): string | string[] {
   return typeof path === 'string' ? path : [...path];
 }
@@ -238,7 +255,11 @@ export function createIdbStorage(options: IdbStorageOptions): IdbStorage {
       });
     } catch (caught) {
       if (run.state === 'failed') throw toDbFailure(run.error, 'start');
-      throw toDbFailure(run.txError ?? caught, 'start');
+      const failure = toDbFailure(run.txError ?? caught, 'start');
+      if (failure.error.details !== 'IndexedDB VersionError' || !opensNewer(name)) throw failure;
+      // This build is the older one (a rollback): the database is the household's, as it is.
+      const late = (found: IDBDatabase): void => found.close();
+      connection = await untilUnblocked(name, 'start', () => openAsFound(name), late);
     }
     if (run.state === 'running' || run.state === 'failed') {
       // The UpgradeFn awaited something other than a DbTx call, so the version-change transaction

@@ -21,6 +21,7 @@ The companion (Node) came with v0.2's extension steps `E1` and `E2`, run on 2026
 | `bin/build-box.sh` | Runs a heavy command (tests, a build) of a work tree on the build container instead of the laptop (OD-18). |
 | `runbook/build/B1-build-ct.sh` | Creates that container, CT 112 `salon-build` (docs/06 §1.8). Not part of Salon. |
 | `runbook/v0.2/E*.sh` | v0.2 extension: Node, then the two companion instances; `E3a` and `E3b`, the place of the film database's key (`CMP-06`). **Not part of the v0.1 window.** |
+| `bin/tmdb-share.sh`, `runbook/v0.2/M1-tmdb-share.sh` | A read-only measure for `CMP-06`: what share of the titles TMDB recognises, in numbers alone. The first builds the program into the second and sends it. |
 | `ct/salon/` | Files for CT 110, laid out like its filesystem: Caddyfile, nftables, systemd units, `salon-activate`, `salon-healthcheck`, `salon-tmdb-key`, sshd, journald, apt and needrestart settings, the placeholder release. |
 | `ct/salon-build/` | Files for CT 112: its sshd settings and `salon-build-run`. |
 | `proxmox/` | `firewall/{host,cluster,110,112}.fw` and `lxc-110.conf.reference` (what `pct config 110` should show). |

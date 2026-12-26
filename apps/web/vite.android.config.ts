@@ -4,7 +4,7 @@
 // One page in one APK: no /r/<buildId>/, no .gz, and no update from the server.
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
-import { appConfig } from './vite.config.ts';
+import { appConfig, type Variant } from './vite.config.ts';
 
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 /** What app.ts and companion.ts take from src/platform: both files give way to the one below. */
@@ -40,11 +40,12 @@ function androidPage(): Plugin {
   };
 }
 
-export default defineConfig(
-  appConfig({
-    dir: 'android',
-    base: () => '/',
-    plugins: [androidPage()],
-    define: (buildId) => ({ 'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId) }),
-  }),
-);
+const ANDROID: Variant = {
+  dir: 'android',
+  base: () => '/',
+  classNames: 'android-class-names.json',
+  plugins: [androidPage()],
+  define: (buildId) => ({ 'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId) }),
+};
+
+export default defineConfig((env) => appConfig(ANDROID, env));

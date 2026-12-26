@@ -735,7 +735,7 @@ flowchart LR
 | G5 | Types | TypeScript 6 `tsc --noEmit` per package | 0 errors | ✓ | ✓ | | ✓ |
 | G6 | Tests + coverage | Vitest projects | All pass; §6.7 thresholds | affected | ✓ all | | ✓ |
 | G7 | Unused code | knip | 0 findings | | | ✓ | ✓ |
-| G8 | Build | Vite 8 (+ Rolldown from v0.2) | Succeeds with no warnings (top-level await = error) | | ✓ | | ✓ |
+| G8 | Build | Vite 8 (+ Rolldown from v0.2) | Succeeds with no warnings (top-level await = error). Rolldown's advice about slow plugins is off (`checks.bundlerTimings`): it comes from a loaded machine, not from the code | | ✓ | | ✓ |
 | G9 | Size budgets | `tools/check-budgets` | PRD §5.1 limits, gzip (B6) | | ✓ | | ✓ |
 | G10 | Platform floor | es-check `--checkBrowser --checkFeatures`; `tools/check-css-floor` (§1.6 CSS 4) | 0 findings on `dist/**` | | ✓ | | ✓ |
 | G11 | Content-free (SEC-08) | `tools/sec08-scan` on the production-mode build output and the fixtures; since OD-12 also `pnpm sec08:repo`, the privacy check of every tracked file (no LAN or tailnet addresses, tailnet names, home-folder paths or e-mail addresses), and in the pre-push hook the same rules on every commit that is pushed (§7.4) | 0 findings | fixtures, repo | ✓ | | ✓ |

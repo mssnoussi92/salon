@@ -47,6 +47,7 @@ export const liveEn = {
    * Salon's own categories (US-72; ADR-0024 §1, §2): a language and a theme, "Arabic · Sport"; an Arab
    * country is a row under its entry. The last row leads to the providers' list, whose first leads back.
    */
+  'live.salon.languages': 'Languages',
   'live.salon.group.ar': 'Arabic',
   'live.salon.group.fr': 'French',
   'live.salon.group.en': 'English',
@@ -133,6 +134,8 @@ export const liveEn = {
   'live.favourite.removed': 'Channel removed from Favourites',
   'live.favourite.unsaved': 'Couldn’t save your favourite. Try again.',
   /** A channel's sheet (05 §4.6), and the laptop's ⋯ that opens it. */
+  /** First in the sheet opened from Home's evening (05 §2.17). */
+  'live.sheet.watch': 'Watch the channel now',
   'live.sheet.add': 'Add to Favourites',
   'live.sheet.remove': 'Remove from Favourites',
   'live.sheet.open': (channel: string) => `Options for ${isolate(channel)}`,

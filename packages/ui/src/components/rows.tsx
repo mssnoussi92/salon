@@ -109,6 +109,12 @@ export interface CategoryRowProps {
   readonly selected?: boolean;
   /** A row under another one, set in: a country of the entry above (US-72). */
   readonly under?: boolean;
+  /** The first of a group: the group's name over its own; '': a line alone (US-72). */
+  readonly head?: string;
+  /** How many it has, at the row's end. */
+  readonly count?: string;
+  /** What a screen reader says in place of the words on the row. */
+  readonly label?: string;
   /** Its list is refreshing: a dot, "Refreshing" for screen readers (05 §8.1). */
   readonly refreshing?: boolean;
   readonly onSelect?: () => void;
@@ -122,15 +128,28 @@ export function CategoryRow(props: CategoryRowProps) {
     <button
       {...props.control}
       type="button"
-      class={cx(styles.row, styles.category, props.under === true && styles.under, ...CONTROL)}
+      class={cx(
+        styles.row,
+        styles.category,
+        props.under === true && styles.under,
+        props.head !== undefined && (props.head === '' ? styles.ruled : styles.headed),
+        ...CONTROL,
+      )}
       aria-current={selected ? 'true' : undefined}
+      aria-label={props.label}
       onClick={() => props.onSelect?.()}
     >
       <span class={styles.lamp} aria-hidden="true" />
       {props.icon !== undefined && <Icon name={props.icon} lit={selected} />}
       <span class={styles.words}>
+        {props.head !== undefined && props.head !== '' && (
+          <span class={styles.head}>{props.head}</span>
+        )}
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
       </span>
+      {props.count !== undefined && (
+        <span class={cx(styles.count, tabularNums)}>{props.count}</span>
+      )}
       {props.refreshing === true && (
         <span class={styles.dot}>
           <span class={visuallyHidden}>{t('components.refreshing')}</span>

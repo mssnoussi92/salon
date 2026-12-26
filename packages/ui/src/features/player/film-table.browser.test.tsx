@@ -34,6 +34,7 @@ import { episodeItem } from '../series-detail/episodes.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import seekBar from '../../components/seek-bar.module.css';
+import filmTable from './film-table.module.css';
 import styles from './player.module.css';
 import { DIM_AFTER_MS } from './table-layout.ts';
 import {
@@ -465,6 +466,19 @@ describe('the ends (05 §4.11.2)', () => {
   }
 });
 
+/** Where the digits of a line stand, from their top to their foot: its box has air over and under them. */
+function digitsOf(line: Element): { readonly top: number; readonly foot: number } {
+  const style = getComputedStyle(line);
+  const pen = document.createElement('canvas').getContext('2d');
+  if (pen === null) throw new Error('no canvas');
+  pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const size = pen.measureText('0123456789');
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = size;
+  const at = line.getBoundingClientRect();
+  const foot = at.top + (at.height - up - down) / 2 + up;
+  return { top: foot - size.actualBoundingBoxAscent, foot };
+}
+
 describe('the TV: one line of keys at the table’s foot, in French', () => {
   for (const [mode, width, height] of TV) {
     it.each(['live', 'film', 'episode'] as const)(
@@ -500,6 +514,28 @@ describe('the TV: one line of keys at the table’s foot, in French', () => {
           expect(time.bottom).toBeGreaterThan(playing.top);
           for (const words of table.querySelectorAll('h1, h1 ~ p')) {
             expect(time.bottom).toBeLessThanOrEqual(box(words).top + 0.5);
+          }
+          // The grown dot, its gap and its frame (shadows) stand clear of the times under the bar.
+          const dot = p.slider()?.querySelector(`.${seekBar['thumb'] ?? 'none'}`) as Element;
+          const rings = [...getComputedStyle(dot).boxShadow.matchAll(/([\d.]+)px(?=,|$)/g)];
+          const frame = Math.max(...rings.map((ring) => Number(ring[1])));
+          expect(frame).toBeGreaterThan(0);
+          const under = [...table.querySelectorAll(`.${filmTable['time'] ?? 'none'}`)].filter(
+            (each) => box(each).top > time.bottom,
+          );
+          expect(under).toHaveLength(2);
+          const ring = 11 * (width / 1920);
+          const keysTop = Math.min(
+            ...keysNow()
+              .map((key) => key.top)
+              .filter((top) => top > time.bottom),
+          );
+          // Half a pixel: 1280 has the letters' measures rounded.
+          for (const each of under) {
+            const { top, foot } = digitsOf(each);
+            expect(box(dot).bottom + frame * 1.5).toBeLessThanOrEqual(top + 0.5);
+            // Nor does the ring of a key in the focus, 11 around it, reach them.
+            expect(foot).toBeLessThanOrEqual(keysTop - ring + 0.5);
           }
           // Nothing around it cuts it.
           const cuts: Element[] = [];

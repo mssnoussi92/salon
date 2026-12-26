@@ -9,7 +9,8 @@
 // - every Db call is one transaction; `tx` is all or nothing; transactions run one at a time;
 // - an unknown store or index, a write in a read-only transaction and a closed connection reject
 //   with the adapter's AppFailures; a write past `quotaBytes` rejects STORAGE_FULL, op save-library;
-// - versions and upgrades: a lower version is refused, an upgrade that rejects leaves the old
+// - versions and upgrades: a lower version opens the newer database as it is, but for `salon-cache`,
+//   which is refused (ports/storage.ts); an upgrade that rejects leaves the old
 //   schema, and `seed` leaves a database at a version with a partial schema (CORE-07a §11).
 import { fail, type OperationId } from '../domain/index.ts';
 import type {
@@ -380,7 +381,7 @@ export function createMemoryStorage(): MemoryStorage {
     return serial(async () => {
       const existing = databases.get(name);
       const model = existing ?? { version: 0, stores: new Map<string, StoreModel>() };
-      if (version < model.version)
+      if (version < model.version && name === 'salon-cache')
         throw fail('UNKNOWN', 'start', { details: 'IndexedDB VersionError' });
       if (version > model.version) {
         const saved = snapshot(model);

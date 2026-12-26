@@ -13,6 +13,7 @@ import { TV_PLACES, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
 import tvStyles from '../../shell/tv/tv.module.css';
 import type { ListLayout } from '../../virtual/index.ts';
 import { isWhole, useCategoryName } from './entries.ts';
+import { LANGUAGES } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
 
@@ -79,7 +80,8 @@ export function LiveWall<E extends LiveEntry, R>(props: {
       const category = entry === null ? t('header.tab.live') : nameOf(entry);
       const list = model.list.get();
       const now = row();
-      if (now === undefined || engine.focused.get()?.id === scoped('rail')) {
+      const on = engine.focused.get()?.id;
+      if (now === undefined || on === scoped('rail') || on === scoped(LANGUAGES)) {
         if (list.s === 'ready') {
           const here = t('live.count', list.channels.length);
           const count = isWhole(model.across?.salon?.reading.get())
@@ -96,14 +98,14 @@ export function LiveWall<E extends LiveEntry, R>(props: {
         return { title: category, facts: loads ? words : '' };
       }
       const item = model.itemOf(now);
-      const { now: on, next } = nowNextAt(
+      const { now: airs, next } = nowNextAt(
         model.programmes.get().get(model.epgKeyOf(now)),
         model.now.get(),
       );
-      if (on === undefined) return { title: item.title, facts: isolate(category) };
-      const facts = t('live.wall', isolate(item.title), format.time(on.end));
+      if (airs === undefined) return { title: item.title, facts: isolate(category) };
+      const facts = t('live.wall', isolate(item.title), format.time(airs.end));
       return {
-        title: on.title,
+        title: airs.title,
         facts: next === undefined ? facts : `${facts} ${t('live.wall.next', isolate(next.title))}`,
       };
     };
