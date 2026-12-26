@@ -25,6 +25,22 @@ afterEach(() => {
   window.scrollTo(0, 0);
 });
 
+/** Touch: the first page has nothing to go back to. */
+function expectNoBack(): void {
+  expect(document.querySelector('header button')).toBeNull();
+}
+
+/** TV and laptop: the wall's words stand whole over the table's edge, never under it. */
+function expectWallClear(mode: 'tv' | 'desktop'): void {
+  expectFocusShown(mode);
+  expect(document.querySelector('[data-top]')?.getAttribute('data-top')).toBe('768');
+  const edge = document.querySelector('main')?.getBoundingClientRect().top ?? 0;
+  for (const words of document.querySelectorAll('[data-top] p')) {
+    expect(words.getBoundingClientRect().bottom, words.textContent ?? '').toBeLessThan(edge);
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth + 1);
+  }
+}
+
 const WORDS: readonly Words[] = ['fr-FR', 'en-GB', 'pseudo'];
 
 for (const [mode, width, height] of SCREENS) {
@@ -43,14 +59,8 @@ for (const [mode, width, height] of SCREENS) {
           await atRest();
           expectNothingSideways();
           if (locale !== 'pseudo') expectKeysWhole();
-          if (mode === 'touch') {
-            // The first page: nothing to go back to.
-            expect(document.querySelector('header button')).toBeNull();
-            return;
-          }
-          expectFocusShown(mode);
-          // The wall's words and the window stand over the table's edge, never under it.
-          expect(document.querySelector('[data-top]')?.getAttribute('data-top')).toBe('768');
+          if (mode === 'touch') expectNoBack();
+          else expectWallClear(mode);
         });
       }
 

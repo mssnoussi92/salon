@@ -121,10 +121,12 @@
   max-inline-size: 100%;
 }
 
+/* A sentence of its own (Welcome's): it wraps, never cut. */
 .smallPrint {
   margin-block-start: var(--space-4);
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
+  white-space: normal;
 }
 
 .chips {

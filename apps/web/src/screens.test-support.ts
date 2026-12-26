@@ -1,4 +1,5 @@
-// The UI's lazy chunks, loaded before the root's tests (CHORE-FLAKE-9). Imported by tests only.
+// The UI's lazy chunks, loaded before the root's tests (CHORE-FLAKE-9), and the name of the screen that
+// shows. Imported by tests only.
 //
 // Each screen of @salon/ui is a lazy chunk that loads on its route's first `import()` (03 §3.4.9).
 // The first import in a test file is cold: Vitest fetches, transforms and runs the chunk and what
@@ -37,4 +38,20 @@ export function warmUpScreens(): void {
     if (loads.length === 0) throw new Error('no chunk found to load');
     await Promise.all(loads.map((load) => load()));
   }, WARM_UP_MS);
+}
+
+/** The welcome (US-01), whose title is the hour's greeting. */
+export const WELCOME = 'Welcome';
+
+/**
+ * The screen's name. Some say theirs on the wall, or the wall says something else there (a film's name, an
+ * account's, the greeting): the page has it. Without the marks that isolate a provider's name (i18n/bidi.ts).
+ */
+export function screenName(): string | undefined {
+  const named = [...document.querySelectorAll('#app main section[aria-label]')]
+    .map((section) => section.getAttribute('aria-label') ?? '')
+    .find((name) => /^(Home|Accounts|Account check)$/.test(name));
+  const title = document.querySelector('#app h1')?.textContent?.replace(/[\u2068\u2069]/g, '');
+  if (named !== undefined) return named;
+  return title !== undefined && /^Good (morning|afternoon|evening)$/.test(title) ? WELCOME : title;
 }

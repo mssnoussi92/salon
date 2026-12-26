@@ -118,7 +118,7 @@ interface WallWords {
   readonly sentence?: string;
   /**
    * Single lines, each cut at the window with an ellipsis: one everywhere, two on a series' page
-   * (its line, then the episode's). Under a `sentence` they are its small print (Welcome).
+   * (its line, then the episode's). Under a `sentence` they are its small print, which wraps (Welcome).
    */
   readonly facts?: FactLine | readonly FactLine[];
   /**
