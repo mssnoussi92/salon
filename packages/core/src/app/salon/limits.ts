@@ -14,6 +14,8 @@ export const SALON_READING: ReadingLimits = {
   sliceMs: 50,
   aheadCards: 40,
   maxCards: 2_000,
+  // The first of 22 indexes answers in 0.1 to 0.2 s, measured in the build container (PR 5).
+  indexAloneMs: 1_000,
   railSettlesAfterMs: 5_000,
   railSettlesAtMostMs: 20_000,
   firstAnswerMs: 1_500,

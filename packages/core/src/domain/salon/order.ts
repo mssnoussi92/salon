@@ -1,6 +1,6 @@
 // The order of Salon's categories, as data (ADR-0024 §2, §3).
 import type { CatalogueKind } from '../catalogue.ts';
-import type { PresetId } from '../smart/types.ts';
+import type { GenreId, PresetId, SmartKind } from '../smart/types.ts';
 import type { SalonCategoryId, SalonChoices, ThemeId } from './types.ts';
 
 /** The themes of each kind, in the order of the rail. `other` is the last one of a language. */
@@ -90,4 +90,25 @@ export const PRESETS_NOW: Readonly<Record<PresetId, SalonCategoryId>> = {
   'movies-recent-ar': 'movie/ar/new',
   'movies-recent-fr': 'movie/fr/new',
   'movies-recent-en': 'movie/en/new',
+};
+
+/**
+ * The genres that a theme gathers, for what an index is asked (US-72 PR 6). They are `THEME_RULES`'
+ * (a test holds them equal), without its words: the main thread doesn't load those.
+ */
+const STORY_GENRES: Readonly<Partial<Record<ThemeId, readonly GenreId[]>>> = {
+  action: ['action', 'war', 'western'],
+  comedy: ['comedy'],
+  drama: ['drama', 'romance', 'history'],
+  crime: ['crime', 'thriller'],
+  horror: ['horror'],
+  'science-fiction': ['science-fiction', 'fantasy'],
+  kids: ['family', 'animation'],
+  documentary: ['documentary'],
+};
+export const GENRES_OF: Readonly<
+  Record<SmartKind, Readonly<Partial<Record<ThemeId, readonly GenreId[]>>>>
+> = {
+  movie: { ...STORY_GENRES, music: ['music'] },
+  series: { ...STORY_GENRES, shows: ['music'] },
 };

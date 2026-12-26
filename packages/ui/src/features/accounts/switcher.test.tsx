@@ -274,6 +274,11 @@ describe('from the chip on TV (US-07 AC1, AC2; 05 §4.4, §5.4)', () => {
     s.press('ok');
     await shown(s);
     expect(said(document.activeElement)).toMatch(/^Account 15 /);
+    // The rows out of sight come after its first picture.
+    await vi.waitFor(() => {
+      dom.frames();
+      expect(s.rows()).toHaveLength(20);
+    });
     for (let i = 0; i < 5; i += 1) s.press('down');
     expect(said(document.activeElement)).toMatch(/^Account 20 /);
     s.press('down');
