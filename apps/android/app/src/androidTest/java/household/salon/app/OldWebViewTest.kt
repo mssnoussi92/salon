@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Run alone, on an emulator whose WebView really is under the floor (.github/workflows/android.yml). */
+/** One test each, on an emulator whose WebView really is under the floor, or isn't there (android.yml). */
 @RunWith(AndroidJUnit4::class)
 class OldWebViewTest : InTheApp() {
     private fun words(): String = look { (it.notice!!.getChildAt(0) as TextView).text.toString() }
@@ -21,7 +21,19 @@ class OldWebViewTest : InTheApp() {
         assertFalse("this emulator's WebView is recent: $version", isWebViewEnough(version))
         assertNull(look { it.page })
         assertTrue(words(), words().contains(version) && words().contains("83"))
-        // This emulator has no store: the button says what to do instead.
+        theButtonSaysWhatToDoWithoutAStore()
+    }
+
+    @Test
+    fun aDeviceWithoutAWebViewIsToldSo() {
+        assertNull(WebView.getCurrentWebViewPackage())
+        assertNull(look { it.page })
+        assertEquals(look { it.getString(R.string.webview_missing) }, words())
+        theButtonSaysWhatToDoWithoutAStore()
+    }
+
+    /** These two emulators have none. */
+    private fun theButtonSaysWhatToDoWithoutAStore() {
         assertTrue(look { it.notice!!.getChildAt(1).performClick() })
         assertEquals(look { it.getString(R.string.no_store) }, words())
     }
