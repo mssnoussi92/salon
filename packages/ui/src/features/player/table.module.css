@@ -95,6 +95,11 @@
   white-space: nowrap;
 }
 
+/* Not known yet: its line is there all the same, for the clock that stands on it (UX §4.11.3). */
+.ends:empty::before {
+  content: '\a0';
+}
+
 .unknown {
   visibility: hidden;
 }
