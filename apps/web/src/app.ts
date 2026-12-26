@@ -676,6 +676,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       records: stored.library,
       lastChannel: lastChannel.value,
       playback: playback.state,
+      device: {
+        languages: () => trackService.prefs.get().audio,
+        profile,
+        engineMajor: device.engine.major,
+      },
       clock,
       log,
     });

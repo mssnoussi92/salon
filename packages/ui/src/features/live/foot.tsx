@@ -14,7 +14,7 @@ import type { ListLayout } from '../../virtual/geometry.ts';
 import styles from './foot.module.css';
 import type { AcrossAccounts } from './live-view.ts';
 
-const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
+const NO_NOTES: ReadableStore<readonly never[]> = writable([]);
 const NOT_AWAITING = writable(false);
 
 /**
@@ -23,22 +23,31 @@ const NOT_AWAITING = writable(false);
  * lines as they come. `ready`: rows are on screen, or none came; while the list loads, the line
  * over it says so.
  */
-export function Foot(props: {
-  readonly across: Pick<AcrossAccounts<never>, 'notes' | 'awaiting'> | undefined;
+export function Foot<N extends GroupNote>(props: {
+  readonly across:
+    | (Pick<AcrossAccounts<never>, 'awaiting'> & { readonly notes: ReadableStore<readonly N[]> })
+    | undefined;
   readonly ready: boolean;
+  /** Other words for a note than Live TV's, where the screen has some (Movies and Series, US-71). */
+  readonly say?: (note: N, nickname: string) => string | undefined;
 }) {
   const { t } = useTranslator();
   const nickname = useNicknames();
-  const notes = useStore(props.across?.notes ?? NO_NOTES);
+  const notes = useStore<readonly N[]>(props.across?.notes ?? NO_NOTES);
   const awaiting = useStore(props.across?.awaiting ?? NOT_AWAITING);
   if (props.across === undefined) return null;
   const lines = props.ready
-    ? notes.flatMap(({ accountId, error }) => {
+    ? notes.flatMap((note) => {
+        const { accountId, error } = note;
         const name = nickname(accountId);
         if (name === undefined) return [];
         const tooBig = error.code === 'CATEGORY_TOO_LARGE';
         return [
-          { key: accountId, text: t(tooBig ? 'live.left.out.large' : 'live.left.out', name) },
+          {
+            key: accountId,
+            text:
+              props.say?.(note, name) ?? t(tooBig ? 'live.left.out.large' : 'live.left.out', name),
+          },
         ];
       })
     : [];

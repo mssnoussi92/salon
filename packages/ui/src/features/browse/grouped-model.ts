@@ -1,64 +1,78 @@
-// Movies and Series across the accounts (S11 under All accounts; US-69; ADR-0020 §11, §12.2; 05
-// §4.7): one rail over the taking-part accounts, one account's grid at a time. Framework-free, over
-// GroupedTitles (CORE-19f). The rail is grouped Live TV's (../live/grouped-rail.ts: its parts, its
-// notes, Hide this category); the grid is the one-account screen's (./browse-grid.ts).
-// - The member shown: the source chosen in the entry, else the account in use's, else the first
-//   account that has it. GroupedTitles keeps the choice, by entry, until the view leaves All accounts.
-//   The one on screen stays when an account answers later (the account in use's too): the list
-//   doesn't change under the eyes, and that is no choice. One that failed gives way to it.
-// - One category of one account at a time (AGENTS.md rule 5): another source, or another entry, drops
-//   the list on screen and aborts its call before the next.
-// - The route names the member shown (`/movies/c/:catId?acc=`), so a reload comes back to it; Back
-//   does from the snapshot, which names the member too. Both wait for that account's answer (a
-//   second at most, ../live/parts.ts).
+// Movies and Series across the accounts (S11 under All accounts; US-69, US-71; ADR-0020 §11 to §13; 05
+// §4.7): one rail over the taking-part accounts, and in an entry one card for each film or series,
+// whichever accounts have it. Framework-free, over GroupedTitles (CORE-19f) and TitleCards (CORE-20,
+// core/app/sources/cards/DESIGN.md). The rail is grouped Live TV's (../live/grouped-rail.ts: its parts,
+// its notes, Hide this category); the grid is the one-account screen's (./browse-grid.ts).
+// - An entry's cards come account by account, the account in use's first; nothing that is on screen moves
+//   (`hold`, `settle`). One category at a time (AGENTS.md rule 5): the core reads one list after another,
+//   within the device's bound, and another entry lets the one before go.
+// - An account that couldn't join (too many films, a list too large, or that failed) is one press away,
+//   in From (US-71 AC11): its own grid takes the place of the cards. Without one there is no From.
+// - The route names the entry's first member, or the account whose own grid is shown (`?acc=`). Back
+//   finds the entry as it was left: the core keeps the last one.
 // - The first entry shown: what Back brings back, else the entry that holds the route's category,
 //   else where the section was left in the session, else the first (Favourites when there are some).
-// - Favourites: every taking-part account's, not merged (§11.1), each card its own account's; one
-//   saved before clean titles is cleaned for the screen (US-29b).
-// - A card opens its account's page (§11.3), over the grid's films: the next film stays in that
-//   account's category (US-70 AC2, OD-17). Ticks and bars come from that account's library.
-import type {
-  AccountItem,
-  CategoryGroup,
-  CategoryGroupMember,
-  CategorySource,
+// - Favourites: each title once, by the libraries read by title (AC7); one saved before clean titles is
+//   cleaned for the screen (US-29b).
+// - A card opens one of its copies, in its account's page (`TogetherLists.copyOf`, AC5), over the grid's
+//   cards: the next film is the next card (US-70 AC2). Its tick and its bar are its newest record's.
+// - No card is noted for the player and the library (`CardMemory`) before Home goes by title (US-71 b),
+//   or a film left would be on Home twice (DESIGN.md §12).
+import {
+  zapEntryOf,
+  type AccountItem,
+  type CategoryGroup,
+  type CategoryGroupMember,
+  type TitleCard,
 } from '@salon/core/app';
 import {
+  appError,
   itemKeyOf,
   parseAccountId,
-  type AccountId,
+  type Favourite,
   type ItemKey,
   type ItemSummary,
+  type LangTag,
+  type Progress,
 } from '@salon/core/domain';
 import { derived, writable, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, TogetherLists } from '../../shell/types.ts';
+import { summaryOf } from '../home/rows.ts';
 import { createGroupedRail, type AskedEntry, type RailEntry } from '../live/grouped-rail.ts';
-import { FAVOURITES_ID, isFavourites } from '../live/lists.ts';
+import { FAVOURITES_ID, isFavourites, zapListIdOf } from '../live/lists.ts';
 import { createSelectOnFocus, openLanguages } from '../live/live-view.ts';
 import { createPosterGrid, isSaved, openPoster, type Saved } from './browse-grid.ts';
-import type { AcrossTitles, BrowseModel, SourceShown } from './browse-view.ts';
-import { favouriteChips, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
-import { cleanSaved } from './raw-name.ts';
-import type { BrowseSection, BrowseShared } from './types.ts';
+import type {
+  AcrossTitles,
+  BrowseModel,
+  SourceChoice,
+  SourceShown,
+  TitleNote,
+} from './browse-view.ts';
+import { cardChips, itemTags, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
+import type { BrowseSection, BrowseShared, FilmList } from './types.ts';
 
-/** An entry as it is open: with the member whose category the grid shows; null in Favourites. */
+/** An entry as it is open. `member`: the account whose own grid is shown; null: the cards, or Favourites. */
 interface OpenEntry extends RailEntry {
   readonly member: CategoryGroupMember | null;
 }
 
 /** An account's category, by its ID. */
-interface MemberRef {
-  readonly accountId: AccountId;
-  readonly categoryId: string;
-}
+type MemberRef = NonNullable<NonNullable<BrowseShared['visits']['movie']>['source']>;
 
-/** What Back gives back: the entry, and whose category it showed. */
+/** What Back gives back: the entry, and the account whose own grid it showed. */
 interface GroupedSaved extends Saved {
   readonly source: MemberRef | null;
 }
 
-const NO_FAVOURITES: readonly AccountItem[] = [];
+const NO_CARDS: readonly TitleCard[] = [];
+
+/**
+ * How far from the film that is opened the player's Next and Previous film know the copy to play
+ * (US-71 AC5): choosing one reads the names of a card's copies. Further, it is the one the card shows.
+ */
+const NEIGHBOURS = 50;
 
 const refOf = ({ accountId, category }: CategoryGroupMember): MemberRef => ({
   accountId,
@@ -74,11 +88,25 @@ const memberIn = (group: CategoryGroup, { accountId, categoryId }: MemberRef) =>
     (each) => each.visible && each.accountId === accountId && each.category.id === categoryId,
   );
 
+const visibleIn = ({ members }: CategoryGroup) => members.filter(({ visible }) => visible);
+
+/** A title's stars as a card: the first one was added first. Null when its records are damaged. */
+function favouriteCard(records: readonly (Favourite & Pick<AccountItem, 'accountId'>)[]) {
+  const sources = records.flatMap((record): AccountItem[] => {
+    const item = summaryOf(record);
+    if (item === null) return [];
+    const { accountId, libraryKey, itemKey, snapshot } = record;
+    return [{ accountId, libraryKey, item, itemKey, langHint: snapshot.langTags ?? [] }];
+  });
+  const [first, ...others] = sources;
+  return first === undefined ? null : { key: first.itemKey, sources: [first, ...others] as const };
+}
+
 export function createGroupedModel(
   ctx: AppContext,
   shared: BrowseShared,
   section: BrowseSection,
-  { library, titles: ofKind }: TogetherLists,
+  { library, titles: ofKind, titleCards, cards: byTitle, copyOf }: TogetherLists,
   params: RouteParams,
 ): BrowseModel {
   const { kind } = section;
@@ -89,39 +117,53 @@ export function createGroupedModel(
   const visit = shared.visits[kind]?.accountId === 'all' ? shared.visits[kind] : undefined;
   if (visit === undefined) delete shared.visits[kind];
 
-  /** The favourites of every taking-part library, as last read, and the account of each item. */
-  const favourites = writable(NO_FAVOURITES);
-  let accountOf: ReadonlyMap<ItemSummary, AccountItem> = new Map();
+  const favourites = writable(NO_CARDS);
+  /** By the item that a favourite's card shows. */
+  let favouriteBy: ReadonlyMap<ItemSummary, TitleCard> = new Map();
 
-  /** The member Back comes back to, until the first entry opens. */
-  let backTo: MemberRef | null = null;
+  /** The account whose own grid Back, or the last visit, comes back to, until the first entry opens. */
+  let backTo: MemberRef | null = visit?.source ?? null;
+  /** The accounts that weren't with the others in an entry, when one of them was opened by itself. */
+  let aside: { readonly entry: string; readonly members: readonly CategoryGroupMember[] } | null =
+    null;
   const selected = writable<OpenEntry | null>(null);
   const grid = createPosterGrid<OpenEntry>({
     ctx,
     shared,
     section,
     selected,
-    // An account numbers its own categories, so a list is one account's.
-    listOf: ({ member }) =>
-      member === null ? FAVOURITES_ID : `${member.accountId} ${member.category.id}`,
+    // An account numbers its own categories. The entry's key is the same whoever answers later.
+    listOf: ({ id, group, member }) =>
+      group === null
+        ? FAVOURITES_ID
+        : member === null
+          ? `all ${id}`
+          : `${member.accountId} ${member.category.id}`,
     keyOf,
+    places: {
+      of: (item) => copiesOf(item)[0]?.itemKey ?? item.id,
+      is: (item, place) => copiesOf(item).some(({ itemKey }) => itemKey === place),
+    },
     place: visit?.place ?? null,
   });
   const { list } = grid;
-  const entries = createGroupedRail<AccountItem>({
+  const stops: Unsubscribe[] = [];
+  const entries = createGroupedRail<TitleCard>({
     ctx,
-    lists: titles,
+    lists: {
+      rail: (o) => titles.rail(o),
+      hide: (group) => titles.hide(group),
+      favourites: readFavourites,
+    },
     first: () => shared.takingPart?.get()[0] ?? inUse() ?? null,
     open: () => selected.get(),
     asked: askedFirst(),
     // An emptied Favourites stays while it is open ("No favourite films yet", 05 §4.15.2).
     favouritesStay: (asked) => asked || isFavourites(selected.get()),
     onFavourites(saved) {
-      // Cleaned as they are drawn, never in the library, as `summaryOf` does with one account's.
-      const latest = saved.map((each) => ({ ...each, item: cleanSaved(each.item) }));
-      accountOf = new Map(latest.map((each) => [each.item, each]));
-      favourites.set(latest);
-      if (isFavourites(selected.get())) grid.give(latest.map(({ item }) => item));
+      favouriteBy = new Map(saved.map((card) => [card.sources[0].item, card]));
+      favourites.set(saved);
+      if (isFavourites(selected.get())) giveFavourites();
     },
     onEntries: follow,
   });
@@ -134,20 +176,55 @@ export function createGroupedModel(
     const named = params[ACCOUNT_PARAM];
     const accountId = named === undefined ? (inUse() ?? null) : parseAccountId(named);
     if (categoryId !== undefined && accountId !== null) return { accountId, categoryId };
-    return visit === undefined ? null : { key: visit.categoryId, accountId: visit.source };
+    return visit === undefined
+      ? null
+      : { key: visit.categoryId, accountId: visit.source?.accountId };
   }
 
-  /** An item's key in its list: two servers can number two favourites the same. */
+  /** The libraries' stars by title, once they are read: the rail waits for them the first time. */
+  function readFavourites(): Promise<readonly TitleCard[]> {
+    const read = () => byTitle.favourites[kind].get().flatMap((one) => favouriteCard(one) ?? []);
+    if (byTitle.state.get().loaded) return Promise.resolve(read());
+    return new Promise((resolve) => {
+      const stop = byTitle.state.subscribe(({ loaded }) => {
+        if (!loaded) return;
+        stop();
+        resolve(read());
+      });
+      stops.push(stop);
+    });
+  }
+
+  const giveFavourites = (): void =>
+    grid.give(favourites.get().map(({ sources: [{ item }] }) => item));
+
+  /** The card that shows an item; undefined in an account's own grid. */
+  function cardOf(item: ItemSummary): TitleCard | undefined {
+    const entry = selected.get();
+    if (entry === null || entry.member !== null) return undefined;
+    return entry.group === null ? favouriteBy.get(item) : grid.cardOf(item);
+  }
+
+  /** The copies of what a poster shows: its card's, or the one of the account whose grid it is. */
+  function copiesOf(item: ItemSummary): readonly AccountItem[] {
+    const member = selected.get()?.member ?? null;
+    if (member === null) return cardOf(item)?.sources ?? [];
+    const { accountId, libraryKey, category } = member;
+    const itemKey = itemKeyOf(libraryKey, item.kind, item.id);
+    return [{ accountId, libraryKey, item, itemKey, langHint: category.langTags }];
+  }
+
+  /** An item's key in its list. */
   function keyOf(item: ItemSummary): string {
-    return accountOf.get(item)?.itemKey ?? item.id;
+    return cardOf(item)?.key ?? item.id;
   }
 
   /** What is open now, in the address bar too. */
   function shows(entry: OpenEntry): void {
     selected.set(entry);
-    const { member } = entry;
+    const member = entry.member ?? (entry.group === null ? undefined : visibleIn(entry.group)[0]);
     ctx.navigation.locate(
-      member === null
+      member === undefined
         ? section.path
         : accountPath(
             `${section.path}/c/${encodeURIComponent(member.category.id)}`,
@@ -160,26 +237,26 @@ export function createGroupedModel(
   const load = (member: CategoryGroupMember, quiet: boolean): void =>
     grid.load((signal) => titles.items(member, { priority: 'user', signal }), quiet);
 
-  /** Opens an entry: Favourites at once, else one member's list, the one the entry shows. */
-  function open(
-    entry: RailEntry,
-    member = entry.group === null ? null : titles.shown(entry.group),
-  ): void {
+  /** The entry's cards. `again`: it is on screen, and its accounts may have changed. */
+  function join(group: CategoryGroup, again: boolean): void {
+    grid.follow((order) => titleCards.open(kind, group, order, entries.partial.get()), again);
+  }
+
+  /** Opens an entry: Favourites at once, else its cards, or the own grid of one of its accounts. */
+  function open(entry: RailEntry, member: CategoryGroupMember | null = null): void {
     pause.cancel();
     shows({ ...entry, member });
-    if (member === null) {
-      grid.give(favourites.get().map(({ item }) => item));
+    if (entry.group === null) {
+      giveFavourites();
       return;
     }
-    load(member, false);
+    if (member === null) join(entry.group, false);
+    else load(member, false);
     entries.leftFavourites();
   }
 
   /** The rail's entries changed: the entry to have open, and what it shows when that changed. */
-  function follow(
-    keep: RailEntry | null,
-    { asked, reread }: { asked: AskedEntry | null; reread: boolean },
-  ): void {
+  function follow(keep: RailEntry | null, { reread }: { reread: boolean }): void {
     const current = selected.get();
     if (keep === null) {
       selected.set(null);
@@ -188,10 +265,6 @@ export function createGroupedModel(
       return;
     }
     const { group } = keep;
-    // The route's own category, whichever member the entry would show.
-    if (group !== null && asked !== null && 'categoryId' in asked) {
-      titles.choose(group, asked.accountId, asked.categoryId);
-    }
     if (keep.id !== current?.id) {
       const back = group === null || backTo === null ? undefined : memberIn(group, backTo);
       backTo = null;
@@ -199,10 +272,16 @@ export function createGroupedModel(
       return;
     }
     // Favourites' cards follow the favourites themselves (`onFavourites`).
-    if (group === null || current.member === null) return;
+    if (group === null) return;
     const now = list.get().s;
+    if (current.member === null) {
+      shows({ ...keep, member: null });
+      // Those that joined come after what is shown; one that was stopped stays so.
+      if (now !== 'cancelled') join(group, true);
+      return;
+    }
     const member = memberIn(group, refOf(current.member));
-    if (member === undefined || (now === 'failed' && !same(titles.shown(group), member))) {
+    if (member === undefined) {
       open(keep);
       return;
     }
@@ -232,82 +311,172 @@ export function createGroupedModel(
       return;
     }
     const current = selected.get();
-    if (current !== null) open(current, current.member);
+    if (current !== null) {
+      if (grid.cards.get() === null) open(current, current.member);
+      else grid.retry();
+    }
     entries.askMissing();
   }
 
+  /** What From offers: the accounts together, then each one that isn't with them (AC11). */
+  function choicesOf(
+    group: CategoryGroup,
+    apart: readonly CategoryGroupMember[],
+    coming: readonly AccountItem['accountId'][],
+    shown: CategoryGroupMember | null,
+  ): readonly SourceChoice[] {
+    const rows = titles.sources(group);
+    const isApart = (each: CategoryGroupMember): boolean => apart.some((one) => same(one, each));
+    const joined = rows.filter(
+      ({ member }) => !isApart(member) && !coming.includes(member.accountId),
+    );
+    const alone = rows
+      .filter(({ member }) => isApart(member))
+      .map(({ member, nickname, category }): SourceChoice => ({
+        nicknames: [nickname],
+        together: false,
+        category,
+        member,
+        shown: shown !== null && same(member, shown),
+      }));
+    if (joined.length === 0) return alone;
+    const nicknames = [...new Set(joined.map(({ nickname }) => nickname))];
+    return [{ nicknames, together: true, member: null, shown: shown === null }, ...alone];
+  }
+
   const across: AcrossTitles = {
-    source: derived([selected, list], ([entry, { s }]): SourceShown | null => {
-      if (entry === null || entry.group === null || entry.member === null) return null;
-      const { member } = entry;
-      // `shown`: the one on screen, which can be another than the entry would open on now (the
-      // account in use that answered later).
-      const sources = titles
-        .sources(entry.group)
-        .map((each) => ({ ...each, shown: same(each.member, member) }));
-      const shown = sources.find((each) => each.shown);
+    source: derived([selected, grid.cards], ([entry, state]): SourceShown | null => {
+      if (entry === null || entry.group === null) return null;
+      const { group, member, id } = entry;
+      if (member === null && state?.s === 'failed') {
+        const { accountId } = state;
+        const failed = titles.sources(group).find((each) => each.member.accountId === accountId);
+        if (failed === undefined) return null;
+        const nicknames = [failed.nickname];
+        return { nicknames, together: false, other: accountId !== inUse(), choices: [] };
+      }
+      const apart =
+        member !== null
+          ? aside?.entry === id
+            ? aside.members
+            : [member]
+          : state?.s === 'ready'
+            ? state.apart.map((one) => one.member)
+            : [];
+      if (apart.length === 0) return null;
+      const coming = state?.s === 'ready' ? state.coming : [];
+      const choices = choicesOf(group, apart, coming, member);
+      const shown = choices.find((each) => each.shown);
       if (shown === undefined) return null;
-      const other = member.accountId !== inUse();
       return {
-        nickname: shown.nickname,
-        ...(shown.category === undefined ? {} : { category: shown.category }),
-        other,
-        named: sources.length > 1 || other || s === 'failed',
-        choices: sources.length > 1 ? sources : [],
+        ...shown,
+        other: member !== null && member.accountId !== inUse(),
+        choices: choices.length > 1 ? choices : [],
       };
     }),
-    notes: entries.notes,
-    awaiting: entries.partial,
-    failing: derived([rail, list, selected], ([of, on, entry]) => {
-      if (of.s === 'failed') return entries.failing();
-      return on.s === 'failed' ? (entry?.member?.accountId ?? null) : null;
+    notes: derived([entries.notes, grid.cards], ([rest, state]): readonly TitleNote[] => {
+      if (state?.s !== 'ready' || state.apart.length === 0) return rest;
+      const notes = new Map<string, TitleNote>(rest.map((note) => [note.accountId, note]));
+      for (const { member, why, error } of state.apart) {
+        const { accountId } = member;
+        notes.set(accountId, {
+          accountId,
+          error: error ?? appError('CATEGORY_TOO_LARGE', 'load-category'),
+          ...(why === 'too-many' ? { tooMany: true } : {}),
+        });
+      }
+      return [...notes.values()];
     }),
-    show({ member }: CategorySource) {
+    awaiting: derived(
+      [entries.partial, grid.cards],
+      ([partial, state]) => partial || (state?.s === 'ready' && state.coming.length > 0),
+    ),
+    failing: derived([rail, list, selected, grid.cards], ([of, on, entry, state]) => {
+      if (of.s === 'failed') return entries.failing();
+      if (on.s !== 'failed') return null;
+      return entry?.member?.accountId ?? (state?.s === 'failed' ? state.accountId : null);
+    }),
+    show({ member }: SourceChoice) {
       const current = selected.get();
-      if (current === null || current.group === null || current.member === null) return;
+      if (current === null || current.group === null) return;
       const now = list.get().s;
-      if (same(current.member, member) && now !== 'failed' && now !== 'cancelled') return;
-      open(current, titles.choose(current.group, member.accountId, member.category.id));
+      const stays = now !== 'failed' && now !== 'cancelled';
+      if (member === null) {
+        if (current.member === null && stays) return;
+        open(current);
+        // Those that failed are asked again: that is what one comes back for.
+        grid.retry();
+        return;
+      }
+      if (current.member !== null && same(current.member, member) && stays) return;
+      const state = grid.cards.get();
+      if (state?.s === 'ready') {
+        aside = { entry: current.id, members: state.apart.map((one) => one.member) };
+      }
+      open(current, member);
     },
   };
 
-  // The rail too: the categories of an account that answers later name its favourites' languages.
-  const chips = derived([selected, favourites, rail], ([entry]) => {
+  // The rail too: the categories of an account that answers later name its films' languages.
+  const chips = derived([selected, favourites, rail, grid.cards], ([entry]) => {
     if (entry === null) return NO_CHIPS;
-    const { member } = entry;
-    const tagsOf = (accountId: AccountItem['accountId']) =>
-      tagIndexOf(titles.categories(accountId));
-    return member === null
-      ? favouriteChips(accountOf, tagsOf)
-      : listChips(tagsOf(member.accountId), member.category.langTags);
+    const { group, member } = entry;
+    const indexes = new Map<string, ReturnType<typeof tagIndexOf>>();
+    const tagsIn = (accountId: AccountItem['accountId']) => {
+      const index = indexes.get(accountId) ?? tagIndexOf(titles.categories(accountId));
+      indexes.set(accountId, index);
+      return index;
+    };
+    if (member !== null) return listChips(tagsIn(member.accountId), member.category.langTags);
+    const ofCategories = ({ accountId, item }: AccountItem): readonly LangTag[] =>
+      itemTags(tagsIn(accountId), item.categoryIds);
+    if (group === null) {
+      return cardChips(cardOf, (copy) =>
+        copy.langHint.length > 0 ? copy.langHint : ofCategories(copy),
+      );
+    }
+    const [first, ...others] = visibleIn(group).map(({ category }) => category.langTags);
+    const shared = (first ?? []).filter((tag) => others.every((tags) => tags.includes(tag)));
+    return cardChips(cardOf, (copy) => [...copy.langHint, ...ofCategories(copy)], shared);
   });
 
-  /** An item's account and library: its own in Favourites, else the member's. */
-  function ownerOf(
-    item: ItemSummary,
-  ): Pick<CategoryGroupMember, 'accountId' | 'libraryKey'> | null {
-    return selected.get()?.member ?? accountOf.get(item) ?? null;
+  /** The newest record of a title, of any of its copies (AC4). */
+  function newestOf(item: ItemSummary): Progress | undefined {
+    let newest: Progress | undefined;
+    for (const { itemKey } of copiesOf(item)) {
+      const record = library.progressOf(itemKey);
+      if (record !== undefined && record.updatedAt > (newest?.updatedAt ?? -1)) newest = record;
+    }
+    return newest;
   }
-  function badgeKey(item: ItemSummary): ItemKey | null {
-    const owner = ownerOf(item);
-    return owner === null ? null : itemKeyOf(owner.libraryKey, item.kind, item.id);
+  const badgeKey = (item: ItemSummary): ItemKey | null =>
+    newestOf(item)?.itemKey ?? copiesOf(item)[0]?.itemKey ?? null;
+
+  /** The cards as they stand, for Previous film and Next film (US-70 AC2), `copy` being opened. */
+  function filmsAt(item: ItemSummary, copy: AccountItem, entryId: string): FilmList {
+    const shown = grid.items.get();
+    const index = shown.indexOf(item);
+    const entries = shown.flatMap((one, at) => {
+      const card = cardOf(one);
+      if (card === undefined) return [];
+      const chosen = card.sources.length > 1 && Math.abs(at - index) <= NEIGHBOURS;
+      return [zapEntryOf(at === index ? copy : chosen ? copyOf(card) : card.sources[0])];
+    });
+    return { listId: zapListIdOf(`all ${entryId}`), entries, index };
   }
 
-  const stops: Unsubscribe[] = [
+  stops.push(
+    byTitle.favourites[kind].subscribe(() => entries.loadFavourites()),
     titles.onChanged((change) => {
       if (change.what === 'rail') entries.load(true);
-      // The rail's change may be a library's choices, or the accounts taking part: Favourites too.
-      if (change.what !== 'items') {
-        entries.loadFavourites();
-        return;
-      }
+      // The cards follow their own lists; Favourites, the libraries.
       const member = selected.get()?.member ?? null;
-      if (member === null || list.get().s !== 'ready') return;
+      if (change.what !== 'items' || member === null || list.get().s !== 'ready') return;
       if (change.accountId === member.accountId && change.categoryId === member.category.id) {
         load(member, true);
       }
     }),
-  ];
+  );
   entries.load(false);
   entries.loadFavourites();
 
@@ -334,28 +503,35 @@ export function createGroupedModel(
     cancel: grid.cancel,
 
     open(item) {
-      const owner = ownerOf(item);
-      const member = selected.get()?.member ?? null;
-      openPoster(ctx, shared, item, {
-        account: owner === null ? null : { id: owner.accountId, libraryKey: owner.libraryKey },
-        ...(owner === null || owner.accountId === inUse() ? {} : { page: owner.accountId }),
+      const entry = selected.get();
+      const card = cardOf(item);
+      const copy = card === undefined ? copiesOf(item)[0] : copyOf(card);
+      if (entry === null || copy === undefined) return;
+      const { accountId, libraryKey } = copy;
+      const { member, group } = entry;
+      openPoster(ctx, shared, copy.item, {
+        account: { id: accountId, libraryKey },
+        ...(accountId === inUse() ? {} : { page: accountId }),
         // None for Favourites: a film's own category (US-70 AC2).
-        ...(kind === 'movie' && member !== null
-          ? { list: grid.filmsAt(item, member.libraryKey, member.category) }
-          : {}),
+        ...(kind === 'series' || group === null
+          ? {}
+          : {
+              list:
+                member === null
+                  ? filmsAt(item, copy, entry.id)
+                  : grid.filmsAt(item, libraryKey, member.category),
+            }),
       });
     },
 
     badgeKey,
-
-    progressOf(item) {
-      const key = badgeKey(item);
-      return key === null ? undefined : library.progressOf(key);
-    },
+    progressOf: newestOf,
 
     remember: grid.remember,
     entryIndex: grid.entryIndex,
     landing: grid.landing,
+    hold: grid.hold,
+    settle: grid.settle,
 
     back() {
       ctx.navigation.back();
@@ -400,8 +576,7 @@ export function createGroupedModel(
         accountId: 'all',
         categoryId: current.id,
         place: grid.place(),
-        // The source chosen in it, not one that is on screen while another answers.
-        source: current.group === null ? undefined : titles.shown(current.group).accountId,
+        source: current.member === null ? undefined : refOf(current.member),
       };
     },
   };

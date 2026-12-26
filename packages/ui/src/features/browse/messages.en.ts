@@ -53,6 +53,12 @@ export const browseEn = {
   'browse.source.name': (source: string, n: number) =>
     `Source: ${source}. ${plural('en', n, { one: '# source', other: '# sources' })} for this category.`,
   'browse.source.title': 'Show this category from',
+  /** The accounts whose films are one grid (US-71), and one that would make too many. */
+  'browse.together': (nicknames: string) => `Together: ${nicknames}`,
+  'browse.movie.many': (nickname: string) =>
+    `“${isolate(nickname)}” has too many films here to show with the others. Choose it in From.`,
+  'browse.series.many': (nickname: string) =>
+    `“${isolate(nickname)}” has too many series here to show with the others. Choose it in From.`,
 
   /** The wall of the TV's grid (UI-21; 05 §4.7): "2022, rated 8.1". */
   'browse.wall.rating': (value: string) => `rated ${value}`,

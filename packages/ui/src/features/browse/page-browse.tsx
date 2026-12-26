@@ -74,10 +74,10 @@ function useChoices(model: BrowseModel, touch: boolean): void {
     rows.push({
       id: 'from',
       label: t('browse.source'),
-      value: sourceName(source),
+      value: sourceName(t, source),
       options: source.choices.map((each, i) => ({
         id: String(i),
-        label: sourceName(each),
+        label: sourceName(t, each),
         chosen: each.shown,
       })),
       onChoose: (id) => {
@@ -122,7 +122,7 @@ function useWhose(model: BrowseModel, from: string | null): string | null {
   if (list.s !== 'loading' && list.s !== 'none') {
     said.current =
       source !== null && (source.other || list.s === 'failed')
-        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(source))}`
+        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(t, source))}`
         : null;
   }
   return from === null ? said.current : t('live.from', from);
@@ -143,7 +143,7 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
     () =>
       category === null ? null : (
         <>
-          {source?.named === true && <Source model={model} source={source} />}
+          {source !== null && <Source model={model} source={source} />}
           <SortSelect model={model} />
           {model.canHide(category) && (
             <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />

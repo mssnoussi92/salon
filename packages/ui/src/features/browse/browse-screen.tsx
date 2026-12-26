@@ -220,7 +220,7 @@ function Toolbar(props: { readonly model: BrowseModel; readonly titleId: string 
       <BrowseWall model={model} />
       {category !== null && (
         <FocusZone id="toolbar" layout="row" order={0} class={cx(styles.tools, TV_PLACES.choices)}>
-          {source?.named === true && <Source model={model} source={source} />}
+          {source !== null && <Source model={model} source={source} />}
           <SortSelect model={model} />
           {model.canHide(category) && (
             <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />

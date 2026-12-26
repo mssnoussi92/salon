@@ -26,9 +26,9 @@ import { AboutFailing, FromLine, useFailing } from '../live/from.tsx';
 import { isFavourites } from '../live/lists.ts';
 import styles from '../live/rules.module.css';
 import { useCategoryName } from '../live/rules.tsx';
-import type { BrowseModel, ListState } from './browse-view.ts';
+import type { BrowseModel, ListState, TitleNote } from './browse-view.ts';
 import { markerOf } from './markers.ts';
-import { useSource } from './source.tsx';
+import { sourceName, useSource } from './source.tsx';
 import type { BrowseKind } from './types.ts';
 
 const SORT_MENU = 'browse-sort';
@@ -42,6 +42,7 @@ export const WORDS = {
     none: 'browse.movie.none',
     failed: 'browse.movie.failed',
     noFavourites: 'browse.movie.favourites.empty',
+    tooMany: 'browse.movie.many',
   },
   series: {
     tab: 'header.tab.series',
@@ -50,6 +51,7 @@ export const WORDS = {
     none: 'browse.series.none',
     failed: 'browse.series.failed',
     noFavourites: 'browse.series.favourites.empty',
+    tooMany: 'browse.series.many',
   },
 } as const satisfies Readonly<Record<BrowseKind, Readonly<Record<string, MessageKey>>>>;
 
@@ -214,7 +216,7 @@ export function useLoadingWords(model: BrowseModel): string | null {
   if (rail.s === 'loading') return t('browse.loading.categories');
   if (list.s !== 'loading' || category === null) return null;
   return source?.other === true
-    ? t('browse.loading.from', category.name, source.nickname)
+    ? t('browse.loading.from', category.name, sourceName(t, source))
     : t('browse.loading', category.name);
 }
 
@@ -279,7 +281,9 @@ function PanelWords(props: PanelProps) {
   const name = category?.name ?? '';
   // Under All accounts, whose category it is.
   const title =
-    source === null ? t('browse.failed', name) : t('browse.failed.from', name, source.nickname);
+    source === null
+      ? t('browse.failed', name)
+      : t('browse.failed.from', name, sourceName(t, source));
   const retry = () => model.retry();
   if (list.s === 'cancelled') {
     // The user stopped a slow load (05 §4.15.1): not an error, so not the error table's.
@@ -404,6 +408,15 @@ export function useMainEntry(model: BrowseModel): string | undefined {
 
 /** The accounts still being read and the ones left out, under the grid (US-69; 05 §4.6, §4.7). */
 export function GridFoot({ model }: { readonly model: BrowseModel }) {
+  const { t } = useTranslator();
   const list = useStore(model.list);
-  return <Foot across={model.across} ready={list.s !== 'loading' && list.s !== 'none'} />;
+  return (
+    <Foot
+      across={model.across}
+      ready={list.s !== 'loading' && list.s !== 'none'}
+      say={({ tooMany }: TitleNote, name) =>
+        tooMany === true ? t(WORDS[model.section.kind].tooMany, name) : undefined
+      }
+    />
+  );
 }

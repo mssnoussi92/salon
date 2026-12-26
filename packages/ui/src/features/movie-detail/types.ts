@@ -4,7 +4,7 @@
 import type { AccountId, ItemSummary } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { PageAccount } from '../../shell/types.ts';
-import type { FilmList } from '../browse/types.ts';
+import type { FilmList, LastShown } from '../browse/types.ts';
 import type { FilmLauncher } from '../player/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
@@ -37,5 +37,5 @@ export interface Handoff {
   /** The grid it was chosen in, for the player's Previous film and Next film (US-70 AC2). */
   list?: FilmList | null;
   /** The film the player ended on, for the grid to land on (`ItemOpener.lastShown`). */
-  shown?: { readonly id: string; readonly listId: string } | null;
+  shown?: LastShown | null;
 }

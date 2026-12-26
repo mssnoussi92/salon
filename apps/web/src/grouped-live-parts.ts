@@ -11,9 +11,12 @@
 // - the same by title (CORE-20): a star or a minute goes to each library that has the title, the
 //   minute when the person leaves the film or the episode. The player's state says when. And a series
 //   in two accounts: what the player asks of the other one's list.
+// - Movies' and Series' open entry with one card for each title (US-71), one entry for the two;
 // In one chunk: they share most of their code, and each reads nothing until a screen asks. Nothing
 // here logs a nickname, a host, a title or an AccountId.
 import {
+  CARD_LIMITS,
+  copiesInOrder,
   createAccountsLibrary,
   createAccountTurns,
   createCardEpisodes,
@@ -22,8 +25,11 @@ import {
   createGroupedLive,
   createGroupedTitles,
   createLibraryLanguages,
+  createTitleCards,
   followLeft,
   goesByTitle,
+  maxCopiesOf,
+  type AccountItem,
   type AccountsLibrary,
   type AccountsLibraryDeps,
   type AccountsView,
@@ -38,8 +44,11 @@ import {
   type LibraryLanguages,
   type LibraryLanguagesDeps,
   type LeftDeps,
+  type TitleCard,
+  type TitleCards,
   type TitleKind,
 } from '@salon/core/app';
+import { copyChoice, type CopyChoiceDeps } from './copy-choice.ts';
 
 export interface GroupedPartsDeps
   extends
@@ -60,13 +69,19 @@ export interface GroupedPartsDeps
   readonly view: GroupedTitlesDeps['view'] &
     AccountsLibraryDeps['view'] &
     Pick<AccountsView, 'view'>;
+  /** What this device plays and may hold, and the household's languages (CORE-20). */
+  readonly device: Omit<CopyChoiceDeps, 'takingPart'>;
 }
 
 export interface GroupedParts {
   readonly live: GroupedLive;
   readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly library: AccountsLibrary;
-  /** The same by title, and the cards met in this session (CORE-20). No screen reads them yet. */
+  /** Movies' and Series' open entry, one card for each title (US-71): one for the two. */
+  readonly titleCards: TitleCards;
+  /** The copy that a card opens (CORE-20, DESIGN.md §6). */
+  readonly copyOf: (card: TitleCard) => AccountItem;
+  /** The same by title, and the cards met in this session (CORE-20): no screen notes one yet. */
   readonly cards: CardLibrary;
   readonly cardMemory: CardMemory;
   readonly episodes: CardEpisodes;
@@ -111,11 +126,22 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     clock,
     log,
   });
+  const titleCards = createTitleCards({
+    ...shared,
+    titles,
+    limits: { ...CARD_LIMITS, maxCopies: maxCopiesOf(deps.device.profile.limits.maxCategoryBytes) },
+  });
+  const stopTogether = deps.view.together.subscribe((together) => {
+    if (!together) titleCards.forget();
+  });
+  const choice: CopyChoiceDeps = { ...deps.device, takingPart: deps.view.takingPart };
   const stopFollowing = followLeft({ playback, memory, library: cards });
   return {
     live,
     titles,
     library,
+    titleCards,
+    copyOf: (card) => copiesInOrder(card, copyChoice(choice, cards, card))[0],
     cards,
     cardMemory: memory,
     episodes,
@@ -123,6 +149,8 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     turns,
     dispose() {
       stopFollowing();
+      stopTogether();
+      titleCards.forget();
       library.dispose();
       titles.movie.dispose();
       titles.series.dispose();
