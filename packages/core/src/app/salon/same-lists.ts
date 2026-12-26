@@ -28,8 +28,8 @@ export interface SameListsDeps {
 export interface SameLists {
   /** One server, and equal categories. */
   areCandidates(a: AccountId, b: AccountId): boolean;
-  /** `account` was asked for this list, and this is what it gave. */
-  note(account: AccountId, categoryId: string, items: readonly ItemSummary[]): void;
+  /** `account` was asked for this list, or its index this question, and this is what it gave. */
+  note(account: AccountId, list: string, items: readonly Pick<ItemSummary, 'id' | 'name'>[]): void;
   /** `unknown`: no list that both were asked for says it. */
   compare(a: AccountId, b: AccountId): 'same' | 'different' | 'unknown';
 }
@@ -90,7 +90,7 @@ export function createSameLists(deps: SameListsDeps): SameLists {
   return {
     areCandidates,
 
-    note(id, categoryId, items) {
+    note(id, list, items) {
       const server = deps.server(id);
       const names = namesOf(id);
       if (server === undefined || names === undefined) return;
@@ -98,7 +98,7 @@ export function createSameLists(deps: SameListsDeps): SameLists {
       const lists = (seenOf(id) ?? { lists: new Map() }).lists;
       const since = seen.get(id)?.since ?? now;
       seen.set(id, { server, names, since, lists });
-      lists.set(categoryId, { streams: items.length === 0 ? '' : hashOf(items), at: now });
+      lists.set(list, { streams: items.length === 0 ? '' : hashOf(items), at: now });
     },
 
     compare(a, b) {

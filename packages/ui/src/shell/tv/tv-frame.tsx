@@ -4,8 +4,9 @@
 // What never changes is one still layer (`.stage`), the words and the window are small ones of their own,
 // so a focus that moves has nothing of the frame drawn again (UI-21). A lazy chunk (entry.ts). In the
 // player (`light: 'off'`) there is no frame.
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
+import { afterPicture } from '../after-picture.ts';
 import { useApp } from '../context.ts';
 import type { HeaderModel } from '../header/header-model.ts';
 import { screenScope, type NavigationController } from '../navigation.ts';
@@ -46,15 +47,25 @@ export interface TvFrameProps {
 export function TvFrame({ model, stage, navigation, notice }: TvFrameProps) {
   const now = useStore(stage.now);
   const says = useStore(stage.parts.wall);
-  const { key } = useStore(navigation.screen);
+  const { key, status } = useStore(navigation.screen);
   const covered = useStore(useApp().overlays.dialogOpen);
   const deep = useStore(model.section) === null;
   const lit = now.light !== 'off';
   useLight(lit, now);
-  // The table slides when its edge moves under a screen that stays, not when another screen comes.
+  // The table slides when its edge moves under a screen that stays, not when another screen comes: one that
+  // comes back on a part of its own (Home on its evening) says its edge after the shell has changed screens,
+  // so nothing slides before the screen has been seen.
+  const seen = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    seen.current = null;
+    if (status === 'loading') return undefined;
+    return afterPicture(() => {
+      seen.current = key;
+    });
+  }, [key, status]);
   const last = useRef({ key, top: now.tableTop, slides: false });
   if (last.current.top !== now.tableTop || last.current.key !== key) {
-    last.current = { key, top: now.tableTop, slides: last.current.key === key };
+    last.current = { key, top: now.tableTop, slides: seen.current === key };
   }
   const { slides } = last.current;
   if (!lit) return null;

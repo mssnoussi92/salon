@@ -72,7 +72,7 @@ import type {
 } from '../sources/types.ts';
 import { SALON_READING } from './limits.ts';
 import { planReads } from './plan.ts';
-import { createSameLists } from './same-lists.ts';
+import { createSameLists, type SameLists } from './same-lists.ts';
 import type {
   ReadingLimits,
   ReadingState,
@@ -91,6 +91,8 @@ export interface ReadingDeps
   /** What plays or starts on this screen. */
   readonly playback: ReadableStore<Pick<PlaybackState, 's'>>;
   readonly limits?: Partial<ReadingLimits>;
+  /** What is known of two accounts' lists, when another reader needs it too. */
+  readonly sameLists?: SameLists;
 }
 
 export type Items = readonly ItemSummary[];
@@ -213,13 +215,15 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
   const { rails, playback, languages, turns, clock, log } = deps;
   const { kind, maxItems, ahead } = reading;
   const limits = { ...SALON_READING, ...deps.limits };
-  const sameLists = createSameLists({
-    categories: rails.categories,
-    server: (id) => deps.account(id)?.sourceKey,
-    replacedSince: deps.replacedSince,
-    clock,
-    keptForMs: limits.keptForMs,
-  });
+  const sameLists =
+    deps.sameLists ??
+    createSameLists({
+      categories: rails.categories,
+      server: (id) => deps.account(id)?.sourceKey,
+      replacedSince: deps.replacedSince,
+      clock,
+      keptForMs: limits.keptForMs,
+    });
   const isPlaying = (): boolean => !['idle', 'failed'].includes(playback.get().s);
   /** Lets the page draw, and answer a key or a finger. */
   const pause = (): Promise<void> => new Promise((resolve) => clock.after(0, resolve));

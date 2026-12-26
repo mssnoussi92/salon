@@ -44,6 +44,7 @@ import {
 import { groupCategories, memberOf, type AccountCategories } from '../sources/grouping.ts';
 import { isAdult } from '../sources/shown.ts';
 import type { CategoryGroup, CategoryGroupMember } from '../sources/types.ts';
+import { whereOfEntry } from './questions.ts';
 import type { SalonBlock, SalonEntry, SalonPlace, SalonRail, SalonRow } from './types.ts';
 
 /** One account's lists of the kind, each judged by its library, and what else may place them. */
@@ -161,6 +162,15 @@ function placed(account: SalonAccount, signals: SignalRules): readonly Placed[] 
   });
 }
 
+/** The account's lists whose names say no language, and which a signal has placed with one, by ID. */
+export const placedBySignal = (
+  account: SalonAccount,
+  signals: SignalRules = SIGNAL_RULES,
+): readonly string[] =>
+  placedIn(account, signals).flatMap(({ member, isGuessed }) =>
+    isGuessed ? [member.category.id] : [],
+  );
+
 /** Whether a list of these years has films of `year`: `2024-2026` has those of 2025 too. */
 const spans = (years: readonly FilmYear[], year: FilmYear): boolean =>
   years.length > 0 && Math.min(...years) <= year && year <= Math.max(...years);
@@ -185,8 +195,9 @@ function saidBy(accounts: readonly SalonAccount[], o: RailOptions, years: readon
     if (list.isAdult) {
       // Alone, whatever its name says. A title that is marked adult in an ordinary list isn't seen from
       // here. `itemsShown` leaves it out of every list while adult categories are hidden; while they show
-      // it stands in its own list, until an index answers for this entry (US-72 PR 6, X6c). That index may
-      // also know of such titles where no list is adult: PR 6 makes the entry then too, `lists` null (X6d).
+      // it stands in its own list, or in this entry when an index answers (./questions.ts). That index may
+      // also know of such titles where no list is adult: the entry is there then too once the rail asks
+      // it, `lists` null (X6d).
       add('all', 'adult', list);
       continue;
     }
@@ -339,7 +350,7 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
     const entry: SalonEntry = {
       category,
       lists: groupOf(id, all),
-      where: null,
+      where: whereOfEntry(category, o.year, folded),
       narrowBy: rowsOf(category, all),
       folded,
     };
