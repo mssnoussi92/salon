@@ -37,7 +37,7 @@ import type { NextElsewhere } from './next-elsewhere.ts';
 export type SourcesRun = Exclude<OtherSourcesState, { readonly s: 'idle' }>;
 
 /** What an account tried did (05 §4.14): it is starting, or why it doesn't play. */
-export type StopState =
+type StopState =
   'starting' | 'silent' | 'busy' | 'removed' | 'expired' | 'disabled' | 'refused' | 'format';
 
 /** One of the accounts tried after a failure, in the order they were. */
