@@ -8,6 +8,7 @@ import type { Category, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { FAVOURITES_ID } from '../live/lists.ts';
+import { liveEn } from '../live/messages.en.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import {
@@ -53,8 +54,7 @@ function lists(
 const titles = (b: Browse): string[] =>
   b.posters().map((poster) => poster.querySelector('[dir="auto"]')?.textContent ?? '');
 const names = (b: Browse): string[] => b.rows().map((row) => row.textContent ?? '');
-const heading = (b: Browse): string | null | undefined =>
-  b.host.querySelector('main h1')?.textContent;
+const heading = (b: Browse): string => b.heading();
 
 /** Two favourite films: Film 7 added first, then Film 3 (with a poster and a year). */
 const TWO = [
@@ -73,7 +73,10 @@ describe('Favourites first in the rail (05 §4.7)', () => {
     expect(titles(b)).toEqual(['Film 7', 'Film 3']);
     expect(heading(b)).toBe('Favourites · 2 films');
     expect(catalogue.items).not.toHaveBeenCalled();
-    // The first visit's focus: the rail, on Favourites (05 §5.4).
+    // The first visit's focus: its first film (05 §4.7); Left, the categories, on Favourites.
+    expect(b.focused()).toContain('grid-');
+    expect(b.index()).toBe(0);
+    b.press('left');
     expect(b.focused()).toBe('rail');
     expect(b.index()).toBe(0);
     // Down then OK: the provider's first category, loaded as before.
@@ -297,20 +300,20 @@ describe('Series, the phone and French', () => {
     expect(heading(b)).toBe('Favourites · 1 series');
   });
 
-  it('the phone: Category ▾ reads Favourites; the sheet lists it first, with its star', async () => {
+  it('the phone: the title and the first chip read Favourites; the whole list has it first, with its star', async () => {
     const library = testLibrary({ favourites: TWO });
     const b = await startBrowse({ uiMode: 'touch', catalogue: lists(), library: library.service });
-    const category = [...b.host.querySelectorAll('main button[aria-haspopup="menu"]')].find(
-      (button) => button.textContent?.includes(browseEn['browse.category']) === true,
-    );
-    expect(category?.textContent).toContain('Favourites');
-    sync(() => (category as HTMLButtonElement).click());
+    expect(heading(b)).toBe('Favourites · 2 films');
+    const chip = b.host.querySelector('[data-focus-id$="/chips"] button');
+    expect(chip?.textContent).toContain('Favourites');
+    expect(chip?.getAttribute('aria-current')).toBe('true');
+    sync(() => b.button(liveEn['live.category.all']).click());
     await settle();
     expect(names(b)[0]).toBe('Favourites');
     expect(b.rows()[0]?.querySelector('use')?.getAttribute('href')).toContain('#star-filled');
     sync(() => b.rows()[1]?.click());
     await settle();
-    expect(b.host.querySelector('main h1')?.textContent).toBe('Category 1 · 4 films');
+    expect(heading(b)).toBe('Category 1 · 4 films');
   });
 
   it('French words', async () => {
