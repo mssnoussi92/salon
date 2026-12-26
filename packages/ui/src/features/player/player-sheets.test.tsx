@@ -163,7 +163,7 @@ describe('a press before the part is there', () => {
     await part.give();
     expect(dialogs()).toHaveLength(1);
     expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
-    expect(p.focused()).toContain('subtitles-menu');
+    expect(p.focused()).toBe('tracks.text-off');
     p.press('back');
     expect(dialogs()).toHaveLength(0);
     expect(p.focused()).toBe('subtitles');
@@ -233,7 +233,7 @@ describe('a press before the part is there', () => {
     expect(p.playback.stop).toHaveBeenCalledExactlyOnceWith('back');
   });
 
-  it('under a failure too: Back takes the press back, the next one goes to the panel', async () => {
+  it('under a failure too: Back takes the press back, and does not leave', async () => {
     const p = await film();
     p.act(() =>
       p.playback.state.set({
@@ -243,15 +243,13 @@ describe('a press before the part is there', () => {
         external: [],
       }),
     );
-    p.press('down');
-    expect(p.focused()).toBe('more');
+    goTo(p, 'more');
     p.press('ok');
     expect(p.text()).toContain(playerEn['player.sheets.loading']);
     p.press('back');
     expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
     expect(p.focused()).toBe('more');
-    p.press('back');
-    expect(p.focused()).toBe('retry');
+    expect(p.playback.stop).not.toHaveBeenCalled();
     await part.give();
     expect(dialogs()).toHaveLength(0);
   });

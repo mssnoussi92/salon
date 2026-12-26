@@ -60,8 +60,6 @@ async function playing(
 /** The "Subtitles: … ▾" trigger, if it shows. */
 const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
 
-const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
-
 const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 
 function option(name: string): HTMLButtonElement {
@@ -110,30 +108,29 @@ describe('a film (TV and desktop)', () => {
     expect(options()).toEqual(['Off', 'العربية', 'German']);
   });
 
-  it('TV: from the seek bar, Down then Right to the menu; OK opens it on the chosen option; Back closes it', async () => {
+  it('TV: Down from the seek bar to the key; OK opens the sheet on the chosen option; Back closes it', async () => {
     const p = await playing('tv');
     expect(p.focused()).toBe('seek');
     p.press('down');
-    expect(p.focused()).toBe('toggle');
-    p.press('right');
-    p.press('right');
     expect(p.focused()).toBe('subtitles');
     p.press('ok');
-    expect(menu()).not.toBeNull();
-    expect(p.focused()).toBe('subtitles-menu.off');
-    // The controls stay while the menu covers them.
+    await settle();
+    expect(trackOptions('text')).not.toBeNull();
+    expect(p.focused()).toBe('tracks.text-off');
+    // The table stays while the sheet covers it.
     p.clock.advance(10_000);
     expect(p.shown()).toBe(true);
     p.press('back');
-    expect(menu()).toBeNull();
+    await settle();
+    expect(trackOptions('text')).toBeNull();
     expect(p.focused()).toBe('subtitles');
     expect(p.playback.stop).not.toHaveBeenCalled();
     p.press('ok');
+    await settle();
     p.press('down');
     p.press('down');
     p.press('ok');
     expect(p.playback.selectText).toHaveBeenCalledExactlyOnceWith('t1');
-    expect(p.focused()).toBe('subtitles');
   });
 
   it('Off turns the subtitles off', async () => {

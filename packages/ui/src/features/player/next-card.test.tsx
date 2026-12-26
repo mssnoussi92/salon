@@ -107,7 +107,7 @@ describe('the card near an episode’s end (AC1)', () => {
     const p = await watching(1);
     expect(card(p)).toBeNull();
     nearEnd(p);
-    expect(card(p)).toContain(playerEn['player.next.title']('S01E02', 'Part 2'));
+    expect(card(p)).toContain(playerEn['player.next.title']('S1 E2', 'Part 2'));
     expect(card(p)).toContain(words(COUNTDOWN_SEC));
     expect(p.focused()).toBe('card-play');
     // Alone on the picture: the controls stay hidden.
@@ -120,7 +120,7 @@ describe('the card near an episode’s end (AC1)', () => {
     expect(p.playback.play).toHaveBeenLastCalledWith(contextFor(2));
     expect(p.playback.stop).not.toHaveBeenCalled();
     expect(card(p)).toBeNull();
-    expect(heading(p)).toContain('S01E02');
+    expect(p.text()).toContain('Season 1, episode 2');
   });
 
   it('OK plays it now; Right then OK cancels, and the episode goes on to its end', async () => {
@@ -290,7 +290,7 @@ describe('"Still watching?" after three episodes that started by themselves (AC3
     p.clock.advance(ANSWER_MS);
     await settle();
     expect(p.playback.stop).not.toHaveBeenCalled();
-    expect(heading(p)).toContain('S01E05');
+    expect(p.text()).toContain('Season 1, episode 5');
   });
 
   it('in full screen the question is inside the element shown', async () => {
@@ -328,7 +328,7 @@ describe('"Still watching?" after three episodes that started by themselves (AC3
     p.clock.advance(ANSWER_MS);
     expect(p.playback.stop).not.toHaveBeenCalled();
     expect(p.playback.play).toHaveBeenLastCalledWith(contextFor(4));
-    expect(heading(p)).toContain('S01E04');
+    expect(p.text()).toContain('Season 1, episode 4');
   });
 
   it('a key in between starts the count again', async () => {

@@ -21,7 +21,7 @@ afterEach(() => {
   dom.restore();
 });
 
-const OFFER = playerEn['player.next.elsewhere']('S02E05', 'Attic');
+const OFFER = playerEn['player.next.elsewhere']('S2 E5', 'Attic');
 /** The panel's keys, in their order. */
 const keys = (p: Player): string[] =>
   [...p.host.querySelectorAll('button')]
@@ -67,7 +67,7 @@ describe('the last episode of the account that plays, and another has the next',
     expect(p.playback.last().origin).toBeUndefined();
     plays(p);
     await settle();
-    expect(p.host.querySelector('h1')?.textContent).toContain('S02E05');
+    expect(p.text()).toContain('Season 2, episode 5');
     // Its own next one is an ordinary one now.
     p.act(() => p.button(playerEn['player.next']).click());
     await settle();
@@ -126,7 +126,7 @@ describe('the last episode of the account that plays, and another has the next',
     p.press('right');
     await oneMoreHere();
     expect(p.text()).not.toContain(OFFER);
-    expect(p.text()).toContain(playerEn['player.next.title']('S02E05', ''));
+    expect(p.text()).toContain(playerEn['player.next.title']('S2 E5', ''));
     expect(keys(p)).toEqual(['Next episode', 'Play again', 'Back']);
     expect(p.focused()).toBe('next');
     p.press('right');
@@ -236,7 +236,7 @@ describe('the last episode of the account that plays, and another has the next',
     await watch(4);
     await ends(p);
     await asked[0]?.answer(foundThere());
-    expect(p.text()).toContain(playerFr['player.next.elsewhere']('S02E05', 'Grenier'));
+    expect(p.text()).toContain(playerFr['player.next.elsewhere']('S2 É5', 'Grenier'));
     expect(p.host.querySelector(':focus')?.textContent).toBe(playerFr['player.next']);
   });
 });

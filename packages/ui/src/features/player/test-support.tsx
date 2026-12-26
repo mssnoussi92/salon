@@ -49,6 +49,7 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import haltStyles from './halt.module.css';
 import { filmPagePart } from './film-page-part.ts';
@@ -656,13 +657,16 @@ export const wordsOf = (key: Element): string =>
         .filter((part) => part !== '')
         .join(':');
 
-/** What stands while nothing plays, off the TV (UI-18, ./halt.tsx): its words, and its keys in order. */
+/** What stands while nothing plays (UI-18, ./halt.tsx): its words, and its keys in order. */
 export function haltOf(p: { readonly host: HTMLElement }): {
   readonly words: string;
   readonly keys: string[];
 } | null {
-  const says = p.host.querySelector(`.${haltStyles.wall ?? 'none'} [role], p[role="alert"]`);
   const row = p.host.querySelector(`.${haltStyles.row ?? 'none'}`);
+  // A stop's and an end's words are read out more softly, as the channel's name is while it plays.
+  const says =
+    p.host.querySelector(`.${haltStyles.wall ?? 'none'} [role], p[role="alert"]`) ??
+    (row && p.host.querySelector(`p.${UTILITY_CLASSES.visuallyHidden}[role="status"]`));
   if (says === null && row === null) return null;
   const parts = [...(says?.children ?? [])].filter((part) => part.tagName !== 'SPAN');
   return {

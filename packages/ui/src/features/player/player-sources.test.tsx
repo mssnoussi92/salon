@@ -277,7 +277,7 @@ async function setup(
   if (options.card !== undefined) memory.note(options.card);
   let made: OtherSourcesHandle | null = null;
   const p = await startPlayer({
-    uiMode: options.uiMode ?? 'tv',
+    uiMode: options.uiMode ?? 'desktop',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     ...options.player,
     sources: (playback, clock) => {
@@ -368,7 +368,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     const ctx = await film(s);
     await fail(p, ctx);
     expect(p.text()).toContain(playerEn['player.sources.looking']);
-    expect(plainButtons(p)).toContain(playerEn['player.sources.more']);
+    expect(plainButtons(p)).toContain(playerEn['player.sources.choose']);
     // The panel's first action keeps the focus while the offers arrive.
     expect(p.focused()).toBe('retry');
     finder.release();
@@ -381,7 +381,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     );
     expect(backup).toBeGreaterThan(-1);
     expect(spare).toBeGreaterThan(backup);
-    expect(shown.indexOf(playerEn['player.sources.more'])).toBeGreaterThan(spare);
+    expect(shown.indexOf(playerEn['player.sources.choose'])).toBeGreaterThan(spare);
     expect(p.focused()).toBe('retry');
     // One under the other: Down from the actions reaches them in order, then Other sources….
     for (const id of ['offer-0', 'offer-1', 'sources-more']) {
@@ -478,7 +478,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     const ctx = await film(s);
     await fail(s.p, ctx);
     expect(s.p.text()).toContain(playerEn['player.sources.none']);
-    expect(buttons(s.p)).toContain(playerEn['player.sources.more']);
+    expect(buttons(s.p)).toContain(playerEn['player.sources.choose']);
   });
 
   it('nothing found, but an account was looked at in part: the panel says that, and the list which one (CORE-21)', async () => {
@@ -488,7 +488,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     await fail(p, await film(s));
     expect(p.text()).toContain(playerEn['player.sources.partly']);
     expect(p.text()).not.toContain(playerEn['player.sources.none']);
-    p.act(() => p.button(playerEn['player.sources.more']).click());
+    p.act(() => p.button(playerEn['player.sources.choose']).click());
     await settle();
     expect(p.text()).toContain(playerEn['player.sources.word.partly']);
   });
@@ -524,7 +524,7 @@ describe('"Switch automatically"', () => {
     await fail(p, p.playback.last());
     expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
     expect(p.text()).toContain(labelFor('retry'));
-    expect(buttons(p)).toContain(playerEn['player.sources.more']);
+    expect(buttons(p)).toContain(playerEn['player.sources.choose']);
   });
 
   it('a copy that isn’t sure doesn’t play by itself: the panel leads to the list (CORE-21)', async () => {
@@ -536,7 +536,7 @@ describe('"Switch automatically"', () => {
     await fail(p, ctx);
     expect(p.playback.last().accountId).toBe(A);
     expect(p.text()).toContain(playerEn['player.sources.unsure']);
-    expect(buttons(p)).toContain(playerEn['player.sources.more']);
+    expect(buttons(p)).toContain(playerEn['player.sources.choose']);
   });
 
   it('a copy that failed starts by itself again only once the person has left the player (CHORE-CARDS-18)', async () => {
@@ -824,7 +824,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     const ctx = await film(s);
     await fail(p, ctx);
     expect(plainButtons(p)).not.toContain(plain(offer('Backup')));
-    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    expect(buttons(p)).not.toContain(playerEn['player.sources.choose']);
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
     expect(moreRows()).toEqual([playerEn['player.options.sources']]);
@@ -875,7 +875,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     // The failure's panel stays, never "Playback stopped"; the run's part has gone with it.
     expect(p.text()).toContain(labelFor('retry'));
     expect(p.text()).not.toContain(playerEn['player.stopped']);
-    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    expect(buttons(p)).not.toContain(playerEn['player.sources.choose']);
     // Nothing for the sheet to list now: ⋯ More holds the link alone.
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
@@ -962,7 +962,7 @@ describe('with one saved account nothing new shows', () => {
     expect(buttons(p)).not.toContain(playerEn['player.more']);
     await fail(p, ctx);
     expect(p.text()).not.toContain(playerEn['player.sources.looking']);
-    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    expect(buttons(p)).not.toContain(playerEn['player.sources.choose']);
     expect(s.policy().state.get().s).toBe('idle');
   });
 });
@@ -1503,7 +1503,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       await fail(p, last(p));
       const before = plainButtons(p);
       expect(before).toEqual(
-        expect.arrayContaining([plain(offer('Backup')), playerEn['player.sources.more']]),
+        expect.arrayContaining([plain(offer('Backup')), playerEn['player.sources.choose']]),
       );
       thereAndBack(p);
       expect(plainButtons(p)).toEqual(before);

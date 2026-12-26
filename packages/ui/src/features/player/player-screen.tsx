@@ -632,8 +632,11 @@ function PlayerScreenView({
       }
       const fromCard = !card && held?.startsWith(scoped('card-')) === true;
       const loose = fromPanel || fromCard || at === picture || at === undefined;
-      if (film && loose) engine.focus(scoped(fromPanel ? 'seek' : wanted.current));
-      else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
+      if (film && loose) {
+        // A table with no key at all: the seek bar.
+        const keys = root.current?.querySelector(`[data-focus-id="${scoped('film-row')}"] button`);
+        engine.focus(scoped(fromPanel || !keys ? 'seek' : wanted.current));
+      } else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
         engine.focus(picture);
       }
     } else {

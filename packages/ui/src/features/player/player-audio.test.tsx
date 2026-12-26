@@ -90,10 +90,7 @@ function trigger(p: Player, label: string): HTMLButtonElement {
   return found;
 }
 
-const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
-const title = (): string | null | undefined =>
-  document.getElementById('tracks-title')?.textContent ??
-  menu()?.closest('[class*="panel"]')?.querySelector('h2')?.textContent;
+const title = (): string | null | undefined => document.getElementById('tracks-title')?.textContent;
 const options = (): string[] => (trackOptions('audio') ?? []).map((o) => o.textContent ?? '');
 const checked = (): string | null | undefined =>
   (trackOptions('audio') ?? []).find((o) => o.getAttribute('aria-checked') === 'true')?.textContent;
@@ -180,36 +177,34 @@ describe('a film (TV and desktop)', () => {
     expect(options()).toEqual([`Français · Track 1${AUTOMATIC}`, 'Français · Track 2']);
   });
 
-  it('TV: Down to the buttons, Right to Audio then Subtitles; OK opens on the chosen sound; Down and OK pick; Back closes', async () => {
+  it('TV: Down to Audio, Right to Subtitles; OK opens on the chosen sound; Down and OK pick; Back closes', async () => {
     const p = await playing('tv');
     expect(p.focused()).toBe('seek');
     p.press('down');
-    expect(p.focused()).toBe('toggle');
-    p.press('right');
-    p.press('right');
     expect(p.focused()).toBe('audio');
     p.press('right');
     expect(p.focused()).toBe('subtitles');
     p.press('left');
     expect(p.focused()).toBe('audio');
     p.press('ok');
-    expect(title()).toBe('Audio');
-    expect(p.focused()).toBe('audio-menu.track0');
-    // The controls stay while the menu covers them.
+    await settle();
+    expect(title()).toBe(tracksEn['tracks.settings.title']);
+    expect(p.focused()).toBe('tracks.audio0');
+    // The table stays while the sheet covers it.
     p.clock.advance(10_000);
     expect(p.shown()).toBe(true);
     p.press('back');
-    expect(menu()).toBeNull();
+    await settle();
+    expect(trackOptions('audio')).toBeNull();
     expect(p.focused()).toBe('audio');
     expect(p.playback.stop).not.toHaveBeenCalled();
     expect(p.playback.selectAudio).not.toHaveBeenCalled();
     p.press('ok');
+    await settle();
     p.press('down');
-    expect(p.focused()).toBe('audio-menu.track1');
+    expect(p.focused()).toBe('tracks.audio1');
     p.press('ok');
     expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
-    expect(menu()).toBeNull();
-    expect(p.focused()).toBe('audio');
   });
 
   it('the open sheet follows the tracks; the sound goes from it when one is left', async () => {

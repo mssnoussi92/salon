@@ -173,7 +173,7 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('more');
     p.press('ok');
     await settle();
-    expect(p.focused()).toBe('player-more.app');
+    expect(p.focused()).toBe('player-options.app');
     p.press('back');
     await settle();
     expect(moreRows()).toEqual([]);
@@ -214,13 +214,12 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     const p = await playing({ uiMode: 'tv' });
     p.act(() => p.playback.tracks.set(TRACKS));
     p.press('down');
-    expect(p.focused()).toBe('toggle');
-    const walked: (string | undefined)[] = [];
-    for (let i = 0; i < 5; i++) {
+    const walked = [p.focused()];
+    for (let i = 0; i < 3; i++) {
       p.press('right');
       walked.push(p.focused());
     }
-    expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'more', 'more']);
+    expect(walked).toEqual(['audio', 'subtitles', 'more', 'more']);
     p.press('left');
     expect(p.focused()).toBe('subtitles');
   });
@@ -308,41 +307,16 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     ['desktop', 'copy-link'],
   ] as const;
 
-  it('the laptop: the wall says "Playback stopped"; Play again and Back on one line with the channel’s keys (UI-18)', async () => {
-    const p = await handedOver('desktop', 'copy-link');
-    expect(p.text()).toContain(playerEn['player.stopped']);
-    expect(p.focused()).toBe('again');
-    expect(haltOf(p)?.keys).toEqual([playerEn['player.again'], playerEn['player.back']]);
-    expect(p.banner()).toBeNull();
-    expect(more(p)).toBeNull();
-    p.press('back');
-    await settle();
-    expect(p.text()).toContain(HOME_TITLE);
-  });
-
-  it.each([['tv', 'android-intent']] as const)(
-    '%s (%s): "Playback stopped" sits over the row, the focus on Play again; ⋯ More is gone',
+  it.each(devices)(
+    '%s (%s): the wall says "Playback stopped"; Play again and Back on one line with the channel’s keys (UI-18)',
     async (uiMode, kind) => {
       const p = await handedOver(uiMode, kind);
+      p.clock.advance(10_000);
       expect(p.text()).toContain(playerEn['player.stopped']);
       expect(p.focused()).toBe('again');
-      expect(p.shown()).toBe(true);
-      expect(byClass(p, 'panel')).toBeNull();
-      expect(byClass(p, 'failure')?.textContent).toContain(playerEn['player.stopped']);
-      expect(heading(p)).toContain('Channel 14');
+      expect(haltOf(p)?.keys).toEqual([playerEn['player.again'], playerEn['player.back']]);
       expect(p.banner()).toBeNull();
       expect(more(p)).toBeNull();
-      // By keys: the row under the panel and back, the top bar over it; Back leaves.
-      p.press('down');
-      expect(byClass(p, 'liveRow')?.contains(document.activeElement)).toBe(true);
-      p.press('down');
-      expect(byClass(p, 'liveRow')?.contains(document.activeElement)).toBe(true);
-      p.press('back');
-      expect(p.focused()).toBe('again');
-      p.press('up');
-      expect(p.focused()).toBe('close');
-      p.press('down');
-      expect(p.playback.zap).toHaveBeenCalledTimes(1); // The CH+ that brought Channel 14.
       p.press('back');
       await settle();
       expect(p.text()).toContain(HOME_TITLE);
@@ -400,16 +374,15 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     expect(heading(p)).toContain('Channel 14');
     p.act(() => void p.playback.stop('hidden'));
     expect(p.text()).toContain(playerEn['player.stopped']);
-    expect(heading(p)).toContain('Channel 13');
     p.press('channelDown');
     expect(p.banner()).toContain('Channel 12');
   });
 
-  it('a film stopped keeps its panel in place of the picture, with nothing to zap', async () => {
+  it('a film stopped says so on the wall, with nothing to zap', async () => {
     const p = await playing({ uiMode: 'tv' });
     p.act(() => void p.playback.stop('hidden'));
-    expect(byClass(p, 'panel')?.textContent).toContain(playerEn['player.stopped']);
-    expect(byClass(p, 'controls')).toBeNull();
+    expect(haltOf(p)?.words).toContain(playerEn['player.stopped']);
+    expect(haltOf(p)?.keys).toEqual([playerEn['player.again'], playerEn['player.back']]);
     p.press('channelUp');
     expect(p.playback.zap).not.toHaveBeenCalled();
   });

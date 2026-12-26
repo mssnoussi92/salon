@@ -485,7 +485,7 @@ export function LiveTable(props: LiveTableProps) {
       keys={
         plays ? <Wide {...props} /> : wide ? <HaltedKeys {...props} /> : <TouchKeys {...props} />
       }
-      after={<Said model={model} on={on} />}
+      after={<Said model={model} on={on && halt === null} />}
     >
       {props.children}
     </TableFrame>

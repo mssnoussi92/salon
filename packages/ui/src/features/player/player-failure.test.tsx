@@ -1,15 +1,12 @@
-// When the playback fails, the controls stay (US-51c; OD-14 item 3), in the real shell and focus
-// engine over the stand-in controller and a manual Clock: the failure's words show as a panel in
-// the controls, between the top bar and the bottom row, never in place of the player; a failed
-// live channel keeps its row (▲ ▼, Last channel), zaps on from it by keys, the mouse and the
-// finger, and starts the next channel normally (a refusal of that one still gets its busy retry
-// and its own panel); Try again plays the same channel again; a failed film keeps ‹ Close, Try
-// again and Back. By keys the focus lands on the panel's first action, Down reaches the row and
-// Up the top bar, Back from the row comes back to the panel and Back from the panel leaves.
-// "Reconnecting… (n of 3)" keeps its place in the state chip. ⋯ More (US-45d) stays under the
-// panel (CHORE-PLAYER-13): its other app or link is the failed item's, the panel staying, and its
-// dialog gives the focus back to it; where another app can help, the panel offers it first too,
-// and its dialog gives the focus back to the panel's. The channel list from a
+// When the playback fails, the player's table stays (US-51c, UI-18; 05 §4.14), in the real shell and focus
+// engine over the stand-in controller and a manual Clock: the wall says what failed, by its name, and the
+// keys stand on one line, Try again first, then the player's own; a failed live channel zaps on from every
+// key with Up, Down and CH±, by the mouse and the finger, and starts the next channel normally (a refusal
+// of that one still gets its busy retry and its own words); Try again plays the same channel again; a
+// failed film goes on from its place. Back leaves from any key.
+// "Reconnecting… (n of 3)" keeps its place in the table. ⋯ More (US-45d) stays (CHORE-PLAYER-13): its
+// other app or link is the failed item's, the failure staying, and its dialog gives the focus back to it;
+// where another app can help, it is offered first too. The channel list from a
 // failed channel: player-guide.test.tsx; the swipe: player-gestures.test.tsx; Next episode from a
 // failed episode: player-next.test.tsx; the boxes in a real browser:
 // player-failure-layout.browser.test.tsx. Placeholders only (AGENTS.md rule 2).
@@ -90,14 +87,11 @@ function fail(p: Player, ctx: PlayContext, error: AppError = FAILED): void {
   p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
 }
 
-/** The panel's root: the element with its title. */
-function panelOf(p: Player): HTMLElement | null {
-  return p.host.querySelector('h2')?.parentElement ?? null;
+/** Right to the key `to`, along the only line of keys. */
+function walk(p: Player, to: string): void {
+  for (let i = 0; i < 9 && p.focused() !== to; i++) p.press('right');
+  expect(p.focused()).toBe(to);
 }
-
-/** The panel's buttons, in order (Details last). */
-const panelButtons = (p: Player): string[] =>
-  Array.from(panelOf(p)?.querySelectorAll('button') ?? [], (b) => b.textContent ?? '');
 
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
 const byClass = (p: Player, name: string): HTMLElement | null =>
@@ -107,73 +101,31 @@ const tableLine = (p: Player): string =>
   p.host.querySelector(`.${tableStyles.what ?? 'none'}`)?.textContent ?? '';
 const statusChip = (p: Player): string => byClass(p, 'statusBar')?.textContent ?? '';
 
-/** `a` comes before `b` in the page. */
-const before = (a: Node, b: Node): boolean =>
-  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
 describe('a failed live channel: its words above the bottom row, the row still there', () => {
-  it('TV: the panel in the controls, under the top bar and over ▲ ▼; the focus on Try again', async () => {
+  it('TV: the wall says it, naming the channel; Try again before the player’s own keys, the focus on it (UI-18)', async () => {
     const { p, ctx } = await channel('tv');
     fail(p, ctx);
-    const words = wordsFor(FAILED, { live: true, afterPlay: true });
-    expect(p.text()).toContain(words.title);
-    expect(panelButtons(p)).toEqual([
-      labelFor('retry'),
-      labelFor('next-channel'),
-      labelFor('back'),
-      'Details',
-    ]);
-    // In the controls, shown with them (never in place of the player), between its two bars.
-    const panel = panelOf(p);
-    const controls = byClass(p, 'controls');
-    const top = byClass(p, 'top');
-    const row = byClass(p, 'liveRow');
-    if (panel === null || controls === null || top === null || row === null) {
-      throw new Error('no panel, controls, top bar or row');
-    }
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 14'));
+    // Next channel is CH+ and Up, and the remote has its own Back: no key for either.
+    expect(haltOf(p)?.keys).toEqual([labelFor('retry')]);
     expect(p.shown()).toBe(true);
-    expect(controls.contains(panel)).toBe(true);
-    expect(before(top, panel) && before(panel, row)).toBe(true);
-    expect(panel.closest(`.${styles.failure ?? 'none'}`)).not.toBeNull();
     expect(p.button(playerEn['player.channel.up'])).toBeDefined();
     expect(p.button(playerEn['player.channel.down'])).toBeDefined();
-    expect(p.button(playerEn['player.close'])).toBeDefined();
-    // The top bar names the channel; the banner gives way to the panel.
-    expect(heading(p)).toContain('Channel 14');
+    expect(() => p.button(playerEn['player.close'])).toThrow();
     expect(p.banner()).toBeNull();
     expect(p.focused()).toBe('retry');
-    // No place in the page for the old one: the panel in place of the picture is gone.
-    expect(byClass(p, 'panel')).toBeNull();
   });
 
-  it('by keys: Down reaches the row and Up the top bar; Back from the row to the panel, then leaves', async () => {
+  it('TV: Right walks from Try again to the player’s keys and Left comes back; Back leaves from any of them', async () => {
     const { p, ctx } = await channel('tv');
     fail(p, ctx);
-    expect(p.focused()).toBe('retry');
-    expect(p.press('right')).toBe(true);
-    expect(p.focused()).toBe('next-channel');
-    p.press('down');
-    expect(ROW).toContain(p.focused());
-    // A key in the row shows the controls (the model's store): the focus stays in the row. Down
-    // there goes nowhere (the picture under the panel would zap on Up).
-    p.press('left');
     p.press('right');
-    p.press('down');
     expect(ROW).toContain(p.focused());
-    expect(p.playback.zap).not.toHaveBeenCalled();
-    // Up comes back on the panel's first action (it is always entered there, 05 §4.14.1).
-    p.press('up');
+    p.press('left');
     expect(p.focused()).toBe('retry');
-    p.press('up');
-    expect(p.focused()).toBe('close');
-    p.press('up');
-    expect(p.focused()).toBe('close');
-    p.press('down');
+    p.press('left');
     expect(p.focused()).toBe('retry');
-    p.press('down');
-    p.press('back');
-    expect(p.focused()).toBe('retry');
-    expect(p.text()).not.toContain(HOME_TITLE);
+    p.press('right');
     p.press('back');
     await settle();
     expect(p.text()).toContain(HOME_TITLE);
@@ -183,52 +135,45 @@ describe('a failed live channel: its words above the bottom row, the row still t
   it('by keys: OK on ▲ in the row tunes the next channel 400 ms later, which starts normally', async () => {
     const { p, ctx } = await channel('tv');
     fail(p, ctx);
-    p.press('down');
-    p.press('left');
-    expect(p.focused()).toBe('channel-up');
+    walk(p, 'channel-up');
     p.press('ok');
-    // The table names it at once; the panel goes, "Starting…" in the table (05 §4.11.3).
+    // The table names it at once; the wall goes, "Starting…" in the table (05 §4.11.3).
     expect(p.banner()).toContain('Channel 15');
     expect(tableLine(p)).toBe(playerEn['player.starting']);
-    expect(panelOf(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     expect(p.playback.tuned).toEqual([]);
     p.clock.advance(400);
     expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 15']);
     p.act(() => p.playback.playing());
     expect(heading(p)).toContain('Channel 15');
-    expect(panelOf(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     expect(p.focused()).toBe('picture');
   });
 
-  it('TV: CH+ and CH− zap from the panel; Up and Down never do', async () => {
-    const { p, ctx } = await channel('tv');
-    fail(p, ctx);
-    p.press('down');
-    p.press('up');
-    expect(p.playback.zap).not.toHaveBeenCalled();
-    expect(p.press('channelDown')).toBe(true);
-    expect(p.banner()).toContain('Channel 13');
-    p.clock.advance(400);
-    expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 13']);
-  });
-
-  it('the laptop: the wall says it, naming the channel; Up and Down zap from every key, as CH+ and CH− (UI-18)', async () => {
-    for (const key of ['up', 'down', 'channelUp', 'channelDown'] as const) {
-      const { p, ctx } = await channel('desktop');
-      fail(p, ctx);
-      expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 14'));
-      // Next channel is a half of the channel key, in its place still.
-      expect(haltOf(p)?.keys).toEqual([labelFor('retry'), labelFor('back')]);
-      expect(p.button(playerEn['player.channel.up'])).toBeDefined();
-      expect(p.focused()).toBe('retry');
-      p.press('right');
-      p.press(key);
-      p.clock.advance(400);
-      const wanted = key === 'up' || key === 'channelUp' ? 'Channel 15' : 'Channel 13';
-      expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual([wanted]);
-      stopPlayers();
-    }
-  });
+  it.each(['tv', 'desktop'] as const)(
+    '%s: Up and Down zap from every key, as CH+ and CH− (UI-18)',
+    async (uiMode) => {
+      for (const from of ['retry', 'channel-down']) {
+        for (const key of ['up', 'down', 'channelUp', 'channelDown'] as const) {
+          const { p, ctx } = await channel(uiMode);
+          fail(p, ctx);
+          expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 14'));
+          // Next channel is a half of the channel key, in its place still.
+          expect(haltOf(p)?.keys).toEqual(
+            uiMode === 'tv' ? [labelFor('retry')] : [labelFor('retry'), labelFor('back')],
+          );
+          expect(p.button(playerEn['player.channel.up'])).toBeDefined();
+          expect(p.focused()).toBe('retry');
+          walk(p, from);
+          p.press(key);
+          p.clock.advance(400);
+          const wanted = key === 'up' || key === 'channelUp' ? 'Channel 15' : 'Channel 13';
+          expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual([wanted]);
+          stopPlayers();
+        }
+      }
+    },
+  );
 
   it('Try again plays the same channel again, through the controller', async () => {
     const { p, ctx } = await channel('tv');
@@ -237,7 +182,7 @@ describe('a failed live channel: its words above the bottom row, the row still t
     p.press('ok');
     expect(p.playback.play).toHaveBeenCalledTimes(1);
     expect(p.playback.play.mock.lastCall?.[0].itemKey).toBe(ctx.itemKey);
-    expect(panelOf(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     expect(p.focused()).toBe('picture');
   });
 
@@ -253,12 +198,11 @@ describe('a failed live channel: its words above the bottom row, the row still t
     p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
     p.act(() => busy.set({ itemKey: next.itemKey }));
     expect(statusChip(p)).toBe(playerEn['player.busy.retry']);
-    expect(panelOf(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     p.act(() => p.playback.state.set({ s: 'starting', ctx: next, route: ROUTE, since: 3_000 }));
     fail(p, next, BUSY);
     expect(statusChip(p)).toBe('');
-    expect(p.text()).toContain(wordsFor(BUSY, { live: true }).title);
-    expect(heading(p)).toContain('Channel 15');
+    expect(haltOf(p)?.words).toContain(wordsFor(BUSY, { live: true }).title);
     expect(p.button(playerEn['player.channel.up'])).toBeDefined();
     expect(p.focused()).toBe('retry');
   });
@@ -295,8 +239,8 @@ describe('a failed live channel: its words above the bottom row, the row still t
       p.act(() => picture.click());
       expect(picture.getAttribute('aria-hidden')).toBe('true');
       expect(picture.hasAttribute('aria-label')).toBe(false);
-      // Down zaps on the laptop (UI-18): Right stays among the keys.
-      p.press(uiMode === 'tv' ? 'down' : 'right');
+      // Up and Down zap (UI-18): Right stays among the keys.
+      p.press('right');
       p.act(() => picture.click());
       expect(picture.hasAttribute('aria-label')).toBe(false);
       expect(p.shown()).toBe(true);
@@ -314,10 +258,10 @@ describe('a failed live channel: its words above the bottom row, the row still t
     p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
     expect(tableLine(p)).toBe('Reconnecting… (2 of 3)');
     expect(statusChip(p)).toBe('');
-    expect(panelOf(p)).toBeNull();
+    expect(haltOf(p)).toBeNull();
     fail(p, ctx);
     expect(statusChip(p)).toBe('');
-    expect(panelOf(p)).not.toBeNull();
+    expect(haltOf(p)).not.toBeNull();
   });
 });
 
@@ -407,22 +351,14 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     await settle();
   }
 
-  it('TV: a failed channel keeps ⋯ at the end of its row; Down from the panel still reaches ▲ ▼, Right then ⋯', async () => {
+  it('TV: a failed channel keeps ⋯ at the end of its keys; Right reaches it, and goes no further', async () => {
     const { p, ctx } = await channel('tv', { external: ['android-intent'] });
-    expect(more(p)?.closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
     fail(p, ctx);
     expect(more(p)?.closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
-    expect(p.focused()).toBe('retry');
-    p.press('down');
-    expect(ROW).toContain(p.focused());
-    p.press('right');
+    expect(more(p)?.textContent).toBe(playerEn['player.table.more']);
+    walk(p, 'more');
     p.press('right');
     expect(p.focused()).toBe('more');
-    // Down stays in the row; Back goes to the panel.
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    p.press('back');
-    expect(p.focused()).toBe('retry');
   });
 
   it('TV: Open in another app from ⋯ hands over the channel that failed; its panel stays, the focus back on ⋯', async () => {
@@ -431,14 +367,11 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
       handOver(p.playback, failed).then((): ExternalOutcome => ({ result: 'opened' })),
     );
     fail(p, ctx);
-    const words = wordsFor(FAILED, { live: true, afterPlay: true });
-    p.press('down');
-    p.press('right');
-    p.press('right');
-    expect(p.focused()).toBe('more');
+    walk(p, 'more');
     await ok(p);
-    expect(moreRows()).toEqual([APP]);
-    await ok(p);
+    expect(moreRows()).toContain(APP);
+    p.act(() => anywhere(APP).click());
+    await settle();
     // The warning the first time, then the other app.
     expect(document.getElementById('link-warning-title')).not.toBeNull();
     await ok(p);
@@ -446,7 +379,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     // The controller keeps the failure (BUG-PLY-12): nothing stopped, never "Playback stopped".
     expect(p.playback.stop).not.toHaveBeenCalled();
     expect(dialog()).toBeNull();
-    expect(p.text()).toContain(words.title);
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 14'));
     expect(p.text()).not.toContain(playerEn['player.stopped']);
     expect(p.focused()).toBe('more');
     // The row still zaps on from it.
@@ -502,11 +435,13 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     expect(byClass(p, 'liveRow')?.querySelector(label)).toBeNull();
   });
 
-  it('nothing offered (the TVs without another app, one saved account): no ⋯ under the panel either', async () => {
+  it('nothing offered (the TVs without another app, one saved account): More under a failure alone, for its details', async () => {
     const { p, ctx } = await channel('tv');
     expect(more(p)).toBeNull();
     fail(p, ctx);
-    expect(more(p)).toBeNull();
+    walk(p, 'more');
+    await ok(p);
+    expect(dialog()?.textContent).toContain('STREAM_FAILED');
   });
 
   it('TV: a format this device can’t play: Open in another app first in the panel, in ⋯ too; the focus comes back to the panel’s once its dialog has gone', async () => {
@@ -525,7 +460,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     p.act(() =>
       p.playback.state.set({ s: 'failed', ctx, error: UNSUPPORTED, external: ['android-intent'] }),
     );
-    expect(panelButtons(p)[0]).toBe(APP);
+    expect(haltOf(p)?.keys[0]).toBe(APP);
     expect(more(p)).not.toBeNull();
     expect(p.focused()).toBe('open-external');
     await ok(p);
@@ -535,7 +470,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     p.act(() => give({ result: 'opened' }));
     await settle();
     expect(dialog()).toBeNull();
-    expect(p.text()).toContain(wordsFor(UNSUPPORTED).title);
+    expect(haltOf(p)?.words).toContain(wordsFor(UNSUPPORTED).title);
     expect(p.text()).not.toContain(playerEn['player.stopped']);
     expect(p.focused()).toBe('open-external');
   });

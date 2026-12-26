@@ -107,19 +107,8 @@ function refuse(h: Harness, ctx: PlayContext): void {
 const statusLine = (p: Player): string =>
   p.host.querySelector(`.${styles.statusBar ?? 'none'}`)?.textContent ?? '';
 
-/** What the table says and offers, off the TV (UI-18): the words in one, a key by its label. */
+/** What the wall says (UI-18): the words in one, a key by its label. */
 const halt = (p: Player): string => (haltOf(p)?.words ?? '').replace(/[\u2066-\u2069]/g, '');
-
-/** The panel's title, sentence and buttons. */
-function panel(p: Player): { title: string; sentence: string; buttons: string[] } {
-  const host = p.host.querySelector('h2')?.closest('section, div') ?? null;
-  return {
-    title: p.host.querySelector('h2')?.textContent ?? '',
-    sentence: p.host.querySelector('h2 + p')?.textContent ?? '',
-    buttons:
-      host === null ? [] : Array.from(host.querySelectorAll('button'), (b) => b.textContent ?? ''),
-  };
-}
 
 const fail = (h: Harness, ctx: PlayContext, error: AppError, external: 'copy-link'[] = []) => {
   h.p.act(() => h.p.playback.state.set({ s: 'failed', ctx, error, external }));
@@ -143,7 +132,7 @@ describe('a refused start’s one automatic retry (03 §6.1 ACCOUNT_BUSY; PRD §
     expect(p.host.querySelector('h2')).toBeNull();
   });
 
-  it('refused again: "Account in use", the screens the account reports, Try again then Back', async () => {
+  it('refused again: "Account in use", the screens the account reports, Try again', async () => {
     const h = await open(FILM, { uiMode: 'tv' });
     const { p, ctx } = h;
     refuse(h, ctx);
@@ -153,12 +142,11 @@ describe('a refused start’s one automatic retry (03 §6.1 ACCOUNT_BUSY; PRD §
     fail(h, ctx, BUSY);
     await settle();
     expect(statusLine(p)).toBe('');
-    expect(panel(p)).toEqual({
-      title: 'Account in use',
-      sentence:
-        'Your provider won’t accept another screen on this account right now. The account reports 1 screen at a time. Stop watching on another device, then try again.',
-      buttons: ['Try again', 'Back', 'Details'],
-    });
+    expect(halt(p)).toContain(
+      'Account in use. Your provider won’t accept another screen on this account right now. The account reports 1 screen at a time. Stop watching on another device, then try again.',
+    );
+    // The remote has its own Back; the details are in ⋯ More.
+    expect(haltOf(p)?.keys).toEqual(['Try again']);
     expect(p.focused()).toBe('retry');
     // Try again: a new start of the same film, through the controller (and its lease).
     p.playback.play.mockClear();
@@ -175,8 +163,8 @@ describe('a refused start’s one automatic retry (03 §6.1 ACCOUNT_BUSY; PRD §
     expect(statusLine(h.p)).toBe(playerFr['player.busy.retry']);
     fail(h, h.ctx, BUSY);
     await settle();
-    expect(panel(h.p).title).toBe('Compte déjà utilisé');
-    expect(panel(h.p).sentence).toContain('Le compte annonce 1 écran à la fois.');
+    expect(halt(h.p)).toContain('Compte déjà utilisé');
+    expect(halt(h.p)).toContain('Le compte annonce 1 écran à la fois.');
   });
 
   it('says nothing for another item’s refusal, or one told before this screen opened', async () => {
@@ -228,11 +216,10 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     const h = await open({ ...FILM, container: 'avi' }, { uiMode: 'tv', locale: 'fr-FR' });
     fail(h, h.ctx, appError('FORMAT_UNSUPPORTED', 'play'));
     await settle();
-    expect(panel(h.p)).toEqual({
-      title: 'Impossible de lire ce format ici',
-      sentence: 'Cette vidéo est au format AVI, que ce téléviseur ne sait pas lire.',
-      buttons: ['Essayer ici quand même', 'Retour', 'Détails'],
-    });
+    expect(halt(h.p)).toContain(
+      'Impossible de lire ce format ici. Cette vidéo est au format AVI, que ce téléviseur ne sait pas lire.',
+    );
+    expect(haltOf(h.p)?.keys).toEqual(['Essayer ici quand même']);
     expect(h.p.focused()).toBe('retry');
   });
 

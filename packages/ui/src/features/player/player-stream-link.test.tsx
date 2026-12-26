@@ -80,13 +80,13 @@ async function failedFilm(
 }
 
 describe('the format panel on the desktop (05 §4.14.2)', () => {
-  it('Copy stream link first and focused, then Back; the warning, then the link; the panel stays', async () => {
+  it('Copy stream link first and focused, on the TV too, which needs no Back; the warning, then the link; the panel stays', async () => {
     const p = await failedFilm({ uiMode: 'tv' });
     const title = wordsFor(UNSUPPORTED).title;
     expect(p.text()).toContain(title);
     expect(p.focused()).toBe('open-external');
     expect(p.button(COPY).textContent).toBe(COPY);
-    expect(() => p.button(labelFor('back'))).not.toThrow();
+    expect(() => p.button(labelFor('back'))).toThrow();
     p.press('ok');
     p.press('ok', 'up');
     await settle();
