@@ -58,6 +58,12 @@
   inline-size: 100%;
 }
 
+/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
+   slides, where a rounded cut costs a TV its frames. */
+.deep ~ main {
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+}
+
 .tvFrame[data-top='270'] ~ main {
   top: 17rem;
 }
@@ -80,12 +86,6 @@
 
 .tvFrame[data-top='768'] ~ main {
   top: 48.125rem;
-}
-
-/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
-   slides, where a rounded cut costs a TV its frames. */
-.deep ~ main {
-  border-radius: var(--radius-table) var(--radius-table) 0 0;
 }
 
 .tvFrame[data-top='270'] {
