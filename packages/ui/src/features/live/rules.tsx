@@ -231,10 +231,22 @@ function PanelWords<E extends LiveEntry, R>(props: PanelProps<E, R>) {
   );
 }
 
+const AGAIN = 'again';
+
 /** The panel in place of the whole screen: the categories didn't load, or none is shown. */
 export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t } = useTranslator();
   const { other } = model;
+  const { engine, scoped } = useFocusEngine();
+  const state = useStore(model.rail).s;
+  const was = useRef({ state, isOnRetry: false });
+  // While it renders, as the button is about to go: silence became a failure under the focus.
+  if (was.current.state !== state) {
+    was.current = { state, isOnRetry: engine.focused.get()?.id === scoped(AGAIN) };
+  }
+  useLayoutEffect(() => {
+    if (state === 'failed' && was.current.isOnRetry) engine.focus(scoped('panel'));
+  }, [engine, scoped, state]);
   const panel = <RailWords model={model} />;
   if (other === undefined) return panel;
   return (
@@ -274,7 +286,7 @@ function RailWords<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
         <EmptyState
           text={t('live.late')}
           action={{
-            id: 'again',
+            id: AGAIN,
             label: t('live.late.again'),
             icon: 'refresh',
             onPress: () => model.other?.again(),
@@ -288,7 +300,7 @@ function RailWords<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
     return (
       <div class={styles.panelArea}>
         {rail.total === 0 ? (
-          <EmptyState text={t('live.none')} />
+          <EmptyState text={t(model.across === undefined ? 'live.none' : 'live.none.all')} />
         ) : (
           <EmptyState
             text={t('live.hidden')}

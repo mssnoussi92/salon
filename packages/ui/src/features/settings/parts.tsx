@@ -19,6 +19,8 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import type { Overlays, UiModeChoice, UiModeState } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { salonName } from '../live/salon-words.ts';
+import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import {
   LANGUAGE_NAME,
   MODE_NAME,
@@ -264,6 +266,45 @@ function AdultRow({ model }: { readonly model: SettingsModel }) {
 }
 
 /**
+ * Content → Hidden from Salon's categories (US-72 AC12): how many there are; OK lists them by name, and
+ * the one chosen is in its list again. It stays, without any left, for as long as Settings is open.
+ */
+function SalonHiddenRow({ model }: { readonly model: SettingsModel }) {
+  const { t, format } = useTranslator();
+  const { overlays } = useApp();
+  const sheet = useUiMode() === 'touch';
+  const hidden = useStore(model.salonHidden);
+  const label = t('settings.salon.hidden');
+  return (
+    <>
+      <SettingsRow
+        id={rowFocusId('salon-hidden')}
+        label={label}
+        value={format.number(hidden.length)}
+        disabled={hidden.length === 0}
+        onSelect={() =>
+          openActionMenu(overlays, {
+            id: 'salon-hidden',
+            title: label,
+            sheet,
+            actions: hidden.map((category) => {
+              const name = salonName(category)(t, false);
+              return {
+                key: category.id,
+                label: name,
+                icon: 'eye',
+                onPress: () => model.showSalon(category, name),
+              };
+            }),
+          })
+        }
+      />
+      <Hint text={t('settings.salon.hidden.hint')} />
+    </>
+  );
+}
+
+/**
  * Playback → Autoplay next episode (US-35 AC2; 05 §4.12): a switch, on by default, that changes at
  * once; under it, when Salon asks first (AC3).
  */
@@ -377,6 +418,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
       return <PageRowView model={model} row={row} />;
     case 'languages':
       return <LanguagesRow model={model} />;
+    case 'salon-hidden':
+      return <SalonHiddenRow model={model} />;
     case 'adult':
       return <AdultRow model={model} />;
     case 'interface-language':

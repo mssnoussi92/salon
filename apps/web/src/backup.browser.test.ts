@@ -193,6 +193,7 @@ async function device(
       otherSources: nothing,
       groupedLive: nothing,
       language: nothing,
+      salonCategories: nothing,
     },
     parseLanguage: () => undefined,
     buildId: null,

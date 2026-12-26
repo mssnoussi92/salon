@@ -15,6 +15,7 @@ export const salonName =
     if (country !== undefined && inRail) return t(`live.salon.country.${country}`);
     // Live TV's themes alone have words here: an ID of another kind never comes to this screen.
     const theme = t(`live.salon.theme.${String(about)}` as ThemeKey);
-    const whole = group === 'all' ? theme : `${t(`live.salon.group.${group}`)} · ${theme}`;
+    const language = inRail && group === 'unsaid' ? 'unsaid.short' : group;
+    const whole = language === 'all' ? theme : `${t(`live.salon.group.${language}`)} · ${theme}`;
     return country === undefined ? whole : `${whole} · ${t(`live.salon.country.${country}`)}`;
   };
