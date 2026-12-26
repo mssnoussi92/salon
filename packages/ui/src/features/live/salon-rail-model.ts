@@ -10,7 +10,8 @@
 // - Rows that would only be added wait while a finger, the mouse or the focus is on the rail.
 // - The genres under a year come once the home server has counted them, a moment after the year opens:
 //   under a finger or the mouse too within a second, since only the rows under the one pressed move.
-//   Never while the focus is on another row: the next one that opens has its own.
+//   Later they wait for these to leave. Never while the focus is on another row: the next one that opens
+//   has its own.
 // - The providers' categories are the last row: it opens on OK or a tap, never by the focus.
 import type {
   GroupNote,
@@ -202,13 +203,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     return left[Math.min(Math.max(0, at), left.length - 1)] ?? null;
   }
 
-  /** All that comes are rows under the entry that was opened a moment ago. */
-  function isJustUnder(kept: readonly SalonRailEntry[], shown: readonly SalonRailEntry[]): boolean {
-    return (
-      clock.monotonic() - openedAt < PARTIAL_WAIT_MS &&
-      shown.every((row) => kept.includes(row) || row.salon?.isUnder === true)
-    );
-  }
+  /** Rows may come under the open entry: nobody is on what they push down, or it opened a moment ago. */
+  const mayComeUnder = (): boolean =>
+    clock.monotonic() - openedAt < PARTIAL_WAIT_MS ||
+    (!isTouched && focused === selected.get()?.id);
 
   /** `isOpening`: another row is opened, whose countries come and go anyway. */
   function publish(now: SalonRail, isOpening = false): void {
@@ -219,12 +217,13 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     if (before.s === 'ready') {
       if (!isOpening && isHeld()) {
         // The same rows with their lists of now, when it would only add some.
-        const kept = before.shown.flatMap((row) => shown.find(({ id }) => id === row.id) ?? []);
-        if (
-          kept.length === before.shown.length &&
-          kept.length < shown.length &&
-          !isJustUnder(kept, shown)
-        ) {
+        const had = new Set(before.shown.map(({ id }) => id));
+        const mayUnder = mayComeUnder();
+        const kept = shown.filter(
+          ({ id, salon: ours }) => had.has(id) || (mayUnder && ours?.isUnder === true),
+        );
+        const isOnlyMore = before.shown.every(({ id }) => kept.some((row) => row.id === id));
+        if (isOnlyMore && kept.length < shown.length) {
           shown = kept;
           isBehind = true;
         }

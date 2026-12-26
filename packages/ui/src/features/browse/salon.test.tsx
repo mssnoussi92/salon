@@ -366,6 +366,45 @@ describe('the genres under a year', () => {
     expect(railNames(b).slice(0, 4)).toEqual(FIRST);
   });
 
+  /** The accounts still answer: other entries are on their way. */
+  const early = async (uiMode: 'tv' | 'desktop'): Promise<[FakeSalonTitles, Browse]> => {
+    const salon = answered();
+    salon.setRail(railOf(ENTRIES, { settled: false, waiting: [BACKUP] }));
+    const b = await start(salon, { uiMode });
+    b.clock.advance(SLOW_MS);
+    await settle();
+    return [salon, b];
+  };
+
+  it('the TV: a late answer in the same visit, while the rail still fills: the focus stays on the year', async () => {
+    const [salon, b] = await early('tv');
+    const other = titlesEntry('movie/en/action', 5);
+    salon.setRail(
+      railOf([YEAR, other, TOP, ACTION, COMEDY], { settled: false, waiting: [BACKUP] }),
+    );
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    await settle();
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+    expect(plain(b.host.querySelector('main nav .is-focused')?.textContent)).toBe('Films 2026');
+    await press(b, 'down');
+    await rested(b);
+    expect(b.heading()).toContain('Films 2026 · Action');
+  });
+
+  it('a late answer under the mouse waits, and comes once it has left', async () => {
+    const [salon, b] = await early('desktop');
+    const nav = b.host.querySelector('main nav');
+    const mouse = (type: string): void =>
+      sync(() => void nav?.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' })));
+    mouse('pointerenter');
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    await settle();
+    expect(railNames(b)).not.toContain('Action');
+    mouse('pointerleave');
+    await settle();
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+  });
+
   it('a genre when the home server is away says what is missing', async () => {
     const salon = counted();
     const error = appError('COMPANION_UNAVAILABLE', 'search');
