@@ -947,7 +947,7 @@ infra/
 - **`--accept-dns=false`:** Proxmox writes `/etc/resolv.conf` in the CT at every start. The server never needs to resolve tailnet names, because it never initiates connections to tailnet peers.
 - **Not used:**
   - `--ssh` (Tailscale SSH): OpenSSH is enough
-  - `--advertise-routes`, `--advertise-exit-node`
+  - `--advertise-routes`. Since [OD-32](decisions-log.md) the node offers a way out to the internet (`--advertise-exit-node`, step 12c, §4.10)
   - `--shields-up`: that would block the iPhone
   - Funnel, Serve and `tailscale cert`
 - **Name check (step 12):** the node's DNS name must be exactly `salon.<tailnet>.ts.net.`. If it's `salon-1…`, another device already has the name: **STOP**, rename or remove that device in the admin console, then re-run. The iPhone's origin depends on the name.
@@ -975,7 +975,10 @@ A draft in the current "grants" syntax: `infra/tailscale/policy.hujson.example`.
     { "src": ["autogroup:member"], "dst": ["tag:salon"], "ip": ["tcp:80", "tcp:8080", "tcp:443"] },
 
     // The owner -> deploy over SSH.
-    { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] }
+    { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] },
+
+    // The way out through home (§4.10): the internet only, never a private address.
+    { "src": ["autogroup:member"], "dst": ["autogroup:internet"], "ip": ["*"] }
 
     // Deliberately absent: any grant with tag:salon as the SOURCE.
     // A compromised server can't reach the laptop or the iPhone over the tailnet.
@@ -1149,8 +1152,28 @@ table inet salon {
 		# 8788 (staging) from v0.2, which listen on 127.0.0.1 only anyway.
 	}
 
+	# The way out through home (step 12c, docs/06 §4.10): a device of the tailnet that chose this node
+	# as its exit node reaches the internet over IPv4, and nothing at home.
+	set notPublic4 {
+		type ipv4_addr
+		flags interval
+		elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 }
+	}
+
+	chain prerouting {
+		type filter hook prerouting priority filter; policy accept;
+
+		# No way out over IPv6: say so at once, so that a device takes IPv4 without waiting.
+		iifname "tailscale0" ip6 daddr != fd7a:115c:a1e0::/48 reject with icmpv6 admin-prohibited
+	}
+
 	chain forward {
 		type filter hook forward priority filter; policy drop;
+
+		iifname "eth0" oifname "tailscale0" ct state established,related accept
+		iifname "tailscale0" oifname "eth0" ip daddr @notPublic4 reject with icmp admin-prohibited
+		iifname "tailscale0" oifname "eth0" ip daddr @lan4 reject with icmp admin-prohibited
+		iifname "tailscale0" oifname "eth0" meta nfproto ipv4 accept
 	}
 
 	# No output chain: egress is limited by the Proxmox guest firewall (§4.8) and, from v0.2,
@@ -1169,6 +1192,17 @@ ExecStop=-/usr/sbin/nft delete table inet salon
 - The rendered file passed `nft -c` locally (2026-12-07). Step 6 checks it again with `nft -c` inside the CT before loading it.
 
 ---
+
+### 4.10 The way out through home (OD-32)
+Some provider accounts answer only from the home's internet connection. A household device that is away can take CT 110 as its Tailscale **exit node**: all its traffic, Salon's calls and streams included, then leaves from home. Salon itself doesn't change, and keeps its address, so the device keeps its accounts and library.
+
+- **Server:** step 12c (`infra/runbook/12c-exit-node.sh`): `tailscale set --advertise-exit-node`, IPv4 forwarding (`/etc/sysctl.d/90-salon-exit.conf`) and the `prerouting` and `forward` chains of §4.9. No package, no new container.
+- **Owner, in the admin console:** the grant to `autogroup:internet` (§4.4), then Machines → `salon` → Edit route settings → **Use as exit node**. **On the device:** the Tailscale app → Exit node → `salon`; back to None at home.
+- **Nothing at home is reached through it:** the tailnet's grant covers public addresses only, and the `forward` chain refuses the home network and every private range. A LAN device can't use the CT as a router either.
+- **IPv4 only.** IPv6 is refused at once, so a device falls back to IPv4. With IPv6 forwarding on, the kernel would ignore the router's announcements, and Tailscale could lose its direct IPv6 paths.
+- **Limits:** a stream away from home uses the home's **upload**. When no direct path is found, Tailscale relays through its own servers, which can be too slow for video (`tailscale status` says "relay"). One stream per account still holds.
+- **Undo:** `tailscale set --advertise-exit-node=false`, delete the sysctl file, `sysctl -w net.ipv4.ip_forward=0`.
+- **UNVERIFIED** until the owner's test: a video through it on mobile data, and which accounts it opens.
 
 ## 5. Delivery pipelines
 
@@ -1620,7 +1654,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 **Tailscale**
 - [ ] The node is tagged `tag:salon`, its name is exactly `salon`, and key expiry is off (tagged).
 - [ ] The policy gives `tcp:80` and `tcp:8080` to members and `tcp:22` to admins, and **no grants from `tag:salon`**. The policy tests pass, including the denials of 8787 and 8788.
-- [ ] `--accept-dns=false`; no routes, exit node, Tailscale SSH, Serve or Funnel.
+- [ ] `--accept-dns=false`; no subnet routes, Tailscale SSH, Serve or Funnel. The exit node is on only since step 12c (§4.10).
 
 **Services**
 - [ ] Caddy sends the CSP (`worker-src 'self'`) and the other headers on both sites (§3.4, architecture §7.3), and the probe CSP on `/probe/*`. Unknown `Host` → 421 on both ports. Outside source → 403.

@@ -20,7 +20,10 @@
     { "src": ["autogroup:member"], "dst": ["tag:salon"], "ip": ["tcp:80", "tcp:8080", "tcp:443"] },
 
     // The owner -> deploy over SSH.
-    { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] }
+    { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] },
+
+    // The way out through home (docs/06 §4.10): the internet only, never a private address.
+    { "src": ["autogroup:member"], "dst": ["autogroup:internet"], "ip": ["*"] }
 
     // Deliberately absent: any grant with tag:salon as the SOURCE.
     // A compromised server can't reach the laptop or the iPhone over the tailnet.

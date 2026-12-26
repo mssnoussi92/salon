@@ -4,6 +4,18 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-32 · One feature at a time, accounts kept on the home server, and a way out through home (2026-12-26)
+Owner decisions, given in chat on 2026-12-26. Recorded by the orchestrator.
+
+**Decisions:**
+1. **One feature at a time.** It is written, reviewed, delivered and tried by the owner before the next one starts. No work streams in parallel any more; the owner's test reports come first.
+2. **The order:** the Android app, until an installed version plays channels and films (the Fold 4, then the CHiQ); then accounts, favourites and places shared by the household's devices (point 3); then the films and series sorted with the film database; then the actors' pages.
+3. **The home server may keep the household's accounts, encrypted.** This changes OD-02 D-10 ("credentials pass through server memory only, never stored") and answers Q5. Conditions: each new device is approved once, a backup exists outside the server (O-26), and each device keeps its own copy, so Salon works with the server off. Until an ADR says how, nothing is stored.
+4. **Films and series are sorted by the film's original language,** from the film database, and by the provider's category when the database doesn't know the title. A person who wants another sound changes the source.
+5. **A device away from home may go out through the home's connection,** because some accounts answer only from there: the server becomes a Tailscale exit node (06 §4.10). Salon doesn't change.
+
+---
+
 ## OD-31 · The home server may ask the film database at any hour (2026-12-25)
 Owner decision, given in chat on 2026-12-25, after the key was typed. The design had TMDB asked from 01:00 to 07:00 only, so as not to disturb anybody, and the orchestrator had said so. The owner answered that they can do without Salon meanwhile, and that the work may be done outside the night ("je peux ne pas utilisé le salon donc c'est pas u, souci pour moi si tu fait le travail hors nuit"). Recorded by the orchestrator.
 
