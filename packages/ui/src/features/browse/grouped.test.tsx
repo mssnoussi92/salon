@@ -484,6 +484,22 @@ describe('accounts that are slow, or down (AC10)', () => {
     expect(statuses(b)[0]).toBe(liveEn['live.awaiting.late']('Backup'));
   });
 
+  it('it answers while the focus is on From: From goes, and the focus stays in the bar', async () => {
+    const all = answering();
+    const silent = deferred<readonly ItemSummary[]>();
+    give(all.titles, new Map([[BACKUP, () => silent.promise]]));
+    const b = await start(all);
+    all.overtake();
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    b.press('up');
+    expect(b.focused()).toBe('wall/source');
+    silent.resolve(filmsOf(BACKUP, 2));
+    await settle();
+    expect(findSwitch(b)).toBeUndefined();
+    expect(b.focused()).toBe('wall/sort');
+  });
+
   it('the foot says others are still read, then who didn’t answer; what is on screen stays', async () => {
     const all = together({ titles: fakeTitles() });
     give(all.titles);
