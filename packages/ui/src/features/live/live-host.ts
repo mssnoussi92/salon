@@ -40,7 +40,7 @@ const WAY_BACK: RailEntry & Category = {
   order: -2,
   adult: false,
   langTags: [],
-  salon: { to: 'salon' },
+  salon: { name: (t) => t('live.salon.to.salon') },
 };
 
 /** The account in use's screen shows no other account's category (§12.2): it opens as its own. */

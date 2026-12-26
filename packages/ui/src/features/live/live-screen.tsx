@@ -36,13 +36,11 @@ import { isFavourites } from './lists.ts';
 import type { LiveParts } from './live-root.tsx';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
+import { entryKey, selectedIn, useCategoryName } from './entries.ts';
 import {
-  entryKey,
   Panel,
   RailPanel,
-  selectedIn,
   StatusLine,
-  useCategoryName,
   useChoices,
   useCount,
   useEnterList,

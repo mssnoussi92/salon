@@ -15,7 +15,7 @@ import { chipPlaces, chipsIn, shiftOf, viewOn, type ChipPlaces } from './chip-pl
 import styles from './frame.module.css';
 import { isFavourites } from './lists.ts';
 import type { LiveEntry } from './live-view.ts';
-import { useCategoryName } from './rules.tsx';
+import { useCategoryName } from './entries.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];

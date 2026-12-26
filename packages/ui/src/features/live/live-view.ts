@@ -18,7 +18,7 @@ import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import type { Programmes } from './now-next.ts';
-import type { SalonName } from './salon-words.ts';
+import type { Translator } from '../../i18n/types.ts';
 
 /**
  * "The provider is slow to answer." and Cancel show after this (05 §4.15.1). "Loading Sports…"
@@ -36,7 +36,12 @@ export interface LiveEntry {
   /** As the provider writes it; Favourites' and Salon's own are the view's, in the interface language. */
   readonly name: string;
   /** One of Salon's own categories, or the row to the other list (US-72): what the view names it by. */
-  readonly salon?: SalonName;
+  readonly salon?: {
+    /** Its name in the interface's language, by itself: its words are in the chunk of its rows. */
+    readonly name: (t: Translator['t'], inRail: boolean) => string;
+    /** A country's row, set in under its entry. */
+    readonly isUnder?: true;
+  };
 }
 
 export type RailState<E> =

@@ -25,7 +25,7 @@ import { Foot } from '../live/foot.tsx';
 import { AboutFailing, FromLine, useFailing } from '../live/from.tsx';
 import { isFavourites } from '../live/lists.ts';
 import styles from '../live/rules.module.css';
-import { useCategoryName } from '../live/rules.tsx';
+import { useCategoryName } from '../live/entries.ts';
 import type { BrowseModel, ListState } from './browse-view.ts';
 import { markerOf } from './markers.ts';
 import { useSource } from './source.tsx';

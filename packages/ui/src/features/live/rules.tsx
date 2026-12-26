@@ -16,46 +16,15 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AppErrorPanel } from '../errors/index.ts';
+import { selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
-import { isFavourites, starIdOf } from './lists.ts';
+import { starIdOf } from './lists.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
-import { salonName } from './salon-words.ts';
 import styles from './rules.module.css';
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NO_SPAN: ReadableStore<number> = writable(1);
 const NO_READING: ReadableStore<ReadingState | null> = writable(null);
-
-export const entryKey = (entry: LiveEntry): string => entry.id;
-
-/** The selected category's position among `shown`, for the rail's entry (05 §5.4). */
-export function selectedIn<E extends LiveEntry>(
-  model: Pick<LiveTv<E, unknown>, 'selected'>,
-  shown: readonly E[],
-): number {
-  const current = model.selected.get();
-  return Math.max(
-    0,
-    shown.findIndex(({ id }) => id === current?.id),
-  );
-}
-
-/**
- * A category's name as shown: the provider's, or "Favourites" and Salon's own (US-72) in the interface
- * language. `inRail`: among the others, where a country under its entry is said alone.
- */
-export function useCategoryName(inRail = false): (category: LiveEntry) => string {
-  const { t } = useTranslator();
-  return useMemo(
-    () => (category: LiveEntry) =>
-      category.salon !== undefined
-        ? salonName(category.salon, t, inRail)
-        : isFavourites(category)
-          ? t('live.favourites')
-          : category.name,
-    [t, inRail],
-  );
-}
 
 /**
  * The focus rules that read the engine (05 §4.6, §5.4): the rail's focus selects its category

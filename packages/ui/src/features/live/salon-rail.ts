@@ -4,6 +4,7 @@
 import type { CategoryGroup, SalonEntry, SalonRail, SalonRow } from '@salon/core/app';
 import type { RailEntry } from './grouped-rail.ts';
 import { FAVOURITES_ID } from './lists.ts';
+import { salonName } from './salon-words.ts';
 
 /** A row of it: Favourites and the last one have no entry. */
 export interface SalonRailEntry extends RailEntry {
@@ -21,7 +22,7 @@ export const FAVOURITES_ROW: SalonRailEntry = {
 export const TO_PROVIDER: SalonRailEntry = {
   id: ':provider',
   name: '',
-  salon: { to: 'provider' },
+  salon: { name: (t) => t('live.salon.to.provider') },
   group: null,
   entry: null,
 };
@@ -39,7 +40,7 @@ export function rowOf(entry: SalonEntry): SalonRailEntry | null {
   if (lists === null) return null;
   let row = rowOfEntry.get(entry);
   if (row === undefined) {
-    row = { id: category.id, name: '', salon: { category }, group: lists, entry };
+    row = { id: category.id, name: '', salon: { name: salonName(category) }, group: lists, entry };
     rowOfEntry.set(entry, row);
   }
   return row;
@@ -58,7 +59,7 @@ export function countriesOf(entry: SalonEntry): readonly SalonRailEntry[] {
     rows = entry.narrowBy.filter(isCountry).map(({ by, lists }) => ({
       id: lists.key,
       name: '',
-      salon: { category, country: by.id },
+      salon: { name: salonName(category, by.id), isUnder: true },
       group: lists,
       entry,
     }));

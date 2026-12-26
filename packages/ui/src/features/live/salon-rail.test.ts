@@ -66,8 +66,10 @@ describe('the names', () => {
   const name = (id: string, country?: 'eg', inRail = false, messages: object = liveEn): string => {
     const category = salonCategoryOf(id);
     if (category === undefined) throw new Error(id);
-    const of = country === undefined ? { category } : { category, country };
-    return salonName(of, t(messages as Record<string, unknown>) as Translator['t'], inRail);
+    return salonName(category, country)(
+      t(messages as Record<string, unknown>) as Translator['t'],
+      inRail,
+    );
   };
 
   it('a language and a theme; a country alone under its entry, whole over the channels', () => {

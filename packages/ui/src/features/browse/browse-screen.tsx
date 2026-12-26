@@ -33,7 +33,7 @@ import {
 } from '../languages/category-options.tsx';
 import { FromLine } from '../live/from.tsx';
 import { isFavourites } from '../live/lists.ts';
-import { entryKey, selectedIn, useCategoryName } from '../live/rules.tsx';
+import { entryKey, selectedIn, useCategoryName } from '../live/entries.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
 import styles from './browse.module.css';

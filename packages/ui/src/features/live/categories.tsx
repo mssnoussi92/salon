@@ -28,7 +28,7 @@ import { useCategoryOptions, useCategoryPress } from '../languages/category-opti
 import { isFavourites } from './lists.ts';
 import styles from './frame.module.css';
 import type { LiveEntry, RailState } from './live-view.ts';
-import { entryKey, selectedIn, useCategoryName } from './rules.tsx';
+import { entryKey, selectedIn, useCategoryName } from './entries.ts';
 import { useSteadyRail } from './steady-rail.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
@@ -81,10 +81,10 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
     const nameOf = useCategoryName(true);
-    const { salon } = item;
-    const isCountry = salon !== undefined && 'country' in salon;
     return (
-      <div class={cx(styles.entry, open && styles.entryOpen, isCountry && styles.entryUnder)}>
+      <div
+        class={cx(styles.entry, open && styles.entryOpen, item.salon?.isUnder && styles.entryUnder)}
+      >
         <button
           {...control}
           type="button"
