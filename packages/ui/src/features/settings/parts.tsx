@@ -16,6 +16,8 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import type { UiModeChoice } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { salonName } from '../live/salon-words.ts';
+import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import {
   LANGUAGE_NAME,
   MODE_NAME,
@@ -208,6 +210,44 @@ function SwitchRow(props: {
   );
 }
 
+/**
+ * Content → Hidden from Salon's categories (US-72 AC12): how many there are; OK lists them by name, and
+ * the one chosen is in its list again. It stays, without any left, for as long as Settings is open.
+ */
+function SalonHiddenRow({ model, words }: RowProps) {
+  const { t, format } = useTranslator();
+  const { overlays } = useApp();
+  const sheet = useUiMode() === 'touch';
+  const hidden = useStore(model.salonHidden);
+  return (
+    <>
+      <SettingsRow
+        id={rowFocusId('salon-hidden')}
+        label={words.label}
+        value={format.number(hidden.length)}
+        disabled={hidden.length === 0}
+        onSelect={() =>
+          openActionMenu(overlays, {
+            id: 'salon-hidden',
+            title: words.label,
+            sheet,
+            actions: hidden.map((category) => {
+              const name = salonName(category)(t, false);
+              return {
+                key: category.id,
+                label: name,
+                icon: 'eye',
+                onPress: () => model.showSalon(category, name),
+              };
+            }),
+          })
+        }
+      />
+      <Hint text={words.hint} />
+    </>
+  );
+}
+
 /** One row of a section, in a pane or on the section's own page. */
 export function RowView({ model, row }: { readonly model: SettingsModel; readonly row: RowId }) {
   const words = useRowWords(model, row);
@@ -221,6 +261,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
       return <SwitchRow id={id} words={words} on={live} set={(on) => model.setLiveTogether(on)} />;
     case 'autoplay':
       return <SwitchRow id={id} words={words} on={autoplay} set={(on) => model.setAutoplay(on)} />;
+    case 'salon-hidden':
+      return <SalonHiddenRow model={model} words={words} />;
     case 'adult':
       return <SwitchRow id={id} words={words} on={adult} set={(on) => model.setShowAdult(on)} />;
     case 'other-sources':

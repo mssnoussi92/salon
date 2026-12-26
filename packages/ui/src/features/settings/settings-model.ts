@@ -16,8 +16,8 @@ import {
   type AccountsViewMode,
   type OtherSourcesMode,
 } from '@salon/core/app';
-import { AppFailure } from '@salon/core/domain';
-import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
+import { AppFailure, type SalonCategory } from '@salon/core/domain';
+import { derived, writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
@@ -26,7 +26,7 @@ import { createDataModel, type DataModel, type DataScope } from './data-model.ts
 import { hasFilmDatabase } from './film-database.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './paths.ts';
-import { visibleSections } from './sections.ts';
+import { hiddenOf, visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
 import { fetchVersionJson, parseVersionInfo } from './version.ts';
 
@@ -114,6 +114,10 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly accountsView: ReadableStore<AccountsViewMode>;
   /** Live TV puts the accounts' channels together under All accounts, or doesn't, on this device. */
   setLiveTogether(on: boolean): void;
+  /** Content → Hidden from Salon's categories (US-72 AC12), in the order they were hidden. */
+  readonly salonHidden: ReadableStore<readonly SalonCategory[]>;
+  /** The entry is in its list again; `name`: what the toast calls it, in the interface's language. */
+  showSalon(category: SalonCategory, name: string): void;
   /** Playback → Autoplay next episode (US-35 AC2): on by default; off without the switch. */
   readonly autoplay: ReadableStore<boolean>;
   /** The next episode starts by itself, or doesn't, from now on, on this device. */
@@ -134,6 +138,8 @@ export interface SettingsModel extends SettingsBaseModel {
   /** Its Export and Import library (US-41): null when the root gives none (both rows are hidden). */
   readonly backup: BackupModel | null;
 }
+
+const NONE_HIDDEN: ReadableStore<readonly SalonCategory[]> = writable([]);
 
 function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel {
   const known = shared.known;
@@ -210,7 +216,7 @@ export function createSettingsModel(
   const selected = writable<SectionId>(opened ?? sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
-  const { adult, autoplay, liveTogether } = shared;
+  const { adult, autoplay, liveTogether, salon } = shared;
   const sources = shared.otherSources?.setting;
   const working: Working = (shared.working ??= writable(null));
   const { data } = shared;
@@ -309,6 +315,13 @@ export function createSettingsModel(
       // As the other switches: at once, then the toast once it is stored or put back.
       setting.setSetting(on).then(
         () => say(words().t(on ? 'settings.live.on' : 'settings.live.off')),
+        () => say(words().t('settings.live.failed')),
+      );
+    },
+    salonHidden: salon === undefined ? NONE_HIDDEN : derived([salon.value], () => hiddenOf(shared)),
+    showSalon({ id }, name) {
+      salon?.show(id).then(
+        () => say(words().t('settings.salon.shown', name)),
         () => say(words().t('settings.live.failed')),
       );
     },

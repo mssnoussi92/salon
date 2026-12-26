@@ -9,6 +9,8 @@ export const liveEn = {
   'live.count': (n: number) => plural('en', n, { one: '# channel', other: '# channels' }),
   /** The provider lists no live category at all. */
   'live.none': 'This provider has no live TV channels.',
+  /** The same of several accounts. */
+  'live.none.all': 'There are no live TV channels here.',
   /** The category list didn't load: the panel in place of the screen (05 §4.14.1). */
   'live.failed.categories': 'Couldn’t load the channel categories',
 
@@ -34,6 +36,7 @@ export const liveEn = {
   'live.sources.first': '(plays first)',
   /** The list's foot: other accounts still being read, then each account left out. */
   'live.awaiting': 'Loading the other accounts…',
+  'live.awaiting.late': (nicknames: string) => `Still waiting for: ${nicknames}`,
   'live.left.out': (nickname: string) => `“${isolate(nickname)}” didn’t answer.`,
   'live.left.out.large': (nickname: string) =>
     `“${isolate(nickname)}”: this category is too big for this device.`,
@@ -49,6 +52,8 @@ export const liveEn = {
   'live.salon.group.en': 'English',
   'live.salon.group.sub': 'Subtitled',
   'live.salon.group.unsaid': 'Language not said',
+  /** In the rail, which cuts a long name at its end. */
+  'live.salon.group.unsaid.short': 'No language',
   'live.salon.group.other': 'Other languages',
   'live.salon.theme.general': 'General',
   'live.salon.theme.news': 'News',
@@ -88,6 +93,12 @@ export const liveEn = {
   'live.salon.to.salon': 'Salon’s categories',
   /** The TV's wall, with the remote on either of the two rows: they open on OK alone. */
   'live.salon.way': 'Press OK to open them',
+  /** Hide on one of them (AC12): what stays, and where it comes back. */
+  'live.salon.hidden': (name: string) =>
+    `${isolate(name)} is off the list. Its channels stay in the search and in the provider’s categories. Settings → Content brings it back.`,
+  /** The device kept nothing. The entry may be away until the next opening. */
+  'live.salon.hidden.unsaved': (name: string) =>
+    `This device couldn’t save the choice: ${isolate(name)} will be back when Live TV opens again.`,
   /** Under the list: how much of the entry is read, and the count until all of it is. */
   'live.salon.read': (read: string, lists: string) => `${read} lists of ${lists} read`,
   'live.salon.over': (channels: string) =>

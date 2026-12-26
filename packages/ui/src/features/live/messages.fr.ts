@@ -8,6 +8,7 @@ export const liveFr = {
   'live.categories': 'Catégories de chaînes',
   'live.count': (n: number) => plural('fr', n, { one: '# chaîne', other: '# chaînes' }),
   'live.none': 'Ce fournisseur n’a aucune chaîne en direct.',
+  'live.none.all': 'Il n’y a aucune chaîne en direct ici.',
   'live.failed.categories': 'Impossible de charger les catégories de chaînes',
 
   'live.category': 'Catégorie',
@@ -22,6 +23,7 @@ export const liveFr = {
   'live.sources.title': (n: number) => plural('fr', n, { one: 'Source', other: 'Sources' }),
   'live.sources.first': '(lue en premier)',
   'live.awaiting': 'Chargement des autres comptes…',
+  'live.awaiting.late': (nicknames: string) => `Toujours en attente\u202f: ${nicknames}`,
   'live.left.out': (nickname: string) => `«\u00a0${isolate(nickname)}\u00a0» n’a pas répondu.`,
   'live.left.out.large': (nickname: string) =>
     `«\u00a0${isolate(nickname)}\u00a0»\u00a0: cette catégorie est trop volumineuse pour cet appareil.`,
@@ -32,6 +34,7 @@ export const liveFr = {
   'live.salon.group.en': 'Anglais',
   'live.salon.group.sub': 'Sous-titré',
   'live.salon.group.unsaid': 'Langue non indiquée',
+  'live.salon.group.unsaid.short': 'Sans langue',
   'live.salon.group.other': 'Autres langues',
   'live.salon.theme.general': 'Généralistes',
   'live.salon.theme.news': 'Infos',
@@ -69,6 +72,10 @@ export const liveFr = {
   'live.salon.to.provider': 'Catégories du fournisseur',
   'live.salon.to.salon': 'Catégories de Salon',
   'live.salon.way': 'Appuyez sur OK pour les ouvrir',
+  'live.salon.hidden': (name: string) =>
+    `${isolate(name)} n’est plus dans la liste. Ses chaînes restent dans la recherche et dans les catégories du fournisseur. Réglages → Contenu la fait revenir.`,
+  'live.salon.hidden.unsaved': (name: string) =>
+    `Cet appareil n’a pas pu enregistrer le choix\u202F: ${isolate(name)} reviendra à la prochaine ouverture de la TV en direct.`,
   'live.salon.read': (read: string, lists: string) => `${read} listes lues sur ${lists}`,
   'live.salon.over': (channels: string) =>
     `${channels} chaînes sont ici. Les autres sont dans les catégories du fournisseur.`,

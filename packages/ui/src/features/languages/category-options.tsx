@@ -35,10 +35,11 @@ interface Named {
 /**
  * Opens the options of a category (`onClose`: however the menu closes). Hide this category is
  * first, so on TV it takes one OK; on TV and the desktop, Cancel follows (05 §4.16); the phone's
- * Sheet has its ✕ for that.
+ * Sheet has its ✕ for that. `nameOf`: its name as shown, when it isn't the provider's.
  */
 export function useCategoryOptions<C extends Named = Category>(
   hide: (category: C) => void,
+  nameOf: (category: C) => string = ({ name }) => name,
 ): (category: C, onClose?: () => void) => void {
   const { t } = useTranslator();
   const { overlays } = useApp();
@@ -46,7 +47,7 @@ export function useCategoryOptions<C extends Named = Category>(
   return (category, onClose) => {
     openActionMenu(overlays, {
       id: CATEGORY_OPTIONS,
-      title: category.name,
+      title: nameOf(category),
       sheet,
       ...(onClose === undefined ? {} : { onClose }),
       actions: [
@@ -75,9 +76,10 @@ export function useCategoryOptions<C extends Named = Category>(
 export function CategoryOptionsButton<C extends Named>(props: {
   readonly category: C;
   readonly hide: (category: C) => void;
+  readonly nameOf?: (category: C) => string;
 }) {
   const { t } = useTranslator();
-  const open = useCategoryOptions(props.hide);
+  const open = useCategoryOptions(props.hide, props.nameOf);
   const [expanded, setExpanded] = useState(false);
   return (
     <Button

@@ -14,7 +14,7 @@ export { ABOUT_PATH, SETTINGS_PATH };
 /** Two panes under a wall that explains the row in hand (05 §3.2, §4.12). */
 const SETTINGS_STAGE = { tableTop: 376 } as const;
 
-export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule {
+export function settingsFeature({ data, salon, ...deps }: SettingsDeps): FeatureModule {
   const shared: SettingsShared = { ...deps, known: null, knownLicences: null, knownFilms: false };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
@@ -33,10 +33,14 @@ export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule 
   }
   /** Data and privacy's actions come with the screen: neither is in the first download. */
   const load: RouteDef['load'] = () =>
-    Promise.all([import('./settings-screen.tsx'), data?.()]).then(([m, actions]) => {
-      if (actions !== undefined) shared.data = actions;
-      return m.settingsScreen(shared);
-    });
+    Promise.all([import('./settings-screen.tsx'), data?.(), salon?.()]).then(
+      ([m, actions, chosen]) => {
+        if (actions !== undefined) shared.data = actions;
+        if (chosen == null) delete shared.salon;
+        else shared.salon = chosen;
+        return m.settingsScreen(shared);
+      },
+    );
   return {
     id: 'settings',
     routes: [

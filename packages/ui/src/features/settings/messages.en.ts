@@ -53,6 +53,10 @@ export const settingsEn = {
     'That didn’t change: this device couldn’t keep the choice. Try again.',
 
   /** Content → Show adult categories (US-49 AC2; 05 §4.12; OD-02 D-13: no PIN in v0.1). */
+  /** US-72 AC12: what Hide took off Salon's list; OK on one brings it back. */
+  'settings.salon.hidden': 'Hidden from Salon’s categories',
+  'settings.salon.hidden.hint': 'Choose one to put it back in the list.',
+  'settings.salon.shown': (name: string) => `${name} is back in the list.`,
   'settings.adult': 'Show adult categories',
   'settings.adult.hint': 'A PIN to protect this setting comes in a later version.',
   /** Announced once the choice is kept (05 §4.12: "The new state is announced"). */

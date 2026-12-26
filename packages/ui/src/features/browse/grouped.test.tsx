@@ -19,6 +19,7 @@ import {
   group,
   MONDAY,
   note,
+  other,
   railSoFar,
   sharedFilm,
   SPARE,
@@ -470,6 +471,105 @@ describe('routes (§12.2)', () => {
 });
 
 describe('accounts that are slow, or down (AC10)', () => {
+  it('one that never answers is named after ten seconds', async () => {
+    const all = together({ titles: fakeTitles() });
+    give(all.titles);
+    all.titles.rail.mockReturnValue(new Promise(() => undefined));
+    const b = await start(all);
+    railSoFar(all.titles, {
+      groups: [group('Action', { n: 1, in: [MONDAY] })],
+      notes: [note(SPARE)],
+    });
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    expect(statuses(b)[0]).toBe(liveEn['live.awaiting.late']('Backup'));
+  });
+
+  it('several that never answer: the foot names two and counts the others', async () => {
+    const fourth: SavedAccount = { ...other(7, 'fourth.example'), nickname: 'Fourth', from: 4000 };
+    const accounts = [...SAVED, fourth];
+    const all = together({ titles: fakeTitles('movie', accounts), accounts });
+    give(all.titles);
+    all.titles.rail.mockReturnValue(new Promise(() => undefined));
+    const b = await start(all);
+    railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    expect(statuses(b)[0]).toBe('Still waiting for: Backup, Spare and 1 other');
+  });
+
+  it('back to Together and no key: From comes back after ten seconds, the focus stays on the film', async () => {
+    const all = answering();
+    give(all.titles, new Map([[BACKUP, () => new Promise(() => undefined)]]));
+    const b = await start(all);
+    all.overtake();
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    b.press('up');
+    b.press('ok');
+    b.press('down');
+    b.press('ok');
+    await settle();
+    expect(shownIn(b)).toBe('From: Backup');
+    sync(() => sourceSwitch(b).focus());
+    expect(b.focused()).toBe('wall/source');
+    b.press('ok');
+    b.press('up');
+    b.press('ok');
+    await settle();
+    expect(findSwitch(b)).toBeUndefined();
+    expect(b.focused()).toContain('grid-');
+    sync(() => b.clock.advance(10_000));
+    await settle();
+    expect(findSwitch(b)).toBeDefined();
+    expect(b.focused()).toContain('grid-');
+  });
+
+  it('the same with an account that failed: From comes back with its answer, the focus stays', async () => {
+    const all = answering();
+    give(
+      all.titles,
+      new Map([[BACKUP, () => Promise.reject(fail('PROVIDER_DOWN', 'load-category'))]]),
+    );
+    const b = await start(all);
+    expect(shownIn(b)).toBe('From: Together: Trial Monday, Spare');
+    b.press('up');
+    b.press('ok');
+    b.press('down');
+    b.press('ok');
+    await settle();
+    expect(shownIn(b)).toBe('From: Backup');
+    const slow = deferred<readonly ItemSummary[]>();
+    give(all.titles, new Map([[BACKUP, () => slow.promise]]));
+    expect(b.focused()).toBe('wall/source');
+    b.press('ok');
+    b.press('up');
+    b.press('ok');
+    await settle();
+    expect(findSwitch(b)).toBeUndefined();
+    expect(b.focused()).toContain('grid-');
+    slow.reject(fail('PROVIDER_DOWN', 'load-category'));
+    await settle();
+    expect(findSwitch(b)).toBeDefined();
+    expect(b.focused()).toContain('grid-');
+  });
+
+  it('an answer while the focus is on From: From goes, and the focus stays in the bar', async () => {
+    const all = answering();
+    const silent = deferred<readonly ItemSummary[]>();
+    give(all.titles, new Map([[BACKUP, () => silent.promise]]));
+    const b = await start(all);
+    all.overtake();
+    await settle();
+    sync(() => b.clock.advance(10_000));
+    b.press('up');
+    expect(b.focused()).toBe('wall/source');
+    silent.resolve(filmsOf(BACKUP, 2));
+    await settle();
+    expect(findSwitch(b)).toBeUndefined();
+    expect(b.focused()).toBe('wall/sort');
+  });
+
   it('the foot says others are still read, then who didn’t answer; what is on screen stays', async () => {
     const all = together({ titles: fakeTitles() });
     give(all.titles);

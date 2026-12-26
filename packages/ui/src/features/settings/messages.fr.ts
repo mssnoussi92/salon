@@ -50,6 +50,9 @@ export const settingsFr = {
   'settings.autoplay.failed':
     'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
 
+  'settings.salon.hidden': 'Masquées des catégories de Salon',
+  'settings.salon.hidden.hint': 'Choisissez-en une pour la remettre dans la liste.',
+  'settings.salon.shown': (name: string) => `${name} est de nouveau dans la liste.`,
   'settings.adult': 'Afficher les catégories pour adultes',
   'settings.adult.hint':
     'Un code PIN pour protéger ce réglage arrivera dans une prochaine version.',

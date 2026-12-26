@@ -8,6 +8,7 @@
 // import that added accounts, the next time); so does Accounts' Live TV from every account (US-67),
 // under Manage accounts. A row still to come: Adult keywords (US-49's open point: the keyword
 // editor).
+import { salonCategoryOf, type SalonCategory } from '@salon/core/domain';
 import type { UiMode } from '@salon/core/ports';
 import type { BackupRowId, DataRowId, RowId, Section, SectionId, SettingsParts } from './types.ts';
 
@@ -43,6 +44,13 @@ function liveTogether(deps: SettingsParts): boolean {
   return (deps.liveTogether?.accounts.list.get().length ?? 0) >= 2;
 }
 
+/** Live TV's entries taken off Salon's list: the only list that has them so far (US-72 AC12). */
+export const hiddenOf = (deps: Pick<SettingsParts, 'salon'>): readonly SalonCategory[] =>
+  (deps.salon?.value.get().hidden ?? []).flatMap((id) => {
+    const category = salonCategoryOf(id);
+    return category?.kind === 'live' ? [category] : [];
+  });
+
 function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
   const pages = deps.pages ?? {};
   switch (id) {
@@ -61,9 +69,11 @@ function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
         ...(pages.tracks === undefined ? [] : (['tracks'] as const)),
       ];
     case 'content':
-      // Content languages (US-63b), then Show adult categories (US-49), as 05 §4.12 lists them.
+      // Content languages (US-63b), what is hidden of Salon's categories (US-72), then Show adult
+      // categories (US-49), as 05 §4.12 lists them.
       return [
         ...(pages.languages === undefined ? [] : (['languages'] as const)),
+        ...(hiddenOf(deps).length === 0 ? [] : (['salon-hidden'] as const)),
         ...(deps.adult === undefined ? [] : (['adult'] as const)),
       ];
     case 'display':

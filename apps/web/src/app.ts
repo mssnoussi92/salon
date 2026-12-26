@@ -734,6 +734,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             otherSources: otherSources.load,
             groupedLive: () => several.groupedLive.load(),
             language: readLanguage,
+            salonCategories: () => groupedLive?.choices.reload() ?? Promise.resolve(),
           },
           parseLanguage: parseLanguageChoice,
           buildId: runningBuild(),
@@ -966,6 +967,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
                 accounts: session.saved,
               },
             }),
+        // Content → Hidden from Salon's categories (US-72 AC12): with two or more saved accounts.
+        ...(groupedLive === undefined ? {} : { salon: groupedLive.choices.get }),
         autoplay: { on: autoplay.value, set: autoplay.set },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,

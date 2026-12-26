@@ -36,6 +36,7 @@ function device() {
     otherSources: vi.fn(() => Promise.resolve()),
     groupedLive: vi.fn(() => Promise.resolve()),
     language: vi.fn(() => Promise.resolve()),
+    salonCategories: vi.fn(() => Promise.resolve()),
   };
   const deps = {
     stored: {
