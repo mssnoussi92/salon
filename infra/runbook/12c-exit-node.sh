@@ -3,9 +3,10 @@
 # Step 12c (OD-32): the way out through home. A device of the tailnet can choose CT 110 as its exit
 # node; its traffic then leaves from the home's internet connection, over IPv4, and reaches nothing
 # at home. Installs no package. Idempotent.
+# NOT USED since OD-33: run once on 2026-12-26, never approved in the console, to be undone.
 #
 # OWNER, AFTER THIS STEP, in the Tailscale admin console:
-#   1. Access controls: the grant to "autogroup:internet" (infra/tailscale/policy.hujson.example),
+#   1. Access controls: a grant from "autogroup:member" to "autogroup:internet" (no longer in the example),
 #      unless the policy lets members reach everything already.
 #   2. Machines, "salon", Edit route settings: tick "Use as exit node".
 #   Then, in the Tailscale app of the device: Exit node, "salon".
