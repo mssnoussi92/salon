@@ -470,8 +470,6 @@ describe('the focus map (05 §4.9, §5.4)', () => {
     catalogue.categories.mockResolvedValue(cached(categories(2, 'series')));
     catalogue.items.mockResolvedValue(cached(seriesList(8)));
     const s = await startShow({ uiMode: 'desktop', catalogue });
-    s.press('ok');
-    await settle();
     s.press('right');
     s.press('right');
     expect(s.index()).toBe(2);

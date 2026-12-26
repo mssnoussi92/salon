@@ -10,7 +10,7 @@ import { Thread } from '../../components/thread.tsx';
 import { lineDir } from '../../i18n/bidi.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
 import { FocusScope, FocusZone } from '../focus/index.ts';
-import type { Stage, WallSays } from './types.ts';
+import type { Stage, WallSays, YieldingLine } from './types.ts';
 import styles from './wall.module.css';
 
 /** Between the notice (-0.5) and the screen (0) in the engine's root column (DESIGN.md §5). */
@@ -140,6 +140,17 @@ function Progress({ progress }: { readonly progress: NonNullable<WallSays['progr
   );
 }
 
+/** A line whose middle gives way (types.ts). */
+function Yielding({ line }: { readonly line: YieldingLine }) {
+  return (
+    <>
+      <span class={styles.before}>{line.before}</span>
+      <span class={styles.gives}>{line.gives}</span>
+      <span class={styles.after}>{line.after}</span>
+    </>
+  );
+}
+
 export interface WallProps {
   readonly says: WallSays;
   readonly top: Stage['tableTop'];
@@ -153,7 +164,7 @@ export function Wall({ says, top, scope, covered }: WallProps) {
   const { facts, sentence, chips, plot, progress, keys } = says;
   // Over a poster grid everything stands on the title's line (05 §4.7).
   const inline = top === 270;
-  const lines = typeof facts === 'string' ? [facts] : (facts ?? []);
+  const lines = facts === undefined ? [] : [facts].flat();
   // Over a series' two lines of facts, under a film's one (05 §4.8, §4.9).
   const first = inline || lines.length > 1;
   const chipLine = chips !== undefined && <div class={styles.chips}>{chips}</div>;
@@ -182,10 +193,14 @@ export function Wall({ says, top, scope, covered }: WallProps) {
           {lines.map((line, i) => (
             <p
               key={i}
-              class={cx(styles.facts, sentence !== undefined && styles.smallPrint)}
-              dir={lineDir(line)}
+              class={cx(
+                styles.facts,
+                sentence !== undefined && styles.smallPrint,
+                typeof line !== 'string' && styles.yields,
+              )}
+              {...(typeof line === 'string' ? { dir: lineDir(line) } : {})}
             >
-              {line}
+              {typeof line === 'string' ? line : <Yielding line={line} />}
             </p>
           ))}
           {!first && chipLine}

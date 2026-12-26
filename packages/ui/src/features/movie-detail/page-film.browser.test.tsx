@@ -1,7 +1,12 @@
 // The film's page on the phone, the Fold and the laptop, laid out in a real Chromium with the real
 // stylesheets (UI-16; 05 §2.14, §3.3, §3.5, §4.8, §7.8): the boxes of 05, nothing cut, nothing over another,
 // with long, Arabic and French words. What the page does is movie-detail.test.tsx's. Placeholders only.
-import { itemKeyOf, type ItemSummary, type MovieDetail } from '@salon/core/domain';
+import {
+  accountIdFromBytes,
+  itemKeyOf,
+  type ItemSummary,
+  type MovieDetail,
+} from '@salon/core/domain';
 import { writable, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -13,7 +18,9 @@ import {
   chosenFilm,
   detail,
   detailCatalogue,
+  fakePages,
   listOf,
+  OTHER,
   settle,
   startDetail,
   stopDetails,
@@ -28,6 +35,7 @@ import {
   picture,
   rect,
   styled,
+  yielding,
 } from './tv-page.test-support.ts';
 
 beforeAll(() => styled('touch'));
@@ -48,6 +56,8 @@ interface Page {
   readonly detail?: Partial<MovieDetail>;
   /** Seconds into it. */
   readonly at?: number;
+  /** The nickname of the account in use, one of two. */
+  readonly account?: string;
 }
 
 async function open(options: Page = {}): Promise<Detail> {
@@ -80,6 +90,19 @@ async function open(options: Page = {}): Promise<Detail> {
     uiMode: mode,
     locale: 'fr-FR',
     catalogue,
+    ...(options.account === undefined
+      ? {}
+      : {
+          accounts: fakePages([
+            { ...ACCOUNT, nickname: options.account, catalogue },
+            {
+              ...OTHER,
+              id: accountIdFromBytes(new Array<number>(16).fill(1)),
+              nickname: 'Example D',
+              catalogue,
+            },
+          ]),
+        }),
     library: { ...library.service, continueWatching: writable([]) },
   });
   await d.choose(film, listOf(films, 2));
@@ -112,6 +135,20 @@ describe('the film’s page (05 §4.8)', () => {
         expect(first.bottom).toBeLessThanOrEqual(height);
       });
     }
+  }
+
+  for (const [mode, width, height] of PAGE_SIZES) {
+    it(`${mode}, ${String(width)} × ${String(height)}: the account’s name and the hour are whole (US-69)`, async () => {
+      const film = { year: 2021, rating: 7.4 };
+      const extra = { genre: 'Science-fiction' };
+      await open({ mode, size: [width, height], account: 'Example C', film, detail: extra });
+      await picture(`page-film-${String(width)}-account`);
+      expect(cut()).toEqual([]);
+      const shown = mode === 'desktop' ? yielding() : null;
+      expect(shown?.text ?? 'Example C, fin à 00:00').toMatch(/, fin à \d\d:\d\d$/);
+      expect([shown?.whole[0] ?? true, shown?.whole[2] ?? true]).toEqual([true, true]);
+      expect(document.body.textContent).toContain('Example C');
+    });
   }
 
   it('the phone: the window of 372 × 450 between the round keys, then the words', async () => {

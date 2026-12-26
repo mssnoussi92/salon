@@ -3,7 +3,7 @@
 // that waits under the keys, and the table that rises for it. What the page does is tv-film.test.tsx's.
 // Placeholders only.
 import type { ItemSummary, MovieDetail } from '@salon/core/domain';
-import { itemKeyOf } from '@salon/core/domain';
+import { accountIdFromBytes, itemKeyOf } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -14,13 +14,24 @@ import {
   chosenFilm,
   detail,
   detailCatalogue,
+  fakePages,
   listOf,
+  OTHER,
   settle,
   startDetail,
   stopDetails,
   type Detail,
 } from './test-support.tsx';
-import { box, control, drawn, frames, picture, styled, TV_SIZES } from './tv-page.test-support.ts';
+import {
+  box,
+  control,
+  drawn,
+  frames,
+  picture,
+  styled,
+  TV_SIZES,
+  yielding,
+} from './tv-page.test-support.ts';
 
 beforeAll(() => styled());
 afterEach(stopDetails);
@@ -37,6 +48,8 @@ interface Page {
   /** Seconds into it. */
   readonly at?: number;
   readonly alone?: boolean;
+  /** The nickname of the account in use, one of three. */
+  readonly account?: string;
 }
 
 async function open(options: Page = {}): Promise<Detail> {
@@ -68,6 +81,18 @@ async function open(options: Page = {}): Promise<Detail> {
     uiMode: 'tv',
     locale: 'fr-FR',
     catalogue,
+    ...(options.account === undefined
+      ? {}
+      : {
+          accounts: fakePages(
+            [options.account, 'Example D', 'Example E'].map((nickname, i) => ({
+              ...(i === 0 ? ACCOUNT : OTHER),
+              id: i === 0 ? ACCOUNT.id : accountIdFromBytes(new Array<number>(16).fill(i)),
+              nickname,
+              catalogue,
+            })),
+          ),
+        }),
     library: { ...library.service, continueWatching: writable([]) },
   });
   await d.choose(film, options.alone === true ? undefined : listOf(films, 2));
@@ -99,6 +124,26 @@ describe('the film’s page on the TV (05 §4.8)', () => {
       expect(d.focused()).toBe('play');
     });
   }
+
+  for (const size of TV_SIZES) {
+    it(`${String(size[0])} px, three accounts: the rating and the genre give way, the account’s name is whole (US-69)`, async () => {
+      const film = { year: 2021, rating: 7.4 };
+      await open({ size, account: 'Example C', film, detail: { genre: 'Science-fiction' } });
+      await picture(`film-account-${String(size[0])}`);
+      const { text, whole } = yielding();
+      expect(text).toBe('2021, 1 h 42, Science-fiction, note 7,4, Example C');
+      expect([whole[0], whole[2]]).toEqual([true, true]);
+    });
+  }
+
+  it('three accounts: a nickname as long as it gets is whole too, on an ordinary film', async () => {
+    const film = { year: 2021, rating: 7.4 };
+    await open({ account: 'La maison de vacances', film, detail: { genre: 'Drame' } });
+    await picture('film-account-long');
+    const { text, whole } = yielding();
+    expect(text).toContain(', La maison de vacances');
+    expect([whole[0], whole[2]]).toEqual([true, true]);
+  });
 
   it('Down: the table rises, the wall names the poster', async () => {
     const d = await open({ at: 3000 });

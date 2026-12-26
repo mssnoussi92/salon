@@ -14,6 +14,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import type { YieldingLine } from '../../shell/stage/types.ts';
 import { useStage } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { progressFacts } from '../browse/markers.ts';
@@ -21,7 +22,7 @@ import { takenOff } from '../browse/raw-name.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { openAbout, type AboutFacts } from '../movie-detail/about.tsx';
 import { rawNameOf, shownText, tagsOf } from '../movie-detail/meta.ts';
-import { lineOf } from '../movie-detail/wall-words.tsx';
+import { lineOf, yieldingLine } from '../movie-detail/wall-words.tsx';
 import { episodeFacts } from './episodes.ts';
 import type { DetailState, SeriesDetailModel } from './series-detail-model.ts';
 
@@ -121,17 +122,18 @@ export function useMoreRows(props: {
 export function useEpisodeLine(
   model: SeriesDetailModel,
   current: Episode | undefined,
-): string | undefined {
+): string | YieldingLine | undefined {
   const { t, format } = useTranslator();
   const now = useStore(minuteOf(useApp().clock));
   useStore(model.badges);
   if (current === undefined) return undefined;
   const { title } = episodeFacts(current);
   const left = leftOf(model, current);
-  return lineOf(
-    t('show.episode.untitled', format.number(current.number)),
+  // The name shortens, never the hour.
+  return yieldingLine(
+    [t('show.episode.untitled', format.number(current.number))],
     title === undefined ? undefined : isolate(title),
-    left === undefined ? undefined : t('home.ends', format.time(now + left)),
+    [left === undefined ? undefined : t('home.ends', format.time(now + left))],
   );
 }
 

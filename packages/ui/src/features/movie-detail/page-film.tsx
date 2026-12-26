@@ -58,7 +58,7 @@ import {
 import parts from './page-parts.module.css';
 import { badgeProps, type Playable } from './playability.ts';
 import type { ResumePoint } from './resume.ts';
-import { lineOf, pictureOf } from './wall-words.tsx';
+import { pictureOf } from './wall-words.tsx';
 
 interface FilmProps {
   readonly model: MovieDetailModel;
@@ -368,15 +368,16 @@ function LaptopFilm(props: FilmProps) {
   const share = shareOf(point);
   const list = useStore(model.category);
   const neighbours = useMemo(() => neighboursOf(list, model.id), [list, model.id]);
-  const wall = useFilmWall({ model, item, state, about: film.about });
-  const facts = lineOf(
-    typeof wall.facts === 'string' ? wall.facts : undefined,
+  const wall = useFilmWall({
+    model,
+    item,
+    state,
+    about: film.about,
     // Once it has been begun, the thread's words say it.
-    end === undefined || share !== undefined ? undefined : t('home.ends', format.time(end)),
-  );
+    ends: end === undefined || share !== undefined ? undefined : t('home.ends', format.time(end)),
+  });
   const says: WallSays = {
     ...wall,
-    ...(facts === '' ? {} : { facts }),
     ...(share === undefined
       ? {}
       : {

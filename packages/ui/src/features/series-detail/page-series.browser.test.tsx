@@ -16,6 +16,7 @@ import {
   picture,
   rect,
   styled,
+  yielding,
 } from '../movie-detail/tv-page.test-support.ts';
 import {
   ACCOUNT,
@@ -106,6 +107,17 @@ describe('the series’ page (05 §4.9)', () => {
         expect(rect(first).bottom).toBeLessThanOrEqual(rect(second).top);
       });
     }
+  }
+
+  for (const [mode, width, height] of PAGE_SIZES.filter(([each]) => each === 'desktop')) {
+    it(`${mode}, ${String(width)} × ${String(height)}: a long episode’s name shortens, never the hour`, async () => {
+      // The first of a season has the long name.
+      await open(mode, [width, height], {}, 1);
+      await picture(`page-series-${String(width)}-line`);
+      const { text, whole } = yielding();
+      expect(text).toMatch(/^Épisode 1, .*, fin à \d\d:\d\d$/);
+      expect(whole).toEqual([true, false, true]);
+    });
   }
 
   it('the phone: the window of 372 × 300, the title, the plot, the seasons, the episodes', async () => {
