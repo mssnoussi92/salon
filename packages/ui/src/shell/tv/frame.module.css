@@ -185,7 +185,9 @@
   top: 13.875rem;
 }
 
-.tvFrame[data-top='134'] ~ main > :first-child {
+/* By a class and not by `data-top`: a rule for whatever the first child is has all of `main` styled again
+   when what it hangs on changes, and `data-top` changes within a screen. */
+.plain ~ main > :first-child {
   margin-block-start: calc(var(--tv-lead) - var(--page-margin-block));
 }
 
