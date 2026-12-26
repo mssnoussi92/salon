@@ -185,6 +185,8 @@ function PanedSettings(props: {
   const { t } = useTranslator();
   // Another section's pane is another page to measure.
   useStore(model.selected);
+  // The route says it for the laptop; the TV hears it from the screen alone (stage/DESIGN.md §3).
+  useStage(wall ? { tableTop: 376 } : null);
   useTitleLine(wall ? null : { title: t('settings.title') });
   const { page, reveal } = usePageReveal(mode);
   return (
@@ -220,7 +222,7 @@ function SinglePage({ model, mode }: { readonly model: SettingsModel; readonly m
         id="page"
         layout="column"
         reveal={reveal}
-        {...(section === undefined ? { defaultChild: sectionFocusId(selected) } : {})}
+        defaultChild={section === undefined ? sectionFocusId(selected) : `row.${section.rows[0]}`}
       >
         <PageTop
           mode={mode}

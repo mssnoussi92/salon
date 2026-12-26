@@ -140,8 +140,9 @@ describe('Settings on TV: two panes (05 §4.12, §5.4)', () => {
     expect(s.heading()).toBe('Content languages page');
     await s.open('/diagnostics');
     expect(s.heading()).toBe('Diagnostics page');
-    // Not given: no route (it would be a dead end, 05 P6).
-    expect(s.shell.context.navigation.navigate('/settings/audio')).toBe(false);
+    // Not given: its address shows Settings, never a dead end (05 P6).
+    await s.open('/settings/audio');
+    expect(paneTitle()).toBe('Accounts');
   });
 });
 
@@ -259,7 +260,7 @@ describe('Interface language (05 §4.12.3)', () => {
     expect(paneTitle()).toBe('Affichage');
     expect(s.focused()).toBe('row.interface-language');
     expect(s.active()?.textContent).toContain('Français');
-    expect(s.toasts()).toContain('Langue de l’interface : Français');
+    expect(s.toasts()).toContain('Langue de l’interface : Français');
     // Stored on this device (UI-09).
     expect(s.saveLanguage.mock.calls).toEqual([['en'], ['fr']]);
     s.press('ok');
@@ -311,7 +312,7 @@ describe('Interface language (05 §4.12.3)', () => {
     await settle();
     expect(s.focused()).toBe('row.interface-language');
     expect(s.toasts()).toEqual([
-      'Langue de l’interface : Français',
+      'Langue de l’interface : Français',
       'La langue de l’interface a changé pour l’instant, mais cet appareil n’a pas enregistré ce choix.',
     ]);
   });
@@ -331,7 +332,7 @@ describe('Interface language (05 §4.12.3)', () => {
     s.press('ok');
     await vi.waitFor(() => expect(s.i18n.choice.get()).toBe('auto'));
     await settle();
-    expect(s.toasts()).toContain('Langue de l’interface : Automatique (Français)');
+    expect(s.toasts()).toContain('Langue de l’interface : Automatique (Français)');
     expect(s.saveLanguage.mock.calls).toEqual([['en'], ['fr'], ['auto']]);
   });
 
@@ -381,7 +382,7 @@ describe('Interface mode (US-15 AC2, AC4)', () => {
   });
 
   it('a switch to the phone’s layout lands on the open section, and back', async () => {
-    const s = await startSettings({ uiMode: 'desktop' });
+    const s = await startSettings({ uiMode: 'desktop', width: 730 });
     s.press('down');
     s.press('right');
     expect(s.focused()).toBe('row.interface-language');

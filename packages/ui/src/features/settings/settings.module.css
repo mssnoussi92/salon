@@ -138,6 +138,11 @@
   line-height: var(--type-title-2-line);
 }
 
+:root[data-ui='tv'] .rows bdi {
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
 :root[data-ui='tv'] .rowSlot > button {
   min-block-size: 6rem;
   padding-inline-start: 1.5rem;

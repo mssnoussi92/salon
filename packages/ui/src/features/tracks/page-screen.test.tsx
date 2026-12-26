@@ -100,13 +100,13 @@ describe('by keys (TV and desktop)', () => {
     const page = await startTracksPage({ uiMode: 'tv' });
     page.press('back');
     await settle();
-    expect(page.heading()).toBe('Settings');
+    expect(page.shell.context.navigation.path.get()).toBe('/settings');
   });
 });
 
 describe('the mouse and the finger', () => {
   it.each(['desktop', 'touch'] as const)(
-    '%s: Move up and Move down on any row, ‹ Back to Settings',
+    '%s: Move up and Move down on any row, Back to Settings',
     async (uiMode) => {
       const page = await startTracksPage({ uiMode });
       // Each row has its two buttons; the first Move up and the last Move down say why they rest.
@@ -119,10 +119,13 @@ describe('the mouse and the finger', () => {
       expect(lastWrite(page)?.audio).toEqual(['fr', 'en', 'ar']);
       await page.click(page.buttons(DOWN)[3] as HTMLButtonElement);
       expect(lastWrite(page)?.subtitles).toEqual(['fr', 'ar', 'en']);
-      const back = page.buttons('Back')[0];
-      expect(back).toBeDefined();
-      await page.click(back as HTMLButtonElement);
-      expect(page.heading()).toBe('Settings');
+      // ‹ Back is the page's own on the laptop; by touch the shell's top line has it.
+      const back = page.buttons('Back');
+      expect(back).toHaveLength(uiMode === 'desktop' ? 1 : 0);
+      if (back[0] === undefined) page.press('back');
+      else await page.click(back[0]);
+      await settle();
+      expect(page.shell.context.navigation.path.get()).toBe('/settings');
     },
   );
 
