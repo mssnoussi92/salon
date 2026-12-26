@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.MalformedURLException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -141,6 +142,9 @@ internal class Network(
             } catch (_: MalformedURLException) {
                 // A redirect to `intent:` and the like.
                 end("refused")
+            } catch (_: SocketTimeoutException) {
+                // The socket's limit is the call's own: it may come just before the alarm.
+                end("timeout")
             } catch (_: IOException) {
                 end(if (isOnline()) "unreachable" else "offline")
             } catch (_: RuntimeException) {
@@ -226,6 +230,9 @@ internal class Network(
                 if (broken.isDone) throw IOException()
                 val got = try {
                     from.read(into, at, most)
+                } catch (_: SocketTimeoutException) {
+                    end("timeout")
+                    throw IOException()
                 } catch (_: IOException) {
                     end("unreachable")
                     throw IOException()
