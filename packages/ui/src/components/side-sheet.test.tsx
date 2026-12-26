@@ -198,6 +198,26 @@ describe('SideSheet', () => {
     expect(s.focused()).toMatch(/sheet\.(home|spare)$/);
   });
 
+  it('an arrow held faster than a long list is drawn waits in it, and never jumps to the foot', async () => {
+    const foot: SideSheetGroup = { id: 'foot', foot: true, rows: [HIDE] };
+    await open([actions(20), foot], { mode: 'tv', start: 'a9' });
+    // Drawn so far: a6 to a15.
+    expect(buttons().map((row) => row.dataset['focusId']?.replace(/.*\./, ''))).toEqual([
+      ...Array.from({ length: 10 }, (_, i) => `a${String(i + 6)}`),
+      'hide',
+    ]);
+    for (let i = 0; i < 12; i += 1) s.press('down');
+    expect(s.focused()).toMatch(/sheet\.a15$/);
+    for (let i = 0; i < 12; i += 1) s.press('up');
+    expect(s.focused()).toMatch(/sheet\.a6$/);
+    s.press('right');
+    expect(s.focused()).toMatch(/sheet\.hide$/);
+    s.press('left');
+    await vi.waitFor(() => expect(buttons()).toHaveLength(21));
+    for (let i = 0; i < 14; i += 1) s.press('down');
+    expect(s.focused()).toMatch(/sheet\.hide$/);
+  });
+
   it('a row’s second line, its badge and what is only read', async () => {
     const row: SideSheetRow = {
       id: 'one',

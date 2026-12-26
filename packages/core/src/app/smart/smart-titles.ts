@@ -8,7 +8,7 @@ import { createAccountTitles, isSameIndex, type AccountPage } from './account-ti
 import { askedAccounts } from './household.ts';
 import { SMART_PAGES } from './limits.ts';
 import { mergePages } from './merge.ts';
-import { createSmartRails, type SmartRails } from './rails.ts';
+import { createSmartRails } from './rails.ts';
 import { createSmartList, type SmartList } from './smart-list.ts';
 import type {
   AccountCount,
@@ -77,10 +77,14 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
       const key = JSON.stringify([entry.id, entry.filter]);
       if (kept?.key !== key) {
         kept?.list.drop();
-        const answered: SmartRails['answered'] = (one, counts) => {
-          rails.answered(one, counts);
-        };
-        kept = { key, list: createSmartList({ deps, pages, titles, answered }, entry) };
+        const list = createSmartList({
+          ...{ deps, pages, titles, asked },
+          of: (account) => titles.of(account, entry.filter),
+          answered: (counts) => {
+            rails.answered(entry, counts);
+          },
+        });
+        kept = { key, list };
       }
       return kept.list.open();
     },

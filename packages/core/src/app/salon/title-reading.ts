@@ -13,12 +13,16 @@
 //   account gets a second list, or has one left, the cards are made again at the next opening.
 // - **One account alone, or one chosen:** nothing is joined (US-71 AC12). A stream that two of its lists
 //   have is one card. When that changes, the cards are made again.
+// - **A title marked adult** shows in the entry of the adult lists and in no other, whatever the adult
+//   switch says, and neither does a card with a copy marked so, another account's or not: it leaves
+//   when the list with that copy is read (ADR-0024 §1).
 // - A list read anew, or one that leaves, makes the cards again. While the person is among them they keep
 //   their order, and what is new goes to the end (`placeCards`).
-import { itemKeyOf, type AccountId, type CardMatch } from '../../domain/index.ts';
-import { createCardJoin, keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
+import { itemKeyOf, type AccountId, type CardMatch, type ItemKey } from '../../domain/index.ts';
+import { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from '../sources/cards/join.ts';
 import { placeCards } from '../sources/cards/place.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
+import { isAdult } from '../sources/shown.ts';
 import type { AccountsView, TitleKind } from '../sources/types.ts';
 import { SALON_READING } from './limits.ts';
 import {
@@ -28,15 +32,20 @@ import {
   type ReadingDeps,
   type Shelf,
 } from './reading.ts';
+import type { SameLists } from './same-lists.ts';
 import type { SalonRails, SalonTitles } from './types.ts';
 
-export interface SalonTitlesDeps extends Omit<ReadingDeps, 'rails'> {
+const NO_CARDS: readonly TitleCard[] = [];
+
+export interface SalonTitlesDeps extends Omit<ReadingDeps, 'rails' | 'sameLists'> {
   /** Salon's rail of each kind: which accounts have the same categories. */
   readonly rails: Readonly<Record<TitleKind, Pick<SalonRails, 'categories'>>>;
   /** Whether two accounts or more take part, under "All accounts". */
   readonly view: Pick<AccountsView, 'together'>;
   /** `maxCopiesOf` the device's byte guard. */
   readonly maxCopies: number;
+  /** Of each kind (`ReadingDeps.sameLists`). */
+  readonly sameListsOf?: Readonly<Record<TitleKind, SameLists>>;
 }
 
 /** The cards that are held stay in their order; without a remake `found` has them so already. */
@@ -53,16 +62,36 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
   const { together } = deps.view;
   /** What was read of a list's names, by the titles' IDs: the long part, done once for each list. */
   const matches = new WeakMap<Items, Map<string, CardMatch | null>>();
+  /** The cards that every shelf begins with. */
+  let before: readonly TitleCard[] = NO_CARDS;
+  /** The entry that is open is the one of the adult lists. */
+  let isAdultEntry = false;
+
+  /** They stay as they are: their copies without a year join nothing, as those of an index. */
+  function putFirst(join: CardJoin): void {
+    for (const { key, sources } of before) {
+      // A card's key is its match key, but for one that nothing joins (`CardJoin.cards`).
+      const match = key.startsWith('|') ? null : { key, dated: true, title: '' };
+      for (const copy of sources)
+        join.add([{ copy, match }], deps.account(copy.accountId)?.sourceKey);
+    }
+  }
 
   function createShelf(): Shelf<TitleCard> {
     const joins = together.get();
     const join = createCardJoin();
+    putFirst(join);
     let cards: readonly TitleCard[] | null = null;
     /** The first list, while its cards show and more of them come. */
     let growing: string | null = null;
     /** By list: whether its account was alone in the entry when it was added. */
     const wasOnly = new Map<string, readonly [AccountId, boolean]>();
-    const rows = (): readonly TitleCard[] => (cards ??= join.cards());
+    /** The titles marked adult in a list of an ordinary entry: they are joined, to know their cards. */
+    const marked = new Set<ItemKey>();
+    const isOut = ({ sources }: TitleCard): boolean =>
+      sources.some(({ itemKey }) => marked.has(itemKey));
+    const rows = (): readonly TitleCard[] =>
+      (cards ??= marked.size === 0 ? join.cards() : join.cards().filter((card) => !isOut(card)));
     return {
       rows,
       isCurrent: () => joins === together.get(),
@@ -80,8 +109,13 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
           cards = null;
         };
         const waiting: KeyedCopy[] = [];
+        const adult = isAdultEntry ? [] : given.filter((item) => item.adult === true);
+        for (const { kind, id } of adult) marked.add(itemKeyOf(libraryKey, kind, id));
+        // First, so that no other copy of the same list shows before them.
+        const all =
+          adult.length === 0 ? shown : [...adult, ...shown.filter((item) => item.adult !== true)];
         const isWhole = await inSlices(
-          shown,
+          all,
           (item) => {
             const copy = {
               accountId,
@@ -112,7 +146,11 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
 
   const readerOf = (kind: TitleKind): EntryReader<TitleCard> =>
     createEntryReader(
-      { ...deps, rails: deps.rails[kind] },
+      {
+        ...deps,
+        rails: deps.rails[kind],
+        ...(deps.sameListsOf === undefined ? {} : { sameLists: deps.sameListsOf[kind] }),
+      },
       {
         kind,
         what: 'titles',
@@ -125,13 +163,17 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
   const readers = { movie: readerOf('movie'), series: readerOf('series') };
 
   return {
-    open(kind, lists) {
+    open(kind, lists, after = NO_CARDS) {
+      if (after !== before) readers[kind].forget();
+      before = after;
+      isAdultEntry = lists.members.some(({ category }) => isAdult(category));
       readers[kind === 'movie' ? 'series' : 'movie'].forget();
       return readers[kind].open(lists);
     },
     forget() {
       readers.movie.forget();
       readers.series.forget();
+      before = NO_CARDS;
     },
   };
 }
