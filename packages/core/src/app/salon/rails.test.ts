@@ -249,8 +249,21 @@ describe('the rail', () => {
     expect(waitingIn(t, visit)).toEqual([5]);
   });
 
-  it('settles in the end, however many are down', async () => {
+  it('22 accounts that are all down but one: it settles once each has had its time, before the limit', async () => {
     const { t, start } = await setup(MANY);
+    t.transport.pace = (n) => (n === 1 ? 0 : 'never');
+    const visit = start().open();
+    await passing(t, 13_000);
+    expect(railIn(visit).settled).toBe(false);
+    await passing(t, 3_000);
+    expect(railIn(visit).settled).toBe(true);
+  });
+
+  it('settles in the end, however many are down', async () => {
+    const { t, start } = await setup({
+      ...MANY,
+      ...Object.fromEntries(Array.from({ length: 38 }, (_, at) => [at + 23, ['FR | SPORT']])),
+    });
     t.transport.pace = (n) => (n === 1 ? 0 : 'never');
     const visit = start().open();
     await passing(t, drawEveryMs + railSettlesAtMostMs - 1_000);

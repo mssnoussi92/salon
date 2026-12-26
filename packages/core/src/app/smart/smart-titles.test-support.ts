@@ -199,7 +199,7 @@ export function setupTitles(o: Options = {}) {
           },
         }) as unknown as CatalogueRepository,
     },
-    turns: createAccountTurns(t.accounts),
+    turns: createAccountTurns(t.accounts, clock),
     indexes: t.indexes,
     capabilities: t.capabilities,
     titles,

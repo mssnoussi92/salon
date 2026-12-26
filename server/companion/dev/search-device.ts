@@ -138,7 +138,7 @@ export async function startDevice(parts: DeviceParts): Promise<SearchDevice> {
     playback,
     limits,
   });
-  const turns = createAccountTurns(saved);
+  const turns = createAccountTurns(saved, clock);
   const search = createSearchService({
     ...shared,
     ...{ view, live, languages, catalogues, indexes, index, pool, data, turns },

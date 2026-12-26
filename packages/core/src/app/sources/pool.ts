@@ -8,10 +8,10 @@
 // - When the last hold goes: `active` closes it at once (a switch wipes the old account's
 //   credentials, 03 §4.9); `maintenance` at once too, unless a `lookup` or `play` hold released
 //   within the idle delay still keeps it (then that delay goes on, so a cache clear never cuts a
-//   lookup session); `lookup` and `play` keep it `idleCloseMs` after their release.
+//   lookup session); `lookup`, `read` and `play` keep it `idleCloseMs` after their release.
 // - At most `maxLookupSessions` sessions held only by `lookup` (or by nothing, in their idle
 //   delay): past it the least recently used closes first, an idle one before one in use. A
-//   session with an `active`, `play` or `maintenance` hold never closes for the limit.
+//   session with an `active`, `play`, `read` or `maintenance` hold never closes for the limit.
 // - `drop` (removed or replaced account) and `dropAll` (Remove all accounts, Reset) close at once
 //   and abort the holds' `ended`; the next hold opens again with the secrets stored then.
 // - `refuse` (accounts being removed): until the removal has ended, every hold of them is refused,
@@ -180,7 +180,7 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     if (entry.closed || !entry.holds.delete(held)) return;
     const now = clock.monotonic();
     entry.usedAt = now;
-    if (held.purpose === 'lookup' || held.purpose === 'play') {
+    if (held.purpose !== 'active' && held.purpose !== 'maintenance') {
       entry.keepUntil = now + limits.idleCloseMs;
     }
     if (entry.holds.size === 0) {

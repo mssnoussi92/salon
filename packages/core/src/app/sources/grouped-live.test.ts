@@ -404,7 +404,7 @@ describe('an entry (ADR-0020 §4.5, §4.6, §4.8)', () => {
     expect(t.holds).toEqual([]);
   });
 
-  it('G14: its holds are `lookup`, let go with the answer; the account in use opens nothing twice', async () => {
+  it('G14: its holds are `read`, let go with the answer; the account in use opens nothing twice', async () => {
     const t = await setup();
     const opened: string[] = [];
     t.pool.open.subscribe((ids) => opened.push(ids.map((id) => t.number(id)).join(' ')));
@@ -412,9 +412,9 @@ describe('an entry (ADR-0020 §4.5, §4.6, §4.8)', () => {
     await t.grouped.channels(entry(t, rail, 1, '6110'));
     expect(opened).toEqual(['1 2', '1 2 3']);
     expect([...new Set(t.holds)].sort()).toEqual([
-      'hold:lookup:1',
-      'hold:lookup:2',
-      'hold:lookup:3',
+      'hold:read:1',
+      'hold:read:2',
+      'hold:read:3',
       'release:1',
       'release:2',
       'release:3',
@@ -509,6 +509,39 @@ describe('more accounts than the pool keeps lookup sessions (ADR-0020 §1.4)', (
     },
   );
 
+  it('22 accounts, 19 that never answer: the others are in within seconds; one that takes 9 s joins, and nothing is asked twice', async () => {
+    const { t } = await many(22);
+    t.transport.holding = false;
+    // The two that answer come last, and the slow one is among the first.
+    const alive = [1, 21, 22];
+    t.transport.pace = (n) => (alive.includes(n) ? 0 : n === 2 ? 9_000 : 'never');
+    const partial: number[][] = [];
+    const away = new AbortController();
+    const rail = failureOf(
+      t.grouped.rail({
+        signal: away.signal,
+        onPartial: ({ groups }) =>
+          partial.push((groups[0]?.members ?? []).map(({ accountId }) => t.number(accountId))),
+      }),
+    );
+    const passing = async (ms: number): Promise<void> => {
+      for (let left = ms; left > 0; left -= 100) {
+        t.clock.advance(100);
+        await flush();
+      }
+    };
+    await flush();
+    await passing(5_000);
+    expect(partial[partial.length - 1]).toEqual(alive);
+    await passing(4_500);
+    expect(partial[partial.length - 1]).toEqual([1, 2, 21, 22]);
+    expect(requests(t)).toEqual(Array.from({ length: 21 }, (_, i) => String(i + 2)).sort());
+    // Left: what waits is given up.
+    away.abort();
+    await rail;
+    expect(t.transport.requests.filter(({ to }) => to === undefined)).toEqual([]);
+  });
+
   it('an abort: the accounts still waiting are never held, and the next call reads them all', async () => {
     const { t, all } = await many(7);
     const away = new AbortController();
@@ -519,7 +552,7 @@ describe('more accounts than the pool keeps lookup sessions (ADR-0020 §1.4)', (
     await flush();
     const held = t.holds.filter((hold) => hold.startsWith('hold'));
     // Account 1's list needs no request: it answered, and account 5 took its turn.
-    expect(held.sort()).toEqual([1, 2, 3, 4, 5].map((n) => `hold:lookup:${String(n)}`));
+    expect(held.sort()).toEqual([1, 2, 3, 4, 5].map((n) => `hold:read:${String(n)}`));
     expect(t.holds.filter((hold) => hold.startsWith('release'))).toHaveLength(held.length);
 
     t.clear();
@@ -738,7 +771,7 @@ describe('what changes behind the screen (ADR-0020 §4; onChanged)', () => {
     t.transport.holding = false;
     t.transport.release();
     expect(railOf(t, await rail)[0]).toBe('FR | Example News: 1:6110 2:6310');
-    expect(t.holds.filter((hold) => hold === 'hold:lookup:2')).toHaveLength(2);
+    expect(t.holds.filter((hold) => hold === 'hold:read:2')).toHaveLength(2);
   });
 
   it('a switch: the rail again, in the new order, each library still under its own choices', async () => {

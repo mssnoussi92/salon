@@ -46,6 +46,8 @@ interface Setup extends Omit<GroupedSetup, 'answer' | 'limits'> {
   readonly more?: Readonly<Record<number, readonly FixtureCategory[]>>;
   /** The films every panel flags adult, by ID. */
   readonly flagged?: readonly string[];
+  /** Account `n`'s panel has another account's catalogue: another server all the same. */
+  readonly answersAs?: Readonly<Record<number, number>>;
   readonly limits?: Partial<CardLimits>;
   /** What ten names take, in ms: a slow device. */
   readonly slow?: number;
@@ -88,6 +90,7 @@ async function setup({
   more = {},
   flagged = [],
   limits,
+  answersAs = {},
   slow = 0,
   ...o
 }: Setup = {}): Promise<Test> {
@@ -101,7 +104,7 @@ async function setup({
   for (const [n, names] of Object.entries(films)) give(Number(n), names);
   const t = await setupGrouped({
     answer: (n, action, params, now) => {
-      const catalogue = catalogues.get(o.sharing?.[n] ?? n);
+      const catalogue = catalogues.get(o.sharing?.[n] ?? answersAs[n] ?? n);
       if (catalogue === undefined) return undefined;
       const answer = fixtures.accountAnswer(catalogue, action, params, now);
       if (action !== 'get_vod_streams' || !Array.isArray(answer)) return answer;
@@ -292,7 +295,7 @@ describe('the lists, one account after another (DESIGN.md §3)', () => {
     expect(new Set(works).size).toBe(works.length);
   });
 
-  it('T3 an account that takes more than 3 s lets the next one start, and joins when it comes', async () => {
+  it('T3 an account that takes more than 1 s lets the next one start, and joins when it comes', async () => {
     const t = await setup();
     const films = await entry(t);
     t.transport.holding = true;
@@ -300,7 +303,7 @@ describe('the lists, one account after another (DESIGN.md §3)', () => {
     await rest(t);
     t.transport.release(1);
     await rest(t);
-    t.clock.advance(CARD_LIMITS.overtakeAfterMs - 1);
+    t.clock.advance(CARD_LIMITS.askNextAfterMs - 1);
     await rest(t);
     expect(t.transport.pending()).toEqual(['2:get_vod_streams:6240']);
     t.clock.advance(1);
@@ -317,6 +320,42 @@ describe('the lists, one account after another (DESIGN.md §3)', () => {
     await rest(t);
     expect(comingIn(t, visit)).toEqual([]);
     expect(cardsIn(t, visit).slice(0, 2)).toEqual(['1:614001 3:634001 2:624001', WHOLE[1]]);
+  });
+
+  it('T3 22 accounts, 19 that never answer: the films of the others are there within seconds', async () => {
+    const accounts = Array.from({ length: 22 }, (_, i) => i + 1);
+    const answersAs = Object.fromEntries(accounts.slice(3).map((n) => [n, 3]));
+    const t = await setup({ accounts, answersAs });
+    const films = await entry(t);
+    expect(films.members).toHaveLength(22);
+    // Worst case: the two others that answer are the last ones.
+    const alive = [1, 21, 22];
+    t.transport.pace = (n) => (alive.includes(n) ? 0 : n === 2 ? 20_000 : 'never');
+    const visit = t.cards.open('movie', films, null);
+    const joinedIn = (): number[] => {
+      const { cards } = ready(visit);
+      const all = cards.flatMap(({ sources }) => sources.map((one) => t.number(one.accountId)));
+      return [...new Set(all)].sort((a, b) => a - b);
+    };
+    const passing = async (ms: number): Promise<void> => {
+      for (let left = ms; left > 0; left -= 500) {
+        t.clock.advance(500);
+        await rest(t);
+      }
+    };
+    await rest(t);
+    await passing(7_000);
+    expect(joinedIn()).toEqual(alive);
+    const open = t.transport.requests.filter(({ to }) => to === undefined);
+    expect(open).toHaveLength(19);
+    // One that takes 20 s joins; nothing was asked twice.
+    await passing(14_000);
+    expect(joinedIn()).toEqual([1, 2, 21, 22]);
+    expect(askedIn(t)).toHaveLength(22);
+    expect(new Set(askedIn(t)).size).toBe(22);
+    visit.close();
+    await rest(t);
+    expect(t.transport.requests.filter(({ to }) => to === undefined)).toEqual([]);
   });
 
   it('T4 one that fails is apart with its error; Try again asks it alone', async () => {
@@ -577,7 +616,7 @@ describe('what a device may hold (DESIGN.md §3)', () => {
       [3, 'get_vod_streams:6340'],
     ]);
     expect(t.holds).toEqual(
-      [1, 2, 3].flatMap((n) => [`hold:lookup:${String(n)}`, `release:${String(n)}`]),
+      [1, 2, 3].flatMap((n) => [`hold:read:${String(n)}`, `release:${String(n)}`]),
     );
   });
 

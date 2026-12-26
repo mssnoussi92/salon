@@ -423,7 +423,7 @@ describe('the star of a row (ADR-0020 §4.7)', () => {
 });
 
 describe('now/next by account (ADR-0020 §4.8)', () => {
-  it("G15: another account's from its own panel, under a `lookup` hold; the setting has no say", async () => {
+  it("G15: another account's from its own panel, under a `read` hold; the setting has no say", async () => {
     const t = await setup();
     await t.setting.setSetting(false);
     const rows = await news(t);
@@ -436,7 +436,7 @@ describe('now/next by account (ADR-0020 §4.8)', () => {
     expect(t.transport.requests.map(({ n, call }) => `${String(n)}:${call}`)).toEqual([
       '2:get_short_epg:621001',
     ]);
-    expect(t.holds).toEqual(['hold:lookup:2', 'release:2']);
+    expect(t.holds).toEqual(['hold:read:2', 'release:2']);
   });
 
   it('G15: the account in use’s through its open session', async () => {

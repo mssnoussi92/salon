@@ -387,6 +387,27 @@ describe('the order and the pace', () => {
     expect(readyIn(visit)).toMatchObject({ notes: [], reading: { read: 9, rest: 'none' } });
   });
 
+  it('22 accounts, 19 that never answer: the rows of the others are there within 9 s', async () => {
+    const accounts = Array.from({ length: 22 }, (_, at) => at + 1);
+    const { t, channels, lists } = await setup(
+      Object.fromEntries(accounts.map((n) => [n, panelOf(n)])),
+    );
+    await lists();
+    const group = await lists();
+    const alive = [1, 21, 22];
+    t.transport.pace = (n) => (alive.includes(n) ? 0 : 'never');
+    t.clear();
+    const visit = channels.open(group);
+    await passing(t, 7_500);
+    const askedOf = new Set(asked(t).map((one) => Number(one.split(':')[0])));
+    expect(alive.every((n) => askedOf.has(n))).toBe(true);
+    await passing(t, 1_500);
+    const from = new Set(
+      rowsNow(t, visit).flatMap((row) => row.split(' ').map((copy) => Number(copy.split(':')[0]))),
+    );
+    expect([...from].sort((a, b) => a - b)).toEqual(alive);
+  });
+
   it('one that answers last adds its rows at the end', async () => {
     const { t, channels, lists } = await setup(THREE);
     const group = await lists();

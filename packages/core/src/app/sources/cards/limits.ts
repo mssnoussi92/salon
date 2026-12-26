@@ -16,4 +16,6 @@ export const CARD_LIMITS: Omit<CardLimits, 'maxCopies'> = {
   sliceMs: 50,
   publishEveryMs: 500,
   overtakeAfterMs: 3_000,
+  askNextAfterMs: 1_000,
+  askedAtOnce: 4,
 };

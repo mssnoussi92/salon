@@ -2,13 +2,22 @@
 // as data. DESIGN PR (ADR-0020-SOURCES): decided values; rounds 13 and 14 build the services that
 // read them.
 import type { ErrorCode } from '../../domain/index.ts';
-import type { AccountsViewMode, FinderLimits, PoolLimits } from './types.ts';
+import type { AccountsViewMode, FinderLimits, PoolLimits, TurnLimits } from './types.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** At most 4 lookup sessions besides the active one; closed 10 min after their last use. */
+/**
+ * At most 4 lookup sessions besides the active one and those a call is running on (`read`); closed
+ * 10 min after their last use.
+ */
 export const POOL_LIMITS: PoolLimits = { maxLookupSessions: 4, idleCloseMs: 10 * MINUTE };
+
+/**
+ * How long an account's read keeps its turn, and the most accounts read at once, the late ones
+ * included (ADR-0020 §1.6): the household has 22. The scheduler's own numbers are the same.
+ */
+export const TURN_LIMITS: TurnLimits = { lateMs: 1_000, openAtMost: 24 };
 
 /**
  * At most 2 categories per account and lookup (non-negotiable 5); 200 results kept in memory for the
