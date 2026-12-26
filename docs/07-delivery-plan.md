@@ -825,6 +825,7 @@ Salon can't alert anyone while it is closed (a web notification needs HTTPS), an
 | 11 | "Last film standing": five posters, each person removes one, the last one plays | | S |
 | 12 | Half-folded mode on the Fold (UNVERIFIED on the Fold 4) | | M |
 | 13 | Text size, colour keys, a warning on mobile data (the start screen, `PERS-05`, comes with `UI-19`: OD-22, J14) | A11Y-02, NAV-04 | S each |
+| 14 | "No network": a screen of its own (05 §4.14), in place of the usual failure with its words | US-51b grows | S |
 
 ### 6.4 Live TV and sport
 | # | Item | IDs | Needs | Size |
