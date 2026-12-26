@@ -21,8 +21,10 @@
 //   | `lists`: the lists alone | the entry is left while nobody is among the cards | `asking` |
 //
 // - **The genres under a year** (`narrowBy` of the state) are those that the indexes count with their first
-//   pages, once each that is asked has counted or failed: no row comes between two others. A genre chosen
-//   is a question of its own, which no list answers.
+//   pages, once each that is asked has counted or failed: no row comes between two others. They come with
+//   the first cards or later in the same visit, also when the lists were first, and then the indexes that
+//   nobody could ask at the opening are asked too. None when no index answers within its limit. A genre
+//   chosen is a question of its own, which no list answers.
 // - **One index for accounts with the same lists** (./entry-answers.ts): the others' copies stand behind the
 //   first one's on its card.
 // - **An index file of before** answers less, and is asked all the same: titles without a genre, a year
@@ -364,6 +366,13 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       tail = undefined;
     }
 
+    function closeIndex(): void {
+      stopIndex?.();
+      stopIndex = undefined;
+      index?.close();
+      index = undefined;
+    }
+
     function openTail(lists: CategoryGroup, after: readonly TitleCard[]): void {
       closeTail();
       if (!sameList(first, after)) first = after;
@@ -434,6 +443,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       phase = 'asking';
       gather();
       if (together.get().length === 0) {
+        closeIndex();
         list?.drop();
         list = undefined;
         const lists = listsLeft(true);
@@ -457,10 +467,30 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       });
     }
 
+    /**
+     * The lists were first, and the genres under the year aren't there: the indexes that can be asked by
+     * now are asked for them. The lists' cards stay as they are, and genres that have come do too.
+     */
+    function askGenres(): void {
+      const isLacking = what.countGenres === true && rowsUnder.length === 0;
+      if (current === null || phase !== 'lists' || tail === undefined || !isLacking) return;
+      if (answers.whoIsAsked(what).length === 0) return;
+      if (gather()) {
+        // Each is asked again, for what it was asked before may not be the same.
+        counts.clear();
+        list?.askAgain();
+      }
+      if (index !== undefined) return;
+      list ??= createList();
+      index = list.open();
+      stopIndex = index.state.subscribe(onIndex);
+    }
+
     function goOnByLists(): boolean {
       const lists = phase === 'lists' && wasHeld ? listsLeft(true) : null;
       if (lists === null) return false;
       openTail(lists, first);
+      askGenres();
       draw();
       return true;
     }
@@ -472,6 +502,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         if (lists === null) closeTail();
         else if (tail === undefined) openTail(lists, []);
         else tail.update(lists);
+        askGenres();
         draw();
         return;
       }
@@ -519,10 +550,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       stopWaiting?.();
       stopWaiting = undefined;
       closeTail();
-      stopIndex?.();
-      stopIndex = undefined;
-      index?.close();
-      index = undefined;
+      closeIndex();
     }
 
     return {
@@ -533,7 +561,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         if (current !== null) close();
         current = visit;
         what = askedBy(entry, row);
-        stops = [languages.onChanged(changed)];
+        stops = [languages.onChanged(changed), deps.capabilities.subscribe(askGenres)];
         if (!goOnByLists()) ask();
         const whileOpen =
           <A extends readonly unknown[]>(act: (...args: A) => void) =>

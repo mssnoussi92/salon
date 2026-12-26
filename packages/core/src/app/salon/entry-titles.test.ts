@@ -238,6 +238,126 @@ describe('what is asked', () => {
     expect(under(row.state.get())).toEqual([]);
   });
 
+  describe('X4b the lists are first: the genres come later in the same visit, once', () => {
+    const film = (id: string, genre: GenreId): Title => ({
+      ...{ id, name: `Example ${id} (2025)`, genre },
+    });
+    const TWO = {
+      1: { 'FR | FILMS 2025': [film('1', 'comedy'), film('2', 'western')] },
+      2: { 'EN | FILMS 2025': [film('4', 'drama')] },
+    };
+    /** The genres that were under the year, one after another. */
+    const each = (seen: readonly SalonTitlesState[]): readonly string[] =>
+      seen.map((state) => under(state).join()).filter((one, at, all) => one !== all[at - 1]);
+
+    it('from indexes that are slow', async () => {
+      const { t, open, answer } = await setupIndexed(TWO);
+      answer.ms = (n) => (n === 1 ? 1_800 : 2_600);
+      const { visit } = await open('movie/all/2025');
+      const seen = watch(visit);
+      await passing(t, 2_300);
+      const before = cardsNow(t, visit);
+      expect([...before].sort()).toEqual(['1:1', '1:2', '2:4']);
+      expect(under(visit.state.get())).toEqual([]);
+      await passing(t, 1_000);
+      expect(each(seen)).toEqual(['', 'action,comedy,drama']);
+      expect(cardsNow(t, visit)).toEqual(before);
+    });
+
+    it('from a companion that says only then what it can do', async () => {
+      const { t, open, said, questions } = await setupIndexed(TWO);
+      const can = said.get();
+      said.set(null);
+      const { visit } = await open('movie/all/2025');
+      const seen = watch(visit);
+      await passing(t, 1_000);
+      const before = cardsNow(t, visit);
+      expect(before).toHaveLength(3);
+      expect(questions).toEqual([]);
+      said.set(can);
+      await passing(t, 1_000);
+      expect(each(seen)).toEqual(['', 'action,comedy,drama']);
+      expect(cardsNow(t, visit)).toEqual(before);
+      // One question for each account, and none for a second time.
+      expect(questions.map(({ n }) => n)).toEqual([1, 2]);
+    });
+
+    it('when an account has its index only then, and the rail says the entry again', async () => {
+      const { t, open, have, answer } = await setupIndexed(TWO, { indexed: [1] });
+      answer.ms = () => 1_500;
+      const { entry, visit } = await open('movie/all/2025');
+      const seen = watch(visit);
+      await passing(t, 1_200);
+      expect(cardsNow(t, visit)).toHaveLength(3);
+      have.add(2);
+      visit.update(entry);
+      await passing(t, 3_000);
+      expect(each(seen)).toEqual(['', 'action,comedy,drama']);
+    });
+
+    it('also for who comes back among the cards of the lists', async () => {
+      const { t, open, said } = await setupIndexed(TWO);
+      const can = said.get();
+      said.set(null);
+      const first = await open('movie/all/2025');
+      await passing(t, 1_000);
+      const before = cardsNow(t, first.visit);
+      first.visit.hold(2);
+      first.visit.close();
+      said.set(can);
+      const { visit } = await open('movie/all/2025');
+      expect(cardsNow(t, visit)).toEqual(before);
+      await passing(t, 1_000);
+      expect(under(visit.state.get())).toEqual(['action', 'comedy', 'drama']);
+      expect(cardsNow(t, visit)).toEqual(before);
+    });
+
+    it('without those of an index that is silent for 3 s, and none when all are', async () => {
+      const { t, open, answer } = await setupIndexed(TWO);
+      answer.ms = (n) => (n === 1 ? 1_500 : 60_000);
+      const one = await open('movie/all/2025');
+      const seen = watch(one.visit);
+      await passing(t, 10_000);
+      expect(each(seen)).toEqual(['', 'action,comedy']);
+
+      const other = await setupIndexed(TWO);
+      other.answer.ms = () => 3_500;
+      const { visit } = await other.open('movie/all/2025');
+      const all = watch(visit);
+      await passing(other.t, 10_000);
+      expect(cardsNow(other.t, visit)).toHaveLength(3);
+      expect(each(all)).toEqual(['']);
+    });
+
+    it('when the companion went before it had answered, and is back', async () => {
+      const { t, open, said, answer } = await setupIndexed(TWO);
+      const can = said.get();
+      answer.ms = () => 500;
+      const { entry, visit } = await open('movie/all/2025');
+      said.set(null);
+      visit.update(entry);
+      await passing(t, 1_000);
+      const before = cardsNow(t, visit);
+      expect(before).toHaveLength(3);
+      said.set(can);
+      await passing(t, 1_000);
+      expect(under(visit.state.get())).toEqual(['action', 'comedy', 'drama']);
+      expect(cardsNow(t, visit)).toEqual(before);
+    });
+
+    it('nothing is asked once the year is left', async () => {
+      const { t, open, said, questions } = await setupIndexed(TWO);
+      const can = said.get();
+      said.set(null);
+      const { visit } = await open('movie/all/2025');
+      await passing(t, 1_000);
+      visit.close();
+      said.set(can);
+      await passing(t, 1_000);
+      expect(questions).toEqual([]);
+    });
+  });
+
   it('X4 without an index a year has no genres under it', async () => {
     const { t, open } = await setupIndexed(
       { 1: { 'FR | FILMS 2025': [{ id: '1', name: 'Larkhollow (2025)', genre: 'comedy' }] } },
