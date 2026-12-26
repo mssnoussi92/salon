@@ -60,7 +60,12 @@ export function TvFrame({ model, stage, navigation, notice }: TvFrameProps) {
   if (!lit) return null;
   return (
     <div
-      class={cx(styles.tvFrame, deep && styles.deep, slides && styles.slides)}
+      class={cx(
+        styles.tvFrame,
+        now.tableTop === 134 && styles.plain,
+        deep && styles.deep,
+        slides && styles.slides,
+      )}
       data-top={now.tableTop}
       data-notice={notice === null ? undefined : ''}
       data-window={says === null ? undefined : (says.window?.kind ?? 'none')}
