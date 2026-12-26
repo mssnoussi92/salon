@@ -11,6 +11,8 @@ export const searchEn = {
   /** The field's accessible name, and what stands in it while it is empty. */
   'search.field': 'Search channels, films and series',
   'search.placeholder': 'A title or a channel',
+  /** The TV, beside the empty field (UI-10). */
+  'search.ok': 'Press OK to type',
   'search.clear': 'Clear the text',
   /** On touch, beside the field while it is edited: empties it and closes the keyboard. */
   'search.cancel': 'Cancel',

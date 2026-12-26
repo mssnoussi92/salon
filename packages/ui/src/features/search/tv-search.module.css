@@ -1,0 +1,113 @@
+/* Search on the TV (UI-10; UX §3.2, §4.10): the field and what the remote is on over the edge at 270, one
+   row a kind under it. TV px, 16 to a rem. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). */
+
+/* Over the frame's wall and its table, as the screens with a list are. */
+.page {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  right: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+}
+
+/* ---- The wall: the field, 96 → 856, and the words beside it, 904 → 1824 ---- */
+.wall {
+  position: absolute;
+  top: 7.5rem;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 8.25rem;
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+}
+
+.field {
+  flex: none;
+  inline-size: 47.5rem;
+}
+
+/* A layer of its own: its words change with each move. */
+.said {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin-inline-start: 3rem;
+  will-change: transform;
+}
+
+/* Two lines at most, the only place that says it all. */
+.title {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  overflow: hidden;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.facts {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The table: the names 96 → 296, the cards from 330 to the TV's edge ---- */
+.table {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
+
+  position: absolute;
+  top: 18.25rem;
+  inline-size: 100%;
+}
+
+.row {
+  display: flex;
+  margin-block-end: 1.75rem;
+}
+
+.name {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 20.625rem;
+  padding-inline-start: 6rem;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-2-line);
+}
+
+.count {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-body-line);
+}
+
+.cards {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: 15.1875rem;
+}
+
+.plates {
+  block-size: 9rem;
+}
+
+/* A card that slides out goes under no name: the row is cut where the names end. Over the virtual list's
+   own rule, whichever stylesheet comes last. */
+.row .cards .viewport {
+  --clip-inline: 1.75rem;
+}

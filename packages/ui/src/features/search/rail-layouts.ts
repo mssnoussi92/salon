@@ -9,7 +9,7 @@ import { RAIL_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 type RailKind = 'posters' | 'channels';
 
 /** Touch splits by width as the tokens do (05 §3.1): a phone, or a tablet (600 wide, 500 high). */
-export type RailScreen = Exclude<UiMode, 'touch'> | 'phone' | 'tablet';
+export type RailScreen = Exclude<UiMode, 'touch' | 'tv'> | 'phone' | 'tablet';
 
 /** One screen's numbers (05 §3.3): card sizes, the gap, and the room around the cards. */
 interface RailSizes {
@@ -29,18 +29,6 @@ interface RailSizes {
 }
 
 const SIZES: Readonly<Record<RailScreen, RailSizes>> = {
-  // 176 × 264 posters, 256 × 144 channel tiles; the ring and scale need 24 around them.
-  tv: {
-    poster: 176,
-    channel: { inline: 256, block: 144 },
-    wordsGap: 8,
-    line: 28,
-    titleLines: 1,
-    gap: 24,
-    margin: 96,
-    ring: 24,
-    scroll: 'transform',
-  },
   // 160 × 240, 192 × 108; the keyboard ring is 10 px outside a card.
   desktop: {
     poster: 160,

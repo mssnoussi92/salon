@@ -7,14 +7,13 @@ import type { TouchLayout } from '../../shell/touch-layout.ts';
 import type { GridLayout } from '../../virtual/geometry.ts';
 import { POSTER_GRID } from '../../virtual/layouts.ts';
 
-/** What a screen draws the results for: the mode, or which of the touch family's three. */
-export type ResultScreen = Exclude<UiMode, 'touch'> | TouchLayout;
+/** What the page draws the results for: the laptop, or which of the touch family's three. */
+export type ResultScreen = Exclude<UiMode, 'touch' | 'tv'> | TouchLayout;
 
-const { tv, touch, desktop } = POSTER_GRID;
+const { touch, desktop } = POSTER_GRID;
 
 /** As Movies': 3 columns on a phone held upright, 112 px or more on its side, 140 on the Fold. */
 const POSTERS: Readonly<Record<ResultScreen, GridLayout>> = {
-  tv,
   desktop,
   phone: { ...touch, columns: { count: 3 } },
   landscape: touch,
@@ -24,12 +23,11 @@ const POSTERS: Readonly<Record<ResultScreen, GridLayout>> = {
 /** 16:9 plates, one line under them. A phone held upright has rows instead. */
 const plates = (base: GridLayout, inline: number, line: number): GridLayout => ({
   ...base,
-  columns: base === tv ? tv.columns : { minTileInline: inline },
+  columns: { minTileInline: inline },
   tileBlock: { perInline: 9 / 16, plus: 8 + line },
 });
 
 const PLATES: Readonly<Record<ResultScreen, GridLayout>> = {
-  tv: plates(tv, 0, 28),
   desktop: plates(desktop, 180, 20),
   phone: plates(touch, 140, 20),
   landscape: plates(touch, 144, 20),
@@ -47,7 +45,7 @@ export function gridLayout(kind: CatalogueKind, screen: ResultScreen, named: boo
   let layout = made.get(key);
   if (layout === undefined) {
     const { perInline, plus } = base.tileBlock;
-    layout = { ...base, tileBlock: { perInline, plus: plus + (screen === 'tv' ? 28 : 20) } };
+    layout = { ...base, tileBlock: { perInline, plus: plus + 20 } };
     made.set(key, layout);
   }
   return layout;

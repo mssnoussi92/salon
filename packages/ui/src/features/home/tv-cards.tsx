@@ -2,6 +2,7 @@
 // tick and its thread, or a channel's plate; no words under it, the wall says them. One card is one layer
 // that a move never draws again (virtual DESIGN.md §18); the focused one is drawn a second time over it,
 // larger, in its frame. A card asks for its picture only once its row has been on the table.
+// Search's rows on the TV are made of them too (UI-10).
 import type { LanguageChip } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import { render, type ComponentChildren } from 'preact';
@@ -38,7 +39,8 @@ export interface CardLook {
   readonly next?: boolean;
 }
 
-const rail = (tileSize: number, tileCross: number, gap: number): ListLayout => ({
+/** A row of cards along the table. */
+export const rail = (tileSize: number, tileCross: number, gap: number): ListLayout => ({
   kind: 'list',
   scroll: 'transform',
   axis: 'inline',

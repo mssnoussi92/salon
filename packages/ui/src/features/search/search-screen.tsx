@@ -1,6 +1,6 @@
 // Search (S14, `#/search`; US-37; 05 §4.10): one field, then what every account searched has: channels,
-// films, series, each title one card. For the phone, the Fold and the laptop; on a TV the same screen
-// works by keys (`?ui=tv`), but no tab leads to it yet (UV-4, UI-10).
+// films, series, each title one card. Here the phone, the Fold and the laptop; the TV's look is a chunk
+// of its own (tv-search.tsx, UI-10) over the same model, and what they share is in parts.tsx.
 // - Touch: the field under the title's line, where the keyboard doesn't cover it; the filter in the
 //   table's slot, and beside the field on a phone held sideways, whose table has no room for it.
 // - The laptop: the field on the wall beside the title, the filter at the head of the table.
@@ -9,27 +9,21 @@
 // - The results scroll in their own box under the field, so nothing passes over the wall's light.
 // - Nothing moves under a finger (search-model.ts `among`); Back finds the results as they were.
 import type { SearchCard, SearchService } from '@salon/core/app';
-import {
-  foldWords,
-  languageChips,
-  type CatalogueKind,
-  type LanguageChip,
-} from '@salon/core/domain';
-import { writable } from '@salon/core/ports';
+import type { CatalogueKind } from '@salon/core/domain';
+import type { UiMode } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { createContext } from 'preact';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { ChannelTile, PosterCard, type CardAccountProps } from '../../components/cards.tsx';
 import { Tab } from '../../components/choice.tsx';
 import { cx, type ControlBinding } from '../../components/control.ts';
-import { EmptyState, Notice } from '../../components/feedback.tsx';
 import { ChannelRow } from '../../components/rows.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { Icon } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
+import { lazyPart } from '../../shell/lazy-part.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import { useTouchLayout } from '../../shell/touch-layout.ts';
@@ -41,35 +35,28 @@ import { CHANNEL_LIST } from '../../virtual/layouts.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualGrid } from '../../virtual/virtual-grid.tsx';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { takenOff } from '../browse/raw-name.ts';
-import { AppErrorPanel } from '../errors/index.ts';
 import { useRowSources } from '../live/across.tsx';
-import { FIRST_FEW, twinsOf } from './groups.ts';
+import { FIRST_FEW } from './groups.ts';
 import { gridLayout, type ResultScreen } from './layouts.ts';
+import {
+  cardKey,
+  chipsOf,
+  Found,
+  Nothing,
+  ONE_ACCOUNT,
+  PART_WORDS,
+  Status,
+  useAmong,
+  useFirstCards,
+  useTwins,
+} from './parts.tsx';
 import { railBox, railLayout, type RailScreen } from './rail-layouts.ts';
 import { FIELD, SearchField } from './search-field.tsx';
 import { createSearchModel, type SearchModel } from './search-model.ts';
 import styles from './search.module.css';
 import type { ResultGroup, SearchDeps, SearchPart } from './types.ts';
-import { lineWords } from './words.ts';
 
 const PARTS = ['all', 'live', 'movie', 'series'] as const satisfies readonly SearchPart[];
-
-const PART_WORDS = {
-  all: 'search.part.all',
-  live: 'search.part.live',
-  movie: 'search.part.movie',
-  series: 'search.part.series',
-} as const;
-
-const NONE_WORDS = {
-  live: 'search.none.live',
-  movie: 'search.none.movie',
-  series: 'search.none.series',
-} as const;
-
-const ONE_ACCOUNT = writable(false);
-const cardKey = (card: SearchCard): string => card.key;
 
 /** What the tiles read, so that each keeps its identity across renders (UI-04 DESIGN.md §9). */
 interface Drawn {
@@ -86,12 +73,6 @@ function useDrawn(): Drawn {
   return drawn;
 }
 
-/** The cards that name their account: none with one account shown (US-69 AC8). */
-function useTwins(cards: readonly SearchCard[]): ReadonlySet<string> {
-  const together = useStore(useApp().accounts?.together ?? ONE_ACCOUNT);
-  return useMemo(() => twinsOf(together ? cards : []), [together, cards]);
-}
-
 /** What a card says of its account: nothing with one account shown. */
 function useCardAccount(card: SearchCard): CardAccountProps {
   const { t } = useTranslator();
@@ -102,20 +83,6 @@ function useCardAccount(card: SearchCard): CardAccountProps {
   if (name === undefined) return {};
   const from = t('home.card.from', name);
   return twins.has(card.key) ? { from, account: name } : { from };
-}
-
-const chips = new WeakMap<SearchCard, readonly LanguageChip[]>();
-
-/** The languages of all the card's copies, from their categories and their own names (05 §4.10). */
-function chipsOf(card: SearchCard): readonly LanguageChip[] {
-  let found = chips.get(card);
-  if (found === undefined) {
-    found = languageChips(
-      card.sources.flatMap(({ item, langHint }) => [...langHint, ...takenOff(item).langTags]),
-    );
-    chips.set(card, found);
-  }
-  return found;
 }
 
 function PosterTile({ item: card, control }: TileProps<SearchCard>) {
@@ -215,48 +182,8 @@ function Parts({ model }: { readonly model: SearchModel }) {
   );
 }
 
-/** One line under the field, only when a part of the household isn't searched whole (05 §4.10). */
-function Status({ model }: { readonly model: SearchModel }) {
-  const { t } = useTranslator();
-  const nickname = useNicknames();
-  const { line, room } = useStore(model.status);
-  const said = useRef('');
-  if (!room) return null;
-  if (line !== null) said.current = lineWords(line, t, nickname);
-  // With nothing left to say, its words keep their room, unseen, until the person is in the field again.
-  return (
-    <div class={cx(styles.status, line === null && styles.unsaid)}>
-      <Notice text={said.current} live />
-    </div>
-  );
-}
-
-/**
- * With nobody among the results the best ones come first, however late (05 §4.10). A list keeps the card
- * that was first on screen in its place when others come before it, and a new one opens at the card last
- * focused: right for a person among them, but else the best ones are off its start. Such a list is made
- * anew, before anything is painted: a scroll to its start would snap to the cards drawn so far.
- */
-function useFirstCards(model: SearchModel, kind: CatalogueKind, cards: readonly SearchCard[]) {
-  const { engine, scoped } = useFocusEngine();
-  const [made, makeAnew] = useState(0);
-  const isScrolled = useRef(false);
-  // After the list's own effects: it has placed these cards, and said where it stands.
-  useLayoutEffect(() => {
-    if (model.isAmong()) return;
-    engine.forget(scoped(`row.${kind}`));
-    if (!isScrolled.current) return;
-    isScrolled.current = false;
-    makeAnew((n) => n + 1);
-  }, [model, kind, cards, engine, scoped]);
-  const onScrolled = useRef((scrolled: boolean): void => {
-    isScrolled.current = scrolled;
-  });
-  return { key: made, onScrolled: onScrolled.current };
-}
-
 const railOf = (screen: ResultScreen): RailScreen => (screen === 'landscape' ? 'phone' : screen);
-const isTouch = (screen: ResultScreen): boolean => screen !== 'tv' && screen !== 'desktop';
+const isTouch = (screen: ResultScreen): boolean => screen !== 'desktop';
 
 const rails = new Map<string, ListLayout>();
 /** One layout object per rail and screen: a new object makes the list measure again. */
@@ -391,57 +318,6 @@ function Whole(props: {
   );
 }
 
-/** In the results' place: what to do first, why there is nothing, or what failed. */
-function Nothing({ model, part }: { readonly model: SearchModel; readonly part: SearchPart }) {
-  const { t } = useTranslator();
-  const text = useStore(model.text);
-  const { query, busy, error, cards } = useStore(model.view);
-  const { line } = useStore(model.status);
-  if (error !== undefined && !busy) {
-    return (
-      <AppErrorPanel
-        id="panel"
-        error={error}
-        title={t('search.failed')}
-        on={{ retry: () => model.submit() }}
-      />
-    );
-  }
-  if (query === '') {
-    // Words that nothing answered yet; signs alone ("!!!") are never asked.
-    if (foldWords(text).length > 0) return null;
-    return (
-      <div class={styles.start}>
-        <span class={styles.startIcon}>
-          <Icon name="search" size="feature" />
-        </span>
-        <EmptyState text={t('search.start')} />
-      </div>
-    );
-  }
-  // Never while an account still answers (05 §4.10).
-  if (busy) return null;
-  const others = cards.live.length + cards.movie.length + cards.series.length > 0;
-  // With a part not searched whole, the spelling isn't what to look at first.
-  const none = line === null ? 'search.none' : 'search.none.yet';
-  return <EmptyState text={t(part === 'all' || !others ? none : NONE_WORDS[part], query)} />;
-}
-
-/** How many there are, for screen readers, once every account has answered (05 §7.3). */
-function Found({ model }: { readonly model: SearchModel }) {
-  const { t } = useTranslator();
-  const { query, busy, cards } = useStore(model.view);
-  const { live, movie, series } = cards;
-  const total = live.length + movie.length + series.length;
-  return (
-    <p class={UTILITY_CLASSES.visuallyHidden} role="status">
-      {query !== '' && !busy && total > 0
-        ? t('search.found', live.length, movie.length, series.length)
-        : ''}
-    </p>
-  );
-}
-
 /** The results' own box: where it stands is Back's, and who is among them is told to the model. */
 function Results({
   model,
@@ -455,14 +331,7 @@ function Results({
   const groups = useStore(model.groups);
   const box = useRef<HTMLDivElement>(null);
 
-  // The keys and Back's focus; the field says so itself (search-field.tsx).
-  useEffect(
-    () =>
-      engine.focused.subscribe((target) => {
-        if (target?.id.startsWith(scoped('row.')) === true) model.among(true);
-      }),
-    [engine, scoped, model],
-  );
+  useAmong(model);
   // A finger that scrolls the results wants them, not the keyboard over them.
   useEffect(() => {
     const element = box.current;
@@ -542,11 +411,11 @@ function Results({
   );
 }
 
-function SearchView({ model }: ScreenProps<SearchModel>) {
+function PageSearch({ model }: ScreenProps<SearchModel>) {
   const { t } = useTranslator();
   const mode = useUiMode();
   const { engine, scope, scoped } = useFocusEngine();
-  const screen: ResultScreen = useTouchLayout(mode) ?? (mode === 'tv' ? 'tv' : 'desktop');
+  const screen: ResultScreen = useTouchLayout(mode) ?? 'desktop';
   const onWall = screen === 'desktop';
   const inSlot = screen === 'phone' || screen === 'tablet';
   useWall(
@@ -593,7 +462,7 @@ function SearchView({ model }: ScreenProps<SearchModel>) {
       <FocusZone id="page" layout="column" onBack={onBack} class={styles.column}>
         <div class={styles.head}>
           {!onWall && <SearchField model={model} />}
-          {!inSlot && screen !== 'tv' && <Parts model={model} />}
+          {!inSlot && <Parts model={model} />}
         </div>
         <Results model={model} screen={screen} />
       </FocusZone>
@@ -601,11 +470,27 @@ function SearchView({ model }: ScreenProps<SearchModel>) {
   );
 }
 
-/** Search's screen over the search the root made. */
-export function searchScreen(
+/** The TV's look, which no other device loads. */
+const tv = lazyPart(() => import('./tv-search.tsx').then((m) => m.TvSearch));
+
+function SearchView(props: ScreenProps<SearchModel>) {
+  const isTv = useUiMode() === 'tv';
+  const TvSearch = useStore(tv.views);
+  useEffect(() => {
+    // The TV's layout chosen in Settings meanwhile; one that doesn't come is asked for at the next visit.
+    if (isTv) tv.load().catch(() => undefined);
+  }, [isTv]);
+  if (!isTv) return <PageSearch {...props} />;
+  return TvSearch === null ? null : <TvSearch {...props} />;
+}
+
+/** Search's screen over the search the root made, with the look of the device's `mode`. */
+export async function searchScreen(
   deps: Omit<SearchDeps, 'service'>,
   service: SearchService,
-): ScreenModule {
+  mode: UiMode,
+): Promise<ScreenModule> {
+  if (mode === 'tv') await tv.load();
   return defineScreen({
     createModel: (ctx) => createSearchModel(ctx, deps, service),
     View: SearchView,
