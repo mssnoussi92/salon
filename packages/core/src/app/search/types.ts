@@ -212,6 +212,8 @@ export type BuildPhase =
       readonly error?: ErrorCode;
       /** `ensure` was sent and got no answer: the companion may have started the build all the same. */
       readonly mayHaveStarted?: true;
+      /** Not started: the provider's server had its build of the day, for this long still (`onceADay`). */
+      readonly dayLeftMs?: number;
     };
 
 /** One account of a plan. */

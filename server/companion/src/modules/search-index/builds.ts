@@ -5,7 +5,7 @@ import { appError, type IndexId } from '@salon/core/domain';
 import type { Logger } from '@salon/core/ports';
 import { xtreamSourceKey } from '@salon/core/sources/xtream';
 import type { AddressRule } from './address.ts';
-import { indexIdOf, loginMarkOf } from './identity.ts';
+import { indexIdOf, loginMarkOf, serverMarkOf } from './identity.ts';
 import { answerOf, lastCountsOf, onAsked, REST_MS, type IndexFacts } from './rules.ts';
 import type {
   BuildEnd,
@@ -13,6 +13,7 @@ import type {
   BuildStep,
   IndexBuilds,
   IndexFiles,
+  ServerDays,
   StartBuild,
 } from './types.ts';
 
@@ -23,6 +24,7 @@ export interface IndexBuildsDeps {
   readonly key: Buffer;
   readonly rule: AddressRule;
   readonly files: IndexFiles;
+  readonly days: ServerDays;
   readonly startBuild: StartBuild;
   /** A build is over, whatever its end, and the next one may start. `built`: its index, when it's new. */
   readonly onOver?: (built: IndexId | undefined) => void;
@@ -36,6 +38,8 @@ interface Running {
   readonly from: number;
   /** Whose build it is, for the rest after a refusal: an HMAC. */
   readonly login: string;
+  /** Its provider's server: an HMAC. */
+  readonly server: string;
 }
 
 type LastEnd = NonNullable<IndexFacts['lastEnd']> & {
@@ -44,7 +48,7 @@ type LastEnd = NonNullable<IndexFacts['lastEnd']> & {
 };
 
 export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
-  const { key, rule, files, startBuild, onOver, now, log } = deps;
+  const { key, rule, files, days, startBuild, onOver, now, log } = deps;
   let running: (Running & { readonly stop: () => void; readonly done: Promise<void> }) | undefined;
   const lastEnds = new Map<IndexId, LastEnd>();
   let daily: NodeJS.Timeout | undefined;
@@ -73,7 +77,7 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
   }
 
   async function finish(run: Running, ended: Promise<BuildEnd | 'stopped'>): Promise<void> {
-    const { indexId, login, from } = run;
+    const { indexId, login, server, from } = run;
     let end = await ended;
     let bytes = 0;
     if (end !== 'stopped' && end.ok) {
@@ -90,6 +94,8 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
       log.info('index build ended', { ...line, step: run.step, stopped: true });
     } else if (end.ok) {
       lastEnds.delete(indexId);
+      // Whoever asked for it, there is an index of today.
+      days.use(server);
       log.info('index build ended', { ...line, ...end.counts, skipped: end.skipped, bytes });
     } else {
       const { code, details, httpStatus: status } = end.error;
@@ -103,10 +109,13 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
     onOver?.(built);
   }
 
-  function begin(indexId: IndexId, login: string, request: BuildRequest): void {
+  function begin(
+    { indexId, login, server }: Pick<Running, 'indexId' | 'login' | 'server'>,
+    request: BuildRequest,
+  ): void {
     const index = indexId.slice(0, 8);
     log.info('index build started', { index });
-    const run: Running = { indexId, step: 'categories', from: now(), login };
+    const run: Running = { indexId, step: 'categories', from: now(), login, server };
     const last = lastCountsOf(files.get(indexId), now());
     const { ended, stop } = startBuild(
       { ...request, ...rule, ...last, index, partFile: files.begin(indexId) },
@@ -119,6 +128,7 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
 
   return {
     async open() {
+      days.open();
       const at = now();
       // A build that ended the process would do it again (DESIGN.md §6): it rests like any other.
       for (const indexId of await clean()) rest(indexId, { at, error: 'UNKNOWN' });
@@ -127,18 +137,25 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
       }, CLEAN_EVERY_MS).unref();
     },
 
-    ask(request) {
+    ask(request, { onceADay } = { onceADay: false }) {
       const { config, secrets } = request;
-      const indexId = indexIdOf(key, xtreamSourceKey(config), secrets.username ?? '');
+      const sourceKey = xtreamSourceKey(config);
+      const indexId = indexIdOf(key, sourceKey, secrets.username ?? '');
       const login = loginMarkOf(key, secrets);
       files.used(indexId);
       const known = factsOf(indexId);
       const isOther = known.lastEnd?.login !== undefined && known.lastEnd.login !== login;
       const facts = isOther ? { ...known, lastEnd: undefined } : known;
       const decision = onAsked(indexId, facts, now());
-      if (decision === 'refuse') return undefined;
       if (decision === 'answer') return answerOf(indexId, facts, now());
-      begin(indexId, login, request);
+      const server = serverMarkOf(key, sourceKey);
+      // Before "later": to wait for the build that runs would be for nothing.
+      const dayLeftMs = onceADay ? days.leftOf(server) : 0;
+      if (dayLeftMs > 0) return { dayLeftMs };
+      if (decision === 'refuse') return undefined;
+      // However it ends: a film that stops it doesn't give the day back.
+      if (onceADay) days.use(server);
+      begin({ indexId, login, server }, request);
       return answerOf(indexId, factsOf(indexId), now());
     },
 
