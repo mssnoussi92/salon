@@ -49,7 +49,7 @@ import type { ResultGroup } from './types.ts';
 const EDGE = { tableTop: 270 } as const;
 
 /** In TV px: the first row, 243 high at most from 292, ends above 540, the middle of the screen. */
-const PLATES = rail(256, 144, 30);
+const PLATES = rail(288, 162, 30);
 const POSTERS = rail(162, 243, 30);
 
 /** The keyboard's OK before its answer: the focus goes to the first result within this time, or not at all. */
@@ -107,7 +107,7 @@ function Row(props: {
     const name =
       said.filter((part) => part !== undefined && part !== '').join(', ') +
       (from === undefined ? '' : t('home.card.from', from));
-    if (isLive) return { title, name, plate: { logo: image } };
+    if (isLive) return { title, name, plate: { logo: image }, named: true };
     return {
       title,
       name,

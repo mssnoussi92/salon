@@ -103,7 +103,7 @@
 }
 
 .plates {
-  block-size: 9rem;
+  block-size: 10.125rem;
 }
 
 /* A card that slides out goes under no name: the row is cut where the names end. Over the virtual list's

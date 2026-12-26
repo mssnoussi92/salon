@@ -15,6 +15,7 @@ import { AppContextProvider } from '../../shell/context.ts';
 import { made, part, TilePicture } from '../../shell/tv/draw.tsx';
 import tvStyles from '../../shell/tv/tv.module.css';
 import type { AppContext } from '../../shell/types.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { RAIL_ANCHOR, type ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
 import styles from './tv-home.module.css';
@@ -35,6 +36,8 @@ export interface CardLook {
   readonly share?: number | undefined;
   /** At the foot of a channel's card: "ends at 22:00". */
   readonly ends?: string | undefined;
+  /** At the foot of a channel's card in Search, whose channels found are alike by their letters: its name. */
+  readonly named?: boolean;
   /** The ornament after its own: its neighbour draws the same. */
   readonly next?: boolean;
 }
@@ -122,7 +125,7 @@ export function paintedCards<T>(tools: CardTools<T>): PaintedTiles<T> {
       );
     };
     const mark = (): void => {
-      const { plate, title = '', chips = [], watched = false, share, ends } = now ?? {};
+      const { plate, title = '', chips = [], watched = false, share, ends, named } = now ?? {};
       // On the ornament the thread stands over the title's plate.
       const thread = plate === undefined && missing ? undefined : share;
       const key =
@@ -138,8 +141,15 @@ export function paintedCards<T>(tools: CardTools<T>): PaintedTiles<T> {
               <Plate
                 name={title}
                 logo={plate.logo}
-                class={thread === undefined ? styles.plate : styles.footed}
+                class={thread === undefined && named !== true ? styles.plate : styles.footed}
               />
+            )}
+            {named === true && (
+              <span class={styles.foot}>
+                <bdi dir="auto" class={UTILITY_CLASSES.truncate}>
+                  {title}
+                </bdi>
+              </span>
             )}
             {thread !== undefined && (
               <span class={styles.foot}>

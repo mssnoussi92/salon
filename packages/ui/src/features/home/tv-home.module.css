@@ -162,19 +162,6 @@
   padding-inline-end: 4.5rem;
 }
 
-/* In Search's smaller cards (UI-10): the whole of them, with less air around a logo. */
-.plates .plate {
-  padding-block-start: 0;
-  border-radius: 0;
-}
-
-.plates .plate > img {
-  padding-block-start: 1.5rem;
-  padding-block-end: 1.5rem;
-  padding-inline-start: 2.25rem;
-  padding-inline-end: 2.25rem;
-}
-
 /* On an ornament, over the title's plate: never to the picture's edges (UX §2.15). */
 .page .standing {
   inline-size: calc(100% - 2 * var(--space-3));
@@ -192,6 +179,20 @@
   opacity: 0.85;
 }
 
+/* In Search's smaller cards (UI-10), the name at the foot. */
+.plates .footed {
+  block-size: calc(100% - 3rem);
+  padding-block-start: 0;
+  border-radius: 0;
+}
+
+.plates .footed > img {
+  padding-block-start: 0.875rem;
+  padding-block-end: 0.875rem;
+  padding-inline-start: 2.25rem;
+  padding-inline-end: 2.25rem;
+}
+
 /* The foot of the channel's card: how far its programme is, and when it ends. */
 .foot {
   position: absolute;
@@ -204,6 +205,16 @@
   padding-inline-start: 1.375rem;
   padding-inline-end: 1.375rem;
   background-color: var(--color-veil);
+}
+
+.plates .foot {
+  justify-content: center;
+  block-size: 3rem;
+  padding-inline-start: 0.875rem;
+  padding-inline-end: 0.875rem;
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
 }
 
 .footThread {
