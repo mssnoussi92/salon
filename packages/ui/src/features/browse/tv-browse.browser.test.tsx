@@ -211,7 +211,12 @@ describe("whose the films are, at the end of the wall's line (UI-15; 05 §4.7)",
     const accounts = together({ accounts: saved, titles, maxCopies: shown.length });
     const b = await startBrowse({ uiMode: 'tv', locale: 'fr-FR', accounts });
     await settle();
-    if (nickname !== null) await b.pick('from', nickname);
+    if (nickname !== null) {
+      // The sheet opens from the top line.
+      b.press('up');
+      await b.pick('from', nickname);
+      b.press('down');
+    }
     await frames();
     return b;
   }
@@ -257,11 +262,10 @@ describe("whose the films are, at the end of the wall's line (UI-15; 05 §4.7)",
         const said = plain(long.facts.textContent);
         expect(said.startsWith('2026')).toBe(true);
         expect(said.includes('Depuis')).toBe(nickname !== null);
-        if (nickname !== null) expect(said.endsWith(nickname)).toBe(true);
-        // A usual name is whole; a long one ends with an ellipsis.
-        if (nickname === null || nickname === NICKNAME.usual) {
-          expect(long.facts.scrollWidth).toBeLessThanOrEqual(long.facts.clientWidth);
-        }
+        expect(said.endsWith(nickname ?? 'note 7,4'), said).toBe(true);
+        // A usual name is whole; a long one may end with an ellipsis.
+        const cut = long.facts.scrollWidth > long.facts.clientWidth;
+        expect(cut && (nickname === null || nickname === NICKNAME.usual)).toBe(false);
 
         b.press('right');
         await frames();

@@ -212,6 +212,8 @@ describe('TV and desktop', () => {
     expect(said()).not.toContain('From');
     const answer = deferred<ReturnType<typeof filmsOf>>();
     all.titles.items.mockReturnValue(answer.promise);
+    // The sheet opens from the top line.
+    b.press('up');
     await b.pick('from', 'Spare');
     expect(b.posters()).toEqual([]);
     sync(() => b.clock.advance(500));
@@ -221,7 +223,9 @@ describe('TV and desktop', () => {
     expect(posters(b)[0]).toBe('Film 1 of Spare');
     expect(plain(from()?.value)).toBe('Spare');
     expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
-    // The remote is on its first film, and the line under the title ends with the account.
+    expect(said()).toBe('Action4 films · From: Spare');
+    // Down goes to its first film, and the line still ends with the account.
+    b.press('down');
     expect([b.focused()?.startsWith('grid-'), b.index()]).toEqual([true, 0]);
     expect(said()).toMatch(/^Film 1 of Spare.*From: Spare$/);
   });

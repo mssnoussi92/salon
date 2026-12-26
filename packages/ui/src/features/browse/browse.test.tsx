@@ -412,10 +412,13 @@ describe('the TV: Sort in the accounts’ sheet (J3; AC3)', () => {
       ['browse.sort.added', ['Charlie', 'Bravo', 'alpha']],
       ['browse.sort.provider', ['Charlie', 'alpha', 'Bravo']],
     ] as const) {
+      // The sheet opens from the top line.
+      b.press('up');
       await b.pick('sort', browseEn[name]);
       expect(shown(b)).toEqual(titles);
       expect(sort()?.value).toBe(browseEn[name]);
-      // The new order is its own grid, and the remote is at its top.
+      // The new order is its own grid: Down goes to its top.
+      b.press('down');
       expect([b.focused()?.startsWith('grid-100-'), b.index()]).toEqual([true, 0]);
     }
     expect(prefs.stored()?.sort).toEqual({ movie: 'provider' });
