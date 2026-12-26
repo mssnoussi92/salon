@@ -131,7 +131,7 @@ describe('the film’s page on the TV (05 §4.8)', () => {
       await open({ size, account: 'Example C', film, detail: { genre: 'Science-fiction' } });
       await picture(`film-account-${String(size[0])}`);
       const { text, whole } = yielding();
-      expect(text).toBe('2021, 1 h 42, Science-fiction, note 7,4, Example C');
+      expect(text).toBe('2021, 1 h 42, Science-fiction, Example C');
       expect([whole[0], whole[2]]).toEqual([true, true]);
     });
   }
@@ -141,8 +141,9 @@ describe('the film’s page on the TV (05 §4.8)', () => {
     await open({ account: 'La maison de vacances', film, detail: { genre: 'Drame' } });
     await picture('film-account-long');
     const { text, whole } = yielding();
-    expect(text).toContain(', La maison de vacances');
-    expect([whole[0], whole[2]]).toEqual([true, true]);
+    // No room for more than a letter of the genre: it goes.
+    expect(text).toBe('2021, 1 h 42, La maison de vacances');
+    expect(whole).toEqual([true, true, true]);
   });
 
   it('Down: the table rises, the wall names the poster', async () => {
