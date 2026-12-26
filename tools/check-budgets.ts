@@ -96,10 +96,10 @@ export const LAZY_PARTS: readonly LazyPart[] = [
     text: 'guide-rail-panel',
     partOf: 'player-screen',
   },
-  // What a press opens over the picture: ⋯ More's menu, the sources, sound and subtitles, the link.
+  // What a press opens over the picture: ⋯ More's options, the sources, sound and subtitles, the link.
   {
     source: 'packages/ui/src/features/player/sheets-part.tsx',
-    text: 'player-more',
+    text: 'player-options',
     partOf: 'player-screen',
   },
   {

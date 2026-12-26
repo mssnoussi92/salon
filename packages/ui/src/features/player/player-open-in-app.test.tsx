@@ -22,7 +22,6 @@ import { streamLinkFr } from '../stream-link/messages.fr.ts';
 import { tracksEn } from '../tracks/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
-import styles from './player.module.css';
 import {
   CHANNEL,
   FILM,
