@@ -114,7 +114,7 @@ export interface SalonRail {
   readonly adult: SalonEntry | null;
   /**
    * False only while accounts of which nothing is known yet answer for the first time, or names wait
-   * for the rules that read them, up to `railSettlesAfterMs`. Settled, no entry comes or goes until the
+   * for the rules that read them, up to `railSettlesAfterMs` or a little more (`ReadingLimits`). Settled, no entry comes or goes until the
    * section is opened again, but for what the household itself takes away.
    */
   readonly settled: boolean;
@@ -130,9 +130,13 @@ export interface SalonRail {
 
 /** A rail that is open. */
 export type SalonRailState =
-  /** Nobody has answered yet, and nothing was kept. */
+  /** Nobody has answered yet, and nothing was kept; or nobody is asked, while no account is in use. */
   | { readonly s: 'loading' }
-  /** Without a block: the household hides everything there is. */
+  /**
+   * Without an entry, it isn't settled while somebody of `waiting` may still answer: it takes the first
+   * entries that come. **"You hide everything" is true only when it is settled, and `waiting` and
+   * `notes` are empty.**
+   */
   | { readonly s: 'ready'; readonly rail: SalonRail }
   /** Nobody answered: the first account that was asked, and why it didn't. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
@@ -285,15 +289,22 @@ export interface ReadingLimits {
   /** Cards of an entry that indexes answer. */
   readonly maxCards: number;
   /**
-   * From the rail's first drawing: it waits no longer than this for accounts it knows nothing of.
-   * Before anything is drawn, nothing can move.
+   * From the rail's first entry: it waits so long for accounts it knows nothing of, then only for
+   * those that haven't had `secondAnswerMs` yet. Before there is one, nothing can move.
    */
   readonly railSettlesAfterMs: number;
+  /** From the first entry too: it settles then, whoever hasn't had a turn. */
+  readonly railSettlesAtMostMs: number;
   /**
    * `LoadOpts.answerWithinMs` of the first question to each account. A list that the device kept
    * answers at once; a silent account gives its turn back to one that may have its names here.
    */
   readonly firstAnswerMs: number;
+  /**
+   * The same of the second question, which a silent account is asked in another turn, and of the first
+   * one to the account in use, which waits for no turn. After it come the usual retries.
+   */
+  readonly secondAnswerMs: number;
   /** The accounts that answer within this of each other are drawn together. */
   readonly drawEveryMs: number;
 }

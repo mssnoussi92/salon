@@ -4,6 +4,7 @@
 // What never changes is one still layer (`.stage`), the words and the window are small ones of their own,
 // so a focus that moves has nothing of the frame drawn again (UI-21). A lazy chunk (entry.ts). In the
 // player (`light: 'off'`) there is no frame.
+import { useRef } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { useApp } from '../context.ts';
 import type { HeaderModel } from '../header/header-model.ts';
@@ -50,10 +51,16 @@ export function TvFrame({ model, stage, navigation, notice }: TvFrameProps) {
   const deep = useStore(model.section) === null;
   const lit = now.light !== 'off';
   useLight(lit, now);
+  // The table slides when its edge moves under a screen that stays, not when another screen comes.
+  const last = useRef({ key, top: now.tableTop, slides: false });
+  if (last.current.top !== now.tableTop || last.current.key !== key) {
+    last.current = { key, top: now.tableTop, slides: last.current.key === key };
+  }
+  const { slides } = last.current;
   if (!lit) return null;
   return (
     <div
-      class={cx(styles.tvFrame, deep && styles.deep)}
+      class={cx(styles.tvFrame, deep && styles.deep, slides && styles.slides)}
       data-top={now.tableTop}
       data-notice={notice === null ? undefined : ''}
       data-window={says === null ? undefined : (says.window?.kind ?? 'none')}

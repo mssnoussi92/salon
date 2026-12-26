@@ -15,7 +15,9 @@ export const SALON_READING: ReadingLimits = {
   aheadCards: 40,
   maxCards: 2_000,
   railSettlesAfterMs: 5_000,
+  railSettlesAtMostMs: 20_000,
   firstAnswerMs: 1_500,
+  secondAnswerMs: 5_000,
   drawEveryMs: 100,
 };
 

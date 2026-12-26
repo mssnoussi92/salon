@@ -517,6 +517,16 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
     expect(readCategory('EN | ˢᵘᵇ', 'movie').groups).toEqual(['en', 'sub']);
   });
 
+  it('a word for several languages says no group and no theme', () => {
+    for (const word of ['MULTISUB', 'MULTI-SUBS', 'MULTISUBS']) {
+      expect(readCategory(`DE | ACTION ${word}`, 'movie'), word).toMatchObject({
+        groups: ['unsaid'],
+        themes: ['action'],
+        unread: [],
+      });
+    }
+  });
+
   it('reads a theme, a country and a year in styled letters, in their own part of the name', () => {
     expect(readCategory('AR | ᴀᴄᴛɪᴏɴ | ᴛᴜɴɪꜱɪᴀ ２０２６', 'movie')).toMatchObject({
       groups: ['ar'],

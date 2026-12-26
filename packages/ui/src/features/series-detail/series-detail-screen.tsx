@@ -654,8 +654,9 @@ function EpisodeList(props: {
       : rows > FLOW_MAX
         ? { blockSize: 'calc(100vh - 8rem)' }
         : { blockSize: `${String(listRem(rows, layout))}rem` };
+  const isWhole = mode !== 'tv' && rows <= FLOW_MAX;
   return (
-    <div class={styles.box} style={size}>
+    <div class={cx(styles.box, isWhole && styles.whole)} style={size}>
       <div class={styles.fill}>
         <VirtualList
           key={id}
