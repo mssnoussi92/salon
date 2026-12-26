@@ -118,6 +118,29 @@ jobs:
             image: system-images;android-36;google_apis;x86_64
             device: pixel_6
             tests: -e notClass household.salon.app.OldWebViewTest
+          - name: try 2048
+            image: system-images;android-36;google_apis;x86_64
+            device: pixel_6
+            memory: 2048
+            tests: -e notClass household.salon.app.OldWebViewTest
+          - name: try swangle
+            image: system-images;android-36;google_apis;x86_64
+            device: pixel_6
+            gpu: swangle_indirect
+            tests: -e notClass household.salon.app.OldWebViewTest
+          - name: try default
+            image: system-images;android-36;default;x86_64
+            device: pixel_6
+            tests: -e notClass household.salon.app.OldWebViewTest
+          - name: try small
+            image: system-images;android-36;google_apis;x86_64
+            device: Nexus 5
+            tests: -e notClass household.salon.app.OldWebViewTest
+          - name: try TV 16
+            image: system-images;android-36;android-tv;x86_64
+            device: tv_1080p
+            memory: 2048
+            tests: -e notClass household.salon.app.OldWebViewTest
           # A WebView of 2018, under the floor of 83.
           - name: Android 9, old WebView
             image: system-images;android-28;default;x86
@@ -136,6 +159,8 @@ jobs:
     env:
       IMAGE: ${{ matrix.image }}
       DEVICE: ${{ matrix.device }}
+      GPU: ${{ matrix.gpu || 'swiftshader_indirect' }}
+      MEMORY: ${{ matrix.memory || 3072 }}
       TESTS: ${{ matrix.tests }}
     steps:
       - name: Let the runner use KVM
@@ -161,7 +186,7 @@ jobs:
           echo no | "${tools}/avdmanager" create avd --name salon --package "${IMAGE}" --device "${DEVICE}"
           "${adb}" start-server
           nohup "${ANDROID_HOME}/emulator/emulator" -avd salon -port 5554 -no-window -no-audio -no-boot-anim \
-            -skip-adb-auth -no-snapshot -gpu swiftshader_indirect -memory 3072 > "${log}" 2>&1 &
+            -skip-adb-auth -no-snapshot -gpu "${GPU}" -memory "${MEMORY}" > "${log}" 2>&1 &
           emulator=$!
           for _ in $(seq 1 100); do
             if ! kill -0 "${emulator}" 2> /dev/null; then echo 'the emulator died'; tail -n 40 "${log}"; exit 1; fi
@@ -183,13 +208,15 @@ jobs:
           adb -s emulator-5554 install -t apk/salon-check-tests.apk
           # `am instrument` ends with 0 even when a test fails: its words decide.
           # shellcheck disable=SC2086 # two or three words
-          adb -s emulator-5554 shell am instrument -w ${TESTS} \
-            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt
+          timeout 600 adb -s emulator-5554 shell am instrument -w -r ${TESTS} \
+            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt |
+            grep --line-buffered -vE '^INSTRUMENTATION_STATUS: (id|numtests|current|stream|class)=|^\s+at (android|java|junit|org\.junit)|^$' || true
           grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
 
       - name: The last words, when something failed
         if: failure()
         run: |
+          pgrep -l qemu || echo 'the emulator is gone'
           tail -n 20 "${RUNNER_TEMP}/emulator.txt" || true
-          adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
+          timeout 30 adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
             tail -n 200 | cut -c 1-300 || true
