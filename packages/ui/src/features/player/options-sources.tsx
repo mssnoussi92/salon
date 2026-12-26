@@ -6,6 +6,7 @@
 import type { OtherSourcesList, SourceAccountRow, SourceCandidate } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
+import type { FocusTarget } from '@salon/focus';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { SideSheetRow } from '../../components/side-sheet.tsx';
 import { isolate } from '../../i18n/bidi.ts';
@@ -38,11 +39,14 @@ function useSearch(
     if (sources === null) return undefined;
     const ac = new AbortController();
     let asked = false;
-    const stop = engine.focused.subscribe((at) => {
+    const reached = (at: FocusTarget | undefined | null): void => {
       if (asked || at?.id.startsWith(scoped(`${sheet}.${PREFIX}`)) !== true) return;
       asked = true;
       setList(sources.list(ac.signal));
-    });
+    };
+    const stop = engine.focused.subscribe(reached);
+    // On one already: the sheet has no row above them, or the channel changed under it.
+    reached(engine.focused.get());
     return () => {
       stop();
       ac.abort();

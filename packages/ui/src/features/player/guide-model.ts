@@ -186,7 +186,7 @@ export interface ChannelGuide {
   besides(keys: readonly ItemKey[]): void;
   /** What the TV's painted rows and a channel's own sheet (J6) take of the list shown. */
   readonly sheet: SheetChannels<ZapEntry>;
-  /** What is on this channel is asked for: the provider's guide may have it. */
+  /** What is on this channel is still to be known: the provider's guide may have it. */
   asks(entry: ZapEntry): boolean;
   /** The list is on the page itself, with no panel open (J17), or no longer. */
   dock(on: boolean): void;
@@ -1140,7 +1140,9 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
             },
           }),
     },
-    asks: (entry) => categoryIdOf(channels.get()) === FAVOURITES_ID || hasEpg(entry.item),
+    asks: (entry) =>
+      !rows.programmes.get().has(entry.itemKey) &&
+      (categoryIdOf(channels.get()) === FAVOURITES_ID || hasEpg(entry.item)),
 
     onAir,
     toggleOnAir() {

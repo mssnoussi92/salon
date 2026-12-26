@@ -166,7 +166,7 @@ describe('the options (J6)', () => {
     await keys(p, 'right', 'channelUp');
     p.clock.advance(400);
     await atRest();
-    expect(p.playback.last().item.title).toBe('Channel 15');
+    expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 15']);
     expect(dialog()?.textContent).toContain('Channel 15');
     p.clock.advance(10_000);
     await atRest();
