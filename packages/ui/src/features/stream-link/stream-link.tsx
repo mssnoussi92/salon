@@ -72,7 +72,7 @@ function CheckBox(props: {
       onClick={() => props.onToggle(!ticked)}
     >
       <Icon name={ticked ? 'tick-box-on' : 'tick-box-off'} />
-      <span class={styles.checkLabel}>{props.label}</span>
+      <span>{props.label}</span>
     </button>
   );
 }

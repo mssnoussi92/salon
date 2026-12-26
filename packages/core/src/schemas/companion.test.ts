@@ -256,6 +256,17 @@ describe('IndexBuildRequestSchema (CMP-03a)', () => {
     expect(result).toEqual({ ok: true, value: body });
   });
 
+  it('reads `onceADay` when it is there, and nothing but true (US-72)', () => {
+    const asked = { ...body, onceADay: true };
+    expect(parseWith(IndexBuildRequestSchema, asked)).toEqual({ ok: true, value: asked });
+    for (const onceADay of [false, 1, null]) {
+      expect(parseWith(IndexBuildRequestSchema, { ...body, onceADay })).toEqual({
+        ok: false,
+        error: ['onceADay'],
+      });
+    }
+  });
+
   it('bounds the length of each string', () => {
     const longest = {
       type: 'xtream',

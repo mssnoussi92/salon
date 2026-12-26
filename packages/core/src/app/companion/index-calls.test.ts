@@ -116,6 +116,12 @@ describe('what is sent, once', () => {
     ]);
   });
 
+  it('ensure says that nobody asked for it, only when it is told so (US-72)', async () => {
+    const { calls, requests } = setup(answer(202, BUILDING));
+    await calls.ensure({ ...SOURCE, onceADay: true });
+    expect(requests[0]?.body).toBe(JSON.stringify({ ...SOURCE, onceADay: true }));
+  });
+
   it('status is a bare GET of the index', async () => {
     const { calls, requests } = setup(answer(200, BUILDING));
     await expect(calls.status(INDEX)).resolves.toEqual(BUILDING);
@@ -223,6 +229,19 @@ describe('what an answer means', () => {
         retryAfterMs: 15_000,
       },
     });
+  });
+
+  it('the server had its build of the day: 409, and how long that lasts (US-72)', async () => {
+    const used = answer(409, { error: 'server-day-used' }, { retryAfterMs: 3_600_000 });
+    await expect(setup(used).calls.ensure({ ...SOURCE, onceADay: true })).rejects.toHaveProperty(
+      'error',
+      {
+        code: 'COMPANION_UNAVAILABLE',
+        op: 'search',
+        httpStatus: 409,
+        retryAfterMs: 3_600_000,
+      },
+    );
   });
 
   describe.each(CALLS)('%s', (_, call) => {

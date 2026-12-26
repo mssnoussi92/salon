@@ -57,7 +57,6 @@ export const languagesFr = {
 
   'languages.settings.title': 'Langues des contenus',
   'languages.settings.intro': 'Salon affiche les catégories dans ces langues.',
-  'languages.back': 'Retour',
   'languages.servers': 'Choix pour',
   'languages.servers.shared': 'Les comptes du même serveur partagent ces choix.',
   'languages.status.server': (names: string) => `Choix de « ${names} » affichés.`,

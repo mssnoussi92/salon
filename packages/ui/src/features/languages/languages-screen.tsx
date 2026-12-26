@@ -54,12 +54,14 @@ import { usePointerScroll } from '../../shell/pointer-scroll.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
+import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { AboutAccount, AppErrorPanel } from '../errors/index.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import {
   createLanguagesModel,
   SWITCHES,
@@ -529,11 +531,13 @@ function StatusText({ model }: { readonly model: LanguagesModel }) {
 }
 
 /**
- * A phone on its side (05 §3.1: touch and under 500 high), wide enough for two panes: the TV's and
+ * The Fold opened, or a tablet (05 §3.5, §4.17): the choice pane on the first page, the list on the second.
+ * Or a phone on its side (05 §3.1: touch and under 500 high), wide enough for two panes: the TV's and
  * the desktop's, the choice pane scrolling under Save and continue and the review list filling the
  * rest. A column there would leave the list a row or two between the tabs and the bar.
  */
-const SIDE_BY_SIDE_QUERY = '(min-width: 600px) and (max-height: 499.98px)';
+const SIDE_BY_SIDE_QUERY =
+  '(min-width: 600px) and (max-height: 499.98px), (min-width: 744px) and (min-height: 500px)';
 
 /**
  * A key move (a keyboard on the phone) brings the focused control into view in what scrolls as a
@@ -646,33 +650,6 @@ function ResetButton({ model }: { readonly model: LanguagesModel }) {
   );
 }
 
-/** Settings' first line (05 §4.17): ‹ Back where there's a pointer or a finger, then the title. */
-function SettingsTop(props: {
-  readonly model: LanguagesModel;
-  readonly mode: UiMode;
-  readonly titleId: string;
-}) {
-  const { t } = useTranslator();
-  return (
-    <div class={styles.top}>
-      {props.mode !== 'tv' && (
-        <div class={styles.backSlot}>
-          <Button
-            id="back"
-            label={t('languages.back')}
-            icon="back"
-            variant="ghost"
-            onPress={() => props.model.back()}
-          />
-        </div>
-      )}
-      <h1 id={props.titleId} class={styles.title}>
-        {t('languages.settings.title')}
-      </h1>
-    </div>
-  );
-}
-
 /**
  * The sentence under the title: the first run says Settings can change it later (05 §4.17). With two
  * or more servers, the chooser is in its place.
@@ -687,7 +664,7 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
   const mode = useUiMode();
   const settings = model.variant === 'settings';
   const touch = mode === 'touch';
-  // The phone: one column, or two panes on its side.
+  // The phone: one column, or two panes on its side and on the Fold opened.
   const sideBySide = useMediaQuery(touch ? SIDE_BY_SIDE_QUERY : null, false);
   const column = touch && !sideBySide;
   const { engine, scoped } = useFocusEngine();
@@ -720,7 +697,21 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
       bringIntoView(page.current, at);
     }
   };
-  const main = settings ? (
+  // By touch the step's one key is in the frame's table, under the thumb (05 §2.13, §4.17).
+  const inSlot = touch && !settings;
+  useTableSlot(
+    inSlot
+      ? {
+          main: {
+            id: 'save',
+            icon: 'check',
+            label: t('languages.save'),
+            onPress: () => model.finish(),
+          },
+        }
+      : null,
+  );
+  const main = inSlot ? null : settings ? (
     <ResetButton model={model} />
   ) : (
     <Button
@@ -735,17 +726,17 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
     <FocusZone
       id="page"
       layout={column ? 'column' : 'row'}
-      defaultChild={column && !settings ? 'save' : 'choice'}
+      defaultChild="choice"
       onBack={finish}
       reveal={reveal}
       class={styles.panes}
     >
       <section class={styles.choice} aria-labelledby={titleId}>
-        {/* First run: Save and continue (05 §4.17); Settings, and the phone: the first switch. */}
+        {/* First run: Save and continue (05 §4.17); Settings, and by touch: the first switch. */}
         <FocusZone
           id="choice"
           layout="column"
-          defaultChild={settings || column ? 'switch-fr' : 'save'}
+          defaultChild={settings || touch ? 'switch-fr' : 'save'}
         >
           {!settings && (
             <h1 id={titleId} class={styles.title}>
@@ -763,7 +754,7 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
           </h2>
           <Switches model={model} labelledBy={switchesId} />
           <StatusText model={model} />
-          {!column && (
+          {!column && main !== null && (
             <div class={cx(styles.saveSlot, servers !== null && styles.afterServers)}>{main}</div>
           )}
         </FocusZone>
@@ -781,8 +772,8 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
           <ReviewArea model={model} mode={mode} flow={column} onBack={toChoice} />
         </FocusZone>
       </section>
-      {/* The phone held upright: Save and continue sticks to the bottom; Reset follows the list. */}
-      {column && <div class={settings ? styles.resetSlot : styles.saveBar}>{main}</div>}
+      {/* The phone held upright: Reset follows the list. */}
+      {column && main !== null && <div class={styles.resetSlot}>{main}</div>}
     </FocusZone>
   );
   return (
@@ -798,7 +789,12 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
       {settings ? (
         // ‹ Back above the panes: Up from the first switch reaches it (05 §5.4).
         <FocusZone id="screen" layout="column" defaultChild="page" class={styles.screen}>
-          <SettingsTop model={model} mode={mode} titleId={titleId} />
+          <PageTop
+            mode={mode}
+            title={t('languages.settings.title')}
+            titleId={titleId}
+            onBack={() => model.back()}
+          />
           {panes}
         </FocusZone>
       ) : (

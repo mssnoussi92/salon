@@ -48,7 +48,6 @@ export const tracksEn = {
 
   /** Settings → Playback → Audio and subtitles (05 §4.12.2). */
   'tracks.settings.title': 'Audio and subtitles',
-  'tracks.settings.back': 'Back',
   'tracks.settings.intro':
     'Salon picks the sound and the subtitles by itself when something starts to play.',
   'tracks.settings.audio': 'Sound, in order of preference',

@@ -105,11 +105,12 @@ interface Started {
   readonly backup: FakeBackup;
 }
 
-/** Settings on a phone, on Data and privacy's group of the list. */
+/** Settings on a phone, on Data and privacy's page. */
 async function onPhone(options: SettingsOptions = {}, backup = fakeBackup()): Promise<Started> {
   const s = await startSettings({
     uiMode: 'touch',
     width: 412,
+    open: '/settings/data',
     data: { ...fakeData(), backup },
     ...options,
   });
@@ -157,7 +158,12 @@ describe('where the rows show (AC1: the phone and the desktop)', () => {
   });
 
   it('not where the root gives no such service: no library, or no file picker', async () => {
-    await startSettings({ uiMode: 'touch', width: 412, data: fakeData() });
+    await startSettings({
+      uiMode: 'touch',
+      width: 412,
+      open: '/settings/data',
+      data: fakeData(),
+    });
     expect(rowTexts().join()).toContain('Clear catalogue cache');
     expect(rowTexts().join()).not.toMatch(/Export|Import/);
   });
@@ -212,7 +218,7 @@ describe('Export library', () => {
     expect(backup.exportFile).toHaveBeenLastCalledWith({ accounts: true });
     expect(told()[1]).toContain('5 titles started or watched and 1 account.');
     await s.open('/home');
-    await s.open('/settings');
+    await s.open('/settings/data');
     expect(box().getAttribute('aria-checked')).toBe('false');
     expect(told()).toEqual([]);
   });
@@ -438,7 +444,7 @@ describe('one action at a time, with the section’s others', () => {
     const { s } = await onPhone({}, backup);
     await choose(FILE);
     await s.open('/home');
-    await s.open('/settings');
+    await s.open('/settings/data');
     expect(s.button('Import library').textContent).toContain('Importing…');
     tap(s, 'Export library');
     expect(backup.exportFile).not.toHaveBeenCalled();

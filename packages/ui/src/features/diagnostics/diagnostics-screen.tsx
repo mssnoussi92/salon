@@ -41,6 +41,7 @@ import { LIST_ANCHOR, type ListLayout, type Padding } from '../../virtual/geomet
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { usePageReveal } from '../tracks/page-scroll.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import {
   DeviceFormats,
   FactLine,
@@ -595,20 +596,9 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
       <FocusZone id="page" layout="column" defaultChild={touch ? 'report' : 'top'} reveal={reveal}>
         <div class={styles.content}>
           <FocusZone id="top" layout="row" order={0} defaultChild="report" class={styles.top}>
-            {/* ‹ Back where there's a pointer or a finger (05 P4, §5.6); TV has its Back key. */}
-            {mode !== 'tv' && (
-              <div class={styles.backSlot}>
-                <Button
-                  id="back"
-                  label={t('diagnostics.back')}
-                  icon="back"
-                  variant="ghost"
-                  focus={{ order: 0 }}
-                  onPress={() => model.back()}
-                />
-              </div>
-            )}
-            <h1 class={styles.title}>{t('diagnostics.title')}</h1>
+            <div class={styles.heads}>
+              <PageTop mode={mode} title={t('diagnostics.title')} onBack={() => model.back()} />
+            </div>
             {mode === 'tv' && (
               <div class={styles.reportTop}>
                 <KeyTestButton model={model} order={1} />
