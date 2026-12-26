@@ -53,6 +53,7 @@ async function setup(
   };
   const ctx = {
     clock: manualClock(),
+    ui: { mode: writable('desktop') },
     services: { catalogue },
     navigation: { navigate: () => true, back: () => true },
     ...(accounts === undefined ? {} : { accounts: accounts.pages }),
