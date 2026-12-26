@@ -89,9 +89,8 @@ describe('hello', () => {
     // The fake app refuses by itself: this one doesn't, so the bridge must.
     const { bridge, said } = silent();
     expect(bridge.tell({ type: 'http.abort', request: 'r-1' })).toBe(false);
-    const refused = expect(load(bridge)).rejects.toMatchObject({ code: 'not-ready' });
+    await expect(load(bridge)).rejects.toMatchObject({ code: 'not-ready' });
     expect(said).toEqual([]);
-    await refused;
   });
 
   it('gives up on an app that says nothing', async () => {
