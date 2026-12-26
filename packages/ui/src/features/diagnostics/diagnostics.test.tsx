@@ -330,7 +330,7 @@ describe('by keys (TV)', () => {
     expect(page.heading()).toBe(en['diagnostics.title']);
     expect(page.focused()).toBe('report');
     // TV has its Back key: no ‹ Back.
-    expect(() => page.button(en['diagnostics.back'])).toThrow();
+    expect(() => page.button('Back')).toThrow();
     page.press('down');
     expect(page.focused()).toBe('formats.list');
     // The formats are read, not pressed.
@@ -403,13 +403,12 @@ describe('by keys (TV)', () => {
 describe('by the mouse (desktop) and the finger (touch)', () => {
   it('desktop: ‹ Back goes back to Settings', async () => {
     const page = await startDiagnostics({ before: session });
-    await page.click(page.button(en['diagnostics.back']));
+    await page.click(page.button('Back'));
     expect(page.heading()).not.toBe(en['diagnostics.title']);
   });
 
-  it('touch: ‹ Back, the tabs by a tap, and the report in a Sheet with Select all and ✕', async () => {
+  it('touch: the tabs by a tap, and the report in a Sheet with Select all and ✕', async () => {
     const page = await startDiagnostics({ uiMode: 'touch', before: session });
-    expect(page.button(en['diagnostics.back'])).toBeDefined();
     await page.click(page.button('Errors3'));
     expect(page.rows()[0]).toMatch(/^catalogue: /);
     await openReport(page);

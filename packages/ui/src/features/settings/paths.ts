@@ -16,3 +16,6 @@ export const LICENCES_PATH = '/about/licences';
 
 /** Settings itself: the header's tab (UI-07) and Home's tile (US-16) open it. */
 export const SETTINGS_PATH = '/settings';
+
+/** One section on its own page (05 §4.12): the phone's, and a narrow window's. */
+export const SECTION_PATH = '/settings/:section';

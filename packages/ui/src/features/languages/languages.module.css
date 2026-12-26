@@ -4,12 +4,11 @@
    rows, panel and buttons keep their own look (05 §8.3); this sheet places them.
 
    TV (TV px): the safe area's margins (96 / 54), the wordmark, then two panes: the choice pane
-   600 wide at the inline start, a 32 gap, and the review pane in the rest. The list's box adds the
+   600 wide at the inline start, a 48 gap, and the review pane in the rest. The list's box adds the
    ring's room on both sides (UI-04's layouts: 16 on TV, 8 on the desktop, 0 on touch), so its rows
    line up with the tabs. The phone held upright (.column): one column in the screen's box that
    scrolls as a whole, the review list in its flow as tall as its rows (the screen sets its size),
-   the section tabs sticking to the top and Save and continue in a bar sticking to the bottom
-   (05 §4.17 phone frame). A phone on its side (.sideBySide; 05 §3.1, under 500 high): the two
+   the section tabs sticking to the top; Save and continue is in the frame's table (05 §2.13). A phone on its side (.sideBySide; 05 §3.1, under 500 high): the two
    panes, the choice pane scrolling under Save and continue. Either way every height works: a
    fixed top part over the list would leave it no room. No header: the step comes before Home
    (05 §4.17). */
@@ -34,7 +33,7 @@
 :root[data-ui='tv'] .page {
   --ring-room: 1rem;
   --choice-inline-size: 37.5rem;
-  --pane-gap: 2rem;
+  --pane-gap: 3rem;
 
   padding-block-start: var(--page-margin-block);
   padding-block-end: var(--page-margin-block);
@@ -52,20 +51,23 @@
 .touch {
   --ring-room: 0rem;
 
+  /* Between the title's line and the table, whose room the shell keeps around the screen. */
+  block-size: calc(
+    var(--viewport-block-size) - var(--screen-top, 0rem) - var(--nav-block-end-size, 0rem)
+  );
   padding-block-start: var(--space-4);
 }
 
 /* The column scrolls, never the document behind it: a pull at the top doesn't reload the step.
    Its top margin is the choice pane's: a scroller's padding would hold the sticky tabs that far
    down, with rows showing above them. The scroll padding keeps a control a key brings into view
-   clear of the sticky tabs (73 px: two lines and their room) and the sticky bar (73 px: the 48 px
-   button and its room). */
+   clear of the sticky tabs (73 px: two lines and their room). */
 .column {
   overflow-y: auto;
   overscroll-behavior-block: contain;
   padding-block-start: 0;
   padding-block-end: 0;
-  scroll-padding-block: 5rem;
+  scroll-padding-block-start: 5rem;
 }
 
 /* On its side: a narrower choice pane, so the review rows keep most of the width. */
@@ -75,6 +77,15 @@
 
   padding-block-start: var(--space-3);
   padding-block-end: var(--space-3);
+}
+
+/* The Fold opened: a pane on each page (05 §3.5). */
+/* stylelint-disable-next-line media-feature-range-notation, plugin/no-unsupported-browser-features -- as settings-screen's PAGES_QUERY */
+@media (min-width: 744px) and (min-height: 500px) {
+  .sideBySide {
+    --choice-inline-size: calc(50% - var(--space-4));
+    --pane-gap: var(--space-6);
+  }
 }
 
 /* The header's wordmark, alone (05 §4.17: "The wordmark only"). */
@@ -98,27 +109,6 @@
 
 .column .screen {
   flex: 1 0 auto;
-}
-
-.top {
-  display: flex;
-  flex: none;
-  align-items: center;
-  margin-block-end: var(--space-6);
-}
-
-.touch .top {
-  margin-block-end: var(--space-2);
-}
-
-/* The column has no top padding of its own (see .column): the line keeps the phone's. */
-.column .top {
-  padding-block-start: var(--space-3);
-}
-
-.backSlot {
-  flex: none;
-  margin-inline-end: var(--space-3);
 }
 
 /* Under Reset to automatic: "12 categories changed by you", like the disabled button's hint. */
@@ -186,11 +176,6 @@
   line-height: var(--type-title-1-line);
 }
 
-/* Settings: the title shares its line with ‹ Back (.top), which keeps the space under it. */
-.top .title {
-  margin-block-end: 0;
-}
-
 .intro {
   margin-block-start: 0;
   margin-block-end: var(--space-6);
@@ -233,24 +218,26 @@
   min-inline-size: 28rem;
 }
 
-/* The four switches; on the phone a grouped list on a surface (05 §4.17 phone frame). */
+/* The four switches, words on the table: their names line up with the title. */
+.switches {
+  margin-inline-start: calc(-1 * var(--space-4));
+  font-weight: var(--font-weight-semibold);
+}
+
+.switches [aria-hidden='true'] {
+  font-weight: var(--font-weight-regular);
+}
+
+:root[data-ui='tv'] .switches [role='switch'] {
+  min-block-size: 6rem;
+}
+
 .switches > * + * {
   margin-block-start: var(--space-2);
 }
 
-.touch .switches {
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-surface-1);
-}
-
-/* Square lines inside the group, so a separator runs straight from edge to edge. */
-.touch .switches > * {
-  border-radius: 0;
-}
-
 .touch .switches > * + * {
   margin-block-start: 0;
-  border-block-start: var(--edge-width) solid var(--color-line-subtle);
 }
 
 /* Room for two lines, so a longer sentence never moves the button below it. */
@@ -258,8 +245,6 @@
   min-block-size: calc(2 * var(--type-secondary-line));
   margin-block-start: var(--space-5);
   margin-block-end: var(--space-5);
-  padding-inline-start: var(--space-4);
-  padding-inline-end: var(--space-4);
   color: var(--color-text-secondary);
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
@@ -268,8 +253,6 @@
 .touch .status {
   margin-block-start: var(--space-3);
   margin-block-end: var(--space-3);
-  padding-inline-start: 0;
-  padding-inline-end: 0;
 }
 
 /* The main button at the bottom of the choice pane, as wide as the switches. */
@@ -307,22 +290,6 @@
    on a folded phone (344 high): Reset to automatic ends the pane instead, and scrolls with it. */
 .sideBySide .afterServers {
   position: static;
-}
-
-/* The phone's bar under the list (05 §4.17: "a sticky bar at the bottom"), over the rows that
-   scroll under it. */
-.saveBar {
-  position: sticky;
-  bottom: 0;
-  z-index: var(--z-raised);
-  flex: none;
-  margin-inline-start: calc(-1 * var(--page-margin-inline));
-  margin-inline-end: calc(-1 * var(--page-margin-inline));
-  padding-block-start: var(--space-3);
-  padding-block-end: var(--space-3);
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
-  border-block-start: var(--edge-width) solid var(--color-line-subtle);
 }
 
 /* ---- The review pane: the section tabs, then the list of the selected section ---- */
@@ -367,7 +334,6 @@
 /* What sticks while the rows scroll under it has the wall itself behind it (base.css), at the place of
    the window where it is, so that no box shows. */
 .sideBySide .saveSlot,
-.saveBar,
 .column .tabs {
   background-color: var(--color-wall-top);
   background-image: var(--matter-wall);
@@ -376,19 +342,53 @@
   background-size: 100vw var(--viewport-block-size);
 }
 
+/* On the phone the lamp's light reaches the tabs (05 §2.12, a section's place, as in touch.module.css). */
+:root[data-ui='touch'] .column .tabs::after {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box: the same in both directions */
+  left: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  background-image: radial-gradient(
+    ellipse min(21.25rem, 82.52vw) 20.625rem at var(--light-at, 97.09%) var(--safe-area-top),
+    var(--wall-light)
+  );
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100vw var(--viewport-block-size);
+  content: '';
+  opacity: var(--wall-light-level);
+  pointer-events: none;
+}
+
+[dir='rtl'] .column .tabs {
+  --light-at: 2.91%;
+}
+
 .loading {
   flex: none;
   margin-block-end: var(--space-2);
   padding-inline-start: var(--space-4);
 }
 
-/* The virtualiser's viewport takes its parent's size: an absolutely placed box in a sized one. */
+/* The virtualiser's viewport takes its parent's size: an absolutely placed box in a sized one. Its rows
+   are words on the table, without boxes. */
 .listBox {
+  --color-bg-surface-1: transparent;
+
   position: relative;
   flex: 1 1 auto;
   min-block-size: 0;
   margin-inline-start: calc(-1 * var(--ring-room));
   margin-inline-end: calc(-1 * var(--ring-room));
+}
+
+/* The ticks line up with the group's words. */
+.touch .listBox {
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--space-4));
 }
 
 /* The phone: as tall as its rows, in the column's flow (the screen writes the block size). */
@@ -435,10 +435,6 @@
   line-height: var(--type-body-line);
 }
 
-.touch .group {
-  padding-inline-start: 0;
-}
-
 /* The line at the end of each section (US-49 AC4). */
 .note {
   display: flex;
@@ -453,28 +449,9 @@
   line-height: var(--type-secondary-line);
 }
 
-.touch .note {
-  padding-inline-start: 0;
-}
-
 /* The panel in place or the empty line, where the list would be (05 §4.14.1, §4.15.2). */
 .panelArea {
   flex: 1 1 auto;
   min-block-size: 0;
   padding-block-start: var(--space-6);
-}
-
-/* The phone (touch, under 600 wide; UI-06b): ‹ Back has the first line and the title the next, as
-   on the check card and in Accounts, so a long French title ("Audio et sous-titres") never wraps
-   word by word beside Back. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .top {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .top .title {
-    flex-basis: 100%;
-    margin-block-start: var(--space-3);
-  }
 }

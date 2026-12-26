@@ -419,11 +419,8 @@ describe('the whole app', () => {
   /** Settings on Data and privacy, whatever the window's width. */
   async function openSettings({ shell }: App): Promise<void> {
     shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => button('About'), WAIT);
-    const section = [...document.querySelectorAll('#app main button')].find(
-      (b) => b.textContent === 'Data and privacy',
-    );
-    if (section instanceof HTMLButtonElement) section.click();
+    // Its pane beside the sections, or its own page in a window this narrow.
+    await vi.waitFor(() => button('Data and privacy').click(), WAIT);
     await vi.waitFor(() => button('Export library'), WAIT);
   }
 
