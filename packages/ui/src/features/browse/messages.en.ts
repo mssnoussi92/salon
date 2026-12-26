@@ -70,6 +70,9 @@ export const browseEn = {
   'browse.loading': (name: string) => `Loading ${isolate(name)}…`,
   'browse.loading.from': (name: string, nickname: string) =>
     `Loading ${isolate(name)} from “${isolate(nickname)}”…`,
+  /** Beside the category's name, on the TV's wall. */
+  'browse.loading.here': 'Loading…',
+  'browse.loading.here.from': (nickname: string) => `Loading from “${isolate(nickname)}”…`,
   'browse.loading.categories': 'Loading the categories…',
   'browse.slow': 'The provider is slow to answer.',
   'browse.cancel': 'Cancel',

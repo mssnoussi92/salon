@@ -253,7 +253,7 @@ function Paned(props: {
   // One arrives among the posters (05 §4.7): on the first one, or on the one left there.
   const restore = useRef(true);
   const whose = useWhose(model, from);
-  const loading = useLateWords(useLoadingWords(model));
+  const loading = useLateWords(useLoadingWords(model, true));
   // The slow line's Cancel, while it is all the column has to offer (05 §4.15.1).
   const into = entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
   useFocusFollow(model, RAIL_STEP_MS);

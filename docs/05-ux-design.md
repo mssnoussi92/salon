@@ -1799,6 +1799,7 @@ flowchart TB
 | Its list's title | Show this category from | Afficher cette catégorie depuis |
 | A row, two categories whose names fold the same | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
 | Loading an account's category | Loading Action from “‹nickname›”… | Chargement de Action depuis « ‹nickname› »… |
+| The same on the TV's wall, beside the category's name | Loading… · Loading from “‹nickname›”… | Chargement… · Chargement depuis « ‹nickname› »… |
 | It failed | Couldn't load Action from “‹nickname›” | Impossible de charger Action depuis « ‹nickname› » |
 | One source, another account's | From: ‹nickname› | Depuis : ‹nickname› |
 

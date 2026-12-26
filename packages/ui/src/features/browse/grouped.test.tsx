@@ -217,7 +217,7 @@ describe('TV and desktop', () => {
     await b.pick('from', 'Spare');
     expect(b.posters()).toEqual([]);
     sync(() => b.clock.advance(500));
-    expect(said()).toBe('ActionLoading Action from “Spare”…');
+    expect(said()).toBe('ActionLoading from “Spare”…');
     answer.resolve(filmsOf(SPARE, 4));
     await settle();
     expect(posters(b)[0]).toBe('Film 1 of Spare');

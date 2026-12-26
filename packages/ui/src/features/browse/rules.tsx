@@ -316,8 +316,11 @@ export function useWhose(model: BrowseModel, from: string | null): string | null
   return from === null ? said.current : t('live.from', from);
 }
 
-/** "Loading the categories…", "Loading Action…", "Loading Action from “Backup”…"; null when nothing loads. */
-export function useLoadingWords(model: BrowseModel): string | null {
+/**
+ * "Loading the categories…", "Loading Action…", "Loading Action from “Backup”…"; `beside` the category's name, on
+ * the TV's wall, without it. Null when nothing loads.
+ */
+export function useLoadingWords(model: BrowseModel, beside = false): string | null {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const list = useStore(model.list);
@@ -326,6 +329,11 @@ export function useLoadingWords(model: BrowseModel): string | null {
   const source = useSource(model);
   if (rail.s === 'loading') return t('browse.loading.categories');
   if (list.s !== 'loading' || category === null) return null;
+  if (beside) {
+    return source?.other === true
+      ? t('browse.loading.here.from', sourceName(t, source))
+      : t('browse.loading.here');
+  }
   return source?.other === true
     ? t('browse.loading.from', nameOf(category), sourceName(t, source))
     : t('browse.loading', nameOf(category));

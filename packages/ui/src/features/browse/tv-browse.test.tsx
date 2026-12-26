@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawing, installDom, type Dom } from '../../virtual/test-support.tsx';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import { SLOW_MS } from '../live/live-view.ts';
-import { isolate } from '../../i18n/bidi.ts';
 import { MOVIES, SERIES } from './index.ts';
 import {
   ACCOUNT,
@@ -236,7 +235,7 @@ describe('the posters and the wall', () => {
     expect(b.focused()).toBe('rail');
     expect(wall(b)).toEqual(['Category 1', '']);
     sync(() => b.clock.advance(500));
-    expect(wall(b)).toEqual(['Category 1', `Loading ${isolate('Category 1')}…`]);
+    expect(wall(b)).toEqual(['Category 1', 'Loading…']);
     wait.resolve(cached(films(40)));
     await settle();
     expect(b.focused()).toBe('grid-100-provider');
