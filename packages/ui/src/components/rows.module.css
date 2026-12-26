@@ -243,6 +243,7 @@
 
 .head {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   align-self: stretch;
   color: var(--color-text-tertiary);

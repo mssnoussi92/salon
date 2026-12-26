@@ -226,6 +226,7 @@
 /* The language, over the first entry of it, in the row's own height (US-72). */
 .entryHead {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   align-self: stretch;
   color: var(--color-text-tertiary);
