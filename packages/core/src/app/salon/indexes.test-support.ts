@@ -23,7 +23,7 @@ import { TITLES } from '../smart/smart-titles.test-support.ts';
 import { createSalonEntryTitles, type SalonEntryTitlesDeps } from './entry-titles.ts';
 import { setupTitles, type Panel } from './titles.test-support.ts';
 
-export const SALON: ServerCapabilities = {
+const SALON: ServerCapabilities = {
   ...TITLES,
   features: { ...TITLES.features, salonTitles: true },
 };
