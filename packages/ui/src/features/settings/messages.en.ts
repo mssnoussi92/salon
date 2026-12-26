@@ -44,6 +44,13 @@ export const settingsEn = {
   'settings.live.off': 'Live TV from every account, off',
   'settings.live.failed': 'That didn’t change: this device couldn’t keep the choice. Try again.',
 
+  /** Playback → When Salon opens (PERS-05, J14; 05 §4.12). Its first choice is Home's tab's name. */
+  'settings.start': 'When Salon opens',
+  'settings.start.hint':
+    'Home, or the channel watched last: it plays at once, and Back goes to Home.',
+  'settings.start.channel': 'The last channel',
+  'settings.start.changed': (choice: string) => `When Salon opens: ${choice}`,
+
   /** Playback → Autoplay next episode (US-35 AC2, AC3; 05 §4.12). */
   'settings.autoplay': 'Autoplay next episode',
   'settings.autoplay.hint': 'After 3 episodes with no input, Salon asks if you’re still watching.',

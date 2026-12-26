@@ -42,6 +42,12 @@ export const settingsFr = {
   'settings.live.failed':
     'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
 
+  'settings.start': 'À l’ouverture de Salon',
+  'settings.start.hint':
+    'L’accueil, ou la dernière chaîne regardée\u202F: elle démarre aussitôt, et Retour mène à l’accueil.',
+  'settings.start.channel': 'La dernière chaîne',
+  'settings.start.changed': (choice: string) => `À l’ouverture de Salon\u202F: ${choice}`,
+
   'settings.autoplay': 'Épisode suivant automatique',
   'settings.autoplay.hint':
     'Après 3 épisodes sans aucune action, Salon demande si vous regardez toujours.',

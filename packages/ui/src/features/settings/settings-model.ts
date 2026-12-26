@@ -27,7 +27,14 @@ import { hasFilmDatabase } from './film-database.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './paths.ts';
 import { hiddenOf, visibleSections } from './sections.ts';
-import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
+import type {
+  Section,
+  SectionId,
+  SettingsShared,
+  StartScreen,
+  VersionState,
+  Working,
+} from './types.ts';
 import { fetchVersionJson, parseVersionInfo } from './version.ts';
 
 /** A language's own name (05 §7.6): the same words in both catalogues. */
@@ -59,6 +66,16 @@ export const OTHER_SOURCES_WORDS = {
 } as const satisfies Readonly<
   Record<OtherSourcesMode, { readonly name: MessageKey; readonly help: MessageKey }>
 >;
+
+/** When Salon opens, in 05 §4.12's order (PERS-05), and each choice's name. */
+export const START_CHOICES: readonly StartScreen[] = ['home', 'last-channel'];
+export const START_NAME = {
+  home: 'header.tab.home',
+  'last-channel': 'settings.start.channel',
+} as const satisfies Readonly<Record<StartScreen, MessageKey>>;
+
+/** Without the row (a test's shell): its default. */
+const AT_HOME: ReadableStore<StartScreen> = writable('home');
 
 /** Without the group (a test's shell): the policy's default. */
 const ASK: ReadableStore<OtherSourcesMode> = writable(DEFAULT_OTHER_SOURCES_MODE);
@@ -118,6 +135,10 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly salonHidden: ReadableStore<readonly SalonCategory[]>;
   /** The entry is in its list again; `name`: what the toast calls it, in the interface's language. */
   showSalon(category: SalonCategory, name: string): void;
+  /** Playback → When Salon opens (PERS-05): Home until changed. */
+  readonly start: ReadableStore<StartScreen>;
+  /** Keeps the choice for the next start; announced once it is stored. */
+  chooseStart(next: StartScreen): void;
   /** Playback → Autoplay next episode (US-35 AC2): on by default; off without the switch. */
   readonly autoplay: ReadableStore<boolean>;
   /** The next episode starts by itself, or doesn't, from now on, on this device. */
@@ -215,7 +236,7 @@ export function createSettingsModel(
   if (opened !== undefined) shared.section = opened;
   const selected = writable<SectionId>(opened ?? sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
-  const { adult, autoplay, liveTogether, salon } = shared;
+  const { adult, autoplay, liveTogether, salon, start } = shared;
   const sources = shared.otherSources?.setting;
   const working: Working = (shared.working ??= writable(null));
   const { data } = shared;
@@ -319,6 +340,17 @@ export function createSettingsModel(
     showSalon({ id }, name) {
       salon?.show(id).then(
         () => say(words().t('settings.salon.shown', name)),
+        () => say(words().t('settings.live.failed')),
+      );
+    },
+    start: start?.value ?? AT_HOME,
+    chooseStart(next) {
+      if (start === undefined || start.value.get() === next) return;
+      start.set(next).then(
+        () => {
+          const { t } = words();
+          say(t('settings.start.changed', t(START_NAME[next])));
+        },
         () => say(words().t('settings.live.failed')),
       );
     },

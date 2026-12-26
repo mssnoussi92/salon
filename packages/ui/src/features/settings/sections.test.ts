@@ -15,6 +15,7 @@ const page = () =>
 const base: SettingsParts = {};
 
 const adult = { showAdult: writable(false), setShowAdult: () => Promise.resolve() };
+const start = { value: writable('home' as const), set: () => Promise.resolve() };
 const autoplay = { on: writable(true), set: () => Promise.resolve() };
 
 describe('visibleSections', () => {
@@ -30,13 +31,14 @@ describe('visibleSections', () => {
       ...base,
       accounts: '/accounts',
       adult,
+      start,
       autoplay,
       pages: { tracks: page, languages: page, diagnostics: page },
       data: fakeData(),
     };
     expect(visibleSections(deps)).toEqual([
       { id: 'accounts', rows: ['accounts'] },
-      { id: 'playback', rows: ['autoplay', 'tracks'] },
+      { id: 'playback', rows: ['start', 'autoplay', 'tracks'] },
       { id: 'content', rows: ['languages', 'adult'] },
       { id: 'display', rows: ['interface-language', 'interface-mode'] },
       { id: 'data', rows: ['clear-cache', 'clear-progress', 'remove-accounts', 'reset-app'] },

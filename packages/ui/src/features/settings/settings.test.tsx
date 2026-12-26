@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fakeAdult,
   fakeAutoplay,
+  fakeStart,
   settle,
   startSettings,
   stopSettings,
@@ -640,6 +641,60 @@ describe('Show adult categories (US-49; 05 §4.12 Content)', () => {
     s.press('ok');
     await settle();
     expect(s.toasts()).toEqual(['Les catégories pour adultes sont affichées.']);
+  });
+});
+
+describe('When Salon opens (PERS-05, J14; 05 §4.12 Playback)', () => {
+  const row = (): HTMLElement | null => document.querySelector('[data-focus-id$="row.start"]');
+
+  it('on TV: Playback’s first row says Home; OK takes the last channel, then Home again', async () => {
+    const start = fakeStart();
+    const s = await startSettings({ uiMode: 'tv', start, autoplay: fakeAutoplay() });
+    s.press('down');
+    s.press('right');
+    expect(s.focused()).toBe('row.start');
+    expect(row()?.textContent).toBe('When Salon opensHome');
+    expect(s.wall()).toBe(
+      'Home, or the channel watched last: it plays at once, and Back goes to Home.',
+    );
+    s.press('ok');
+    await settle();
+    expect(row()?.textContent).toBe('When Salon opensThe last channel');
+    expect(s.toasts()).toEqual(['When Salon opens: The last channel']);
+    expect(s.focused()).toBe('row.start');
+    s.press('ok');
+    await settle();
+    expect(start.calls.mock.calls).toEqual([['last-channel'], ['home']]);
+    s.press('back');
+    expect(s.focused()).toBe('section.playback');
+  });
+
+  it('a write that fails keeps Home and says so', async () => {
+    const s = await startSettings({ uiMode: 'tv', start: fakeStart(true) });
+    s.press('down');
+    s.press('right');
+    s.press('ok');
+    await settle();
+    expect(row()?.textContent).toBe('When Salon opensHome');
+    expect(s.toasts()).toEqual([
+      'That didn’t change: this device couldn’t keep the choice. Try again.',
+    ]);
+  });
+
+  it('on touch, in French: a sheet with a tick on the one in use', async () => {
+    const start = fakeStart();
+    const s = await startSettings({
+      uiMode: 'touch',
+      locale: 'fr-FR',
+      start,
+      open: '/settings/playback',
+    });
+    sync(() => row()?.click());
+    await settle();
+    sync(() => s.button('La dernière chaîne').click());
+    await settle();
+    expect(start.value.get()).toBe('last-channel');
+    expect(s.toasts()).toEqual(['À l’ouverture de Salon\u202F: La dernière chaîne']);
   });
 });
 

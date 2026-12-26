@@ -23,6 +23,8 @@ import {
   MODE_NAME,
   OTHER_SOURCES_CHOICES,
   OTHER_SOURCES_WORDS,
+  START_CHOICES,
+  START_NAME,
   type SettingsBaseModel,
   type SettingsModel,
 } from './settings-model.ts';
@@ -194,6 +196,20 @@ function OtherSourcesRow({ model, words }: RowProps) {
   );
 }
 
+/** Playback → When Salon opens (PERS-05, J14): Home, or the last channel. */
+function StartRow({ model, words }: RowProps) {
+  const { t } = useTranslator();
+  return (
+    <ChoiceRow
+      id={rowFocusId('start')}
+      words={words}
+      options={START_CHOICES.map((key) => ({ key, label: t(START_NAME[key]) }))}
+      chosen={useStore(model.start)}
+      onChoose={(key) => model.chooseStart(key)}
+    />
+  );
+}
+
 /** A switch: it changes at once, no Save button (05 §4.12). */
 function SwitchRow(props: {
   readonly id: string;
@@ -266,6 +282,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
   switch (row) {
     case 'live-together':
       return <SwitchRow id={id} words={words} on={live} set={(on) => model.setLiveTogether(on)} />;
+    case 'start':
+      return <StartRow model={model} words={words} />;
     case 'autoplay':
       return <SwitchRow id={id} words={words} on={autoplay} set={(on) => model.setAutoplay(on)} />;
     case 'salon-hidden':
