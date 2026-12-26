@@ -7,7 +7,15 @@ import {
 } from '@salon/core/ports';
 import { readPageMessage } from '@salon/core/schemas';
 import { FAKE_FACTS } from '@salon/test-fixtures/salon-native';
-import { SECRETS, SECRET_URL, flush, greeted, handClock, join, keptLog } from '../test-support.ts';
+import {
+  SECRETS,
+  SECRET_URL,
+  flush,
+  greeted,
+  handClock,
+  join,
+  keptLog,
+} from '../page.test-support.ts';
 import { NATIVE_ANSWER_MS, NativeRefused, createNativeBridge } from './index.ts';
 
 const POST = {

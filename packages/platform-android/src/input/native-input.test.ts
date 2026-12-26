@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { writable, type InputEvent, type InputSource } from '@salon/core/ports';
-import { flush, greeted } from '../test-support.ts';
+import { flush, greeted } from '../page.test-support.ts';
 import { withNativeInput } from './index.ts';
 
 async function setup() {

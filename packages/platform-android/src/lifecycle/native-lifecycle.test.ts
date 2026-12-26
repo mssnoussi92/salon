@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { flush, greeted } from '../test-support.ts';
+import { flush, greeted } from '../page.test-support.ts';
 import { createNativeLifecycle } from './index.ts';
 
 async function setup(options?: Parameters<typeof greeted>[0]) {

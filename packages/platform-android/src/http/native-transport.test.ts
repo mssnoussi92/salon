@@ -17,7 +17,7 @@ import {
   handClock,
   keptLog,
   type HandClock,
-} from '../test-support.ts';
+} from '../page.test-support.ts';
 import {
   createNativeTransport,
   createRequestNames,

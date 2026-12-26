@@ -667,7 +667,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 ### 7.4 Branches, PRs and the agent workflow
 - **PR titles follow Conventional Commits**, checked in CI by `tools/check-pr-title` (a short regex script; no commitlint):
   - **types:** `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert`
-  - **scopes:** package names (`core`, `focus`, `ui`, `platform-web`, `web`, `launcher`, `companion`, `fixtures`, `e2e`, `tools`, `infra`, `docs`, `deps`)
+  - **scopes:** package names (`core`, `focus`, `ui`, `platform-android`, `platform-web`, `web`, `launcher`, `companion`, `fixtures`, `e2e`, `tools`, `infra`, `docs`, `deps`)
   - breaking changes are marked with `!`; the PR body links the story (`Refs: US-20`)
 - **Trunk-based branching:**
   - `main` is always deployable.
