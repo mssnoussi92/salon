@@ -371,5 +371,5 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
     said();
   }
 
-  return { now, ask };
+  return { now, ask, haveSameLists: (a, b) => answers.haveSameLists(kind, a, b) };
 }
