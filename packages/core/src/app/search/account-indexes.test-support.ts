@@ -4,11 +4,13 @@
 // has ended badly. server/companion/dev/account-indexes.test.ts runs the same service on the real one.
 import { NOW, RecordingLogger } from '../../data/catalogue.test-support.ts';
 import {
+  AppFailure,
   fail,
   parseIndexId,
   type Account,
   type AccountId,
   type AccountStatus,
+  type AppError,
   type ErrorCode,
   type IndexId,
   type SourceSecrets,
@@ -85,9 +87,20 @@ class FakeCompanion implements Calls {
   isAway = false;
   /** It hears and does what it is asked, and its answers don't arrive. */
   losesAnswers = false;
+  /** It isn't reached, and this is what the call ends with: a 502 of the server before it, offline. */
+  notReached: AppError | undefined;
   readonly files = new Map<IndexId, number>();
   /** Files of format 1 (US-64): they answer the search and no filter, and are never fresh. */
   readonly withoutFilters = new Set<IndexId>();
+  /**
+   * It keeps each server's day (US-72 PR 6d): account to the account whose server it is on. Undefined: a
+   * companion of before, which doesn't know `onceADay`.
+   */
+  serverOf: ((n: number) => number) | undefined;
+  /** When each server's day was used, on the disk: a restart leaves it. */
+  readonly days = new Map<number, number>();
+  /** The accounts whose build nobody asked for. */
+  readonly onceADay: number[] = [];
   running: { readonly indexId: IndexId; readonly end: (error?: ErrorCode) => void } | undefined;
   mostAtOnce = 0;
   private atOnce = 0;
@@ -110,9 +123,10 @@ class FakeCompanion implements Calls {
     this.ends.clear();
   }
 
-  ensure({ secrets }: Parameters<Calls['ensure']>[0]): Promise<IndexStatus> {
+  ensure({ secrets, onceADay }: Parameters<Calls['ensure']>[0]): Promise<IndexStatus> {
     this.logins.push(secrets);
     const n = Number(secrets.username?.slice('USER'.length));
+    if (onceADay === true) this.onceADay.push(n);
     return this.call(`ensure ${String(n)}`, (): Answer<IndexStatus> => {
       const indexId = indexOf(n);
       const builtAt = this.files.get(indexId);
@@ -120,7 +134,13 @@ class FakeCompanion implements Calls {
       const isFresh =
         builtAt !== undefined && now - builtAt < REUSE_MS && !this.withoutFilters.has(indexId);
       if (this.running?.indexId !== indexId && !isFresh && !this.rests(indexId)) {
+        const server = this.serverOf?.(n);
+        if (onceADay === true && server !== undefined) {
+          const left = (this.days.get(server) ?? -Infinity) + 24 * HOUR - now;
+          if (left > 0) return { status: 409, retryAfterMs: left };
+        }
         if (this.running !== undefined) return { status: 503, retryAfterMs: RETRY_AFTER_MS };
+        if (onceADay === true && server !== undefined) this.days.set(server, now);
         this.start(n);
       }
       return this.stateOf(indexId);
@@ -152,6 +172,8 @@ class FakeCompanion implements Calls {
       }
       this.running = undefined;
       this.files.set(indexId, this.time.clock.now());
+      const server = this.serverOf?.(n);
+      if (server !== undefined) this.days.set(server, this.time.clock.now());
       this.withoutFilters.delete(indexId);
     });
     this.running = {
@@ -200,6 +222,7 @@ class FakeCompanion implements Calls {
     }
     try {
       await this.wait(this.tripMs);
+      if (this.notReached !== undefined) throw new AppFailure(this.notReached);
       const answer = this.isAway ? undefined : await work();
       if (answer === undefined || this.losesAnswers) {
         await this.wait(CALL_TIMEOUT_MS - this.tripMs);
