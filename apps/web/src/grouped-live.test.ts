@@ -29,9 +29,11 @@ import {
   type LoadGroupedParts,
   type LoadSalonChoices,
   type LoadSalonLive,
+  type LoadSalonTitles,
 } from './grouped-live.ts';
 import { createSalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveParts } from './salon-live-parts.ts';
+import type { SalonIndexes, SalonTitlesParts } from './salon-titles-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
 const A = idOf(1);
@@ -77,6 +79,9 @@ function settingsDb() {
   };
 }
 
+/** The search's indexes. */
+const HOME = {} as SalonIndexes;
+
 /** The root's parts, with `count` accounts saved: no category is asked for. */
 function deps(count: number) {
   const accounts = writable([view(A, 1), view(B, 2)].slice(0, count));
@@ -108,7 +113,7 @@ function deps(count: number) {
       showAdult: writable(false),
     },
     records: {},
-    salon: { db: settingsDb() },
+    salon: { db: settingsDb(), home: vi.fn(() => Promise.resolve(HOME)) },
     lastChannel: writable(null),
     playback: writable({ s: 'idle' }),
     device: {
@@ -191,6 +196,29 @@ describe('the slot in the first download', () => {
     expect(createSalonLive).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts);
     slot.dispose();
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('Salon’s own films and series: beside Live TV’s, over the search’s indexes, when they are asked for', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const stop = vi.fn();
+    const titles = { dispose: stop } as unknown as SalonTitlesParts;
+    const createSalonTitlesParts = vi.fn(() => titles);
+    const loadTitles = vi.fn<LoadSalonTitles>(() => Promise.resolve({ createSalonTitlesParts }));
+    const slot = createGroupedLiveSlot(given, loader.load, undefined, undefined, loadTitles);
+    expect(await slot.salonTitles()).toBeNull();
+    accounts.set([view(A, 1), view(B, 2)]);
+    await slot.live.lists();
+    expect([loadTitles.mock.calls, vi.mocked(given.salon.home).mock.calls]).toEqual([[], []]);
+    expect(await Promise.all([slot.salonTitles(), slot.salonTitles()])).toEqual([titles, titles]);
+    expect(createSalonTitlesParts).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      loader.parts,
+      HOME,
+    );
+    slot.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await slot.salonTitles()).toBeNull();
   });
 
   it('Salon’s own did not load: null, a warning with no detail, and the next opening tries again', async () => {
@@ -283,6 +311,31 @@ describe('the parts', () => {
     expect(forget).not.toHaveBeenCalled();
     (given.view.together as WritableStore<boolean>).set(false);
     expect(forget).toHaveBeenCalledOnce();
+    parts.dispose();
+  });
+
+  it('one grid of cards on the device: a provider’s entry lets Salon’s go, and the other way round (US-72)', () => {
+    const { given } = deps(2);
+    const parts = createGroupedParts(given);
+    const film: AccountItem = {
+      accountId: A,
+      libraryKey: KEY,
+      item: { kind: 'movie', id: '7', name: 'Harrowmere', title: 'Harrowmere', categoryIds: [] },
+      itemKey: itemKeyOf(KEY, 'movie', '7'),
+      langHint: [],
+    };
+    const card: TitleCard = { key: 'film', sources: [film] };
+    const other = { held: vi.fn(() => [card]), forget: vi.fn() };
+    const forget = vi.spyOn(parts.titleCards, 'forget');
+    const shared = parts.shareCards(other);
+    // Before one of Salon's is open, the player's next film is not looked for in it.
+    parts.cardMemory.note(card);
+    expect(other.held).not.toHaveBeenCalled();
+    shared.taken();
+    expect(forget).toHaveBeenCalledOnce();
+    expect(other.forget).not.toHaveBeenCalled();
+    parts.titleCards.open('movie', { key: 'a', name: 'A', members: [] }, null).close();
+    expect(other.forget).toHaveBeenCalledOnce();
     parts.dispose();
   });
 

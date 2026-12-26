@@ -72,6 +72,11 @@ export interface GridHost<E extends BrowseEntry> {
     readonly choices: ReadableStore<unknown> | undefined;
     of(items: readonly ItemSummary[], entry: E | null): readonly ItemSummary[];
   };
+  /** An order of its own (Salon's lists, US-72); absent: the one that the device keeps for the kind. */
+  readonly sort?: {
+    readonly order: ReadableStore<SortOrder>;
+    choose(order: SortOrder): Promise<void>;
+  };
   /** Where the section was left in the session. */
   readonly place: Place | null;
 }
@@ -118,8 +123,8 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
   const { ctx, shared, section, selected } = host;
   const { kind } = section;
   const list = writable<ListState>({ s: 'none' });
-  const sort = shared.sort(ctx.clock);
-  const order = sort.order(kind);
+  const kept = shared.sort(ctx.clock);
+  const order = host.sort?.order ?? kept.order(kind);
   /** Per list: the key of the item the grid's focus was last on. */
   let positions = new Map<string, string>(host.place === null ? [] : [host.place]);
   /** The film to land on after Back from the player, by way of its page (US-70 AC10). */
@@ -290,7 +295,7 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
       const now = listNow();
       // A new order starts at the top of the category (its grid is a new one).
       if (now !== null) positions.delete(now);
-      return sort.choose(kind, chosen);
+      return host.sort?.choose(chosen) ?? kept.choose(kind, chosen);
     },
 
     remember(item) {

@@ -9,8 +9,9 @@
 import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { AppContext, FeatureModule } from '../../shell/types.ts';
 import { createSortMemory } from './sort-memory.ts';
+import type { BrowseSalon } from './browse-host.ts';
 import type { BrowseDeps, BrowseSection, BrowseShared, SortMemory } from './types.ts';
-import { several, viewOf } from './views.ts';
+import { ownList, several, viewOf } from './views.ts';
 
 export type {
   BrowseAccount,
@@ -18,6 +19,7 @@ export type {
   BrowseKind,
   BrowseSection,
   ItemOpener,
+  SalonTitleLists,
   SourcePrefsStore,
 } from './types.ts';
 
@@ -37,18 +39,27 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       (memory ??= createSortMemory({ active: deps.session.active, prefs: deps.prefs, clock })),
     visits: {},
   };
+  /** Salon's own categories, once they are there. The next opening asks again for what didn't load. */
+  let salon: BrowseSalon | null = null;
+  const loadSalon = async (): Promise<void> => {
+    if (salon !== null || deps.salon === undefined) return;
+    const [lists] = await Promise.all([deps.salon(), ownList.load().catch(() => undefined)]);
+    const models = ownList.views.get();
+    if (lists !== null && models !== null) salon = { lists, models, chosen: null };
+  };
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
     // Asked again beside `acrossAccounts`: the answer is the same one.
     const lists = await ctx.services.across?.load();
-    await Promise.all([look.load(), lists == null ? undefined : several.load()]);
+    await Promise.all([look.load(), ...(lists == null ? [] : [several.load(), loadSalon()])]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
-    return parts.browseScreen(shared, section, viewOf, several);
+    return parts.browseScreen(shared, section, viewOf, several, () => salon);
   });
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {
     delete shared.visits[section.kind];
+    if (salon !== null) salon.chosen = null;
   };
   const route = {
     section: section.section,

@@ -1,12 +1,21 @@
 // What the browse feature takes and keeps (US-26; 05 §4.7: "Movies and Series share one
 // template"). In their own file so the feature's entry (index.ts, in the first download) and its
 // lazy screen share them without an import cycle. FE-3's own, not CORE-01 contracts.
-import type { AccountsView } from '@salon/core/app';
+import type {
+  AccountsView,
+  SalonEntry,
+  SalonEntryTitles,
+  SalonPlace,
+  SalonRail,
+  SalonRails,
+} from '@salon/core/app';
 import type {
   AccountId,
   ItemKey,
   ItemSummary,
   LibraryKey,
+  SalonCategoryId,
+  SalonView,
   SortOrder,
   SourcePrefs,
 } from '@salon/core/domain';
@@ -76,6 +85,22 @@ export interface SourcePrefsStore {
   ): unknown;
 }
 
+/** Salon's own categories of films and of series (US-72; ADR-0024), as the screen uses them. */
+export interface SalonTitleLists {
+  readonly rails: Readonly<Record<BrowseKind, Pick<SalonRails, 'open' | 'categories'>>>;
+  /** The cards of an entry, or of a row under it: one entry on the device, of either kind. */
+  readonly titles: Pick<SalonEntryTitles, 'open'>;
+  /** The entry of a rail for a list, or for an entry's ID (core/app/salon). */
+  readonly entryIn: (rail: SalonRail, place: SalonPlace) => SalonEntry | undefined;
+  /** Which list the sections open with, as the household chose: Salon's unless it said otherwise. */
+  readonly view: () => SalonView;
+  /**
+   * Takes an entry off the rail, which draws itself again, and nothing else: its lists stay in the
+   * search and in the providers' list. Rejects when the device didn't keep it.
+   */
+  readonly hide: (id: SalonCategoryId) => Promise<void>;
+}
+
 /**
  * What `moviesFeature` and `seriesFeature` take from the composition root. The catalogue comes
  * through AppServices.
@@ -102,6 +127,11 @@ export interface BrowseDeps {
    * says whose films these are (05 §4.7), as Live TV does. Absent: no such line.
    */
   readonly view?: AccountsView['view'];
+  /**
+   * Salon's own categories (US-72), a lazy chunk of the root's with two or more saved accounts. Null: one
+   * saved account, or the chunk didn't load; the providers' lists alone are then there.
+   */
+  readonly salon?: () => Promise<SalonTitleLists | null>;
 }
 
 /**
@@ -127,8 +157,8 @@ export type Place = readonly [list: string, item: string];
  * (ADR-0020 §9.8).
  */
 interface Visit {
-  /** The account, or `all`: the accounts together. */
-  readonly accountId: AccountId | 'all';
+  /** The account; `all`: the accounts together; `salon`: Salon's own categories. */
+  readonly accountId: AccountId | 'all' | 'salon';
   /** The rail entry's ID: the category's, or the key of the entry across the accounts. */
   readonly categoryId: string;
   /** The poster the focus was last on in the list shown, if it was in the grid. */

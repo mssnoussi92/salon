@@ -19,7 +19,6 @@ export const browseEn = {
   /** A chosen series before its page exists (US-33): a toast, never a dead end (05 P6). */
   'browse.series.soon': 'Series pages are coming soon.',
   /** The library's favourites, first in the rail (US-39 AC2; 05 §4.7: "★ Favourites"). */
-  'browse.favourites': 'Favourites',
   /** The smart categories that are there without a setting (US-64; 05 §4.7), by ./smart-names.ts. */
   'browse.smart.movies.top': 'Top rated',
   'browse.smart.movies.recent.fr': 'Recent films in French',
@@ -87,4 +86,38 @@ export const browseEn = {
     `Couldn’t load ${isolate(name)} from “${isolate(nickname)}”`,
   'browse.failed.cancelled': 'Loading was stopped.',
   'browse.retry': 'Try again',
+
+  /** Salon's own categories (US-72; ADR-0024): the themes that Live TV hasn't, or says otherwise. */
+  'browse.salon.year': (year: string) => `Films ${year}`,
+  'browse.salon.theme.new': 'New arrivals',
+  'browse.salon.theme.general': 'All kinds',
+  'browse.salon.theme.ramadan': 'Ramadan',
+  'browse.salon.theme.action': 'Action',
+  'browse.salon.theme.comedy': 'Comedy',
+  'browse.salon.theme.drama': 'Drama',
+  'browse.salon.theme.crime': 'Crime',
+  'browse.salon.theme.horror': 'Horror',
+  'browse.salon.theme.science-fiction': 'Science fiction',
+  'browse.salon.theme.platform': 'Platforms',
+  'browse.salon.theme.saga': 'Collections',
+  'browse.salon.theme.uhd': '4K',
+  'browse.salon.theme.shows': 'Shows',
+  'browse.salon.theme.dubbed': 'Dubbed',
+  /** The order they come in: the newest first where the home server says it, then list by list. */
+  'browse.salon.order': 'Salon’s order',
+  /** Hide on one of them (AC12). */
+  'browse.salon.hidden': (name: string) =>
+    `${isolate(name)} is off the list. Its titles stay in the search and in the provider’s categories. Settings → Content brings it back.`,
+  'browse.salon.hidden.unsaved': (name: string) =>
+    `This device couldn’t save the choice: ${isolate(name)} will be back when this list opens again.`,
+  /** The device holds no more of them. */
+  'browse.movie.over': (count: string) =>
+    `${count} films are here. The others are in the provider’s categories.`,
+  'browse.series.over': (count: string) =>
+    `${count} series are here. The others are in the provider’s categories.`,
+  /** Nothing in it, and an entry that the home server alone can fill, without it. */
+  'browse.salon.empty': 'Nothing here for now.',
+  'browse.salon.empty.year': (year: string) => `No films from ${year} yet.`,
+  'browse.salon.away':
+    'Your home server doesn’t answer, and it alone can make this list. The others still work.',
 };

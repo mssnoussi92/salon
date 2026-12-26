@@ -14,7 +14,6 @@ export const browseFr = {
   'browse.movie.failed': 'Impossible de charger les catégories de films',
   'browse.series.failed': 'Impossible de charger les catégories de séries',
   'browse.series.soon': 'Les pages des séries arrivent bientôt.',
-  'browse.favourites': 'Favoris',
   'browse.smart.movies.top': 'Les mieux notés',
   'browse.smart.movies.recent.fr': 'Films récents en français',
   'browse.smart.movies.recent.ar': 'Films récents en arabe',
@@ -67,4 +66,33 @@ export const browseFr = {
     `Impossible de charger ${isolate(name)} depuis «\u00a0${isolate(nickname)}\u00a0»`,
   'browse.failed.cancelled': 'Le chargement a été arrêté.',
   'browse.retry': 'Réessayer',
+
+  'browse.salon.year': (year: string) => `Films ${year}`,
+  'browse.salon.theme.new': 'Nouveautés',
+  'browse.salon.theme.general': 'Tous genres',
+  'browse.salon.theme.ramadan': 'Ramadan',
+  'browse.salon.theme.action': 'Action',
+  'browse.salon.theme.comedy': 'Comédie',
+  'browse.salon.theme.drama': 'Drame',
+  'browse.salon.theme.crime': 'Policier',
+  'browse.salon.theme.horror': 'Horreur',
+  'browse.salon.theme.science-fiction': 'Science-fiction',
+  'browse.salon.theme.platform': 'Plateformes',
+  'browse.salon.theme.saga': 'Sagas',
+  'browse.salon.theme.uhd': '4K',
+  'browse.salon.theme.shows': 'Émissions',
+  'browse.salon.theme.dubbed': 'Doublages',
+  'browse.salon.order': 'Ordre de Salon',
+  'browse.salon.hidden': (name: string) =>
+    `${isolate(name)} n’est plus dans la liste. Ses titres restent dans la recherche et dans les catégories du fournisseur. Réglages → Contenu la fait revenir.`,
+  'browse.salon.hidden.unsaved': (name: string) =>
+    `Cet appareil n’a pas pu enregistrer le choix\u202f: ${isolate(name)} reviendra à la prochaine ouverture de cette liste.`,
+  'browse.movie.over': (count: string) =>
+    `${count} films sont ici. Les autres sont dans les catégories du fournisseur.`,
+  'browse.series.over': (count: string) =>
+    `${count} séries sont ici. Les autres sont dans les catégories du fournisseur.`,
+  'browse.salon.empty': 'Rien ici pour l’instant.',
+  'browse.salon.empty.year': (year: string) => `Pas encore de films de ${year}.`,
+  'browse.salon.away':
+    'Le serveur de la maison ne répond pas, et lui seul peut faire cette liste. Les autres marchent toujours.',
 } satisfies typeof browseEn;

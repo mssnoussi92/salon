@@ -288,7 +288,7 @@ function SalonHiddenRow({ model }: { readonly model: SettingsModel }) {
             title: label,
             sheet,
             actions: hidden.map((category) => {
-              const name = salonName(category)(t, false);
+              const name = `${t(KIND_NAME[category.kind])} · ${salonName(category)(t, false)}`;
               return {
                 key: category.id,
                 label: name,
@@ -303,6 +303,13 @@ function SalonHiddenRow({ model }: { readonly model: SettingsModel }) {
     </>
   );
 }
+
+/** Whose list an entry is off: two kinds have an "Arabic · General". */
+const KIND_NAME = {
+  live: 'header.tab.live',
+  movie: 'header.tab.movies',
+  series: 'header.tab.series',
+} as const;
 
 /**
  * Playback → Autoplay next episode (US-35 AC2; 05 §4.12): a switch, on by default, that changes at

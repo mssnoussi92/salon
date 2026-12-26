@@ -1156,8 +1156,8 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
   );
 });
 
-describe('Movies across the accounts (US-69c, US-71)', () => {
-  it('one account: its own Movies; two: one rail, a film that both have once, and its page', async () => {
+describe('Movies across the accounts (US-69c, US-71, US-72)', () => {
+  it('one account: its own Movies; two: Salon’s categories, the provider’s, a film that both have once, and its page', async () => {
     const cached = (data: unknown): unknown => ({
       data,
       fetchedAt: 0,
@@ -1185,25 +1185,31 @@ describe('Movies across the accounts (US-69c, US-71)', () => {
       worker.posted.filter((one) => (one as { method?: unknown }).method === 'catalogue.items')
         .length;
     const started = await start(page, { worker: () => worker, storage: createMemoryStorage() });
-    const openMovies = async (): Promise<void> => {
+    const openMovies = async (heading: string): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
-      await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toBe(heading), FIRST_CHUNK);
     };
     const from = (): HTMLButtonElement | undefined =>
       [...document.querySelectorAll<HTMLButtonElement>('#app [aria-haspopup="menu"]')].find(
         (each) => each.textContent?.startsWith('From'),
       );
     await logIn();
-    await openMovies();
+    await openMovies('Example Films · 1 film');
     expect(from()).toBeUndefined();
     expect(page.location.hash).toBe('#/movies');
 
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openMovies();
-    // Both lists are read, and the film is there once: nothing to choose, no account named.
-    await vi.waitFor(() => expect(reads()).toBe(3));
+    // The name says neither a language nor a theme. Both lists are read, and the film is there once.
+    await openMovies('Language not said · Others · 1 film');
+    expect(reads()).toBe(3);
+    expect(page.location.hash).toBe('#/movies');
+    const rail = [...document.querySelectorAll<HTMLElement>('#app nav [data-focus-index]')];
+    const way = rail.find((row) => row.textContent?.includes('Provider’s categories'));
+    way?.click();
+    // The providers' own list, one step away: nothing to choose, no account named.
+    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
     await vi.waitFor(() =>
       expect(document.querySelector('#app main')?.textContent).not.toContain('Loading the other'),
     );

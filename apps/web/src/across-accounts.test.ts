@@ -110,7 +110,12 @@ async function setup(...servers: readonly string[]) {
       }),
       engineMajor: 120,
     },
-    salon: { replacedSince: () => false, db: stored.db, maxCategoryBytes: 20_000_000 },
+    salon: {
+      replacedSince: () => false,
+      db: stored.db,
+      maxCategoryBytes: 20_000_000,
+      home: () => Promise.reject(new Error('no search')),
+    },
     clock: on.clock,
     log,
   });
