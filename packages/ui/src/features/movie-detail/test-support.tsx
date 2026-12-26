@@ -39,6 +39,7 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
+import type { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import wallStyles from '../../shell/stage/wall.module.css';
@@ -141,21 +142,26 @@ export function fakePages(
 
 /**
  * What the accounts have together, as the root brings it (US-69b), for the pages: `other` is the
- * library of `OTHER`'s server. `works: false`: its chunk doesn't load.
+ * library of `OTHER`'s server. `byTitle`: the libraries by title (US-71), under All accounts. `works: false`: its chunk doesn't load.
  */
-export function fakeAcross(other: OneLibrary, o: { works: boolean } = { works: true }) {
+export function fakeAcross(
+  other: OneLibrary,
+  o: { works?: boolean; byTitle?: ReturnType<typeof listsByTitle> } = {},
+) {
   const of = vi.fn((libraryKey: LibraryKey): OneLibrary => {
     if (libraryKey !== OTHER.libraryKey) throw new Error('not the other server');
     return other;
   });
   const lists = {
+    byTitle: writable(false),
     library: { of },
+    ...o.byTitle,
     languages: { of: () => ({}) },
   } as unknown as TogetherLists; // only what the pages read
   let loaded: TogetherLists | null = null;
   const across: AcrossAccounts = {
     load() {
-      if (o.works) loaded = lists;
+      if (o.works !== false) loaded = lists;
       return Promise.resolve(loaded);
     },
     loaded: () => loaded,
