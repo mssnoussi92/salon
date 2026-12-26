@@ -121,7 +121,7 @@ describe('startChannel (PERS-05)', () => {
     it('one shown alone, or lists that didn’t load: the account in use’s own', async () => {
       const both = home();
       both.view.set('one');
-      const load = vi.fn(both.across.load);
+      const load = vi.fn(() => both.across.load());
       const alone = setUp({ together: both.pages.together, across: { load } });
       (await alone.start())?.(nav);
       expect(load).not.toHaveBeenCalled();

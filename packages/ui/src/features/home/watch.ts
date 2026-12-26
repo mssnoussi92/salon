@@ -16,10 +16,10 @@ export type WatchDeps = Pick<HomeDeps, 'account' | 'player'> & {
 
 export interface Watch {
   /** Hands the record's item to the player, for its account; false with no account or item. */
-  play(
+  readonly play: (
     record: LibrarySnapshot & { readonly accountId?: AccountId },
     extra?: Partial<PlayContext>,
-  ): boolean;
+  ) => boolean;
   /** A favourite channel plays with `channels`, the favourites, as its zap list. */
   favourite(channel: HomeChannel, channels: readonly HomeChannel[]): void;
   /** The channel watched last: as its favourite among `channels`, when it is one. */
