@@ -415,6 +415,33 @@ describe('the evening grid (05 §2.17)', () => {
     expect(s.player.play.mock.lastCall?.[1].itemKey).toBe(key('8'));
   });
 
+  it('24 channels nobody says anything of: 20 plates, and the wall names the one the remote is on', async () => {
+    const many = Array.from({ length: 24 }, (_, i) =>
+      favourite('live', String(i + 1), {}, 100 - i),
+    );
+    const s = await startHome({ live: many, programmes: {} });
+    await answer(s);
+    await vi.waitFor(() => expect(s.onTable()).toBe('channels'));
+    for (let i = 0; i < 30; i += 1) s.press('right');
+    expect(s.wall()).toEqual(['Channel 20', 'Live TV']);
+  });
+
+  it('keeps its plates from one visit to the next', async () => {
+    const s = await startHome(ALL);
+    const plates = (): Element[] => [
+      ...s.host.querySelectorAll('[data-row] [data-focus-id$=".plate"] > *'),
+    ];
+    expect(plates()).toEqual([]);
+    s.press('down');
+    await answer(s);
+    const first = plates();
+    expect(first).toHaveLength(CHANNELS.length);
+    s.press('up');
+    expect(plates()).toEqual(first);
+    s.press('down');
+    expect(plates().every((plate, i) => plate === first[i])).toBe(true);
+  });
+
   it('is "On now" before 18:00', async () => {
     const s = await startHome({ ...ALL, at: EVENING - 6 * 60 * MINUTE });
     expect(s.titles()[1]).toBe('On now');
