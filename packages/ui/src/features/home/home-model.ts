@@ -16,7 +16,7 @@
 //   UP_NEXT_WAIT_MS, so Up next doesn't push the rows down under the focus. OK on a favourite
 //   channel plays it, with the favourites as its zap list. OK on a favourite film or series opens
 //   its detail page (US-27, US-33) with the record's own item, its chips and raw name included.
-// - The phone, the Fold and the laptop show Continue watching and Up next as one row by date
+// - Every device shows Continue watching and Up next as one row by date
 //   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
 //   (`evening`), which nobody asks for before a view shows them.
 import type { BadgeIndex, GroupedChannel } from '@salon/core/app';
@@ -56,9 +56,6 @@ import type {
   UpNextCard,
 } from './types.ts';
 
-/** The TV's browse tiles, in 05 §4.5's order. */
-export const HOME_TILES: readonly TopSection[] = ['live', 'movies', 'series', 'settings'];
-
 /** After this long still reading the library, the rows' skeleton shows (05 §4.15.1). */
 export const HOME_SLOW_MS = 500;
 
@@ -83,7 +80,6 @@ export interface HomeModel extends ScreenModel {
   readonly loaded: ReadableStore<boolean>;
   /** Still reading after {@link HOME_SLOW_MS}: a skeleton row shows meanwhile. */
   readonly slow: ReadableStore<boolean>;
-  readonly tiles: readonly TopSection[];
   /** OK on a Continue watching card: plays it from where it stopped. */
   resume(record: HomeRecord<Progress>): void;
   /** OK on an Up next card (US-34 AC2): the series page's main button, with one OK. */
@@ -291,7 +287,6 @@ export function createHomeModel(
     badges,
     loaded,
     slow,
-    tiles: HOME_TILES,
     resume(record) {
       const at = libraryOf(record)?.resumeAt(record.itemKey);
       play(record, {

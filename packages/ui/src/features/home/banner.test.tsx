@@ -5,7 +5,7 @@ import { accountIdFromBytes } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expiryLine, type AccountsDeps, type ManagedAccount } from '../accounts/index.ts';
-import { startHome, stopHome, sync } from './test-support.tsx';
+import { favourite, inProgress, startHome, stopHome, sync } from './test-support.tsx';
 
 afterEach(stopHome);
 
@@ -56,9 +56,30 @@ describe('the expiry line comes with Home (CHORE-SIZE-17)', () => {
     expect(lineIn(s.host)).toBeNull();
     sync(() => void s.shell.context.navigation.navigate('/welcome'));
     sync(() => void s.shell.context.navigation.navigate('/home'));
-    expect(s.heading()).toBe('Home');
+    expect(s.path()).toBe('/home');
     expect(lineIn(s.host)).toBeNull();
     const [first, ...others] = view.mock.results.map(({ value }) => value as unknown);
     expect(others.every((each) => each === first)).toBe(true);
+  });
+
+  it('stands with the TV’s first row alone; Up reaches it, then the sections', async () => {
+    const s = await startHome({
+      expiry: slotOf([TRIAL]),
+      continueWatching: [inProgress('movie', '1')],
+      movie: [favourite('movie', '2')],
+    });
+    const wall = s.wall();
+    s.press('up');
+    expect(s.focused()).toBe('banner/notice');
+    // The wall keeps the last card's words.
+    expect(s.wall()).toEqual(wall);
+    s.press('down');
+    expect(s.focused()).toBe('s/row.continue');
+    s.press('down');
+    expect(s.onTable()).toBe('movies');
+    expect(lineIn(s.host)).toBeNull();
+    s.press('up');
+    expect(lineIn(s.host)).not.toBeNull();
+    expect(s.focused()).toBe('s/row.continue');
   });
 });

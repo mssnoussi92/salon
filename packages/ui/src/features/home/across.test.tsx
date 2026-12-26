@@ -6,7 +6,6 @@
 import { itemKeyOf } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import overlayStyles from '../../components/overlays.module.css';
-import cardStyles from '../../components/cards.module.css';
 import { homeEn } from './messages.en.ts';
 import {
   BACKUP,
@@ -29,7 +28,6 @@ import {
   sync,
   type HomeHarness,
 } from './test-support.tsx';
-import { railLayout } from './tv-layouts.ts';
 
 afterEach(stopHome);
 
@@ -79,24 +77,9 @@ const three = (): Household =>
     }),
   ]);
 
-/** The cards of a row: their title, second line and accessible words' end. */
-function rowOf(s: HomeHarness, id: string) {
-  const cards = [...s.host.querySelectorAll(`[data-focus-id$="/row.${id}"] button`)].filter(
-    (button) => button.querySelector(`.${cardStyles['title'] ?? 'none'}`) !== null,
-  ) as HTMLButtonElement[];
-  return cards.map((button) => {
-    const text = (selector: string) => button.querySelector(selector)?.textContent ?? null;
-    /** What a screen reader says: everything but the decorations. */
-    const spoken = button.cloneNode(true) as HTMLElement;
-    for (const hidden of spoken.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
-    return {
-      button,
-      title: text(`.${cardStyles['title'] ?? 'none'}`),
-      account: text(`.${cardStyles['account'] ?? 'none'}`),
-      spoken: (spoken.textContent ?? '').replace(/[\u2066-\u2069]/g, ''),
-    };
-  });
-}
+/** The TV's cards of a row: what a screen reader says of each, and its button. */
+const rowOf = (s: HomeHarness, id: string) =>
+  s.painted(id).map(({ name, button }) => ({ button, spoken: name }));
 
 /** The cards of the phone's "Continue": their name, and the account under it. */
 const pageCards = (s: HomeHarness) =>
@@ -117,53 +100,35 @@ describe('three accounts together', () => {
   it('the same rows, from every account; each card’s name ends with its account', async () => {
     const s = await startHome({ household: three() });
     await settle();
-    expect(s.titles()).toEqual([
-      'Continue watching',
-      'Up next',
-      'Favourite channels',
-      'Favourite films',
-      'Favourite series',
-      'Browse',
-    ]);
-    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3']);
-    expect(s.cards('upnext')).toEqual(['Series 40']);
-    // One tile for the channel two accounts have.
-    expect(s.cards('channels')).toEqual(['Channel 7', 'Channel 8']);
-    const names = ['continue', 'upnext', 'channels', 'movies', 'series'].flatMap((id) =>
-      rowOf(s, id).map(({ spoken }) => spoken),
-    );
-    expect(names).toHaveLength(10);
+    // The next episode has its own date in the row (J1).
+    expect(s.titles()).toEqual(['Continue', 'On now', 'Favourite films', 'Favourite series']);
+    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3', 'Series 40']);
+    const names = ['continue', 'movies', 'series'].flatMap((id) => s.names(id));
+    expect(names).toHaveLength(8);
     for (const name of names) expect(name).toMatch(/, from (Main|Backup|مزرعة)$/);
-    expect(rowOf(s, 'channels')[1]?.spoken).toBe('Channel 8, from Backup');
-    expect(s.focused()).toBe('s/row.continue');
+    // One row of the evening for the channel two accounts have.
+    s.press('down');
+    const plates = [...s.host.querySelectorAll('[data-focus-id$=".plate"]')];
+    expect(
+      plates.map((plate) => plate.getAttribute('aria-label')?.replace(/[\u2066-\u2069]/g, '')),
+    ).toEqual(['Channel 7, from Main', 'Channel 8, from Backup']);
   });
 
-  it('the account shows under a title two accounts have, on those cards only', async () => {
+  it('the wall names the account of a title two accounts have, on those cards only', async () => {
     const s = await startHome({ household: three() });
-    const shown = (id: string) => rowOf(s, id).map(({ title, account }) => [title, account]);
-    expect(shown('continue')).toEqual([
-      ['Film 1', 'Main'],
-      ['Film 1', 'Backup'],
-      ['Film 3', null],
-    ]);
-    expect(shown('movies')).toEqual([
-      ['Film 10', 'Main'],
-      ['Film 10', 'Backup'],
-      ['Film 30', null],
-    ]);
-    expect(shown('channels')).toEqual([
-      ['Channel 7', null],
-      ['Channel 8', null],
-    ]);
-    // Said once, at the name's end.
-    expect(rowOf(s, 'movies')[0]?.spoken).toBe('Film 102019, from Main');
-  });
-
-  it('a row that names accounts has a line more; the others keep their size', () => {
-    for (const kind of ['continue', 'upnext', 'posters', 'channels'] as const) {
-      const plain = railLayout(kind).tileCross ?? 0;
-      expect(railLayout(kind, true).tileCross).toBe(plain + 28);
+    await settle();
+    const facts: (string | undefined)[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      facts.push(s.wall()[1]?.split(', ')[0]);
+      s.press('right');
     }
+    expect(facts).toEqual(['Main', 'Backup', '50 min']);
+    for (let i = 0; i < 3; i += 1) s.press('down');
+    expect(s.wall()).toEqual(['Film 10', 'Main, 2019']);
+    s.press('right');
+    expect(s.wall()).toEqual(['Film 10', 'Backup']);
+    s.press('right');
+    expect(s.wall()).toEqual(['Film 30']);
   });
 
   it('OK on a card plays, or opens, in its account', async () => {
@@ -181,9 +146,10 @@ describe('three accounts together', () => {
 
   it('in French', async () => {
     const s = await startHome({ household: three(), locale: 'fr-FR' });
-    expect(rowOf(s, 'channels').map(({ spoken }) => spoken)).toEqual([
-      'Channel 7, depuis Main',
-      'Channel 8, depuis Backup',
+    expect(s.names('movies')).toEqual([
+      'Film 10 2019, depuis Main',
+      'Film 10, depuis Backup',
+      'Film 30, depuis مزرعة',
     ]);
   });
 });
@@ -244,7 +210,7 @@ describe('an account that expires, or comes back, while Home shows', () => {
   /** The words of the focused card. */
   const focusedCard = (s: HomeHarness): string | undefined => {
     const active = document.activeElement;
-    return ['continue', 'movies', 'series', 'channels', 'upnext']
+    return ['continue', 'movies', 'series', 'channels']
       .flatMap((id) => rowOf(s, id))
       .find(({ button }) => button === active)?.spoken;
   };
@@ -261,7 +227,7 @@ describe('an account that expires, or comes back, while Home shows', () => {
     expect(focusedCard(s)).toMatch(/^Film 3.*from مزرعة$/);
     sync(() => home.back(BACKUP));
     await settle();
-    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3']);
+    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3', 'Series 40']);
     expect(focusedCard(s)).toMatch(/^Film 3.*from مزرعة$/);
   });
 
@@ -283,7 +249,7 @@ describe('an account that expires, or comes back, while Home shows', () => {
     sync(() => home.expire(BACKUP));
     await settle();
     expect(s.titles()).not.toContain('Favourite series');
-    expect(s.focused()).toBe('s/tile.live');
+    expect(s.focused()).toBe('s/row.movies');
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -307,7 +273,7 @@ describe('an account that expires, or comes back, while Home shows', () => {
     expect(focusedCard(s)).toMatch(/from Backup$/);
     sync(() => home.expire(BACKUP));
     await settle();
-    expect(s.titles()).toEqual(['Start here']);
+    expect(s.titles()).toEqual([]);
     expect(s.focused()).toBe('s/tile.live');
   });
 });
@@ -325,12 +291,7 @@ describe('the view changed in the chooser (US-69 AC10)', () => {
       s.shell.context.navigation.reopen();
     });
     await settle();
-    expect(s.titles()).toEqual([
-      'Continue watching',
-      'Favourite channels',
-      'Favourite films',
-      'Browse',
-    ]);
+    expect(s.titles()).toEqual(['Continue', 'On now', 'Favourite films']);
     expect(s.focused()).toBe('s/row.continue');
     expect(s.host.querySelector('main')?.textContent).not.toContain('from');
     sync(() => {
@@ -338,7 +299,7 @@ describe('the view changed in the chooser (US-69 AC10)', () => {
       s.shell.context.navigation.reopen();
     });
     await settle();
-    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3']);
+    expect(s.cards('continue')).toEqual(['Film 1', 'Film 1', 'Film 3', 'Series 40']);
     expect(s.focused()).toBe('s/row.continue');
     expect(document.activeElement).toBe(rowOf(s, 'continue')[0]?.button);
   });
@@ -366,6 +327,5 @@ describe('one account chosen, or saved (US-69 AC8)', () => {
     const s = await startHome({ household: home });
     expect(s.cards('continue')).toEqual(['Film 1']);
     expect(rowOf(s, 'continue')[0]?.spoken).not.toContain('from');
-    expect(s.host.querySelector(`.${cardStyles['account'] ?? 'none'}`)).toBeNull();
   });
 });
