@@ -22,7 +22,7 @@ The one Android app of ADR-0021 exists: phone, tablet and Android TV, with Salon
 | 2 | Nobody on the network can answer for that host: a redirect to it fails, its own files still load | a | emulator |
 | 3 | The app sends 03 §7.3's CSP with `connect-src 'self'` on the page and its worker, and the WebView obeys | a | unit, emulator |
 | 4 | Navigation elsewhere, `window.open` and downloads go nowhere | a | emulator, with a server that must hear nothing |
-| 5 | WebView under 83: one native screen says so with the version found, and opens the store's page; the page isn't loaded | a | emulator with a really old WebView (Android 8) |
+| 5 | WebView under 83: one native screen says so with the version found, and opens the store's page; the page isn't loaded | a | emulators with a really old WebView (Android 9) and with none (Android 8) |
 | 6 | The renderer's loss (`chrome://crash`) gives a new WebView on the same screen; three in two minutes: a screen with "Try again" | a | emulator, unit |
 | 7 | Logcat holds neither `USER` nor `PASS` after failed calls, posters, a worker's error and console lines | a | emulator |
 | 8 | Nothing to Google, nothing in a backup, no debugging port (§10) | a | unit (manifest) |
@@ -54,7 +54,7 @@ Also: this brief, `docs/toolchain-lock.md` (Gradle's versions). **Must not touch
 
 **Versions** (each at least 14 days old on 2026-12-26; the set `AND-00` built, without Compose and Media3): JDK 17, Gradle 9.9.3 by its checksum, Android Gradle Plugin 9.5.3 with Kotlin 2.5.0, build-tools 36.0.0, `minSdk 26`, `compileSdk` and `targetSdk 36`, androidx.webkit 1.18.0, activity 1.13.0, core 1.18.0; tests: Robolectric 4.18.1, JUnit 4.13.2, androidx.test runner 1.7.0 and ext-junit 1.3.0. **No Gradle wrapper:** the workflow fetches that one Gradle and checks its SHA-256.
 
-**The workflow** has its own name and isn't required. It runs when `apps/android`, the contract or the workflow changes, and by hand. One job builds the web, the three apps and the unit tests; then the emulators, side by side: Android TV 11, an Android 16 phone, and Android 8 with its WebView 58.
+**The workflow** has its own name and isn't required. It runs when `apps/android`, the contract or the workflow changes, and by hand. One job builds the web, the three apps and the unit tests; then the emulators, side by side: Android TV 11 (WebView 90), an Android 16 phone, Android 9 with a WebView under 83, and Android 8 without one.
 
 ## 6. Dependencies
 `AND-01` (done). `AND-03` writes the page's side at the same time: until it is there the app opens today's page, which can't reach a provider (`connect-src 'self'`). The tests speak to the bridge from an inert page of their own.

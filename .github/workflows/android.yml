@@ -118,11 +118,16 @@ jobs:
             image: system-images;android-36;google_apis;x86_64
             device: pixel_6
             tests: -e notClass household.salon.app.OldWebViewTest
-          # The oldest Android we take, with the WebView it came with.
-          - name: Android 8, old WebView
+          # A WebView of 2018, under the floor of 83.
+          - name: Android 9, old WebView
+            image: system-images;android-28;default;x86
+            device: pixel
+            tests: -e class household.salon.app.OldWebViewTest#anOldWebViewGetsAPlainScreenWithTheVersionFound
+          # The oldest Android we take. On this image it finds no WebView at all.
+          - name: Android 8, no WebView
             image: system-images;android-26;default;x86_64
             device: pixel
-            tests: -e class household.salon.app.OldWebViewTest
+            tests: -e class household.salon.app.OldWebViewTest#aDeviceWithoutAWebViewIsToldSo
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
