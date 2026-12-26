@@ -6,6 +6,7 @@
 //   loads for as long as something is on its way.
 // - Sort is there once nothing more comes: an order over a part would move the cards with each list. An
 //   entry starts in Salon's order, and the device keeps no other one.
+// - The genres under a year are rows as the countries are, once the home server has counted them.
 // - An entry that only an index knows says so when the home server doesn't answer (./rules.tsx).
 // - Favourites, the card opened and its page, Next film and the marks are the accounts together's.
 // - The rail's last row is the providers' own categories, where a list is as its provider made it.
@@ -16,6 +17,7 @@ import type {
   ItemOrder,
   ReadingState,
   SalonEntryVisit,
+  SalonRow,
   SalonTitlesState,
   TitleCard,
   TitleCardsVisit,
@@ -102,11 +104,14 @@ export function createSalonModel(
   {
     lists: { library, cards: byTitle, cardMemory, copyOf },
     salon,
+    genres,
     toProvider,
   }: {
     /** The library, the stars and the copies: the accounts' together. */
     readonly lists: TogetherLists;
     readonly salon: SalonTitleLists;
+    /** Those counted under a year, kept while the section is there. */
+    readonly genres: Map<string, readonly SalonRow[]>;
     /** The last row: the providers' own categories. */
     readonly toProvider: () => void;
   },
@@ -202,6 +207,10 @@ export function createSalonModel(
       // It has more to come again: the cards are in Salon's order, and so is Sort when it is back.
       if (now.s === 'ready' && now.reading.rest !== 'none') order.set('provider');
       titles.set(now);
+      // A genre's own answer names none: those of its year stay.
+      if (by === undefined && now.s === 'ready' && now.narrowBy !== undefined) {
+        rail.under(of.category.id, now.narrowBy);
+      }
     };
     stopEntry = opened.state.subscribe(follow);
     follow();
@@ -224,6 +233,7 @@ export function createSalonModel(
     ctx,
     salon: { rails, entryIn: salon.entryIn, hide: salon.hide },
     asked: askedFirst(),
+    genres,
     toProvider,
     accounts() {
       const one = own();

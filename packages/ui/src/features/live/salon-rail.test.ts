@@ -6,7 +6,7 @@ import { browseEn } from '../browse/messages.en.ts';
 import { browseFr } from '../browse/messages.fr.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
-import { entryIdOf, FAVOURITES_ROW, salonRows, TO_PROVIDER } from './salon-rail.ts';
+import { entryIdOf, FAVOURITES_ROW, genreNamed, salonRows, TO_PROVIDER } from './salon-rail.ts';
 import { entry, railOf } from './salon.test-support.ts';
 import { salonName } from './salon-words.ts';
 
@@ -47,6 +47,40 @@ describe('the rows', () => {
     expect(entryIdOf('live/ar/general/ma')).toBe('live/ar/general');
   });
 
+  it('the genres counted under a year, while it or one of them is open', () => {
+    const state = railOf([entry('movie/all/2026', 1), entry('movie/fr/comedy', 2)]);
+    if (state.s !== 'ready') throw new Error('not ready');
+    const { rail: films } = state;
+    const known = new Map([
+      [
+        'movie/all/2026',
+        [
+          { by: { by: 'theme', id: 'action' }, lists: null },
+          { by: { by: 'theme', id: 'drama' }, lists: null },
+        ] as const,
+      ],
+    ]);
+    const rows = (open: string) => salonRows(films, open, false, known);
+    const open = rows('movie/all/2026');
+    expect(open.map(({ id }) => id)).toEqual([
+      'movie/all/2026',
+      'movie/all/2026/action',
+      'movie/all/2026/drama',
+      'movie/fr/comedy',
+      TO_PROVIDER.id,
+    ]);
+    expect(rows('movie/all/2026/drama')).toEqual(open);
+    expect(rows('movie/all/2026/drama')[1]).toBe(open[1]);
+    expect(rows('movie/fr/comedy')).toHaveLength(3);
+  });
+
+  it('a genre is known by its row’s ID, under a year alone', () => {
+    expect(genreNamed('movie/all/2026/action')?.by).toEqual({ by: 'theme', id: 'action' });
+    expect(genreNamed('movie/all/2026/news')).toBeUndefined();
+    expect(genreNamed('movie/all/2026')).toBeUndefined();
+    expect(genreNamed('movie/ar/action/eg')).toBeUndefined();
+  });
+
   it('a row that didn’t change is the same object: nothing is drawn again', () => {
     const open = salonRows(rail(), 'live/ar/general', true);
     expect(salonRows(rail(), 'live/ar/general/eg', true).every((row, i) => row === open[i])).toBe(
@@ -68,7 +102,7 @@ describe('the names', () => {
   const name = (id: string, country?: 'eg', inRail = false, messages: object = liveEn): string => {
     const category = salonCategoryOf(id);
     if (category === undefined) throw new Error(id);
-    return salonName(category, country)(
+    return salonName(category, country && { by: 'country', id: country })(
       t(messages as Record<string, unknown>) as Translator['t'],
       inRail,
     );
@@ -115,6 +149,31 @@ describe('the names', () => {
         expect(name(`${kind}/ar/${theme}`, undefined, false, messages)).not.toContain('undefined');
       }
     }
+  });
+
+  it('“all kinds” of a language’s films is short in the rail, where the whole name is cut', () => {
+    const general = (messages: object, inRail: boolean): string =>
+      name('movie/fr/general', undefined, inRail, {
+        ...messages,
+        ...(messages === liveFr ? browseFr : browseEn),
+      });
+    expect(general(liveFr, true)).toBe('Français · Tout');
+    expect(general(liveEn, true)).toBe('French · All');
+    expect(general(liveFr, false)).toBe('Français · Tous genres');
+  });
+
+  it('a genre under a year: alone in the rail, whole over the films', () => {
+    const year = salonCategoryOf('movie/all/2026');
+    if (year === undefined) throw new Error('no year');
+    const said = salonName(year, { by: 'theme', id: 'action' });
+    const words = ((key: MessageKey, arg?: string) => {
+      const message = (browseFr as Record<string, unknown>)[key];
+      return typeof message === 'function'
+        ? (message as (of?: string) => string)(arg)
+        : String(message);
+    }) as Translator['t'];
+    expect(said(words, true)).toBe('Action');
+    expect(said(words, false)).toBe('Films 2026 · Action');
   });
 
   it('a year of films is said by its number', () => {
