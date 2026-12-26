@@ -1,7 +1,7 @@
 /* Design tokens (UI-02a; the new look: UI-13a, OD-22): every value of UX §2 as a custom property with
    a semantic name (UX §2.1). The only file with raw colours (04 §3.2), written as plain literals so
-   that something else than a web page can read them. The names of v2 stay, as roles: a screen that
-   nobody has redrawn is repainted by this file alone. Values are in rem of the root font size:
+   that something else than a web page can read them. The names are roles. Values are in rem
+   of the root font size:
    - `:root` holds the desktop values and everything the modes share;
    - `[data-ui='touch']` (phone, tablet) and `[data-ui='tv']` override only what differs. The UI
      mode (US-15) sets `data-ui` on the root element; without it the page is in the desktop family.
@@ -115,8 +115,7 @@
   /* The lamp's light on the wall (UX §2.2, §2.12): the stops of one ellipse, from the lamp's heart to
      the wall, one set per section, for `radial-gradient(ellipse … at …, var(--wall-light))`; and how
      strongly the lamp burns, the opacity of the layer that holds it. The heart is a token of its own:
-     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. The
-     phone and the Fold paint them behind a screen that is redrawn (UI-13c); the TV will (UI-13b). */
+     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. */
   --wall-light-heart: rgb(255 154 102 / 96%);
   --wall-light-hot: rgb(255 79 120 / 96%);
   --wall-light:
