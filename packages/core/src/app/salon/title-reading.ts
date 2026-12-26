@@ -15,10 +15,11 @@
 //   have is one card. When that changes, the cards are made again.
 // - **A title marked adult** shows in the entry of the adult lists and in no other, whatever the adult
 //   switch says, and neither does a card with a copy marked so, another account's or not: it leaves
-//   when the list with that copy is read (ADR-0024 §1).
+//   when the list with that copy is read (ADR-0024 §1). It is known from then on, in memory and for as
+//   long as the entry is kept: read again, it doesn't come back until the marked copy does.
 // - A list read anew, or one that leaves, makes the cards again. While the person is among them they keep
 //   their order, and what is new goes to the end (`placeCards`).
-import { itemKeyOf, type AccountId, type CardMatch, type ItemKey } from '../../domain/index.ts';
+import { itemKeyOf, type AccountId, type CardMatch } from '../../domain/index.ts';
 import { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from '../sources/cards/join.ts';
 import { placeCards } from '../sources/cards/place.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
@@ -66,6 +67,23 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
   let before: readonly TitleCard[] = NO_CARDS;
   /** The entry that is open is the one of the adult lists. */
   let isAdultEntry = false;
+  /** The entry that is open, or was last. */
+  let opened = '';
+  /** What is known to be marked adult in it: the titles, those of their cards, and the cards' keys. */
+  const leftOut = new Set<string>();
+
+  const isLeftOut = ({ key, sources }: TitleCard): boolean =>
+    leftOut.size > 0 && (leftOut.has(key) || sources.some(({ itemKey }) => leftOut.has(itemKey)));
+
+  function withoutAdult(cards: readonly TitleCard[]): readonly TitleCard[] {
+    if (leftOut.size === 0) return cards;
+    return cards.filter((card) => {
+      if (!isLeftOut(card)) return true;
+      leftOut.add(card.key);
+      for (const { itemKey } of card.sources) leftOut.add(itemKey);
+      return false;
+    });
+  }
 
   /** They stay as they are: their copies without a year join nothing, as those of an index. */
   function putFirst(join: CardJoin): void {
@@ -86,12 +104,7 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
     let growing: string | null = null;
     /** By list: whether its account was alone in the entry when it was added. */
     const wasOnly = new Map<string, readonly [AccountId, boolean]>();
-    /** The titles marked adult in a list of an ordinary entry: they are joined, to know their cards. */
-    const marked = new Set<ItemKey>();
-    const isOut = ({ sources }: TitleCard): boolean =>
-      sources.some(({ itemKey }) => marked.has(itemKey));
-    const rows = (): readonly TitleCard[] =>
-      (cards ??= marked.size === 0 ? join.cards() : join.cards().filter((card) => !isOut(card)));
+    const rows = (): readonly TitleCard[] => (cards ??= withoutAdult(join.cards()));
     return {
       rows,
       isCurrent: () => joins === together.get(),
@@ -110,8 +123,8 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
         };
         const waiting: KeyedCopy[] = [];
         const adult = isAdultEntry ? [] : given.filter((item) => item.adult === true);
-        for (const { kind, id } of adult) marked.add(itemKeyOf(libraryKey, kind, id));
-        // First, so that no other copy of the same list shows before them.
+        for (const { kind, id } of adult) leftOut.add(itemKeyOf(libraryKey, kind, id));
+        // They are joined too, to know their cards. First, so that no other copy of the same list shows before them.
         const all =
           adult.length === 0 ? shown : [...adult, ...shown.filter((item) => item.adult !== true)];
         const isWhole = await inSlices(
@@ -166,6 +179,9 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
     open(kind, lists, after = NO_CARDS) {
       if (after !== before) readers[kind].forget();
       before = after;
+      const entry = `${kind} ${lists.key}`;
+      if (entry !== opened) leftOut.clear();
+      opened = entry;
       isAdultEntry = lists.members.some(({ category }) => isAdult(category));
       readers[kind === 'movie' ? 'series' : 'movie'].forget();
       return readers[kind].open(lists);
@@ -174,6 +190,8 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
       readers.movie.forget();
       readers.series.forget();
       before = NO_CARDS;
+      leftOut.clear();
     },
+    isLeftOut,
   };
 }

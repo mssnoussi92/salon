@@ -45,7 +45,14 @@ import { groupCategories, memberOf, type AccountCategories } from '../sources/gr
 import { isAdult } from '../sources/shown.ts';
 import type { CategoryGroup, CategoryGroupMember } from '../sources/types.ts';
 import { whereOfEntry } from './questions.ts';
-import type { SalonBlock, SalonEntry, SalonPlace, SalonRail, SalonRow } from './types.ts';
+import type {
+  IndexEntries,
+  SalonBlock,
+  SalonEntry,
+  SalonPlace,
+  SalonRail,
+  SalonRow,
+} from './types.ts';
 
 /** One account's lists of the kind, each judged by its library, and what else may place them. */
 export interface SalonAccount extends AccountCategories {
@@ -76,6 +83,8 @@ export interface RailOptions {
    */
   readonly isSettled?: boolean;
   readonly signals?: SignalRules;
+  /** Films and series: the entries that an index says and no list (`IndexEntries.now`). */
+  readonly byIndex?: ReturnType<IndexEntries['now']>;
 }
 
 export interface ArrangedRail extends RailEntries {
@@ -195,9 +204,8 @@ function saidBy(accounts: readonly SalonAccount[], o: RailOptions, years: readon
     if (list.isAdult) {
       // Alone, whatever its name says. A title that is marked adult in an ordinary list isn't seen from
       // here. `itemsShown` leaves it out of every list while adult categories are hidden; while they show
-      // it stands in its own list, or in this entry when an index answers (./questions.ts). That index may
-      // also know of such titles where no list is adult: the entry is there then too once the rail asks
-      // it, `lists` null (X6d).
+      // it stands in this entry when an index answers (./questions.ts), also where no list is adult:
+      // `lists` is null then (./index-entries.ts).
       add('all', 'adult', list);
       continue;
     }
@@ -336,7 +344,13 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
     salonCategory(kind, group, about).id;
   const isOff = (id: SalonCategoryId): boolean => choices.hidden.includes(id);
 
-  /** Undefined: no list says it. */
+  /** An index says it, or did when the entry came. */
+  function isByIndex(id: SalonCategoryId): boolean {
+    const is = o.byIndex?.(id);
+    return is === 'there' || (is === 'may' && were.has(id));
+  }
+
+  /** Undefined: no list says it, and no index. */
   function entryOf(
     category: SalonCategory,
     folded: readonly ThemeId[] = [],
@@ -346,10 +360,12 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
       group,
       [about, ...folded].flatMap((one) => said.get(idOf(group, one))?.lists ?? []),
     );
-    if (all.length === 0) return undefined;
+    const isOnIndex = (): boolean =>
+      isByIndex(id) || folded.some((theme) => isByIndex(idOf(group, theme)));
+    if (all.length === 0 && !isOnIndex()) return undefined;
     const entry: SalonEntry = {
       category,
-      lists: groupOf(id, all),
+      lists: all.length === 0 ? null : groupOf(id, all),
       where: whereOfEntry(category, o.year, folded),
       narrowBy: rowsOf(category, all),
       folded,
@@ -360,11 +376,12 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
 
   /** The entries of a group, decided now. */
   function decided(group: SalonGroup): readonly SalonEntry[] {
-    const isIn = (about: ThemeId | FilmYear): boolean => said.has(idOf(group, about));
+    const isIn = (about: ThemeId | FilmYear): boolean =>
+      said.has(idOf(group, about)) || isByIndex(idOf(group, about));
     const isShown = (about: ThemeId | FilmYear): boolean => !isOff(idOf(group, about));
     if (group === 'all') {
-      const shown = years.filter(isShown);
-      return shown.flatMap((year) => entryOf(salonCategory(kind, group, year)) ?? []);
+      const shown = [...years, 'top' as const].filter(isShown);
+      return shown.flatMap((about) => entryOf(salonCategory(kind, group, about)) ?? []);
     }
     const themes = THEMES_OF[kind].filter((theme) => isIn(theme) && isShown(theme));
     // "Others" taken off the rail would take with it what folds: nothing does then.
@@ -397,7 +414,8 @@ export function arrangeRail(accounts: readonly SalonAccount[], o: RailOptions): 
     if (isOff(category.id)) return [];
     const now = entryOf(category, folded);
     if (now !== undefined) return [now];
-    if (lists === null || lists.members.every(mayStay)) return [entry];
+    if (lists === null) return o.byIndex?.(category.id) === 'no' ? [] : [entry];
+    if (lists.members.every(mayStay)) return [entry];
     const less = (group: CategoryGroup): CategoryGroup => ({
       ...group,
       members: group.members.filter(mayStay),
