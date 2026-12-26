@@ -81,21 +81,37 @@ export function sourceWords(
   }
 }
 
-/** An offer's words: the account it plays from, and why it isn't a sure match (05 §4.11.7). */
+/** An offer in words (05 §4.11.7). */
+export interface OfferWords {
+  /** The account it plays from. */
+  readonly words: string;
+  /** The same in short, where three offers share a phone held sideways: the account's name. */
+  readonly short: string;
+  /** Why it isn't a sure match. */
+  readonly note: string | undefined;
+  /** All of it: its name. */
+  readonly full: string;
+}
+
 export function offerWords(
   run: SourcesRun,
   offer: SourceCandidate,
   accounts: Accounts,
   t: Translator['t'],
-): string {
+): OfferWords {
   const { ctx } = run.failure;
   const label = copyLabel(offer, ctx.origin ?? ctx);
+  const nickname = nicknameOf(accounts, offer.accountId);
   // The failed copy's own account: another version, known by the card (CORE-20).
-  const words =
-    offer.accountId === ctx.accountId
-      ? t('player.sources.version')
-      : t('player.sources.offer', nicknameOf(accounts, offer.accountId));
-  return label === null ? words : `${words} · ${t(COPY_LABEL_KEYS[label])}`;
+  const own = offer.accountId === ctx.accountId;
+  const words = own ? t('player.sources.version') : t('player.sources.offer', nickname);
+  const note = label === null ? undefined : t(COPY_LABEL_KEYS[label]);
+  return {
+    words,
+    short: own ? t('player.sources.version.short') : isolate(nickname),
+    note,
+    full: note === undefined ? words : `${words} · ${note}`,
+  };
 }
 
 /**
@@ -126,7 +142,7 @@ export function SourceOffers(props: {
     <Button
       key={`${offer.accountId}-${offer.itemKey}`}
       id={`offer-${String(i)}`}
-      label={offerWords(run, offer, accounts, t)}
+      label={offerWords(run, offer, accounts, t).full}
       onPress={() => sources.choose(offer)}
       class={styles.offer}
     />

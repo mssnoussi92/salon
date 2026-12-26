@@ -77,7 +77,7 @@ export function TableFrame(props: TableFrameProps) {
           props.words
         ) : (
           <div class={styles.halt}>
-            <HaltBlock halt={halt} model={model} lying={!tall} />
+            <HaltBlock halt={halt} model={model} lying={!tall} side={layout === 'side'} />
             <ScrollHint />
           </div>
         )}

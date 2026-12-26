@@ -272,6 +272,20 @@
   max-inline-size: calc(50% - var(--space-2));
 }
 
+/* On a phone held sideways that share is small: two lines for the name and one for the note. The line under
+   them gives half of the room back to the wall. */
+.places.narrow {
+  min-block-size: 4.5rem;
+}
+
+.places.inLine.narrow > .offers > * {
+  block-size: 3.75rem;
+}
+
+.places.narrow + .line {
+  min-block-size: var(--type-body-line);
+}
+
 /* The closed Fold: two words on one line need the icons' room. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
 @media (width <= 379px) {
@@ -280,6 +294,15 @@
   }
 
   .stacked > :not(:only-child) > * {
+    margin-inline-start: 0;
+  }
+
+  /* An offer's account, whole. */
+  .places:not(.inLine) .offers svg {
+    display: none;
+  }
+
+  .places:not(.inLine) .offers > * > * {
     margin-inline-start: 0;
   }
 }

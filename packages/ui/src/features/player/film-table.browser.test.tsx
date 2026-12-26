@@ -9,6 +9,7 @@ import {
   type AccountView,
   type CatalogueService,
   type OtherSourcesState,
+  type SourceCandidate,
 } from '@salon/core/app';
 import {
   accountIdFromBytes,
@@ -112,6 +113,8 @@ const catalogue = {
 } as unknown as CatalogueService;
 
 const NAMES = ['Example Account', 'Backup', 'The summer house'] as const;
+/** They differ at their end only: a name that is cut there says nothing. */
+const ALIKE = ['Example Account 1', 'Example Account 2', 'Example Account 3', 'Example Account 4'];
 const idOf = (i: number): AccountId =>
   i === 0 ? contextOf(FILM).accountId : accountIdFromBytes(new Array<number>(16).fill(7 + i));
 const view = (nickname: string, i: number): AccountView => ({
@@ -152,7 +155,7 @@ async function open(
   mode: UiMode,
   size: readonly [number, number],
   locale: Locale,
-  accounts: 1 | 3 = 3,
+  names: readonly string[] | 1 | 3 = 3,
 ): Promise<{ p: Player; ctx: PlayContext; policy: Policy }> {
   await browser.viewport(size[0], size[1]);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
@@ -165,7 +168,7 @@ async function open(
     sources: () => ({
       state: policy,
       notice: writable(null),
-      accounts: writable(NAMES.slice(0, accounts).map(view)),
+      accounts: writable((typeof names === 'number' ? NAMES.slice(0, names) : names).map(view)),
       lineOf,
       listWith,
       list: () => null,
@@ -239,6 +242,9 @@ function faults(p: Player): string[] {
         wrong.push(
           `${name}: its word is cut, ${String(word.scrollWidth)} in ${String(word.clientWidth)}`,
         );
+      // Letters may reach a pixel or two over their line; a line that is cut is 20 px.
+      if (word.scrollHeight > word.clientHeight + 8 && word.clientHeight > 1)
+        wrong.push(`${name}: a line of its words is cut`);
     }
     for (const other of all.slice(i + 1)) {
       const apart =
@@ -360,6 +366,68 @@ describe('a failure, in words and in keys (05 §4.14)', () => {
         }
         expectSaid(three.p, mode);
       });
+    }
+  }
+});
+
+describe('the offers of "Ask me" (05 §4.11.7): which account each one plays from can be read', () => {
+  /** Account `i`'s copy; `differs`: with the longest note, "Other language version". */
+  const copyOf = (i: number, level: SourceCandidate['level'] = 'exact'): SourceCandidate => {
+    const item = { ...FILM, id: `${FILM.id}-${String(i)}` };
+    const { itemKey } = contextOf(item);
+    return { accountId: idOf(i), item, itemKey, level, langHint: [] };
+  };
+  const keys = (p: Player): HTMLElement[] => [
+    ...p.host.querySelectorAll<HTMLElement>('[data-focus-id*="offer-"]'),
+  ];
+  for (const [mode, width, height] of [...SCREENS, ['touch', 915, 412] as const]) {
+    for (const locale of LOCALES) {
+      it.each([
+        ['sure', 'exact', 1],
+        ['not sure', 'differs', 1],
+        // Of the failed copy's own account: "Play another version".
+        ['another version first', 'differs', 0],
+      ] as const)(
+        `${mode} ${String(width)}×${String(height)}, ${locale}: one, two, three, %s`,
+        async (_, level, first) => {
+          const scene = await open('film', mode, [width, height], locale, ALIKE);
+          const { p, ctx, policy } = scene;
+          await play(p);
+          await fail(scene);
+          const failure = { ctx, error: FAILED, external: [] };
+          const offers = [0, 1, 2].map((i) => copyOf(first + i, level));
+          let before: DOMRect[] = [];
+          for (const count of [1, 2, 3]) {
+            const some = offers.slice(0, count);
+            p.act(() =>
+              policy.set({
+                s: 'offers',
+                failure,
+                offers: some,
+                ...(count < 3 && { looking: true }),
+              }),
+            );
+            await atRest();
+            const shown = keys(p);
+            expect(shown).toHaveLength(count);
+            expect(faults(p)).toEqual([]);
+            for (const [i, key] of shown.entries()) {
+              const name = ALIKE[first + i] ?? '';
+              const own = first + i === 0;
+              expect(key.textContent).toContain(own ? '' : name);
+              expect(key.getAttribute('aria-label')).toContain(
+                own
+                  ? WORDS[locale]['player.sources.version']
+                  : WORDS[locale]['player.sources.offer'](name),
+              );
+            }
+            // One that comes moves none of those there.
+            const now = shown.map(box);
+            expect(now.slice(0, before.length)).toEqual(before);
+            before = now;
+          }
+        },
+      );
     }
   }
 });

@@ -112,6 +112,7 @@ export const playerFr = {
   'player.sources.notice': (nickname: string) =>
     `Lecture depuis «\u00a0${isolate(nickname)}\u00a0»`,
   'player.sources.version': 'Lire une autre version',
+  'player.sources.version.short': 'Autre version',
   'player.sources.version.next': 'Une autre version prend le relais',
   'player.sources.version.now': 'Lecture d’une autre version',
   'player.sources.title': 'Autres sources',

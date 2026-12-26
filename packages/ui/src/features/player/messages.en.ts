@@ -159,6 +159,8 @@ export const playerEn = {
   'player.sources.notice': (nickname: string) => `Now playing from “${isolate(nickname)}”`,
   /** The same account's other version (CORE-20): an offer, a try by itself, the notice. */
   'player.sources.version': 'Play another version',
+  /** In short, on an offer of a phone held sideways. */
+  'player.sources.version.short': 'Another version',
   'player.sources.version.next': 'Another version takes over',
   'player.sources.version.now': 'Now playing another version',
   /** ⋯ More's entry and the sheet's title. */

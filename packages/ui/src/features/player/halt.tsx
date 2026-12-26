@@ -380,24 +380,27 @@ export function HaltBlock(props: {
   readonly model: PlayerModel;
   /** The table is wider than tall. */
   readonly lying: boolean;
+  /** A phone held sideways: its offers have a third of a narrow line. */
+  readonly side: boolean;
 }) {
-  const { halt, model, lying } = props;
+  const { halt, model, lying, side } = props;
   const { run, note } = halt;
   if (run === null || model.sources === null) {
     return (
       <div class={styles.block}>{note !== undefined && <p class={styles.line}>{note}</p>}</div>
     );
   }
-  return <Sources run={run} model={model} lying={lying} />;
+  return <Sources run={run} model={model} lying={lying} side={side} />;
 }
 
 interface SourcesProps {
   readonly run: SourcesRun;
   readonly model: PlayerModel;
   readonly lying: boolean;
+  readonly side: boolean;
 }
 
-function Sources({ run, model, lying }: SourcesProps) {
+function Sources({ run, model, lying, side }: SourcesProps) {
   const { t } = useTranslator();
   const { sources } = model;
   const stops = useStore(sources?.stops ?? NO_STOPS);
@@ -430,20 +433,25 @@ function Sources({ run, model, lying }: SourcesProps) {
       {thread && <Stops model={model} stops={stops} lying={lying} />}
       {(offers.length > 0 || roomy) && (
         <div
-          class={cx(styles.places, lying && styles.inLine)}
+          class={cx(styles.places, lying && styles.inLine, side && styles.narrow)}
           data-places={Math.min(PLACES, accounts.length)}
         >
           <FocusZone id="sources" layout="row" class={styles.offers} rememberLast={false}>
-            {offers.map((offer, i) => (
-              <Key
-                key={`${offer.accountId}-${offer.itemKey}`}
-                id={`offer-${String(i)}`}
-                icon="play"
-                label={offerWords(run, offer, accounts, t)}
-                word={offerWords(run, offer, accounts, t)}
-                onPress={() => sources.choose(offer)}
-              />
-            ))}
+            {offers.map((offer, i) => {
+              const { words: long, short, note, full } = offerWords(run, offer, accounts, t);
+              return (
+                <Key
+                  key={`${offer.accountId}-${offer.itemKey}`}
+                  id={`offer-${String(i)}`}
+                  icon="play"
+                  label={full}
+                  word={side ? short : long}
+                  note={note}
+                  offer
+                  onPress={() => sources.choose(offer)}
+                />
+              );
+            })}
           </FocusZone>
         </div>
       )}

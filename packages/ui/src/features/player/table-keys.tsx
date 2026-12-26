@@ -20,6 +20,10 @@ export interface KeyProps {
   readonly word?: string;
   /** What it is set to, after its word: "Audio French". */
   readonly value?: string;
+  /** An offer (05 §4.11.7): its word may take two lines, or one with its note under it. */
+  readonly offer?: boolean;
+  /** Under its word, smaller: why an offer isn't sure. */
+  readonly note?: string | undefined;
   /** The icon after the word: what goes on, as Next film. */
   readonly ahead?: boolean;
   /** The thing to do, in the lamp's colours (05 §2.16). */
@@ -33,7 +37,7 @@ export interface KeyProps {
 
 /** A key of the table: its icon, and its word where there is room for one. */
 export function Key(props: KeyProps) {
-  const { icon, label, word, value, order, sheet } = props;
+  const { icon, label, word, value, note, order, sheet } = props;
   const ref = useFocusItem(props.id, order === undefined ? {} : { order });
   return (
     <button
@@ -43,6 +47,8 @@ export function Key(props: KeyProps) {
         styles.key,
         word === undefined && styles.round,
         props.ahead === true && styles.ahead,
+        props.offer === true && styles.offer,
+        note !== undefined && styles.hasNote,
         props.main === true && styles.main,
         props.class,
         ...CONTROL,
@@ -53,7 +59,15 @@ export function Key(props: KeyProps) {
       onClick={props.onPress}
     >
       <Icon name={icon} />
-      {word !== undefined && <span class={cx(styles.word, truncate)}>{word}</span>}
+      {word !== undefined && note === undefined && (
+        <span class={cx(styles.word, props.offer === true ? styles.wraps : truncate)}>{word}</span>
+      )}
+      {note !== undefined && (
+        <span class={cx(styles.word, styles.noted)}>
+          <span class={truncate}>{word}</span>
+          <span class={cx(styles.note, truncate)}>{note}</span>
+        </span>
+      )}
       {value !== undefined && (
         <bdi class={cx(styles.value, truncate)} dir="auto">
           {value}
