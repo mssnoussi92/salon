@@ -50,6 +50,11 @@ export interface SmartListDeps {
    * comes late moves none on the first screen (US-72). Absent: none.
    */
   readonly keep?: number;
+  /**
+   * Once there are cards, the accounts that answer within this are put in together: to join the pages of
+   * 22 accounts takes 20 ms and more, at each answer. Absent: each at once.
+   */
+  readonly drawEveryMs?: number;
 }
 
 export interface SmartList {
@@ -119,6 +124,7 @@ export function createSmartList({
   answered,
   serverOf,
   keep = 0,
+  drawEveryMs,
 }: SmartListDeps): SmartList {
   const { view, accounts, indexes, clock, log } = deps;
   const state = writable(LOADING, sameState);
@@ -147,6 +153,8 @@ export function createSmartList({
   let hasStayed = false;
   /** The questions that are open. */
   let round = new AbortController();
+  /** Answers wait to be put in (`drawEveryMs`). */
+  let stopPutting: Unsubscribe | undefined;
   /** `togetherMs` is over since the accounts were asked together. */
   let isLate = true;
   /** When a first page was asked; undefined once the log has said how long they took. */
@@ -315,6 +323,14 @@ export function createSmartList({
   }
 
   function endOfAsking(): void {
+    const isLast = !parts.some(({ isAsking }) => isAsking);
+    if (drawEveryMs === undefined || shown.length === 0 || isLast) putIn();
+    else stopPutting ??= clock.after(drawEveryMs, putIn);
+  }
+
+  function putIn(): void {
+    stopPutting?.();
+    stopPutting = undefined;
     update();
     if (askedAt === undefined || parts.some(isBeginning)) return;
     log.info('smart: the accounts have answered', {
@@ -344,6 +360,8 @@ export function createSmartList({
 
   function endRound(): void {
     for (const part of parts) part.isCut ||= part.isAsking;
+    stopPutting?.();
+    stopPutting = undefined;
     round.abort();
     round = new AbortController();
   }
@@ -462,6 +480,8 @@ export function createSmartList({
   }
 
   function close(): void {
+    // What has come is in the list when it is opened again.
+    if (stopPutting !== undefined) putIn();
     current = null;
     held = 0;
     for (const stop of [...stops, stopLine]) stop();

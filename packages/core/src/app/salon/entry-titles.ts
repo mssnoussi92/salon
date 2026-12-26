@@ -170,6 +170,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         of: (one) => answers.of(togetherOf(one.id), what),
         serverOf,
         keep: limits.aheadCards,
+        drawEveryMs: limits.drawEveryMs,
       });
     }
 
