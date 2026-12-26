@@ -640,16 +640,17 @@
   margin-block-start: var(--space-2);
 }
 
-/* One level down there are no tabs over it: its words stand under its icon, in a table 16 px wider. */
+/* One level down there are no tabs over it: its words stand under its icon, in a table 24 px wider:
+   88 px hold "Enregistrer" and "maintenant" in the system's font too, before the app's has come. */
 .side:not(.withTabs) {
-  inline-size: calc(5.5rem + var(--safe-area-start));
+  inline-size: calc(6rem + var(--safe-area-start));
 }
 
 .keyTall {
   --focus-ring-radius: var(--radius-md);
 
   flex-direction: column;
-  inline-size: 5rem;
+  inline-size: 5.5rem;
   padding-block-start: var(--space-2);
   padding-block-end: var(--space-3);
   border-radius: var(--radius-md);

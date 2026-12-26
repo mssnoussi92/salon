@@ -3,7 +3,7 @@
 // words are whole, and every step of the remote stays on screen. Placeholders only.
 import { page as browser } from 'vitest/browser';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { addAppLook } from '../../shell/app-look.test-support.ts';
 import {
   expectFocusShown,
   expectKeysWhole,
@@ -25,7 +25,7 @@ import {
   sync,
 } from './test-support.tsx';
 
-beforeAll(addGlobalStyles);
+beforeAll(addAppLook);
 afterEach(() => {
   stopAccounts();
   window.scrollTo(0, 0);

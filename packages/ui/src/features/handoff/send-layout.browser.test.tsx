@@ -3,7 +3,7 @@
 // and the new account's form. Placeholders only.
 import { page as browser } from 'vitest/browser';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { addAppLook } from '../../shell/app-look.test-support.ts';
 import {
   expectKeysWhole,
   expectNothingSideways,
@@ -13,7 +13,7 @@ import {
 import { atRest } from '../../shell/test-support.tsx';
 import { fakeSendDeps, startSend, stopSend, view } from './send-test-support.tsx';
 
-beforeAll(addGlobalStyles);
+beforeAll(addAppLook);
 afterEach(() => {
   stopSend();
   window.scrollTo(0, 0);

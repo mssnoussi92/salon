@@ -6,6 +6,7 @@
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { addAppLook } from '../../shell/app-look.test-support.ts';
 import {
   expectKeysWhole,
   expectNothingSideways,
@@ -14,10 +15,6 @@ import {
   type Words,
 } from '../../shell/layout.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
-import baseCss from '../../styles/base.css?raw';
-import focusRingCss from '../../styles/focus-ring.css?raw';
-import statesCss from '../../styles/states.css?raw';
-import tokensCss from '../../styles/tokens.css?raw';
 import {
   idOf,
   row,
@@ -27,12 +24,7 @@ import {
   type ReceiveHarness,
 } from './receive.test-support.tsx';
 
-beforeAll(() => {
-  // The global stylesheet, its four parts in its order, ahead of the CSS Modules (as the root has).
-  const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
-  document.head.prepend(global);
-});
+beforeAll(addAppLook);
 afterEach(() => {
   stopReceive();
   window.scrollTo(0, 0);

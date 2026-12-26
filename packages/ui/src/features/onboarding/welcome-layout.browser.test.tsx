@@ -4,7 +4,7 @@
 import { writable } from '@salon/core/ports';
 import { page as browser } from 'vitest/browser';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
+import { addAppLook } from '../../shell/app-look.test-support.ts';
 import {
   expectFocusShown,
   expectKeysWhole,
@@ -17,7 +17,7 @@ import { atRest } from '../../shell/test-support.tsx';
 import { fillAndSubmit, FR_LABELS, startForm, stopForms } from './account-form-test-support.tsx';
 import { startWelcome, stopWelcomes } from './test-support.tsx';
 
-beforeAll(addGlobalStyles);
+beforeAll(addAppLook);
 afterEach(() => {
   stopWelcomes();
   stopForms();
