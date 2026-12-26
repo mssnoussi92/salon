@@ -92,6 +92,35 @@
   white-space: nowrap;
 }
 
+/* Its middle gives way first, to nothing if need be, then its start; its end is whole. The factor is that
+   high because an ellipsis comes as soon as a part misses a fraction of a pixel. `pre`: each part keeps the
+   space where it begins. */
+.yields {
+  display: flex;
+  white-space: pre;
+}
+
+.before,
+.gives,
+.after {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+}
+
+.before {
+  flex: 0 1 auto;
+}
+
+.gives {
+  flex: 0 1000000 auto;
+}
+
+.after {
+  flex: none;
+  max-inline-size: 100%;
+}
+
 .smallPrint {
   margin-block-start: var(--space-4);
   font-size: var(--type-body-size);
@@ -131,6 +160,18 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* Each line's bar in its line's place: 0.6 of it, the rest around it. */
+.waiting {
+  inline-size: 100%;
+  cursor: default;
+}
+
+.waitingLine {
+  block-size: calc(var(--type-body-lg-line) * 0.6);
+  margin-block-start: calc(var(--type-body-lg-line) * 0.2);
+  margin-block-end: calc(var(--type-body-lg-line) * 0.2);
 }
 
 /* Two in a window under 1,280 px, where the keys take a second line. */
@@ -312,8 +353,10 @@
   line-height: 2.375rem;
 }
 
+/* Its ring stays clear of the line over it. */
 :root[data-ui='tv'] .plot {
   max-inline-size: 46rem;
+  margin-block-start: 1.125rem;
 }
 
 :root[data-ui='tv'] .three {

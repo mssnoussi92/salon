@@ -12,6 +12,7 @@ import { byClass } from '../../components/test-support.tsx';
 import { atRest } from '../../shell/test-support.tsx';
 import { liveFr } from './messages.fr.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
+import sheetStyles from './channel-sheet.module.css';
 import frame from './frame.module.css';
 import styles from './page.module.css';
 import {
@@ -263,7 +264,7 @@ describe('a channel’s sheet', () => {
       sync(() => l.row(ARABIC).dispatchEvent(menu));
       await atRest();
       const dialog = document.querySelector('[role="dialog"]');
-      const plate = box(byClass(dialog ?? document, styles, 'sheetPlate'));
+      const plate = box(byClass(dialog ?? document, sheetStyles, 'art'));
       const name = box(dialog?.querySelector('h2'));
       const close = box(dialog?.querySelector('[data-focus-id$="live-channel.close"]'));
       expect([plate.width, plate.height]).toEqual([80, 64]);

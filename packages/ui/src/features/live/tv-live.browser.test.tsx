@@ -1,6 +1,6 @@
-// Live TV's stage on the TV in Arabic (UI-21; 05 §7.6, §7.8) and its focused star, in a real Chromium with
+// Live TV's stage on the TV in Arabic (UI-21; 05 §7.6, §7.8) and a favourite's star, in a real Chromium with
 // the real stylesheets: every row's words start on one side whatever their script, a name too long for its
-// room is cut at its own end, no letter's tail is cut, and the star is drawn in ink on the focus's linen.
+// room is cut at its own end, no letter's tail is cut, and the star keeps its place on the focus's linen.
 // happy-dom lays nothing out, so tv-live.test.tsx checks what is written and this file where it stands.
 // Placeholders only: made-up names, no provider.
 import { accountIdFromBytes, type ItemSummary } from '@salon/core/domain';
@@ -24,7 +24,15 @@ import {
   SPARE,
   type SavedAccount,
 } from './grouped.test-support.ts';
-import { cached, categories, channels, settle, startLive, stopLive } from './test-support.tsx';
+import {
+  cached,
+  categories,
+  channels,
+  programme,
+  settle,
+  startLive,
+  stopLive,
+} from './test-support.tsx';
 import type { Live } from './test-support.tsx';
 
 const LATIN = 'Example channel';
@@ -184,7 +192,7 @@ describe("the wall's words in Arabic (05 §7.8)", () => {
   });
 });
 
-describe("the wall's words and ⋯ (05 §3.6)", () => {
+describe("the wall's words and the window (05 §3.6)", () => {
   it.each(['ltr', 'rtl'] as const)('%s: they end before it, a long name cut', async (dir) => {
     for (const long of [LONG, Array.from({ length: 9 }, () => LATIN).join(' ')]) {
       const l = await together(5, dir, () => long);
@@ -193,35 +201,73 @@ describe("the wall's words and ⋯ (05 §3.6)", () => {
       // Its two lines, and there was a third (05 §2.4).
       expect(name.getBoundingClientRect().height).toBe(96);
       expect(name.scrollHeight).toBeGreaterThan(96 + 40);
-      const more = l.host.querySelector('main [aria-haspopup="menu"]');
-      if (more === null || line.parentElement === null) throw new Error('no ⋯ or no words');
-      const [words, key] = [line.parentElement, more].map((each) => each.getBoundingClientRect());
-      if (words === undefined || key === undefined) throw new Error('no boxes');
-      const between = dir === 'ltr' ? key.left - words.right : words.left - key.right;
+      const arch = l.host.querySelector('main [data-stage="window"]');
+      if (arch === null || line.parentElement === null) throw new Error('no window or no words');
+      const [words, plate] = [line.parentElement, arch].map((each) => each.getBoundingClientRect());
+      if (words === undefined || plate === undefined) throw new Error('no boxes');
+      const between = dir === 'ltr' ? plate.left - words.right : words.left - plate.right;
       expect(between).toBeGreaterThan(0);
       stopLive();
     }
   });
 });
 
-describe('the star under the focus (05 §2.8)', () => {
-  it("a channel that isn't a favourite: in ink on the linen, as the row's name", async () => {
-    const l = await onTv([LATIN, ARABIC]);
+describe('the star of a favourite (05 §2.16, §3.2)', () => {
+  it.each(['ltr', 'rtl'] as const)(
+    '%s: between what is on and the hour, on the linen at the same place',
+    async (dir) => {
+      const l = await together(5, dir);
+      l.press('right');
+      await atRest();
+      l.press('ok');
+      l.press('ok', 'up');
+      await atRest();
+      await settle();
+      await atRest();
+      const marks = [...l.host.querySelectorAll('main [data-favourite] [data-part="star"]')];
+      // The row, and the row drawn again on the focus's linen.
+      expect(marks).toHaveLength(2);
+      const [mark, copy] = marks.map((each) => each.getBoundingClientRect());
+      expect(mark?.width).toBe(64);
+      expect([copy?.left, copy?.top]).toEqual([mark?.left, mark?.top]);
+      const row = l.row('Channel 1').getBoundingClientRect();
+      const from = dir === 'ltr' ? (mark?.left ?? 0) - row.left : row.right - (mark?.right ?? 0);
+      expect(Math.round(from)).toBe(1078);
+    },
+  );
+});
+
+describe('the channel’s sheet (05 §2.16, §2.17)', () => {
+  it('760 wide on the inline end; six long programmes stand whole over its foot', async () => {
+    const accounts = fakeAccounts([MONDAY, BACKUP, SPARE]);
+    accounts.lists.rail.mockResolvedValue({ groups: [group('Example', 1, [MONDAY])], notes: [] });
+    accounts.lists.channels.mockResolvedValue({ rows: [row(source(1, MONDAY))], notes: [] });
+    const long = Array.from({ length: 9 }, () => LATIN).join(' ');
+    accounts.lists.nowNext.mockImplementation((_id, asked) =>
+      Promise.resolve(
+        new Map(
+          asked.map(({ id }) => [
+            id,
+            Array.from({ length: 9 }, (_, n) =>
+              programme('x', long, n * 1_800_000, (n + 1) * 1_800_000),
+            ),
+          ]),
+        ),
+      ),
+    );
+    await page.viewport(1920, 1080);
+    const l = await startLive({ uiMode: 'tv', accounts });
+    await settle();
+    l.clock.advance(1_000);
+    await settle();
     l.press('right');
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(document.activeElement?.getAttribute('data-part')).toBe('star');
-    // Drawn again on the focus's layer, over the one that has the focus.
-    const star = l.host.querySelector('main [aria-hidden="true"] > [data-part="star"]');
-    if (star === null) throw new Error('no star on the linen');
-    expect(getComputedStyle(star).visibility).toBe('visible');
-    expect(star.getAttribute('aria-pressed')).toBe('false');
-    // --color-text-inverse, 4.5 : 1 or more on the linen (styles.test.ts).
-    const ink = document.createElement('i');
-    document.body.append(ink);
-    ink.style.color = 'var(--color-text-inverse)';
-    expect(getComputedStyle(star).color).toBe(getComputedStyle(ink).color);
-    const mark = [...star.children].filter((each) => getComputedStyle(each).display !== 'none');
-    expect(mark).toHaveLength(1);
+    await atRest();
+    const sheet = document.querySelector('[role="dialog"]');
+    const box = sheet?.querySelector('[data-focus-id="live-channel"]')?.getBoundingClientRect();
+    expect([box?.left, box?.width, box?.height]).toEqual([1160, 760, 1080]);
+    const lines = [...(sheet?.querySelectorAll('li') ?? [])];
+    expect(lines).toHaveLength(6);
+    expect(lines[5]?.getBoundingClientRect().bottom).toBeLessThanOrEqual(1080 - 54);
   });
 });
 

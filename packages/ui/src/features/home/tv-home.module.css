@@ -1,101 +1,453 @@
-/* The TV's Home (US-16; 05 §3.2, §3.3, §4.5, §5.3 rule 4), as it was before the new look; loaded on the
-   TV alone. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). The kit's cards keep their own
-   look (05 §8.3); this sheet places them. The rails' sizes come from their layouts (tv-layouts.ts)
-   through two custom properties on each rail's box: --rail-block and --rail-pad-start. */
+/* The TV's Home (UI-14; UX §2.17, §3.2, §3.3, §4.5), loaded on the TV alone. One row at a time stands on
+   the table: each has the whole of it for its box, and only the one with `data-on` is drawn. TV px, 16 to a
+   rem. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). The line of time has physical left and
+   right: time runs left to right in every language (UX §7.7). */
 
-/* The page under the header (UI-07), with the safe area's margins: a clipped viewport the size of the
-   screen's box, whose track moves by one transform (05 §2.9). The page itself never scrolls. */
+/* From the table's edge, which the frame moves, to the TV's end. */
 .page {
-  overflow: hidden;
-  block-size: var(--screen-block-size, 100vh);
-  padding-block-start: var(--page-margin-block);
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
+
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inline-size: 100%;
+  color: var(--color-text-primary);
 }
 
-/* The sections' offsets are measured from the track (their offsetParent). */
-.track {
-  position: relative;
-  transition: transform var(--motion-base) var(--ease-out);
+.section {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+
+  /* Far past the TV's edge, where the table's box cuts it: neither drawn nor under a cursor. Not by
+     `visibility`, which every card and word of the row inherits: they would all be styled again. */
+  transform: translateY(400rem);
   will-change: transform;
 }
 
-/* ---- A row: its title, then its rail ---- */
-.section + .section {
-  margin-block-start: var(--space-6);
+.section[data-on] {
+  transform: none;
 }
 
-/* The rail's 24 TV px of ring room already sit between the title and the cards. */
-.rowTitle {
-  margin-block-end: 0;
+/* The row comes with the table, in one translation (UX §4.5): from "Continue" and back, as far as the
+   edge goes, 302. At once under a held key and with reduced motion, where the duration is 0. Each way has
+   its own frames: a variable for how far would be inherited by all of the row. */
+.section[data-on='rise'] {
+  animation: row-rises var(--motion-base) var(--ease-out);
 }
 
-/* The rail's box: as tall as its cards and their ring room, from just before the page margin (its
-   first card under the title) to the screen's inline end, so the next card shows cut at the edge. */
-.rail {
-  block-size: var(--rail-block);
-  margin-inline-start: calc(-1 * var(--rail-pad-start));
-  margin-inline-end: calc(-1 * var(--page-margin-inline));
+.section[data-on='sink'] {
+  animation: row-sinks var(--motion-base) var(--ease-out);
 }
 
-/* ---- The browse tiles: 256 × 144 TV px in one line (05 §3.3) ---- */
-
-/* The focused tile's ring and scale need room above it (05 §2.8). */
-.tilesTitle {
-  margin-block-end: var(--space-5);
+.section[data-on='down'] {
+  animation: row-from-under var(--motion-base) var(--ease-out);
 }
 
-/* Each tile keeps its own space: no flexbox gap. */
-.tiles {
-  display: flex;
-  flex-wrap: wrap;
+.section[data-on='up'] {
+  animation: row-from-over var(--motion-base) var(--ease-out);
 }
 
-.tile {
-  display: flex;
-  inline-size: 16rem;
-  margin-block-end: var(--space-5);
-  margin-inline-end: var(--space-5);
+@keyframes row-rises {
+  from {
+    transform: translateY(18.875rem);
+  }
 }
 
-.tile > * {
-  min-block-size: 9rem;
+@keyframes row-sinks {
+  from {
+    transform: translateY(-18.875rem);
+  }
 }
 
-/* "Favourites and anything you start watching will appear here." (05 §4.15.2), under the tiles. */
-.hint {
+@keyframes row-from-under {
+  from {
+    transform: translateY(12rem);
+  }
+}
+
+@keyframes row-from-over {
+  from {
+    transform: translateY(-6rem);
+  }
+}
+
+/* ---- The heading: 78 high; at its end, where Down goes ---- */
+.head {
+  position: relative;
   display: flex;
   align-items: center;
-  max-inline-size: var(--measure-plot);
-  margin-block-start: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-body-lg-size);
-  line-height: var(--type-body-lg-line);
+  justify-content: space-between;
+  box-sizing: border-box;
+  block-size: 4.875rem;
+  margin-inline-start: 6rem;
+  margin-inline-end: 6rem;
+  padding-block-start: 0.5rem;
 }
 
-.hint > svg {
-  flex-shrink: 0;
-  color: var(--color-text-tertiary);
+.heading {
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-2-line);
 }
 
-.hintText {
+.below {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-on-table);
+  font: inherit;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.below > :last-child {
+  margin-inline-start: 0.5rem;
+}
+
+/* ---- The rows of cards: from the safe area to the TV's edge, where the next card is cut ---- */
+.wideRail,
+.posterRail {
+  margin-block-start: 1.125rem;
+  margin-inline-start: 6rem;
+}
+
+.wideRail {
+  block-size: 14.0625rem;
+}
+
+.posterRail {
+  block-size: 19.3125rem;
+}
+
+/* A plate fills its place, whatever its shape; over a foot, the letters and the logo stand in what is left. */
+.plate,
+.footed {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, the same in both directions */
+  left: 0;
+  block-size: 100%;
+  padding-block-start: 0;
+  border-radius: inherit;
+}
+
+/* Over the plate's own rule, whichever stylesheet comes last. */
+.wideRail .plate,
+.wideRail .footed {
+  padding-block-start: 0;
+  border-radius: 0;
+}
+
+.wideRail .footed {
+  block-size: calc(100% - 3.9375rem);
+}
+
+.wideRail .footed > img {
+  padding-block-start: 1.5rem;
+  padding-block-end: 1.5rem;
+  padding-inline-start: 4.5rem;
+  padding-inline-end: 4.5rem;
+}
+
+.wideRail .plate > img {
+  padding-block-start: 3rem;
+  padding-block-end: 3rem;
+  padding-inline-start: 4.5rem;
+  padding-inline-end: 4.5rem;
+}
+
+/* On an ornament, over the title's plate: never to the picture's edges (UX §2.15). */
+.page .standing {
+  inline-size: calc(100% - 2 * var(--space-3));
+  margin-block-end: var(--space-3);
   margin-inline-start: var(--space-3);
 }
 
-/* ---- The library still reading after 500 ms: a row's skeleton (05 §4.15.1) ---- */
-.titleSkeleton {
-  max-inline-size: 16rem;
-  margin-block-end: var(--space-3);
+/* Under a card's thread (UX §2.15): the last 70 TV px. */
+.veil {
+  position: absolute;
+  bottom: 0;
+  inline-size: 100%;
+  block-size: 4.375rem;
+  background-image: linear-gradient(to top, var(--color-veil), var(--color-scrim-clear));
+  opacity: 0.85;
 }
 
-.skeletonRail {
+/* The foot of the channel's card: how far its programme is, and when it ends. */
+.foot {
+  position: absolute;
+  bottom: 0;
   display: flex;
-  overflow: hidden;
-  padding-inline-start: var(--rail-pad-start);
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 3.9375rem;
+  padding-inline-start: 1.375rem;
+  padding-inline-end: 1.375rem;
+  background-color: var(--color-veil);
 }
 
-.skeletonCard {
-  display: block;
-  flex: 0 0 auto;
-  margin-inline-end: var(--space-4);
+.footThread {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.footEnds {
+  flex: none;
+  margin-inline-start: 1.125rem;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 2rem;
+  white-space: nowrap;
+}
+
+/* ---- The evening grid (UX §2.17): plates of 140 × 96, rows of 96, 20 apart, the line of time from 266 to
+   1824 ---- */
+.hours,
+.lineBox {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: 10.625rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: 0;
+  block-size: 100%;
+}
+
+.hour {
+  position: absolute;
+  top: calc(50% - 0.75rem);
+  color: var(--color-text-on-table);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 2rem;
+  transform: translateX(-50%);
+}
+
+.nowHour {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lines {
+  position: relative;
+  margin-block-start: 1rem;
+  margin-inline-start: 6rem;
+}
+
+.lineBox {
+  top: -1.25rem;
+  block-size: calc(var(--rows) * 7.25rem + 1rem);
+}
+
+.nowLine {
+  position: absolute;
+  top: 0;
+  inline-size: 0.1875rem;
+  block-size: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent-2);
+  transform: translateX(-50%);
+}
+
+/* The dot the line starts from, and its soft light behind the rows. */
+.nowLine::after {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred on the line */
+  left: -0.375rem;
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  content: '';
+}
+
+.nowLine::before {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred on the line */
+  left: -5.9rem;
+  inline-size: 12rem;
+  block-size: 100%;
+  background-image: radial-gradient(
+    ellipse closest-side,
+    var(--color-glow),
+    var(--color-scrim-clear)
+  );
+  content: '';
+  opacity: 0.5;
+}
+
+.track {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* A layer each: a focus that moves draws two of them again, not the table. */
+.row {
+  position: relative;
+  contain: layout style;
+  block-size: 6rem;
+  margin-block-end: 1.25rem;
+  will-change: transform;
+}
+
+.row[data-off] {
+  visibility: hidden;
+}
+
+.rowKeys {
+  block-size: 100%;
+}
+
+.plateKey {
+  --focus-ring-radius: 1.375rem;
+
+  position: absolute;
+  top: 0;
+  inline-size: 8.75rem;
+  block-size: 6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1.375rem;
+  background-color: var(--color-plate-2);
+}
+
+.time {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: 10.625rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  right: 0;
+  block-size: 100%;
+}
+
+.piece,
+.bare,
+.next {
+  --focus-ring-radius: 1.375rem;
+
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background-color: transparent;
+  color: var(--color-text-on-table);
+  font: inherit;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+  text-align: start;
+}
+
+.piece {
+  background-color: var(--color-bg-surface-3);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Tinted from its start up to the hour it is; under the remote its past is a shade darker. */
+.piece::before {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the line of time, see above */
+  left: 0;
+  inline-size: var(--past);
+  block-size: 100%;
+  border-radius: 1.375rem 0 0 1.375rem;
+  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  content: '';
+  opacity: 0.5;
+}
+
+.runsOff {
+  border-radius: 1.375rem 0 0 1.375rem;
+}
+
+.pieceTitle {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.next,
+.bare {
+  max-inline-size: 60rem;
+}
+
+.nextTime {
+  flex: none;
+  margin-inline-end: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The browse tiles: 400 × 225, 44 apart, the fifth cut by the TV's edge ---- */
+.tiles {
+  margin-block-start: 5.5rem;
+  margin-inline-start: 6rem;
+}
+
+/* While the library is read, the cards' places under their heading. */
+.head + .tiles {
+  margin-block-start: 1.125rem;
+}
+
+.strip {
+  display: flex;
+  inline-size: max-content;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* The last one whole, up to the safe area. */
+.tiles[data-end] .strip {
+  transform: translateX(-28rem);
+}
+
+[dir='rtl'] .tiles[data-end] .strip {
+  transform: translateX(28rem);
+}
+
+.tile {
+  --icon-size-feature: 3.5rem;
+
+  inline-size: 25rem;
+  block-size: 14.0625rem;
+  margin-inline-end: 2.75rem;
+}
+
+.tile:last-child {
+  margin-inline-end: 0;
+}
+
+.tile > button {
+  --focus-ring-radius: 1.25rem;
+
+  block-size: 100%;
+  border-radius: 1.25rem;
+  background-color: var(--color-bg-surface-3);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-2-line);
+}
+
+.cardSkeleton {
+  block-size: 100%;
+  border-radius: var(--radius-poster);
 }

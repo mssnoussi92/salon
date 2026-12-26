@@ -21,7 +21,7 @@ import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
-import { isFavourites, starIdOf } from './lists.ts';
+import { isFavourites } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
 
@@ -51,6 +51,8 @@ export const TV_CATEGORIES: ListLayout = {
 
 /** The channel's plate comes into the window once the focus has rested (05 §2.9). */
 const WINDOW_REST_MS = 300;
+/** What loads is said after this long, as the kit's line does (05 §4.15.1). */
+const LOADING_MS = 500;
 
 export { RAIL_STEP_MS, railKey } from '../../shell/tv/rail.ts';
 export { TV_PLACES };
@@ -72,58 +74,43 @@ interface Row<R> extends PaintedTile<R> {
   write(row: R): void;
 }
 
-/** The rows of a channel list (05 §3.2): plate, number, name, what is on, "2 sources", star, "ends at 22:00". */
+/** The rows of a channel list (05 §3.2): plate, number, name, what is on, "2 sources", star, "ends at 22:00". The star is a mark: the channel's sheet adds and removes it. */
 export function channelRows<E extends LiveEntry, R>(
   model: LiveTv<E, R>,
   { images, translator, said }: RowTools,
 ): PaintedTiles<R> {
   const { t, format } = translator;
-  const draw = (starred: boolean): Row<R> => {
+  const draw = (): Row<R> => {
     let row: R | undefined;
     const nodes = made(
-      <>
-        <button type="button" class={tvStyles.channel} data-part="row">
-          <span class={tvStyles.plate} aria-hidden="true">
-            <span class={tvStyles.letters} data-part="letters" />
-            <img
-              class={tvStyles.logo}
-              data-part="logo"
-              width={92}
-              height={50}
-              alt=""
-              decoding="async"
-            />
-          </span>
-          <span class={cx(tvStyles.number, tabularNums)} data-part="number" />
-          <span class={tvStyles.name}>
-            <bdi dir="auto" class={truncate} data-part="name" />
-          </span>
-          <span class={tvStyles.programme}>
-            <bdi dir="auto" class={truncate} data-part="programme" />
-          </span>
-          <span class={tvStyles.sources} data-part="sources" aria-hidden="true" />
-          <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
-          <span class={visuallyHidden} data-part="also" />
-        </button>
-        {starred && (
-          <button
-            type="button"
-            class={tvStyles.star}
-            data-part="star"
-            aria-label={t('components.favourite')}
-          >
-            <span class={tvStyles.starOff}>
-              <Icon name="star" />
-            </span>
-            <span class={tvStyles.starOn}>
-              <Icon name="star-filled" />
-            </span>
-          </button>
-        )}
-      </>,
+      <button type="button" class={tvStyles.channel} data-part="row">
+        <span class={tvStyles.plate} aria-hidden="true">
+          <span class={tvStyles.letters} data-part="letters" />
+          <img
+            class={tvStyles.logo}
+            data-part="logo"
+            width={92}
+            height={50}
+            alt=""
+            decoding="async"
+          />
+        </span>
+        <span class={cx(tvStyles.number, tabularNums)} data-part="number" />
+        <span class={tvStyles.name}>
+          <bdi dir="auto" class={truncate} data-part="name" />
+        </span>
+        <span class={tvStyles.programme}>
+          <bdi dir="auto" class={truncate} data-part="programme" />
+        </span>
+        <span class={tvStyles.sources} data-part="sources" aria-hidden="true" />
+        <span class={tvStyles.star} data-part="star">
+          <Icon name="star-filled" />
+        </span>
+        <span class={cx(tvStyles.ends, tabularNums)} data-part="ends" />
+        <span class={visuallyHidden} data-part="also" />
+      </button>,
     );
     const control = part(nodes, 'row');
-    const second = starred ? part(nodes, 'star') : undefined;
     const letters = part(nodes, 'letters');
     const say = {
       letters: words(letters),
@@ -140,9 +127,6 @@ export function channelRows<E extends LiveEntry, R>(
     control.addEventListener('click', () => {
       if (row !== undefined) model.play(row);
     });
-    second?.addEventListener('click', () => {
-      if (row !== undefined) model.toggleFavourite(row);
-    });
     const put = (next: R): void => {
       row = next;
       const item = model.itemOf(next);
@@ -157,15 +141,13 @@ export function channelRows<E extends LiveEntry, R>(
       const sources = model.across === undefined ? undefined : said(model.across.sourcesOf(next));
       control.toggleAttribute('data-sources', sources !== undefined);
       say.sources(sources?.count ?? '');
-      say.also(sources?.also ?? '');
-      const pressed = model.starred.get()(next) ? 'true' : 'false';
-      if (second !== undefined && second.getAttribute('aria-pressed') !== pressed)
-        second.setAttribute('aria-pressed', pressed);
+      const favourite = model.starred.get()(next);
+      control.toggleAttribute('data-favourite', favourite);
+      say.also(`${sources?.also ?? ''}${favourite ? `, ${t('components.favourite')}` : ''}`);
     };
     return {
       nodes,
       control,
-      ...(second === undefined ? {} : { second }),
       logo,
       write: put,
       show(next) {
@@ -181,23 +163,22 @@ export function channelRows<E extends LiveEntry, R>(
   return paintedTiles<R, Row<R>>(
     {
       tile: draw,
-      focus(starred) {
+      focus() {
         // The row again, in ink on its linen, with the chevron that says "Right gives more".
         const [over] = made(
           <div class={tvStyles.linen}>
             <div class={tvStyles.linenRow}>
               <Icon name="chevron-end" />
             </div>
-            <div class={tvStyles.linenStar} />
           </div>,
         );
-        if (over === undefined) throw new Error('no linen');
-        const twin = draw(starred);
-        over.append(...twin.nodes);
+        const on = over?.firstElementChild;
+        if (over === undefined || on == null) throw new Error('no linen');
+        const twin = draw();
+        on.append(...twin.nodes);
         return {
           over,
-          show(item, _index, second, tile) {
-            over.classList.toggle(tvStyles.onStar ?? '', second);
+          show(item, _index, _second, tile) {
             twin.write(item);
             twin.logo.follow(tile?.logo);
           },
@@ -229,10 +210,16 @@ function together(stores: readonly ReadableStore<unknown>[], changed: () => void
 
 /**
  * The wall of Live TV (05 §4.6): what is on the channel the remote is on, or its name; with the remote
- * on the categories, the open one and how many channels it has. The channel's plate in the window. None
- * of it is read by a screen reader: the row says it.
+ * on the categories, the open one and how many channels it has, or what loads. At the line's end whose
+ * channels they are, when the accounts aren't together. The channel's plate in the window. None of it is
+ * read by a screen reader: the row, the title and the line over the list say it.
  */
-export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: LiveTv<E, R> }) {
+export function LiveWall<E extends LiveEntry, R>(props: {
+  readonly model: LiveTv<E, R>;
+  /** The account the screen, or a failure on it, is about under All accounts; null: no words. */
+  readonly from: string | null;
+}) {
+  const { model, from } = props;
   const { clock } = useApp();
   const { engine, scoped } = useFocusEngine();
   const { t, format } = useTranslator();
@@ -243,25 +230,33 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
     const row = (): R | undefined => {
       const at = engine.focused.get();
       const list = model.listId.get();
-      const on = at?.id === scoped(list) || at?.id === scoped(starIdOf(list));
-      return model.channels.get()[on ? (at?.index ?? 0) : model.entryIndex()];
+      const on = at?.id === scoped(list) ? at.index : undefined;
+      return model.channels.get()[on ?? model.entryIndex()];
     };
-    const say = (): WallWords => {
+    /** What the wall says of the channels; `late`: they have been loading for a while. */
+    const what = (late: boolean): WallWords => {
       const entry = model.selected.get();
       const category =
-        entry === null ? '' : isFavourites(entry) ? t('live.favourites') : entry.name;
+        entry === null
+          ? t('header.tab.live')
+          : isFavourites(entry)
+            ? t('live.favourites')
+            : entry.name;
       const list = model.list.get();
-      if (engine.focused.get()?.id === scoped('rail')) {
-        if (list.s !== 'ready') return { title: category, facts: '' };
-        const count = t('live.count', list.channels.length);
-        const spans = model.across?.spans.get() ?? 1;
-        return {
-          title: category,
-          facts: spans < 2 ? count : `${count}, ${t('live.accounts', spans)}`,
-        };
-      }
       const now = row();
-      if (now === undefined) return { title: category, facts: '' };
+      if (now === undefined || engine.focused.get()?.id === scoped('rail')) {
+        if (list.s === 'ready') {
+          const count = t('live.count', list.channels.length);
+          const spans = model.across?.spans.get() ?? 1;
+          return {
+            title: category,
+            facts: spans < 2 ? count : `${count}, ${t('live.accounts', spans)}`,
+          };
+        }
+        const loads = late && loading();
+        const words = entry === null ? t('live.loading.categories') : t('live.loading', category);
+        return { title: category, facts: loads ? words : '' };
+      }
       const item = model.itemOf(now);
       const { now: on, next } = nowNextAt(
         model.programmes.get().get(model.epgKeyOf(now)),
@@ -274,26 +269,57 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
         facts: next === undefined ? facts : `${facts} ${t('live.wall.next', isolate(next.title))}`,
       };
     };
-    return { row, say };
-  }, [model, engine, scoped, t, format]);
+    const loading = (): boolean =>
+      model.rail.get().s === 'loading' || model.list.get().s === 'loading';
+    const say = (late: boolean): WallWords => {
+      const { title, facts } = what(late);
+      const whose = from === null ? '' : t('live.from', from);
+      return { title, facts: [facts, whose].filter((words) => words !== '').join(' · ') };
+    };
+    return { row, say, loading };
+  }, [model, from, engine, scoped, t, format]);
 
   useLayoutEffect(() => {
     const board = new WallBoard(clock, 1024, false);
     host.current?.append(board.node);
     let rest: Unsubscribe | undefined;
+    let wait: Unsubscribe | undefined;
+    let late = false;
+    const say = (): void => board.say(() => wall.say(late));
+    /** While a category loads the window keeps the last plate: the light doesn't jump. */
+    const place = (): void => {
+      if (!wall.loading()) setShown(() => wall.row());
+    };
     const follow = (): void => {
-      board.say(wall.say);
+      if (!wall.loading()) {
+        wait?.();
+        wait = undefined;
+        late = false;
+      } else {
+        wait ??= clock.after(LOADING_MS, () => {
+          late = true;
+          say();
+        });
+      }
+      say();
       rest?.();
-      rest = clock.after(WINDOW_REST_MS, () => setShown(() => wall.row()));
+      rest = clock.after(WINDOW_REST_MS, place);
     };
     follow();
-    setShown(() => wall.row());
-    const stops = [engine.focused, model.list, model.channels, model.programmes, model.now].map(
-      (store: ReadableStore<unknown>) => store.subscribe(follow),
-    );
+    place();
+    const stops = [
+      engine.focused,
+      model.rail,
+      model.selected,
+      model.list,
+      model.channels,
+      model.programmes,
+      model.now,
+    ].map((store: ReadableStore<unknown>) => store.subscribe(follow));
     return () => {
       stops.forEach((stop) => stop());
       rest?.();
+      wait?.();
       board.leave();
       board.node.remove();
     };
@@ -303,16 +329,18 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
   return (
     <>
       <div ref={host} />
-      <div class={tvStyles.window} aria-hidden="true" data-stage="window">
-        <Artwork
-          name={item?.title ?? ''}
-          src={item?.image}
-          shape="logo"
-          width={294}
-          height={210}
-          class={tvStyles.pane}
-        />
-      </div>
+      {item !== undefined && (
+        <div class={tvStyles.window} aria-hidden="true" data-stage="window">
+          <Artwork
+            name={item.title}
+            src={item.image}
+            shape="logo"
+            width={294}
+            height={210}
+            class={tvStyles.pane}
+          />
+        </div>
+      )}
     </>
   );
 }

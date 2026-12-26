@@ -27,6 +27,11 @@ export const showEn = {
   'show.episodes.count': (n: number) => plural('en', n, { one: '# episode', other: '# episodes' }),
   /** An episode row: "4 · The Episode Title", "Episode 4" without one (US-33 AC2). */
   'show.episode.title': (n: string, title: string) => `${n} · ${isolate(title)}`,
+  /** On an episode's card, on the TV (05 §4.9). */
+  'show.episode.code': (n: string) => `E${n}`,
+  /** The two sheets of the TV's More (05 §4.8, §4.9). */
+  'show.about': 'About this series',
+  'show.about.episode': 'About this episode',
   'show.episode.untitled': (n: string) => `Episode ${n}`,
   /** A started episode's place (05 §4.9: "12:30 of 44:00"), at the end of its title line. */
   'show.episode.progress': (at: string, of: string) => `${at} of ${of}`,

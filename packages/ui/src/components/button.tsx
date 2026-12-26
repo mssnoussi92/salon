@@ -18,6 +18,11 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 interface ButtonBase extends FocusableProps {
   /** The visible label, from the catalogue; an icon-only button's accessible name. */
   readonly label: string;
+  /**
+   * The accessible name where it says more than the label, which it holds (05 §4.8: "Resume", named
+   * "Resume from 42:10").
+   */
+  readonly name?: string | undefined;
   /** Default `secondary`, a plain key. `primary`: the lamp's colours, on touch and desktop; `destructive`: danger words. */
   readonly variant?: ButtonVariant;
   readonly icon?: IconName;
@@ -95,7 +100,7 @@ function ButtonView(props: Rendered) {
           INTERACTION_CLASSES.control,
           props.class,
         )}
-        aria-label={iconOnly === true ? label : undefined}
+        aria-label={props.name ?? (iconOnly === true ? label : undefined)}
         aria-disabled={disabled ? 'true' : undefined}
         aria-describedby={describedBy}
         aria-busy={loading ? 'true' : undefined}

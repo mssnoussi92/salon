@@ -187,11 +187,14 @@ describe('the warning, then the other app (SEC-04; US-45 AC1, AC4)', () => {
         }),
     });
     while (d.focused() !== 'options') d.press('right');
-    for (let i = 0; i < 2; i += 1) {
-      d.press('ok');
-      d.press('ok', 'up');
-      await settle();
-    }
+    d.press('ok');
+    d.press('ok', 'up');
+    await settle();
+    // The sheet's first row is "About this film"; the next one is this one's.
+    d.press('down');
+    d.press('ok');
+    d.press('ok', 'up');
+    await settle();
     await proceed(d);
     expect(statusText()).toBe(streamLinkEn['link.app.opening']);
     sync(() => give({ result: 'opened' }));

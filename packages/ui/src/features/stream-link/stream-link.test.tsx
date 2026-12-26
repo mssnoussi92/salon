@@ -100,11 +100,14 @@ async function copyFromMore(d: Detail, by: 'mouse' | 'keys' = 'mouse'): Promise<
     return;
   }
   while (d.focused() !== 'options') d.press('right');
-  for (let i = 0; i < 2; i += 1) {
-    d.press('ok');
-    d.press('ok', 'up');
-    await settle();
-  }
+  d.press('ok');
+  d.press('ok', 'up');
+  await settle();
+  // The sheet's first row is "About this film"; the next one is this one's.
+  d.press('down');
+  d.press('ok');
+  d.press('ok', 'up');
+  await settle();
 }
 
 /** Continue on the warning, by the mouse; the link dialog opens and asks for the link. */
