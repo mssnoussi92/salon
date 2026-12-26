@@ -10,6 +10,7 @@ import {
   expectKeysWhole,
   expectNothingSideways,
   SCREENS,
+  walk,
   type Words,
 } from '../../shell/layout.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
@@ -56,6 +57,9 @@ const focusedBox = (): DOMRect => {
   return element.getBoundingClientRect();
 };
 
+/** lean-qr's first load, on a machine that runs the whole suite. */
+const COLD = { timeout: 5_000 };
+
 async function start(
   mode: UiMode,
   width: number,
@@ -66,7 +70,7 @@ async function start(
   const page = await startReceive({ uiMode: mode, locale });
   await vi.waitFor(() => {
     expect(document.querySelector('svg[data-modules]')).not.toBeNull();
-  });
+  }, COLD);
   await atRest();
   return page;
 }
@@ -148,6 +152,31 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
       expect(page.focused()).toBe('keep');
     });
   }
+
+  it('tv 1920×1080: twenty accounts, one slow and one refused: every stop on screen, Keep always in sight', async () => {
+    const page = await start('tv', 1920, 1080, 'fr-FR');
+    sync(() =>
+      page.receiver.receive(
+        Array.from({ length: 20 }, (_, i) => {
+          if (i === 4) return row(5, { result: 'checking' });
+          if (i === 9) return row(10, { result: 'refused', ticked: false, canKeep: false });
+          return row(i + 1);
+        }),
+      ),
+    );
+    await atRest();
+    expect(page.focused()).toBe('keep');
+    const keep = focusedBox();
+    // Checking: Keep waits for the slow one, and keeps the focus.
+    expect(document.activeElement?.textContent).toMatch(/19 sur 20/);
+    const stops = await walk(page, 'up', 'tv');
+    expect(stops).toHaveLength(22);
+    expect(stops[stops.length - 1]).toBe('all');
+    expect(boxOf(document.querySelector('[data-focus-id$="/keep"]')).top).toBeCloseTo(keep.top, 0);
+    // The refused one is a stop, so that its reason is read; it can't be ticked.
+    expect(page.boxes()[10]?.getAttribute('aria-disabled')).toBe('true');
+    expectNothingSideways();
+  });
 
   it('touch 412×915: the rows stack, Keep shows, nothing sideways', async () => {
     const page = await start('touch', 412, 915);

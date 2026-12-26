@@ -208,7 +208,7 @@ export function deferred<T>(): Deferred<T> {
 
 /** The stand-in Home's and About's headings. */
 export const HOME_HEADING = 'Home';
-export const ABOUT_HEADING = 'About Salon';
+const ABOUT_HEADING = 'About Salon';
 /** The stand-in Accounts manager (US-06), where a replace of another account goes back to. */
 export const ACCOUNTS_HEADING = 'Accounts';
 

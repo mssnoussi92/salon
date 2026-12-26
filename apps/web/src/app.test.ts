@@ -376,7 +376,7 @@ describe('startApp', () => {
 
   it('speaks the device language: French when it starts with fr (US-61 AC2)', async () => {
     await start(browser('8080', { language: 'fr-FR' }));
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
     expect(document.body.textContent).toContain('Préproduction');
     expect(html.getAttribute('lang')).toBe('fr');
     expect(html.getAttribute('dir')).toBe('ltr');
@@ -386,11 +386,13 @@ describe('startApp', () => {
     const memory = createMemoryStorage();
     const started = await start(browser(''), { storage: memory });
     await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     const title = document.querySelector('#app h1');
     type('Server address', 'http://provider.example:8080');
 
     await started.shell.context.i18n.choose('fr');
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Ajouter un compte'));
     // The same screen with what was typed (US-61 AC2: without losing the current screen).
     expect(document.querySelector('#app h1')).toBe(title);
     const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
@@ -405,7 +407,7 @@ describe('startApp', () => {
     // A reload on the same English browser: French before the library opens.
     await start(browser(''), { storage: memory });
     expect(html.getAttribute('lang')).toBe('fr');
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
   });
 
   it('a test-mode build opened with ?lang=pseudo shows the pseudo-locale (US-61 AC1)', async () => {
@@ -475,7 +477,7 @@ describe('startApp', () => {
     ]);
     // Back on the desktop: the same form, with what was typed.
     await started.ui.choose('desktop');
-    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    await vi.waitFor(() => expect(heading()).toBe(FORM));
     const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
     expect(server?.value).toBe('http://provider.example:8080');
     await started.ui.choose('tv');
@@ -635,6 +637,8 @@ describe('the saved account (WSK-02)', () => {
     const started = await start(browser(''), { storage: none });
     await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(started.session.keeping).toBe('page');
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     expect(document.body.textContent).toContain('your details stay on this page only');
   });
 });
