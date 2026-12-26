@@ -4,6 +4,27 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-34 · Arabic films without the subtitled ones, a year at the end of a title, and the categories wanted with the film database (2026-12-26)
+Owner decisions, given in chat on 2026-12-26, after a look at "Arabic, New arrivals" on the TV. Recorded by the orchestrator.
+
+**Decisions:**
+1. **Films and series with subtitles are in "Subtitled" alone.** A provider's list "Arabic, subtitled" stood under Arabic too, and brought foreign films there. When "Subtitled" is switched off, such a list stays under its language, as before: nothing is lost.
+2. **A year alone at the end of a title is read as its year** (`Title - 2026`, `Title | 2026`) when the provider's own field gives none. This amends OD-19 item 3. A year with nothing before it but a space (`Title 2026`) still needs the provider's own to say the same.
+3. **Both now,** before the Android app: small corrections of what is there. The rest waits for the film database (OD-33 point 1).
+4. **The categories wanted with the film database.** Point 1.2 of OD-33 is written from this list:
+   - by the year of release, one category a year from 2020 on, then one a decade (2010 to 2019, 2000 to 2009, and so on);
+   - each of them for Arabic, English, French, Asian, Turkish, Indian and Spanish films, and the same for series; in Arabic also Egyptian, Tunisian, Khaliji, and Syrian and Lebanese;
+   - a Top 500 by IMDb's ratings, only with titles that the household's accounts have;
+   - on the TV the language first, then the year or the decade; the genre, the rating and "available in French" or "in Arabic" are filters there.
+
+**How** (the orchestrator's part, which it can change):
+- **A list whose name says "foreign", "Asian", "Indian" or "Turkish" films leaves Arabic too,** for "Other languages", when it is an Arabic list or one that says no language: it is there for the same reason as point 1. One dubbed into Arabic stays under Arabic. A list that says nothing of it (`AR | NEW MOVIES`) stays as it is until the film database (ADR-0024 §1, §4, §6; AM-76).
+- **The last field only,** from 1900 to 2035. A title that ends in a dash and a year of its own loses it, which is accepted: the raw name is still in "About this film" (US-29 AC3).
+- **What is stored is read again by itself:** the lists on a device from the names it has, the home server's indexes at the next preparation (OD-30 item 2).
+- **For point 4:** IMDb's own list is a Top 250; one of 500 is made from its published ratings, whose terms are read first. If they don't allow it, the film database's own ratings make the list.
+
+---
+
 ## OD-33 · The order of the next features, and "Salon anywhere" in mind from now on (2026-12-26)
 Owner decisions, given in chat on 2026-12-26, after OD-32. Recorded by the orchestrator.
 
@@ -265,7 +286,7 @@ Owner decision, given in chat on 2026-12-22, when round 14 was put on staging fo
 **Decision:**
 1. **The work goes on during the test.** Round 15's screens (`US-69b`, `US-69c`, the visible part of `US-29b`) start now. This replaces the last sentence of OD-18 item 3. What the owner reports on round 14 comes first as it arrives, and may change some of the new screens.
 2. **On the phone, Last channel gets an icon of its own** in the player. The button had only an arrow to the left there, which can be taken for Back.
-3. **A year without brackets in a title** ("Title 2021 4K") goes only when the provider's own year for that film or series is the same one; it is then shown once, as the year. In any other case the title keeps it.
+3. *(amended by OD-34 point 2)* **A year without brackets in a title** ("Title 2021 4K") goes only when the provider's own year for that film or series is the same one; it is then shown once, as the year. In any other case the title keeps it.
 
 ---
 
