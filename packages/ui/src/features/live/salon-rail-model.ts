@@ -12,7 +12,8 @@
 //   under a finger or the mouse too within a second, since only the rows under the one pressed move.
 //   Later they wait for these to leave. Never while the focus is on another row: the next one that opens
 //   has its own.
-// - The providers' categories are the last row: it opens on OK or a tap, never by the focus.
+// - The providers' categories are the last row: it opens on OK or a tap, never by the focus. So does the
+//   row that shows the rest of the lists under "Others".
 import type {
   GroupNote,
   SalonEntry,
@@ -36,6 +37,8 @@ import {
   filtersOf,
   genreNamed,
   genresOf,
+  isInRest,
+  isMoreId,
   rowOf,
   salonEntriesOf,
   salonRows,
@@ -135,6 +138,8 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   let { asked } = host;
   /** The rail has shown with an entry open. */
   let isOpen = false;
+  /** The entry whose lists all show (its "Show all"): until another one opens. */
+  let allOf: string | null = null;
   /** The second for the account in use, and for the entry asked for, has gone by. */
   let isDue = false;
   let stopWaiting: Unsubscribe | undefined;
@@ -190,7 +195,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     const entries = salonEntriesOf(now);
     const first = entries.map(rowOf).find((row) => row !== null) ?? null;
     if (current === null) return first ?? (host.hasFavourites() === true ? FAVOURITES_ROW : null);
-    const shown = salonRows(now, current.id, host.hasFavourites() === true, genres);
+    const shown = salonRows(now, current.id, host.hasFavourites() === true, genres, allOf);
     const same =
       shown.find(({ id }) => id === current.id) ??
       shown.find(({ id }) => id === entryIdOf(current.id));
@@ -212,7 +217,8 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   function publish(now: SalonRail, isOpening = false): void {
     isBehind = false;
     isUnderBehind = false;
-    let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true, genres);
+    const openId = selected.get()?.id ?? null;
+    let shown = salonRows(now, openId, host.hasFavourites() === true, genres, allOf);
     const before = rail.get();
     if (before.s === 'ready') {
       if (!isOpening && isHeld()) {
@@ -310,6 +316,9 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   function choose(row: SalonRailEntry): void {
     pause.cancel();
     openedAt = clock.monotonic();
+    const entryId = entryIdOf(row.id);
+    if (isInRest(row)) allOf = entryId;
+    else if (allOf !== entryId) allOf = null;
     selected.set(row);
     if (said !== null) publish(said, true);
     host.onOpen(row);
@@ -351,6 +360,11 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       asked = { id };
       return;
     }
+    if (isMoreId(id)) {
+      allOf = entryIdOf(id);
+      if (said !== null) publish(said, true);
+      return;
+    }
     const row = state.shown.find((each) => each.id === id);
     if (row === undefined) return;
     if (selected.get()?.id !== id) choose(row);
@@ -380,7 +394,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
     select,
 
     focus(id, waitMs) {
-      pause.focus(id === TO_PROVIDER.id ? null : id, waitMs);
+      pause.focus(id === TO_PROVIDER.id || (id !== null && isMoreId(id)) ? null : id, waitMs);
       focused = id;
       letGo();
       showUnder();

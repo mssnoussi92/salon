@@ -14,7 +14,9 @@ import { languagesEn } from '../languages/messages.en.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
   BACKUP,
+  copy,
   fakeAccounts,
+  fakeCopies,
   group,
   MONDAY,
   note,
@@ -653,6 +655,103 @@ describe('Favourites across the accounts (US-67b)', () => {
     expect(playing(l)).toMatchObject({
       accountId: MONDAY.id,
       zapList: { listId: 'group::favourites', index: 1 },
+    });
+  });
+
+  describe('its sheet looks in the accounts that the row doesn’t say (US-72)', () => {
+    const LOOKING = liveEn['live.sources.looking'];
+    /** Favourites open; Backup and Spare are looked in when a sheet opens, and answer when the test says. */
+    const favoured = async (options: LiveOptions = {}) => {
+      const accounts = answering();
+      accounts.lists.favourites.mockResolvedValue([row(source(2, MONDAY)), row(source(3, MONDAY))]);
+      const finder = fakeCopies();
+      return { finder, accounts, l: await start(accounts, { ...options, copies: finder.load }) };
+    };
+
+    it('nothing is asked before it opens; what comes joins after the first, and plays', async () => {
+      const { finder, l } = await favoured({ uiMode: 'tv' });
+      l.press('down');
+      expect(finder.load).not.toHaveBeenCalled();
+      l.press('right');
+      await settle();
+      expect(finder.asked.map(({ item, exclude }) => [item, exclude])).toEqual([
+        ['1003', [MONDAY.id]],
+      ]);
+      const says = (): string => plain(dialog()?.textContent ?? '');
+      expect(says()).toContain(LOOKING('Source'));
+      finder.answer(copy(3, SPARE));
+      await settle();
+      expect(says()).toContain(LOOKING('Sources'));
+      l.press('down');
+      l.press('down');
+      expect(document.activeElement).toBe(line('Spare'));
+      // The next one comes under it, though its account is before in the household's order.
+      finder.answer(copy(3, BACKUP), copy(3, SPARE));
+      await settle();
+      expect(document.activeElement).toBe(line('Spare'));
+      finder.end();
+      await settle();
+      expect(says()).not.toContain(LOOKING('Sources'));
+      l.press('down');
+      expect(document.activeElement).toBe(line('Backup'));
+      l.press('ok');
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(playing(l)).toMatchObject({
+        accountId: BACKUP.id,
+        item: { id: '2003' },
+        zapList: { listId: 'group::favourites', index: 1 },
+      });
+      // Back lands on the favourite that it was played for.
+      l.press('back');
+      await settle();
+      expect(plain(document.activeElement?.textContent ?? '')).toContain('Channel 3');
+    });
+
+    it('found nowhere: said so; closed before the answer, nothing goes on', async () => {
+      const { finder, l } = await favoured();
+      l.press('right');
+      await settle();
+      finder.end();
+      await settle();
+      expect(plain(dialog()?.textContent ?? '')).toContain(liveEn['live.sources.alone']('Source'));
+      l.press('back');
+      await settle();
+      l.press('right');
+      await settle();
+      expect(finder.asked[1]?.signal.aborted).toBe(false);
+      l.press('back');
+      await settle();
+      expect(finder.asked[1]?.signal.aborted).toBe(true);
+    });
+
+    it('the phone: the list of sources that is open takes what comes', async () => {
+      const { finder, l } = await favoured({ uiMode: 'touch' });
+      const target = l.row('Channel 2');
+      touch('pointerdown', target);
+      l.clock.advance(LONG_PRESS_MS);
+      await settle();
+      touch('pointerup', target);
+      touch('pointerdown', dialog() ?? target);
+      sync(() => line(`${LOOKING('Source')}Trial Monday (plays first)`).click());
+      await settle();
+      finder.answer(copy(2, SPARE));
+      await settle();
+      sync(() => line('Spare').click());
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(playing(l)).toMatchObject({ accountId: SPARE.id, item: { id: '3002' } });
+    });
+
+    it('a category’s rows have them all: nothing is looked for', async () => {
+      const { finder, l } = await favoured();
+      sync(() => l.row('News').click());
+      await settle();
+      const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+      sync(() => l.row('Channel 1').dispatchEvent(menu));
+      await settle();
+      expect(line('Backup')).toBeDefined();
+      expect(finder.load).not.toHaveBeenCalled();
     });
   });
 

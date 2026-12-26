@@ -6,8 +6,8 @@
 // the laptop its ⋯, a right click or the keyboard's menu key.
 // It reads a `CategoryModel` and nothing else of a screen, and an entry is drawn from its name alone.
 // Of Salon's own categories (US-72) each says its language, "Arabic · Sport", and the countries are rows
-// under the open entry, set in. A language is said over its first entry, and Left on the laptop's rail of Live TV
-// opens the languages (./languages.tsx).
+// under the open entry, set in. A language is said over its first entry: pressed there, it opens the languages
+// (./languages.tsx), as Left does on the laptop's rail.
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -35,6 +35,8 @@ import { useSteadyRail } from './steady-rail.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
+/** The language over a row, where a press opens the languages. */
+const HEAD = `.${styles.entryHeadKey ?? ''}`;
 
 /** Touch: 56 px a row, the whole of it its target (05 §3.3). */
 const TOUCH_LIST: ListLayout = {
@@ -79,16 +81,23 @@ interface TileActs<E> {
   readonly then?: () => void;
   /** The laptop's ⋯. */
   readonly options?: (entry: E) => void;
+  /** The language over a row is pressed; null: there is no other one. */
+  readonly languages?: ((entry: E) => void) | null;
   /** The matches of a filter: no language stands over them, so each says its own. */
   readonly isFound?: boolean;
 }
 
 /** The words of a row: the language over its first entry, the name, and how many. */
-function Words({ name, head, count }: RowWords) {
+function Words({ name, head, count, opens }: RowWords & { readonly opens?: boolean }) {
   return (
     <>
       <span class={styles.entryWords}>
-        {head !== undefined && head !== '' && <span class={styles.entryHead}>{head}</span>}
+        {head !== undefined && head !== '' && (
+          <span class={cx(styles.entryHead, opens && styles.entryHeadKey)}>
+            {head}
+            {opens && <Icon name="chevron-down" />}
+          </span>
+        )}
         <ProviderText
           as="span"
           text={name}
@@ -103,7 +112,7 @@ function Words({ name, head, count }: RowWords) {
 }
 
 function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileActs<E> = {}) {
-  const { then, options, isFound = false } = acts;
+  const { then, options, languages = null, isFound = false } = acts;
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
@@ -123,14 +132,19 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
           class={cx(styles.entryKey, ...KEY)}
           aria-current={open ? 'true' : undefined}
           aria-label={words.label}
-          onClick={() => {
+          onClick={({ target }) => {
+            // A pointer's press on the language itself. A key's is the button's own: it opens the entry.
+            if (languages !== null && target instanceof Element && target.closest(HEAD) !== null) {
+              languages(item);
+              return;
+            }
             model.select(item.id);
-            then?.();
+            if (item.salon?.isMore !== true) then?.();
           }}
         >
           <span class={styles.dot} aria-hidden="true" />
           {isFavourites(item) && <Icon name="star-filled" />}
-          <Words {...words} />
+          <Words {...words} opens={languages !== null} />
         </button>
         {options !== undefined && model.canHide(item) && (
           <button
@@ -213,8 +227,6 @@ export function CategoryRail<E extends LiveEntry>(
     readonly touch: boolean;
     /** OK on a category: into what it holds, once that is drawn. */
     readonly onEnter: () => void;
-    /** Left opens the languages: Live TV's. */
-    readonly withLanguages?: boolean;
   },
 ) {
   const { model, label, touch, onEnter } = props;
@@ -223,26 +235,31 @@ export function CategoryRail<E extends LiveEntry>(
   const options = useCategoryOptions<E>((category) => model.hide(category), useCategoryName());
   const latest = useRef(options);
   latest.current = options;
+  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
+  const { list: languages, open, onKey } = useLanguages({ model, shown, layout, Row: Language });
   const Tile = useMemo(
-    () => categoryTile(model, touch ? {} : { options: (entry: E) => latest.current(entry) }),
-    [model, touch],
+    () =>
+      categoryTile(model, {
+        languages: open,
+        ...(touch ? {} : { options: (entry: E) => latest.current(entry) }),
+      }),
+    [model, touch, open],
   );
   const press = useCategoryPress(
     (index) => {
-      const category = shown[index];
+      // A language has nothing to choose about it.
+      const category = languages === null ? shown[index] : undefined;
       return model.canHide(category ?? null) ? category : undefined;
     },
     (category) => options(category),
   );
-  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
-  const languages = useLanguages({ model, shown, layout, Row: Language });
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
-    if (props.withLanguages === true && languages.onKey(event, at.index)) return true;
+    if (onKey(event, at.index)) return true;
     if (event.action !== 'ok') return undefined;
     const category = at.index === undefined ? undefined : shown[at.index];
     if (event.phase === 'down' && category !== undefined) {
       model.select(category.id);
-      onEnter();
+      if (category.salon?.isMore !== true) onEnter();
     }
     return true;
   };
@@ -269,7 +286,7 @@ export function CategoryRail<E extends LiveEntry>(
       onTouchEnd={(event) => hold(event.touches.length > 0)}
       onTouchCancel={() => hold(false)}
     >
-      <div class={cx(styles.fill, languages.list !== null && styles.behind)}>
+      <div class={cx(styles.fill, languages !== null && styles.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -285,7 +302,7 @@ export function CategoryRail<E extends LiveEntry>(
           onAction={onAction}
         />
       </div>
-      {languages.list !== null && <div class={styles.fill}>{languages.list}</div>}
+      {languages !== null && <div class={styles.fill}>{languages}</div>}
     </nav>
   );
 }
@@ -364,11 +381,20 @@ function CategorySheet<E extends LiveEntry>(
   const nameOf = useCategoryName();
   const [typed, setTyped] = useState('');
   const isFound = typed !== '';
-  const Tile = useMemo(
-    () => categoryTile(model, { then: close, isFound }),
-    [model, close, isFound],
-  );
   const all: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
+  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
+  const { list: languages, open } = useLanguages({
+    model,
+    shown: all,
+    layout,
+    Row: Language,
+    listId: SHEET_ALL,
+    goes: true,
+  });
+  const Tile = useMemo(
+    () => categoryTile(model, { then: close, isFound, languages: open }),
+    [model, close, isFound, open],
+  );
   const shown = useMemo(
     () => (typed === '' ? all : all.filter(matcher(typed, nameOf))),
     [all, typed, nameOf],
@@ -378,7 +404,7 @@ function CategorySheet<E extends LiveEntry>(
   const options = useCategoryOptions<E>((category) => model.hide(category), nameOf);
   const press = useCategoryPress(
     (index) => {
-      const category = shown[index];
+      const category = languages === null ? shown[index] : undefined;
       return model.canHide(category ?? null) ? category : undefined;
     },
     (category) => {
@@ -415,7 +441,7 @@ function CategorySheet<E extends LiveEntry>(
         {shown.length === 0 ? (
           <p class={styles.noMatch}>{t('live.filter.none', typed.trim())}</p>
         ) : (
-          <div class={styles.fill}>
+          <div class={cx(styles.fill, languages !== null && styles.behind)}>
             <VirtualList
               key={listId}
               id={listId}
@@ -423,7 +449,7 @@ function CategorySheet<E extends LiveEntry>(
               itemKey={entryKey}
               Tile={Tile}
               label={label}
-              layout={touch ? TOUCH_LIST : LAPTOP_LIST}
+              layout={layout}
               entryIndex={() => selectedIn(model, shown)}
               // Back closes a sheet at once (05 §5.2 rule 2): not to the first row before (rule 7b).
               onBack={() => {
@@ -433,6 +459,7 @@ function CategorySheet<E extends LiveEntry>(
             />
           </div>
         )}
+        {languages !== null && <div class={styles.fill}>{languages}</div>}
       </div>
     </Sheet>
   );

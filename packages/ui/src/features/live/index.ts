@@ -9,6 +9,7 @@ import { loadSalon, type HostShared } from './salon-part.ts';
 import type { LiveDeps } from './types.ts';
 import { viewOf } from './views.ts';
 
+export type { ChannelCopies } from './elsewhere.ts';
 export type {
   GroupedLists,
   LiveAccount,

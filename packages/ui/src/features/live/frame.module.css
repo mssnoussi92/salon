@@ -245,6 +245,28 @@
   opacity: 0.4;
 }
 
+/* A finger's or the mouse's key to the languages: from the row's top edge down to the name. */
+.entryHeadKey {
+  position: relative;
+}
+
+.entryHeadKey::before {
+  position: absolute;
+  top: -0.625rem;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
+  right: 0;
+  content: '';
+}
+
+.entryHeadKey > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: var(--space-1);
+}
+
 .entryHead + .entryName {
   line-height: 1.25;
 }

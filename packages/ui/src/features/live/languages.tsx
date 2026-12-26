@@ -1,7 +1,9 @@
-// The languages of Salon's own categories (US-72 PR 7; ADR-0024 §2; 05 §4.6): Left on Live TV's rail puts
+// The languages of Salon's own categories (US-72 PR 7; ADR-0024 §2; 05 §4.6): Left on the rail puts
 // the short list of them in the rail's place, on the TV and with the laptop's keys. Down chooses, Right or
 // OK goes there: to the same theme when that language has it, else to its first entry, which opens at once
-// and has the focus on the rail. Back goes to the row that Left was pressed on.
+// and has the focus on the rail. Back goes to the row that Left was pressed on. Movies and Series have the
+// same (US-72). A finger and the mouse press the language over its first row: no stop of the remote. In the
+// phone's sheet of the categories a language is gone to, and opens nothing.
 // - The rail stays behind it, unseen, and takes what comes meanwhile: its rows are followed by their IDs.
 // - It is open as long as the focus is in it: Up to the top line, or a click elsewhere, closes it.
 import type { InputEvent } from '@salon/core/ports';
@@ -53,6 +55,10 @@ interface Rail<E extends LiveEntry> {
   readonly shown: readonly E[];
   readonly layout: ListLayout;
   readonly Row: ComponentType<LanguageRow>;
+  /** The list's focus ID, when it isn't the rail's. */
+  readonly listId?: string;
+  /** The entry is gone to and not opened. */
+  readonly goes?: true;
 }
 
 /** `list`: what stands in the rail's place, or null. `onKey`: the rail's key; true when it opened. */
@@ -61,8 +67,12 @@ export function useLanguages<E extends LiveEntry>({
   shown,
   layout,
   Row,
+  listId = 'rail',
+  goes,
 }: Rail<E>): {
   readonly list: VNode | null;
+  /** Opens it from this row; null: there is one language at most. */
+  readonly open: ((row: E) => void) | null;
   readonly onKey: (event: InputEvent, index: number | undefined) => boolean;
 } {
   const { t, dir } = useTranslator();
@@ -92,8 +102,8 @@ export function useLanguages<E extends LiveEntry>({
     setTo(null);
     const index = shown.findIndex(({ id }) => id === to);
     // Gone meanwhile: on the open entry.
-    engine.focus(scoped('rail'), index === -1 ? {} : { index });
-  }, [to, isOpen, shown, engine, scoped]);
+    engine.focus(scoped(listId), index === -1 ? {} : { index });
+  }, [to, isOpen, shown, engine, scoped, listId]);
 
   const leave = (id: string): void => {
     setTo(id);
@@ -102,7 +112,7 @@ export function useLanguages<E extends LiveEntry>({
   const choose = (group: SalonLanguage | undefined): void => {
     const entry = group && entryIn(shown, group, from ?? undefined);
     if (entry === undefined) return;
-    model.select(entry.id);
+    if (goes !== true) model.select(entry.id);
     leave(entry.id);
   };
   const latest = useRef(choose);
@@ -133,6 +143,7 @@ export function useLanguages<E extends LiveEntry>({
   };
 
   return {
+    open: groups.length < 2 ? null : setFrom,
     onKey({ action, phase }, index) {
       if (action !== 'left' && action !== 'right') return false;
       const row = index === undefined ? undefined : shown[index];

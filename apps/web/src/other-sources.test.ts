@@ -315,6 +315,25 @@ describe('the parts', () => {
     expect(rows(() => undefined)).toEqual([[B, []]]);
   });
 
+  it('a favourite channel’s sheet looks in the accounts that it doesn’t name yet, and stops with it (US-72)', async () => {
+    const given = deps(2);
+    const parts = createSourcesParts(given);
+    const item: ItemSummary = {
+      ...{ kind: 'live', id: '1', name: 'Channel 1', title: 'Channel 1' },
+      categoryIds: ['7'],
+    };
+    const itemKey = itemKeyOf('01'.repeat(16) as LibraryKey, 'live', '1');
+    const channel = { accountId: A, item, itemKey, langHint: [] } as unknown as AccountItem;
+    const closed = new AbortController();
+    const run = parts.player.channelCopies(channel, [], closed.signal);
+    expect(run.results.get().map(({ accountId }) => accountId)).toEqual([B]);
+    closed.abort();
+    expect((await run.done).map(({ state }) => state)).toEqual(['waiting']);
+    const none = parts.player.channelCopies(channel, [B], new AbortController().signal);
+    expect(await none.done).toEqual([]);
+    parts.dispose();
+  });
+
   it('a film is looked for in the index the home server has of the other account; one that is gone is forgotten (CORE-21)', async () => {
     const given = deps(2);
     const item: ItemSummary = {

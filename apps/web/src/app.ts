@@ -824,7 +824,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     session,
     several: () => session.saved.list.get().length >= 2,
     // A channel chosen from grouped Live TV (US-67b): the list over the video shows its entry.
-    ...(groupedLive === undefined ? {} : { grouped: { zap, lists: groupedLive.loaded } }),
+    ...(groupedLive === undefined
+      ? {}
+      : { grouped: { zap, lists: groupedLive.loaded, copies: sources.load } }),
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
   const movieDetail = movieDetailFeature({ session, player, links, sources: () => sources.load() });
@@ -944,13 +946,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         details: { movie: movieDetail, series: seriesDetail },
         ...(several === undefined
           ? {}
-          : { accounts: { takingPart: several.view.takingPart, zap } }),
+          : { accounts: { takingPart: several.view.takingPart, zap, copies: sources.load } }),
         expiry: expiryLine(accountsDeps),
       }),
       liveFeature({
         session,
         player,
-        ...(groupedLive === undefined ? {} : { accounts: groupedLive.live }),
+        ...(groupedLive === undefined ? {} : { accounts: groupedLive.live, copies: sources.load }),
       }),
       moviesFeature({
         session,

@@ -27,6 +27,7 @@ import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/port
 import { accountPath } from '../../shell/account-routes.ts';
 import { sectionDef } from '../../shell/header/sections.ts';
 import type { AppContext, ScreenModel, TopSection } from '../../shell/types.ts';
+import { lookElsewhere, type Elsewhere } from '../live/elsewhere.ts';
 import { removeFromContinue, sayRemoved } from '../movie-detail/resume.ts';
 import { createEveningProgrammes, type EveningProgrammes } from './evening-programmes.ts';
 import {
@@ -95,6 +96,8 @@ export interface HomeModel extends ScreenModel {
   open(favourite: HomeChannel): void;
   /** A channel's sheet: plays it from another of its sources (US-67b). */
   playFrom(channel: GroupedChannel, source: ChannelSource): void;
+  /** A channel's sheet: the other accounts that have it, favourite there or not (US-72). */
+  elsewhere(channel: GroupedChannel, signal: AbortSignal): ReadableStore<Elsewhere> | null;
   /** A channel's sheet: it leaves the favourites, and so the evening; a toast says so (US-25). */
   unstar(channel: HomeChannel): void;
   /** A browse tile: opens the section, as its tab does. */
@@ -283,6 +286,10 @@ export function createHomeModel(
       deps.details[favourite.kind].open(ctx.navigation, copy.item, copy.accountId);
     },
     playFrom: (channel, source) => watch.from(channel, source, channelsShown()),
+    elsewhere({ sources }, signal) {
+      const copies = deps.accounts?.copies;
+      return copies === undefined ? null : lookElsewhere(copies, sources, signal);
+    },
     unstar(channel) {
       const toast = (key: 'live.favourite.removed' | 'live.favourite.unsaved') => (): void => {
         ctx.overlays.showToast({ text: ctx.i18n.translator.get().t(key) });

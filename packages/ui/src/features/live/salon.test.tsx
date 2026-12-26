@@ -89,7 +89,7 @@ const railNames = (l: Live): string[] =>
 const railWords = (l: Live): string[] =>
   railRows(l).map((each) =>
     [...each.querySelectorAll('span')]
-      .filter((span) => span.childElementCount === 0 || span.querySelector('bdi') !== null)
+      .filter((span) => span.querySelector('span') === null)
       .map((span) => plain(span.textContent))
       .filter((words) => words !== '')
       .join(' | '),
@@ -194,6 +194,111 @@ describe('what a row says (PR 7)', () => {
     expect(l.heading()).toBe('Arabic · Others · Palm · 2 channels');
     expect(salon.opened).toEqual(['live/ar/other', 'ar|Palm']);
     expect(salon.held()).toBe('live/ar/other');
+  });
+});
+
+describe('many lists under “Others”', () => {
+  const OTHER = entry('live/ar/other', 4);
+  const many = (): FakeSalon => {
+    const lists = Array.from({ length: 22 }, (_, i) => ({
+      by: { by: 'list', key: `ar|${String(i)}` } as const,
+      lists: { ...group(`Palm ${String(i + 1)}`, i + 5, [MONDAY]), key: `ar|${String(i)}` },
+    }));
+    const salon = fakeSalon(railOf([{ ...OTHER, narrowBy: lists }, FRENCH]));
+    salon.setChannels('live/ar/other', channelsOf(ROWS));
+    salon.setChannels('ar|8', channelsOf(ROWS.slice(0, 2)));
+    return salon;
+  };
+  const all = liveEn['live.salon.lists.all']('22');
+
+  it('the TV: OK on “Show all” opens the rest in its place, nothing is asked, the remote is on the first', async () => {
+    const salon = many();
+    const l = await start(salon, { uiMode: 'tv' });
+    const down = async (times: number): Promise<void> => {
+      for (let i = 0; i < times; i++) {
+        l.press('down');
+        l.press('down', 'up');
+        await settle();
+      }
+    };
+    l.press('left');
+    l.press('left', 'up');
+    await settle();
+    await down(9);
+    expect(railWords(l)[l.index() ?? -1]).toBe(all);
+    // The focus alone does nothing.
+    l.clock.advance(RAIL_STEP_MS);
+    await settle();
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(railWords(l)).not.toContain(all);
+    expect([l.focused(), railWords(l)[l.index() ?? -1]]).toEqual(['rail', 'Palm 9']);
+    expect(salon.opened).toEqual(['live/ar/other']);
+    l.clock.advance(RAIL_STEP_MS);
+    await settle();
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(salon.opened).toEqual(['live/ar/other', 'ar|8']);
+    expect(railWords(l)).not.toContain(all);
+  });
+
+  it('the phone’s sheet stays open for it', async () => {
+    const l = await start(many(), { uiMode: 'touch' });
+    await click(l.button(liveEn['live.category.all']));
+    const sheet = () => document.querySelector('[role="dialog"]');
+    const more = [...(sheet()?.querySelectorAll('button') ?? [])].find(
+      (each) => each.textContent === all,
+    );
+    if (more === undefined) throw new Error('no row for the rest');
+    await click(more);
+    expect(sheet()?.textContent).toContain('Palm 9');
+    expect(sheet()?.textContent).not.toContain(all);
+  });
+});
+
+describe('the language over a row, pressed', () => {
+  const head = (l: Live | Document, words: string): HTMLElement => {
+    const found = [
+      ...('host' in l ? l.host : l).querySelectorAll<HTMLElement>('[data-focus-index] span'),
+    ].find((each) => each.childElementCount === 1 && each.textContent === words);
+    if (found === undefined) throw new Error(`no ${words}`);
+    return found;
+  };
+
+  it.each([
+    ['the Fold', { uiMode: 'touch', viewport: FOLD }],
+    ['the laptop', { uiMode: 'desktop' }],
+  ] as const)('%s: the languages in the rail’s place; one opens its entry', async (_, options) => {
+    const salon = answered();
+    const l = await start(salon, options);
+    await click(head(l, 'Arabic'));
+    expect(l.focused()).toBe('languages-list');
+    expect(salon.opened).toEqual(['live/ar/general']);
+    const languages = [
+      ...l.host.querySelectorAll<HTMLElement>('[data-focus-id$="languages-list"] button'),
+    ];
+    expect(languages.map((each) => each.textContent)).toEqual(['Arabic', 'French']);
+    if (languages[1] === undefined) throw new Error('one language');
+    await click(languages[1]);
+    expect(salon.opened).toEqual(['live/ar/general', 'live/fr/news']);
+    expect([l.focused(), railNames(l)[l.index() ?? -1]]).toEqual(['rail', 'French · News']);
+  });
+
+  it('the phone’s sheet: it goes to the language, and opens nothing', async () => {
+    const salon = answered();
+    const l = await start(salon, { uiMode: 'touch' });
+    await click(l.button(liveEn['live.category.all']));
+    await click(head(document, 'Arabic'));
+    const french = [
+      ...document.querySelectorAll<HTMLElement>('[data-focus-id$="languages-list"] button'),
+    ][1];
+    if (french === undefined) throw new Error('one language');
+    await click(french);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(salon.opened).toEqual(['live/ar/general']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('French · News');
   });
 });
 

@@ -34,6 +34,9 @@ export const liveEn = {
   /** The row menu's list, in the order the sources play. */
   'live.sources.title': (n: number) => plural('en', n, { one: 'Source', other: 'Sources' }),
   'live.sources.first': '(plays first)',
+  /** Over the sources of a favourite (US-72): `title` is "Source" or "Sources". */
+  'live.sources.looking': (title: string) => `${title} · looking in your other accounts…`,
+  'live.sources.alone': (title: string) => `${title} · not found in your other accounts`,
   /** The list's foot: other accounts still being read, then each account left out. */
   'live.awaiting': 'Loading the other accounts…',
   'live.awaiting.late': (nicknames: string) => `Still waiting for: ${nicknames}`,
@@ -90,6 +93,7 @@ export const liveEn = {
   /** A rail that is silent: two lists to choose from. */
   'live.late': 'No answer yet. Salon keeps asking.',
   'live.late.again': 'Try again',
+  'live.salon.lists.all': (count: string) => `Show all (${count})`,
   'live.salon.to.provider': 'Provider’s categories',
   'live.salon.to.salon': 'Salon’s categories',
   /** The TV's wall, with the remote on either of the two rows: they open on OK alone. */

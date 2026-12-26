@@ -2,12 +2,14 @@
 // answers as each test gives them, and the root's `accounts` dep over them. Placeholders only: the
 // servers are *.example, the nicknames, categories and channels are made up. Imported by tests only.
 import type {
+  AccountSearch,
   ChannelSource,
   GroupedChange,
   GroupedChannel,
   GroupedLive,
   GroupNote,
   LiveGroup,
+  SourceCandidate,
 } from '@salon/core/app';
 import {
   accountIdFromBytes,
@@ -24,6 +26,7 @@ import { writable, type WritableStore } from '@salon/core/ports';
 import { vi, type Mock } from 'vitest';
 import type { AccountPages } from '../../shell/types.ts';
 import { ACCOUNT, fakeCatalogue, sync } from './test-support.tsx';
+import type { ChannelCopies, LoadChannelCopies } from './elsewhere.ts';
 import type { GroupedLists, LiveAccount, LiveAccounts } from './types.ts';
 import { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 
@@ -206,5 +209,43 @@ export function fakeAccounts(
       replace: (id) => `/accounts/${id}/replace`,
       status: (id) => `/accounts/${id}`,
     },
+  };
+}
+
+/** The channel `n` of `account` as the finder gives it. */
+export function copy(n: number, account: SavedAccount): SourceCandidate {
+  const { accountId, item, itemKey, langHint } = source(n, account);
+  return { accountId, item, itemKey, langHint, level: 'exact' };
+}
+
+/** The finder behind a favourite's sheet (./elsewhere.ts): it answers and ends when the test says. */
+export function fakeCopies() {
+  interface Asked {
+    readonly item: string;
+    readonly exclude: readonly AccountId[];
+    readonly signal: AbortSignal;
+  }
+  const asked: Asked[] = [];
+  let results = writable<readonly AccountSearch[]>([]);
+  let end = (): void => undefined;
+  const channelCopies: ChannelCopies['channelCopies'] = ({ item }, exclude, signal) => {
+    asked.push({ item: item.id, exclude, signal });
+    const of = writable<readonly AccountSearch[]>([]);
+    results = of;
+    const done = new Promise<readonly AccountSearch[]>((resolve) => {
+      end = () => resolve(of.get());
+    });
+    return { results: of, done };
+  };
+  return {
+    asked,
+    load: vi.fn<LoadChannelCopies>(() => Promise.resolve({ channelCopies })),
+    /** The accounts that have it so far, in the household's order. */
+    answer(...found: readonly SourceCandidate[]): void {
+      results.set(
+        found.map((each) => ({ state: 'found', accountId: each.accountId, candidates: [each] })),
+      );
+    },
+    end: (): void => end(),
   };
 }
