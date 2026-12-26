@@ -1,440 +1,851 @@
-// The TV's Home (S09; US-16; 05 §4.5, §3.3, §5.3 rule 4, §5.4), as it was before the new look: its own
-// part of the new Home comes with the TV's stage. A chunk of its own, with its stylesheet: the phone,
-// the Fold and the laptop have page-home.tsx. Top to bottom: the rows with something in them
-// (Continue watching, Up next, Favourite channels, Favourite films, Favourite series), each a rail
-// (UI-04's VirtualList on the inline axis), then the browse tiles. With nothing watched and no
-// favourite, the tiles come first under "Start here", with the sentence that says what will appear.
-// - Focus (05 §5.4): the first item of the first row; Up and Down move between rows, each entered
-//   on its remembered card; Up from the first row reaches the tabs. Back is the shell's: "Leave
-//   Salon?" (a rail scrolled sideways goes back to its first card first, UI-04).
-// - Anchored scrolling (05 §5.3 rule 4): the focused row sits at the top of the content area, the
-//   first row where it starts: one transform of the page's track. The rows' positions are measured
-//   once per layout, never on a key press (04 §7.3).
-// - Continue watching (US-40): OK resumes at once (05 §4.5); a card is removed from its detail page's
-//   ⋯ More.
-// - Up next (US-34 AC2): one card per series, its poster and title over "S02E05"; OK plays that episode
-//   as the series page's main button would, with one press.
-// - Under All accounts (US-69; 05 §4.5): the same rows from every taking-part account. Each card's
-//   accessible name ends with its account; it shows on the second line only when another account's
-//   card of the row has the same title.
-import type { Favourite, Progress } from '@salon/core/domain';
-import type { FocusSource, FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { PosterCard, PosterCardSkeleton, SectionTile } from '../../components/cards.tsx';
-import { cx } from '../../components/control.ts';
+// The TV's Home (S09; US-16; UI-14; 05 §4.5): one thing on the wall, one row on the table. A chunk of its
+// own, with its stylesheet: the phone, the Fold and the laptop have page-home.tsx.
+// - The rows, one at a time: "Continue" under a high wall (678), then with the table up at 376 the
+//   favourite channels' evening (tv-evening.tsx), the favourite films, the favourite series. Down and Up go
+//   from one to the next, Back to the first card. The others are laid out but not drawn, and ask for no
+//   picture before they have been on the table. Without any row: the five browse tiles.
+// - "Continue" (J1): by date, the channel watched last among the first two (tv-row.ts). OK goes on with it.
+// - The wall says what the remote is on, in the same frame: its name, its facts, when it ends; its picture
+//   comes by the shell's window once the focus rests. In the top line, or on the expiry line between it and
+//   the title, the wall keeps the last card's words.
+// - Programmes are asked for the evening's rows in sight, once it is on the table, and for the last
+//   channel's card beside them or with the remote on it: never at start-up.
+// - Under All accounts (US-69) each card's accessible name ends with its account; where two accounts' cards
+//   have one title, the wall names it too.
+import type { Favourite, ItemKey } from '@salon/core/domain';
+import { writable, type WritableStore } from '@salon/core/ports';
+import type { FocusTarget } from '@salon/focus';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { chipNames } from '../../components/badges.tsx';
+import { SectionTile } from '../../components/cards.tsx';
+import { minuteOf } from '../../components/ends-at.tsx';
 import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
-import { Icon } from '../../icons/index.ts';
+import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { Icon } from '../../icons/index.ts';
+import { useApp, useImagePipeline } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { sectionDef } from '../../shell/header/sections.ts';
-import { layoutTop, usePointerScroll } from '../../shell/pointer-scroll.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
+import { usePointerScroll } from '../../shell/pointer-scroll.ts';
+import type { WallSays, WindowPicture } from '../../shell/stage/types.ts';
+import { useStage, useWall } from '../../shell/stage/use-stage.ts';
+import type { TopSection } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import type { TileProps } from '../../virtual/types.ts';
-import {
-  ChannelCard,
-  PosterTile,
-  TwinsContext,
-  artOf,
-  useCardAccount,
-  useHomeModel,
-} from './cards.tsx';
+import type { ListLayout } from '../../virtual/index.ts';
+import { ACCOUNTS_PATH } from '../accounts/index.ts';
+import { markerOf } from '../browse/markers.ts';
+import { greetingOf, isTonight, onNow } from './evening.ts';
+import type { EveningChannel } from './evening-programmes.ts';
 import type { HomeModel } from './home-model.ts';
-import styles from './tv-home.module.css';
-import { railBox, railLayout, type RailKind } from './tv-layouts.ts';
-import { codeOf } from '../series-detail/episodes.ts';
+import { nextDrawings } from './ornaments.ts';
 import {
+  accountOf,
+  cardFacts,
   cardKey,
   chipsOf,
-  continueFacts,
-  episodeCode,
+  eveningChannel,
+  isNext,
+  itemsIn,
+  summaryOf,
   titleOf,
   twinsOf,
-  type HomeItem,
 } from './rows.ts';
-import type { HomeChannel, HomeRecord, HomeRow, HomeRowId, UpNextCard } from './types.ts';
+import { POSTER_RAIL, WIDE_RAIL, paintedCards, type CardLook } from './tv-cards.tsx';
+import {
+  EveningGrid,
+  ROWS_AT_ONCE,
+  eveningPart,
+  rowOf,
+  shownOf,
+  type EveningPart,
+} from './tv-evening.tsx';
+import styles from './tv-home.module.css';
+import { createTvRow, isChannel, tvKey, type TvCard } from './tv-row.ts';
+import type { ContinueItem, HomeChannel, HomeRecord } from './types.ts';
 
-/** A Continue watching card: the poster, its progress, "32 min left" or "S02E04 · 12 min left". */
-function ContinueTile({ item, control }: TileProps<HomeRecord<Progress>>) {
-  const model = useHomeModel();
-  const account = useCardAccount(item);
-  const { t, format } = useTranslator();
-  const facts = continueFacts(item);
-  const duration = facts.leftMs === undefined ? undefined : format.duration(facts.leftMs);
-  const code = facts.episode === undefined ? undefined : episodeCode(facts.episode);
-  let sub: string | undefined;
-  if (code !== undefined && duration !== undefined)
-    sub = t('home.card.episode.left', code, duration);
-  else if (duration !== undefined) sub = t('home.card.left', duration);
-  else sub = code;
-  return (
-    <PosterCard
-      control={control}
-      title={titleOf(item)}
-      {...artOf(item)}
-      chips={chipsOf(item)}
-      {...(sub === undefined ? {} : { subLabel: sub })}
-      {...(facts.share === undefined ? {} : { progress: facts.share })}
-      {...account}
-      onSelect={() => model.resume(item)}
-    />
-  );
+/** A row on the table, by the end of its focus node's ID. */
+type RowId = 'continue' | 'evening' | 'channels' | 'movies' | 'series' | 'tiles';
+
+const nodeOf = (id: RowId): string => (id === 'tiles' ? 'tiles' : `row.${id}`);
+
+/** The row a focus ID (without its scope) is in; none for the top line's. */
+function rowIn(id: string): RowId | undefined {
+  if (id.startsWith('evening.')) return 'evening';
+  if (id.startsWith('tile.') || id === 'tiles') return 'tiles';
+  return id.startsWith('row.') ? (id.slice('row.'.length) as RowId) : undefined;
 }
 
-/**
- * An Up next card (05 §4.5): the series' poster and title, "S02E05" under them, and the bar when
- * the episode resumes. OK plays it at once (US-34 AC2).
- */
-function UpNextTile({ item, control }: TileProps<UpNextCard>) {
-  const model = useHomeModel();
-  const account = useCardAccount(item);
-  return (
-    <PosterCard
-      control={control}
-      title={item.title}
-      {...(item.image === undefined ? {} : { art: item.image })}
-      chips={chipsOf(item.last)}
-      subLabel={codeOf(item.action.episode)}
-      {...(item.share === undefined ? {} : { progress: item.share })}
-      {...account}
-      onSelect={() => model.playNext(item)}
-    />
-  );
+const EDGE = {
+  continue: 678,
+  tiles: 678,
+  evening: 376,
+  channels: 376,
+  movies: 376,
+  series: 376,
+} as const;
+
+/** The same empty list each time: what is worded from it isn't worded again. */
+const NOTHING: readonly never[] = [];
+
+// ---- What the cards and the wall say ----
+
+/** The words Home needs for any of its cards, from what it knows now. */
+function useWords(model: HomeModel) {
+  const translator = useTranslator();
+  const { t, format } = translator;
+  const nickname = useNicknames();
+  const now = useStore(minuteOf(useApp().clock));
+  const programmes = useStore(model.evening.programmes);
+  const badges = useStore(model.badges);
+  return useMemo(() => {
+    const accountName = (item: Parameters<typeof accountOf>[0]): string | undefined => {
+      const id = accountOf(item);
+      return id === undefined ? undefined : nickname(id);
+    };
+    const nameOf = (parts: readonly (string | false | undefined)[], account?: string): string =>
+      parts.filter((part) => part !== undefined && part !== false && part !== '').join(', ') +
+      (account === undefined ? '' : t('home.card.from', account));
+    const ends = (time: number): string => t('home.ends', format.time(time));
+    const on = (key: ItemKey) => onNow(programmes.get(key), now);
+    return { t, format, now, badges, programmes, accountName, nameOf, ends, on };
+  }, [t, format, nickname, now, programmes, badges]);
+}
+type Words = ReturnType<typeof useWords>;
+
+/** A channel's window: its logo, or its letters. */
+const plateOf = (name: string, url: string | undefined): WindowPicture =>
+  url === undefined ? { kind: 'plate', name } : { kind: 'plate', name, url };
+
+/** 05 §2.14's order: the backdrop, else the poster, else the ornament. */
+function pictureOf(seed: string, backdrop?: string, poster?: string): WindowPicture {
+  if (backdrop !== undefined) return { kind: 'backdrop', url: backdrop, seed };
+  if (poster !== undefined) return { kind: 'poster', url: poster, seed };
+  return { kind: 'ornament', seed };
 }
 
-const TITLE_OF = {
-  continue: 'home.row.continue',
-  upnext: 'home.row.upnext',
-  channels: 'home.row.channels',
-  movies: 'home.row.movies',
-  series: 'home.row.series',
-} as const satisfies Readonly<Record<HomeRowId, string>>;
-
-const RAIL_OF: Readonly<Record<HomeRowId, RailKind>> = {
-  continue: 'continue',
-  upnext: 'upnext',
-  channels: 'channels',
-  movies: 'posters',
-  series: 'posters',
+const line = (parts: readonly (string | undefined)[]): { readonly facts?: string } => {
+  const said = parts.filter((part) => part !== undefined);
+  return said.length === 0 ? {} : { facts: said.join(', ') };
 };
 
-/** One layout object per rail: a new object makes the list measure again. */
-const layouts = new Map<string, ReturnType<typeof railLayout>>();
-function layoutOf(kind: RailKind, named = false): ReturnType<typeof railLayout> {
-  const key = `${kind}${named ? ':named' : ''}`;
-  let layout = layouts.get(key);
-  if (layout === undefined) {
-    layout = railLayout(kind, named);
-    layouts.set(key, layout);
+/** A channel on the wall: what it shows, or itself when nobody says. */
+function channelSays(
+  words: Words,
+  channel: EveningChannel,
+  part: EveningPart,
+  size: 1 | 2,
+): WallSays {
+  const { t, format, now, programmes, ends } = words;
+  const { title, image } = channel.item;
+  const window = plateOf(title, image);
+  const name = isolate(title);
+  const row = rowOf(programmes.get(channel.key), now);
+  if (part === 'next' && row.next !== null) {
+    const { programme } = row.next;
+    const hours = `${format.time(programme.start)} – ${format.time(programme.end)}`;
+    return { size, title: isolate(programme.title), facts: `${name}, ${hours}`, window };
   }
-  return layout;
+  if (row.now === null) return { size, title: name, facts: t('header.tab.live'), window };
+  const { programme } = row.now;
+  // On the plate the remote is on the channel itself (05 §2.17).
+  const [head, second] =
+    part === 'plate' ? [name, isolate(programme.title)] : [isolate(programme.title), name];
+  return { size, title: head, facts: `${second}, ${ends(programme.end)}`, window };
 }
 
-/** A section's box (its title and its rail or tiles), registered for the page's measure. */
-type SectionRef = (key: string) => (element: HTMLElement | null) => void;
+function cardSays(words: Words, item: ContinueItem, account: string | undefined): WallSays {
+  const { t, format, now, ends } = words;
+  const { title, place, year, durationMs, leftMs, backdrop, poster } = cardFacts(item);
+  return {
+    size: 1,
+    title: isolate(title),
+    window: pictureOf(title, backdrop, poster),
+    ...line([
+      account === undefined ? undefined : isolate(account),
+      year === undefined ? undefined : String(year),
+      place === undefined ? undefined : t('home.episode.place', place.season, place.episode),
+      durationMs === undefined || place !== undefined ? undefined : format.duration(durationMs),
+      leftMs === undefined ? undefined : ends(now + leftMs),
+    ]),
+  };
+}
 
-function Rail(props: {
-  readonly row: HomeRow;
+function favouriteSays(item: HomeRecord<Favourite>, account: string | undefined): WallSays {
+  const title = titleOf(item);
+  const year = summaryOf(item)?.year;
+  return {
+    size: 2,
+    title: isolate(title),
+    window: pictureOf(title, item.snapshot.backdrop, item.snapshot.image),
+    ...line([
+      account === undefined ? undefined : isolate(account),
+      year === undefined ? undefined : String(year),
+    ]),
+  };
+}
+
+// ---- The wall ----
+
+interface OnTable {
+  readonly rows: readonly RowId[];
+  readonly cards: readonly TvCard[];
+  readonly channels: readonly HomeChannel[];
+  readonly movies: readonly HomeRecord<Favourite>[];
+  readonly series: readonly HomeRecord<Favourite>[];
+}
+
+/** It alone renders when the focus moves: the rows are painted, and their focus is a layer. */
+function HomeWall(props: { readonly table: OnTable; readonly words: Words }) {
+  const { table, words } = props;
+  const { t, now } = words;
+  const { engine, scoped } = useFocusEngine();
+  const at = useStore(engine.focused);
+  /** The last place in Home: the top line's focus leaves the wall as it is. */
+  const last = useRef<FocusTarget | null>(null);
+  const prefix = scoped('');
+  if (at?.id.startsWith(prefix) === true && rowIn(at.id.slice(prefix.length)) !== undefined) {
+    last.current = at;
+  }
+  const id = last.current?.id.slice(prefix.length) ?? '';
+  const index = last.current?.index ?? 0;
+  const found = rowIn(id);
+  const row = found !== undefined && table.rows.includes(found) ? found : table.rows[0];
+
+  const twins = useMemo(() => twinsOf(table.cards.filter(isTitle), nameOfTitle), [table.cards]);
+  const say = (): WallSays => {
+    if (row === 'continue') {
+      const card = table.cards[index] ?? table.cards[0];
+      if (card !== undefined && isChannel(card)) {
+        const channel = eveningChannel(card);
+        if (channel !== null) return channelSays(words, channel, 'now', 1);
+      } else if (card !== undefined) {
+        return cardSays(
+          words,
+          card,
+          twins.has(cardKey(card)) ? words.accountName(card) : undefined,
+        );
+      }
+    }
+    if (row === 'evening' || row === 'channels') {
+      const on = eveningPart(id);
+      const channels = shownOf(table.channels);
+      const shown =
+        channels.find(({ asked }) => asked.key === on?.key) ??
+        channels[row === 'channels' ? index : 0] ??
+        channels[0];
+      if (shown !== undefined) return channelSays(words, shown.asked, on?.part ?? 'now', 2);
+    }
+    if (row === 'movies' || row === 'series') {
+      const items = table[row];
+      const item = items[index] ?? items[0];
+      if (item !== undefined) {
+        const twin = twinsOf(items).has(cardKey(item));
+        return favouriteSays(item, twin ? words.accountName(item) : undefined);
+      }
+    }
+    // The empty Home's ornament is always the same: there is no title to compute it from (05 §4.5).
+    return {
+      size: 1,
+      title: t(`home.greeting.${greetingOf(now)}`),
+      sentence: t('home.wait'),
+      window: { kind: 'ornament', seed: '' },
+    };
+  };
+  useWall(say());
+  return null;
+}
+
+const isTitle = (card: TvCard): card is ContinueItem => !isChannel(card);
+const nameOfTitle = (item: ContinueItem): string => cardFacts(item).title;
+
+// ---- The rows of cards ----
+
+/** Painted cards never render it (virtual/types.ts `painted`). */
+const NoTile = (): null => null;
+
+function Rail<T>(props: {
+  readonly id: RowId;
+  readonly items: readonly T[];
+  readonly itemKey: (item: T) => string;
+  readonly layout: ListLayout;
+  readonly look: (item: T) => CardLook;
+  readonly open: (item: T) => void;
+  readonly awake: WritableStore<boolean>;
   readonly order: number;
-  readonly sectionRef: SectionRef;
 }) {
-  const { row } = props;
-  const { t } = useTranslator();
+  const { id, awake, look } = props;
+  const app = useApp();
+  const images = useImagePipeline();
   const { scoped } = useFocusEngine();
-  const twins = useMemo(() => twinsOf<HomeItem>(row.items), [row.items]);
-  const layout = layoutOf(RAIL_OF[row.id], twins.size > 0);
-  const box = railBox(layout);
-  const titleId = scoped(`title-${row.id}`);
-  const common = {
-    id: `row.${row.id}`,
-    label: { labelledBy: titleId },
-    layout,
-    order: props.order,
-  } as const;
-  return (
-    <section ref={props.sectionRef(row.id)} class={styles.section} aria-labelledby={titleId}>
-      <h2 id={titleId} class={styles.rowTitle}>
-        {t(TITLE_OF[row.id])}
-      </h2>
-      <div class={styles.rail} style={{ '--rail-block': box.block, '--rail-pad-start': box.start }}>
-        <TwinsContext.Provider value={twins}>
-          {row.id === 'continue' ? (
-            <VirtualList<HomeRecord<Progress>>
-              {...common}
-              items={row.items}
-              itemKey={cardKey}
-              Tile={ContinueTile}
-            />
-          ) : row.id === 'upnext' ? (
-            <VirtualList<UpNextCard>
-              {...common}
-              items={row.items}
-              itemKey={cardKey}
-              Tile={UpNextTile}
-            />
-          ) : row.id === 'channels' ? (
-            <VirtualList<HomeChannel>
-              {...common}
-              items={row.items}
-              itemKey={cardKey}
-              Tile={ChannelCard}
-            />
-          ) : (
-            <VirtualList<HomeRecord<Favourite>>
-              {...common}
-              items={row.items}
-              itemKey={cardKey}
-              Tile={PosterTile}
-            />
-          )}
-        </TwinsContext.Provider>
-      </div>
-    </section>
-  );
-}
-
-/** The browse tiles (05 §4.5): first under "Start here" on a new account, else last under "Browse". */
-function Tiles(props: {
-  readonly model: HomeModel;
-  readonly first: boolean;
-  readonly order: number;
-  readonly sectionRef: SectionRef;
-}) {
-  const { model, first } = props;
-  const { t } = useTranslator();
-  const titleId = useFocusEngine().scoped('title-tiles');
-  return (
-    <section ref={props.sectionRef('tiles')} class={styles.section} aria-labelledby={titleId}>
-      <h2 id={titleId} class={cx(styles.rowTitle, styles.tilesTitle)}>
-        {t(first ? 'home.start' : 'home.browse')}
-      </h2>
-      <FocusZone id="tiles" layout="row" order={props.order} class={styles.tiles}>
-        {model.tiles.map((section) => {
-          const def = sectionDef(section);
-          return (
-            <div key={section} class={styles.tile}>
-              <SectionTile
-                id={`tile.${section}`}
-                icon={def.icon}
-                label={t(def.label)}
-                onSelect={() => model.openSection(section)}
-              />
-            </div>
-          );
-        })}
-      </FocusZone>
-      {first && (
-        <p class={styles.hint}>
-          <Icon name="star" />
-          <span class={styles.hintText}>{t('home.empty')}</span>
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** The library is slow to read: a row's skeleton in its final shape, and "Loading…" (05 §4.15.1). */
-function Loading() {
-  const { t } = useTranslator();
-  const layout = layoutOf('posters');
-  const box = railBox(layout);
-  const width = `${String(layout.tileSize / 16)}rem`;
-  return (
-    <section class={styles.section} aria-busy="true">
-      <Skeleton shape="text" short class={styles.titleSkeleton} />
-      <div
-        class={cx(styles.rail, styles.skeletonRail)}
-        style={{ '--rail-block': box.block, '--rail-pad-start': box.start }}
-      >
-        {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} class={styles.skeletonCard} style={{ inlineSize: width }}>
-            <PosterCardSkeleton />
-          </span>
-        ))}
-      </div>
-      <LoadingLine text={t('home.loading')} />
-    </section>
-  );
-}
-
-/** Where each section starts, measured once per layout (04 §7.3). */
-interface Measured {
-  readonly keys: readonly string[];
-  /** Each section's top in the track, in CSS px. */
-  readonly tops: readonly number[];
-  /** The root font size: TV px scale with it (UX-2). */
-  readonly rootPx: number;
-}
-
-/** TV: the page's end stops at the safe area, 54 px above the screen's bottom (05 §3.2). */
-const SAFE_AREA_REM = 3.375;
-
-/** The rows and the tiles, in the page's track, and the anchored scrolling between them. */
-function Content({ model }: { readonly model: HomeModel }) {
-  const rows = useStore(model.rows);
-  const { engine, scope, scoped } = useFocusEngine();
-  const track = useRef<HTMLDivElement>(null);
-  const sections = useRef(new Map<string, HTMLElement>());
-  const refs = useRef(new Map<string, (element: HTMLElement | null) => void>());
-  const sectionRef: SectionRef = (key) => {
-    let ref = refs.current.get(key);
-    if (ref === undefined) {
-      ref = (element) => {
-        if (element === null) sections.current.delete(key);
-        else sections.current.set(key, element);
-      };
-      refs.current.set(key, ref);
-    }
-    return ref;
-  };
-  const keys = [...rows.map((row) => row.id), 'tiles'];
-  const order = keys.join(' ');
-
-  // What the anchored scrolling knows: the measure, the focused section, whether it was placed, how far
-  // the page is moved up and whether by hand.
-  const state = useRef<{
-    measured: Measured | null;
-    focused: string | undefined;
-    placed: boolean;
-    flushed: string;
-    y: number;
-    byHand: boolean;
-  }>({ measured: null, focused: undefined, placed: false, flushed: '', y: 0, byHand: false });
-
-  /** Puts section `key` at the top of the content area; `instant` keeps a place (no slide). */
-  const place = useRef((key: string, instant: boolean): void => {
-    const s = state.current;
-    const m = s.measured;
-    const element = track.current;
-    if (m === null || element === null) return;
-    const index = m.keys.indexOf(key);
-    if (index === -1) return;
-    const delta = (m.tops[index] ?? 0) - (m.tops[0] ?? 0);
-    const offset = Math.max(0, Math.round(delta));
-    const first = instant || !s.placed;
-    s.y = offset;
-    s.byHand = false;
-    element.style.transition = first ? 'none' : '';
-    element.style.transform = offset === 0 ? '' : `translateY(${String(-offset)}px)`;
-    if (first) {
-      // Commits the transform with no transition: a style read no layout decides (UI-04 §5).
-      s.flushed = getComputedStyle(element).transitionProperty;
-      element.style.transition = '';
-    }
-    s.placed = true;
-  }).current;
-
-  /** The zone's reveal: called with the new focus inside it (focus DESIGN.md §7), before the ring. */
-  const reveal = useRef((at: FocusTarget, source: FocusSource): void => {
-    const key = sectionOf(at.id, scoped(''));
-    if (key === undefined) return;
-    const s = state.current;
-    s.focused = key;
-    // Content under a still pointer never moves (05 §5.6); nor does a dialog that closes undo a move by
-    // hand.
-    if (source === 'pointer' || (source === 'restore' && s.byHand)) return;
-    place(key, source === 'restore' && !s.placed);
-  }).current;
-
-  // Measured after a render that changed the sections, and when the track's size changes (a resize,
-  // the text size). The track keeps the focused section where it belongs.
+  const latest = useRef(props);
+  latest.current = props;
+  const changed = useMemo(() => writable(0), []);
+  // After the list has drawn its new items: the cards that stay say what has changed.
+  const said = useRef(look);
   useLayoutEffect(() => {
-    const element = track.current;
-    if (element === null) return undefined;
-    const measure = (): void => {
-      const s = state.current;
-      const doc = element.ownerDocument;
-      const rootPx = parseFloat(getComputedStyle(doc.documentElement).fontSize) || 16;
-      const found = keys.filter((key) => sections.current.has(key));
-      s.measured = {
-        keys: found,
-        tops: found.map((key) => sections.current.get(key)?.offsetTop ?? 0),
-        rootPx,
-      };
-      const { focused, byHand } = s;
-      if (focused !== undefined && !byHand) place(focused, true);
-    };
-    measure();
-    if (typeof ResizeObserver !== 'function') return undefined;
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        measure();
-      });
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-    // `keys` is read through `order`, its string; `place` and `scoped` are stable.
-  }, [order]);
-
-  // By hand (CHORE-SCREEN-20): px, not sections, until the next key.
-  const move = (px: number, transition: string): boolean => {
-    const s = state.current;
-    const element = track.current;
-    if (s.measured === null || element === null) return false;
-    const { rootPx } = s.measured;
-    const end = layoutTop(element) + element.offsetHeight + SAFE_AREA_REM * rootPx;
-    const max = Math.max(s.y, end - window.innerHeight);
-    const y = Math.max(0, Math.min(s.y + px, max));
-    if (y === s.y) return false;
-    // A focus in the top line would keep the next arrow there, over a page that has moved.
-    if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) {
-      engine.focus(scope, { source: 'pointer' });
-    }
-    s.y = y;
-    s.byHand = true;
-    element.style.transition = transition;
-    element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
-    return true;
-  };
-  const follow = (): void => {
-    const { byHand, measured } = state.current;
-    const at = engine.focused.get();
-    // In the header: the page's top under it.
-    const key = at === null ? undefined : sectionOf(at.id, scoped(''));
-    if (byHand) place(key ?? measured?.keys[0] ?? '', false);
-  };
-  usePointerScroll({ move, follow });
-
-  const first = rows.length === 0;
+    if (said.current === look) return;
+    said.current = look;
+    changed.update((n) => n + 1);
+  }, [look, changed]);
+  const painted = useMemo(
+    () =>
+      paintedCards<T>({
+        app,
+        images,
+        awake,
+        changed,
+        look: (item) => latest.current.look(item),
+        open: (item) => latest.current.open(item),
+      }),
+    [app, images, awake, changed],
+  );
   return (
-    <div ref={track} class={styles.track}>
-      <FocusZone id="rows" layout="column" reveal={reveal}>
-        {rows.map((row, i) => (
-          <Rail key={row.id} row={row} order={i} sectionRef={sectionRef} />
+    <div class={props.layout === WIDE_RAIL ? styles.wideRail : styles.posterRail}>
+      <VirtualList<T>
+        id={nodeOf(id)}
+        items={props.items}
+        itemKey={props.itemKey}
+        Tile={NoTile}
+        painted={painted}
+        label={{ labelledBy: scoped(`title-${id}`) }}
+        layout={props.layout}
+        order={props.order}
+        brisk
+      />
+    </div>
+  );
+}
+
+/** The cards without a picture that take the ornament after their own: never two alike side by side. */
+const drawnNext = <T,>(
+  items: readonly T[],
+  of: (item: T) => CardLook,
+  keyOf: (item: T) => ItemKey,
+) =>
+  nextDrawings(
+    items.map((item) => {
+      const { title, picture, plate } = of(item);
+      return { key: keyOf(item), title, pictured: picture !== undefined || plate !== undefined };
+    }),
+  );
+
+function useCardLooks(words: Words, cards: readonly TvCard[]): (card: TvCard) => CardLook {
+  const images = useImagePipeline();
+  return useMemo(() => {
+    const { t, format, now, on, ends, nameOf, accountName } = words;
+    const look = (card: TvCard): CardLook => {
+      if (isChannel(card)) {
+        const { title, image: logo } = card.snapshot;
+        const shows = on(card.itemKey);
+        const name = nameOf(
+          [title, shows && t('home.evening.on', shows.title, format.time(shows.end))],
+          card.accountId === undefined ? undefined : accountName(card as never),
+        );
+        if (shows === undefined) return { title, name, plate: { logo } };
+        const share = (now - shows.start) / Math.max(1, shows.end - shows.start);
+        return { title, name, plate: { logo }, share, ends: ends(shows.end) };
+      }
+      const { title, place, share, leftMs, backdrop, poster } = cardFacts(card);
+      const chips = chipsOf(isNext(card) ? card.last : card);
+      const begun = share !== undefined && leftMs !== undefined;
+      return {
+        title,
+        name: nameOf(
+          [
+            isolate(title),
+            place && t('home.episode.place', place.season, place.episode),
+            begun && t('home.card.left', format.duration(leftMs)),
+            chipNames(chips, t),
+          ],
+          accountName(card),
+        ),
+        picture:
+          backdrop !== undefined
+            ? images.urlFor(backdrop, 'backdrop')
+            : poster && images.urlFor(poster, 'detail-poster'),
+        chips,
+        share,
+      };
+    };
+    const next = drawnNext(cards, look, tvKey);
+    return (card) => (next.has(tvKey(card)) ? { ...look(card), next: true } : look(card));
+  }, [words, cards, images]);
+}
+
+function useFavouriteLooks(
+  words: Words,
+  items: readonly HomeRecord<Favourite>[],
+): (item: HomeRecord<Favourite>) => CardLook {
+  const images = useImagePipeline();
+  return useMemo(() => {
+    const { t, badges, nameOf, accountName } = words;
+    const look = (item: HomeRecord<Favourite>): CardLook => {
+      const title = titleOf(item);
+      const year = summaryOf(item)?.year;
+      const chips = chipsOf(item);
+      const { watched = false, progress } = markerOf(badges?.get(item.itemKey));
+      const { image } = item.snapshot;
+      return {
+        title,
+        name: nameOf(
+          [
+            year === undefined ? isolate(title) : `${isolate(title)} ${String(year)}`,
+            chipNames(chips, t),
+            watched
+              ? t('components.watched')
+              : progress !== undefined && t('components.inprogress'),
+          ],
+          accountName(item),
+        ),
+        picture: image && images.urlFor(image, 'poster'),
+        chips,
+        watched,
+        share: progress,
+      };
+    };
+    const next = drawnNext(items, look, cardKey);
+    return (item) => (next.has(item.itemKey) ? { ...look(item), next: true } : look(item));
+  }, [words, items, images]);
+}
+
+const channelLook = (words: Words, channel: HomeChannel): CardLook => {
+  const { title = '', image } = eveningChannel(channel)?.item ?? {};
+  return { title, name: words.nameOf([title], words.accountName(channel)), plate: { logo: image } };
+};
+
+// ---- Without a row ----
+
+/** The five browse tiles (05 §4.5 item 3): controls of words, the fifth cut by the TV's edge. */
+function Tiles({ model }: { readonly model: HomeModel }) {
+  const { t } = useTranslator();
+  const { navigation } = useApp();
+  const strip = useRef<HTMLDivElement>(null);
+  const section = (id: TopSection) => {
+    const { icon, label } = sectionDef(id);
+    return { id, icon, label: t(label), onSelect: () => model.openSection(id) };
+  };
+  const tiles = [
+    section('live'),
+    section('movies'),
+    section('series'),
+    {
+      id: 'accounts',
+      icon: 'account',
+      label: t('accounts.title'),
+      onSelect: () => navigation.navigate(ACCOUNTS_PATH),
+    },
+    section('settings'),
+  ] as const;
+  const reveal = (at: FocusTarget): void => {
+    const last = at.id.endsWith(`tile.${tiles[tiles.length - 1]?.id ?? ''}`);
+    strip.current?.toggleAttribute('data-end', last);
+  };
+  return (
+    <div ref={strip} class={styles.tiles}>
+      <FocusZone id="tiles" layout="row" reveal={reveal} class={styles.strip}>
+        {tiles.map(({ id, ...tile }, i) => (
+          <div key={id} class={styles.tile}>
+            <SectionTile id={`tile.${id}`} focus={{ order: i }} {...tile} />
+          </div>
         ))}
-        <Tiles model={model} first={first} order={rows.length} sectionRef={sectionRef} />
       </FocusZone>
     </div>
   );
 }
 
-/** `s4/row.movies` → `movies`; `s4/tile.live` → `tiles`; anything else (a second node) → none. */
-function sectionOf(id: string, prefix: string): string | undefined {
-  if (!id.startsWith(prefix)) return undefined;
-  const local = id.slice(prefix.length);
-  if (local.startsWith('row.')) return local.slice('row.'.length);
-  if (local.startsWith('tile.')) return 'tiles';
-  return undefined;
+// ---- The table ----
+
+/** Whom Home asks what they show (US-23 AC4), and again for one whose last known programme has ended. */
+function useAsked(model: HomeModel, wanted: readonly EveningChannel[], now: number): void {
+  const { evening } = model;
+  const latest = useRef(wanted);
+  latest.current = wanted;
+  const keys = wanted.map(({ key }) => key).join('\n');
+  useEffect(() => evening.show(latest.current), [evening, keys]);
+  useEffect(() => {
+    const programmes = evening.programmes.get();
+    const over = latest.current.some(
+      ({ key }) => programmes.get(key)?.every(({ end }) => end <= now) === true,
+    );
+    if (over) evening.refresh();
+  }, [evening, now]);
 }
 
-/** The TV's Home, from the model both share. */
-export function TvHome({ model }: { readonly model: HomeModel }) {
+/** Where a row comes from: with the table's edge, or beside the row that was there. */
+function wayTo(from: RowId | undefined, to: RowId, rows: readonly RowId[]): string {
+  if (from === undefined || from === to) return '';
+  if (EDGE[from] !== EDGE[to]) return EDGE[from] > EDGE[to] ? 'rise' : 'sink';
+  return rows.indexOf(from) < rows.indexOf(to) ? 'down' : 'up';
+}
+
+/** The rows' own places on the table, and which one is there (05 §5.3 rule 4: no layout is read). */
+function useTable(rows: readonly RowId[]) {
+  const { engine, scoped } = useFocusEngine();
+  const boxes = useRef(new Map<RowId, HTMLElement>()).current;
+  const awake = useRef(new Map<RowId, WritableStore<boolean>>()).current;
+  const shown = useRef<RowId | undefined>(undefined);
+  const [on, setOn] = useState<RowId | undefined>(rows[0]);
+  const awakeOf = (id: RowId): WritableStore<boolean> => {
+    let store = awake.get(id);
+    if (store === undefined) awake.set(id, (store = writable(false)));
+    return store;
+  };
+  /** Before the focus goes there, in the key's own frame: an element that isn't drawn can't have it. */
+  const show = (id: RowId): void => {
+    const from = shown.current;
+    if (from === id && boxes.get(id)?.hasAttribute('data-on') === true) return;
+    shown.current = id;
+    boxes.forEach((box, key) => {
+      if (key === id) {
+        box.setAttribute('data-on', wayTo(from, id, rows));
+        box.removeAttribute('aria-hidden');
+      } else {
+        box.removeAttribute('data-on');
+        box.setAttribute('aria-hidden', 'true');
+      }
+    });
+    setOn(id);
+  };
+  const reveal = (at: FocusTarget): void => {
+    const id = rowIn(at.id.slice(scoped('').length));
+    if (id !== undefined) show(id);
+  };
+  // The row on the table may have gone, or be a new one: the focus says which, else the first. The focus
+  // that was in a row that went stays in Home: the tiles go when the first row comes.
+  const key = rows.join(' ');
+  const inside = engine.focused.get()?.id.startsWith(scoped('')) === true;
+  useLayoutEffect(() => {
+    const at = engine.focused.get()?.id ?? '';
+    const prefix = scoped('');
+    const focused = at.startsWith(prefix) ? rowIn(at.slice(prefix.length)) : undefined;
+    const id = [focused, shown.current, rows[0]].find(
+      (each) => each !== undefined && rows.includes(each),
+    );
+    if (id === undefined) return;
+    show(id);
+    if (inside && focused === undefined) engine.focus(scoped(nodeOf(id)));
+  }, [key]);
+  // Its pictures are asked for once it has been drawn.
+  useEffect(() => {
+    if (on !== undefined) awakeOf(on).set(true);
+  }, [on]);
+  const boxOf = (id: RowId) => (element: HTMLElement | null) => {
+    if (element === null) boxes.delete(id);
+    else boxes.set(id, element);
+  };
+  return { on: on !== undefined && rows.includes(on) ? on : rows[0], reveal, boxOf, awakeOf };
+}
+
+/** Once a wheel's notch, a finger's drag or a cursor at the edge has gone this far, it is an arrow. */
+const HAND_PX = 60;
+const HAND_REST_MS = 250;
+
+function Content({ model, onFirstRow }: TvHomeProps) {
+  const words = useWords(model);
+  const { t, now } = words;
+  const app = useApp();
+  const { engine, scope, scoped } = useFocusEngine();
+  const homeRows = useStore(model.rows);
+  const continued = useStore(model.continued);
+  const last = useStore(model.lastChannel);
+  const silent = useStore(model.evening.silent);
+  const channels = itemsIn(homeRows, 'channels');
+  const movies = itemsIn(homeRows, 'movies');
+  const series = itemsIn(homeRows, 'series');
+
+  const inOrder = useRef(createTvRow()).current;
+  const before = useRef<readonly TvCard[]>(NOTHING);
+  const cards = useMemo(() => {
+    const at = engine.focused.get();
+    const card = at?.id === scoped('row.continue') ? before.current[at.index ?? 0] : undefined;
+    return (before.current = inOrder(continued, last, card && tvKey(card)));
+  }, [continued, last, inOrder, engine, scoped]);
+
+  const shown = useMemo(() => shownOf(channels), [channels]);
+  /** The same ones as plates, when nobody says what they show. */
+  const plated = useMemo(() => shown.map(({ channel }) => channel), [shown]);
+  const first = shown.slice(0, ROWS_AT_ONCE);
+  const mute = first.length > 0 && first.every(({ asked }) => silent.has(asked.key));
+  // Once for this visit: a programme that comes back later finds the plates, and the next visit its grid.
+  const [plates, setPlates] = useState(mute);
+  const [top, setTop] = useState(0);
+
+  const rows = useMemo((): readonly RowId[] => {
+    const found: RowId[] = [];
+    if (cards.length > 0) found.push('continue');
+    if (shown.length > 0) found.push(plates ? 'channels' : 'evening');
+    if (movies.length > 0) found.push('movies');
+    if (series.length > 0) found.push('series');
+    return found.length === 0 ? ['tiles'] : found;
+  }, [cards.length > 0, shown.length > 0, plates, movies.length > 0, series.length > 0]);
+  const table = useTable(rows);
+  const { on } = table;
+  useLayoutEffect(() => onFirstRow(on === rows[0]), [on, rows, onFirstRow]);
+  useStage({ tableTop: EDGE[on ?? 'tiles'] });
+
+  // The grid gives way to the plates, under the remote as a rule: it stays on its channel.
+  const goTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (!mute || plates) return;
+    const part = eveningPart(engine.focused.get()?.id.slice(scoped('').length) ?? '');
+    const index = shown.findIndex(({ asked }) => asked.key === part?.key);
+    goTo.current = index === -1 ? null : index;
+    setPlates(true);
+  }, [mute, plates]);
+  useLayoutEffect(() => {
+    if (!plates || goTo.current === null) return;
+    engine.focus(scoped('row.channels'), { index: goTo.current });
+    goTo.current = null;
+  }, [plates]);
+
+  // The channel watched last is asked for beside the evening's rows, or once the remote is on its card:
+  // not when Home opens on it.
+  const [onLast, setOnLast] = useState(false);
+  useEffect(() => {
+    let opened = engine.focused.get();
+    return engine.focused.subscribe(() => {
+      const at = engine.focused.get();
+      const moved = opened !== null && at !== null;
+      opened ??= at;
+      const card = at?.id === scoped('row.continue') ? before.current[at.index ?? 0] : undefined;
+      setOnLast(moved && card !== undefined && isChannel(card));
+    });
+  }, [engine, scoped]);
+  const wanted = useMemo(() => {
+    const evening =
+      on === 'evening' ? shown.slice(top, top + ROWS_AT_ONCE).map(({ asked }) => asked) : NOTHING;
+    const beside = last === null || (evening.length === 0 && !onLast) ? null : eveningChannel(last);
+    return beside === null ? evening : [beside, ...evening];
+  }, [on, shown, top, last, onLast]);
+  useAsked(model, wanted, now);
+
+  /** Back's first press: the first card of the first row (05 §5.2 row 10). */
+  const back = (): boolean => {
+    const [start] = rows;
+    const at = engine.focused.get();
+    if (start === undefined || at === null) return false;
+    if (start === 'tiles') {
+      if (at.id === scoped('tile.live')) return false;
+      engine.focus(scoped('tile.live'));
+      return true;
+    }
+    const channel = shown[0]?.asked.key ?? '';
+    if (start === 'evening') {
+      if (eveningPart(at.id.slice(scoped('').length))?.key === channel) return false;
+      engine.focus(scoped(`evening.${channel}.now`));
+      return true;
+    }
+    if (on === start && (at.index ?? 0) === 0) return false;
+    engine.focus(scoped(nodeOf(start)), { index: 0 });
+    return true;
+  };
+
+  // By hand (CHORE-SCREEN-20): a row is all the table has, so the hand presses the arrows.
+  const hand = useRef({ px: 0, at: 0 }).current;
+  const move = (px: number): boolean => {
+    const time = app.clock.monotonic();
+    if (time - hand.at < HAND_REST_MS) return true;
+    hand.px = Math.sign(px) === Math.sign(hand.px) ? hand.px + px : px;
+    if (Math.abs(hand.px) < HAND_PX) return true;
+    hand.px = 0;
+    hand.at = time;
+    if (engine.focused.get()?.id.startsWith(`${scope}/`) !== true) engine.focus(scope);
+    const action = px > 0 ? 'down' : 'up';
+    const firstRow = on === rows[0] && (on !== 'evening' || top === 0);
+    if (action === 'up' && firstRow) return false;
+    return engine.handle({ action, phase: 'down', heldMs: 0, at: time, source: 'keys' });
+  };
+  usePointerScroll({ move });
+
+  const looks = {
+    cards: useCardLooks(words, cards),
+    movies: useFavouriteLooks(words, movies),
+    series: useFavouriteLooks(words, series),
+    channels: useMemo(() => (channel: HomeChannel) => channelLook(words, channel), [words]),
+  };
+  const openCard = (card: TvCard): void => {
+    if (isChannel(card)) model.watch(card);
+    else if (isNext(card)) model.playNext(card);
+    else model.resume(card);
+  };
+  const open = (item: HomeChannel): void => model.open(item);
+
+  const evening = t(isTonight(now) ? 'home.tonight' : 'home.now');
+  const headings: Readonly<Record<RowId, string>> = {
+    continue: t('home.continue'),
+    evening,
+    channels: t('home.row.channels'),
+    movies: t('home.row.movies'),
+    series: t('home.row.series'),
+    tiles: '',
+  };
+  const contentOf = (id: RowId, order: number): ComponentChildren => {
+    const common = { id, order, awake: table.awakeOf(id) };
+    switch (id) {
+      case 'continue':
+        return (
+          <Rail
+            {...common}
+            items={cards}
+            itemKey={tvKey}
+            layout={WIDE_RAIL}
+            look={looks.cards}
+            open={openCard}
+          />
+        );
+      case 'channels':
+        return (
+          <Rail
+            {...common}
+            items={plated}
+            itemKey={cardKey}
+            layout={WIDE_RAIL}
+            look={looks.channels}
+            open={open}
+          />
+        );
+      case 'movies':
+      case 'series':
+        return (
+          <Rail
+            {...common}
+            items={id === 'movies' ? movies : series}
+            itemKey={cardKey}
+            layout={POSTER_RAIL}
+            look={looks[id]}
+            open={open}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  // Not once more when another row comes to the table: that alone changes nothing in any of them.
+  const sections = useMemo(
+    () =>
+      rows.map((id, order) => {
+        const next = rows[order + 1];
+        return (
+          <section
+            key={id}
+            ref={table.boxOf(id)}
+            class={styles.section}
+            data-row-id={id}
+            aria-labelledby={id === 'tiles' ? undefined : scoped(`title-${id}`)}
+            aria-label={id === 'tiles' ? t('home.title') : undefined}
+          >
+            {id === 'tiles' ? (
+              <Tiles model={model} />
+            ) : id === 'evening' ? (
+              <EveningGrid
+                shown={shown}
+                heading={evening}
+                order={order}
+                top={top}
+                onTop={setTop}
+                awake={table.awakeOf('evening')}
+              />
+            ) : (
+              <>
+                <div class={styles.head}>
+                  <h2 id={scoped(`title-${id}`)} class={styles.heading}>
+                    {headings[id]}
+                  </h2>
+                  {next !== undefined && (
+                    // Where Down goes. For a cursor it is a key; the arrows never stop on it.
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      class={styles.below}
+                      onClick={() => engine.focus(scoped(nodeOf(next)))}
+                    >
+                      {headings[next]}
+                      <Icon name="chevron-down" />
+                    </button>
+                  )}
+                </div>
+                {contentOf(id, order)}
+              </>
+            )}
+          </section>
+        );
+      }),
+    [
+      rows,
+      cards,
+      plated,
+      movies,
+      series,
+      shown,
+      top,
+      evening,
+      t,
+      looks.cards,
+      looks.movies,
+      looks.series,
+      looks.channels,
+    ],
+  );
+
+  return (
+    <>
+      <HomeWall table={{ rows, cards, channels, movies, series }} words={words} />
+      <FocusZone id="rows" layout="column" reveal={table.reveal} onBack={back}>
+        {sections}
+      </FocusZone>
+    </>
+  );
+}
+
+/** The library is slow to read: the row's cards in their places, and "Loading…" (05 §4.15.1). */
+function Loading() {
+  const { t } = useTranslator();
+  return (
+    <section class={styles.section} data-on="" aria-busy="true">
+      <div class={styles.head}>
+        <LoadingLine text={t('home.loading')} />
+      </div>
+      <div class={styles.tiles}>
+        <div class={styles.strip}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} class={styles.tile}>
+              <Skeleton class={styles.cardSkeleton} />
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface TvHomeProps {
+  readonly model: HomeModel;
+  /** Whether the table has the first row: the expiry line stands with it alone. */
+  readonly onFirstRow: (first: boolean) => void;
+}
+
+const HIGH = { tableTop: 678 } as const;
+
+/** The TV's Home, from the model every device shares. */
+export function TvHome(props: TvHomeProps) {
+  const { model } = props;
   const { t } = useTranslator();
   const loaded = useStore(model.loaded);
   const slow = useStore(model.slow);
+  // The part inside says its own over this one: the edge doesn't jump when the library has been read.
+  useStage(HIGH);
   return (
     <div class={styles.page}>
-      {/* Read by screen readers, not shown: the header's tab says where this is (05 §7.3). */}
-      <h1 class={UTILITY_CLASSES.visuallyHidden}>{t('home.title')}</h1>
+      {/* One h1 a screen (05 §7.3): the wall's title, once there is one. */}
+      {!loaded && <h1 class={UTILITY_CLASSES.visuallyHidden}>{t('home.title')}</h1>}
       {/* Nothing focusable until the library is read: the focus waits for the first row. */}
-      {loaded ? <Content model={model} /> : slow && <Loading />}
+      {loaded ? <Content {...props} /> : slow && <Loading />}
     </div>
   );
 }
