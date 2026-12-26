@@ -102,6 +102,7 @@ export const liveFr = {
   'live.favourite.added': 'Chaîne ajoutée aux favoris',
   'live.favourite.removed': 'Chaîne retirée des favoris',
   'live.favourite.unsaved': 'Impossible d’enregistrer le favori. Réessayez.',
+  'live.sheet.watch': 'Regarder la chaîne maintenant',
   'live.sheet.add': 'Ajouter aux favoris',
   'live.sheet.remove': 'Retirer des favoris',
   'live.sheet.open': (channel: string) => `Options de ${isolate(channel)}`,

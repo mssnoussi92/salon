@@ -79,6 +79,8 @@ export interface Household {
   readonly takingPart: WritableStore<readonly AccountId[]>;
   /** Grouped Live TV's favourites, asked for: Home's favourite channels under All accounts. */
   readonly favourites: Mock<() => Promise<readonly GroupedChannel[]>>;
+  /** The star of a channel, for every account that has it. */
+  readonly setFavourite: Mock<(row: GroupedChannel, on: boolean) => Promise<void>>;
   /** Tells what `live.onChanged` says. */
   changed(what: 'rail' | 'favourites'): void;
   /** An account expires (it takes no part any more), or is back. */
@@ -239,6 +241,7 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     }
     return Promise.resolve([...rows.values()] as readonly GroupedChannel[]);
   });
+  const setFavourite = vi.fn((_row: GroupedChannel, _on: boolean) => Promise.resolve());
   const changed = (what: 'rail' | 'favourites'): void => {
     for (const listener of [...listeners]) listener({ what });
   };
@@ -253,6 +256,7 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     library: { ...library, progress, favourites: stars, saved, whole },
     live: {
       favourites,
+      setFavourite,
       nowNext,
       onChanged(listener: (change: GroupedChange) => void) {
         listeners.add(listener);
@@ -278,6 +282,7 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     view,
     takingPart,
     favourites,
+    setFavourite,
     changed,
     expire({ id }) {
       takingPart.set(takingPart.get().filter((one) => one !== id));

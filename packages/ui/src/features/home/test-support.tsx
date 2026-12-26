@@ -210,7 +210,10 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     ready: () => Promise.resolve(),
     flush: () => Promise.resolve(),
     recordProgress: vi.fn(),
-    setFavourite: vi.fn(() => Promise.resolve()),
+    setFavourite: vi.fn((item: Favourite, on: boolean) => {
+      if (!on) live.set(live.get().filter(({ itemKey }) => itemKey !== item.itemKey));
+      return Promise.resolve();
+    }),
     isFavourite: (itemKey: ItemKey) =>
       [...movie.get(), ...series.get()].some((record) => record.itemKey === itemKey),
     state,

@@ -43,6 +43,8 @@ export interface SheetChannels<R> extends Pick<
   'programmes' | 'now' | 'starred' | 'stars' | 'itemOf' | 'epgKeyOf' | 'toggleFavourite' | 'play'
 > {
   readonly across?: Pick<AcrossAccounts<R>, 'sourcesOf' | 'playFrom'>;
+  /** "Watch the channel now" comes first: OK on what opened the sheet doesn't play it (05 §2.17). */
+  readonly watch?: boolean;
 }
 
 interface SheetProps<R> {
@@ -137,22 +139,30 @@ function ChannelSheet<R>(props: SheetProps<R>) {
   const { title, image } = model.itemOf(row);
 
   const groups: SideSheetGroup[] = [];
-  if (model.stars) {
-    groups.push({
-      id: 'favourite',
-      rows: [
-        {
-          id: 'favourite',
-          icon: starred ? 'star-filled' : 'star',
-          label: t(starred ? 'live.sheet.remove' : 'live.sheet.add'),
-          onPress: () => {
-            close();
-            model.toggleFavourite(row);
-          },
-        },
-      ],
+  const first: SideSheetRow[] = [];
+  if (model.watch === true) {
+    first.push({
+      id: 'watch',
+      icon: 'play',
+      label: t('live.sheet.watch'),
+      onPress: () => {
+        close();
+        model.play(row);
+      },
     });
   }
+  if (model.stars) {
+    first.push({
+      id: 'favourite',
+      icon: starred ? 'star-filled' : 'star',
+      label: t(starred ? 'live.sheet.remove' : 'live.sheet.add'),
+      onPress: () => {
+        close();
+        model.toggleFavourite(row);
+      },
+    });
+  }
+  if (first.length > 0) groups.push({ id: 'favourite', rows: first });
   if (sources.length > 1) {
     const heading = t('live.sources.title', sources.length);
     groups.push(
@@ -192,7 +202,7 @@ function ChannelSheet<R>(props: SheetProps<R>) {
       body: <Evening lines={evening} tv={tv} />,
     };
     if (mode === 'touch') groups.push(tonight);
-    else groups.splice(model.stars ? 1 : 0, 0, tonight);
+    else groups.splice(first.length > 0 ? 1 : 0, 0, tonight);
   }
   return (
     <SideSheet

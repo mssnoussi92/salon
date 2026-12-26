@@ -1,7 +1,7 @@
 // How a channel of Home starts (US-16; 05 §4.5): a favourite with the favourites as its zap list, the
 // channel watched last as its favourite does when it is one, else alone. Home's cards use it, and so
 // does "When Salon opens" (start-channel.ts), so both start a channel the same way.
-import type { GroupedChannel } from '@salon/core/app';
+import type { ChannelSource, GroupedChannel } from '@salon/core/app';
 import type { AccountId, LibrarySnapshot } from '@salon/core/domain';
 import type { PlayContext, ZapEntry } from '@salon/core/ports';
 import type { Navigation } from '../../shell/types.ts';
@@ -22,6 +22,8 @@ export interface Watch {
   ) => boolean;
   /** A favourite channel plays with `channels`, the favourites, as its zap list. */
   favourite(channel: HomeChannel, channels: readonly HomeChannel[]): void;
+  /** The same from another of its sources, chosen in its sheet (US-67b). */
+  from(channel: GroupedChannel, source: ChannelSource, channels: readonly HomeChannel[]): void;
   /** The channel watched last: as its favourite among `channels`, when it is one. */
   last(channel: HomeLastChannel, channels: readonly HomeChannel[]): void;
 }
@@ -60,10 +62,19 @@ export function createWatch(navigation: Navigation, deps: WatchDeps): Watch {
   };
 
   /** A channel several accounts may have: its first source plays, the row's others behind it. */
-  const playGrouped = (row: GroupedChannel, channels: readonly HomeChannel[]): void => {
-    const { accountId, item, itemKey, langHint } = row.sources[0];
-    const entries = zapList(channels);
-    const index = entries.findIndex((entry) => entry.itemKey === itemKey);
+  const playGrouped = (row: GroupedChannel, channels: readonly HomeChannel[]): void =>
+    playSource(row, row.sources[0], channels);
+
+  const playSource: Watch['from'] = (row, source, channels) => {
+    const { accountId, item, itemKey, langHint } = source;
+    const rows = channels.filter(isGrouped);
+    const index = rows.findIndex(({ key }) => key === row.key);
+    let entries = zapList(channels);
+    if (source !== row.sources[0] && index !== -1) {
+      // A list of its own: the row's place in it is the source chosen.
+      entries = zapEntriesWith(rows, { index, source });
+      deps.accounts?.zap.keep(entries, rows);
+    }
     deps.player.play(navigation, {
       accountId,
       item,
@@ -88,6 +99,7 @@ export function createWatch(navigation: Navigation, deps: WatchDeps): Watch {
   return {
     play,
     favourite,
+    from: playSource,
     last(channel, channels) {
       const { itemKey } = channel;
       const starred = channels.find((each) =>
