@@ -270,26 +270,25 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     fullscreen.restore();
   });
 
-  /** The round icon button named `name`, with its icon, never words over the video. */
-  function roundButton(p: Player, name: string): HTMLButtonElement {
+  /** The key named `name`, with its icon: on the table under the picture, never over the video (UI-18). */
+  function fullKey(p: Player, name: string): HTMLButtonElement {
     const button = p.button(name);
-    expect(button.classList.contains(styles.button ?? 'none')).toBe(true);
-    expect(button.textContent).toBe('');
     expect(button.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen(-exit)?$/);
     return button;
   }
 
-  it('the desktop: at the end of the top bar, named for what it does now', async () => {
+  it('the desktop: the last key of the table, named for what it does now', async () => {
     const p = await playingFilm('desktop');
-    const button = roundButton(p, playerEn['player.fullscreen']);
-    expect(button.closest(`.${styles.top ?? 'none'}`)).not.toBeNull();
+    const button = fullKey(p, playerEn['player.fullscreen']);
+    expect(button.closest(`.${styles.top ?? 'none'}`)).toBeNull();
+    expect([...p.host.querySelectorAll('button')].pop()).toBe(button);
     expect(button.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen$/);
     p.act(() => button.click());
-    const exit = roundButton(p, playerEn['player.fullscreen.exit']);
+    const exit = fullKey(p, playerEn['player.fullscreen.exit']);
     expect(exit.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen-exit$/);
     p.act(() => exit.click());
     expect(fullscreen.element()).toBeNull();
-    expect(roundButton(p, playerEn['player.fullscreen'])).toBeDefined();
+    expect(fullKey(p, playerEn['player.fullscreen'])).toBeDefined();
   });
 
   it('the whole page goes full screen: a menu, a dialog and a toast show in it (US-35 AC3)', async () => {
@@ -354,20 +353,19 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
       p.act(() => p.button(playerEn['player.fullscreen']).click());
       await settle();
       expect(lock).toHaveBeenCalledOnce();
-      expect(roundButton(p, playerEn['player.fullscreen.exit'])).toBeDefined();
+      expect(fullKey(p, playerEn['player.fullscreen.exit'])).toBeDefined();
       // Leaving: no unlock to call, nothing thrown.
       fullscreen.leave();
-      expect(roundButton(p, playerEn['player.fullscreen'])).toBeDefined();
+      expect(fullKey(p, playerEn['player.fullscreen'])).toBeDefined();
     } finally {
       Reflect.deleteProperty(screen, 'orientation');
     }
   });
 
-  it('the phone: a film’s at the end of its seek row, a channel’s at the end of its bottom row', async () => {
+  it('the phone: a film’s and a channel’s at the end of the table’s last line', async () => {
     const film = await playingFilm('touch');
-    const button = roundButton(film, playerEn['player.fullscreen']);
-    const row = button.closest(`.${styles.seekRow ?? 'none'}`);
-    expect(row?.lastElementChild).toBe(button);
+    const button = fullKey(film, playerEn['player.fullscreen']);
+    expect([...film.host.querySelectorAll('button')].pop()).toBe(button);
     expect(button.closest(`.${styles.top ?? 'none'}`)).toBeNull();
     stopPlayers();
 
@@ -386,7 +384,7 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     const p = await startPlayer({ uiMode: 'touch', locale: 'fr-FR' });
     await p.open(FILM);
     p.act(() => p.playback.playing());
-    expect(roundButton(p, playerFr['player.fullscreen'])).toBeDefined();
+    expect(fullKey(p, playerFr['player.fullscreen'])).toBeDefined();
   });
 });
 
@@ -536,7 +534,8 @@ describe('the state chip and the panels (05 §4.11.6, §4.14.1)', () => {
         }),
       );
       const stopped = wordsFor(failed, { afterPlay: true }, language);
-      expect(p.text()).toContain(stopped.title);
+      // The wall names the film (UI-18).
+      expect(p.text()).toContain(words['player.fail.stopped']('Film 92002'));
       expect(p.text()).toContain(stopped.sentence);
       expect(p.text()).not.toContain(wordsFor(failed, {}, language).title);
       p.act(() => p.button(labelFor('retry', language)).click());

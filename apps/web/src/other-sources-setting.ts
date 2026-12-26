@@ -20,7 +20,7 @@ export type OtherSourcesSetting = Pick<OtherSourcesHandle, 'mode' | 'setMode' | 
 export type OtherSourcesSettingDeps = StoredSettingDeps;
 
 /**
- * Ask me until the stored choice is read (`load`) or a choice is made. `setMode` applies at once,
+ * Switch automatically until the stored choice is read (`load`) or a choice is made. `setMode` applies at once,
  * then stores it; a failed write puts the old value back and rejects (op `save-settings`). `load`
  * never rejects; a choice made meanwhile wins over the stored one, and a stored value that isn't a
  * mode is ignored (./stored-setting.ts).

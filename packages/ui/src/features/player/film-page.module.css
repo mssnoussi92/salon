@@ -1,0 +1,45 @@
+/* The Fold's second page beside a film's table (J17; UX §4.11.4): a heading, then its list. */
+.page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding-block-start: var(--space-6);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.list {
+  position: relative;
+  flex: 1 1 0;
+  min-block-size: 0;
+  margin-block-start: var(--space-3);
+}
+
+.fill {
+  block-size: 100%;
+}
+
+.own {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.poster {
+  inline-size: 11rem;
+  margin-block-end: var(--space-4);
+}
+
+.soft {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

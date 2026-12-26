@@ -13,6 +13,9 @@ import {
   NO_TRACKS,
   startPlayer,
   stopPlayers,
+  trackKeys,
+  trackOptions,
+  wordsOf,
   type Player,
 } from './test-support.tsx';
 
@@ -54,18 +57,14 @@ async function playing(
 }
 
 /** The "Subtitles: … ▾" trigger, if it shows. */
-const select = (p: Player): HTMLButtonElement | null =>
-  p.host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
 
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
 
-const options = (): string[] =>
-  [...document.querySelectorAll('[role="menuitemradio"]')].map((o) => o.textContent ?? '');
+const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 
 function option(name: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(
-    (o) => o.textContent?.startsWith(name) === true,
-  );
+  const found = trackOptions('text')?.find((o) => o.textContent?.startsWith(name) === true);
   if (found === undefined) throw new Error(`no "${name}" option`);
   return found;
 }
@@ -95,21 +94,18 @@ describe('a film (TV and desktop)', () => {
   it('desktop: "Subtitles: Off" opens the menu; Off carries (automatic); a click picks', async () => {
     const p = await playing('desktop');
     const trigger = select(p);
-    expect(trigger?.textContent).toBe('Subtitles:Off');
+    expect(trigger && wordsOf(trigger)).toBe('Subtitles:Off');
     p.act(() => trigger?.click());
-    expect(menu()).not.toBeNull();
     expect(options()).toEqual([`Off${tracksEn['tracks.automatic']}`, 'العربية', 'German']);
-    expect(document.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent).toBe(
+    expect(document.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe(
       `Off${tracksEn['tracks.automatic']}`,
     );
     expect(option('العربية').querySelector('[lang="ar"]')).not.toBeNull();
     p.act(() => option('العربية').click());
     expect(p.playback.selectText).toHaveBeenCalledExactlyOnceWith('t0');
-    expect(menu()).toBeNull();
-    // The controller credits the user; the trigger follows, without "(automatic)".
+    // The controller credits the user; the key and the open sheet follow, without "(automatic)".
     p.act(() => p.playback.tracks.set({ ...TRACKS, textId: 't0', textBy: 'user' }));
-    expect(select(p)?.textContent).toBe('Subtitles:العربية');
-    p.act(() => select(p)?.click());
+    expect(trackKeys(p).map(wordsOf)).toEqual(['Subtitles:العربية']);
     expect(options()).toEqual(['Off', 'العربية', 'German']);
   });
 
@@ -152,16 +148,19 @@ describe('a film (TV and desktop)', () => {
     p.act(() => p.playback.tracks.set({ ...TRACKS, text: [ARABIC] }));
     expect(options()).toEqual([`Off${tracksEn['tracks.automatic']}`, 'العربية']);
     p.act(() => p.playback.tracks.set(NO_TRACKS));
-    expect(menu()).toBeNull();
+    expect(trackOptions('text')).toBeNull();
   });
 
-  it('a click outside the menu closes it', async () => {
+  it('a click outside the sheet closes it', async () => {
     const p = await playing('desktop');
     p.act(() => select(p)?.click());
-    const layer = menu()?.closest('[class*="layer"]');
-    expect(layer).not.toBeNull();
-    p.act(() => (layer as HTMLElement).click());
-    expect(menu()).toBeNull();
+    expect(trackOptions('text')).not.toBeNull();
+    const scrim = document.querySelector('[role="dialog"]')?.parentElement;
+    p.act(() => {
+      scrim?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      scrim?.click();
+    });
+    expect(trackOptions('text')).toBeNull();
     expect(p.playback.selectText).not.toHaveBeenCalled();
   });
 });
@@ -189,7 +188,6 @@ describe('the finger (touch)', () => {
     expect(select(p)).toBeNull();
     const button = p.button(tracksEn['tracks.subtitles.now']('Off'));
     p.act(() => button.click());
-    expect(menu()?.closest('[class*="sheet"]')).not.toBeNull();
     p.act(() => option('German').click());
     expect(p.playback.selectText).toHaveBeenCalledExactlyOnceWith('t1');
   });
@@ -208,7 +206,7 @@ describe('the automatic line (05 §4.18)', () => {
 
   it('the menu then shows the choice with (automatic)', async () => {
     const p = await playing('desktop', FILM, { ...TRACKS, textId: 't0', textBy: 'auto' });
-    expect(select(p)?.textContent).toBe('Subtitles:العربية');
+    expect(trackKeys(p).map(wordsOf)).toEqual(['Subtitles:العربية']);
     p.act(() => select(p)?.click());
     expect(options()).toEqual(['Off', `العربية${tracksEn['tracks.automatic']}`, 'German']);
   });

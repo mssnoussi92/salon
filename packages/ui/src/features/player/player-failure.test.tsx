@@ -37,6 +37,8 @@ import {
   liveChannels,
   ROUTE,
   settle,
+  haltOf,
+  moreRows,
   startPlayer,
   stopPlayers,
   zapContextOf,
@@ -194,8 +196,8 @@ describe('a failed live channel: its words above the bottom row, the row still t
     expect(p.focused()).toBe('picture');
   });
 
-  it('CH+ and CH− zap from the panel; Up and Down never do', async () => {
-    const { p, ctx } = await channel('desktop');
+  it('TV: CH+ and CH− zap from the panel; Up and Down never do', async () => {
+    const { p, ctx } = await channel('tv');
     fail(p, ctx);
     p.press('down');
     p.press('up');
@@ -204,6 +206,24 @@ describe('a failed live channel: its words above the bottom row, the row still t
     expect(p.banner()).toContain('Channel 13');
     p.clock.advance(400);
     expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 13']);
+  });
+
+  it('the laptop: the wall says it, naming the channel; Up and Down zap from every key, as CH+ and CH− (UI-18)', async () => {
+    for (const key of ['up', 'down', 'channelUp', 'channelDown'] as const) {
+      const { p, ctx } = await channel('desktop');
+      fail(p, ctx);
+      expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 14'));
+      // Next channel is a half of the channel key, in its place still.
+      expect(haltOf(p)?.keys).toEqual([labelFor('retry'), labelFor('back')]);
+      expect(p.button(playerEn['player.channel.up'])).toBeDefined();
+      expect(p.focused()).toBe('retry');
+      p.press('right');
+      p.press(key);
+      p.clock.advance(400);
+      const wanted = key === 'up' || key === 'channelUp' ? 'Channel 15' : 'Channel 13';
+      expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual([wanted]);
+      stopPlayers();
+    }
   });
 
   it('Try again plays the same channel again, through the controller', async () => {
@@ -242,9 +262,9 @@ describe('a failed live channel: its words above the bottom row, the row still t
   it('touch: every button takes a tap; ▲ zaps on, Try again plays again; in French', async () => {
     const { p, ctx } = await channel('touch', { locale: 'fr-FR' });
     fail(p, ctx);
-    expect(panelButtons(p).slice(0, 3)).toEqual(
-      (['retry', 'next-channel', 'back'] as const).map((action) => labelFor(action, 'fr')),
-    );
+    // Back is the round key at the top, and the next channel a half of the channel key (UI-18).
+    expect(haltOf(p)?.keys).toEqual([labelFor('retry', 'fr')]);
+    expect(p.button(playerFr['player.close'])).toBeDefined();
     p.act(() => p.button(playerFr['player.channel.up']).click());
     expect(p.banner()).toContain('Channel 15');
     p.clock.advance(400);
@@ -271,7 +291,8 @@ describe('a failed live channel: its words above the bottom row, the row still t
       p.act(() => picture.click());
       expect(picture.getAttribute('aria-hidden')).toBe('true');
       expect(picture.hasAttribute('aria-label')).toBe(false);
-      p.press('down');
+      // Down zaps on the laptop (UI-18): Right stays among the keys.
+      p.press(uiMode === 'tv' ? 'down' : 'right');
       p.act(() => picture.click());
       expect(picture.hasAttribute('aria-label')).toBe(false);
       expect(p.shown()).toBe(true);
@@ -309,17 +330,19 @@ describe('a failed film: Try again, Back and the controls that still make sense'
 
   it('desktop: ‹ Close over the panel; no seek bar or transport once the stream is gone', async () => {
     const p = await failedFilm('desktop');
-    expect(p.text()).toContain(wordsFor(FAILED, { afterPlay: true }).title);
-    expect(panelButtons(p)).toEqual([labelFor('retry'), labelFor('back'), 'Details']);
+    // It names the film, and says that its place is kept (UI-18).
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Film 92002'));
+    expect(haltOf(p)?.words).toContain(wordsFor(FAILED, { afterPlay: true }).sentence);
+    expect(haltOf(p)?.words).toMatch(/Your place is kept, at 25\smin/);
+    expect(haltOf(p)?.keys).toEqual([labelFor('retry'), labelFor('back')]);
     expect(p.shown()).toBe(true);
     expect(p.slider()).toBeNull();
     expect(() => p.button(playerEn['player.pause'])).toThrow();
     expect(p.focused()).toBe('retry');
+    // Back is among the keys, not over them; nothing is over or under their line.
     p.press('up');
-    expect(p.focused()).toBe('close');
     p.press('down');
     expect(p.focused()).toBe('retry');
-    // Nothing under the panel: Down stays where it is.
     p.press('right');
     p.press('down');
     expect(p.focused()).toBe('back');
@@ -364,8 +387,6 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
   const more = (p: Player): HTMLButtonElement | null =>
     p.host.querySelector<HTMLButtonElement>(`button[aria-label="${MORE}"]`);
   const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
-  const menuItems = (): string[] =>
-    [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent ?? '');
   const anywhere = (text: string): HTMLButtonElement => {
     const found = [...document.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === text,
@@ -411,7 +432,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     p.press('right');
     expect(p.focused()).toBe('more');
     await ok(p);
-    expect(menuItems()).toEqual([APP]);
+    expect(moreRows()).toEqual([APP]);
     await ok(p);
     // The warning the first time, then the other app.
     expect(document.getElementById('link-warning-title')).not.toBeNull();
@@ -442,25 +463,25 @@ describe('⋯ More under a failure (CHORE-PLAYER-13): it stays, for the item tha
     const ctx = await p.open(FILM);
     p.act(() => p.playback.playing());
     fail(p, ctx);
-    const row = byClass(p, 'liveRow');
-    expect(row?.contains(more(p))).toBe(true);
     expect(p.focused()).toBe('retry');
-    p.press('down');
+    // One line of keys: ⋯ after Try again and Back.
+    p.press('right');
+    p.press('right');
     expect(p.focused()).toBe('more');
     p.act(() => more(p)?.click());
     await settle();
-    expect(menuItems()).toEqual([COPY]);
+    expect(moreRows()).toEqual([COPY]);
     p.act(() => anywhere(COPY).click());
     await settle();
     p.act(() => anywhere(streamLinkEn['link.warning.continue']).click());
     await settle();
     expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', ctx);
     expect(document.querySelector('textarea')?.value).toBe(source.url);
-    expect(p.text()).toContain(wordsFor(FAILED, { afterPlay: true }).title);
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Film 92002'));
     p.act(() => anywhere(streamLinkEn['link.close']).click());
     await settle();
     expect(p.text()).not.toContain(playerEn['player.stopped']);
-    expect(p.text()).toContain(wordsFor(FAILED, { afterPlay: true }).title);
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Film 92002'));
     // Try again still goes on from the film's place.
     p.act(() => p.button(labelFor('retry')).click());
     expect(p.playback.play.mock.lastCall?.[0].itemKey).toBe(ctx.itemKey);

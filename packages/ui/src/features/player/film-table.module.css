@@ -1,0 +1,247 @@
+/* The words, the seek bar and the keys of a film and an episode on the player's table (UI-18; UX §4.11.4).
+   The table's box and its layouts are in table.module.css. Logical longhands, no flexbox gap. */
+.title {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-1-line);
+}
+
+.line {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: var(--type-body-line);
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.source {
+  flex: none;
+  max-inline-size: 70%;
+  margin-inline-end: 0;
+}
+
+/* Nothing before the account: no dot either. */
+.alone > [aria-hidden] {
+  display: none;
+}
+
+.time,
+.ends {
+  flex: none;
+  min-block-size: var(--type-body-line);
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* Empty until it plays: its line is there already. */
+.ends:empty::before {
+  content: '\200b';
+}
+
+.time {
+  color: var(--color-text-secondary);
+}
+
+/* --- upright, and the Fold's first page: one under another --------------------------------- */
+
+.words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.words .seek {
+  min-block-size: var(--target-min-size);
+}
+
+.hours {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 4rem;
+  margin-block-start: auto;
+  margin-block-end: auto;
+}
+
+.transport > *,
+.buttons > * {
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+}
+
+.transport > * {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+.transport > * + * {
+  margin-inline-start: var(--space-7);
+}
+
+.share {
+  display: flex;
+}
+
+.share > * {
+  flex: 1 1 auto;
+}
+
+.share > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+.full {
+  display: flex;
+}
+
+.full > * {
+  flex: 1 1 auto;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 479px) {
+  .share .step {
+    padding-inline-start: var(--space-3);
+    padding-inline-end: var(--space-3);
+  }
+}
+
+/* The words need the icons' room. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 411px) {
+  .share > * + * {
+    margin-inline-start: var(--space-2);
+  }
+
+  .share button {
+    padding-inline-start: var(--space-2);
+    padding-inline-end: var(--space-2);
+  }
+
+  .share button > svg:not(:only-child) {
+    display: none;
+  }
+
+  .share > button[type] > * {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+}
+
+/* --- sideways, a turned tablet and the laptop: lines ---------------------------------------- */
+
+.lines {
+  min-inline-size: 0;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+}
+
+.head > .title {
+  flex: 0 1 auto;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+.wide > .title,
+.wide > .ends {
+  font-size: var(--type-title-1-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-1-line);
+}
+
+.head > .line {
+  flex: 1 1 0;
+  margin-inline-start: var(--space-3);
+}
+
+.head > .ends,
+.now {
+  margin-inline-start: var(--space-5);
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  block-size: 2rem;
+}
+
+.bar > .seek {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.bar > .time {
+  min-inline-size: 4.5em;
+}
+
+.now {
+  color: var(--color-text-secondary);
+}
+
+.left {
+  text-align: end;
+}
+
+.film {
+  display: flex;
+  align-items: center;
+}
+
+.film > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+.film > .full:last-child {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+}
+
+/* Between Previous film and Next film: its icon alone. */
+.share .step ~ .step ~ .full {
+  flex: none;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-inline-size: 11.5rem;
+  margin-inline-end: var(--space-3);
+}
+
+.buttons > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+/* A phone sideways: the bar as wide as the picture, the time reached under its start, on the keys' line;
+   "ends at" says the rest. */
+.low .bar {
+  block-size: 1.25rem;
+}
+
+.low .bar > .time {
+  position: absolute;
+  top: calc(100% + 1.25rem);
+}
+
+.low .bar > .left {
+  display: none;
+}
+
+.late {
+  justify-content: flex-end;
+}
