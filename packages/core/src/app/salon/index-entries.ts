@@ -137,7 +137,7 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
     }
   }
 
-  /** The account shows it, as far as is known: a language, or adult titles. */
+  /** The account is known to show it: a language, or adult titles. */
   function shows(id: AccountId, { group, about }: SalonCategory): boolean {
     const libraryKey = account(id)?.libraryKey;
     if (libraryKey === undefined) return false;
@@ -149,6 +149,18 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
   }
   const mayShow = (category: SalonCategory): boolean =>
     asked.get().some((id) => shows(id, category));
+
+  /**
+   * Nobody is known to show it, but an account's choices are still being read, as at a switch: what the
+   * rail has of a language stays. Adult titles don't: they come back once the household is known to show
+   * them, as the rail's adult lists do.
+   */
+  const isUnread = ({ about }: SalonCategory): boolean =>
+    about !== 'adult' &&
+    asked.get().some((id) => {
+      const libraryKey = account(id)?.libraryKey;
+      return libraryKey !== undefined && !languages.of(libraryKey).state.get().loaded;
+    });
 
   /** What the account said last, also before its index or its library changed. */
   function lastSaid(id: AccountId, about: SalonCategoryId): boolean | undefined {
@@ -177,7 +189,8 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
       let is = drawn.get(id);
       if (is === undefined) {
         const category = salonCategoryOf(id);
-        if (category === undefined || !mayShow(category)) is = 'no';
+        if (category === undefined) is = 'no';
+        else if (!mayShow(category)) is = isUnread(category) ? 'may' : 'no';
         else {
           const isThere = isFound(category) || (isPreset(category) && !isNowhere(id));
           is = canAsk && isThere ? 'there' : 'may';
@@ -371,5 +384,5 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
     said();
   }
 
-  return { now, ask };
+  return { now, ask, haveSameLists: (a, b) => answers.haveSameLists(kind, a, b) };
 }

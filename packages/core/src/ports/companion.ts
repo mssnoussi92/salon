@@ -211,10 +211,22 @@ export interface CompanionClient {
     send(code: string, envelope: HandoffEnvelope): Promise<void>;
   };
   readonly index: {
+    /**
+     * Starts this account's build, joins the one that runs, or says that nothing has to be built.
+     *
+     * `onceADay`: nobody asked for it, a section that opened did (OD-30 item 2). The provider's server has
+     * had its day when, in the last 24 h and for any account on it, a build asked for in this way has
+     * started, however it ended, or any other build has given an index. Then none is started: it rejects
+     * with `COMPANION_UNAVAILABLE`, `httpStatus: 409` and `retryAfterMs`, what is left of the 24 h. Only
+     * in place of a start: an index that is being built, is fresh or rests answers as ever. What a
+     * person asks for goes without it, and is never refused by this rule. An older companion doesn't know
+     * the part, and starts the build.
+     */
     ensure(source: {
       readonly type: SourceType;
       readonly config: unknown;
       readonly secrets: SourceSecrets;
+      readonly onceADay?: true;
     }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
     /**
