@@ -360,6 +360,29 @@ describe('the plain stage', () => {
     });
   }
 
+  it('an edge that moves within a screen changes nothing that the screen inherits', async () => {
+    await page.viewport(1920, 1080);
+    const says = writable<Said>({ stage: { tableTop: 678 }, wall: { title: 'Un titre', size: 1 } });
+    await start([route('/home', says, { topLevel: true, section: 'home' })]);
+    // Each property that a child of the screen's box has, its variables too: one that changed would have
+    // every element of the screen styled again.
+    const names = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+      .flatMap((text) => text.match(/--[a-z][a-z0-9-]*/g) ?? []);
+    const inherited = (): readonly string[] => {
+      const style = getComputedStyle(main().appendChild(document.createElement('i')));
+      return [...new Set(names)].map((name) => `${name}: ${style.getPropertyValue(name)}`);
+    };
+    const before = inherited();
+    expect(before.length).toBeGreaterThan(100);
+    sync(() => says.set({ stage: { tableTop: 376 }, wall: { title: 'Un titre', size: 2 } }));
+    await settle();
+    await frames();
+    expect(Math.round(box(main()).top)).toBe(378);
+    expect(Math.round(box(one('table')).top)).toBe(376);
+    expect(inherited()).toEqual(before);
+  });
+
   const TITLE: WallSays = { title: 'Un titre', size: 1 };
 
   /** Home on a stage of this table's edge, with a line about an account that ends. */
