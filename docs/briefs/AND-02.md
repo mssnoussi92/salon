@@ -8,7 +8,7 @@
 | Reviewer | A different agent, with BE-1's eyes for `AND-02c` |
 | Design PR first? | no: ADR-0021 and the contract are the design |
 | Brief written by, date | PLT for the orchestrator, 2026-12-26 |
-| Status | In progress |
+| Status | In review: `AND-02a` #250, `AND-02b` #252, `AND-02c` #254 |
 
 ## 1. Goal
 The one Android app of ADR-0021 exists: phone, tablet and Android TV, with Salon's web build inside, and everything around the page that isn't the player. It is built and tested in GitHub Actions only; nothing is downloaded or built on the laptop, nothing is installed on a device.
