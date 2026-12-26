@@ -1,0 +1,414 @@
+// A film, an episode, a failure and the ends on the phone, the Fold and the laptop, in a real Chromium with
+// the real stylesheets (UI-18; 05 §4.11.1, §4.11.4, §4.14): every key whole and its words uncut, in English
+// and French, with one account and with three; the table's box the same from a film's start to its play; a
+// failure of a channel, a film and an episode with its words, its keys and its focus; the end of a film with
+// three keys; the Fold's first touch on a dimmed page. Placeholders only.
+import {
+  lineOf,
+  listWith,
+  type AccountView,
+  type CatalogueService,
+  type OtherSourcesState,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  appError,
+  type AccountId,
+  type Episode,
+  type ItemSummary,
+  type SeriesDetail,
+} from '@salon/core/domain';
+import { writable, type PlayContext, type PlaybackTracks, type UiMode } from '@salon/core/ports';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
+import baseCss from '../../styles/base.css?raw';
+import focusRingCss from '../../styles/focus-ring.css?raw';
+import statesCss from '../../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
+import tokensCss from '../../styles/tokens.css?raw';
+import { labelFor } from '../errors/test-support.ts';
+import { episodeItem } from '../series-detail/episodes.ts';
+import { playerEn } from './messages.en.ts';
+import { playerFr } from './messages.fr.ts';
+import styles from './player.module.css';
+import { DIM_AFTER_MS } from './table-layout.ts';
+import {
+  contextOf,
+  FILM,
+  filmContextOf,
+  filmList,
+  haltOf,
+  liveChannels,
+  startPlayer,
+  stopPlayers,
+  zapContextOf,
+  type Player,
+} from './test-support.tsx';
+
+beforeAll(async () => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
+  const global = document.createElement('style');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
+  document.head.prepend(global);
+  await latinFontLoaded();
+});
+afterEach(() => {
+  stopPlayers();
+  document.documentElement.removeAttribute('data-ui');
+});
+
+const SCREENS = [
+  ['touch', 344, 882],
+  ['touch', 412, 915],
+  ['touch', 882, 344],
+  ['touch', 884, 1104],
+  ['touch', 1104, 884],
+  ['desktop', 1366, 768],
+] as const;
+const LOCALES = ['en-GB', 'fr-FR'] as const;
+type Locale = (typeof LOCALES)[number];
+const WORDS = { 'en-GB': playerEn, 'fr-FR': playerFr } as const;
+
+/** Two sounds and one subtitle track. */
+const TRACKS: PlaybackTracks = {
+  audio: [
+    { id: 'audio-0', kind: 'audio', lang: 'fr', label: 'Français', isDefault: true },
+    { id: 'audio-1', kind: 'audio', lang: 'ar', label: 'العربية', isDefault: false },
+  ],
+  text: [{ id: 'text-0', kind: 'text', lang: 'ar' }],
+  audioId: 'audio-0',
+  textId: null,
+  audioBy: 'auto',
+  textBy: 'auto',
+};
+
+const SERIES: ItemSummary = {
+  kind: 'series',
+  id: '700',
+  name: 'Example Series With A Very Long Name Indeed',
+  title: 'Example Series With A Very Long Name Indeed',
+  categoryIds: ['300'],
+};
+const EPISODES = Array.from({ length: 8 }, (_, i): Episode => ({
+  id: `71${String(i + 1)}`,
+  seriesId: SERIES.id,
+  season: 1,
+  number: i + 1,
+  container: 'mkv',
+}));
+const DETAIL: SeriesDetail = {
+  id: SERIES.id,
+  seasons: [{ number: 1 }],
+  episodes: EPISODES,
+  fetchedAt: 1,
+};
+const catalogue = {
+  seriesDetail: () =>
+    Promise.resolve({ data: DETAIL, fetchedAt: 1, stale: false, origin: 'cache' as const }),
+  categories: () =>
+    Promise.resolve({ data: [], fetchedAt: 1, stale: false, origin: 'cache' as const }),
+  onRevalidated: () => () => undefined,
+} as unknown as CatalogueService;
+
+const NAMES = ['Example Account', 'Backup', 'The summer house'] as const;
+const idOf = (i: number): AccountId =>
+  i === 0 ? contextOf(FILM).accountId : accountIdFromBytes(new Array<number>(16).fill(7 + i));
+const view = (nickname: string, i: number): AccountView => ({
+  id: idOf(i),
+  sourceType: 'xtream',
+  nickname,
+  maskedHost: 'http://pro•••:8080',
+  order: i + 1,
+  isActive: i === 0,
+  status: { state: 'active', checkedAt: 0 },
+  countdown: { band: 'never', minutesLeft: null },
+  checkError: null,
+  checking: false,
+});
+
+type What = 'live' | 'film' | 'episode';
+const CONTEXTS: Readonly<Record<What, () => PlayContext>> = {
+  live: () => zapContextOf(liveChannels(6), 3),
+  film: () =>
+    filmContextOf(
+      filmList(4).map((film) => ({
+        ...film,
+        title: `${film.title}, a title too long for its line`,
+      })),
+      1,
+    ),
+  episode: () => ({
+    ...contextOf(episodeItem(SERIES, EPISODES[3] as Episode)),
+    seriesId: SERIES.id,
+  }),
+};
+
+type Policy = ReturnType<typeof writable<OtherSourcesState>>;
+
+/** `what` starts on `mode`'s screen; with three accounts, the policy's state is the test's to write. */
+async function open(
+  what: What,
+  mode: UiMode,
+  size: readonly [number, number],
+  locale: Locale,
+  accounts: 1 | 3 = 3,
+): Promise<{ p: Player; ctx: PlayContext; policy: Policy }> {
+  await browser.viewport(size[0], size[1]);
+  // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
+  document.documentElement.setAttribute('data-ui', mode);
+  const policy = writable<OtherSourcesState>({ s: 'idle' });
+  const p = await startPlayer({
+    uiMode: mode,
+    locale,
+    services: { catalogue },
+    sources: () => ({
+      state: policy,
+      notice: writable(null),
+      accounts: writable(NAMES.slice(0, accounts).map(view)),
+      lineOf,
+      listWith,
+      list: () => null,
+      choose: () => Promise.resolve(),
+      retryOrigin: () => Promise.resolve(),
+      leave: () => undefined,
+      nextElsewhere: () => Promise.resolve(null),
+    }),
+  });
+  const ctx = CONTEXTS[what]();
+  await p.openContext(ctx);
+  await atRest();
+  return { p, ctx, policy };
+}
+
+/** It plays, more than an hour in: its longest times. */
+async function play(p: Player): Promise<void> {
+  p.act(() => {
+    p.playback.tracks.set(TRACKS);
+    p.playback.position.set({ current: 4000, duration: 8000 });
+    p.playback.playing();
+  });
+  if (!p.shown()) p.act(() => p.picture().click());
+  await atRest();
+}
+
+const FAILED = appError('STREAM_FAILED', 'play');
+async function fail(scene: Awaited<ReturnType<typeof open>>, tried: readonly number[] = []) {
+  const { p, ctx, policy } = scene;
+  p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+  p.act(() => p.playback.state.set({ s: 'failed', ctx, error: FAILED, external: [] }));
+  if (tried.length > 0) {
+    const failure = { ctx, error: FAILED, external: [] };
+    p.act(() => policy.set({ s: 'none', failure, tried: tried.map(idOf) }));
+  }
+  await atRest();
+}
+
+const box = (element: Element): DOMRect => element.getBoundingClientRect();
+const part = (p: Player, name: string): HTMLElement => {
+  const found = p.host.querySelector<HTMLElement>(`.${styles[name] ?? 'none'}`);
+  if (found === null) throw new Error(`no .${name}`);
+  return found;
+};
+
+/** What is wrong with the keys on screen: outside the window, too small, a word cut, two of them one over the other. */
+function faults(p: Player): string[] {
+  const keys = [...p.host.querySelectorAll('button')].filter(
+    (key) =>
+      key !== p.picture() &&
+      box(key).width > 0 &&
+      key.closest('[data-guide], ul, [role="list"]') === null,
+  );
+  const wrong: string[] = [];
+  const least = p.picture().ownerDocument.documentElement.dataset['ui'] === 'touch' ? 43.5 : 39.5;
+  const all = keys.map((key) => ({
+    name: key.getAttribute('aria-label') ?? key.textContent ?? '',
+    key,
+    at: box(key),
+  }));
+  for (const [i, { name, key, at }] of all.entries()) {
+    const outside =
+      at.left < -0.5 || at.right > window.innerWidth + 0.5 || at.bottom > window.innerHeight + 0.5;
+    if (outside) wrong.push(`${name} is out of the window`);
+    if (at.width < least || at.height < least)
+      wrong.push(`${name} is ${String(at.width)}×${String(at.height)}`);
+    // The value of a key (the sound's name) and the last channel's name may be cut, never its word.
+    const last = key.dataset['focusId']?.endsWith('last-channel') === true;
+    for (const word of last ? [] : key.querySelectorAll('span')) {
+      if (word.scrollWidth > word.clientWidth && word.clientWidth > 1)
+        wrong.push(
+          `${name}: its word is cut, ${String(word.scrollWidth)} in ${String(word.clientWidth)}`,
+        );
+    }
+    for (const other of all.slice(i + 1)) {
+      const apart =
+        other.at.left >= at.right - 0.5 ||
+        other.at.right <= at.left + 0.5 ||
+        other.at.top >= at.bottom - 0.5 ||
+        other.at.bottom <= at.top + 0.5;
+      if (!apart) wrong.push(`${name} is over ${other.name}`);
+    }
+  }
+  return wrong;
+}
+
+describe('a film and an episode: every key whole, the words over them', () => {
+  for (const [mode, width, height] of SCREENS) {
+    for (const locale of LOCALES) {
+      it.each([
+        ['film', 1],
+        ['film', 3],
+        ['episode', 3],
+      ] as const)(
+        `${mode} ${String(width)}×${String(height)}, ${locale}: %s, %i saved`,
+        async (what, accounts) => {
+          const { p } = await open(what, mode, [width, height], locale, accounts);
+          await play(p);
+          expect(faults(p)).toEqual([]);
+          expect(p.slider()).not.toBeNull();
+          // Previous, Next and Full screen share the upright line: their names say the film.
+          const film = height > width ? 'player.table.film.next.short' : 'player.table.film.next';
+          const onward = what === 'film' ? film : 'player.next';
+          expect(part(p, 'slot').textContent).toContain(WORDS[locale][onward]);
+          // The account, whole, when there are several.
+          const named = [...p.host.querySelectorAll('bdi')].find(
+            (each) => each.textContent === NAMES[0],
+          );
+          expect(named !== undefined).toBe(accounts > 1);
+          const end = named === undefined ? 0 : box(named).right;
+          expect(end).toBeLessThanOrEqual(box(part(p, 'slot')).right);
+          expect(named?.scrollWidth ?? 0).toBeLessThanOrEqual((named?.clientWidth ?? 0) + 1);
+        },
+      );
+    }
+  }
+});
+
+describe('one table from the start of a film to its play', () => {
+  for (const [mode, width, height] of SCREENS) {
+    it.each(['film', 'episode'] as const)(
+      `${mode} ${String(width)}×${String(height)}: %s`,
+      async (what) => {
+        const { p, ctx } = await open(what, mode, [width, height], 'fr-FR');
+        const places = () => {
+          const { top, bottom, left, right } = box(part(p, 'slot'));
+          const title = p.host.querySelector('h1');
+          return [top, bottom, left, right, title === null ? 0 : box(title).top].map(Math.round);
+        };
+        if (!p.shown()) p.act(() => p.picture().click());
+        await atRest();
+        const starting = places();
+        await play(p);
+        expect(places()).toEqual(starting);
+        p.act(() => p.playback.playing({ paused: true }));
+        await atRest();
+        expect(places()).toEqual(starting);
+        p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
+        await atRest();
+        expect(places()).toEqual(starting);
+      },
+    );
+  }
+});
+
+describe('a failure, in words and in keys (05 §4.14)', () => {
+  /** The words on the wall, on touch: whole, above the table. */
+  function expectSaid(p: Player, mode: UiMode): void {
+    if (mode !== 'touch') return;
+    const title = p.host.querySelector('h1');
+    if (title === null) throw new Error('no title');
+    const words = title.parentElement as HTMLElement;
+    const wall = words.parentElement as HTMLElement;
+    expect(wall.scrollHeight).toBeLessThanOrEqual(wall.clientHeight + 1);
+    for (const each of words.children) {
+      if (each.tagName === 'SPAN') continue;
+      expect(box(each).top).toBeGreaterThanOrEqual(-0.5);
+      expect(box(each).bottom).toBeLessThanOrEqual(box(part(p, 'slot')).top + 0.5);
+      expect(each.scrollWidth).toBeLessThanOrEqual(each.clientWidth + 1);
+    }
+  }
+
+  for (const [mode, width, height] of SCREENS) {
+    for (const what of ['live', 'film', 'episode'] as const) {
+      it(`${mode} ${String(width)}×${String(height)}: ${what}, one account; then three, none of which plays it`, async () => {
+        const alone = await open(what, mode, [width, height], 'fr-FR', 1);
+        await play(alone.p);
+        await fail(alone);
+        const retry = labelFor('retry', 'fr');
+        expect(alone.p.focused()).toBe('retry');
+        expect(haltOf(alone.p)?.keys[0]).toBe(retry);
+        {
+          const w = faults(alone.p).join('; ');
+          if (w) throw new Error(w);
+        }
+        expectSaid(alone.p, mode);
+        stopPlayers();
+
+        const three = await open(what, mode, [width, height], 'fr-FR');
+        await play(three.p);
+        await fail(three, [1, 2]);
+        expect(haltOf(three.p)?.keys.slice(0, 2)).toEqual([
+          playerFr['player.sources.choose'],
+          retry,
+        ]);
+        // No source is left: the focus is on Try again.
+        expect(three.p.focused()).toBe('retry');
+        for (const name of NAMES) expect(three.p.text()).toContain(name);
+        {
+          const w = faults(three.p).join('; ');
+          if (w) throw new Error(w);
+        }
+        expectSaid(three.p, mode);
+      });
+    }
+  }
+});
+
+describe('the ends (05 §4.11.2)', () => {
+  for (const [mode, width, height] of SCREENS) {
+    for (const locale of LOCALES) {
+      it(`${mode} ${String(width)}×${String(height)}, ${locale}: a film's, three keys, the next one first`, async () => {
+        const { p } = await open('film', mode, [width, height], locale);
+        await play(p);
+        p.act(() => p.playback.state.set({ s: 'releasing', reason: 'ended' }));
+        p.act(() => p.playback.state.set({ s: 'idle' }));
+        await atRest();
+        const words = WORDS[locale];
+        expect(haltOf(p)?.keys).toEqual([
+          words['player.card.film'],
+          words['player.again'],
+          words['player.back'],
+        ]);
+        expect(p.focused()).toBe('card-play');
+        expect(faults(p)).toEqual([]);
+      });
+    }
+  }
+});
+
+describe('the upright Fold with an episode (J17)', () => {
+  it('the first touch on a dimmed page lights it and plays nothing; the next one plays', async () => {
+    const { p } = await open('episode', 'touch', [884, 1104], 'en-GB');
+    await play(p);
+    const opacity = (): number => Number(getComputedStyle(part(p, 'slot')).opacity);
+    p.clock.advance(DIM_AFTER_MS);
+    await atRest();
+    expect(opacity()).toBeCloseTo(0.75, 2);
+    p.playback.play.mockClear();
+    const touch = async (): Promise<void> => {
+      const rows = [...p.host.querySelectorAll<HTMLElement>('[data-focus-index]')];
+      const row = rows.find((each) => each.textContent?.includes('6'));
+      if (row === undefined) throw new Error('no episode 6');
+      const init = { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true };
+      for (const type of ['pointerdown', 'pointerup', 'click']) {
+        p.act(() => row.dispatchEvent(new PointerEvent(type, init)));
+      }
+      await atRest();
+    };
+    await touch();
+    expect(opacity()).toBe(1);
+    expect(p.playback.play).not.toHaveBeenCalled();
+    await touch();
+    expect(p.playback.last().item.id).toBe('716');
+  });
+});

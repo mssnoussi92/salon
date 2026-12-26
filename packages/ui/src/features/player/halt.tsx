@@ -331,7 +331,7 @@ export function HaltWords({ halt, layout }: { readonly halt: Halt; readonly layo
         {over !== undefined && <p class={styles.soft}>{over}</p>}
         <h1 class={styles.title}>{title}</h1>
         {sentence !== undefined && <p class={styles.soft}>{sentence}</p>}
-        {facts.map((fact) => (
+        {(layout === 'side' && facts.length > 0 ? [facts.join(' · ')] : facts).map((fact) => (
           <p key={fact} class={styles.soft}>
             {fact}
           </p>

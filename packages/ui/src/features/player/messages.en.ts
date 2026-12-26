@@ -185,6 +185,9 @@ export const playerEn = {
     `Season ${season}, episode ${episode}`,
   'player.table.film.previous': 'Previous film',
   'player.table.film.next': 'Next film',
+  /** Both on the phone's line: their names say the film. */
+  'player.table.film.previous.short': 'Previous',
+  'player.table.film.next.short': 'Next',
   'player.table.category': 'In the same category',
   'player.table.season': (season: string) => `Season ${season}`,
   'player.table.specials': 'Specials',

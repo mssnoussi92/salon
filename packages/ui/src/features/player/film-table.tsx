@@ -183,10 +183,17 @@ function TrackKey(props: {
 }
 
 /** What goes on from here: the next episode, or the films beside this one in its list. */
-function Onward({ model, order }: { readonly model: PlayerModel; readonly order: number }) {
+function Onward(props: {
+  readonly model: PlayerModel;
+  readonly order: number;
+  /** The phone's line, which three keys share. */
+  readonly short?: boolean;
+}) {
+  const { model, order, short = false } = props;
   const { t } = useTranslator();
   const nextEpisode = useStore(model.next);
   const { previous, next } = useFilmsBeside(model);
+  const both = short && previous !== null && next !== null;
   return (
     <>
       {nextEpisode !== null && (
@@ -205,7 +212,7 @@ function Onward({ model, order }: { readonly model: PlayerModel; readonly order:
           id={STEP_IDS.previous}
           icon="previous-film"
           label={t('player.film.previous.to', previous.item.title)}
-          word={t('player.table.film.previous')}
+          word={t(both ? 'player.table.film.previous.short' : 'player.table.film.previous')}
           class={styles.step}
           order={order}
           onPress={() => void model.stepFilm(-1)}
@@ -216,7 +223,7 @@ function Onward({ model, order }: { readonly model: PlayerModel; readonly order:
           id={STEP_IDS.next}
           icon="next-episode"
           label={t('player.film.next.to', next.item.title)}
-          word={t('player.table.film.next')}
+          word={t(both ? 'player.table.film.next.short' : 'player.table.film.next')}
           ahead
           class={styles.step}
           order={order + 1}
@@ -258,7 +265,7 @@ export function FilmTable(props: FilmTableProps) {
           {model.episode && <Onward model={model} order={1} />}
           {tracks && <TrackKey model={model} kind="audio" files={files} order={2} />}
           {tracks && <TrackKey model={model} kind="text" files={files} order={3} />}
-          {!model.episode && <Onward model={model} order={4} />}
+          {!model.episode && <Onward model={model} order={4} short={tall} />}
           {laptop && more !== null && <MoreKey more={more} order={6} />}
           {fullscreen.enabled && (
             <span class={styles.full}>

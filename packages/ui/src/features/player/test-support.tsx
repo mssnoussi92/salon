@@ -680,7 +680,7 @@ export function haltOf(p: { readonly host: HTMLElement }): {
 export function moreRows(): string[] {
   const rows = [
     ...document.querySelectorAll(
-      '[role="menuitem"], [data-focus-id*="player-options."]:not([data-focus-id$=".close"])',
+      '[role="menuitem"], button[data-focus-id*="player-options."]:not([data-focus-id$=".close"])',
     ),
   ];
   return rows.map((row) => (row.querySelector('[dir="auto"]') ?? row).textContent ?? '');

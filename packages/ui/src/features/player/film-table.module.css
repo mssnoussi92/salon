@@ -36,6 +36,11 @@
   white-space: nowrap;
 }
 
+/* Empty until it plays: its line is there already. */
+.ends:empty::before {
+  content: '\200b';
+}
+
 .time {
   color: var(--color-text-secondary);
 }

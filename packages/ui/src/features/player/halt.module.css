@@ -85,6 +85,8 @@
 
 /* A phone held sideways: between the round keys. */
 .beside {
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-1);
   padding-inline-start: calc(5rem + var(--safe-area-start, 0px));
   padding-inline-end: calc(5rem + var(--safe-area-end, 0px));
 }
