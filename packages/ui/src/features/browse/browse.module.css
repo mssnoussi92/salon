@@ -1,44 +1,6 @@
-/* Movies and Series on the TV (S11; US-26; 05 §3.2, §4.7): what stands in and over the lists. Where its
-   rail and its wall are is shell/tv's (UI-21). Logical longhands only, no flexbox gap, no inset-* (04 §1.6):
-   an absolutely placed box uses top, bottom, left and right, the same in both writing directions. */
-
-/* A panel in place of the whole screen (05 §4.14). */
-.page {
-  --ring-room: 1rem;
-
-  display: flex;
-  flex-direction: column;
-  block-size: var(--screen-block-size, 100vh);
-  padding-block-start: var(--page-margin-block);
-  padding-block-end: var(--page-margin-block);
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
-}
-
-/* The virtualiser's viewport takes its parent's size: a box inside one of a set size. */
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
-}
-
-.mainZone {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-block-size: 0;
-}
-
-/* The grid fills what is left of the column. */
-.gridArea {
-  position: relative;
-  flex: 1 1 auto;
-  min-block-size: 0;
-}
+/* Movies and Series on the TV (S11; US-26; 05 §3.2, §4.7): the lines under the posters. Where the lists are
+   is shell/tv's (UI-21), and what stands in them is Live TV's (../live/live.module.css). Logical longhands
+   only, no flexbox gap (04 §1.6). */
 
 /* The lines under the posters: these go on below their own place, down to the edge of the picture.
    Its words begin where the posters do. */
@@ -55,21 +17,4 @@
 
 .under > div {
   max-block-size: none;
-}
-
-/* From, Sort ▾ and ⋯ at the end of the wall's line. */
-.tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  margin-inline-start: var(--space-5);
-  white-space: nowrap;
-}
-
-.tools > * {
-  flex: none;
-}
-
-.tools > * + * {
-  margin-inline-start: var(--space-3);
 }

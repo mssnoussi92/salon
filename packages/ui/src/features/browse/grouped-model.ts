@@ -484,7 +484,6 @@ export function createGroupedModel(
     gridId: grid.gridId,
     badges: library.badges,
     chips,
-    start: params['catId'] !== undefined || visit !== undefined ? 'grid' : 'rail',
     across,
     keyOf,
 

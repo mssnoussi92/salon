@@ -306,7 +306,6 @@ export function createBrowseModel(
     gridId: grid.gridId,
     badges: library?.badges ?? NO_BADGES,
     chips,
-    start: routeCategory !== undefined || visited ? 'grid' : 'rail',
     keyOf: itemKey,
 
     select,

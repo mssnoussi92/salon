@@ -232,7 +232,6 @@ describe('one card for each title', () => {
     expect(s.titles.items.mock.calls[0]?.[1]).toMatchObject({ priority: 'user' });
     expect(s.catalogue.categories).not.toHaveBeenCalled();
     expect(s.catalogue.items).not.toHaveBeenCalled();
-    expect(s.model.start).toBe('rail');
   });
 
   it('an entry of one account: its films, and no From, another account’s too', async () => {
@@ -522,7 +521,6 @@ describe('the address and Back (§12.2)', () => {
     const s = await setup({ params: { catId: '3001', acc: SPARE.id } });
     expect(s.model.selected.get()?.name).toBe('Action');
     expect(shownFilms(s)).toHaveLength(10);
-    expect(s.model.start).toBe('grid');
     const own = await setup({ params: { catId: '1002' } });
     expect(own.model.selected.get()?.name).toBe('Drama');
     // A category that is gone: the first entry.
@@ -618,12 +616,10 @@ describe('the address and Back (§12.2)', () => {
     const again = await setup({ all: s.all, shared: s.shared });
     expect(again.model.selected.get()?.name).toBe('Westerns');
     expect(again.model.entryIndex()).toBe(1);
-    expect(again.model.start).toBe('grid');
     again.host.dispose();
     s.shared.visits.movie = { accountId: MONDAY.id, categoryId: '1002', place: null };
     const fresh = await setup({ all: s.all, shared: s.shared });
     expect(fresh.model.selected.get()?.name).toBe('Action');
-    expect(fresh.model.start).toBe('rail');
   });
 
   it('Back from the player lands on the card of the film it was moved to, by any of its copies', async () => {
