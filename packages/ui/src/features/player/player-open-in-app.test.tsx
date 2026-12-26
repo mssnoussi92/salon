@@ -29,6 +29,8 @@ import {
   HOME_TITLE,
   liveChannels,
   settle,
+  haltOf,
+  moreRows,
   startPlayer,
   stopPlayers,
   zapContextOf,
@@ -68,8 +70,6 @@ const TRACKS: PlaybackTracks = {
 };
 
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
-const menuItems = (): string[] =>
-  [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent ?? '');
 const button = (text: string): HTMLButtonElement => {
   const found = [...document.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
@@ -120,12 +120,12 @@ describe('⋯ More on the phone (05 §4.11.4)', () => {
   it('in the top bar; the Sheet holds Open in another app; the warning, then the other app; Playback stopped once it has gone', async () => {
     const p = await playing();
     const trigger = more(p);
-    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
     expect(trigger?.closest('[class*="top"]')).not.toBeNull();
     p.act(() => trigger?.click());
     await settle();
-    expect(menuItems()).toEqual([APP]);
+    expect(moreRows()).toEqual([APP]);
     expect(more(p)?.getAttribute('aria-expanded')).toBe('true');
     p.act(() => button(APP).click());
     await settle();
@@ -175,7 +175,7 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('player-more.app');
     p.press('back');
     await settle();
-    expect(menuItems()).toEqual([]);
+    expect(moreRows()).toEqual([]);
     expect(p.focused()).toBe('more');
     expect(p.playback.stop).not.toHaveBeenCalled();
     p.press('ok');
@@ -203,7 +203,7 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('more');
     p.press('ok');
     await settle();
-    expect(menuItems()).toEqual([APP]);
+    expect(moreRows()).toEqual([APP]);
     p.press('back');
     await settle();
     expect(p.focused()).toBe('more');
@@ -255,7 +255,7 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     });
     p.act(() => more(p)?.click());
     await settle();
-    expect(menuItems()).toEqual([streamLinkEn['link.copy']]);
+    expect(moreRows()).toEqual([streamLinkEn['link.copy']]);
     p.act(() => button(streamLinkEn['link.copy']).click());
     await settle();
     await proceed(p);
@@ -328,7 +328,19 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     ['desktop', 'copy-link'],
   ] as const;
 
-  it.each(devices)(
+  it('the laptop: the wall says "Playback stopped"; Play again and Back on one line with the channel’s keys (UI-18)', async () => {
+    const p = await handedOver('desktop', 'copy-link');
+    expect(p.text()).toContain(playerEn['player.stopped']);
+    expect(p.focused()).toBe('again');
+    expect(haltOf(p)?.keys).toEqual([playerEn['player.again'], playerEn['player.back']]);
+    expect(p.banner()).toBeNull();
+    expect(more(p)).toBeNull();
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+  });
+
+  it.each([['tv', 'android-intent']] as const)(
     '%s (%s): "Playback stopped" sits over the row, the focus on Play again; ⋯ More is gone',
     async (uiMode, kind) => {
       const p = await handedOver(uiMode, kind);
@@ -462,6 +474,6 @@ describe('in French', () => {
     );
     p.act(() => trigger?.click());
     await settle();
-    expect(menuItems()).toEqual([streamLinkFr['link.app']]);
+    expect(moreRows()).toEqual([streamLinkFr['link.app']]);
   });
 });

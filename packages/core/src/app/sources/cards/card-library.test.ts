@@ -28,7 +28,8 @@ import { setupGrouped, storedBy, type GroupedSetup } from '../grouped-live.test-
 import { createTurns } from '../turns.ts';
 import type { AccountItem } from '../types.ts';
 import { storeAdultMarks } from './adult-marks.ts';
-import { createCardLibrary, goesByTitle } from './card-library.ts';
+import { goesByTitle } from './by-title.ts';
+import { createCardLibrary } from './card-library.ts';
 import { createCardMemory, followLeft } from './card-memory.ts';
 import { cardOf, copy, episodeOf, fakeSeriesLists } from './cards.test-support.ts';
 import { createCardEpisodes } from './episodes.ts';
@@ -437,6 +438,20 @@ describe('the star', () => {
     expect(t.row(t.cards.favourites.movie.get())).toHaveLength(1);
   });
 
+  it('what the page knows more is kept with its own copy, an adult mark with every one', async () => {
+    const t = await setup();
+    const { hd, card } = larkhollow(t);
+    const backdrop = 'http://provider.example:8080/images/back.jpg';
+    await t.cards.star(card, hd, true, { backdrop, durationSec: 6000, adult: true });
+    const stars = t.all.whole.get().flatMap(({ records }) => records);
+    expect(stars.map(({ snapshot }) => snapshot.adult)).toEqual([true, true, true]);
+    expect(stars.map(({ snapshot }) => snapshot.backdrop)).toEqual([
+      backdrop,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('a library that has the star on another copy of the title gets no second one', async () => {
     const t = await setup();
     const { hd, card } = larkhollow(t);
@@ -444,6 +459,18 @@ describe('the star', () => {
     await t.starred(t.copy(2, 'Larkhollow FHD (2021)', { id: '22' }));
     await t.cards.star(card, hd, true);
     expect([await t.stars(2), await t.stars(3)]).toEqual([['22'], ['31']]);
+  });
+
+  it('`starred` finds the star on a copy that isn’t on the card, and not another film’s', async () => {
+    const t = await setup();
+    const { hd, card } = larkhollow(t);
+    await t.starred(t.copy(1, 'Larkhollow (1984)', { id: '19' }));
+    await t.all.ready();
+    expect(t.cards.starred(card)).toBe(false);
+    await t.starred(t.copy(1, 'Larkhollow FHD (2021)', { id: '18' }));
+    expect(t.cards.starred(card)).toBe(true);
+    await t.cards.star(card, hd, false);
+    expect(t.cards.starred(card)).toBe(false);
   });
 
   it('L4 a star taken off goes from every copy that has it', async () => {

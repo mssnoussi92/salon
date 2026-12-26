@@ -15,8 +15,9 @@ export type OtherSourcesMode = (typeof OTHER_SOURCES_MODES)[number];
 export const OTHER_SOURCES_SETTING = 'playback.otherSources';
 
 /**
- * "Ask me" (ADR-0020 §3.1): switching by itself would open a stream on an account another screen
- * may be using, which v0.1 can't see (heartbeats are v0.2), and matching by name can't be perfect.
- * Revisited with the companion's heartbeats. OD-15 item 4 leaves it to the owner.
+ * "Switch automatically" since OD-22 (J9; `CHORE-PLAYER-16`; ADR-0020 §3.1): Salon tries the next
+ * account by itself and says so, for films, episodes and channels. A device with a stored choice
+ * keeps it. What it costs: the other account may be in use on another screen, which nothing can see
+ * before the companion's heartbeats.
  */
-export const DEFAULT_OTHER_SOURCES_MODE: OtherSourcesMode = 'ask';
+export const DEFAULT_OTHER_SOURCES_MODE: OtherSourcesMode = 'auto';

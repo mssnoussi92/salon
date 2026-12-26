@@ -187,7 +187,7 @@ function SourcesSheet(props: {
         <Sheet
           id={SHEET_ID}
           titleId={TITLE_ID}
-          title={t('player.sources.title')}
+          title={t('player.options.sources')}
           onClose={close}
           defaultChild={entry}
         >
@@ -217,7 +217,7 @@ function SourcesSheet(props: {
       >
         <div class={styles.head}>
           <h2 id={TITLE_ID} class={styles.title}>
-            {t('player.sources.title')}
+            {t(mode === 'tv' ? 'player.sources.title' : 'player.options.sources')}
           </h2>
           {mode === 'desktop' && (
             <Button

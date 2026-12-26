@@ -25,6 +25,7 @@ import type {
   PageAccount,
   TogetherLists,
 } from '../../shell/types.ts';
+import { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { createGroupedZapLists, type GroupedZapLists } from '../live/zap-rows.ts';
 import { fakePages } from '../movie-detail/test-support.tsx';
 import { summaryOf } from './rows.ts';
@@ -240,8 +241,15 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
   const changed = (what: 'rail' | 'favourites'): void => {
     for (const listener of [...listeners]) listener({ what });
   };
+  const byTitle = listsByTitle(
+    members.map(({ id, libraryKey, library: own }) => ({ id, libraryKey, service: own.service })),
+    takingPart,
+    derived([view], (now) => now[0] === 'all' && members.length >= 2),
+  );
+  const { progress, favourites: stars, saved, whole } = byTitle.library;
   const lists = {
-    library,
+    ...byTitle,
+    library: { ...library, progress, favourites: stars, saved, whole },
     live: {
       favourites,
       nowNext,

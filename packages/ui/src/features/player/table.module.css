@@ -1,6 +1,6 @@
-/* The live table on the phone, the Fold and the laptop (UI-18; UX §4.11.3, §4.11.4): the look's table at
+/* The player's table on the phone, the Fold and the laptop (UI-18; UX §4.11.3, §4.11.4): the look's table at
    the player's foot. Its height is set by its layout, never by what it holds, so nothing moves from one
-   channel or state to the next. Upright 356 px and sideways 112 px, plus the inset. The plate of a key or
+   channel, film or state to the next; when nothing plays it may grow to what it has to say. The plate of a key or
    of the channel is never cut; a name is, with an ellipsis. Logical longhands, no flexbox gap (04 §1.6);
    where it fills a line, left and right are equal, the same in both directions.
    `.tall`: the phone upright and the Fold's page; `.low`: a phone sideways and a turned tablet. */
@@ -119,7 +119,6 @@
   justify-content: center;
   min-inline-size: 0;
   block-size: var(--key-size);
-  margin: 0;
   padding-block-start: 0;
   padding-block-end: 0;
   padding-inline-start: var(--space-4);
@@ -142,6 +141,92 @@
 
 .word {
   margin-inline-start: var(--space-2);
+}
+
+/* An offer's words: on two lines at most, or on one with its note under them. */
+.wraps {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25rem;
+  overflow-wrap: break-word;
+  text-align: start;
+}
+
+.noted {
+  min-inline-size: 0;
+  line-height: 1.25rem;
+  text-align: start;
+}
+
+.noted > * {
+  display: block;
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-regular);
+}
+
+/* A third of a narrow line, on a phone held sideways: the name may take two lines, and the note has
+   the key's whole width under it. */
+.side .offer {
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+}
+
+/* Three lines keep clear of the pill's edge. */
+.side .noted {
+  display: contents;
+  line-height: 1.125rem;
+}
+
+.side .hasNote {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.side .noted > :first-child {
+  display: -webkit-box;
+  max-inline-size: calc(100% - var(--icon-size-control) - var(--space-2));
+  margin-inline-start: var(--space-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.side .noted > .note {
+  flex: 0 0 100%;
+  text-align: center;
+}
+
+/* What it is set to, after its word. */
+.value {
+  max-inline-size: 9rem;
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* What goes on: the icon after the word. */
+.ahead {
+  flex-direction: row-reverse;
+}
+
+.ahead > .word {
+  margin-inline-start: 0;
+  margin-inline-end: var(--space-2);
+}
+
+/* The thing to do, in the lamp's colours (UX §2.16). */
+.main {
+  background-color: var(--color-accent-2-button);
+  background-image: var(--matter-button);
+  box-shadow: inset 0 1px 0 var(--color-text-primary);
+  color: var(--color-text-inverse);
 }
 
 .round {
@@ -224,9 +309,13 @@
   --last-plate: 3.75rem;
 }
 
-.tall .page {
+.tall .page,
+.laptop .page {
   display: flex;
   flex-direction: column;
+}
+
+.tall .page {
   padding-block-start: var(--space-6);
   padding-block-end: var(--space-6);
 }
@@ -262,10 +351,12 @@
   align-self: start;
 }
 
-.tall .keys {
-  display: flex;
-  align-items: stretch;
+.tall .foot {
   margin-block-start: auto;
+}
+
+.tall .keys {
+  align-items: stretch;
 }
 
 .rows {
@@ -392,9 +483,7 @@
   margin-block-start: var(--space-1);
 }
 
-.low .keys {
-  display: flex;
-  align-items: center;
+.low .foot {
   margin-block-start: var(--space-2);
 }
 
@@ -403,11 +492,13 @@
 }
 
 /* Only the last channel's name gives way. */
-.low .key {
+.low .key,
+.laptop .key {
   flex: none;
 }
 
-.low .last {
+.low .last,
+.laptop .last {
   flex: 0 1 auto;
   padding-inline-start: var(--space-1);
 }
@@ -422,19 +513,22 @@
   flex: 1 1 0;
 }
 
-.low .rocker {
+.low .rocker,
+.laptop .rocker {
   inline-size: 11rem;
   block-size: var(--key-size);
   border-radius: var(--radius-pill);
 }
 
-.low .half:first-of-type {
+.low .half:first-of-type,
+.laptop .half:first-of-type {
   align-items: center;
   justify-content: flex-start;
   padding-inline-start: var(--space-4);
 }
 
-.low .half:last-of-type {
+.low .half:last-of-type,
+.laptop .half:last-of-type {
   align-items: center;
   justify-content: flex-end;
   padding-inline-end: var(--space-4);
@@ -451,10 +545,18 @@
 
 .laptop {
   --key-size: 2.75rem;
+  --last-plate: 2.5rem;
 
   block-size: 12.25rem;
   padding-inline-start: var(--space-8);
   padding-inline-end: var(--space-8);
+}
+
+.laptop .foot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .laptop .page {
@@ -463,7 +565,7 @@
   margin-inline-end: auto;
 }
 
-.laptop .keys {
+.block3 {
   display: grid;
   grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) minmax(16rem, 20rem);
   align-items: center;
@@ -646,7 +748,7 @@
     padding-inline-end: var(--space-4);
   }
 
-  .laptop .keys {
+  .block3 {
     grid-template-columns: 6.5rem minmax(0, 1fr) 13rem;
     column-gap: var(--space-3);
   }
@@ -662,10 +764,26 @@
 
 /* --- an upright phone, where it differs from the Fold ---------------------------------------- */
 
-/* The account has a line of its own under the name (UX §4.11.4); the hour stays beside the name. */
-:root[data-ui='touch'] .upright .channel {
-  margin-block-start: 0;
-  order: 0;
+/* The account has a line of its own under the name (UX §4.11.4), without its dot; the hour stays beside
+   the name. */
+.upright .channel {
+  flex-wrap: wrap;
+}
+
+.upright .name {
+  flex: 1 1 0;
+  max-inline-size: max-content;
+}
+
+.upright .source {
+  flex: 0 0 100%;
+  max-inline-size: 100%;
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.upright .source > [aria-hidden] {
+  display: none;
 }
 
 /* List and Full screen share a line by their words: "Plein écran" is the longer one. */
@@ -707,4 +825,125 @@
     padding-inline-start: var(--space-2);
     padding-inline-end: var(--space-2);
   }
+}
+
+/* --- a film and an episode --------------------------------------------------------------------- */
+
+.film.upright {
+  block-size: calc(19.25rem + var(--safe-area-bottom, 0px));
+}
+
+.film .page {
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-5);
+}
+
+.film.laptop .page {
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-3);
+}
+
+.film.low .page {
+  padding-block-start: var(--space-3);
+  padding-block-end: 0;
+}
+
+/* --- nothing plays (UX §4.14) -------------------------------------------------------------------
+   What happened to the sources takes the words' place, what to do comes over the keys, or before them on
+   one line. The table is as tall as what it says, never lower than while something plays, and what is
+   longer than the screen scrolls in it. */
+
+.table[data-halt] .page {
+  display: flex;
+  flex-direction: column;
+}
+
+.halt {
+  position: relative;
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.table[data-halt] .foot {
+  flex: none;
+  margin-block-start: auto;
+  padding-block-start: var(--space-4);
+}
+
+.upright[data-halt] {
+  position: relative;
+  flex: none;
+  max-block-size: calc(var(--viewport-block-size) - 9rem - var(--safe-area-top));
+  block-size: auto;
+  min-block-size: calc(22.25rem + var(--safe-area-bottom, 0px));
+}
+
+.film.upright[data-halt] {
+  min-block-size: calc(19.25rem + var(--safe-area-bottom, 0px));
+}
+
+.tall[data-halt] .keys {
+  margin-block-start: var(--space-3);
+}
+
+.low[data-halt] .foot,
+.laptop[data-halt] .foot {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: calc(-1 * var(--space-2));
+}
+
+.low[data-halt] .foot > *,
+.laptop[data-halt] .foot > * {
+  margin-block-end: var(--space-2);
+}
+
+.side[data-halt] {
+  position: relative;
+  flex: none;
+  max-block-size: calc(var(--viewport-block-size) - 5rem);
+  block-size: auto;
+  min-block-size: calc(7.75rem + var(--safe-area-bottom, 0px));
+}
+
+.low[data-halt] .page {
+  padding-block-end: var(--space-3);
+}
+
+/* Whatever they say, the keys under them stay in their places. */
+.turned .halt {
+  min-block-size: 6.5rem;
+}
+
+.turned[data-halt] {
+  block-size: auto;
+  min-block-size: calc(var(--viewport-block-size) - 56.25vw);
+}
+
+.laptop[data-halt] .keys > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+.laptop[data-halt] .lastWords {
+  display: flex;
+  margin-inline-start: var(--space-2);
+  white-space: pre;
+}
+
+/* The laptop: from the wall's foot to the window's (UX §3.6). */
+.laptop[data-halt] {
+  top: min(27.625rem, 100vh - 15rem);
+  block-size: auto;
+}
+
+.laptop[data-halt] .page {
+  padding-block-start: var(--space-6);
+  padding-block-end: var(--space-5);
+}
+
+.laptop[data-bare] .foot {
+  margin-block-end: auto;
 }

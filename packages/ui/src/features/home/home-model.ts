@@ -16,6 +16,8 @@
 //   UP_NEXT_WAIT_MS, so Up next doesn't push the rows down under the focus. OK on a favourite
 //   channel plays it, with the favourites as its zap list. OK on a favourite film or series opens
 //   its detail page (US-27, US-33) with the record's own item, its chips and raw name included.
+// - By title (US-71 AC7): a card stands for a title in every account that has it. Opened or played, the
+//   title is met, so its minute and its star go to each of them; removed, it leaves every library.
 // - Every device shows Continue watching and Up next as one row by date
 //   (`continued`; UI-14, J1), the channel watched last, and what the favourite channels show now
 //   (`evening`), which nobody asks for before a view shows them.
@@ -33,7 +35,7 @@ import { sectionDef } from '../../shell/header/sections.ts';
 import type { AppContext, ScreenModel, TopSection } from '../../shell/types.ts';
 import { FAVOURITES_ID, FAVOURITES_LIST, zapEntriesOf } from '../live/lists.ts';
 import { groupListIdOf, zapEntriesWith } from '../live/zap-rows.ts';
-import { removeFromContinue } from '../movie-detail/resume.ts';
+import { removeFromContinue, sayRemoved } from '../movie-detail/resume.ts';
 import { createEveningProgrammes, type EveningProgrammes } from './evening-programmes.ts';
 import {
   cardKey,
@@ -191,14 +193,18 @@ export function createHomeModel(
   const stopAsking = evening.from((channel, signal) => source.nowNext(channel, signal));
   // Another view, or accounts that leave or come back so that two take part or don't any more: the
   // rows change in place, and the cards that stay keep the focus.
-  const stopTogether = ctx.accounts?.together.subscribe(() => {
+  const look = (): void => {
     const now = listsShown(ctx, deps);
-    if (now === lists) return;
+    if (now?.lists === lists?.lists && now?.together === lists?.together) return;
     lists = now;
     leave();
     source = sourceFor(from, lists);
     follow();
-  });
+  };
+  const stopLooking = [
+    ctx.accounts?.together.subscribe(look),
+    ctx.services.across?.loaded()?.byTitle.subscribe(look),
+  ];
 
   // The skeleton only if the read is slow: a quick one (the usual case) shows the rows at once.
   const slow = writable(false);
@@ -288,6 +294,7 @@ export function createHomeModel(
     loaded,
     slow,
     resume(record) {
+      source.titles?.open(record);
       const at = libraryOf(record)?.resumeAt(record.itemKey);
       play(record, {
         ...(at === undefined ? {} : { startAtSec: at }),
@@ -298,6 +305,7 @@ export function createHomeModel(
       const { action, last } = card;
       const accountId = accountOf(last);
       if (accountId === undefined) return;
+      source.titles?.open(last);
       const tags = last.snapshot.langTags;
       deps.player.play(ctx.navigation, {
         accountId,
@@ -309,6 +317,7 @@ export function createHomeModel(
       });
     },
     openSeries({ seriesId, last }) {
+      source.titles?.open(last);
       const path = `/show/${encodeURIComponent(seriesId)}`;
       ctx.navigation.navigate(accountPath(path, last.accountId, deps.account.get()?.id));
     },
@@ -323,9 +332,11 @@ export function createHomeModel(
       else playFavourite(favourite);
     },
     startOver(record) {
+      source.titles?.open(record);
       play(record, seriesOf(record));
     },
     remove(record) {
+      if (source.titles !== null) return sayRemoved(ctx, source.titles.remove(record));
       const library = libraryOf(record);
       if (library === undefined) return Promise.resolve(false);
       const services = { ...ctx.services, library };
@@ -338,7 +349,8 @@ export function createHomeModel(
       }
       const item = summaryOf(favourite);
       if (item === null || (favourite.kind !== 'movie' && favourite.kind !== 'series')) return;
-      deps.details[favourite.kind].open(ctx.navigation, item, favourite.accountId);
+      const copy = source.titles?.open(favourite) ?? { item, accountId: favourite.accountId };
+      deps.details[favourite.kind].open(ctx.navigation, copy.item, copy.accountId);
     },
     openSection(section) {
       ctx.navigation.navigate(sectionDef(section).path);
@@ -347,7 +359,7 @@ export function createHomeModel(
       stopSlow?.();
       stopLoaded();
       stopWait?.();
-      stopTogether?.();
+      for (const stop of stopLooking) stop?.();
       stopAsking();
       leave();
     },

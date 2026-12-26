@@ -443,13 +443,13 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
     expect(guideOpen(l)).toBe(false);
     expect(picture.getAttribute('aria-hidden')).toBe('true');
     expect(picture.hasAttribute('aria-label')).toBe(false);
-    expect(l.host.textContent).toContain('This channel isn’t playing');
+    expect(l.host.textContent).toContain('stopped');
   });
 
   it('a channel chosen there plays through the zap path; the panel goes', async () => {
     const l = await watching({ uiMode: 'touch' });
     fails(l);
-    expect(l.host.textContent).toContain('This channel isn’t playing');
+    expect(l.host.textContent).toContain('stopped');
     sync(() => l.button('Channel list').click());
     await settle();
     expect(guideOpen(l)).toBe(true);
@@ -457,7 +457,7 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
     expect(lastPlayed(l)).toMatchObject({ item: { id: '4' } });
     expect(guideOpen(l)).toBe(false);
     expect(banner(l)).toContain('Channel 4');
-    expect(l.host.textContent).not.toContain('This channel isn’t playing');
+    expect(l.host.textContent).not.toContain('stopped');
   });
 });
 
