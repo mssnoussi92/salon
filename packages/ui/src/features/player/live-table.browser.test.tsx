@@ -17,6 +17,7 @@ import { answer, openLive, playingLive, TRACKS } from './live-table.test-support
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
+import table from './table.module.css';
 import { liveChannels, stopPlayers, trackOptions, type Player } from './test-support.tsx';
 
 beforeAll(async () => {
@@ -63,6 +64,8 @@ const box = (element: Element): readonly number[] => {
   return [left, top, right, bottom].map(Math.round);
 };
 
+const LINES = ['times', 'ends', 'clock', 'threadBox', 'next'] as const;
+
 /** Every second channel has a name too long for any line. */
 const NAMES = liveChannels(20).map((channel, i) =>
   i % 2 === 0 ? channel : { ...channel, title: `${channel.title} Example Long Name UHD 4K Backup` },
@@ -85,6 +88,11 @@ describe('one height, always (UI-18): 20 zaps on slow data', () => {
         title: box(part(p, 'title')).filter((_, i) => i % 2 === 1),
         keys: box(part(p, 'liveRow')),
         picture: box(find(p, 'video')),
+        // The end's lines, by their heights: when it ends, the clock on that line, the thread, what is next.
+        lines: LINES.map((name) => {
+          const line = p.host.querySelector(`.${table[name] ?? 'none'}`);
+          return line && box(line).filter((_, i) => i % 2 === 1);
+        }),
       });
       const first = places();
       const seen = new Set<string>();

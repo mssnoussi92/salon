@@ -367,9 +367,14 @@
   block-size: 5.375rem;
 }
 
+/* Five digits, clear of the plate. */
+.over .number {
+  inline-size: 5.5rem;
+}
+
 .lines {
   flex: none;
-  inline-size: 28rem;
+  inline-size: 26.25rem;
   margin-inline-start: 1.5rem;
 }
 

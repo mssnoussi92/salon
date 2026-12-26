@@ -329,6 +329,7 @@ function usePainted(guide: ChannelGuide, rows: GuideRows | undefined) {
         over: {
           playing: guide.playing,
           plays: (entry) => guide.playing.get() === entry.itemKey,
+          answered: guide.answered,
           unknown: (entry) => (guide.asks(entry) ? '' : translator.t('player.guide.unknown')),
         },
       }),

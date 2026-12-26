@@ -186,7 +186,9 @@ export interface ChannelGuide {
   besides(keys: readonly ItemKey[]): void;
   /** What the TV's painted rows and a channel's own sheet (J6) take of the list shown. */
   readonly sheet: SheetChannels<ZapEntry>;
-  /** What is on this channel is asked for: the provider's guide may have it. */
+  /** The channels whose guide has answered, with a programme or without. */
+  readonly answered: ReadableStore<ReadonlySet<ItemKey>>;
+  /** What is on this channel may still come: the provider's guide may have it, and hasn't answered. */
   asks(entry: ZapEntry): boolean;
   /** The list is on the page itself, with no panel open (J17), or no longer. */
   dock(on: boolean): void;
@@ -380,6 +382,8 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   let idleTimer: Unsubscribe | undefined;
   let lastInput = 0;
 
+  /** The channels whose guide has answered, with a programme or without. */
+  const answered = writable<ReadonlySet<ItemKey>>(new Set());
   // Each row's programmes by its ItemKey: two accounts may give two channels one ID. A grouped row
   // asks its own account (ADR-0020 §4.8), the others the catalogue of the channel handed over.
   const rows = createProgrammes<ZapEntry>({
@@ -391,6 +395,13 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
         grouped === null
           ? catalogue.nowNext([entry.item], { signal })
           : grouped.lists.nowNext(entry.accountId ?? item.accountId, [entry.item], { signal });
+      const heard = (): void => {
+        const { itemKey } = entry;
+        if (!answered.get().has(itemKey)) answered.set(new Set(answered.get()).add(itemKey));
+      };
+      answer.then(heard, () => {
+        if (!signal.aborted) heard();
+      });
       return answer.then((answers) => answers.get(id));
     },
   });
@@ -1140,7 +1151,10 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
             },
           }),
     },
-    asks: (entry) => categoryIdOf(channels.get()) === FAVOURITES_ID || hasEpg(entry.item),
+    answered,
+    asks: (entry) =>
+      !answered.get().has(entry.itemKey) &&
+      (categoryIdOf(channels.get()) === FAVOURITES_ID || hasEpg(entry.item)),
 
     onAir,
     toggleOnAir() {

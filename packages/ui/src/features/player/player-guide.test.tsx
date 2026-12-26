@@ -34,6 +34,7 @@ import {
 import rowsCss from '../../components/rows.module.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
+import { playerEn } from './messages.en.ts';
 import { GUIDE_IDLE_MS } from './guide-model.ts';
 import styles from './player.module.css';
 
@@ -383,6 +384,9 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
       expect(rowText(l, 'guide-list', 1)).toContain('Show 2');
       expect(rowText(l, 'guide-list', 2)).toContain('Channel 3');
       expect(rowText(l, 'guide-list', 2)).not.toContain('Show');
+      // The TV's line says so once its guide has answered nothing, as for a channel without one.
+      const unknown = rowText(l, 'guide-list', 2).includes(playerEn['player.guide.unknown']);
+      expect(unknown).toBe(uiMode === 'tv');
     },
   );
 

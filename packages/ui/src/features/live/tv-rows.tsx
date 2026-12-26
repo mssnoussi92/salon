@@ -44,7 +44,9 @@ export interface RowTools<R> {
   readonly over?: {
     readonly playing: ReadableStore<unknown>;
     readonly plays: (row: R) => boolean;
-    /** The second line of a channel that nothing can be known of. */
+    /** Changes what `unknown` says. */
+    readonly answered: ReadableStore<unknown>;
+    /** The second line of a channel that nothing is known of. */
     readonly unknown: (row: R) => string;
   };
 }
@@ -187,7 +189,7 @@ export function channelRows<R>(
             model.programmes,
             model.now,
             model.starred,
-            ...(guide === undefined ? [] : [guide.playing]),
+            ...(guide === undefined ? [] : [guide.playing, guide.answered]),
           ],
           changed,
         ),
