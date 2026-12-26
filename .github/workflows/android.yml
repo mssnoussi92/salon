@@ -120,7 +120,7 @@ jobs:
             device: tv_1080p
             tests: -e notClass household.salon.app.OldWebViewTest
           # Google's image has the WebView people have. The "default" one has a developers' build of the
-          # same version, which ends the app in one run out of four when Chromium checks itself. With
+          # same version, which ends the app in one run out of five when Chromium checks itself. With
           # the other software GPU, this emulator dies as soon as Salon is drawn.
           - name: Android 16 phone
             image: system-images;android-36;google_apis;x86_64
