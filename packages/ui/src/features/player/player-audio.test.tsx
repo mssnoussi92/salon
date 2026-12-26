@@ -17,6 +17,9 @@ import {
   NO_TRACKS,
   startPlayer,
   stopPlayers,
+  trackKeys,
+  trackOptions,
+  wordsOf,
   type Player,
   type PlayerOptions,
 } from './test-support.tsx';
@@ -79,28 +82,24 @@ async function playing(
 
 /** The menus' triggers (TV, desktop), in the page's order, as their text. */
 const triggers = (p: Player): string[] =>
-  [...p.host.querySelectorAll('button[aria-haspopup="menu"]')].map((b) => b.textContent ?? '');
+  trackKeys(p).map(wordsOf);
 
 function trigger(p: Player, label: string): HTMLButtonElement {
-  const found = [
-    ...p.host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'),
-  ].find((b) => b.textContent?.startsWith(label) === true);
+  const found = trackKeys(p).find((b) => wordsOf(b).startsWith(label));
   if (found === undefined) throw new Error(`no "${label}" menu`);
   return found;
 }
 
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
 const title = (): string | null | undefined =>
+  document.getElementById('tracks-title')?.textContent ??
   menu()?.closest('[class*="panel"]')?.querySelector('h2')?.textContent;
-const options = (): string[] =>
-  [...document.querySelectorAll('[role="menuitemradio"]')].map((o) => o.textContent ?? '');
+const options = (): string[] => (trackOptions('audio') ?? []).map((o) => o.textContent ?? '');
 const checked = (): string | null | undefined =>
-  document.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent;
+  (trackOptions('audio') ?? []).find((o) => o.getAttribute('aria-checked') === 'true')?.textContent;
 
 function option(name: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(
-    (o) => o.textContent?.startsWith(name) === true,
-  );
+  const found = trackOptions('audio')?.find((o) => o.textContent?.startsWith(name) === true);
   if (found === undefined) throw new Error(`no "${name}" option`);
   return found;
 }
@@ -151,7 +150,9 @@ describe('a film (TV and desktop)', () => {
     const p = await playing('desktop');
     expect(triggers(p)).toEqual(['Audio:Français', 'Subtitles:Off']);
     p.act(() => trigger(p, 'Audio').click());
-    expect(title()).toBe('Audio');
+    // One sheet for both; it opens on the sound's choice (J18).
+    expect(title()).toBe(tracksEn['tracks.settings.title']);
+    expect(p.focused()).toBe('tracks.audio0');
     // No Off: a sound is always on (05 §4.18: only Subtitles starts with Off).
     expect(options()).toEqual([`Français${AUTOMATIC}`, 'العربية']);
     expect(checked()).toBe(`Français${AUTOMATIC}`);
@@ -161,11 +162,9 @@ describe('a film (TV and desktop)', () => {
     p.act(() => option('العربية').click());
     expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
     expect(p.playback.selectText).not.toHaveBeenCalled();
-    expect(menu()).toBeNull();
-    // The controller credits the user: the trigger follows, the menu no longer says "(automatic)".
+    // The controller credits the user: the key follows, the sheet, open still, no longer says "(automatic)".
     p.act(() => p.playback.tracks.set({ ...TWO, audioId: 'audio-1', audioBy: 'user' }));
     expect(triggers(p)).toEqual(['Audio:العربية', 'Subtitles:Off']);
-    p.act(() => trigger(p, 'Audio').click());
     expect(options()).toEqual(['Français', 'العربية']);
     expect(checked()).toBe('العربية');
   });
@@ -184,7 +183,6 @@ describe('a film (TV and desktop)', () => {
     expect(options()).toEqual([`Français${AUTOMATIC}`, 'Track 2']);
     p.act(() => option('Track 2').click());
     p.act(() => p.playback.tracks.set({ ...TWO, audio: [FRENCH, { ...FRENCH, id: 'audio-1' }] }));
-    p.act(() => trigger(p, 'Audio').click());
     expect(options()).toEqual([`Français · Track 1${AUTOMATIC}`, 'Français · Track 2']);
   });
 
@@ -220,13 +218,14 @@ describe('a film (TV and desktop)', () => {
     expect(p.focused()).toBe('audio');
   });
 
-  it('the open menu follows the tracks, and closes when one sound is left', async () => {
+  it('the open sheet follows the tracks; the sound goes from it when one is left', async () => {
     const p = await playing('desktop');
     p.act(() => trigger(p, 'Audio').click());
     p.act(() => p.playback.tracks.set({ ...TWO, audioId: 'audio-1', audioBy: 'engine' }));
     expect(checked()).toBe('العربية');
     p.act(() => p.playback.tracks.set(ONE));
-    expect(menu()).toBeNull();
+    expect(trackOptions('audio')).toBeNull();
+    expect(trackOptions('text')).toHaveLength(2);
     expect(p.playback.selectAudio).not.toHaveBeenCalled();
   });
 });
@@ -270,11 +269,14 @@ describe('the finger (touch)', () => {
       audio.compareDocumentPosition(subtitles) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     p.act(() => audio.click());
-    expect(menu()?.closest('[class*="sheet"]')).not.toBeNull();
+    expect(title()).toBe(tracksEn['tracks.settings.title']);
     expect(options()).toEqual([`Français${AUTOMATIC}`, 'العربية']);
     p.act(() => option('العربية').click());
     expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
-    expect(menu()).toBeNull();
+    // Open still: the subtitles are a press away (J18).
+    expect(trackOptions('text')).toHaveLength(2);
+    p.press('back');
+    expect(trackOptions('text')).toBeNull();
   });
 });
 
@@ -297,7 +299,7 @@ describe('in French', () => {
     const audio = trigger(p, tracksFr['tracks.audio']);
     expect(audio.textContent).toContain('Français');
     p.act(() => audio.click());
-    expect(title()).toBe(tracksFr['tracks.audio']);
+    expect(title()).toBe(tracksFr['tracks.settings.title']);
     expect(options()).toEqual([`Français${tracksFr['tracks.automatic']}`, 'العربية']);
   });
 });

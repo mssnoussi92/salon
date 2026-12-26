@@ -86,14 +86,12 @@ function TrackSheet({
       id: 'file',
       rows: [{ id: 'load', label: t('tracks.file.load'), onPress: () => files.load() }],
     });
-    // Its place is there from the start: the sheet doesn't change its shape when the file comes.
-    const on = outside !== null && now.textId === OUTSIDE_TEXT_ID;
-    groups.push({
-      id: 'timing',
-      body: on ? (
-        <FileTiming id={SHEET_ID} files={files} offsetSec={outside.offsetSec} order={LAST} />
-      ) : null,
-    });
+    if (outside !== null && now.textId === OUTSIDE_TEXT_ID) {
+      groups.push({
+        id: 'timing',
+        body: <FileTiming id={SHEET_ID} files={files} offsetSec={outside.offsetSec} order={LAST} />,
+      });
+    }
   }
   return (
     <SideSheet
