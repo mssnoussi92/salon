@@ -11,7 +11,6 @@
 // focus goes to the moved row's new place. Each move is announced ("Français, 2 of 3"). The page
 // is taller than a TV screen: it moves with the focus (page-scroll.ts), the closing line included.
 import type { TrackLang } from '@salon/core/domain';
-import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { OrderRow, SettingsRow } from '../../components/rows.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -106,11 +105,7 @@ function TrackSettingsView({ model }: ScreenProps<TrackSettingsModel>) {
     <div class={styles.page} ref={page}>
       <FocusZone id="page" layout="column" defaultChild={rowId('audio', 0)} reveal={reveal}>
         <div class={styles.content}>
-          <PageTop
-            mode={mode}
-            title={t('tracks.settings.title')}
-            onBack={() => model.back()}
-          />
+          <PageTop mode={mode} title={t('tracks.settings.title')} onBack={() => model.back()} />
           <p class={styles.intro}>{t('tracks.settings.intro')}</p>
           <OrderList model={model} list="audio" order={prefs.audio} />
           <div class={styles.switchSlot}>

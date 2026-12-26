@@ -394,7 +394,10 @@ export interface SettingsHarness {
   press(action: InputAction, phase?: InputEvent['phase']): boolean;
   open(path: string): Promise<void>;
   button(text: string): HTMLButtonElement;
+  /** The page's title; under a wall (TV, laptop) what the wall names. */
   heading(): string | undefined;
+  /** What the wall says of what is in hand: its line under the title. */
+  wall(): string | undefined;
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   /** The DOM's focused element. */
@@ -466,6 +469,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
   });
   sync(() => shell.mount(host));
   await settle();
+  const wallNow = () => shell.context.stage?.parts.wall.get();
   const harness: SettingsHarness = {
     shell,
     engine,
@@ -494,7 +498,8 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('h1')?.textContent ?? undefined,
+    heading: () => host.querySelector('h1')?.textContent ?? wallNow()?.title,
+    wall: () => wallNow()?.sentence,
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);

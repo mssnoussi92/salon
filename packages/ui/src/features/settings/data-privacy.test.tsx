@@ -157,7 +157,7 @@ describe('Clear catalogue cache', () => {
     expect(data.reset).not.toHaveBeenCalled();
     expect(s.toasts()).toEqual(['Catalogue cache cleared.']);
     expect(s.focused()).toBe('row.clear-cache');
-    expect(s.heading()).toBe('Settings');
+    expect(paneTitle()).toBe('Data and privacy');
   });
 
   it('says why when it failed (US-51a words, Details), and stays', async () => {
@@ -331,11 +331,12 @@ describe('the mouse, the phone and French', () => {
     expect(s.toasts()).toEqual(['Catalogue cache cleared.']);
   });
 
-  it('touch: Data and privacy is a group of the list; a tap asks first', async () => {
+  it('touch: Data and privacy has its page; a tap asks first', async () => {
     const data = fakeData();
     const s = await startSettings({ uiMode: 'touch', width: 412, data });
-    const titles = [...document.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(titles).toContain('Data and privacy');
+    sync(() => s.button('Data and privacy').click());
+    await settle();
+    expect(s.heading()).toBe('Data and privacy');
     sync(() => s.button('Clear watch progress').click());
     expect(plain(dialog()?.querySelector('h2')?.textContent)).toBe('Clear watch progress?');
     sync(() => s.button('Clear progress').click());

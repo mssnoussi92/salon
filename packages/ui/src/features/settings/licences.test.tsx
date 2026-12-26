@@ -72,13 +72,11 @@ describe('Open-source licences on TV (05 §5.4)', () => {
     s.press('down');
     s.press('down');
     await settle();
-    expect(s.host.textContent).toContain('A player for your own IPTV account.');
+    expect(s.wall()).toBe('A player for your own IPTV account.');
     expect(licences).not.toHaveBeenCalled();
     s.press('right');
     expect(s.focused()).toBe('about.licences');
-    expect(s.host.textContent).toContain(
-      'The open-source packages inside Salon, and their licences.',
-    );
+    expect(s.wall()).toBe('The open-source packages inside Salon, and their licences.');
     s.press('ok');
     await settle();
     expect(s.heading()).toBe('Open-source licences');
@@ -106,8 +104,9 @@ describe('Open-source licences on TV (05 §5.4)', () => {
     expect(s.heading()).toBe('Open-source licences');
     s.press('back');
     await settle();
-    expect(s.heading()).toBe('Settings');
+    expect(s.heading()).toBe('Open-source licences');
     expect(s.focused()).toBe('about.licences');
+    expect(cards()).toEqual([]);
     // The list is the build's: opening it again reads nothing more.
     s.press('ok');
     await settle();
@@ -178,14 +177,14 @@ describe('Open-source licences on TV (05 §5.4)', () => {
     expect(cards()).toEqual([]);
   });
 
-  it('keeps the focus on About’s row across a switch to touch, by keys', async () => {
+  it('keeps the focus on About across a switch to touch, by keys', async () => {
     const s = await start({ uiMode: 'tv' });
     s.press('down');
     s.press('down');
     s.press('right');
     expect(s.focused()).toBe('about.licences');
     sync(() => void s.ui.choose('touch'));
-    expect(s.focused()).toBe('row.about');
+    expect(s.focused()).toBe('section.about');
     sync(() => void s.ui.choose('tv'));
     expect(s.focused()).toBe('section.about');
   });
@@ -234,18 +233,18 @@ describe('Open-source licences with the mouse and on touch', () => {
     expect(s.heading()).toBe('About');
   });
 
-  it('touch: Settings → About Salon → Open-source licences, then ‹ Back twice', async () => {
+  it('touch: Settings → About → Open-source licences, then Back twice', async () => {
     const s = await start({ uiMode: 'touch' });
-    sync(() => s.button('About Salon').click());
+    sync(() => s.button('About').click());
     await settle();
     sync(() => s.button('Open-source licences').click());
     await settle();
     expect(s.heading()).toBe('Open-source licences');
     expect(cards()).toHaveLength(3);
-    sync(() => s.button('Back').click());
+    s.press('back');
     await settle();
     expect(s.heading()).toBe('About');
-    sync(() => s.button('Back').click());
+    s.press('back');
     await settle();
     expect(s.heading()).toBe('Settings');
   });

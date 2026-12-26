@@ -30,9 +30,7 @@ describe('Live TV from every account on TV (the Accounts pane)', () => {
     expect(s.focused()).toBe('row.live-together');
     expect(liveSwitch().getAttribute('aria-checked')).toBe('true');
     expect(liveSwitch().textContent).toBe('Live TV from every accountOn');
-    expect(s.host.textContent).toContain(
-      'Under All accounts, Live TV puts every account’s channels together.',
-    );
+    expect(s.wall()).toBe('Under All accounts, Live TV puts every account’s channels together.');
     s.press('ok');
     await settle();
     expect(live.calls).toHaveBeenCalledExactlyOnceWith(false);
@@ -50,10 +48,11 @@ describe('Live TV from every account on TV (the Accounts pane)', () => {
     const live = fakeLiveTogether();
     live.view.view.set('one');
     const s = await startSettings({ uiMode: 'tv', liveTogether: live });
-    expect(s.host.textContent).toContain('Acts when All accounts is shown.');
-    expect(s.host.textContent).not.toContain('Live TV puts every account’s channels together');
+    s.press('right');
+    s.press('down');
+    expect(s.wall()).toBe('Acts when All accounts is shown.');
     sync(() => live.view.view.set('all'));
-    expect(s.host.textContent).toContain('Live TV puts every account’s channels together');
+    expect(s.wall()).toContain('Live TV puts every account’s channels together');
   });
 
   it('a failed write puts the switch back and says so', async () => {
@@ -75,16 +74,16 @@ describe('Live TV from every account on TV (the Accounts pane)', () => {
     const live = fakeLiveTogether();
     const s = await startSettings({ uiMode: 'tv', locale: 'fr-FR', liveTogether: live });
     expect(liveSwitch().textContent).toBe('TV en direct de tous les comptesActivé');
-    expect(s.host.textContent).toContain(
-      'Avec Tous les comptes, la TV en direct réunit les chaînes de chaque compte.',
-    );
     s.press('right');
     s.press('down');
+    expect(s.wall()).toBe(
+      'Avec Tous les comptes, la TV en direct réunit les chaînes de chaque compte.',
+    );
     s.press('ok');
     await settle();
     expect(s.toasts()).toEqual(['TV en direct de tous les comptes\u202F: désactivé']);
     sync(() => live.view.view.set('one'));
-    expect(s.host.textContent).toContain('S’applique quand Tous les comptes est affiché.');
+    expect(s.wall()).toContain('S’applique quand Tous les comptes est affiché.');
   });
 });
 
@@ -110,13 +109,13 @@ describe('Live TV from every account by mouse and touch', () => {
     expect(s.toasts()).toEqual(['Live TV from every account, off']);
   });
 
-  it('touch: under Accounts in the grouped list, after Manage accounts; a tap turns it off', async () => {
+  it('touch: on the page of Accounts, after Manage accounts; a tap turns it off', async () => {
     const live = fakeLiveTogether();
     const s = await startSettings({ uiMode: 'touch', liveTogether: live });
-    const accounts = [...document.querySelectorAll('section')].find(
-      (section) => section.querySelector('h2')?.textContent === 'Accounts',
-    );
-    const words = accounts?.textContent ?? '';
+    sync(() => s.button('Accounts').click());
+    await settle();
+    expect(s.heading()).toBe('Accounts');
+    const words = s.host.textContent ?? '';
     expect(words.indexOf('Manage accounts')).toBeGreaterThanOrEqual(0);
     expect(words.indexOf('Manage accounts')).toBeLessThan(
       words.indexOf('Live TV from every account'),

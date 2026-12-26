@@ -105,11 +105,12 @@ interface Started {
   readonly backup: FakeBackup;
 }
 
-/** Settings on a phone, on Data and privacy's group of the list. */
+/** Settings on a phone, on Data and privacy's page. */
 async function onPhone(options: SettingsOptions = {}, backup = fakeBackup()): Promise<Started> {
   const s = await startSettings({
     uiMode: 'touch',
     width: 412,
+    open: '/settings/data',
     data: { ...fakeData(), backup },
     ...options,
   });
@@ -157,7 +158,12 @@ describe('where the rows show (AC1: the phone and the desktop)', () => {
   });
 
   it('not where the root gives no such service: no library, or no file picker', async () => {
-    await startSettings({ uiMode: 'touch', width: 412, data: fakeData() });
+    await startSettings({
+      uiMode: 'touch',
+      width: 412,
+      open: '/settings/data',
+      data: fakeData(),
+    });
     expect(rowTexts().join()).toContain('Clear catalogue cache');
     expect(rowTexts().join()).not.toMatch(/Export|Import/);
   });

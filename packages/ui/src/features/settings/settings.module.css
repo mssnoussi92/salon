@@ -19,8 +19,7 @@
   padding-block-start: calc(var(--page-margin-block) + var(--space-6) + var(--table-lead, 0rem));
 }
 
-:root[data-ui='touch'] .page,
-:root[data-ui='touch'] .settings {
+:root[data-ui='touch'] .page {
   margin-block-start: 0;
   padding-block-start: var(--space-4);
   padding-block-end: var(--space-6);
@@ -69,6 +68,11 @@
   margin-inline-start: calc(-1 * var(--space-4));
 }
 
+/* The Fold opened: the sections on its first page, their rows on the second. */
+.pages .sections {
+  inline-size: calc(50% - var(--space-2));
+}
+
 :root[data-ui='tv'] .sections {
   inline-size: 20rem;
   margin-inline-start: -1.5rem;
@@ -90,6 +94,10 @@
   min-inline-size: 0;
   max-inline-size: 52rem;
   margin-inline-start: var(--space-7);
+}
+
+.pages .pane {
+  max-inline-size: none;
 }
 
 :root[data-ui='tv'] .pane {
@@ -121,7 +129,7 @@
   margin-block-start: var(--space-3);
 }
 
-:root[data-ui='desktop'] .settings .rowSlot + .rowSlot {
+.settings:not(.pages) .rowSlot + .rowSlot {
   margin-block-start: var(--space-1);
 }
 
@@ -136,18 +144,8 @@
   padding-inline-end: 1.5rem;
 }
 
-:root[data-ui='tv'] .rowSlot + .rowSlot {
+:root[data-ui='tv'] .settings .rowSlot + .rowSlot {
   margin-block-start: 0.875rem;
-}
-
-/* ---- The Fold opened: the sections on its first page, their rows on the second ---- */
-.pages .sections {
-  inline-size: calc(50% - var(--space-2));
-}
-
-.pages .pane {
-  max-inline-size: none;
-  margin-inline-start: var(--space-7);
 }
 
 .paneTitle {

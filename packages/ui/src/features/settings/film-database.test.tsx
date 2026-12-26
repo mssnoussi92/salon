@@ -106,7 +106,7 @@ describe('with a key on the home server', () => {
     expect(s.active()).toBe(card());
     s.press('ok');
     await settle();
-    expect(s.heading()).toBe('Settings');
+    expect(card()).not.toBeNull();
     s.press('up');
     expect(s.focused()).toBe('about.licences');
     s.press('down');
@@ -122,7 +122,7 @@ describe('with a key on the home server', () => {
     s.press('right');
     s.press('down');
     sync(() => void s.ui.choose('touch'));
-    expect(s.focused()).toBe('row.about');
+    expect(s.focused()).toBe('section.about');
   });
 
   it('asks once for a screen, and shows at once on the next one', async () => {

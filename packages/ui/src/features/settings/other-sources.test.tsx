@@ -60,88 +60,47 @@ const paneTitle = (): string | undefined =>
 /** Audio and subtitles' page (US-44a), so Playback has its second row. */
 const tracks = () => ({ tracks: stubPage('Audio and subtitles page') });
 
-describe('When a stream fails on TV (05 §4.12.4: a radio group in the Playback pane)', () => {
-  it('shows the three choices with their help lines, Ask me chosen, named and described', async () => {
-    const s = await startSettings({
-      uiMode: 'tv',
-      otherSources: fakeOtherSources(),
-      pages: tracks(),
-    });
-    // The pane shows the section in focus: Playback, after Accounts.
-    s.press('down');
-    const group = document.querySelector('[role="radiogroup"]');
-    expect(group).not.toBeNull();
-    expect(accessibleName(group as Element)).toBe('When a stream fails');
-    expect(radios().map(accessibleName)).toEqual(['Switch automatically', 'Ask me', 'Do nothing']);
-    expect(radios().map((r) => textOf(r.getAttribute('aria-describedby')))).toEqual([
-      'Salon plays a sure copy from another of your accounts. It may take a connection another screen is using.',
-      'Salon finds copies in your other accounts and lets you choose.',
-      'Salon shows what went wrong and looks nowhere else.',
-    ]);
-    expect(checked()).toEqual(['Ask me']);
-  });
+describe('When a stream fails on TV (05 §4.12.4: one row)', () => {
+  const row = (): string =>
+    document.querySelector('[data-focus-id$="row.other-sources"]')?.textContent ?? '';
 
-  it('Right lands on the choice made; Up and Down walk the rows; OK chooses at once and says so', async () => {
-    const sources = fakeOtherSources();
+  it('OK takes the next choice on the spot (J12) and says so; the wall says what it does', async () => {
+    const sources = fakeOtherSources(undefined, 'auto');
     const s = await startSettings({ uiMode: 'tv', otherSources: sources, pages: tracks() });
     s.press('down');
     expect(paneTitle()).toBe('Playback');
     s.press('right');
-    expect(s.focused()).toBe('row.other-sources.ask');
-    expect(s.active()).toBe(radio('Ask me'));
-    s.press('up');
-    expect(s.focused()).toBe('row.other-sources.auto');
+    expect(s.focused()).toBe('row.other-sources');
+    expect(row()).toBe('When a stream failsSwitch automatically');
+    expect(s.wall()).toBe(
+      'Salon plays a sure copy from another of your accounts. It may take a connection another screen is using.',
+    );
     s.press('ok');
-    expect(sources.calls).toHaveBeenCalledExactlyOnceWith('auto');
-    expect(sources.setting.mode.get()).toBe('auto');
-    expect(checked()).toEqual(['Switch automatically']);
-    // The focus stays on the row chosen; the toast confirms once the choice is kept.
-    expect(s.focused()).toBe('row.other-sources.auto');
+    expect(sources.calls).toHaveBeenCalledExactlyOnceWith('ask');
+    expect(row()).toBe('When a stream failsAsk me');
+    expect(s.wall()).toBe('Salon finds copies in your other accounts and lets you choose.');
+    expect(s.focused()).toBe('row.other-sources');
     await settle();
-    expect(s.toasts()).toEqual(['When a stream fails: Switch automatically']);
-    // No wrapping at the top; Down walks on to Audio and subtitles, Up comes back to Do nothing.
-    s.press('up');
-    expect(s.focused()).toBe('row.other-sources.auto');
-    s.press('down');
-    s.press('down');
-    expect(s.focused()).toBe('row.other-sources.off');
+    expect(s.toasts()).toEqual(['When a stream fails: Ask me']);
+    s.press('ok');
+    s.press('ok');
+    expect(sources.calls.mock.calls).toEqual([['ask'], ['off'], ['auto']]);
     s.press('down');
     expect(s.focused()).toBe('row.tracks');
-    s.press('up');
-    expect(s.focused()).toBe('row.other-sources.off');
-    // OK on the choice made changes nothing and says nothing more.
-    s.press('up');
-    s.press('up');
-    s.press('ok');
-    expect(sources.calls.mock.calls).toEqual([['auto']]);
-  });
-
-  it('Back from the group returns to the sections; coming back lands on the choice made', async () => {
-    const s = await startSettings({
-      uiMode: 'tv',
-      otherSources: fakeOtherSources(undefined, 'off'),
-      pages: tracks(),
-    });
-    s.press('down');
-    s.press('right');
-    expect(s.focused()).toBe('row.other-sources.off');
     expect(s.press('back')).toBe(true);
     expect(s.focused()).toBe('section.playback');
-    s.press('right');
-    expect(s.focused()).toBe('row.other-sources.off');
   });
 
   it('a failed write puts the old choice back and says so', async () => {
-    const sources = fakeOtherSources();
+    const sources = fakeOtherSources(undefined, 'ask');
     sources.failing = true;
     const s = await startSettings({ uiMode: 'tv', otherSources: sources });
     s.press('down');
     s.press('right');
-    s.press('down');
     s.press('ok');
     await settle();
     expect(sources.calls).toHaveBeenCalledWith('off');
-    expect(checked()).toEqual(['Ask me']);
+    expect(row()).toBe('When a stream failsAsk me');
     expect(s.toasts()).toEqual([
       'That didn’t change: this device couldn’t keep the choice. Try again.',
     ]);
@@ -151,26 +110,17 @@ describe('When a stream fails on TV (05 §4.12.4: a radio group in the Playback 
     const s = await startSettings({
       uiMode: 'tv',
       locale: 'fr-FR',
-      otherSources: fakeOtherSources(),
+      otherSources: fakeOtherSources(undefined, 'auto'),
     });
     s.press('down');
-    expect(paneTitle()).toBe('Lecture');
-    expect(accessibleName(document.querySelector('[role="radiogroup"]') as Element)).toBe(
-      'Quand une lecture échoue',
-    );
-    expect(radios().map(accessibleName)).toEqual([
-      'Changer automatiquement',
-      'Me demander',
-      'Ne rien faire',
-    ]);
-    expect(textOf(radio('Changer automatiquement').getAttribute('aria-describedby'))).toBe(
+    s.press('right');
+    expect(row()).toBe('Quand une lecture échoueChanger automatiquement');
+    expect(s.wall()).toBe(
       'Salon lit une copie sûre depuis un autre de vos comptes. Elle peut prendre une connexion qu’un autre écran utilise.',
     );
-    s.press('right');
-    s.press('down');
     s.press('ok');
     await settle();
-    expect(s.toasts()).toEqual(['Quand une lecture échoue : Ne rien faire']);
+    expect(s.toasts()).toEqual(['Quand une lecture échoue : Me demander']);
   });
 });
 
@@ -187,28 +137,41 @@ describe('When a stream fails with one saved account (US-66 AC3)', () => {
 });
 
 describe('When a stream fails by mouse and touch', () => {
-  it('desktop: a click chooses', async () => {
-    const sources = fakeOtherSources();
+  it('desktop: a sheet with the three, their help lines, a tick on the one in use', async () => {
+    const sources = fakeOtherSources(undefined, 'ask');
     const s = await startSettings({ uiMode: 'desktop', otherSources: sources });
     sync(() => s.button('Playback').click());
-    sync(() => radio('Do nothing').click());
+    sync(() => s.button('When a stream fails').click());
+    expect(radios()).toHaveLength(3);
+    expect(radios()[1]?.getAttribute('aria-checked')).toBe('true');
+    expect(radios()[2]?.textContent).toBe(
+      'Do nothingSalon shows what went wrong and looks nowhere else.',
+    );
+    sync(() => radios()[2]?.click());
     expect(sources.setting.mode.get()).toBe('off');
-    expect(checked()).toEqual(['Do nothing']);
     await settle();
     expect(s.toasts()).toEqual(['When a stream fails: Do nothing']);
   });
 
-  it('touch: the group under Playback in the grouped list; a tap chooses', async () => {
-    const sources = fakeOtherSources();
-    const s = await startSettings({ uiMode: 'touch', otherSources: sources, pages: tracks() });
-    const titles = [...document.querySelectorAll('section h2')].map((h) => h.textContent);
-    expect(titles).toContain('Playback');
-    const playback = [...document.querySelectorAll('section')].find(
-      (section) => section.querySelector('h2')?.textContent === 'Playback',
-    );
-    expect(playback?.querySelector('[role="radiogroup"]')).not.toBeNull();
+  it('touch: a group on the page of Playback, each choice named and described; a tap chooses', async () => {
+    const sources = fakeOtherSources(undefined, 'ask');
+    const s = await startSettings({
+      uiMode: 'touch',
+      otherSources: sources,
+      pages: tracks(),
+      open: '/settings/playback',
+    });
+    const group = document.querySelector('[role="radiogroup"]');
+    expect(accessibleName(group as Element)).toBe('When a stream fails');
+    expect(radios().map(accessibleName)).toEqual(['Switch automatically', 'Ask me', 'Do nothing']);
+    expect(radios().map((r) => textOf(r.getAttribute('aria-describedby')))).toEqual([
+      'Salon plays a sure copy from another of your accounts. It may take a connection another screen is using.',
+      'Salon finds copies in your other accounts and lets you choose.',
+      'Salon shows what went wrong and looks nowhere else.',
+    ]);
+    expect(checked()).toEqual(['Ask me']);
     // The group comes before Audio and subtitles (05 §4.12).
-    const words = playback?.textContent ?? '';
+    const words = s.host.textContent ?? '';
     expect(words.indexOf('When a stream fails')).toBeLessThan(words.indexOf('Audio and subtitles'));
     sync(() => radio('Switch automatically').click());
     expect(sources.setting.mode.get()).toBe('auto');
@@ -216,17 +179,17 @@ describe('When a stream fails by mouse and touch', () => {
     expect(s.toasts()).toEqual(['When a stream fails: Switch automatically']);
   });
 
-  it('keeps the focus on the choice when the layout changes (a switch to touch and back)', async () => {
-    const s = await startSettings({ uiMode: 'desktop', otherSources: fakeOtherSources() });
-    s.press('down');
-    s.press('right');
-    s.press('down');
+  it('keeps the focus on the setting when the layout changes', async () => {
+    const s = await startSettings({
+      uiMode: 'touch',
+      otherSources: fakeOtherSources(undefined, 'off'),
+      open: '/settings/playback',
+    });
     expect(s.focused()).toBe('row.other-sources.off');
-    sync(() => void s.ui.choose('touch'));
-    expect(document.querySelector('nav')).toBeNull();
-    expect(s.focused()).toBe('row.other-sources.off');
-    sync(() => void s.ui.choose('auto'));
+    sync(() => void s.ui.choose('desktop'));
     expect(paneTitle()).toBe('Playback');
+    expect(s.focused()).toBe('row.other-sources');
+    sync(() => void s.ui.choose('auto'));
     expect(s.focused()).toBe('row.other-sources.off');
   });
 });
@@ -281,20 +244,19 @@ describe('the choice is the policy’s (PLY-28 playback.otherSources)', () => {
     });
     s.press('down');
     s.press('right');
-    expect(s.focused()).toBe('row.other-sources.ask');
-    s.press('up');
-    s.press('ok');
     expect(policy.mode.get()).toBe('auto');
+    s.press('ok');
+    expect(policy.mode.get()).toBe('ask');
     await settle();
     expect(memory.rows.get(`${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`)).toEqual({
       key: 'playback.otherSources',
-      value: 'auto',
+      value: 'ask',
       updatedAt: 1_766_000_000_000,
     });
     const after = policyOver(memory.db).policy;
-    expect(after.mode.get()).toBe('ask');
-    await after.load();
     expect(after.mode.get()).toBe('auto');
+    await after.load();
+    expect(after.mode.get()).toBe('ask');
   });
 
   it('Settings shows what the policy read', async () => {
@@ -308,6 +270,6 @@ describe('the choice is the policy’s (PLY-28 playback.otherSources)', () => {
     await policy.load();
     const s = await startSettings({ uiMode: 'tv', otherSources: { setting: policy, accounts } });
     s.press('down');
-    expect(checked()).toEqual(['Do nothing']);
+    expect(s.button('When a stream fails').textContent).toContain('Do nothing');
   });
 });
