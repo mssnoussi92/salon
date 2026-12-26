@@ -231,7 +231,7 @@ stateDiagram-v2
 - "Press OK for sound" for a profile if G0-16 fails → `US-20b`
 - HTTPS warnings (G0-17): if a target browser warns on every visit, the owner chooses between living with it and HTTPS mode (ADR-0018)
 - subtitles burned in, selectable or missing per device (G0-18, GA-10) → `US-44a`; `PLY-07` stays Later unless subtitles are missing from the content itself
-- the on-screen keyboard for v0.2 search (UV-4) → `UI-10`
+- the in-app on-screen keyboard for search (UV-4) → Later (`SRCH-05`): `UI-10` uses the TV's own, not yet tried on the real TV
 - the reference TV, and the PRD §5.1 budgets confirmed or changed in writing by the PO
 
 ### 3.4 Exit criteria (PRD §9.3)
@@ -661,7 +661,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 14a | CORE-20 | **One card per film and per series across the accounts, design PR first** (OD-24): where one category's lists are joined, within the byte guard; what a version is, two copies of one account and films without a year included; what the card opens; progress and favourites of a title that two accounts have; what shows without the companion; the PRD's story `US-71` with it, and what says otherwise today: PRD US-69 AC3 and AC7, `ACC-14`, `MOV-08`; ADR-0020 §5, §10.2, §11 and its consequences; 05 §4.7. **The design comes before `UI-15` and `UI-16`;** then the code. **Design done** (#105); of its code, 0 to 3 and 4a are done (#120, #119, #123, #124, #127) with what their reviews left (`CHORE-CARDS-17`, #130); 4b (the next copy when one fails, OD-26) is in progress; 5 (series in two accounts) comes right after it | MOV-08, ACC-14, OD-24 | M | L | CORE-16's design | TL + BE-2, FE-2 |
 | 14b | US-71 | The same on the screens: Movies and Series without **From: …** where the lists are joined, the versions on the film's and the series' page, Home's favourites, and the next episode offered from another account: **the owner's five choices, OD-25, and OD-26 for 4K.** Three parts (DESIGN.md §12): the grids, the pages with Home, the next episode elsewhere. The grids note no card before Home goes by title, or Home would show a film twice. With the second, **Clear watch progress** under All accounts clears every saved account's library, and its words in Settings change | MOV-08, ACC-14, OD-25, OD-26 | M | M | CORE-20, US-37, UI-15, UI-16 | FE-2 |
 | 15 | CMP-04 | Measure a real index build on the **staging** instance (GI-7): time and peak memory against the ADR-0011 table | US-37 AC3, ADR-0011 §6 | E | S | CMP-03b | BE-1 + OPS |
-| 16 | UI-10 | **Only if UV-4 failed:** the on-screen keyboard for search (≈ 2 days, UX) | UV-4 | C | M | US-37 | FE-1 |
+| 16 | UI-10 | **Search on the TV, with its remote** (the TL, 2026-12-26; this row was the on-screen keyboard, only if UV-4 failed): the section first in the top line, the screen S14 for the remote, the TV's own keyboard (UX-13; UV-4 stays UNVERIFIED). The in-app keyboard is Later (`SRCH-05`) | US-37, UX §4.10 | S | M | US-37, UI-13b | FE-3 |
 
 **V2.3 The rest**
 

@@ -13,6 +13,8 @@ export const searchFr = {
   'search.title': 'Recherche',
   'search.field': 'Rechercher des chaînes, des films et des séries',
   'search.placeholder': 'Un titre ou une chaîne',
+  /** The TV, beside the empty field (UI-10). */
+  'search.ok': 'Appuyez sur OK pour écrire',
   'search.clear': 'Effacer le texte',
   'search.cancel': 'Annuler',
   'search.parts': 'Afficher',

@@ -39,7 +39,7 @@ One responsive web app, one component set and one dark theme serve four kinds of
 | UX-2 | **TV is designed once at 1920×1080 and scaled by the root font size** (`1rem = viewport width ÷ 120`, so 16 px at 1920). Every TV token is in rem. | One set of TV specs works at 720p, 1080p and 4K with no second layout and no `transform: scale` (which blurs text and breaks pointer hit-testing). |
 | UX-3 | **Four signs say where the focus is, one rule for all.** A picture gets a thick linen frame with a dark gap, grows to 1.08 and has the lamp's light under it; a control of words fills with linen, with a dark gap and a ring in the lamp's colour; and the wall says the name of what is focused. (amended, OD-22) | The frame meets PRD §5.7 everywhere. The fill makes small controls readable from 3 m. The dark gap keeps 3:1 contrast against both a white poster and the dark table. Naming the thing in large letters is the sign one reads without looking for the frame. |
 | UX-4 | **Anchored scrolling.** Content moves and the focus stays in a fixed lane: Home rails keep the focus in the first visible slot, grids keep the focused row at the top, lists keep two rows of context above the focus. | The eye always knows where to look. Scroll positions are simple arithmetic, which helps the 100 ms focus budget and virtualisation (`PERF-03`). |
-| UX-5 | **The TV header is one line:** the mark, the sections **Home · Live TV · Movies · Series · Settings**, the accounts control, the clock. **Search joins as the first section in v0.2** (the laptop's line has its magnifier since `US-37`; the TV's comes with `UI-10`). Moving the focus across the sections switches after a 350 ms pause. (amended, OD-22: v2 had two lines) | It leaves the wall and the table their room, keeps the sections in words that read from 3 m, and keeps the PRD press budgets: switching account in 4 presses (US-07) and, from v0.2, reaching Search from Home in 2 (US-37), with plain D-pad moves and no hidden shortcuts. |
+| UX-5 | **The TV header is one line:** the mark, the sections **Home · Live TV · Movies · Series · Settings**, the accounts control, the clock. **Search joins as the first section in v0.2**, a magnifier before Home (the laptop's since `US-37`, the TV's since `UI-10`). Moving the focus across the sections switches after a 350 ms pause. (amended, OD-22: v2 had two lines) | It leaves the wall and the table their room, keeps the sections in words that read from 3 m, and keeps the PRD press budgets: switching account in 4 presses (US-07) and, from v0.2, reaching Search from Home in 2 (US-37), with plain D-pad moves and no hidden shortcuts. |
 | UX-6 | **Back from any top-level section goes to Home; from Home it leaves:** in the Android app without a question, in a browser after "Leave Salon?" (amended, OD-22, J5). Switching between tabs replaces the top of the app's navigation stack instead of adding to it. | Back always means "up one level", never "replay my tab hopping" (US-12). This is what Android's own apps do, on the phone and on the TV. |
 | UX-7 | **Category rails select on focus** (after a 350 ms pause). Right or OK moves into the list or grid. | Browsing categories with the D-pad becomes one key per category. The pause stops fast scrolling from firing a request per category (`PERF-09`). |
 | UX-8 | **The VOD player puts the focus on the seek bar.** Left/Right seek, OK pauses, Down reaches the keys, straight from the bare picture too (OD-22, J7). Seeks are committed **500 ms after the last press**. | It resolves the clash between "Left/Right skip 10 s" (US-42) and "Left/Right move between buttons". The pause turns 6 quick presses into 1 range request on the tokenised URL. |
@@ -47,7 +47,7 @@ One responsive web app, one component set and one dark theme serve four kinds of
 | UX-10 | **v0.1: the TV login is the typed form with the system keyboard.** Text fields open the keyboard only on OK, and Enter/Done moves to the next field. **With the companion, "Receive from my phone" becomes the first and focused way to log in** on TV, with the form as the fallback (round 14, OD-16). | Typing a password with a remote is the worst pain in the market research (§1.3), but the handoff needs the companion. Opening the keyboard on focus would trap the D-pad in the first field. |
 | UX-11 | **No live video preview while browsing channels.** The wall says what the focused channel shows and until when, with its logo in the window. No video. | The account may allow one stream only (`max_connections = 1`). A preview would hold the only connection and fight the real player (`LIVE-16` is Later). |
 | UX-12 | **On the iPhone, landscape playback fills the viewport with our own player**, not the system full-screen player. The system full-screen stays available as a button. | Our overlay (zapping, channel list, next episode, errors) stays visible. A Home Screen app has no browser bars, so filling the viewport looks full screen. UNVERIFIED (G0-3). |
-| UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** As built (`US-37`): the phone, the Fold and the laptop have it (§4.10); the TV has neither its tab nor a way to it until `UV-4` and `UI-10`. | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
+| UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** As built: the phone, the Fold and the laptop (`US-37`), then the TV (`UI-10`), §4.10. No TV keyboard has been tried on the real TV yet: UNVERIFIED (`UV-4`). | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
 | UX-14 | **Skeletons are static on TV** (no shimmer). A spinner appears only after 500 ms. Cached content shows at once and refreshes silently. | A moving gradient repaints large areas on weak TVs. Showing old data at once feels faster than any animation (PRD §5.5). |
 | UX-15 | **Designed now, built later:** Search (S14) for v0.2 (the handoff, S04 and S05, came forward to round 14, OD-16); the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and the touch gestures OD-14 left Later (swipe down to close, pinch to zoom; `NAV-08`), all Later. v0.1 layouts leave room for them. (amended 2026-12-20, OD-14 item 2: the player's double-tap seek, volume swipe and live sideways swipe are v0.1, §5.8) | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
 | UX-16 | **One language step, then out of the way.** After the first login on a provider host, "What does your family watch?" (S20) shows four switches (all on) and a review list with counts such as **Live 113/181**. **Save and continue** is focused, so the defaults take one press, and Back does the same. The same screen is Settings → Content languages. | About 350 provider categories in many languages would bury the household's 210 (OD-01). Pre-ticked defaults make the step a confirmation, not a chore; the review list lets the owner fix the classifier's mistakes in place (US-63). |
@@ -64,7 +64,7 @@ One responsive web app, one component set and one dark theme serve four kinds of
 The design brief asked for a few things that the PRD schedules later. They are designed here but marked:
 - **Home "Recently added" row:** Later (`HOME-03`, built from the server index). The v0.1 Home has Continue watching, Up next, Favourite channels, Favourite films, Favourite series and the section tiles (US-16).
 - **Channel number entry:** Later (`LIVE-03`). LG never delivers the digit keys to apps (research TL;DR 1), so the design adds an on-screen number pad (§4.11.5).
-- **Search:** v0.2 (OD-03). v0.1 shows no Search tab or tile. `US-37` brought it to touch and the laptop, not yet to the TV.
+- **Search:** v0.2 (OD-03). v0.1 shows no Search tab or tile. `US-37` brought it to touch and the laptop, `UI-10` to the TV.
 - **Receive from my phone and Send to TV:** built in round 14 (OD-16), shown only where the companion answers (§4.3). Without it the TV login is the typed form with the system keyboard (§4.2).
 - **On-screen keyboard:** Later, for search (`SRCH-05`) and for login (`ONB-04`). v0.1 uses the system keyboard; the phone handoff (`ONB-05`, round 14) saves typing at all.
 - **Phone gestures:** (amended 2026-12-20, OD-14 item 2) v0.1 has tap and normal scrolling, and in the player double-tap to seek, a swipe for the volume and, on live TV, a sideways swipe to change channel (`NAV-08` lite, §5.8). Swipe-to-close and pinch stay Later.
@@ -552,7 +552,7 @@ The family is still decided by the UI mode and the size, not by the device: the 
 
 | Band | y from → to | Content |
 |---|---|---|
-| Top line | 48 → 112 | The mark · Home · Live TV · Movies · Series · Settings (v0.2: Search first) · accounts · clock at the end. Tabs 64 high, words 28. The open section has its dot under it, the focused one is filled |
+| Top line | 48 → 112 | The mark · Home · Live TV · Movies · Series · Settings (v0.2: Search first) · accounts · clock at the end. Tabs 64 high, words 28; Search is its magnifier alone (`UI-10`). The open section has its dot under it, the focused one is filled |
 | Wall | 112 → `--table-top` | The title (`type-wall-1` or `-2`) and one line of facts, from x 96; the window at the end, over the full height from 48 |
 | Table | `--table-top` → 1080 | What one chooses from, from 22 TV px under the edge |
 
@@ -560,7 +560,7 @@ The family is still decided by the UI mode and the size, not by the device: the 
 |---|---|---|
 | Home, first row | 678 | 960, 48, 864 × 632 |
 | Home, evening grid and the rows after it; Live TV; Settings | 376 | 1404, 48, 420 × 330 (a channel's logo; none in Settings) |
-| Movies, Series (the grid) | 270 | none |
+| Movies, Series (the grid); Search | 270 | none |
 | Film page; the end of a film (§4.11.2) | 768 | 960, 48, 864 × 722 |
 | Series page | 660 | 1012, 48, 812 × 614 |
 | Welcome, Receive from my phone | 768 | 960, 48, 864 × 722 (receive: 660 wide, the QR code in it) |
@@ -658,7 +658,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 | S11 Movies, Series | The focused title, its year, length and rating where the list has them, its language chips | Categories, the poster grid | Category chips |
 | S12 Film page | Title, facts, chips, the plot's line; the backdrop | The thread; Resume · Favourite · From the start · More | Resume or Play · Favourite |
 | S13 Series page | Title, its chips and facts, the episode the remote is on and its end, the plot's line; Favourite, More | Episodes, then the seasons | Resume or Play S2 E5 · Favourite |
-| S14 Search (v0.2) | The words said or typed; on the laptop the field, at the end of the title's line, over a table that starts at 270 | Speak · With my phone · Type; then the results in rows (§4.10). The laptop: the filter, then the results | The filter: All · Channels · Films · Series. **Not the field:** the phone's keyboard covers the foot of the screen, so the field stands at the top (`US-37`) |
+| S14 Search (v0.2) | The words said or typed; on the laptop the field, at the end of the title's line, over a table that starts at 270. The TV: the field, and beside it what the remote is on | The TV: one row a kind, its name at the start (§4.10); Speak and With my phone are Later. The laptop: the filter, then the results | The filter: All · Channels · Films · Series. **Not the field:** the phone's keyboard covers the foot of the screen, so the field stands at the top (`US-37`) |
 | S15, S16 Player | The video | The controls | The controls |
 | S15, S16, nothing plays | What happened, and what Salon does about it; the plate or the poster under a veil (§4.14) | The sources tried; the player's keys, all of them | The same keys |
 | S15, the end of a film (§4.11.2) | "This film has ended", the next film and its facts; its picture in the window | What became of the stream; Play next film · Play again · Back | The same keys |
@@ -1534,9 +1534,15 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **Purpose:** find any channel, film or series in a 71,000-title catalogue, even on the LG (US-37, US-38).
 
-**The look, for its item to refine** (OD-22): a magnifier before Home in the TV's top line. The table offers three keys, the easiest first: **Speak** (UNVERIFIED in a WebView; not shown where it can't work), **With my phone** (its keyboard writes on the TV; needs the home server), **Type here** (the rules below). Then the results as rows: channels, films, series.
+**Later** (OD-22's drawing for the TV): two more ways to give the words, **Speak** (UNVERIFIED in a WebView; not shown where it can't work) and **With my phone** (its keyboard writes on the TV; needs the home server). `UI-10` built typing.
 
-**As built (`US-37`): the phone, the Fold and the laptop.** The TV doesn't show the section yet: `UV-4` tries its keyboards, then `UI-10` brings the magnifier to its top line and the three keys to its table.
+**As built on the TV (`UI-10`, 2026-12-26), in TV px.** The TV's own keyboard, never tried on the real TV: how high it is, whether it writes as one types and what it does with Back are UNVERIFIED (`UV-4`).
+- **The wall** (edge 270) has the field, 96 → 856, y 146 → 226, and beside it, 904 → 1824, what the remote is on: a result's title, its year, its account when two cards have one title; on the field, the status line, or "Press OK to type" while it is empty.
+- **The table** has one row a kind, its name and number at the start (96 → 296), its cards from 330: channels 288 × 162 with their name at the foot, because the channels found share their first letters and often their logo; films and series 162 × 243, no words under them. The first row ends at 535, above the middle of the screen; the three together end above the safe area, so nothing scrolls down.
+- **The keys.** OK opens the keyboard. Its OK or Enter closes it and goes to the first result; when the answer isn't there yet, the focus goes as it comes, within 2 s and only if nothing was pressed meanwhile. Back closes it and stays on the field. Down, the first row; Back from a result, the field, then Home.
+- **A keyboard that closes itself with Back** tells the page nothing: the page sees the screen grow back, and the field is no longer edited. Where the screen's size says nothing either, Up and Down still leave the field, and one Back more leads out.
+
+**As built (`US-37`): the phone, the Fold and the laptop.**
 - **Touch:** a fifth tab; the field under the title's line; the filter in the table's slot, always there, and beside the field on a phone held sideways. **The laptop:** the magnifier before Home, icon alone; the field at the end of the title's line, which takes the first focus, so that one types at once; the filter at the head of the table.
 - **All** has, on a phone held upright, the first 6 channels as rows and a rail of the first 6 films and of the first 6 series. The Fold opened and a phone on its side have rails of 6 for the three; the laptop's rails hold them all, so it has no "Show all". A filter has the whole list: rows of channels on a phone held upright, plates elsewhere, posters as in Movies.
 - **Under a finger, the focus or the pointer** nothing moves, the page's own things either: a group that comes late goes under the others, a group of rows doesn't grow, and the status line keeps its words, or its room once it has nothing to say. The field, or another text, lets go.
@@ -1561,7 +1567,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
   | One can't be, or several can't, the others are | In “‹nickname›”, only categories you've opened are searched. · In 2 of your accounts, only… | Dans « ‹nickname› », la recherche ne porte que sur les catégories déjà ouvertes. · Dans 2 de vos comptes, … |
 
 - **Results don't move under the person.** The accounts show together, or after 400 ms those that have answered; the others join. As long as the focus is in the field the best result comes first, however late. Once the focus, a finger or the pointer is among the results, every card up to the last one on screen keeps its place, and what comes later goes after them.
-- **TV (system keyboard):** the focus arrives on the field; OK opens the system keyboard. The field and the **first result row** sit in the top half of the screen, so results can be seen above the keyboard while typing. After the keyboard closes, Down moves into the result rows (horizontal rails: channel tiles, then posters).
+- **TV (system keyboard):** the focus arrives on the field; OK opens the system keyboard. The field and the **first result row** sit in the top half of the screen, so results can be seen above the keyboard while typing. After the keyboard closes with OK the focus is on the first result; after Back, Down moves into the rows (channel plates, then posters).
 - **TV reach:** Search is the first tab: from Home's first row it's Up, Left (2 presses, US-37 AC1).
 - **Phone:** the field stays at the top, with **Cancel** while it is edited; the filter **All · Channels · Films · Series** is in the table's slot. "All" shows the first 6 of each group with **Show all 50** (the group's own number), which selects that filter. The native keyboard's Search key closes the keyboard.
 - **French and Arabic queries** (`SRCH-10`, US-38 AC5–AC9): matching ignores accents, case, Arabic diacritics and tatweel; treats أ إ آ ٱ as ا, ة as ه and ى as ي; and finds a word with or without the article ال. Both halves of a bilingual name are searchable, and a query may mix scripts. The field has `dir="auto"`. Transliteration (Latin letters for Arabic words) is out of scope.
@@ -1571,24 +1577,19 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 - **Later (`SRCH-05`):** an in-app on-screen keyboard (§8, `OnScreenKeyboard`) replaces the system keyboard on TV, with results updating to the right of it. It comes forward into v0.2 only if G0a shows the TV keyboards are unusable for search (they hide every result, or don't send keystrokes until Done).
 
 ```text
-┌─ TV · Search (v0.2) ─────────────────────────────────────────────────────────────────────────────┐
-│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
-│ ┃⌕ Search    Home   Live TV   Movies   Series                                      ⚙ Settings    │
-│                                                                                                  │
-│ ╔════════════════════════════════════════════════════════════╗                                   │
-│ ║ ⌕  amel                                                    ║   Press OK to type                │
-│ ╚════════════════════════════════════════════════════════════╝                                   │
-│ (i) Full search will be ready in about a minute. Only categories you've opened are searched.     │
-│ Films · 12                                                                                       │
-│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───             │
-│ │{poster│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
-│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
-│ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───             │
-│ Amélie   Amelia   …                                                                              │
+┌─ TV · Search ────────────────────────────────────────────────────────────────────────────────────┐
+│ Salon  ┃⌕┃  Home   Live TV   Movies   Series   Settings   ◎                               21:40   │
+│ ╭──────────────────────────────────────╮   Amélie                                                │
+│ │ ⌕  amel                              │   2001                                                  │
+│ ╰──────────────────────────────────────╯                                                         │
+│ ════════════════════════════════════════════════════════════════════════════════════ 270 ═══════ │
+│ Films      ╔═══════╗ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───            │
+│ 12         ║{poster║ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│            ╚═══════╝ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───            │
 │ - - - - - - - - - - - - (top of the system keyboard, roughly; UNVERIFIED) - - - - - - - - - -    │
-│ Series · 3                                                                                       │
-│ ┌───────┐ ┌───────┐ ┌───────┐                                                                    │
-│ (No channel matches, so the Channels group, normally first, is hidden.)                          │
+│ Series     ┌───────┐ ┌───────┐ ┌───────┐                                                         │
+│ 3          │       │ │       │ │       │                                                         │
+│ (No channel matches, so the Channels row, normally first, isn't there.)                          │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -3157,7 +3158,7 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs; on the laptop → From, Sort and ⋯ on the wall, then the tabs | §5.2 rows 7, 9 |
 | Movie details | ‹ Back (pointer) · the plot's line · keys · In the same category | The first action (Play, Resume or Open in VLC) | Down → In the same category (when there) · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
 | Series details | The plot's line · Favourite, More · episodes · seasons | **The next episode to watch** | Down from the episodes → seasons (selected) · Up from the seasons → episodes · Up from the episodes → Favourite → the plot's line (OK: About this series) | Previous screen |
-| Search (v0.2) | field · filter (the laptop's, on the table) · result rails | The field (TV: keyboard closed) | Down from the field → the filter, else the first non-empty rail · Up from the first rail → the filter, else the field · Up from the field → tabs | A rail → its first card → field; a filter → All; field → Home |
+| Search (v0.2) | field · filter (the laptop's, on the table) · result rails | The field (TV: keyboard closed) | Down from the field → the filter, else the first non-empty rail · Up from the first rail → the filter, else the field · Up from the field → tabs | The TV: a row → field. The laptop: a rail → its first card → field; a filter → All. Field → Home |
 | Settings | sections · pane | The list of sections, on the one open last (the first time: Accounts) | Right or OK → pane · toward inline-start from the pane → sections | Pane → sections; sections → Home |
 | Audio and subtitles | one list (3 sound rows, the switch, 3 subtitle rows) · row buttons | The first sound row | Up/Down through the list · Right → Move up → Move down · Left back to the row (§4.12.2) | Previous screen |
 | Diagnostics, Status, About | rows · buttons | The main button (Show report, Check now) or the first row | Diagnostics on TV: Left from Show report → Test the keys · Down → the formats' box → the logs' tabs → the list. About: Down from Open-source licences → Film database, when it is there | Previous screen |
@@ -3625,7 +3626,7 @@ Components are named as the design system names them in code. Each lists its sta
 | UV-1 | The LG browser reports a usable viewport (1920×1080 or 1280×720) and allows full screen | Screen size and Fullscreen API on the LG (G0-1) | Layout already tolerates shorter heights (§3.2); adjust the root scale formula to use the smaller of width and 16:9 height |
 | UV-2 | Back on LG arrives as key 461 and/or a history step | Key log (G0-1) | Set `backDelivery` in the LG key-map profile; the screens don't change |
 | UV-3 | The first arrow after pointer mode reaches the page | Key log while switching modes (G0-1) | Ignore one swallowed key; nothing else changes |
-| UV-4 | The TV system keyboards leave the top half of the screen visible and send input as you type | Search and login test on both TVs (G0-1, G0-2) | Bring the `OnScreenKeyboard` for search into v0.2 (about 2 days). In v0.1 the login form is the only typing, once per account |
+| UV-4 | The TV system keyboards leave the top half of the screen visible and send input as you type | The owner's use of Search on the TV (`UI-10`), not tried yet | Bring the `OnScreenKeyboard` for search forward (`SRCH-05`, about 2 days). In v0.1 the login form is the only typing, once per account |
 | UV-5 | The app can open the keyboard for the next field after Enter | Login form test (G0-1, G0-2) | The user presses OK on each field; with the companion the phone handoff is the recommended path |
 | UV-6 | Which keys of the TV's remote the Android app's page receives by itself | The key test of `US-52b` | The app sends the others as messages (ADR-0021 §5) |
 | UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Key log (G0-2) | Those rows of §6 stay unused on the CHiQ |

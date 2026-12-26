@@ -42,6 +42,8 @@ export interface SearchModel extends ScreenModel {
   type(text: string): void;
   /** The keyboard's Search key, OK, Try again: asks now. */
   submit(): void;
+  /** The results shown are those of the field's text, all of them or the first to come. */
+  isAnswered(): boolean;
   choose(part: SearchPart): void;
   /** The focus, a finger or the pointer is among the results; false: it is in the field. */
   among(on: boolean): void;
@@ -160,6 +162,7 @@ export function createSearchModel(
     submit() {
       now().submit();
     },
+    isAnswered: () => view.get().query === text.get().trim(),
     choose(next) {
       part.set(next);
     },

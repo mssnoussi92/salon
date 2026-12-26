@@ -41,7 +41,7 @@ export function tabOf(id: string | undefined): TopSection | undefined {
 }
 
 export interface HeaderModelOptions extends HeaderOptions {
-  /** Search has a screen (`hasSearch`, US-37): the laptop's line and the table show its tab. */
+  /** Search has a screen (`hasSearch`, US-37): the top line and the table show its tab. */
   readonly search?: boolean;
   readonly clock: Clock;
   readonly engine: Pick<FocusEngine, 'focused'>;
@@ -51,7 +51,7 @@ export interface HeaderModelOptions extends HeaderOptions {
 export interface HeaderModel {
   /** The selected tab: the top screen's section; null: a screen that has none (Welcome, a detail page, the player). */
   readonly section: ReadableStore<TopSection | null>;
-  /** Search has a tab, on the laptop and on touch (US-37). */
+  /** Search has a tab (US-37, UI-10). */
   readonly search: boolean;
   /** The clock's time, epoch ms, renewed as each minute starts. */
   readonly now: ReadableStore<number>;

@@ -62,7 +62,7 @@ describe('its place', () => {
     expect(s.title()?.textContent).toBe('Search');
   });
 
-  it('is a magnifier before Home in the laptop’s line; the TV has nothing that leads to it yet', async () => {
+  it('is a magnifier before Home in the laptop’s line (the TV’s: tv-search.test.tsx)', async () => {
     const laptop = await start({ mode: 'desktop', closed: true }, [1366, 768]);
     const tabs = [...laptop.element.querySelectorAll('[data-focus-id^="header/tab."]')];
     expect(tabs.map((each) => each.textContent)).toEqual([
@@ -73,10 +73,6 @@ describe('its place', () => {
       'Series',
       'Settings',
     ]);
-    stopSearch();
-    const tv = await start({ mode: 'tv', closed: true }, [1920, 1080]);
-    expect(tv.item('/tab.home')).not.toBeNull();
-    expect(tv.item('/tab.search')).toBeNull();
   });
 
   it('asks for the search at the first visit, not before; one that didn’t load can be asked again', async () => {
@@ -170,20 +166,6 @@ describe('the field', () => {
     expect(s.focused()).toBe('s/wall/field');
     s.press('back');
     expect(s.path()).toBe('/home');
-  });
-
-  it('TV: focused, edited on OK, and Back leaves the keyboard first (05 §4.2)', async () => {
-    const s = await start({ mode: 'tv' }, [1920, 1080]);
-    expect(s.focused()).toBe('s/field');
-    expect(document.activeElement).not.toBe(s.input());
-    s.press('ok');
-    expect(document.activeElement).toBe(s.input());
-    s.press('back');
-    expect(document.activeElement).not.toBe(s.input());
-    expect(s.path()).toBe('/search');
-    s.search.answer(found('film', SOME));
-    s.press('down');
-    expect(s.focused()).toBe('s/row.live');
   });
 });
 
