@@ -238,16 +238,50 @@ describe('open and versioned upgrades (03 §5.7)', () => {
     expect(await storedVersion(dbName)).toBe(0);
   });
 
-  it('refuses an older version than the stored one (a rollback): UNKNOWN, op start', async () => {
+  it('an older version than the stored one (a rollback) opens it as it is, without an upgrade', async () => {
     const dbName = name('downgrade');
-    await storage.open(dbName, 2, upgradeInSteps([v1, v2])).then((db) => {
-      db.close();
-    });
-    expect(await rejection(storage.open(dbName, 1, upgradeInSteps([v1])))).toEqual({
+    const newer = await storage.open(dbName, 2, upgradeInSteps([v1, v2]));
+    await newer.put('items', { id: 'a', kind: 'movie' });
+    newer.close();
+    const upgrade = vi.fn(upgradeInSteps([v1]));
+    const older = await storage.open(dbName, 1, upgrade);
+    expect(upgrade).not.toHaveBeenCalled();
+    expect(await older.get('items', 'a')).toEqual({ id: 'a', kind: 'movie' });
+    expect(await storedVersion(dbName)).toBe(2);
+  });
+
+  it('salon-cache refuses it: its owner builds it again', async () => {
+    (await storage.open('salon-cache', 2, upgradeInSteps([v1, v2]))).close();
+    expect(await rejection(storage.open('salon-cache', 1, upgradeInSteps([v1])))).toEqual({
       code: 'UNKNOWN',
       op: 'start',
       details: 'IndexedDB VersionError',
     });
+    await storage.deleteDatabase('salon-cache');
+  });
+
+  it('never leaves an empty database where a newer one was deleted meanwhile', async () => {
+    const dbName = name('downgrade-deleted');
+    (await storage.open(dbName, 2, upgradeInSteps([v1, v2]))).close();
+    const realOpen = indexedDB.open.bind(indexedDB);
+    // "Reset app" in another tab, between the refusal and the second open.
+    const open = vi.spyOn(indexedDB, 'open').mockImplementation((asked, version) => {
+      if (version === undefined) indexedDB.deleteDatabase(asked);
+      return version === undefined ? realOpen(asked) : realOpen(asked, version);
+    });
+    try {
+      expect(await rejection(storage.open(dbName, 1, upgradeInSteps([v1])))).toEqual({
+        code: 'UNKNOWN',
+        op: 'start',
+        details: 'IndexedDB AbortError',
+      });
+    } finally {
+      open.mockRestore();
+    }
+    expect(await storedVersion(dbName)).toBe(0);
+    // The caller's next try (storage-abort.ts) builds it whole.
+    const again = await storage.open(dbName, 1, upgradeInSteps([v1]));
+    expect(await again.query('items')).toEqual([]);
   });
 
   it('refuses version 0', async () => {

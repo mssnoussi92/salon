@@ -93,6 +93,13 @@ export type UpgradeFn = (
   newVersion: number,
 ) => Promise<void>;
 
+/**
+ * A `version` above the database's runs `upgrade`. One **below** it is an older build after a rollback
+ * (ADR-0021 §7.4): `salon-library` and `salon-diag` open at the version they have and `upgrade` isn't
+ * run, because databases only gain things; `salon-cache` rejects (details `IndexedDB VersionError`),
+ * and its owner builds it again. The newer build that comes back runs no step either, so it accepts
+ * the records that the older one wrote meanwhile.
+ */
 export interface StorageFactory {
   open(name: DbName, version: number, upgrade: UpgradeFn): Promise<Db>;
 }

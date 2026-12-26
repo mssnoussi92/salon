@@ -1943,7 +1943,8 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 
 ### 5.7 Versioning and migrations
 - `salon-library` has an integer `schemaVersion`. `onupgradeneeded` runs ordered migration functions `migrations[n](tx)`. Each one is tested against a fixture database of the previous version. **No migration deletes library data.**
-- `salon-cache` and `salon-diag` are never migrated. On a version change they're dropped and rebuilt.
+- **A rollback and the way forward** (ADR-0021 §7.4, `AND-03`). An older build opens the newer `salon-library` it finds, runs no migration and writes its own records there; the newer build that comes back runs none either. So a migration only adds: stores, indexes that aren't unique, optional fields; and a reader takes a record that no migration has touched. `salon-diag` opens the same way; an older build deletes and rebuilds a newer `salon-cache`. **No version goes up before the build that a rollback returns to has this rule:** the builds before it (until the end of 2026) refuse a newer database, and then show no account, though nothing is lost.
+- `salon-cache` and `salon-diag` are never migrated. On a version change upwards they're dropped and rebuilt.
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.

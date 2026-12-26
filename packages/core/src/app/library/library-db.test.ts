@@ -138,25 +138,58 @@ describe('the salon-library schema', () => {
   });
 });
 
+describe('a rollback, and the way forward (ADR-0021 §7.4)', () => {
+  it('opens the newer database a later build left, runs no step, and reads and writes in it', async () => {
+    const storage = createMemoryStorage();
+    await seedVersion1(storage);
+    const newer = await storage.open('salon-library', SALON_LIBRARY_VERSION + 1, (tx) => {
+      tx.createStore('later', { keyPath: 'key' });
+      return Promise.resolve();
+    });
+    newer.close();
+    const log = new RecordingLogger();
+    const db = await openLibraryDb({ storage, clock: testClock(), log });
+    for (const [store, rows] of Object.entries(VERSION_1_ROWS)) {
+      expect(await db.query(store)).toEqual(rows);
+    }
+    await db.put(LIBRARY_STORES.settings, { key: 'older', value: 1 });
+    expect(storage.version('salon-library')).toBe(SALON_LIBRARY_VERSION + 1);
+    expect(log.lines).toEqual([]);
+  });
+
+  it('a step only adds: nothing deleted, no unique index', async () => {
+    const storage = createMemoryStorage();
+    const wrong: string[] = [];
+    await storage.open('salon-library', LIBRARY_MIGRATIONS.length, async (tx) => {
+      const watched: typeof tx = {
+        ...tx,
+        get storeNames() {
+          return tx.storeNames;
+        },
+        deleteStore: (name) => wrong.push(`deletes ${name}`),
+        deleteIndex: (store, name) => wrong.push(`deletes ${store}.${name}`),
+        delete: (store) => Promise.resolve(void wrong.push(`deletes in ${store}`)),
+        clear: (store) => Promise.resolve(void wrong.push(`clears ${store}`)),
+        createIndex(store, name, spec) {
+          if (spec.unique === true) wrong.push(`${store}.${name} is unique`);
+          tx.createIndex(store, name, spec);
+        },
+      };
+      for (const step of LIBRARY_MIGRATIONS) await step(watched);
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('openLibraryDb refuses a database it can’t use, and deletes nothing', () => {
-  it('a newer version left by a later build (a rollback)', async () => {
+  it('a newer version without this build’s stores', async () => {
     const storage = createMemoryStorage();
     storage.seed('salon-library', SALON_LIBRARY_VERSION + 1, { meta: { keyPath: 'key' } });
-    const log = new RecordingLogger();
-    expect(await failureOf(openLibraryDb({ storage, clock: testClock(), log }))).toEqual({
-      code: 'UNKNOWN',
-      op: 'start',
-      details: 'IndexedDB VersionError',
-    });
+    expect(
+      await failureOf(openLibraryDb({ storage, clock: testClock(), log: new RecordingLogger() })),
+    ).toEqual({ code: 'UNKNOWN', op: 'start', details: 'IndexedDB NotFoundError' });
     expect(storage.version('salon-library')).toBe(SALON_LIBRARY_VERSION + 1);
     expect(storage.calls.deletes).toBe(0);
-    expect(log.lines).toEqual([
-      {
-        level: 'error',
-        message: 'salon-library: open failed',
-        fields: { code: 'UNKNOWN', details: 'IndexedDB VersionError' },
-      },
-    ]);
   });
 
   it('a current version with part of its schema (an upgrade that outlived its transaction)', async () => {
