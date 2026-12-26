@@ -76,7 +76,7 @@ export const browseFr = {
   'browse.salon.theme.drama': 'Drame',
   'browse.salon.theme.crime': 'Policier',
   'browse.salon.theme.horror': 'Horreur',
-  'browse.salon.theme.science-fiction': 'Science-fiction',
+  'browse.salon.theme.scifi': 'Science-fiction',
   'browse.salon.theme.platform': 'Plateformes',
   'browse.salon.theme.saga': 'Sagas',
   'browse.salon.theme.uhd': '4K',

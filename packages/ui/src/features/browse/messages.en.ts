@@ -97,7 +97,7 @@ export const browseEn = {
   'browse.salon.theme.drama': 'Drama',
   'browse.salon.theme.crime': 'Crime',
   'browse.salon.theme.horror': 'Horror',
-  'browse.salon.theme.science-fiction': 'Science fiction',
+  'browse.salon.theme.scifi': 'Science fiction',
   'browse.salon.theme.platform': 'Platforms',
   'browse.salon.theme.saga': 'Collections',
   'browse.salon.theme.uhd': '4K',
