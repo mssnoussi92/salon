@@ -12,7 +12,6 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { tracksEn } from '../tracks/messages.en.ts';
 import { tracksFr } from '../tracks/messages.fr.ts';
 import { movieEn } from './messages.en.ts';
-import styles from './movie-detail.module.css';
 import {
   cached,
   categories,
@@ -53,9 +52,13 @@ function catalogueWith(o: { readonly categories?: boolean } = {}): DetailCatalog
 
 const NOTICE = tracksEn['tracks.notice'];
 
-/** The tags line's parts, each as its words. */
+/** The line the chips stand on: the wall's, or the page's on touch. */
+const lineOf = (host: HTMLElement): Element | null =>
+  host.querySelector(`.${badgeStyles['chipRow'] ?? 'none'}`)?.parentElement?.parentElement ?? null;
+
+/** Its parts, each as its words. */
 function tagLine(host: HTMLElement): string[] {
-  const line = host.querySelector(`.${styles['tags'] ?? 'none'}`);
+  const line = lineOf(host);
   return [...(line?.children ?? [])].map((part) => {
     const chips = part.querySelector(`.${badgeStyles['chipRow'] ?? 'none'}`);
     return chips === null
@@ -72,34 +75,34 @@ async function page(container: string, options: DetailOptions = {}) {
 }
 
 describe('the film page’s chips (05 §4.8, §4.18)', () => {
-  it('every chip first, then the other tags, then the playability badge', async () => {
+  it('every chip first, then the playability badge', async () => {
     const d = await page('avi', { playability: routeSelector() });
-    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI4K', 'AVI · Doesn’t play on this device']);
+    expect(tagLine(d.host)).toEqual(['FR Sub', 'AVI · Doesn’t play on this device']);
     // Their spoken names for screen readers; the short words are hidden from them.
-    const line = d.host.querySelector(`.${styles['tags'] ?? 'none'}`);
-    expect(spokenText(line ?? d.host)).toMatch(/^French, Subtitled MULTI 4K/);
+    const line = lineOf(d.host);
+    expect(spokenText(line ?? d.host)).toMatch(/^French, Subtitled/);
     // Words, never focus stops (05 §4.18).
     expect(line?.querySelector('button, [tabindex]')).toBeNull();
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
   });
 
   it('a film of one category: the category’s chips (a page shows them all)', async () => {
     const d = await startDetail({ uiMode: 'desktop', catalogue: catalogueWith() });
     await d.choose(chosenFilm('42', { categoryIds: ['100'] }));
     await settle();
-    expect(tagLine(d.host)).toEqual(['FR', 'MULTI4K']);
+    expect(tagLine(d.host)).toEqual(['FR']);
   });
 
   it('no chip for a category the classifier wasn’t sure of, or before the categories come', async () => {
     const unsure = await startDetail({ catalogue: catalogueWith() });
     await unsure.choose(chosenFilm('42', { categoryIds: ['102'] }));
     await settle();
-    expect(tagLine(unsure.host)).toEqual(['MULTI4K']);
+    expect(tagLine(unsure.host)).toEqual([]);
     stopDetails();
     const waiting = await startDetail({ catalogue: catalogueWith({ categories: false }) });
     await waiting.choose(chosenFilm('42', { categoryIds: ['100'] }));
     await settle();
-    expect(tagLine(waiting.host)).toEqual(['MULTI4K']);
+    expect(tagLine(waiting.host)).toEqual([]);
   });
 
   it('opened by its path (Home, a reload): the chips come with the detail’s categories', async () => {
@@ -124,9 +127,9 @@ describe('the film page’s chips (05 §4.8, §4.18)', () => {
     expect(spokenText(d.host)).toContain('Français, Sous-titré');
   });
 
-  it('on the phone: the same line under the meta line', async () => {
+  it('on the phone: the same line under the facts', async () => {
     const d = await page('mp4', { uiMode: 'touch' });
-    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI4K']);
+    expect(tagLine(d.host)).toEqual(['FR Sub']);
   });
 });
 
@@ -146,14 +149,17 @@ describe('what the clean title took off the name (US-29b)', () => {
   it('stays when the details’ name says less: the chip, the tag, the raw name, the notice', async () => {
     const d = await named('Film 42', [], { tracks: trackService(['mkv']) });
     expect(d.text()).toContain('A made-up plot'); // the details are in
-    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI']);
-    expect(d.text()).toContain(`${movieEn['movie.raw.name']}${RAW}`);
+    expect(tagLine(d.host)).toEqual(['FR Sub']);
     expect(d.text()).toContain(NOTICE);
+    const about = await d.about();
+    expect(about).toContain('MULTI');
+    expect(about).toContain(`${movieEn['movie.raw.name']}${RAW}`);
   });
 
   it('with the details’ own tags after the list’s, each once', async () => {
     const d = await named('Film 42 Multi 4K', ['Multi', '4K']);
-    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI4K']);
+    expect(tagLine(d.host)).toEqual(['FR Sub']);
+    expect((await d.about()).match(/multi/gi)).toHaveLength(2); // the tag and the raw name
   });
 
   it('shows before the details come', async () => {
@@ -162,18 +168,18 @@ describe('what the clean title took off the name (US-29b)', () => {
     const d = await startDetail({ catalogue });
     await d.choose(chosenFilm('42', { name: RAW }));
     await settle();
-    expect(tagLine(d.host)).toEqual(['FR Sub', 'MULTI']);
+    expect(tagLine(d.host)).toEqual(['FR Sub']);
   });
 });
 
 describe('"Subtitles may not show on this device" (US-44 AC9; 05 §4.18)', () => {
   it('a subtitled MKV film on a device that can’t show its subtitles: the notice, and Play still works', async () => {
     const d = await page('mkv', { tracks: trackService(['mkv']) });
-    const notice = d.host.querySelector(`.${styles['notice'] ?? 'none'}`);
-    expect(notice?.textContent).toBe(NOTICE);
+    const notice = [...d.host.querySelectorAll('main p')].find((p) => p.textContent === NOTICE);
+    expect(notice).toBeDefined();
     expect(notice?.querySelector('svg')).not.toBeNull();
     expect(notice?.querySelector('button, [tabindex]')).toBeNull();
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('ok');
     d.press('ok', 'up');
     await settle();

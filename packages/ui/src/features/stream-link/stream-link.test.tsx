@@ -25,6 +25,7 @@ import {
   sync,
   type Detail,
 } from '../movie-detail/test-support.tsx';
+import { headerEn } from '../../shell/header/messages.en.ts';
 import { streamLinkEn } from './messages.en.ts';
 import { streamLinkFr } from './messages.fr.ts';
 
@@ -90,16 +91,24 @@ async function linkPage(
   return d;
 }
 
+const onMore = (d: Detail): boolean => /(^|\/)options$/.test(d.focused() ?? '');
+
 /** ⋯ More, then its Copy stream link: by the mouse, or by keys (Right to ⋯, OK, OK). */
-async function copyFromMore(d: Detail, by: 'mouse' | 'keys' = 'mouse'): Promise<void> {
+async function copyFromMore(
+  d: Detail,
+  by: 'mouse' | 'keys' = 'mouse',
+  more = movieEn['movie.actions'],
+): Promise<void> {
   if (by === 'mouse') {
-    sync(() => d.button(movieEn['movie.actions']).click());
+    sync(() => d.button(more).click());
     await settle();
     sync(() => d.button(COPY).click());
     await settle();
     return;
   }
-  while (d.focused() !== 'options') d.press('right');
+  // The laptop's keys have the wall's prefix.
+  for (let i = 0; i < 8 && !onMore(d); i += 1) d.press('right');
+  expect(onMore(d)).toBe(true);
   d.press('ok');
   d.press('ok', 'up');
   await settle();
@@ -241,7 +250,7 @@ describe('the link (US-45 AC3: a field to select, no Clipboard API)', () => {
 
   it('a click or a tap in the field selects it all', async () => {
     const d = await linkPage('mp4', { uiMode: 'touch' });
-    await copyFromMore(d);
+    await copyFromMore(d, 'mouse', headerEn['header.more']);
     await proceed(d);
     const text = field();
     sync(() => text?.click());
@@ -304,7 +313,7 @@ describe('the link (US-45 AC3: a field to select, no Clipboard API)', () => {
     expect(dialog()).toBeNull();
     expect(field()).toBeNull();
     expect(d.writes.join(' ')).not.toContain('provider.example');
-    expect(d.focused()).toBe('options');
+    expect(onMore(d)).toBe(true);
     await copyFromMore(d, 'keys');
     expect(d.playback.openExternally).toHaveBeenCalledTimes(2);
   });
@@ -318,18 +327,20 @@ describe('the link (US-45 AC3: a field to select, no Clipboard API)', () => {
 });
 
 describe('where it shows (05 §4.8)', () => {
-  it('desktop MP4: in ⋯ More, before Remove from Continue watching when there is one', async () => {
+  it('desktop MP4: in ⋯ More', async () => {
     const d = await linkPage('mp4');
     sync(() => d.button(movieEn['movie.actions']).click());
     await settle();
-    const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
-    expect(items).toEqual([COPY]);
-    expect(d.focused()).toBe('movie-more.link');
+    // The sheet's rows: About this film, then this one.
+    const rows = [...(dialog()?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+    expect(rows.indexOf(COPY)).toBeGreaterThan(rows.indexOf(movieEn['movie.about']));
   });
 
-  it('a device that doesn’t offer it (the TVs, the iPhone): no ⋯ More without a resume point', async () => {
-    await linkPage('mp4', { offered: false });
-    expect(has(movieEn['movie.actions'])).toBe(false);
+  it('a device that doesn’t offer it (the TVs, the iPhone): not in ⋯ More', async () => {
+    const d = await linkPage('mp4', { offered: false });
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    expect(dialog()?.textContent).toContain(movieEn['movie.about']);
     expect(has(COPY)).toBe(false);
   });
 

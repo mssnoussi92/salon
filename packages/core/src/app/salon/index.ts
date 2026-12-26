@@ -6,6 +6,7 @@ export { entryIn } from './entries.ts';
 export { createSalonChannels, type SalonChannelsDeps } from './live-reading.ts';
 export { maxChannelsOf, SALON_READING } from './limits.ts';
 export { createSalonRails, type SalonRailsDeps } from './rails.ts';
+export { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
 export type {
   ListRead,
   Narrowing,
@@ -22,6 +23,11 @@ export type {
   SalonRails,
   SalonRailState,
   SalonRailVisit,
+  SalonReadState,
+  SalonReadVisit,
   SalonRow,
+  SalonTitles,
+  SalonTitlesState,
+  SalonTitlesVisit,
   ServerMember,
 } from './types.ts';

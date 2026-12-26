@@ -7,7 +7,6 @@
 import type { PlaybackSource } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import badgeStyles from '../../components/badges.module.css';
-import rowStyles from '../../components/rows.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { movieEn } from '../movie-detail/messages.en.ts';
@@ -17,6 +16,7 @@ import {
   cached,
   chosenShow,
   episode,
+  phone,
   settle,
   showCatalogue,
   showDetail,
@@ -50,7 +50,7 @@ const rows = (s: Show): HTMLElement[] =>
   ].sort((a, b) => Number(a.dataset['focusIndex']) - Number(b.dataset['focusIndex']));
 /** A row's badge, or null. */
 const flag = (row: HTMLElement | undefined): HTMLElement | null =>
-  row?.querySelector<HTMLElement>(`.${rowStyles['flag'] ?? 'none'}`) ?? null;
+  row?.querySelector<HTMLElement>(`.${badgeStyles['playability'] ?? 'none'}`) ?? null;
 
 const source = (container: string): PlaybackSource => ({
   url: `http://provider.example:8080/series/USER/PASS/102.${container}`,
@@ -81,7 +81,7 @@ describe('episode rows (desktop Chromium)', () => {
     expect(flag(avi)?.textContent).toBe(`AVI · ${movieEn['movie.badge.unsupported']}`);
     expect(flag(avi)?.previousElementSibling?.textContent).toMatch(/40\smin/);
     expect(flag(avi)?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(flag(avi)?.querySelector(`.${badgeStyles['warn'] ?? 'none'}`)).not.toBeNull();
+    expect(flag(avi)?.classList.contains(badgeStyles['warn'] ?? 'none')).toBe(true);
     expect(flag(mkv)).toBeNull();
     expect(flag(ac3)?.textContent).toBe('Likely no sound: AC-3');
     // The badge is part of the row's name, one control (05 §7.3).
@@ -128,11 +128,7 @@ describe('with the keys', () => {
 
 describe('the phone (05 §4.9 compact)', () => {
   it('brief: the icon and the format show, the words stay for screen readers', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+    phone();
     const { s } = await showPage({ uiMode: 'touch' });
     const badge = flag(rows(s)[0]);
     expect(badge?.textContent).toBe(`AVI ${movieEn['movie.badge.unsupported']}`);

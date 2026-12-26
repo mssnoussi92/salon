@@ -56,7 +56,9 @@
 }
 
 :root[data-ui='touch'] .screen {
-  padding-block-start: var(--header-block-size, 0);
+  --screen-top: var(--header-block-size, 0rem);
+
+  padding-block-start: var(--screen-top);
   padding-block-end: var(--nav-block-end-size, 0);
   padding-inline-start: var(--nav-inline-start-size, 0);
   padding-inline-end: var(--safe-area-end);
@@ -73,7 +75,7 @@
 }
 
 :root[data-ui='touch'] .withNotice > .screen {
-  padding-block-start: 0;
+  --screen-top: 0rem;
 }
 
 /* A screen that didn't load: the kit's ErrorPanel in place (05 §4.14.1), inside the safe area. */

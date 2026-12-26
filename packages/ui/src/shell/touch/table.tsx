@@ -47,16 +47,16 @@ function useTableLayout(): TableLayout {
  * ends at its end, the thread along its foot. At the side it is its icon, named in full.
  */
 function MainKey({ slotKey, alone }: { readonly slotKey: SlotKey; readonly alone: boolean }) {
-  const { id, label, note, progress, icon = 'check' } = slotKey;
+  const { id, label, name = label, note, progress, icon = 'check' } = slotKey;
   const ref = useControl(id, { order: 0 });
-  const full = note === undefined ? label : `${label}, ${note}`;
+  const full = note === undefined ? name : `${name}, ${note}`;
   const part = Math.min(1, Math.max(0, progress ?? 0));
   return (
     <button
       ref={ref}
       type="button"
       class={cx(styles.key, alone && styles.keyAlone, ...CONTROL)}
-      aria-label={alone ? full : undefined}
+      aria-label={alone || name !== label ? full : undefined}
       onClick={() => slotKey.onPress()}
     >
       {(alone || slotKey.icon !== undefined) && <Icon name={icon} />}
@@ -80,14 +80,21 @@ function Slot(props: {
   readonly layout: TableLayout;
   readonly order: number;
 }) {
-  const { main, others } = props.slot;
+  const { main, others, under } = props.slot;
   const side = props.layout === 'side';
   return (
-    <FocusZone id="slot" layout="row" order={props.order} class={styles.slot}>
-      {main !== undefined && <MainKey key={main.id} slotKey={main} alone={side} />}
-      {/* Everything in the slot is on the page too, or a shortcut to it: 72 px hold the one key. */}
-      {!side && others}
-    </FocusZone>
+    <>
+      <FocusZone id="slot" layout="row" order={props.order} class={styles.slot}>
+        {main !== undefined && <MainKey key={main.id} slotKey={main} alone={side} />}
+        {/* Everything in the slot is on the page too, or a shortcut to it: 72 px hold the one key. */}
+        {!side && others}
+      </FocusZone>
+      {props.layout === 'stacked' && under !== undefined && (
+        <FocusZone id="under" layout="row" order={props.order + 0.5} class={styles.under}>
+          {under}
+        </FocusZone>
+      )}
+    </>
   );
 }
 
