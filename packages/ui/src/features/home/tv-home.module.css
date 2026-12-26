@@ -33,30 +33,45 @@
 }
 
 /* The row comes with the table, in one translation (UX §4.5): from "Continue" and back, as far as the
-   edge goes, 302. At once under a held key and with reduced motion, where the duration is 0. */
+   edge goes, 302. At once under a held key and with reduced motion, where the duration is 0. Each way has
+   its own frames: a variable for how far would be inherited by all of the row. */
 .section[data-on='rise'] {
-  --row-from: 18.875rem;
+  animation: row-rises var(--motion-base) var(--ease-out);
 }
 
 .section[data-on='sink'] {
-  --row-from: -18.875rem;
+  animation: row-sinks var(--motion-base) var(--ease-out);
 }
 
-.section[data-on='rise'],
-.section[data-on='sink'],
 .section[data-on='down'] {
-  animation: row-comes var(--motion-base) var(--ease-out);
+  animation: row-from-under var(--motion-base) var(--ease-out);
 }
 
 .section[data-on='up'] {
-  --row-from: -6rem;
-
-  animation: row-comes var(--motion-base) var(--ease-out);
+  animation: row-from-over var(--motion-base) var(--ease-out);
 }
 
-@keyframes row-comes {
+@keyframes row-rises {
   from {
-    transform: translateY(var(--row-from, 12rem));
+    transform: translateY(18.875rem);
+  }
+}
+
+@keyframes row-sinks {
+  from {
+    transform: translateY(-18.875rem);
+  }
+}
+
+@keyframes row-from-under {
+  from {
+    transform: translateY(12rem);
+  }
+}
+
+@keyframes row-from-over {
+  from {
+    transform: translateY(-6rem);
   }
 }
 
