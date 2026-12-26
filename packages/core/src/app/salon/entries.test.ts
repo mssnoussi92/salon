@@ -189,11 +189,17 @@ describe('the entries', () => {
     expect(others).toEqual([]);
   });
 
-  it('E3 a category of two languages is in the one the household has on, or in both', () => {
+  it('E3 a list with subtitles is under "Subtitled" alone, or under its language when that is off', () => {
     const lists = ['FR | VOSTFR'];
-    expect(idsOn(rail('movie', [{ lists }]))).toEqual(['movie/fr/general', 'movie/sub/general']);
+    expect(idsOn(rail('movie', [{ lists }]))).toEqual(['movie/sub/general']);
     expect(idsOn(rail('movie', [{ lists, shows: { sub: false } }]))).toEqual(['movie/fr/general']);
     expect(idsOn(rail('movie', [{ lists, shows: { fr: false } }]))).toEqual(['movie/sub/general']);
+  });
+
+  it('E3 a category of two languages is in the one the household has on, or in both', () => {
+    const lists = ['FR | AR | EXAMPLE'];
+    expect(idsOn(rail('movie', [{ lists }]))).toEqual(['movie/ar/other', 'movie/fr/other']);
+    expect(idsOn(rail('movie', [{ lists, shows: { ar: false } }]))).toEqual(['movie/fr/other']);
   });
 
   it('E4 the blocks follow the household’s order; an entry without a list isn’t there', () => {
@@ -286,8 +292,7 @@ describe('the entries', () => {
   describe('a name in Arabic letters that says no language', () => {
     it.each([
       ['live', 'قنوات أجنبية', 'general'],
-      ['movie', 'أفلام أجنبية', 'general'],
-      ['series', 'مسلسلات أجنبية | Foreign Series', 'general'],
+      ['series', 'مسلسلات | Series', 'general'],
       ['movie', 'Action | أكشن', 'action'],
       ['live', 'قنوات EXAMPLE', 'other'],
       ['movie', 'أفلام غير مترجمة', 'general'],
@@ -297,6 +302,13 @@ describe('the entries', () => {
       const [member] = entryOn(placed, `${kind}/ar/${theme}`).lists?.members ?? [];
       expect(member?.category.langTags).toEqual([]);
       expect(member?.category.about?.groups).toEqual(['unsaid']);
+    });
+
+    it.each([
+      ['movie', 'أفلام أجنبية'],
+      ['series', 'مسلسلات أجنبية | Foreign Series'],
+    ] as const)('%s: not %s, which says that they are from elsewhere', (kind, name) => {
+      expect(idsOn(rail(kind, [{ lists: [name] }]))).toEqual([`${kind}/other/general`]);
     });
 
     it('comes after the lists whose names say Arabic, with its country and its year', () => {

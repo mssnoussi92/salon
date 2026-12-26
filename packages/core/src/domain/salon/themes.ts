@@ -260,6 +260,7 @@ export const THEME_RULES: ThemeRules = {
       ...['TV', 'Series', 'Serie', 'TV shows', 'مسلسلات', 'مسلسل'],
     ],
   },
+  foreign: ['Foreign', 'Asian', 'Asia', 'India', 'Hollywood', 'Bollywood'],
   links: LINKS,
   neutralBeside: ['Box', 'Play', 'Plus', 'Office'],
   readsPlatforms: true,

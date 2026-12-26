@@ -11,7 +11,7 @@
 // it leaves. Engine floor (03 §1.3): no Unicode property escapes, no lookbehind.
 import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
-import { classifyCategory } from '../language/classify.ts';
+import { classifyCategory, saysNotArabic } from '../language/classify.ts';
 import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
@@ -29,6 +29,11 @@ import {
   type ThemeId,
   type ThemeRules,
 } from './types.ts';
+
+let foreign: ReadonlySet<string> | undefined;
+/** `ThemeRules.foreign`, folded. */
+const foreignWords = (): ReadonlySet<string> =>
+  (foreign ??= new Set(THEME_RULES.foreign.flatMap(foldWords)));
 
 /** A phrase of the rules, and what it says. */
 interface Phrase<T> {
@@ -342,6 +347,13 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
     }
   }
 
+  const isForeign =
+    kind !== 'live' &&
+    (groups.includes('ar') || groups.includes('unsaid')) &&
+    (tags.includes('other') ||
+      saysNotArabic(plain, CONTENT_LANGUAGE_RULES) ||
+      parts.flat().some((word) => foreignWords().has(word)));
+
   // The language rules' fifth rule has no phrase (CORE-18c).
   phrases.delete('');
   const years = yearsOf(parts.flat());
@@ -357,6 +369,7 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
       platforms: PLATFORM_IDS.filter((id) => counted.some(({ platform }) => platform === id)),
       matched: [...phrases],
       unread: [...unread],
+      ...(isForeign && { foreign: true as const }),
     },
     saysTheme: themes.length > 0,
   };

@@ -21,8 +21,9 @@ export function createCategoryReader(): CategoryTagger {
           const { langTags, reading } = readName(name, kind);
           // The words stay out: `matched` and `unread` are the count's. A row that the reader gains is
           // named here too (tagger.test.ts misses it).
-          const { groups, themes, years, countries, platforms } = reading;
-          said = { langTags, about: { groups, themes, years, countries, platforms } };
+          const { groups, themes, years, countries, platforms, foreign } = reading;
+          const about = { groups, themes, years, countries, platforms };
+          said = { langTags, about: foreign === undefined ? about : { ...about, foreign } };
           known.set(key, said);
         }
         return said;

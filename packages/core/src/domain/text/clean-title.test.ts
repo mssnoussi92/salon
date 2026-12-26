@@ -372,13 +372,10 @@ describe('the year', () => {
     expect(cleanTitle(`FR - ${FILM}`, 2021)).not.toHaveProperty('year');
   });
 
-  it('goes without brackets only where the provider’s own year says the same (OD-19)', () => {
+  it('goes without brackets where the provider’s own year says the same (OD-19)', () => {
     for (const raw of [
       `${FILM} 2021`,
-      `${FILM} - 2021`,
-      `${FILM} -2021`,
       `${FILM} – 2021 –`,
-      `${FILM} | 2021`,
       `${FILM}, 2021`,
       `${FILM}: 2021`,
       `${FILM} ٢٠٢١`,
@@ -392,8 +389,33 @@ describe('the year', () => {
         expect(cleanTitle(raw, other).title, raw).toMatch(/2021|٢٠٢١/);
       }
     }
+    // The field says another one: the title keeps it, whatever is before it.
+    expect(cleanTitle(`${FILM} - 2021`, 2020)).toMatchObject({ title: `${FILM} - 2021` });
     expect(titleIn(2021, `${FILM} 2021 | Part 2`)).toBe(`${FILM} | Part 2`);
     expect(titleIn(2021, `${FILM} | 2021 | Part 2`)).toBe(`${FILM} | Part 2`);
+  });
+
+  it('goes alone in the last field when the provider’s own is empty (OD-34)', () => {
+    for (const raw of [
+      ...[`${FILM} - 2021`, `${FILM} -2021`, `${FILM} – ٢٠٢١`, `FR - ${FILM} - 2021`],
+      ...[`${FILM} | 2021`, `| ${FILM} | 2021 |`, `${FILM} [HD] - 2021`, `${FILM} - 2021 ✅`],
+    ]) {
+      expect(cleanTitle(raw), raw).toMatchObject({ title: FILM, year: 2021 });
+      expect(cleanTitle(raw, 2021), raw).toMatchObject({ title: FILM, year: 2021 });
+    }
+    // Not after a word, nor before anything, nor alone, nor a year that no list can have.
+    for (const kept of [
+      ...[`${FILM} 2021`, `${FILM}-2021`, `${FILM}: 2021`, `${FILM} - 2021 - Part 2`],
+      ...['2021', '- 2021', `2021 - ${FILM}`, `${FILM} - 2077`, `${FILM} - 1821`],
+      ...[`${FILM} - Class of 2021`, `${FILM} - 12021`, `${FILM} 2018 - 2021 -`],
+    ]) {
+      expect(cleanTitle(kept), kept).toStrictEqual({ title: kept, tags: [], langTags: [] });
+    }
+    // The one in brackets is the year, and the other the title's.
+    expect(cleanTitle(`${FILM} - 2021 (2024)`)).toMatchObject({
+      title: `${FILM} - 2021`,
+      year: 2024,
+    });
   });
 
   it('stays without brackets where it is not after the title, or is part of a word', () => {
@@ -578,10 +600,10 @@ describe('the languages and the tags', () => {
 });
 
 describe('the rules are data', () => {
-  it('is typed, and is dataVersion 5', () => {
+  it('is typed, and is dataVersion 6', () => {
     expectTypeOf(TITLE_RULES).toEqualTypeOf<TitleRules>();
     expectTypeOf(cleanTitle).returns.toEqualTypeOf<CleanTitle>();
-    expect(TITLE_RULES.dataVersion).toBe(5);
+    expect(TITLE_RULES.dataVersion).toBe(6);
   });
 
   it('takes a new word where the rules let it, and only there', () => {

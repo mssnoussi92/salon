@@ -11,6 +11,7 @@ import {
 import { SmartWhereSchema } from '../../schemas/smart.ts';
 import * as v from 'valibot';
 import { requestOf, whereOfEntry } from './questions.ts';
+import { accountOf } from './salon.test-support.ts';
 
 const ask = (id: string, folded: Parameters<typeof whereOfEntry>[2] = []): SmartWhere | null => {
   const category = salonCategoryOf(id);
@@ -73,5 +74,38 @@ describe('the request', () => {
     const question = { category, where: whereOfEntry(category, 2026) };
     expect(requestOf(question, { ...library, lists })).toBeNull();
     expect(requestOf(question, { ...library, lists: lists.slice(1) })?.alsoIn).toHaveLength(1_000);
+  });
+
+  /** The lists that it leaves out, by name. */
+  const leftOut = (id: string, names: readonly string[], shows: { sub?: boolean } = {}) => {
+    const { categories, shows: selection } = accountOf('movie', 1, { lists: names, shows });
+    const category = salonCategoryOf(id);
+    if (category === undefined) throw new Error(id);
+    const request = requestOf(
+      { category, where: whereOfEntry(category, 2026) },
+      {
+        categories: categories.map((one) => one.category),
+        choices: {
+          ...{ libraryKey: 'lib' as never, loaded: true, showAdult: false, selection },
+          overrides: { live: [], movie: [], series: [] },
+        },
+        ...{ lists: [], placed: [] },
+      },
+    );
+    return request?.excludeCategoryIds.map((one) => names[Number(one) - 1]);
+  };
+
+  it('leaves out the lists that say its language and stand elsewhere (OD-34)', () => {
+    const names = ['AR | EXAMPLE', 'AR | مترجم', 'AR | أفلام أجنبية', 'AR | Turkish مدبلجة'];
+    for (const id of ['movie/ar/general', 'movie/ar/new', 'movie/ar/action', 'movie/ar/2026']) {
+      expect(leftOut(id, names), id).toEqual(['AR | مترجم', 'AR | أفلام أجنبية']);
+    }
+    expect(leftOut('movie/sub/general', names)).toEqual([]);
+    expect(leftOut('movie/all/2026', names)).toEqual([]);
+    expect(leftOut('movie/unsaid/action', ['EXAMPLE+', 'Asian'])).toEqual(['Asian']);
+  });
+
+  it('keeps a subtitled list with its language while "Subtitled" is off: it stands there', () => {
+    expect(leftOut('movie/ar/new', ['FR | VOSTFR', 'AR | مترجم'], { sub: false })).toEqual([]);
   });
 });

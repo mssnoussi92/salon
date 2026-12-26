@@ -41,6 +41,11 @@ export interface ThemeRules {
    * rules know, and the countries.
    */
   readonly neutral: Readonly<Record<CatalogueKind, readonly string[]>>;
+  /**
+   * In a list of films or of series: they are from elsewhere (`CategoryAbout.foreign`). The Arabic
+   * words for it are the language rules' (`notArabic`).
+   */
+  readonly foreign: readonly string[];
   /** They say nothing either: they join two words ("of"), or say "all of them". */
   readonly links: readonly string[];
   /**
@@ -79,8 +84,8 @@ export interface ThemeRules {
  * list, nothing else: no chip, no tag, and never a reason to hide it. A language that the list's
  * library has switched off isn't one it can be placed in: it then stays in `unsaid`.
  *
- * - `letters`: the name is written in Arabic letters, so for people who read Arabic, wherever its films
- *   are from (`أفلام أجنبية`, foreign films);
+ * - `letters`: the name is written in Arabic letters, so for people who read Arabic. Not of films or
+ *   series that it says are from elsewhere (`أفلام أجنبية`, foreign films; `CategoryAbout.foreign`);
  * - `items`: its own titles or channels; `account`: the account's other lists.
  */
 export const LANGUAGE_SIGNALS = ['name', 'letters', 'items', 'account'] as const;

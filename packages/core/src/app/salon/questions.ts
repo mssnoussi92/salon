@@ -6,9 +6,11 @@
 //   account's library has switched off isn't asked of it: such a title stays with its list.
 // - **By name:** `alsoIn`, the account's lists in the entry, whatever language and genre their titles
 //   say. Not for a year: the index has the title's own, or its list's when it says none.
-// - **Left out:** what the household hides, and the adult lists, but by the adult entry; it alone asks
-//   for adult titles. "Language not said" also leaves out the lists that a signal placed with a language
-//   (ADR-0024 §4): the index knows no language of their titles, and they are in that language's entry.
+// - **Left out:** the lists that say the language and stand elsewhere, as an Arabic list with subtitles
+//   (./stands.ts): a title that another list has too stays. What the household hides, and the adult lists,
+//   but by the adult entry; it alone asks for adult titles. "Language not said" also leaves out the lists
+//   that a signal placed with a language (ADR-0024 §4): the index knows no language of their titles, and
+//   they are in that language's entry.
 import {
   FILM_YEARS,
   GENRES_OF,
@@ -20,10 +22,12 @@ import {
   type SmartLanguage,
   type SmartWhere,
   type ThemeId,
+  type TrackLang,
 } from '../../domain/index.ts';
 import type { TitlesRequest } from '../../ports/index.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
 import { categoriesShown, isAdult } from '../sources/shown.ts';
+import { saidGroups, standsIn } from './stands.ts';
 
 /** The chips that say a group's language. `other` isn't one that can be asked for. */
 const LANGUAGES_OF: Readonly<Partial<Record<SalonGroup, readonly SmartLanguage[]>>> = {
@@ -95,8 +99,12 @@ export function requestOf(
   const isAdultEntry = about === 'adult';
   if (isAdultEntry && !choices.showAdult) return null;
   const isShown = categoriesShown(choices, kind, categories);
+  const isOn = (one: SalonGroup): boolean => choices.selection?.[one as TrackLang] !== false;
+  const isElsewhere = (one: Category): boolean =>
+    saidGroups(one).includes(group) && !standsIn(one, isOn).includes(group);
   const isOut = (one: Category): boolean =>
     !isShown(one) ||
+    isElsewhere(one) ||
     (!isAdultEntry && isAdult(one)) ||
     (group === 'unsaid' && placed.includes(one.id));
   const isOff =

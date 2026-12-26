@@ -59,7 +59,7 @@ const FORMAT = {
     'FR - Le Phare Gris (2019) 4K': 'le phare gris | fr 2019 4k',
     '[VOSTFR] L’Été des Cœurs': 'l ete des coeurs | vostfr',
     'Quill-Snout & Bone! MULTI': 'quill snout bone | multi 1998',
-    'EN | It | 2031': 'it 2031 | en',
+    'EN | It | 2031': 'it | en 2031',
     'أسرار آل زعتر ٢٠٢٤': 'اسرار ال زعتر 2024 | ',
     'The Paper Bridge | جسر الورق': 'the paper bridge جسر الورق | ',
     'م\u064Fن\u064Eار\u0629 الضبـ\u0640اب [مترجم]': 'مناره الضباب | مترجم',
@@ -87,9 +87,9 @@ const FORMAT = {
   /** These few names fill no block, so the layout below doesn't show it. */
   titlesToABlock: 500,
   /** The SHA-256 of all that follows the header, unzipped, in a file of these names. */
-  layout: '542b5ee58d5c8794a20f21c96e3cf0991253e5db79d66ed3b30a9f4d405320bf',
-  /** The same of format 1, as the release that wrote it had it here: today's without the facts. */
-  layoutWithoutFacts: 'c1c5cf24cd044859a2eabdf3addc61fe6b9605eb75cec55c6a729e22c16d56c4',
+  layout: '88da21f6211faa65370454b5053485db7be36360ffd487b754d1f1d84014fae5',
+  /** The same of format 1: today's without the facts, with today's rules for the names. */
+  layoutWithoutFacts: '43ab9ba746836b3bf5f27295219e0fb698e1dc0cf4dfdc0a267e6181e22e3990',
 };
 
 const NAMES: readonly (readonly [kind: CatalogueKind, name: string, year?: number])[] = [

@@ -10,6 +10,7 @@
 //    off), and everything there is a tag: `FR - `, `EN: `, `|AR|`, ` - VOSTFR`;
 // 3. at the end, or for a few words at the start, with no separator: `… VOSTFR HD`, `4K …`;
 // 4. the year the provider's own field gives, after the title: `… 2021`, ` - 2018`, `| 2021 |` (OD-19);
+//    when that field gives none, a year alone after the last dash or pipe: `… - 2026` (OD-34);
 // 5. a date that somebody added to the list with the film: `[18-12]`, `… 12/2025` (see `isAddedDate`).
 // Before all that the marks around the name go: `Larkhollow ✅✅` (marks.ts, a channel's too).
 // Anything else is title and stays as the provider wrote it. In doubt the text is kept: a tag too
@@ -44,7 +45,7 @@ import {
 export interface CleanTitle {
   /** The raw name itself when nothing was taken off; never empty unless the raw name is. */
   readonly title: string;
-  /** The year taken off: the one in brackets, else the provider's own where the name repeats it. */
+  /** The year taken off: the one in brackets, else the one without (rule 4). */
   readonly year?: number;
   /** The quality, version and dubbing tags taken off, as the provider wrote them, in name order. */
   readonly tags: readonly string[];
@@ -61,8 +62,8 @@ interface Cleaning {
   /** The one year that goes: the last in brackets. */
   readonly year: number | undefined;
   /**
-   * The provider's own year, which goes without brackets too. None when a year in brackets goes: the
-   * other one is the title's then (`Larkhollow Gala 2021 (2021)`).
+   * The year that goes without brackets: the provider's own, else the one of the last field. None when a
+   * year in brackets goes: the other one is the title's then (`Larkhollow Gala 2021 (2021)`).
    */
   readonly bareYear: string | undefined;
   readonly langTags: Set<LangTag>;
@@ -109,6 +110,8 @@ const BLANK = new RegExp(`^[\\s${CUTS}.,/${PIPES}${DASHES}]*$`);
 /** Parts of a name, and what is between them. */
 const BETWEEN_PARTS = new RegExp(`([${CUTS}${PIPES}])`);
 const PIPE_AT_END = new RegExp(`[${PIPES}]$`);
+/** The last field, when it has four characters: `… - 2026`, `| … | 2026 |`. */
+const LAST_OF_FOUR = new RegExp(`(?:\\s[${DASHES}]+|[${PIPES}])\\s*(\\S{4})\\s*[${PIPES}]?$`);
 /** Marks inside a tag: `Full [FR] HD`. */
 const MARKS_INSIDE = new RegExp(`\\s*[${CUTS}][\\s${CUTS}]*`, 'g');
 /** Never inside a tag that stands without brackets: `Life in HD!`. */
@@ -182,6 +185,16 @@ function lastYear(name: string, rules: TagRules): number | undefined {
     return undefined;
   });
   return year;
+}
+
+/**
+ * The year alone in the last field of a name whose provider gives none in its own (OD-34). Up to the
+ * last one that a list can have: `Larkhollow - 2077` is a title.
+ */
+function fieldYear(name: string, { yearMin, addedUntil }: TagRules): number | undefined {
+  const [field] = nameWordsOf(LAST_OF_FOUR.exec(name)?.[1] ?? '');
+  const year = field !== undefined && YEAR.test(field.word) ? Number(field.word) : 0;
+  return year >= yearMin && year <= addedUntil ? year : undefined;
 }
 
 /**
@@ -381,7 +394,7 @@ function mayGo(
 }
 
 /**
- * Rule 4: the provider's own year at the end of a part, with title before it. One that another
+ * Rule 4: the year without brackets at the end of a part, with title before it. One that another
  * follows is the title's (`Larkhollow 2071 - 2071`).
  */
 function cutYear(
@@ -529,13 +542,16 @@ function inNameOrder(tags: readonly string[], name: string): string[] {
 /**
  * The clean title of a film's or a series' raw name (PRD US-29 AC1), with the year in brackets and
  * the tags taken off. The raw name comes back untouched when it has none, and when it is nothing
- * else (AC4). `providerYear` is the year the provider's own field gives for the item: only then does
- * a year without brackets go, and only that one (OD-19). Pure; `rules` defaults to the shipped ones.
+ * else (AC4). `providerYear` is the year the provider's own field gives for the item: a year without
+ * brackets goes when it is that one (OD-19), or, when the field gives none, when it is alone after the
+ * last dash or pipe (OD-34). Pure; `rules` defaults to the shipped ones.
  *
  *   cleanTitle('FR - Le Phare de Brumeval (2019) 4K')
  *   // { title: 'Le Phare de Brumeval', year: 2019, tags: ['4K'], langTags: ['fr'] }
  *   cleanTitle('Two Spoons North 2021 4K', 2021)
  *   // { title: 'Two Spoons North', year: 2021, tags: ['4K'], langTags: [] }
+ *   cleanTitle('Two Spoons North - 2021')
+ *   // { title: 'Two Spoons North', year: 2021, tags: [], langTags: [] }
  *   cleanTitle('A Village in HD')
  *   // { title: 'A Village in HD', tags: [], langTags: [] }
  *   cleanTitle('Quillsnout ✅✅ [18-12]')
@@ -556,10 +572,12 @@ export function cleanTitle(
   const name = bare.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim();
   const tagRules = tagRulesOf(rules);
   const closedYear = lastYear(name, tagRules);
+  const bareYear =
+    closedYear === undefined ? (providerYear ?? fieldYear(name, tagRules)) : undefined;
   const cleaning: Cleaning = {
     rules: tagRules,
     year: closedYear,
-    bareYear: closedYear === undefined ? providerYear?.toString() : undefined,
+    bareYear: bareYear?.toString(),
     langTags: new Set(),
     tags: [],
     bareCode: false,
@@ -583,7 +601,7 @@ export function cleanTitle(
     return only(raw);
   }
   const { langTags, tags } = cleaning;
-  const year = closedYear ?? (text.includes(YEAR_CUT) ? providerYear : undefined);
+  const year = closedYear ?? (text.includes(YEAR_CUT) ? bareYear : undefined);
   return {
     title,
     ...(year === undefined ? {} : { year }),
