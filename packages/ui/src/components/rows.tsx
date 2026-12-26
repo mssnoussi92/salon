@@ -143,7 +143,7 @@ export function CategoryRow(props: CategoryRowProps) {
       {props.icon !== undefined && <Icon name={props.icon} lit={selected} />}
       <span class={styles.words}>
         {props.head !== undefined && props.head !== '' && (
-          <span class={cx(styles.head, truncate)}>{props.head}</span>
+          <span class={styles.head}>{props.head}</span>
         )}
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
       </span>
