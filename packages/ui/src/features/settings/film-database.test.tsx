@@ -106,7 +106,7 @@ describe('with a key on the home server', () => {
     expect(s.active()).toBe(card());
     s.press('ok');
     await settle();
-    expect(s.heading()).toBe('Settings');
+    expect(card()).not.toBeNull();
     s.press('up');
     expect(s.focused()).toBe('about.licences');
     s.press('down');
@@ -115,14 +115,16 @@ describe('with a key on the home server', () => {
   });
 
   it('keeps a place for the focus when the layout changes', async () => {
-    const s = await about({ uiMode: 'tv', open: '/settings' });
+    const s = await about({ uiMode: 'tv', width: 412, open: '/settings' });
     s.press('down');
     s.press('down');
     await settle();
     s.press('right');
     s.press('down');
+    expect(s.focused()).toBe('about.films');
+    // The phone's list has the section only.
     sync(() => void s.ui.choose('touch'));
-    expect(s.focused()).toBe('row.about');
+    expect(s.focused()).toBe('section.about');
   });
 
   it('asks once for a screen, and shows at once on the next one', async () => {

@@ -101,7 +101,13 @@ interface Phone {
 async function phone(width: number, height: number, locale: 'en-GB' | 'fr-FR'): Promise<Phone> {
   await browser.viewport(width, height);
   document.documentElement.setAttribute('data-ui', 'touch');
-  const s = await startLanguages({ uiMode: 'touch', locale, catalogue: listsCatalogue(LISTS) });
+  const s = await startLanguages({
+    uiMode: 'touch',
+    locale,
+    catalogue: listsCatalogue(LISTS),
+    framed: true,
+  });
+  await settle();
   await frames();
   const list = s.host.querySelector<HTMLElement>('main [role="list"]')?.parentElement;
   if (list === null || list === undefined) throw new Error('no review list');
@@ -136,12 +142,11 @@ async function scrollTo(scroller: HTMLElement, to: number): Promise<void> {
   await frames();
 }
 
-/** Where rows show: under the tabs, above the bar held upright, inside the list's box on its side. */
+/** Where rows show: under the tabs, above the frame's key held upright, inside the list's box on its side. */
 function rowRoom(p: Phone): { readonly top: number; readonly bottom: number } {
-  const bar = p.save.parentElement;
   return {
     top: box(p.tabs).bottom,
-    bottom: p.upright && bar !== null ? box(bar).top : Math.min(box(p.list).bottom, innerHeight),
+    bottom: p.upright ? box(p.save).top : Math.min(box(p.list).bottom, innerHeight),
   };
 }
 
@@ -244,6 +249,12 @@ describe('the phone: every part in reach and rows to tap at any height (US-63a r
       for (const tab of p.s.host.querySelectorAll<HTMLElement>('[role="tab"]')) {
         expect(tappable(tab)).toBe(true);
       }
+      // Behind them the wall and the lamp's light, as beside them: no box shows.
+      const light = getComputedStyle(p.tabs, '::after');
+      const lit =
+        light.backgroundImage.includes('radial-gradient') && light.backgroundAttachment === 'fixed';
+      expect(lit).toBe(upright);
+      expect(getComputedStyle(p.tabs).backgroundAttachment === 'fixed').toBe(upright);
       const least = height < 400 ? 2 : 3;
       const seen = rowsInView(p);
       expect(seen.length).toBeGreaterThanOrEqual(least);
@@ -293,7 +304,8 @@ describe('the phone: every part in reach and rows to tap at any height (US-63a r
 
   it('360 × 640 with a keyboard: Down walks the rows, each brought into view clear of the bars', async () => {
     const p = await phone(360, 640, 'en-GB');
-    p.s.press('up');
+    for (let i = 0; i < 8 && p.s.focused() !== 'list-live'; i++) p.s.press('down');
+    await frames();
     expect(p.s.focused()).toBe('list-live');
     // Past both group headers to the last row.
     for (let i = 0; i < 39; i++) {
@@ -308,17 +320,17 @@ describe('the phone: every part in reach and rows to tap at any height (US-63a r
     expect(p.s.focused()).toBe('list-live');
   });
 
-  it('882 × 300 with a keyboard: Up walks the switches, each in view above Save and continue', async () => {
+  it('882 × 300 with a keyboard: Down walks the switches, each in view', async () => {
     const p = await phone(882, 300, 'en-GB');
-    expect(p.s.focused()).toBe('save');
-    for (const id of ['switch-sub', 'switch-en', 'switch-ar', 'switch-fr']) {
-      p.s.press('up');
+    expect(p.s.focused()).toBe('switch-fr');
+    for (const id of ['switch-ar', 'switch-en', 'switch-sub']) {
+      p.s.press('down');
       await frames();
       expect(p.s.focused()).toBe(id);
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement)) throw new Error('no focused switch');
       expect(box(focused).top).toBeGreaterThanOrEqual(box(p.choice).top - 0.5);
-      expect(box(focused).bottom).toBeLessThanOrEqual(box(p.save).top + 0.5);
+      expect(box(focused).bottom).toBeLessThanOrEqual(300.5);
     }
   });
 });
@@ -454,4 +466,15 @@ describe('the review list on the TV layout, without an arrow (CHORE-SCREEN-20)',
     expect(box(list).top).toBeCloseTo(top, 0);
     expect(ticked()).toBe(before);
   });
+});
+
+it('the Fold opened, 884 × 1104 (05 §3.5, §4.17): the choice pane on one page, the list on the other', async () => {
+  const p = await phone(884, 1104, 'fr-FR');
+  expect(p.upright).toBe(false);
+  expect(box(p.choice).right).toBeLessThanOrEqual(442);
+  expect(box(p.tabs).left).toBeGreaterThanOrEqual(441.5);
+  expect(box(p.list).right).toBeLessThanOrEqual(884);
+  expect(tappable(p.save)).toBe(true);
+  expect(rowsInView(p).length).toBeGreaterThanOrEqual(10);
+  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(1105);
 });

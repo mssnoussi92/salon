@@ -21,6 +21,8 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import { showError } from '../accounts/error-dialog.tsx';
 import type { BackupModel } from './backup-model.ts';
 import { exportWords, importWords } from './backup-words.ts';
+import { Hint } from './hint.tsx';
+import type { Words } from './row-words.ts';
 import styles from './settings.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
@@ -29,9 +31,6 @@ const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_C
 const ACCEPT = '.json,application/json';
 
 const boxId = (id: string): string => `${id}.accounts`;
-
-/** Export library's controls: the row `id`, then its box. */
-export const exportFocusIds = (id: string): readonly string[] => [id, boxId(id)];
 
 /** Sentences under a row, each with its shape; said by screen readers when they change. */
 function Told({ words, icon }: { readonly words: readonly string[]; readonly icon: IconName }) {
@@ -70,7 +69,13 @@ function Box(props: {
   );
 }
 
-export function ExportRow({ model, id }: { readonly model: BackupModel; readonly id: string }) {
+interface BackupRowProps {
+  readonly model: BackupModel;
+  readonly id: string;
+  readonly words: Words;
+}
+
+export function ExportRow({ model, id, words }: BackupRowProps) {
   const translator = useTranslator();
   const { t } = translator;
   const { overlays } = useApp();
@@ -81,12 +86,12 @@ export function ExportRow({ model, id }: { readonly model: BackupModel; readonly
     <>
       <SettingsRow
         id={id}
-        label={t('settings.export')}
+        label={words.label}
         acts
         onSelect={() => void model.exportLibrary().then((error) => showError(overlays, error))}
         {...(busy ? { value: t('settings.export.busy') } : {})}
       />
-      <p class={styles.hint}>{t('settings.export.hint')}</p>
+      <Hint text={words.hint} />
       <Box
         id={boxId(id)}
         label={t('settings.export.accounts')}
@@ -99,7 +104,7 @@ export function ExportRow({ model, id }: { readonly model: BackupModel; readonly
   );
 }
 
-export function ImportRow({ model, id }: { readonly model: BackupModel; readonly id: string }) {
+export function ImportRow({ model, id, words }: BackupRowProps) {
   const translator = useTranslator();
   const { t } = translator;
   const { overlays } = useApp();
@@ -111,7 +116,7 @@ export function ImportRow({ model, id }: { readonly model: BackupModel; readonly
     <>
       <SettingsRow
         id={id}
-        label={t('settings.import')}
+        label={words.label}
         acts
         onSelect={() => {
           if (working === null) input.current?.click();
@@ -134,7 +139,7 @@ export function ImportRow({ model, id }: { readonly model: BackupModel; readonly
           void model.importLibrary(file).then((error) => showError(overlays, error));
         }}
       />
-      <p class={styles.hint}>{t('settings.import.hint')}</p>
+      <Hint text={words.hint} />
       <Told
         icon={done?.kind === 'refused' ? 'alert' : 'check'}
         words={

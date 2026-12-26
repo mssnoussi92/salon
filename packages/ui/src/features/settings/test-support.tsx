@@ -20,6 +20,7 @@ import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { LanguageChoice } from '../../i18n/locale.ts';
+import { pseudoCatalogue } from '../../i18n/pseudo.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
@@ -329,6 +330,10 @@ interface HappyDomWindow {
 
 /** happy-dom's default window width, which every test starts from. */
 const DEFAULT_WIDTH = 1024;
+/** A phone held upright, one page at a time (05 §3.5). */
+const PHONE_WIDTH = 412;
+
+const inHappyDom = (): boolean => (window as unknown as HappyDomWindow).happyDOM !== undefined;
 
 /** Resizes the window (its media queries follow), as a phone or a narrow laptop window has it. */
 function setWindowWidth(width: number): void {
@@ -340,13 +345,15 @@ function setWindowWidth(width: number): void {
 export interface SettingsOptions {
   /** What the device gives (US-15 `detectUiMode`). Default desktop. */
   readonly uiMode?: UiMode;
-  /** The window's width in CSS px. Default happy-dom's 1024. */
+  /** The window's width in CSS px. Default happy-dom's 1024, and a phone's 412 by touch. */
   readonly width?: number;
   /** The `?ui=` this tab keeps (US-15). */
   readonly session?: UiMode;
   /** The library holds the Settings records (default); false: it didn't open, nothing is stored. */
   readonly library?: boolean;
   readonly locale?: 'en-GB' | 'fr-FR';
+  /** Every message 35 % longer (US-61 AC1), as `?lang=pseudo` has it. */
+  readonly pseudo?: boolean;
   /** The Accounts manager's route (US-06); null: no Accounts section. Default `/accounts`. */
   readonly accounts?: string | null;
   /** Show adult categories (US-49); absent: no switch. */
@@ -394,7 +401,10 @@ export interface SettingsHarness {
   press(action: InputAction, phase?: InputEvent['phase']): boolean;
   open(path: string): Promise<void>;
   button(text: string): HTMLButtonElement;
+  /** The page's title; under a wall (TV, laptop) what the wall names. */
   heading(): string | undefined;
+  /** What the wall says of what is in hand: its line under the title. */
+  wall(): string | undefined;
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   /** The DOM's focused element. */
@@ -413,15 +423,19 @@ export function stopSettings(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
-  // A real Chromium (settings-layout.browser.test.tsx) sizes its viewport itself.
-  if ((window as unknown as HappyDomWindow).happyDOM !== undefined) setWindowWidth(DEFAULT_WIDTH);
+  if (inHappyDom()) setWindowWidth(DEFAULT_WIDTH);
 }
 
 /** The shell with Settings, the root's way, open on `/settings` above Home. */
 export async function startSettings(options: SettingsOptions = {}): Promise<SettingsHarness> {
-  if (options.width !== undefined) setWindowWidth(options.width);
+  // A real Chromium (settings-layout.browser.test.tsx) sizes its viewport itself.
+  const width = options.width ?? (options.uiMode === 'touch' ? PHONE_WIDTH : undefined);
+  if (width !== undefined && inHappyDom()) setWindowWidth(width);
   const { data, loadData = data && (() => Promise.resolve(data)) } = options;
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await createI18n({
+    deviceLanguage: options.locale ?? 'en-GB',
+    ...(options.pseudo === true ? { pseudo: pseudoCatalogue } : {}),
+  });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({
     detected: options.uiMode ?? 'desktop',
@@ -467,6 +481,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
   });
   sync(() => shell.mount(host));
   await settle();
+  const wallNow = () => shell.context.stage?.parts.wall.get();
   const harness: SettingsHarness = {
     shell,
     engine,
@@ -495,7 +510,8 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('h1')?.textContent ?? undefined,
+    heading: () => host.querySelector('h1')?.textContent ?? wallNow()?.title,
+    wall: () => wallNow()?.sentence,
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);

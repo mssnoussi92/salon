@@ -6,7 +6,7 @@ import { writable } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { createI18n } from '../i18n/create-i18n.ts';
 import type { I18n, Translator } from '../i18n/types.ts';
 import { settle, warmUp } from '../shell/test-support.tsx';
@@ -215,5 +215,78 @@ describe('a dialog on the phone: its keys never leave the screen (05 §2.16, §4
     expect(field.left).toBeGreaterThanOrEqual(within.left);
     expect(field.right).toBeLessThanOrEqual(within.right);
     for (const key of [d.safe, d.other]) expect(inside(box(key), 882, 344)).toBe(true);
+  });
+
+  // Seen on the laptop: Tab from the last key went to the page under the dialog (US-11 AC3).
+  it('1280 × 800: Tab and Shift+Tab go round in the dialog, a field included, never to the page', async () => {
+    await page.viewport(1280, 800);
+    const t = fr.translator.get().t;
+    const d = await open({
+      title: t('accounts.rename.title'),
+      body: <TextField id="long.name" label="Nom" value="Secours" onInput={() => undefined} />,
+      keys: [t('accounts.rename.save'), t('accounts.rename.cancel')],
+    });
+    const field = d.scroller.querySelector('input');
+    const outside = [...document.querySelectorAll('button')].filter(
+      (each) => each.closest('[role="dialog"]') === null && each.tabIndex >= 0,
+    );
+    expect(outside.length).toBeGreaterThan(0);
+    const walk = async (options?: { readonly shift: boolean }) => {
+      const seen: (Element | null)[] = [];
+      for (let i = 0; i < 4; i++) {
+        await userEvent.tab(options);
+        seen.push(document.activeElement);
+      }
+      return seen;
+    };
+    d.safe.focus();
+    expect(await walk()).toEqual([d.other, field, d.safe, d.other]);
+    d.safe.focus();
+    expect(await walk({ shift: true })).toEqual([field, d.other, d.safe, field]);
+    // The frame itself has the focus.
+    const frame = d.panel.closest<HTMLElement>('[role="dialog"]');
+    frame?.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(d.other);
+  });
+
+  // A film's ⋯, "À propos du film": the text to read has the focus, after the only key.
+  it('1280 × 800: from a text that Tab does not stop on, wherever it stands, Tab stays in the dialog', async () => {
+    await page.viewport(1280, 800);
+    const t = fr.translator.get().t;
+    const d = await open({
+      title: t('accounts.rename.title'),
+      body: <TextField id="long.name" label="Nom" value="Secours" onInput={() => undefined} />,
+      keys: [t('accounts.rename.save'), t('accounts.rename.cancel')],
+    });
+    const field = d.scroller.querySelector('input');
+    if (field === null) throw new Error('no field');
+    const text = document.createElement('p');
+    text.tabIndex = -1;
+    text.textContent = 'Texte';
+    const from = async (shift: boolean) => {
+      text.focus();
+      expect(document.activeElement).toBe(text);
+      await userEvent.tab({ shift });
+      return document.activeElement;
+    };
+    // After the last key, before the first stop, between two.
+    d.panel.append(text);
+    expect(await from(false)).toBe(field);
+    expect(await from(true)).toBe(d.other);
+    d.panel.prepend(text);
+    expect(await from(false)).toBe(field);
+    expect(await from(true)).toBe(d.other);
+    d.safe.after(text);
+    expect(await from(false)).toBe(d.other);
+    expect(await from(true)).toBe(d.safe);
+    // Nothing in the dialog that Tab stops on: the focus stays where it is.
+    for (const each of [field, d.safe, d.other]) each.setAttribute('tabindex', '-1');
+    for (const shift of [false, true]) {
+      expect(await from(shift)).toBe(text);
+      d.other.focus();
+      await userEvent.tab({ shift });
+      expect(document.activeElement).toBe(d.other);
+    }
   });
 });

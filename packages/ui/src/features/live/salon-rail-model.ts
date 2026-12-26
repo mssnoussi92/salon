@@ -38,6 +38,8 @@ import {
 
 const NO_NOTES: readonly GroupNote[] = [];
 const NOBODY: readonly AccountId[] = [];
+/** What Hide says: three sentences to read (05 §4.14.1). */
+const HIDDEN_MS = 8_000;
 
 /** What the screen opens on: a row, or the entry that has a provider's category. */
 export type SalonAsked =
@@ -349,7 +351,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       // The rail comes back without it, and opens the next one when it was open.
       const say = (key: HiddenKey): void => {
         const { t } = ctx.i18n.translator.get();
-        ctx.overlays.showToast({ text: t(key, entry.salon?.name(t, false) ?? '') });
+        ctx.overlays.showToast({
+          text: t(key, entry.salon?.name(t, false) ?? ''),
+          durationMs: HIDDEN_MS,
+        });
       };
       salon.hide(entry.entry.category.id).then(
         () => say(host.words.hidden),

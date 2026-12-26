@@ -61,15 +61,17 @@ describe('the section (05 §4.12; OD-11: whom each action applies to)', () => {
       'Remove all accounts from this device Every saved account (2)',
       'Reset app Everything on this device',
     ]);
-    const text = plain(s.host.textContent);
-    expect(text).toContain('They load again from the provider.');
-    expect(text).toContain('for every account on the same server. Favourites stay.');
-    expect(text).toContain('Favourites and progress stay with their servers.');
-    expect(text).toContain('Salon starts again at the welcome screen.');
-    // Down walks the rows, without wrapping (05 §5.3); Left goes back to the sections.
+    // Down walks the rows, without wrapping (05 §5.3), each explained by the wall; Left goes back to the
+    // sections.
+    expect(plain(s.wall())).toContain('They load again from the provider.');
     s.press('down');
+    expect(plain(s.wall())).toContain(
+      'the channel watched last, whatever its account. Favourites stay.',
+    );
     s.press('down');
+    expect(plain(s.wall())).toContain('Favourites and progress stay with their servers.');
     s.press('down');
+    expect(plain(s.wall())).toContain('Salon starts again at the welcome screen.');
     expect(s.focused()).toBe('row.reset-app');
     s.press('down');
     expect(s.focused()).toBe('row.reset-app');
@@ -157,7 +159,7 @@ describe('Clear catalogue cache', () => {
     expect(data.reset).not.toHaveBeenCalled();
     expect(s.toasts()).toEqual(['Catalogue cache cleared.']);
     expect(s.focused()).toBe('row.clear-cache');
-    expect(s.heading()).toBe('Settings');
+    expect(paneTitle()).toBe('Data and privacy');
   });
 
   it('says why when it failed (US-51a words, Details), and stays', async () => {
@@ -201,6 +203,15 @@ describe('Clear watch progress', () => {
     expect(s.focused()).toBe('row.clear-progress');
   });
 
+  it.each([
+    ['en-GB', 'The channel watched last goes too, whatever its account.'],
+    ['fr-FR', 'La dernière chaîne regardée aussi, quel que soit son compte.'],
+  ] as const)('%s: one account in view, the last channel goes too (#85)', async (locale, line) => {
+    const s = await startSettings({ uiMode: 'tv', locale, data: fakeData() });
+    for (const key of ['down', 'down', 'right', 'down', 'ok'] as const) s.press(key);
+    expect(plain(dialog()?.textContent)).toContain(line);
+  });
+
   it('under All accounts it says every saved account, before and in the confirmation (US-71)', async () => {
     const data = fakeData(fakeAccounts([account(1), account(2)]));
     data.progressOfAll.set(true);
@@ -211,6 +222,7 @@ describe('Clear watch progress', () => {
     s.press('ok');
     const words = plain(dialog()?.textContent);
     expect(words).toContain('Every resume point and Watched mark goes, for every saved account.');
+    expect(words).toContain('The channel watched last goes too.');
     expect(words).toContain('Favourites are kept.');
     expect(words).not.toContain('other servers');
     s.press('right');
@@ -349,11 +361,12 @@ describe('the mouse, the phone and French', () => {
     expect(s.toasts()).toEqual(['Catalogue cache cleared.']);
   });
 
-  it('touch: Data and privacy is a group of the list; a tap asks first', async () => {
+  it('touch: Data and privacy has its page; a tap asks first', async () => {
     const data = fakeData();
     const s = await startSettings({ uiMode: 'touch', width: 412, data });
-    const titles = [...document.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(titles).toContain('Data and privacy');
+    sync(() => s.button('Data and privacy').click());
+    await settle();
+    expect(s.heading()).toBe('Data and privacy');
     sync(() => s.button('Clear watch progress').click());
     expect(plain(dialog()?.querySelector('h2')?.textContent)).toBe('Clear watch progress?');
     sync(() => s.button('Clear progress').click());

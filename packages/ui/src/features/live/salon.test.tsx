@@ -660,6 +660,12 @@ describe('Hide on an entry of Salon’s (AC12)', () => {
       expect(plain(document.body.textContent)).toContain(
         'Arabic · General is off the list. Its channels stay',
       );
+      // Three sentences: there after a confirmation's 3 s, gone after 8.
+      const said = () => plain(document.body.textContent).includes('is off the list');
+      sync(() => l.clock.advance(7_900));
+      expect(said()).toBe(true);
+      sync(() => l.clock.advance(200));
+      expect(said()).toBe(false);
     },
   );
 

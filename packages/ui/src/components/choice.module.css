@@ -51,14 +51,23 @@
   background-color: var(--color-text-secondary);
 }
 
+/* On: linen, the lamp's knob with a ring of ink, without which the lamp on linen has 1.4:1 (UX §4.17). */
 .trackOn {
   justify-content: flex-end;
-  border-color: var(--color-accent);
-  background-color: var(--color-accent);
+  border-color: var(--color-text-primary);
+  background-color: var(--color-text-primary);
 }
 
 .trackOn .thumb {
+  background-color: var(--color-accent);
+  box-shadow: 0 0 0 calc(var(--icon-size-control) / 8) var(--color-text-on-mark);
+}
+
+/* On the linen fill the track is ink, and so is the lamp: the knob is linen, without a ring. */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .switch:global(.is-focused) .trackOn .thumb {
   background-color: var(--color-text-on-mark);
+  box-shadow: none;
 }
 
 .switch[aria-disabled='true'],

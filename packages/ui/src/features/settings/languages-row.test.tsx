@@ -17,7 +17,14 @@ import {
 import type { AppContext } from '../../shell/types.ts';
 import { createLanguagesSummary } from './languages-summary.ts';
 // The support loads Settings' lazy chunk before the tests (CHORE-FLAKE-8, -9).
-import { settle, startSettings, stopSettings, stubPage, sync } from './test-support.tsx';
+import {
+  settle,
+  startSettings,
+  stopSettings,
+  stubPage,
+  sync,
+  type SettingsHarness,
+} from './test-support.tsx';
 
 afterEach(stopSettings);
 
@@ -50,6 +57,7 @@ interface RowSetup {
   readonly service: ContentLanguageService;
   readonly catalogue: FakeCatalogue;
   readonly row: () => HTMLButtonElement;
+  readonly s: SettingsHarness;
 }
 
 /** Settings with the Content languages row, on the Content section. */
@@ -60,13 +68,14 @@ async function startRow(
   const service = await languagesService(catalogue);
   const s = await startSettings({
     uiMode: options.uiMode ?? 'tv',
-    ...(options.uiMode === 'touch' ? { width: 412 } : {}),
+    ...(options.uiMode === 'touch' ? { width: 412, open: '/settings/content' } : {}),
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     pages: { languages: stubPage('Content languages page') },
     services: { catalogue, languages: service },
   });
   if (options.uiMode !== 'touch') {
     s.press('down');
+    s.press('right');
     await settle();
   }
   const row = (): HTMLButtonElement => {
@@ -75,50 +84,44 @@ async function startRow(
     const label = options.locale === 'fr-FR' ? 'Langues des contenus' : 'Content languages';
     return s.button(label);
   };
-  return { service, catalogue, row };
+  return { service, catalogue, row, s };
 }
 
 describe('the Content languages row (05 §4.12)', () => {
-  it('TV: the switches on, then shown over listed, the three sections together', async () => {
-    const { row } = await startRow();
-    expect(row().textContent).toContain(
-      `${names('Français', 'العربية', 'English', 'Subtitled')} · 7 of 9 shown`,
-    );
-    // The summary takes the hint's place.
-    expect(document.body.textContent).not.toContain(
-      'Choose which categories show in Live TV, Movies and Series.',
-    );
+  it('TV: shown over listed at its end, the three sections together; the wall says the languages on', async () => {
+    const { row, s } = await startRow();
+    expect(row().textContent).toBe('Content languages7 of 9 categories shown');
+    expect(s.wall()).toBe(names('Français', 'العربية', 'English', 'Subtitled'));
   });
 
   it('follows the choices at once: a switch off, a category hidden by hand', async () => {
-    const { service, row } = await startRow({ uiMode: 'desktop' });
+    const { service, row, s } = await startRow({ uiMode: 'desktop' });
     await service.setSelection({ fr: false, ar: true, en: true, sub: true });
     await service.setShown('series', LISTS.series[0]!, false);
     await settle();
     // FR | News and FR | Films go with Français; EN | Series by hand.
-    expect(row().textContent).toContain(
-      `${names('العربية', 'English', 'Subtitled')} · 4 of 9 shown`,
-    );
+    expect(row().textContent).toContain('4 of 9 categories shown');
+    expect(s.wall()).toBe(names('العربية', 'English', 'Subtitled'));
   });
 
   it('every switch off says so', async () => {
-    const { service, row } = await startRow();
+    const { service, row, s } = await startRow();
     await service.setSelection({ fr: false, ar: false, en: false, sub: false });
     await settle();
-    expect(row().textContent).toMatch(/No language switched on · \d+ of 9 shown/);
+    expect(s.wall()).toBe('No language switched on');
+    expect(row().textContent).toMatch(/\d+ of 9 categories shown/);
   });
 
-  it('the phone: the short sentence of its frame', async () => {
-    const { row } = await startRow({ uiMode: 'touch' });
-    expect(row().textContent).toContain('7 of 9 categories shown');
-    expect(row().textContent).not.toContain('Français');
+  it('the phone: the count under its name, the languages under the row', async () => {
+    const { row, s } = await startRow({ uiMode: 'touch' });
+    expect(row().textContent).toBe('Content languages7 of 9 categories shown');
+    expect(s.host.textContent).toContain(names('Français', 'العربية', 'English', 'Subtitled'));
   });
 
   it('speaks French', async () => {
-    const { row } = await startRow({ locale: 'fr-FR' });
-    expect(row().textContent).toContain(
-      `${names('Français', 'العربية', 'English', 'Sous-titré')} · 7 sur 9 affichées`,
-    );
+    const { row, s } = await startRow({ locale: 'fr-FR' });
+    expect(row().textContent).toContain('7 sur 9 catégories affichées');
+    expect(s.wall()).toBe(names('Français', 'العربية', 'English', 'Sous-titré'));
   });
 
   it('without the service the row keeps its hint, and still opens the page', async () => {
@@ -126,9 +129,8 @@ describe('the Content languages row (05 §4.12)', () => {
     const s = await startSettings({ uiMode: 'desktop', pages: { languages } });
     sync(() => s.button('Content').click());
     await settle();
-    expect(document.body.textContent).toContain(
-      'Choose which categories show in Live TV, Movies and Series.',
-    );
+    s.press('right');
+    expect(s.wall()).toBe('Choose which categories show in Live TV, Movies and Series.');
     sync(() => s.button('Content languages').click());
     await settle();
     expect(s.heading()).toBe('Content languages page');

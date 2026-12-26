@@ -29,7 +29,7 @@ const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[
 
 async function start(salon: SettingsSalon | null, options: SettingsOptions = {}) {
   const s = await startSettings({ salon: () => Promise.resolve(salon), ...options });
-  if (options.uiMode !== 'touch') sync(() => s.button('Content').click());
+  sync(() => s.button('Content').click());
   await settle();
   return s;
 }

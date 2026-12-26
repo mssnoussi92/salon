@@ -745,7 +745,8 @@ describe('the channel watched last (CORE-11e)', () => {
     await next.shell.context.services.library?.ready();
     expect(next.shell.context.services.library?.lastChannel.get()).toEqual(last);
     next.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
     const row = (): HTMLButtonElement | undefined =>
       [...document.querySelectorAll<HTMLButtonElement>('#app main button')].find(
@@ -1522,7 +1523,8 @@ describe('Settings → Data and privacy (US-53)', () => {
     const started = await start(page, { worker: () => worker, storage: memory });
     await logIn();
     started.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
     await vi.waitFor(() => row('Clear catalogue cache').click());
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Clear the catalogue cache?'));
@@ -1950,9 +1952,12 @@ describe('Export and import (US-41)', () => {
     const started = await start(page, { worker: () => fakeWorker(SESSION_ANSWERS), ...parts });
     await logIn();
     started.shell.context.navigation.navigate('/settings');
-    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    // The wall names the section that has the focus (05 §4.12).
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
     button('Data and privacy').click();
-    await vi.waitFor(() => expect(document.querySelector('#app main h2')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app main h2')?.textContent).toBe('Data and privacy'),
+    );
     const rows = [...document.querySelectorAll('#app main section button')];
     const names = rows.map((row) => row.textContent ?? '');
     await app?.stop();
