@@ -12,6 +12,7 @@ import type {
   GroupedTitles,
   GroupNote,
   LibraryBadge,
+  TitleCard,
   TitleKind,
   TitleRecords,
 } from '@salon/core/app';
@@ -235,7 +236,6 @@ const SILENT: Logger = {
   info: NO_LOG,
   warn: NO_LOG,
   error: NO_LOG,
-  child: () => SILENT,
 };
 
 type Saved = ReturnType<AccountPages['list']['get']>;
@@ -315,12 +315,12 @@ export function together(
   const loaded = writable({ loaded: true });
   const lists = {
     titleCards,
-    copyOf: (card) =>
+    copyOf: (card: TitleCard) =>
       copiesInOrder(card, { accounts: takingPart.get(), languages: [] })[0] ?? card.sources[0],
     cards: { state: loaded, favourites: { movie: stars, series: stars } },
     library: { badges, progressOf: (key: ItemKey) => o.progress?.get(key) },
     titles: { movie: titles, series: titles },
-  } as Partial<TogetherLists> as TogetherLists;
+  } as unknown as TogetherLists;
   const grouped = writable(true);
   const list = writable<Saved>(
     accounts.map(({ id, nickname }, i) => ({

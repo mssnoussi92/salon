@@ -78,6 +78,8 @@ interface Opened {
   readonly name?: string;
   /** How many categories the account in use has beside that one. */
   readonly categories?: number;
+  /** The other accounts have no film here: all are together, and nothing is said under the grid. */
+  readonly joined?: boolean;
 }
 
 /**
@@ -88,7 +90,7 @@ async function open(
   ui: 'tv' | 'desktop' | 'touch',
   width: number,
   height: number,
-  { font = '', accounts = LONG, name = NAME, categories = 1 }: Opened = {},
+  { font = '', accounts = LONG, name = NAME, categories = 1, joined = false }: Opened = {},
 ) {
   await browser.viewport(width, height);
   document.documentElement.setAttribute('data-ui', ui);
@@ -104,12 +106,14 @@ async function open(
   const titles = fakeTitles('movie', accounts);
   const whenAll = deferred<GroupedRail>();
   titles.rail.mockReturnValue(whenAll.promise);
-  titles.items.mockResolvedValue(films(COUNT));
+  titles.items.mockImplementation(({ accountId }) =>
+    Promise.resolve(films(joined && accountId !== MONDAY.id ? 0 : COUNT)),
+  );
   const b = await startBrowse({
     uiMode: ui,
     viewport: { width, height },
     locale: 'fr-FR',
-    accounts: together({ accounts, titles, maxCopies: COUNT }),
+    accounts: together({ accounts, titles, maxCopies: joined ? 2 * COUNT : COUNT }),
   });
   railSoFar(titles, { groups: [group(name, { n: 1, in: [MONDAY] }), ...others], notes: [] });
   await settle();
@@ -225,7 +229,7 @@ describe('touch: three posters across a phone, more on its side or on the Fold o
     [344, 882],
     [884, 1104],
   ] as const)('%i × %i: the last films stop over the table', async (width, height) => {
-    const screen = await open('touch', width, height);
+    const screen = await open('touch', width, height, { joined: true });
     await screen.answer();
     const scroller = screen.main.querySelector<HTMLElement>(`.${frame['scroller'] ?? 'none'}`);
     if (scroller === null) throw new Error('no grid');
@@ -364,10 +368,15 @@ describe('the wall on the TV and the laptop: only names are cut', () => {
     ['desktop', 1024, 768],
   ] as const) {
     it(`${ui} ${String(width)} × ${String(height)}: a short nickname is whole`, async () => {
-      const short = [{ ...MONDAY, nickname: 'Trial Friday' }, BACKUP, SPARE];
+      const short = [MONDAY, { ...BACKUP, nickname: 'Trial Friday' }, SPARE];
       const screen = await open(ui, width, height, { accounts: short });
       await screen.answer();
+      sync(() => wallOf(screen).from.click());
+      sync(() => document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')[1]?.click());
+      await settle();
+      await frames();
       const { count, account } = wallOf(screen);
+      expect(account.textContent).toContain('Trial Friday');
       for (const each of [count, account]) expect(whole(each)).toBe(true);
     });
   }

@@ -303,7 +303,12 @@ describe('TV and desktop', () => {
 
 describe('films that join a grid somebody looks at (AC3)', () => {
   const BY_TITLE = () =>
-    fakePrefs({ libraryKey: MONDAY.libraryKey, sort: { movie: 'a-z' }, updatedAt: 1 });
+    fakePrefs({
+      libraryKey: MONDAY.libraryKey,
+      sort: { movie: 'a-z' },
+      showAdult: false,
+      updatedAt: 1,
+    });
   /** Twenty-four films of the account in use, "Film 02" to "Film 48", and Backup's between them, late. */
   const named = (account: SavedAccount, n: number): ItemSummary => {
     const title = `Film ${String(n).padStart(2, '0')}`;
