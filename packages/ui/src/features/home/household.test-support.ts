@@ -241,7 +241,9 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     }
     return Promise.resolve([...rows.values()] as readonly GroupedChannel[]);
   });
-  const setFavourite = vi.fn((_row: GroupedChannel, _on: boolean) => Promise.resolve());
+  const setFavourite = vi.fn<(row: GroupedChannel, on: boolean) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
   const changed = (what: 'rail' | 'favourites'): void => {
     for (const listener of [...listeners]) listener({ what });
   };
