@@ -6,6 +6,9 @@ import type { FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 
+/** The focus zone of the panel in the rail's place (./rules.tsx). */
+export const RAIL_PANEL = 'rail-panel';
+
 /** Whether the page of this `key` took another's place while the focus was in it. Before the page is drawn. */
 export function useSwitched(key: string): boolean {
   const { engine, scope } = useFocusEngine();
@@ -16,19 +19,37 @@ export function useSwitched(key: string): boolean {
   return was.current.isIn;
 }
 
-/** In the new page: `entry` is where its column takes the focus, once it has something (`useMainEntry`). */
-export function useSwitchedFocus(switched: boolean, entry: string | undefined): void {
-  const { engine, scoped } = useFocusEngine();
+/**
+ * In the new page: `entry` is where its column takes the focus, once it has something (`useMainEntry`);
+ * `isGone`: the panel stands in the rail's place (`useRailGone`), with the way to the other list.
+ */
+export function useSwitchedFocus(
+  switched: boolean,
+  entry: string | undefined,
+  isGone: boolean,
+): void {
+  const { engine, scope, scoped } = useFocusEngine();
   /** Where the focus fell; undefined before. */
   const fell = useRef<{ readonly to: FocusTarget | null } | undefined>(undefined);
   const isDone = useRef(!switched);
+  const wasGone = useRef(isGone);
+  // While it renders: the panel had the focus, and the rows that come in its place take it.
+  if (wasGone.current !== isGone) {
+    wasGone.current = isGone;
+    if (!isGone && engine.focused.get()?.id.startsWith(`${scope}/`) === true) {
+      isDone.current = false;
+      fell.current = undefined;
+    }
+  }
   useLayoutEffect(() => {
     if (isDone.current) return;
     const now = engine.focused.get();
     fell.current ??= { to: now };
-    if (entry === undefined) return;
+    if (entry === undefined && !isGone) return;
     isDone.current = true;
     const { to } = fell.current;
-    if (now === null || (now.id === to?.id && now.index === to.index)) engine.focus(scoped('main'));
-  }, [engine, scoped, entry]);
+    if (now === null || (now.id === to?.id && now.index === to.index)) {
+      engine.focus(scoped(isGone ? RAIL_PANEL : 'main'));
+    }
+  }, [engine, scoped, entry, isGone]);
 }
