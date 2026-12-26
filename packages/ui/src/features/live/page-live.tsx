@@ -7,8 +7,7 @@
 //   mouse, with its plate in the window. A window too narrow for two columns has a category button.
 // - One line stands over the channels off the laptop: how many there are, whose they are, or what loads. It
 //   keeps its height, so nothing moves when the words change.
-import type { GroupNote } from '@salon/core/app';
-import { writable, type ReadableStore } from '@salon/core/ports';
+import type { ReadableStore } from '@salon/core/ports';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
@@ -25,7 +24,7 @@ import { Foot } from './foot.tsx';
 import { useFailing } from './from.tsx';
 import styles from './frame.module.css';
 import type { LiveHost } from './live-host.ts';
-import type { AcrossAccounts, LiveEntry } from './live-view.ts';
+import type { LiveEntry } from './live-view.ts';
 import { ChannelList } from './page-list.tsx';
 import { CategorySelect, CategorySlot, useFooted, useLateWords } from './page-parts.tsx';
 import { nowNextAt } from './programmes.ts';
@@ -52,13 +51,6 @@ const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 const COLUMNS_QUERY = '(min-width: 800px)';
 /** The mouse rests this long on a row before the wall speaks of it. */
 const HOVER_MS = 150;
-
-const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
-/** The lists that aren't Salon's own: whole as they are. */
-const NO_SALON: NonNullable<AcrossAccounts<never>['salon']> = {
-  reading: writable(null),
-  waiting: writable([]),
-};
 
 interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
   /** The account the screen, or a failure on it, is about under All accounts; null: no words. */
@@ -190,10 +182,7 @@ function Page<E extends LiveEntry, R>(
   const into = useMainDefault(model, entry);
   const gone = useRailGone(model);
   const salon = model.across?.salon;
-  const lines = useSalonLines(
-    { notes: model.across?.notes ?? NO_NOTES, salon: salon ?? NO_SALON },
-    useStore(model.channels).length,
-  );
+  const lines = useSalonLines(model.across, useStore(model.channels).length);
   const awaited = useFooted(model.across);
   const footed = salon === undefined ? awaited : lines.length > 0;
   const onEnter = useEnterList(entry);
@@ -205,7 +194,7 @@ function Page<E extends LiveEntry, R>(
   const from = own ?? failing;
   const titleId = scoped('title');
   useFocusFollow(model);
-  useSwitchedFocus(props.switched, entry);
+  useSwitchedFocus(props.switched, entry, gone);
   useChoices(model);
 
   const frame = touch ? (
