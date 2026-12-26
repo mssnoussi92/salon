@@ -255,6 +255,8 @@ export interface Together {
   readonly badges: WritableStore<BadgeIndex>;
   /** The libraries by title: the favourites, each once. */
   readonly stars: WritableStore<readonly TitleRecords<Favourite>[]>;
+  /** The cards that were opened (`CardMemory.note`). */
+  readonly noted: Mock<(card: TitleCard) => void>;
   /** The libraries are read. */
   readonly loaded: WritableStore<{ readonly loaded: boolean }>;
   /** Three seconds: an account that hasn't answered lets the next one be asked. */
@@ -313,11 +315,14 @@ export function together(
   const takingPart = writable(accounts.map(({ id }) => id));
   const stars = writable<readonly TitleRecords<Favourite>[]>([]);
   const loaded = writable({ loaded: true });
+  const noted = vi.fn<(card: TitleCard) => void>();
   const lists = {
     titleCards,
     copyOf: (card: TitleCard) =>
       copiesInOrder(card, { accounts: takingPart.get(), languages: [] })[0] ?? card.sources[0],
+    byTitle: writable(true),
     cards: { state: loaded, favourites: { movie: stars, series: stars } },
+    cardMemory: { note: noted, of: () => undefined },
     library: { badges, progressOf: (key: ItemKey) => o.progress?.get(key) },
     titles: { movie: titles, series: titles },
   } as unknown as TogetherLists;
@@ -333,6 +338,7 @@ export function together(
   return {
     titles,
     takingPart,
+    noted,
     stars,
     loaded,
     overtake: () => sync(() => [...waits].forEach((fn) => fn())),

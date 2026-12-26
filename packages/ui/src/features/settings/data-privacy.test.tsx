@@ -201,6 +201,24 @@ describe('Clear watch progress', () => {
     expect(s.focused()).toBe('row.clear-progress');
   });
 
+  it('under All accounts it says every saved account, before and in the confirmation (US-71)', async () => {
+    const data = fakeData(fakeAccounts([account(1), account(2)]));
+    data.progressOfAll.set(true);
+    // No account in use: the row still acts on those saved.
+    const { s } = await onTvRows(data);
+    s.press('down');
+    expect(document.activeElement?.textContent).toContain('Every saved account');
+    s.press('ok');
+    const words = plain(dialog()?.textContent);
+    expect(words).toContain('Every resume point and Watched mark goes, for every saved account.');
+    expect(words).toContain('Favourites are kept.');
+    expect(words).not.toContain('other servers');
+    s.press('right');
+    s.press('ok');
+    await settle();
+    expect(data.clearProgress).toHaveBeenCalledOnce();
+  });
+
   it('with no account in use the row stays focusable but opens nothing', async () => {
     const data = fakeData(fakeAccounts([account(1)]));
     const { s } = await onTvRows(data);

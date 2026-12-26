@@ -3,8 +3,9 @@
 // episode plays from it, and the player's next episode comes from its catalogue too; its resume
 // point and watched marks are its own server's (US-69b). An account no longer saved never shows
 // the account in use's series. Placeholders only.
-import { itemKeyOf, type Progress } from '@salon/core/domain';
+import { itemKeyOf, type LibraryKey, type Progress } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from '../movie-detail/messages.en.ts';
@@ -130,4 +131,51 @@ describe('the series page of another account (AC3)', () => {
     expect(theirs.service.resumeAt(keyOf('102'))).toBeUndefined();
     expect(d.button('Play S1 E2')).toBeDefined();
   });
+});
+
+it('a series that two accounts have: one star, and an episode leaves Continue watching on both (US-71)', async () => {
+  const begun = (libraryKey: LibraryKey, id: string): Progress => ({
+    itemKey: itemKeyOf(libraryKey, 'episode', id),
+    libraryKey,
+    kind: 'episode',
+    seriesId: '42',
+    season: 1,
+    episode: 1,
+    positionSec: 600,
+    durationSec: 3000,
+    snapshot: { title: 'Series 42 · S01E01', year: 2019 },
+    watched: false,
+    updatedAt: 1,
+  });
+  const mine = testLibrary({ progress: [begun(ACCOUNT.libraryKey, '101')] });
+  const theirs = testLibrary({
+    libraryKey: OTHER.libraryKey,
+    progress: [begun(OTHER.libraryKey, '901')],
+  });
+  await Promise.all([mine.service.ready(), theirs.service.ready()]);
+  const byTitle = listsByTitle([
+    { ...ACCOUNT, service: mine.service },
+    { ...OTHER, service: theirs.service },
+  ]);
+  const item = { ...chosenShow('42'), title: 'Series 42', year: 2019 };
+  const copyOn = ({ id, libraryKey }: typeof ACCOUNT) => ({
+    accountId: id,
+    libraryKey,
+    item,
+    itemKey: itemKeyOf(libraryKey, 'series', '42'),
+    langHint: [],
+  });
+  byTitle.cardMemory.note({ key: 'shared', sources: [copyOn(ACCOUNT), copyOn(OTHER)] });
+  const { across } = fakeAcross(theirs.service, { byTitle });
+  const { d } = await start({ library: mine.service, across });
+  await d.choose(item);
+  sync(() => d.button(movieEn['movie.favourite']).click());
+  await settle();
+  expect([mine.stored.size, theirs.stored.size]).toEqual([1, 1]);
+  sync(() => d.button(movieEn['movie.actions']).click());
+  await settle();
+  sync(() => d.button(movieEn['movie.continue.remove']).click());
+  await settle();
+  expect(mine.service.continueWatching.get()).toEqual([]);
+  expect(theirs.service.continueWatching.get()).toEqual([]);
 });

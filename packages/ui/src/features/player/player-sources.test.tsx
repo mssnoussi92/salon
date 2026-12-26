@@ -265,7 +265,7 @@ async function setup(
     readonly uiMode?: UiMode;
     readonly locale?: 'fr-FR';
     readonly accounts?: readonly AccountView[];
-    /** The card met (CORE-20). Default: none, as while no screen notes one. */
+    /** The card met (CORE-20). Default: none, as when no screen noted one. */
     readonly card?: TitleCard;
     readonly player?: Pick<PlayerOptions, 'accounts' | 'services' | 'pages' | 'busyRetry'>;
   } = {},

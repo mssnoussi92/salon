@@ -4,8 +4,10 @@
 // account's server's (US-69b), read and written in its own library; a removed account's route opens
 // Home's place; one saved account: as before. Placeholders only.
 import { appError, AppFailure, itemKeyOf, type Progress } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountPages, PageAccount } from '../../shell/types.ts';
+import { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from './messages.en.ts';
@@ -218,5 +220,111 @@ describe('☆ and Resume on another server’s page (US-69b; ADR-0020 §10.5)', 
     load.mockClear();
     await d.open(ofOther);
     expect(load).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a film that two accounts have (US-71 AC7, AC8)', () => {
+  const FILM = { title: 'Film 42', year: 2021 };
+  const left = ({ libraryKey }: PageAccount, positionSec: number, updatedAt: number): Progress => ({
+    itemKey: itemKeyOf(libraryKey, 'movie', '42'),
+    libraryKey,
+    kind: 'movie',
+    positionSec,
+    durationSec: 6120,
+    snapshot: FILM,
+    watched: false,
+    updatedAt,
+  });
+  const MINE = itemKeyOf(ACCOUNT.libraryKey, 'movie', '42');
+  const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');
+
+  /** Its card met in a grid, played on both, on the other's last. */
+  async function shared(byTitle = true) {
+    const mine = testLibrary({ progress: [left(ACCOUNT, 300, 1)] });
+    const theirs = testLibrary({
+      libraryKey: OTHER.libraryKey,
+      progress: [left(OTHER, 2530, 2)],
+    });
+    await Promise.all([mine.service.ready(), theirs.service.ready()]);
+    const lists = listsByTitle(
+      [
+        { ...ACCOUNT, service: mine.service },
+        { ...OTHER, service: theirs.service },
+      ],
+      undefined,
+      writable(byTitle),
+    );
+    const item = chosenFilm('42');
+    lists.cardMemory.note({
+      key: 'shared',
+      sources: [
+        {
+          accountId: ACCOUNT.id,
+          libraryKey: ACCOUNT.libraryKey,
+          item,
+          itemKey: MINE,
+          langHint: [],
+        },
+        { accountId: OTHER.id, libraryKey: OTHER.libraryKey, item, itemKey: THEIRS, langHint: [] },
+      ],
+    });
+    const { across } = fakeAcross(theirs.service, { byTitle: lists });
+    const pair = await start({ library: mine.service, across });
+    return { ...pair, mine, theirs };
+  }
+  const star = (d: Detail): HTMLButtonElement => d.button(movieEn['movie.favourite']);
+
+  it('one star: set on one page, it is on the other’s, and taken off there it is off on both', async () => {
+    const { d, mine, theirs } = await shared();
+    await d.choose(chosenFilm('42'));
+    sync(() => star(d).click());
+    await settle();
+    expect([[...mine.stored.keys()], [...theirs.stored.keys()]]).toEqual([[MINE], [THEIRS]]);
+    d.press('back');
+    await d.open(ofOther);
+    expect(star(d).getAttribute('aria-pressed')).toBe('true');
+    sync(() => star(d).click());
+    await settle();
+    expect(star(d).getAttribute('aria-pressed')).toBe('false');
+    expect(mine.stored.size + theirs.stored.size).toBe(0);
+  });
+
+  it('one minute: this account’s page goes on from the other’s, and Remove takes it off both', async () => {
+    const { d, mine, theirs } = await shared();
+    await d.choose(chosenFilm('42'));
+    sync(() => d.button('Resume from 42:10').click());
+    await settle();
+    expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
+      accountId: ACCOUNT.id,
+      itemKey: MINE,
+      startAtSec: 2530,
+    });
+    d.press('back');
+    await settle();
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    sync(() => d.button(movieEn['movie.continue.remove']).click());
+    await settle();
+    expect(mine.service.progressOf(MINE)).toBeUndefined();
+    expect(theirs.service.progressOf(THEIRS)).toBeUndefined();
+  });
+
+  it('two quick presses on the star leave it as it was', async () => {
+    const { d, mine, theirs } = await shared();
+    await d.choose(chosenFilm('42'));
+    sync(() => star(d).click());
+    sync(() => star(d).click());
+    await settle();
+    expect(star(d).getAttribute('aria-pressed')).toBe('false');
+    expect(mine.stored.size + theirs.stored.size).toBe(0);
+  });
+
+  it('one account chosen: its own star and its own minute', async () => {
+    const { d, mine, theirs } = await shared(false);
+    await d.choose(chosenFilm('42'));
+    expect(d.button('Resume from 5:00')).toBeDefined();
+    sync(() => star(d).click());
+    await settle();
+    expect([mine.stored.size, theirs.stored.size]).toEqual([1, 0]);
   });
 });

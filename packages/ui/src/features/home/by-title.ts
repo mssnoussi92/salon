@@ -1,8 +1,8 @@
 // Home's rows by title (US-71 AC7, AC8; 05 §4.5; core's sources/cards/DESIGN.md §8, §11): what the
 // household's libraries hold, each film, episode and series once, whichever accounts have it. Each card
 // is a title's first record, the newest minute or the first star, so Home draws it as any record.
-import type { AccountItem, BadgeIndex, TitleRecords } from '@salon/core/app';
-import type { Favourite, ItemKey, Progress } from '@salon/core/domain';
+import type { AccountItem, BadgeIndex, OnAccount, TitleRecords } from '@salon/core/app';
+import type { AccountId, Favourite, ItemKey, Progress } from '@salon/core/domain';
 import { derived, type ReadableStore } from '@salon/core/ports';
 import type { TogetherLists } from '../../shell/types.ts';
 import type { HomeRecord } from './types.ts';
@@ -32,22 +32,34 @@ export interface TitleRows {
   remove(record: HomeRecord<Progress>): Promise<void>;
 }
 
-export function rowsByTitle(lists: TogetherLists): TitleRows {
+/** `named`: several accounts are shown, so a card says its own; one alone is named nowhere. */
+export function rowsByTitle(lists: TogetherLists, named: boolean): TitleRows {
   const { cards, library } = lists;
   /** Each card's title: the records that it stands for. */
   const titles = new WeakMap<Saved, TitleRecords<Saved>>();
+  const unnamed = new WeakMap<Saved, Saved>();
+  const cardOf = <T extends Saved>(record: OnAccount<T>): HomeRecord<T> => {
+    if (named) return record;
+    const known = unnamed.get(record);
+    if (known !== undefined) return known as T;
+    const card: { accountId?: AccountId } & Saved = { ...record };
+    delete card.accountId;
+    unnamed.set(record, card);
+    return card as T;
+  };
   const firsts = <T extends Saved>(of: ReadableStore<readonly TitleRecords<T>[]>): Row<T> =>
     derived(
       [of],
       ([all]) =>
         all.map((records) => {
-          titles.set(records[0], records);
-          return records[0];
+          const card = cardOf(records[0]);
+          titles.set(card, records as unknown as TitleRecords<Saved>);
+          return card;
         }),
       sameItems,
     );
   const recordsOf = <T extends Saved>(record: HomeRecord<T>): TitleRecords<T> =>
-    (titles.get(record) ?? [record]) as TitleRecords<T>;
+    (titles.get(record) ?? [record]) as unknown as TitleRecords<T>;
   const films = cards.favourites.movie;
 
   return {

@@ -109,7 +109,7 @@ function ownSource(
       dispose: () => undefined,
     };
   }
-  const titles = lists === null ? null : rowsByTitle(lists);
+  const titles = lists === null ? null : rowsByTitle(lists, false);
   const upNext = createUpNext({
     library: titles?.upNext ?? library,
     catalogueOf: () => catalogue,
@@ -197,7 +197,7 @@ function togetherSource(
   { takingPart }: HomeAccounts,
 ): HomeSource {
   const { library, live } = lists;
-  const titles = rowsByTitle(lists);
+  const titles = rowsByTitle(lists, true);
   const catalogues = createHomeCatalogues(accounts);
   const upNext = createUpNext({
     library: titles.upNext,

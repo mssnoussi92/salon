@@ -263,7 +263,7 @@ describe('the libraries by title (CORE-20)', () => {
     const [first, second] = two(t.saved);
     const lists = await t.across.load();
     if (lists === null) throw new Error('not loaded');
-    // The slot's own: no screen has them before US-71.
+    // The slot's own: the screens note them (US-71).
     const { cards, cardMemory } = lists;
     // Made with nothing read.
     expect(new Set(t.reads).size).toBe(2);
