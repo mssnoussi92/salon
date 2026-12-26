@@ -19,8 +19,6 @@ export const componentsEn = {
   'components.favourite': 'Favourite',
   /** Read by screen readers next to the ▶ of the channel playing now (05 §2.3). */
   'components.playing': 'Playing',
-  /** A category row whose list is being refreshed (05 §8.1 "refreshing dot"). */
-  'components.refreshing': 'Refreshing',
   /** The active account (05 §4.4). */
   'components.account.inuse': 'In use',
   /** An account row whose status is being refreshed (05 §4.4). */

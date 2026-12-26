@@ -13,7 +13,6 @@ export const componentsFr = {
   'components.details': 'Détails',
   'components.favourite': 'Favori',
   'components.playing': 'En lecture',
-  'components.refreshing': 'Actualisation',
   'components.account.inuse': 'Utilisé',
   'components.account.checking': 'Vérification…',
   'components.watched': 'Vu',

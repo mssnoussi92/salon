@@ -143,17 +143,15 @@ describe('Thread (05 §2.15)', () => {
     expect(thread?.style.getPropertyValue('--at')).toBe(place);
   });
 
-  it('three sizes, a card’s its own; `ink` on a light ground', () => {
+  it('three sizes, a card’s its own', () => {
     for (const size of ['card', 'small', 'player'] as const) {
       const thread = draw({ at: 0.5, size });
       for (const other of ['small', 'player'] as const) {
         expect(thread?.classList.contains(cls(threadStyles, other)), size).toBe(other === size);
       }
-      expect(thread?.classList.contains(cls(threadStyles, 'ink'))).toBe(false);
     }
-    const inked = draw({ at: 0.5, size: 'card', ink: true, class: 'extra' });
-    expect(inked?.classList.contains(cls(threadStyles, 'ink'))).toBe(true);
-    expect(inked?.classList.contains('extra')).toBe(true);
+    const placed = draw({ at: 0.5, size: 'card', class: 'extra' });
+    expect(placed?.classList.contains('extra')).toBe(true);
   });
 });
 

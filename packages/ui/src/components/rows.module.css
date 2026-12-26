@@ -240,16 +240,6 @@
   background-color: var(--color-accent);
 }
 
-/* The refreshing dot: a shape, with "Refreshing" for screen readers. */
-.dot {
-  flex-shrink: 0;
-  inline-size: var(--space-2);
-  block-size: var(--space-2);
-  margin-inline-start: var(--space-3);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-info);
-}
-
 /* ---- AccountRow (05 §4.4): the dot of the one in use, always there so nothing moves, then one grid. TV and
    desktop: the nickname over the host, then three columns of a set width (the status, the expiry,
    "In use"), so every row's chips line up as in the TV wireframe; ⋯ last where there's a pointer.

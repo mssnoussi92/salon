@@ -1,5 +1,5 @@
 // Cards and tiles (UI-02b; 05 §2.8, §2.11, §3.3, §4.7, §4.18, §7.3, §8.1): PosterCard,
-// ContinueCard, ChannelTile, SectionTile, and the skeletons a VirtualGrid or a rail shows while its
+// ChannelTile, SectionTile, and the skeletons a VirtualGrid or a rail shows while its
 // first page loads. A card is one control named from its visible content in reading order
 // (05 §7.3): its words come first in the document and the art is drawn above them. Focused: the
 // frame around the picture, scale 1.08 and the lamp's halo behind it (TV); pressed: the pressed scale.
@@ -48,8 +48,6 @@ export interface PosterCardProps extends CardAccountProps {
   readonly title: string;
   /** Kept at the end of the title line: the year (05 §4.7). */
   readonly year?: string;
-  /** Under the title: "32 min left", "S01 E04" (Home rails). */
-  readonly subLabel?: string;
   /** The poster URL; omitted or failed: the ornament, with the title and the year on its plate. */
   readonly art?: string;
   /** Language chips at the top-start corner, two at most (05 §4.18). */
@@ -59,16 +57,14 @@ export interface PosterCardProps extends CardAccountProps {
   /** The Watched tick at the top end, named "Watched" (05 §2.3, §4.18). */
   readonly watched?: boolean;
   /**
-   * Watch progress from 0 to 1, the thread at the picture's foot. It is a shape only: the sub-label
-   * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
+   * Watch progress from 0 to 1, the thread at the picture's foot. It is a shape only: "In progress"
+   * for screen readers (05 §2.3, §7.2).
    */
   readonly progress?: number;
   /** The ornament's arrangement after its own (`Ornament`): the card before it draws the same. */
   readonly next?: boolean;
   /** No words under the picture: they are for screen readers, and the wall says them (05 §2.16). */
   readonly bare?: boolean;
-  /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
-  readonly menuRoom?: boolean;
   readonly onSelect?: () => void;
 }
 
@@ -105,8 +101,7 @@ export function PosterCard(props: PosterCardProps) {
         <AccountLine account={props.account} />
         {/* "The Long Film Title, 2019, French, subtitled, 32 minutes left" (05 §4.18). */}
         <LanguageChipNames chips={chips} />
-        {props.subLabel !== undefined && <span class={styles.subLabel}>{props.subLabel}</span>}
-        {props.subLabel === undefined && progress !== undefined && (
+        {progress !== undefined && (
           <span class={UTILITY_CLASSES.visuallyHidden}>{t('components.inprogress')}</span>
         )}
       </span>
@@ -127,7 +122,7 @@ export function PosterCard(props: PosterCardProps) {
           )}
         </Slot>
         <span class={styles.overlay}>
-          <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
+          <span class={styles.overlayTop}>
             <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
             <span class={styles.overlayEnd}>
               {badge !== undefined && <PlayabilityBadge text={badge} />}
@@ -197,17 +192,6 @@ export function EpisodeCard(props: EpisodeCardProps) {
       </span>
     </button>
   );
-}
-
-export interface ContinueCardProps extends Omit<PosterCardProps, 'progress' | 'subLabel'> {
-  readonly progress: number;
-  /** "32 min left", "S01 E04 · 12 min left". */
-  readonly subLabel: string;
-}
-
-/** A Continue watching card: the poster, its thread and a sub-label (05 §8.1 ContinueCard). */
-export function ContinueCard(props: ContinueCardProps) {
-  return <PosterCard {...props} />;
 }
 
 /** A poster card's skeleton: the poster shape and a title bar, never focusable (05 §4.15.1). */

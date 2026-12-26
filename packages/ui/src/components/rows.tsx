@@ -109,8 +109,6 @@ export interface CategoryRowProps {
   readonly selected?: boolean;
   /** A row under another one, set in: a country of the entry above (US-72). */
   readonly under?: boolean;
-  /** Its list is refreshing: a dot, "Refreshing" for screen readers (05 §8.1). */
-  readonly refreshing?: boolean;
   readonly onSelect?: () => void;
 }
 
@@ -131,11 +129,6 @@ export function CategoryRow(props: CategoryRowProps) {
       <span class={styles.words}>
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
       </span>
-      {props.refreshing === true && (
-        <span class={styles.dot}>
-          <span class={visuallyHidden}>{t('components.refreshing')}</span>
-        </span>
-      )}
     </button>
   );
 }
@@ -161,9 +154,7 @@ export interface AccountRowProps {
    * the account in use.
    */
   readonly view?: { readonly shown: boolean; readonly word: string };
-  /** Its status is being refreshed: the old values stay, with "Checking…" (05 §4.4). */
-  readonly checking?: boolean;
-  /** Tertiary words in "Checking…"'s place: "Switching…", "Couldn't check just now". */
+  /** Tertiary words by the host: "Checking…", "Switching…", "Couldn't check just now". */
   readonly note?: string;
   /**
    * OK, a click or a tap opens the account's menu (05 §4.4): `aria-haspopup`, and ⋯ at the row's
@@ -191,11 +182,9 @@ function AccountExpiry({ expiry }: { readonly expiry: string | StatusBadgeProps 
  */
 export function AccountRow(props: AccountRowProps) {
   const { t } = useTranslator();
-  const { status, expiry, menu, view } = props;
+  const { status, expiry, menu, view, note } = props;
   const inUse = props.inUse === true;
   const marked = view?.shown ?? inUse;
-  const note =
-    props.note ?? (props.checking === true ? t('components.account.checking') : undefined);
   return (
     <button
       {...props.control}

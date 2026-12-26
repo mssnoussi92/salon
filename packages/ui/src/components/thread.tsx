@@ -9,17 +9,15 @@ export interface ThreadProps {
   readonly at: number;
   /** `card` on a picture, `small` on a small card or in a row, `player` there and on a film's page. */
   readonly size: 'card' | 'small' | 'player';
-  /** On a light ground (the main key): ink. In a focused control on TV the tokens are ink already. */
-  readonly ink?: boolean;
   /** The place its screen gives it. */
   readonly class?: string | undefined;
 }
 
-export function Thread({ at, size, ink = false, class: className }: ThreadProps) {
+export function Thread({ at, size, class: className }: ThreadProps) {
   const part = Math.min(1, Math.max(0, Number.isFinite(at) ? at : 0));
   return (
     <span
-      class={cx(styles.thread, styles[size], ink && styles.ink, className)}
+      class={cx(styles.thread, styles[size], className)}
       dir="ltr"
       aria-hidden="true"
       style={{ '--at': String(part) }}

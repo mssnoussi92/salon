@@ -26,7 +26,6 @@ export const browseFr = {
   'browse.series.favourites.empty':
     'Aucune série favorite pour l’instant. Ouvrez une série et choisissez Favori.',
 
-  'browse.category': 'Catégorie',
   'browse.sort': 'Tri',
   'browse.sort.title': 'Trier par',
   'browse.sort.provider': 'Ordre du fournisseur',

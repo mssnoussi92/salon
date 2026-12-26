@@ -209,11 +209,6 @@
   margin-inline-end: var(--space-2);
 }
 
-/* The label read, not shown (`labelHidden`, UI-06b): the value starts at the button's padding. */
-.labelHidden .selectValue {
-  margin-inline-start: 0;
-}
-
 /* A value that is outside text and can run long (`truncate`: a track's or a subtitle file's name,
    PLY-07a): one line, cut with an ellipsis at a reading width, and narrower still when the row
    runs short of room, so the trigger never leaves the screen or grows to three lines. The label

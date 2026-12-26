@@ -49,7 +49,6 @@ export const ICON_NAMES = [
   'sort',
   'phone',
   'lock',
-  'wifi-off',
   'server',
   'refresh',
   'trash',

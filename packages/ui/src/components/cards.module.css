@@ -150,19 +150,6 @@
   color: var(--color-text-secondary);
 }
 
-/* "32 min left", "S02E04 · 12 min left" (UX §4.5): at most the two lines a rail keeps under the
-   title for it (Home's layouts.ts), cut with an ellipsis; "S01E04 · il reste 1 h 52 min" took a
-   third on a TV poster, over the next row (CHORE-UI-9). The card's name keeps the whole label. */
-.subLabel {
-  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
 /* The thread at the picture's foot: clear of its edges and of its round corners (UX §2.15). */
 .thread {
   display: block;
@@ -227,12 +214,6 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-}
-
-/* A 32 px disc of the screen's stands over the top end, 6 px from the art's edge (Home's ⋯, US-40):
-   the chips wrap before it, a chip's gap away. */
-.menuRoom {
-  padding-inline-end: calc(2.375rem - var(--space-2) + var(--space-1));
 }
 
 /* At the top end with or without chips before it (UX §4.18: "The playability badge and the

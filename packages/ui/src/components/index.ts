@@ -20,19 +20,8 @@ export type {
 } from './badges.tsx';
 export { Button, ToggleButton } from './button.tsx';
 export type { ButtonProps, ButtonVariant, ToggleButtonProps } from './button.tsx';
-export {
-  ChannelTile,
-  ContinueCard,
-  PosterCard,
-  PosterCardSkeleton,
-  SectionTile,
-} from './cards.tsx';
-export type {
-  ChannelTileProps,
-  ContinueCardProps,
-  PosterCardProps,
-  SectionTileProps,
-} from './cards.tsx';
+export { ChannelTile, PosterCard, PosterCardSkeleton, SectionTile } from './cards.tsx';
+export type { ChannelTileProps, PosterCardProps, SectionTileProps } from './cards.tsx';
 export { OptionsMenu, SegmentedTabs, Select, Switch, Tab } from './choice.tsx';
 export type {
   MenuOption,

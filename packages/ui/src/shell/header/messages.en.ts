@@ -11,8 +11,6 @@ export const headerEn = {
   /** The tab band's accessible name (05 §7.3). */
   'header.sections': 'Sections',
 
-  /** Read before the expiry chip's countdown: "Expires in 23 h 41 min" (US-09 AC1). */
-  'header.expiry.in': 'Expires in',
   /** The countdown's last minute, in the chip and after "expires in" (US-09; 05 §7.6). */
   'header.expiry.last': 'less than a minute',
   'header.expired': 'Expired',
@@ -22,8 +20,6 @@ export const headerEn = {
   /** Two or more saved accounts: the control names the view (US-69; 05 §4.4). */
   'header.view.all': 'All accounts',
   'header.view.showing': (view: string) => `Showing: ${view}`,
-  /** Read before the countdown under All accounts: "“Backup” expires in 3 d 4 h" (US-69 AC6). */
-  'header.expiry.of': (name: string) => `“${name}” expires in`,
   /**
    * On touch and the laptop, after the view in the accounts control's name (05 §4.4), what its mark can't
    * say: "All accounts, “Backup” ends in 3 d 4 h"; the account's name only under All accounts.

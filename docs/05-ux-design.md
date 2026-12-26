@@ -3515,18 +3515,17 @@ Components are named as the design system names them in code. Each lists its sta
 | `Switch` | ✓ off / on, with the word | ✓ | ✓ | — | ✓ | — | — |
 | `Tab` (TopNav, BottomTabBar, SideRail item) | ✓ | ✓ | ✓ | ✓ current section | — | — | — |
 | `PosterCard` | ✓ art + title line | ✓ ring + scale 1.08 | ✓ | — | — | ✓ skeleton | ✓ initials tile |
-| `ContinueCard` (poster + progress + sub-label) | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `ChannelTile` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `SectionTile` (Home browse tiles) | ✓ | ✓ white fill | ✓ | — | — | — | — |
 | `ChannelRow` (+ star button on touch and desktop; on the TV a mark, J6) | ✓ | ✓ row; the star on desktop | ✓ | ✓ playing (▶) | — | ✓ skeleton row | ✓ initials logo |
 | `EpisodeRow` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
-| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | ✓ refreshing dot | — |
+| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | — | — |
 | `AccountRow` | ✓ | ✓ | ✓ | ✓ in use | — | ✓ "Checking…" | ✓ status chip |
 | `SettingsRow` (value, chevron or switch) | ✓ | ✓ | ✓ | — | ✓ | — | — |
 | `TextField` (text, URL, password) | ✓ | ✓ (TV: not editing) | — | — | ✓ | — | ✓ message under the field |
 | `TextField` editing (TV) | — | ✓ caret, keyboard open, ring stays | — | — | — | — | — |
 | `CodeInput` (6 digits, phone) | ✓ | ✓ per digit | — | — | — | ✓ sending | ✓ "Code expired" |
-| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | ✓ | — | — |
+| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | — | — | — |
 | `SeekBar` | ✓ | ✓ thumb enlarged, time label | — | — | ✓ live (hidden) | ✓ buffering marker | — |
 | `CheckRow` (S20 review list) | ✓ ticked / not ticked (shape), "Changed by you" | ✓ | ✓ | (ticked) | — | ✓ skeleton row | — |
 | `SegmentedTabs` (S20 section counts) | ✓ label + count | ✓ | ✓ | ✓ accent bar | — | ✓ "–" count | ✓ "–" count, panel in the pane |

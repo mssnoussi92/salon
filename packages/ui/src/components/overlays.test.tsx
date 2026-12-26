@@ -240,13 +240,11 @@ describe('SeekBar', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
-  it('buffering: busy, with the marker; live: no seek bar', () => {
+  it('buffering: busy, with the marker', () => {
     k = kit();
     k.show(bar({ buffering: true }));
     expect(k.item('seek').getAttribute('aria-busy')).toBe('true');
     expect(byClass(k.item('seek'), spinnerStyles, 'spinner')).not.toBeNull();
-    k.show(bar({ live: true }));
-    expect(k.host.querySelector('[role="slider"]')).toBeNull();
   });
 
   it('an unknown length draws an empty bar', () => {

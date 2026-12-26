@@ -31,8 +31,6 @@ export const browseEn = {
   'browse.movie.favourites.empty': 'No favourite films yet. Open a film and choose Favourite.',
   'browse.series.favourites.empty': 'No favourite series yet. Open a series and choose Favourite.',
 
-  /** The phone's category picker (05 §4.7: "Category ▾ opens the category sheet"). */
-  'browse.category': 'Category',
   /** Sorting within a category (US-26 AC3). */
   'browse.sort': 'Sort',
   /** The sort menu's title (CHORE-UI-9): its own words, not the select's label. */
