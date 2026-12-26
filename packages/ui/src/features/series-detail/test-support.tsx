@@ -54,6 +54,7 @@ import {
   type FakePlayback,
   type ManualClock,
 } from '../player/test-support.tsx';
+import type { SeriesDetailDeps } from './types.ts';
 import { seriesDetailFeature, type SeriesDetailFeature } from './index.ts';
 
 export { ACCOUNT, cached, categories, deferred, seriesList } from '../browse/test-support.tsx';
@@ -252,6 +253,8 @@ export interface ShowOptions {
   readonly accounts?: AccountPages;
   /** What they have together (US-69b): another server's library; none by default. */
   readonly across?: AcrossAccounts;
+  /** `SeriesDetailDeps.sources` (US-71): none by default. */
+  readonly sources?: SeriesDetailDeps['sources'];
 }
 
 /** The shell with Series at `/series`, the series page it opens, and the player. No header. */
@@ -267,7 +270,11 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
   const player = playerFeature({ uiMode, session: { active } });
-  const feature = seriesDetailFeature({ session: { active }, player });
+  const feature = seriesDetailFeature({
+    session: { active },
+    player,
+    ...(options.sources === undefined ? {} : { sources: options.sources }),
+  });
   const shell = createShell({
     env: { staging: false },
     clock,

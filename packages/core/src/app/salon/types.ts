@@ -12,6 +12,7 @@ import type {
   CatalogueKind,
   Category,
   CountryId,
+  FilmYear,
   PlatformId,
   SalonCategory,
   SalonCategoryId,
@@ -178,6 +179,25 @@ export interface SalonRails {
   dispose(): void;
 }
 
+/** What the indexes add to a rail of films or of series (./index-entries.ts). */
+export interface IndexEntries {
+  /**
+   * By the ID of an entry that no list says: `there`; `may`: nobody has said it, so it doesn't come, but
+   * one that is there stays; `no`: no account shows its language, or adult titles.
+   */
+  now(): (id: SalonCategoryId) => 'there' | 'may' | 'no';
+  /**
+   * Asks for what the rail lacks: `hasList` says which entries it has by their names. `changed`: something
+   * was found. It ends by itself, and never rejects.
+   */
+  ask(
+    hasList: (id: SalonCategoryId) => boolean,
+    year: FilmYear,
+    signal: AbortSignal,
+    changed: () => void,
+  ): Promise<void>;
+}
+
 /** What the plan has to know of a member besides its category. In memory only: never in a log. */
 export interface ServerMember {
   readonly member: CategoryGroupMember;
@@ -249,6 +269,12 @@ export type SalonReadState<Row> =
        * (`SmartCards.waiting`). Absent: none.
        */
       readonly waiting?: number;
+      /**
+       * The rows under a year (`SalonEntryTitles`), beside the entry's own `narrowBy`: the themes whose
+       * genres its indexes have counted. They come once, all together, after the first cards. Absent:
+       * none, or not known yet, or no index says it.
+       */
+      readonly narrowBy?: readonly SalonRow[];
     }
   /** No list came: the first account that was asked, and why. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
@@ -331,11 +357,16 @@ export interface SalonTitles {
    * a list adds cards after them or copies to them. The same array, or what was read is let go.
    */
   open(kind: TitleKind, lists: CategoryGroup, after?: readonly TitleCard[]): SalonTitlesVisit;
+  /** Known, in the entry that was open last, to hold a copy marked adult: no other card is out. */
+  isLeftOut(card: TitleCard): boolean;
   /** Lets the cards go, kept for a Back or open (`TitleCards.forget`). */
   forget(): void;
 }
 
 export interface ReadingLimits {
+  /** Between two questions of a rail to the indexes, and how many in one opening (./index-entries.ts). */
+  readonly railQuestionEveryMs: number;
+  readonly railQuestions: number;
   /** One list at a time a server, and this many servers. */
   readonly serversAtOnce: number;
   /**

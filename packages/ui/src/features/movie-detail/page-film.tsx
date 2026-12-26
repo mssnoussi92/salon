@@ -43,7 +43,7 @@ import {
   type Neighbours,
 } from './film-parts.tsx';
 import { creditsOf, metaOf } from './meta.ts';
-import { MoreKey, useMore } from './more-sheet.tsx';
+import { MoreKey, useMore, useSeveral } from './more-sheet.tsx';
 import type { DetailState, MovieDetailModel } from './movie-detail-model.ts';
 import styles from './page-film.module.css';
 import {
@@ -120,6 +120,8 @@ function useSmallKeys(props: {
   readonly playable: Playable | null;
   readonly point: ResumePoint | null;
   readonly led: boolean;
+  /** Opens Sources, where they are a key. */
+  readonly onSources?: () => void;
 }) {
   const { t } = useTranslator();
   const { model, point } = props;
@@ -142,6 +144,14 @@ function useSmallKeys(props: {
       label: t('movie.favourite'),
       pressed: on,
       onPress: () => void favourite.toggle(),
+    });
+  }
+  if (props.onSources !== undefined) {
+    keys.push({
+      id: 'sources',
+      icon: 'server' as const,
+      label: t('player.options.sources'),
+      onPress: props.onSources,
     });
   }
   if (props.led) {
@@ -183,8 +193,25 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
   const { point, playable, about, rows, lead } = useFilm(props);
   const chips = useStore(model.chips);
   const end = useEnd(state, point);
-  const { onOpen } = useMore({ sheet: 'movie-more', title: item?.title ?? '', rows });
-  const keys = useSmallKeys({ model, playable, point, led: lead !== null });
+  // The phone has Sources as a key of the table, the Fold in ⋯ More (05 §4.8).
+  const keyed = !pages;
+  const { sources } = model;
+  const name = item?.title ?? '';
+  const { onOpen } = useMore({
+    sheet: 'movie-more',
+    title: name,
+    rows,
+    sources: keyed ? null : sources,
+  });
+  const copies = useMore({ sheet: 'movie-sources', title: name, rows: [], sources });
+  const several = useSeveral(sources);
+  const keys = useSmallKeys({
+    model,
+    playable,
+    point,
+    led: lead !== null,
+    ...(keyed && several ? { onSources: copies.onOpen } : {}),
+  });
   const words = usePlayWords(playable, point);
   const share = shareOf(point);
   const main: SlotKey =
@@ -351,7 +378,7 @@ function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
           onPress={() => void model.startOver()}
         />
       )}
-      <MoreKey sheet="movie-more" title={item?.title ?? ''} rows={rows} />
+      <MoreKey sheet="movie-more" title={item?.title ?? ''} rows={rows} sources={model.sources} />
       <Button
         id="back"
         label={t('movie.back')}

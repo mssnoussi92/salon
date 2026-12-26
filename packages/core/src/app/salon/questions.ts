@@ -33,6 +33,9 @@ const LANGUAGES_OF: Readonly<Partial<Record<SalonGroup, readonly SmartLanguage[]
   sub: ['sub'],
 };
 
+/** US-64's "Top rated". */
+const TOP_RATED: SmartWhere = { ratingMin: 8 };
+
 /**
  * `SalonEntry.where`. Null: only a list's name can say it. `year`: this one. `folded`: the themes that
  * stand in "Others", whose genres are asked for there.
@@ -49,7 +52,8 @@ export function whereOfEntry(
   const languages = LANGUAGES_OF[group];
   const inGroup = languages === undefined ? {} : { languages };
   if (typeof about === 'number') return { ...inGroup, yearFrom: about, yearTo: about };
-  // Only the years are of all languages together, and nobody can ask for the others by title.
+  if (about === 'top') return TOP_RATED;
+  // Only these and the years are of all languages together, and nobody can ask for the others by title.
   if (group === 'all' || group === 'other') return null;
   if (about === 'general') return inGroup;
   if (about === 'new') return { ...inGroup, yearFrom: year - FILM_YEARS + 1 };

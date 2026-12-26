@@ -53,13 +53,4 @@ describe('the bounds', () => {
 // R1 to R10 and R12 are tests since PR 3a, in ./live-reading.test.ts; R11 since PR 3b, in
 // ./title-reading.test.ts.
 
-// X1 to X3, X5, X6a to X6c, X7 and X7a are tests since PR 6a, in ./entry-titles.test.ts.
-
-describe('PR 6b, the films and series of the indexes (ADR-0024 §6)', () => {
-  it.todo('X4 the genres of a year are those that every index asked has counted');
-  it.todo('X4a a year in French: the language and the year together, with its own genres');
-  it.todo('X6 the presets of US-64 are entries of this list, and nowhere else');
-  it.todo(
-    'X6d an index knows of titles marked adult and no list is adult: the adult entry is there',
-  );
-});
+// X1 to X7a are tests since PR 6a and 6b, in ./entry-titles.test.ts; X6 and X6d in ./index-entries.test.ts.
