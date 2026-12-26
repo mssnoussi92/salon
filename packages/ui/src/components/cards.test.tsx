@@ -16,12 +16,7 @@ import {
   WatchedBadge,
 } from './badges.tsx';
 import styles from './cards.module.css';
-import {
-  ChannelTile,
-  PosterCard,
-  PosterCardSkeleton,
-  SectionTile,
-} from './cards.tsx';
+import { ChannelTile, PosterCard, PosterCardSkeleton, SectionTile } from './cards.tsx';
 import type { ControlBinding } from './control.ts';
 import ornamentStyles from './ornament.module.css';
 import pictureStyles from './picture.module.css';
