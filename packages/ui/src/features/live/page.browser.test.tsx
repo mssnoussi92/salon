@@ -12,6 +12,7 @@ import { byClass } from '../../components/test-support.tsx';
 import { atRest } from '../../shell/test-support.tsx';
 import { liveFr } from './messages.fr.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
+import frame from './frame.module.css';
 import styles from './page.module.css';
 import {
   cached,
@@ -138,8 +139,8 @@ describe.each(['phone', 'small', 'fold'] as const)('touch, the %s', (size) => {
 
   it('the last channel stops over the table, whose corners show the rows under it', async () => {
     const l = await open(size);
-    const scroller = byClass(l.host, styles, 'main')?.querySelector<HTMLElement>(
-      `.${styles['scroller'] ?? 'none'}`,
+    const scroller = byClass(l.host, frame, 'main')?.querySelector<HTMLElement>(
+      `.${frame['scroller'] ?? 'none'}`,
     );
     if (scroller === null || scroller === undefined) throw new Error('no list');
     const table = box(l.host.querySelector('[data-focus-id$="/table"]')?.parentElement);
@@ -174,7 +175,7 @@ describe('a household’s 1,400 categories', () => {
 
   it('the phone’s chips: the open one in the middle; a fling moves them, a tap opens one', async () => {
     const l = await open('phone', 1400, 900);
-    const strip = byClass(l.host, styles, 'strip');
+    const strip = byClass(l.host, frame, 'strip');
     const view = box(strip);
     const chip = openOne(l, '[data-focus-id$="/slot"]');
     expect(chip.left).toBeGreaterThan(view.left);
@@ -200,7 +201,7 @@ describe('a household’s 1,400 categories', () => {
     for (const size of ['fold', 'laptop'] as const) {
       const l = await open(size, 1400, 900);
       const rail = l.host.querySelector('main nav');
-      const scroller = rail?.querySelector<HTMLElement>(`.${styles['scroller'] ?? 'none'}`);
+      const scroller = rail?.querySelector<HTMLElement>(`.${frame['scroller'] ?? 'none'}`);
       if (rail === null || scroller === null || scroller === undefined) throw new Error('no rail');
       const row = openOne(l, 'main nav');
       expect(row.top, size).toBeGreaterThanOrEqual(box(rail).top);
@@ -242,7 +243,7 @@ describe('the categories’ sheet', () => {
       sync(() => l.button(liveFr['live.category.all']).click());
       await atRest();
       const dialog = document.querySelector('[role="dialog"]');
-      const list = box(byClass(dialog ?? document, styles, 'sheetList'));
+      const list = box(byClass(dialog ?? document, frame, 'sheetList'));
       const all = [...(dialog?.querySelectorAll('[role="listitem"], li') ?? [])];
       expect(all[0]?.textContent).toBe('Category 1');
       expect(box(all[0]).top).toBeGreaterThanOrEqual(list.top);

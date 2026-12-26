@@ -1,11 +1,13 @@
-// The categories on the phone, the Fold and the laptop (UI-17; 05 §4.6, §3.5): a list on the Fold's first
-// page and at the start of the laptop's table; elsewhere a sheet with the whole list and a filter field,
+// The categories on the phone, the Fold and the laptop (UI-17, UI-15; 05 §4.6, §4.7, §3.5), the same
+// component for Live TV, Movies and Series: a list on the first page of the Fold's Live TV and at the start
+// of the laptop's table; elsewhere a sheet with the whole list and a filter field,
 // because a household's accounts together have over a thousand. The open one is a key on touch and has the
 // lamp's dot on the laptop; Favourites has a ★. A category's own choice, Hide, is a long press on touch; on
 // the laptop its ⋯, a right click or the keyboard's menu key.
+// It reads a `CategoryModel` and nothing else of a screen, and an entry is drawn from its name alone.
 // Of Salon's own categories (US-72) each says its language, "Arabic · Sport", and the countries are rows
 // under the open entry, set in. A heading over each language, and a count, come with PR 7.
-import type { InputEvent } from '@salon/core/ports';
+import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
@@ -24,9 +26,9 @@ import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { isFavourites } from './lists.ts';
-import type { LiveEntry, LiveTv } from './live-view.ts';
-import styles from './page.module.css';
-import { entryKey, selectedIn, useCategoryName, type ModelProps } from './rules.tsx';
+import styles from './frame.module.css';
+import type { LiveEntry, RailState } from './live-view.ts';
+import { entryKey, selectedIn, useCategoryName } from './rules.tsx';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
@@ -49,6 +51,22 @@ const LAPTOP_LIST: ListLayout = {
   padding: { start: 8, end: 8, cross: 8 },
 };
 
+/** The entries, the open one, and what one can do with one: Live TV's model, Movies' and Series'. */
+export interface CategoryModel<E extends LiveEntry> {
+  readonly rail: ReadableStore<RailState<E>>;
+  readonly selected: ReadableStore<E | null>;
+  select(entryId: string): void;
+  /** Whether it has options: Favourites has none. */
+  canHide(entry: E | null): boolean;
+  hide(entry: E): void;
+}
+
+export interface CategoriesProps<E extends LiveEntry> {
+  readonly model: CategoryModel<E>;
+  /** What the list is called: "Channel categories", "Film categories". */
+  readonly label: string;
+}
+
 interface TileActs<E> {
   /** After the choice: the sheet closes. */
   readonly then?: () => void;
@@ -56,7 +74,7 @@ interface TileActs<E> {
   readonly options?: (entry: E) => void;
 }
 
-function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>, acts: TileActs<E> = {}) {
+function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileActs<E> = {}) {
   const { then, options } = acts;
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
@@ -116,8 +134,8 @@ function CategoryWaiting() {
  * list goes only where the focus goes, and the focus starts on the rail only while the channels load:
  * with the channels there at once it would stay at the top. Once, then the rail is the hand's.
  */
-function useOpenInView<E extends LiveEntry, R>(
-  model: LiveTv<E, R>,
+function useOpenInView<E extends LiveEntry>(
+  model: CategoryModel<E>,
   shown: readonly E[],
   layout: ListLayout,
 ): { readonly current: HTMLElement | null } {
@@ -126,7 +144,7 @@ function useOpenInView<E extends LiveEntry, R>(
   const selected = useStore(model.selected);
   useLayoutEffect(() => {
     const scroller = nav.current?.querySelector<HTMLElement>(`.${styles.scroller ?? ''}`);
-    const index = selected === null ? -1 : shown.indexOf(selected);
+    const index = shown.findIndex(({ id }) => id === selected?.id);
     if (placed.current || index === -1 || scroller === null || scroller === undefined) return;
     placed.current = true;
     const pitch = layout.tileSize + layout.gap;
@@ -141,16 +159,15 @@ function useOpenInView<E extends LiveEntry, R>(
   return nav;
 }
 
-/** The categories beside the channels: the Fold's first page, the start of the laptop's table. */
-export function CategoryRail<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & {
+/** The categories beside what the open one holds: the Fold's first page, the start of the laptop's table. */
+export function CategoryRail<E extends LiveEntry>(
+  props: CategoriesProps<E> & {
     readonly touch: boolean;
-    /** OK on a category: into the channels, once they are drawn. */
+    /** OK on a category: into what it holds, once that is drawn. */
     readonly onEnter: () => void;
   },
 ) {
-  const { model, touch, onEnter } = props;
-  const { t } = useTranslator();
+  const { model, label, touch, onEnter } = props;
   const rail = useStore(model.rail);
   const shown: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const options = useCategoryOptions<E>((category) => model.hide(category));
@@ -176,7 +193,6 @@ export function CategoryRail<E extends LiveEntry, R>(
     }
     return true;
   };
-  const label = t('live.categories');
   const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
   const nav = useOpenInView(model, shown, layout);
   return (
@@ -203,7 +219,7 @@ export function CategoryRail<E extends LiveEntry, R>(
 
 // ---- The whole list in a sheet ----
 
-const CATEGORY_SHEET = 'live-categories';
+const CATEGORY_SHEET = 'categories-sheet';
 /** The sheet's full list and its filtered list: each its own focus memory (05 §5.5). */
 const SHEET_ALL = `${CATEGORY_SHEET}.list`;
 const SHEET_FOUND = `${CATEGORY_SHEET}.found`;
@@ -264,10 +280,10 @@ function useSheetRoom(box: { readonly current: HTMLElement | null }): number {
  * clearing the filter brings the full list back where it was, not on a match; each new filter starts its
  * matches at the top.
  */
-function CategorySheet<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly close: () => void },
+function CategorySheet<E extends LiveEntry>(
+  props: CategoriesProps<E> & { readonly close: () => void },
 ) {
-  const { model, close } = props;
+  const { model, label, close } = props;
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const touch = useUiMode() === 'touch';
@@ -298,7 +314,6 @@ function CategorySheet<E extends LiveEntry, R>(
     if (typed === '' && text !== '') engine.forget(scoped(SHEET_FOUND));
     setTyped(text);
   };
-  const title = t('live.categories');
   // One box of a set size (the virtualiser needs one) for the rows and for "No category matches".
   const box = useRef<HTMLDivElement>(null);
   const room = useSheetRoom(box);
@@ -306,7 +321,7 @@ function CategorySheet<E extends LiveEntry, R>(
     <Sheet
       id={CATEGORY_SHEET}
       titleId={`${CATEGORY_SHEET}-title`}
-      title={title}
+      title={label}
       onClose={close}
       defaultChild={listId}
     >
@@ -330,7 +345,7 @@ function CategorySheet<E extends LiveEntry, R>(
               items={shown}
               itemKey={entryKey}
               Tile={Tile}
-              label={title}
+              label={label}
               layout={touch ? TOUCH_LIST : LAPTOP_LIST}
               entryIndex={() => selectedIn(model, shown)}
               // Back closes a sheet at once (05 §5.2 rule 2): not to the first row before (rule 7b).
@@ -347,8 +362,9 @@ function CategorySheet<E extends LiveEntry, R>(
 }
 
 /** Opens the whole list; `changed` hears whether it is open. */
-export function useCategorySheet<E extends LiveEntry, R>(
-  model: LiveTv<E, R>,
+export function useCategorySheet<E extends LiveEntry>(
+  model: CategoryModel<E>,
+  label: string,
 ): { readonly open: () => void; readonly expanded: boolean } {
   const { overlays } = useApp();
   const [expanded, setExpanded] = useState(false);
@@ -358,10 +374,10 @@ export function useCategorySheet<E extends LiveEntry, R>(
       overlays.openDialog({
         labelledBy: `${CATEGORY_SHEET}-title`,
         onClose: () => setExpanded(false),
-        render: (close) => <CategorySheet model={model} close={close} />,
+        render: (close) => <CategorySheet model={model} label={label} close={close} />,
       });
     },
-    [overlays, model],
+    [overlays, model, label],
   );
   return { open, expanded };
 }

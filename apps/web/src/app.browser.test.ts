@@ -73,6 +73,9 @@ const HOME = 'Home';
 const heading = (): string | null | undefined =>
   document.querySelector(`#app main section[aria-label="${HOME}"]`)?.getAttribute('aria-label') ??
   document.querySelector('#app h1')?.textContent;
+/** The open category of Movies or Series and its count: the page's own heading, under the wall (UI-15). */
+const listHeading = (): string | null | undefined =>
+  document.querySelector('#app main section > div > h2')?.textContent;
 
 function button(text: string): HTMLButtonElement {
   const found = [...document.querySelectorAll<HTMLButtonElement>('#app button')].find(
@@ -282,7 +285,7 @@ describe('the walking skeleton against the mock provider', () => {
     // Movies (US-26) opens on its first category, then the MP4 film (92002) of a category opened
     // by its route: its detail page (US-27), whose Play plays it through the 302, muted.
     navigation.navigate('/movies');
-    await vi.waitFor(() => expect(heading()).toMatch(/ · \d+ films?$/), WAIT);
+    await vi.waitFor(() => expect(listHeading()).toMatch(/ · \d+ films?$/), WAIT);
     const moviesScope = document.querySelector('main')?.getAttribute('data-focus-scope');
     navigation.navigate('/movies/c/9201');
     // The category's own screen (the first one shows the same films): once its scope is on `main`.
@@ -332,7 +335,7 @@ describe('the walking skeleton against the mock provider', () => {
     // Series (US-32) opens on its first category: the series categories, then that category's
     // series alone, never the full `get_series` list (AC1).
     navigation.navigate('/series');
-    await vi.waitFor(() => expect(heading()).toMatch(/ · \d+ series$/), WAIT);
+    await vi.waitFor(() => expect(listHeading()).toMatch(/ · \d+ series$/), WAIT);
     const browsed = await mockState();
     const seriesLists = browsed.requests.filter((request) => request.call === 'get_series');
     expect(seriesLists.length).toBeGreaterThan(0);
@@ -351,8 +354,10 @@ describe('the walking skeleton against the mock provider', () => {
     app.shell.context.navigation.navigate('/live/c/3');
     await vi.waitFor(() => {
       expect(document.querySelector('main')?.getAttribute('aria-busy')).not.toBe('true');
-      expect(() => button('Example Film Two')).toThrow();
+      // On a channel: the page before this one has the focus in its own grid (05 §4.7).
       expect(document.activeElement?.hasAttribute('data-focus-index')).toBe(true);
+      const list = document.activeElement?.closest('[data-focus-id]');
+      expect(list?.getAttribute('data-focus-id')).toMatch(/\/channels-3$/);
     }, WAIT);
     key('Enter');
     await vi.waitFor(() => expect(app?.playback.state.get().s).toBe('playing'), WAIT);
@@ -406,7 +411,7 @@ describe('the walking skeleton against the mock provider', () => {
     // The session opened with the stored secrets: Movies lists the mock's categories (the tab)
     // and opens the first one (US-26).
     button('Movies').click();
-    await vi.waitFor(() => expect(heading()).toMatch(/ · \d+ films?$/), WAIT);
+    await vi.waitFor(() => expect(listHeading()).toMatch(/ · \d+ films?$/), WAIT);
     await vi.waitFor(
       () => expect(document.querySelectorAll('[data-focus-index]').length).toBeGreaterThan(0),
       WAIT,

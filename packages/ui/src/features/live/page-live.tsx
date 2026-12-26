@@ -10,30 +10,24 @@
 import type { GroupNote } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Select } from '../../components/choice.tsx';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import {
-  useCategoryChoices,
-  useTableSlot,
-  useTitleLine,
-  useWall,
-} from '../../shell/stage/use-stage.ts';
+import { useCategoryChoices, useWall } from '../../shell/stage/use-stage.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { CategoryOptionsButton } from '../languages/category-options.tsx';
-import { CategoryRail, useCategorySheet } from './categories.tsx';
-import { CategoryChips } from './chips.tsx';
+import { CategoryRail } from './categories.tsx';
 import { Foot } from './foot.tsx';
 import { useFailing } from './from.tsx';
+import styles from './frame.module.css';
 import type { LiveHost } from './live-host.ts';
 import type { AcrossAccounts, LiveEntry, LiveTv } from './live-view.ts';
 import { ChannelList } from './page-list.tsx';
-import styles from './page.module.css';
+import { CategorySelect, CategorySlot, useFooted, useLateWords } from './page-parts.tsx';
 import { nowNextAt } from './programmes.ts';
 import {
   RailPanel,
@@ -56,11 +50,8 @@ const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 const COLUMNS_QUERY = '(min-width: 800px)';
 /** The mouse rests this long on a row before the wall speaks of it. */
 const HOVER_MS = 150;
-/** What loads is said after this long, as the kit's line does (05 §4.15.1). */
-const LOADING_MS = 500;
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
-const NOT_AWAITING = writable(false);
 /** The lists that aren't Salon's own: whole as they are. */
 const NO_SALON: NonNullable<AcrossAccounts<never>['salon']> = {
   reading: writable(null),
@@ -128,44 +119,6 @@ function Caption<E extends LiveEntry, R>({ model, from }: LayoutProps<E, R>) {
   );
 }
 
-/** What touch puts around the page: the title's line, and in the slot the chips or the list's key. */
-function TouchFrame<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly slot: 'chips' | 'key' | 'none' },
-) {
-  const { model, slot } = props;
-  const { t } = useTranslator();
-  const { open } = useCategorySheet(model);
-  useTitleLine({ title: useOpenName(model) });
-  const chips = useMemo(() => <CategoryChips model={model} onAll={open} />, [model, open]);
-  useTableSlot(
-    slot === 'none'
-      ? null
-      : slot === 'chips'
-        ? { others: chips }
-        : {
-            main: {
-              id: 'categories',
-              icon: 'list',
-              label: t('live.category.all'),
-              onPress: open,
-            },
-          },
-  );
-  return null;
-}
-
-/** What loads, once it takes a while; null otherwise. */
-function useLateWords<E extends LiveEntry, R>(model: LiveTv<E, R>): string | null {
-  const { clock } = useApp();
-  const words = useLoadingWords(model);
-  const [late, setLate] = useState<string | null>(null);
-  useEffect(() => {
-    setLate(null);
-    return words === null ? undefined : clock.after(LOADING_MS, () => setLate(words));
-  }, [clock, words]);
-  return late === words ? words : null;
-}
-
 /**
  * The laptop's wall (05 §4.6): what is on the channel under the keys or under the mouse and until when,
  * then what follows; without a guide the channel and its category. With the keys on the categories, the open
@@ -184,7 +137,7 @@ function LaptopWall<E extends LiveEntry, R>(
   const now = useStore(model.now);
   const list = useStore(model.list);
   const count = useCount(model);
-  const loading = useLateWords(model);
+  const loading = useLateWords(useLoadingWords(model));
   const category = useOpenName(model);
   const onRow = at?.id === scoped(listId) ? at.index : undefined;
   const row = channels[hovered ?? onRow ?? model.entryIndex()];
@@ -247,45 +200,14 @@ function useHovered(): readonly [number | null, (index: number | null) => void] 
   return [hovered, over];
 }
 
-/** Something stands under the list: the accounts it is without, or still waits for (./foot.tsx). */
-function useFooted<E extends LiveEntry, R>(model: LiveTv<E, R>): boolean {
-  const notes = useStore(model.across?.notes ?? NO_NOTES);
-  const awaiting = useStore(model.across?.awaiting ?? NOT_AWAITING);
-  return notes.length > 0 || awaiting;
-}
-
-/** A window too narrow for two columns: the open category as a button, its ⋯ beside it. */
-function NarrowBar<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
-  const { t } = useTranslator();
-  const category = useStore(model.selected);
-  const nameOf = useCategoryName();
-  const { open, expanded } = useCategorySheet(model);
-  if (category === null) return null;
-  return (
-    <FocusZone id="toolbar" layout="row" order={0} class={styles.bar}>
-      <div class={styles.barKey}>
-        <Select
-          id="category"
-          label={t('live.category')}
-          value={nameOf(category)}
-          expanded={expanded}
-          onOpen={open}
-          truncate
-        />
-      </div>
-      {model.canHide(category) && (
-        <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
-      )}
-    </FocusZone>
-  );
-}
-
 function Page<E extends LiveEntry, R>(
   props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
 ) {
   const { model } = props;
+  const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const mode = useUiMode();
+  const category = useStore(model.selected);
   const touch = mode === 'touch';
   const layout = useTouchLayout(mode);
   const both = useMediaQuery(touch ? PAGES_QUERY : COLUMNS_QUERY, !touch);
@@ -298,7 +220,7 @@ function Page<E extends LiveEntry, R>(
     { notes: model.across?.notes ?? NO_NOTES, salon: salon ?? NO_SALON },
     useStore(model.channels).length,
   );
-  const awaited = useFooted(model);
+  const awaited = useFooted(model.across);
   const footed = salon === undefined ? awaited : lines.length > 0;
   const onEnter = useEnterList(entry);
   const name = useOpenName(model);
@@ -312,9 +234,11 @@ function Page<E extends LiveEntry, R>(
   useChoices(model);
 
   const frame = touch ? (
-    <TouchFrame
+    <CategorySlot
       model={model}
-      slot={both || gone ? 'none' : layout === 'landscape' ? 'key' : 'chips'}
+      label={t('live.categories')}
+      title={name}
+      slot={both || gone ? 'none' : layout === 'landscape' ? 'all' : 'chips'}
     />
   ) : (
     <LaptopWall model={model} from={from} hovered={hovered} />
@@ -346,7 +270,14 @@ function Page<E extends LiveEntry, R>(
         defaultChild={both && entry === undefined ? 'rail' : 'main'}
         class={styles.panes}
       >
-        {both && <CategoryRail model={model} touch={touch} onEnter={onEnter} />}
+        {both && (
+          <CategoryRail
+            model={model}
+            label={t('live.categories')}
+            touch={touch}
+            onEnter={onEnter}
+          />
+        )}
         <section class={styles.main} aria-labelledby={titleId}>
           <FocusZone
             id="main"
@@ -357,7 +288,13 @@ function Page<E extends LiveEntry, R>(
             class={styles.column}
           >
             {heading}
-            {!touch && !both && <NarrowBar model={model} />}
+            {!touch && !both && (
+              <CategorySelect model={model} label={t('live.categories')}>
+                {model.canHide(category) && (
+                  <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+                )}
+              </CategorySelect>
+            )}
             {touch ? (
               <Caption model={model} from={from} />
             ) : (

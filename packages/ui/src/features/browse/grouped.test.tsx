@@ -35,6 +35,7 @@ import {
   deferred,
   fakeCatalogue,
   films,
+  plain,
   settle,
   startBrowse,
   stopBrowses,
@@ -76,11 +77,9 @@ function give(titles: FakeTitles): void {
 const start = (all: Together, options: BrowseOptions = {}): Promise<Browse> =>
   startBrowse({ ...options, accounts: all });
 
-/** Bidi isolates are for the eye only. */
-const plain = (text: string | null | undefined): string =>
-  (text ?? '').replace(/[\u2066-\u2069]/g, '');
-const main = (b: Browse): string => plain(b.host.querySelector('main')?.textContent);
-const heading = (b: Browse): string => plain(b.host.querySelector('main h1')?.textContent);
+/** The screen and the wall over it, which says the category, whose list it is and what loads. */
+const main = (b: Browse): string => plain(b.host.textContent);
+const heading = (b: Browse): string => b.heading();
 const railNames = (b: Browse): string[] =>
   [...b.host.querySelectorAll('main nav [data-focus-index]')].map((row) => plain(row.textContent));
 const posters = (b: Browse): string[] =>
@@ -97,8 +96,8 @@ const lastRoute = (b: Browse): string | undefined => b.writes[b.writes.length - 
 
 /** "From: Backup ▾", when the toolbar has it. */
 const findSwitch = (b: Browse, label = browseEn['browse.source']): HTMLButtonElement | undefined =>
-  [...b.host.querySelectorAll<HTMLButtonElement>('main button[aria-haspopup="menu"]')].find(
-    (button) => plain(button.textContent).startsWith(label),
+  [...b.host.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find((button) =>
+    plain(button.textContent).startsWith(label),
   );
 function sourceSwitch(b: Browse, label?: string): HTMLButtonElement {
   const found = findSwitch(b, label);
@@ -310,50 +309,30 @@ describe('TV and desktop', () => {
 });
 
 describe('a desktop window too narrow for one line', () => {
-  /** The rail fits (900 wide), the toolbar's line doesn't (1,280). */
+  /** The two columns fit (800 wide), the wall's one line doesn't (1,280). */
   const narrow = (): void =>
     void vi.stubGlobal('matchMedia', (query: string) => ({
       media: query,
-      matches: query === '(min-width: 900px)',
+      matches: query === '(min-width: 800px)',
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
 
-  it('by keys: Up from the grid is the switch, then ⋯ over it, then the header; Right is Sort ▾', async () => {
+  it('by keys: Up from the grid is the switch; Right is Sort ▾, then ⋯; Down is the grid again', async () => {
     narrow();
     const b = await start(answering());
-    b.press('ok');
-    await settle();
     expect(b.index()).toBe(0);
     b.press('up');
-    expect(b.focused()).toBe('source');
+    expect(b.focused()).toBe('wall/source');
     b.press('right');
-    expect(b.focused()).toBe('sort');
-    b.press('up');
-    expect(b.focused()).toBe('options');
+    expect(b.focused()).toBe('wall/sort');
+    b.press('right');
+    expect(b.focused()).toBe('wall/options');
     b.press('down');
-    expect(b.focused()).toBe('sort');
-    b.press('left');
-    b.press('left');
-    expect(b.focused()).toBe('rail');
+    expect(b.focused()).toContain('grid-');
   });
 
-  it('while others are read, the one source already has its place', async () => {
-    narrow();
-    const all = together({ titles: fakeTitles() });
-    give(all.titles);
-    const whole = deferred<GroupedRail>();
-    all.titles.rail.mockReturnValue(whole.promise);
-    const b = await start(all);
-    railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
-    await settle();
-    expect(main(b)).toContain('From: Trial Monday');
-    whole.resolve(RAIL);
-    await settle();
-    expect(shownIn(b)).toBe('From: Trial Monday');
-  });
-
-  it('one account chosen: the toolbar as before, on one line', async () => {
+  it('one account chosen: Up from the grid is Sort ▾', async () => {
     narrow();
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(categories(2)));
@@ -361,12 +340,9 @@ describe('a desktop window too narrow for one line', () => {
     const all = answering();
     all.grouped.set(false);
     const b = await start(all, { catalogue });
-    b.press('ok');
-    await settle();
     b.press('up');
-    expect(b.focused()).toBe('sort');
-    b.press('up');
-    expect(b.focused()).not.toBe('options');
+    expect(b.focused()).toBe('wall/sort');
+    expect(findSwitch(b)).toBeUndefined();
   });
 });
 
@@ -490,43 +466,50 @@ describe('accounts that are slow, or down (AC10)', () => {
 });
 
 describe('touch', () => {
-  it('the switch under Category ▾; its sources in a sheet; a tap opens another', async () => {
+  it('From in the sheet of ⋯, with its sources; one chosen opens, and the page says whose it is', async () => {
     phone();
     const b = await start(answering(), { uiMode: 'touch' });
-    expect(shownIn(b)).toBe('From: Trial Monday');
-    sync(() => sourceSwitch(b).click());
-    await settle();
-    expect(plain(dialog()?.textContent)).toContain(browseEn['browse.source.title']);
-    sync(() => choices()[1]?.click());
+    expect(findSwitch(b)).toBeUndefined();
+    expect(main(b)).not.toContain('From:');
+    await b.more(browseEn['browse.source']);
+    expect(plain(dialog()?.textContent)).toContain(browseEn['browse.source']);
+    expect(b.focused()).toBe('choices-from.0');
+    sync(() => b.button('Backup').click());
     await settle();
     expect(dialog()).toBeNull();
     expect(posters(b)[0]).toBe('Film 1 of Backup');
+    expect(main(b)).toContain('From: Backup');
   });
 
-  it('while others are read, one source already has its line, and keeps it until another entry opens', async () => {
+  it('whose list it is changes with the grid, not before', async () => {
     phone();
-    const all = together({ titles: fakeTitles() });
-    give(all.titles);
-    const whole = deferred<GroupedRail>();
-    all.titles.rail.mockReturnValue(whole.promise);
+    const all = answering();
     const b = await start(all, { uiMode: 'touch' });
-    railSoFar(all.titles, { groups: [DRAMA, group('Action', { n: 1, in: [MONDAY] })], notes: [] });
+    const answer = deferred<ReturnType<typeof filmsOf>>();
+    all.titles.items.mockReturnValue(answer.promise);
+    await b.more(browseEn['browse.source']);
+    sync(() => b.button('Backup').click());
     await settle();
-    expect(main(b)).toContain('From: Trial Monday');
-    whole.resolve({ groups: [DRAMA, ACTION], notes: [] });
-    await settle();
-    expect(main(b)).toContain('From: Trial Monday');
-    expect(findSwitch(b)).toBeUndefined();
-    const open = async (name: string): Promise<void> => {
-      sync(() => sourceSwitch(b, browseEn['browse.category']).click());
-      await settle();
-      sync(() => b.button(name).click());
-      await settle();
-    };
-    await open('Action');
-    expect(findSwitch(b)).toBeDefined();
-    await open('Drama');
     expect(main(b)).not.toContain('From:');
+    answer.resolve(filmsOf(BACKUP, 3));
+    await settle();
+    expect(main(b)).toContain('From: Backup');
+  });
+
+  it('one source: no row for it, and named under the title when it is another account’s', async () => {
+    phone();
+    const b = await start(answering(), { uiMode: 'touch' });
+    sync(() => b.button('Drama').click());
+    await settle();
+    expect(heading(b)).toBe('Drama · 2 films');
+    expect(main(b)).not.toContain('From:');
+    await b.more();
+    expect(plain(dialog()?.textContent)).not.toContain('Trial Monday');
+    b.press('back');
+    await settle();
+    sync(() => b.button('Westerns').click());
+    await settle();
+    expect(main(b)).toContain('From: Backup');
   });
 });
 
