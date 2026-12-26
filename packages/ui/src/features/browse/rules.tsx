@@ -6,7 +6,7 @@ import type { GroupNote, LibraryBadge, ReadingState } from '@salon/core/app';
 import type { ItemSummary, SortOrder } from '@salon/core/domain';
 import { writable, type InputEvent, type ReadableStore } from '@salon/core/ports';
 import { isArrow, type ActionResult } from '@salon/focus';
-import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { PosterCard } from '../../components/cards.tsx';
 import { OptionsMenu, Select } from '../../components/choice.tsx';
@@ -18,6 +18,8 @@ import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import type { ChoiceRow } from '../../shell/stage/types.ts';
+import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { AppErrorPanel } from '../errors/index.ts';
@@ -156,7 +158,7 @@ const orderName = (model: BrowseModel, order: SortOrder) =>
     : ORDER_NAME[order];
 
 /** The four orders by their names; `chosen` applies one, and says in a toast when it couldn't be saved. */
-export function useOrders(model: BrowseModel): {
+function useOrders(model: BrowseModel): {
   readonly names: readonly (readonly [SortOrder, string])[];
   readonly choose: (order: string) => void;
 } {
@@ -172,7 +174,7 @@ export function useOrders(model: BrowseModel): {
   };
 }
 
-/** Sort ▾ on the TV and the laptop: its menu stands in the middle (05 §8.2 Select → OptionsMenu). */
+/** Sort ▾ on the laptop: its menu stands in the middle (05 §8.2 Select → OptionsMenu). */
 export function SortSelect({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const { overlays } = useApp();
@@ -209,16 +211,20 @@ export function SortSelect({ model }: { readonly model: BrowseModel }) {
   );
 }
 
+/** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */
+export function isWhole({ across }: BrowseModel): boolean {
+  const reading = across?.salon?.reading.get() ?? null;
+  return reading === null || (reading.rest === 'none' && reading.read === reading.lists);
+}
+
 /** "1,240 films"; "1,240 films and more" while an entry of Salon's own isn't whole (US-72). */
 export function countOf(
   t: ReturnType<typeof useTranslator>['t'],
-  { section, across }: BrowseModel,
+  model: BrowseModel,
   count: number,
 ): string {
-  const here = t(WORDS[section.kind].count, count);
-  const reading = across?.salon?.reading.get() ?? null;
-  const isAll = reading === null || (reading.rest === 'none' && reading.read === reading.lists);
-  return isAll || count === 0 ? here : t('live.salon.count.more', here);
+  const here = t(WORDS[model.section.kind].count, count);
+  return isWhole(model) || count === 0 ? here : t('live.salon.count.more', here);
 }
 
 /** The number of titles, once the list is there. */
@@ -238,8 +244,83 @@ export function useOpenName(model: BrowseModel): string {
   return category === null ? t(WORDS[model.section.kind].tab) : isolate(nameOf(category));
 }
 
-/** "Loading the categories…", "Loading Action…", "Loading Action from “Backup”…"; null when nothing loads. */
-export function useLoadingWords(model: BrowseModel): string | null {
+/**
+ * From, Sort and Hide, headed by the category and its number of titles (J3): the TV's
+ * accounts' sheet, and the title line's ⋯ on touch.
+ */
+export function useChoices(model: BrowseModel, on = true): void {
+  const { t } = useTranslator();
+  const category = useStore(model.selected);
+  const source = useSource(model);
+  const heading = useOpenName(model);
+  const count = useCount(model);
+  const order = useStore(model.order);
+  const { names, choose } = useOrders(model);
+  const canSort = useCanSort(model);
+  const rows: ChoiceRow[] = [];
+  if (source !== null && source.choices.length > 0) {
+    rows.push({
+      id: 'from',
+      label: t('browse.source'),
+      value: sourceName(t, source),
+      options: source.choices.map((each, i) => ({
+        id: String(i),
+        label: sourceName(t, each),
+        chosen: each.shown,
+      })),
+      onChoose: (id) => {
+        const chosen = source.choices[Number(id)];
+        if (chosen !== undefined) model.across?.show(chosen);
+      },
+    });
+  }
+  if (canSort) {
+    rows.push({
+      id: 'sort',
+      label: t('browse.sort.title'),
+      value: names.find(([id]) => id === order)?.[1] ?? '',
+      options: names.map(([id, label]) => ({ id, label, chosen: id === order })),
+      onChoose: (id) => {
+        if (id !== undefined) choose(id);
+      },
+    });
+  }
+  if (category !== null && model.canHide(category)) {
+    rows.push({
+      id: 'hide',
+      label: t('languages.options.hide'),
+      onChoose: () => model.hide(category),
+    });
+  }
+  useCategoryChoices(
+    on && category !== null ? { heading, ...(count === null ? {} : { note: count }), rows } : null,
+  );
+}
+
+/**
+ * "From: Backup", under the title on touch and at the end of the wall's line on the TV (05 §4.7): only when
+ * the grid isn't the account in use's, or its source failed. It changes with the grid and never before: while another list loads, the last words stay.
+ * `from`: All accounts with one alone taking part, for as long as the screen is open.
+ */
+export function useWhose(model: BrowseModel, from: string | null): string | null {
+  const { t } = useTranslator();
+  const source = useSource(model);
+  const list = useStore(model.list);
+  const said = useRef<string | null>(null);
+  if (list.s !== 'loading' && list.s !== 'none') {
+    said.current =
+      source !== null && (source.other || list.s === 'failed')
+        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(t, source))}`
+        : null;
+  }
+  return from === null ? said.current : t('live.from', from);
+}
+
+/**
+ * "Loading the categories…", "Loading Action…", "Loading Action from “Backup”…"; `beside` the category's name, on
+ * the TV's wall, without it. Null when nothing loads.
+ */
+export function useLoadingWords(model: BrowseModel, beside = false): string | null {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const list = useStore(model.list);
@@ -248,6 +329,11 @@ export function useLoadingWords(model: BrowseModel): string | null {
   const source = useSource(model);
   if (rail.s === 'loading') return t('browse.loading.categories');
   if (list.s !== 'loading' || category === null) return null;
+  if (beside) {
+    return source?.other === true
+      ? t('browse.loading.here.from', sourceName(t, source))
+      : t('browse.loading.here');
+  }
   return source?.other === true
     ? t('browse.loading.from', nameOf(category), sourceName(t, source))
     : t('browse.loading', nameOf(category));
@@ -466,7 +552,7 @@ function RailWords({ model }: { readonly model: BrowseModel }) {
   return null;
 }
 
-/** Where the focus enters the grid area: the grid, the panel, else the toolbar. */
+/** Where the focus enters the grid area: the grid, the panel, else nowhere yet. */
 export function useMainEntry(model: BrowseModel): string | undefined {
   const list = useStore(model.list);
   const items = useStore(model.items);

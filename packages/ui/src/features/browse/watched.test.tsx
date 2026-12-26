@@ -141,8 +141,6 @@ describe('CORE-09a’s rule on the posters (US-31 AC1)', () => {
 describe('the TV’s wall (05 §2.3: the words where there is room)', () => {
   it('says "6 min left", "Watched", "In progress", or nothing, for the focused poster', async () => {
     const { b } = await start({ uiMode: 'tv' });
-    b.press('ok');
-    await settle();
     expect(b.focused()).toMatch(/^grid-/);
     // Film 1, 60 s: no marker words.
     expect(wall(b)).toBe('Film 1');
@@ -159,8 +157,6 @@ describe('the TV’s wall (05 §2.3: the words where there is room)', () => {
 
   it('follows a position saved meanwhile', async () => {
     const { b, library } = await start({ uiMode: 'tv' });
-    b.press('ok');
-    await settle();
     sync(() =>
       library.service.recordProgress({
         itemKey: key('1'),
@@ -176,8 +172,6 @@ describe('the TV’s wall (05 §2.3: the words where there is room)', () => {
 
   it('in French: « Il reste 6 min », « Vu », « En cours »', async () => {
     const { b } = await start({ uiMode: 'tv', fr: true });
-    b.press('ok');
-    await settle();
     b.press('right');
     b.press('right');
     expect(wall(b)).toMatch(/Il reste 6 min$/);

@@ -2,7 +2,7 @@
 // in French with names longer than a phone is wide, in a usual font and in a wide one (CI's is wider than
 // a phone's): nothing wider than the screen, the posters across, the last row over the table, the keys of
 // the wall apart and whole, and a grid that stays where it is when the other accounts answer. The TV's
-// lists are tv-browse.browser.test.tsx's; its wall is here. happy-dom lays nothing out: what each screen
+// lists and its wall are tv-browse.browser.test.tsx's. happy-dom lays nothing out: what each screen
 // says is browse.test.tsx's and grouped.test.tsx's. Placeholders only: made-up names, no provider.
 import type { GroupedRail } from '@salon/core/app';
 import { act } from 'preact/test-utils';
@@ -96,7 +96,7 @@ interface Opened {
  * too many to be shown with those, so each is a row of From (US-71 AC11), the longest there is.
  */
 async function open(
-  ui: 'tv' | 'desktop' | 'touch',
+  ui: 'desktop' | 'touch',
   width: number,
   height: number,
   { font = '', accounts = LONG, name = NAME, categories = 1, joined = false }: Opened = {},
@@ -301,8 +301,8 @@ function parts(select: HTMLButtonElement): { readonly label: Element; readonly v
 
 /** The wall's name and count, and its keys. */
 function wallOf({ b }: Screen) {
-  const wall = b.wall() ?? b.host.querySelector('h1')?.parentElement;
-  const title = wall?.querySelector('h1') ?? wall;
+  const title = b.host.querySelector('h1');
+  const wall = title?.parentElement;
   const options = b.host.querySelector(`[aria-label="${languagesFr['languages.options']}"]`);
   const count = [...(wall?.querySelectorAll('p, span, bdi') ?? [])]
     .filter((each) => each.textContent?.includes('240') === true)
@@ -315,23 +315,21 @@ function wallOf({ b }: Screen) {
 /** Its own font size: how many letters fit in a width. */
 const em = (element: Element): number => Number.parseFloat(getComputedStyle(element).fontSize);
 
-describe('the wall on the TV and the laptop: only names are cut', () => {
-  // The TV is one page scaled by its width (UX-2). The laptop's keys end the title's line from 1,280.
-  for (const [ui, width, height, columns] of [
-    ['tv', 1920, 1080, 6],
-    ['tv', 1280, 720, 6],
-    ['desktop', 1920, 1080, 7],
-    ['desktop', 1440, 900, 5],
-    ['desktop', 1366, 768, 5],
-    ['desktop', 1280, 720, 4],
-    ['desktop', 1279, 720, 4],
-    ['desktop', 1024, 768, 3],
-    ['desktop', 900, 700, 2],
-    ['desktop', 700, 700, 3],
+describe('the wall on the laptop: only names are cut', () => {
+  // The keys end the title's line from 1,280.
+  for (const [width, height, columns] of [
+    [1920, 1080, 7],
+    [1440, 900, 5],
+    [1366, 768, 5],
+    [1280, 720, 4],
+    [1279, 720, 4],
+    [1024, 768, 3],
+    [900, 700, 2],
+    [700, 700, 3],
   ] as const) {
     for (const font of ['', ' in a wide font']) {
-      it(`${ui} ${String(width)} × ${String(height)}${font}: long names, and nothing moves when the others answer`, async () => {
-        const screen = await open(ui, width, height, { font });
+      it(`${String(width)} × ${String(height)}${font}: long names, and nothing moves when the others answer`, async () => {
+        const screen = await open('desktop', width, height, { font });
         await across(screen, columns);
         const { top } = box(screen.poster);
         await screen.answer();
@@ -366,19 +364,18 @@ describe('the wall on the TV and the laptop: only names are cut', () => {
           expect(box(key.lastElementChild).right).toBeLessThanOrEqual(box(key).right);
         }
         const beside = box(at.from).top < box(at.count).bottom - 1;
-        expect(beside).toBe(ui === 'tv' || width >= 1280);
+        expect(beside).toBe(width >= 1280);
       });
     }
   }
 
-  for (const [ui, width, height] of [
-    ['tv', 1920, 1080],
-    ['desktop', 1366, 768],
-    ['desktop', 1024, 768],
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 768],
   ] as const) {
-    it(`${ui} ${String(width)} × ${String(height)}: a short nickname is whole`, async () => {
+    it(`${String(width)} × ${String(height)}: a short nickname is whole`, async () => {
       const short = [MONDAY, { ...BACKUP, nickname: 'Trial Friday' }, SPARE];
-      const screen = await open(ui, width, height, { accounts: short });
+      const screen = await open('desktop', width, height, { accounts: short });
       await screen.answer();
       sync(() => wallOf(screen).from.click());
       sync(() => document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')[1]?.click());

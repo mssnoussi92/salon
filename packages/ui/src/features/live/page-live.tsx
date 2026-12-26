@@ -27,7 +27,8 @@ import styles from './frame.module.css';
 import type { LiveHost } from './live-host.ts';
 import type { LiveEntry } from './live-view.ts';
 import { ChannelList } from './page-list.tsx';
-import { CategorySelect, CategorySlot, useFooted, useLateWords } from './page-parts.tsx';
+import { useLateWords } from './late-words.ts';
+import { CategorySelect, CategorySlot, useFooted } from './page-parts.tsx';
 import { nowNextAt } from './programmes.ts';
 import {
   RailPanel,

@@ -54,7 +54,6 @@ it('Down held through 2,000 films: whole rows at each frame, a step’s tiles an
   );
   const b = await startBrowse({ uiMode: 'tv', catalogue });
   await settle();
-  b.press('right');
   const track = b.posters()[0]?.closest('ul');
   const viewport = track?.parentElement;
   if (track === null || track === undefined || viewport === null || viewport === undefined) {

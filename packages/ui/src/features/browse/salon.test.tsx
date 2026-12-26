@@ -4,9 +4,10 @@
 // that still gets cards, one that is empty, one that needs the home server, accounts that never answer,
 // Hide, and Back from a film. Placeholders only: every name is made up.
 import { appError, fail } from '@salon/core/domain';
+import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RAIL_STEP_MS } from '../../shell/tv/rail.ts';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, pass, type Dom } from '../../virtual/test-support.tsx';
 import { languagesEn } from '../languages/messages.en.ts';
 import { SLOW_MS } from '../live/live-view.ts';
 import { liveEn } from '../live/messages.en.ts';
@@ -220,8 +221,8 @@ describe('the providers’ list, one step away', () => {
 
   it('the TV: OK alone opens it, and the focus is in the new list, never in the header', async () => {
     const b = await start(answered(), { uiMode: 'tv' });
-    expect(b.focused()).toBe('rail');
-    await press(b, 'down', 'down', 'down');
+    expect(b.focused()).toMatch(/^grid-/);
+    await press(b, 'left', 'down', 'down', 'down');
     await rested(b);
     await press(b, 'down');
     await rested(b);
@@ -292,6 +293,27 @@ describe('an entry that still gets cards', () => {
     expect(salon.kept[salon.kept.length - 1]).toBe(0);
   });
 
+  it('the TV: “and more” on the wall and in the position pill, no Sort in the sheet; then all of it', async () => {
+    const many = filmsOf(MONDAY, 600).map((item) => cardFor(item));
+    const salon = answered();
+    salon.setTitles('movie/all/2026', titlesOf(many, { read: 2, lists: 9, rest: 'below' }));
+    const b = await start(salon, { uiMode: 'tv' });
+    expect(b.choices()?.rows.map(({ id }) => id)).toEqual(['hide']);
+    b.press('down');
+    pass(b, dom, 2_000, 'down');
+    expect(b.text()).toContain(`${String((b.index() ?? 0) + 1)} of 600 and more`);
+    b.press('down', 'up');
+    // As the source of the keys does.
+    document.documentElement.removeAttribute(KEY_REPEAT_ATTRIBUTE);
+    b.press('back');
+    sync(() => b.clock.advance(200));
+    expect(wall(b)).toContain('600 films and more');
+    salon.setTitles('movie/all/2026', titlesOf(many));
+    await settle();
+    expect(wall(b)).toMatch(/600 films$/);
+    expect(b.choices()?.rows.map(({ id }) => id)).toEqual(['sort', 'hide']);
+  });
+
   it('Sort once it is whole: by name; another entry is in Salon’s order again', async () => {
     const salon = answered();
     const b = await start(salon);
@@ -344,7 +366,7 @@ describe('the genres under a year', () => {
 
   it('the TV, keys alone: Down to a genre, and one without a film says so', async () => {
     const b = await start(counted(), { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     await rested(b);
     expect(b.heading()).toBe('Films 2026 · Action · 4 films');
     await press(b, 'down');
@@ -357,7 +379,7 @@ describe('the genres under a year', () => {
   it('the TV: those that come late don’t push down the row that one is on', async () => {
     const salon = answered();
     const b = await start(salon, { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
     await settle();
     expect(railNames(b).slice(0, 2)).toEqual(['Films 2026', 'Top rated']);
@@ -378,6 +400,7 @@ describe('the genres under a year', () => {
 
   it('the TV: a late answer in the same visit, while the rail still fills: the focus stays on the year', async () => {
     const [salon, b] = await early('tv');
+    await press(b, 'left');
     const other = titlesEntry('movie/en/action', 5);
     salon.setRail(
       railOf([YEAR, other, TOP, ACTION, COMEDY], { settled: false, waiting: [BACKUP] }),
@@ -444,7 +467,7 @@ describe('an entry without a film', () => {
     const error = appError('COMPANION_UNAVAILABLE', 'search');
     salon.setTitles('movie/all/top', { s: 'failed', accountId: MONDAY.id, error });
     const b = await start(salon, { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     await rested(b);
     expect(main(b)).toContain('Couldn’t load Top rated');
     expect(main(b)).toContain(browseEn['browse.salon.away']);
@@ -536,7 +559,7 @@ describe('from a film and back', () => {
     const salon = answered();
     const opens = vi.fn<ItemOpener['open']>((pages) => pages.navigate('/settings/languages'));
     const b = await start(salon, { uiMode: 'tv', details: { open: opens } });
-    await press(b, 'down', 'down', 'down');
+    await press(b, 'left', 'down', 'down', 'down');
     await rested(b);
     await press(b, 'right', 'down', 'right');
     const at = [b.focused(), b.index()];

@@ -12,12 +12,10 @@ import type { ItemSummary } from '@salon/core/domain';
 import { useMemo, useRef } from 'preact/hooks';
 import { PosterCardSkeleton } from '../../components/cards.tsx';
 import { cx } from '../../components/control.ts';
-import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import type { ChoiceRow } from '../../shell/stage/types.ts';
-import { useCategoryChoices, useWall } from '../../shell/stage/use-stage.ts';
+import { useWall } from '../../shell/stage/use-stage.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -26,7 +24,8 @@ import { CategoryOptionsButton } from '../languages/category-options.tsx';
 import { CategoryRail } from '../live/categories.tsx';
 import { useCategoryName } from '../live/entries.ts';
 import frame from '../live/frame.module.css';
-import { CategorySelect, CategorySlot, useFooted, useLateWords } from '../live/page-parts.tsx';
+import { useLateWords } from '../live/late-words.ts';
+import { CategorySelect, CategorySlot, useFooted } from '../live/page-parts.tsx';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseModel } from './browse-view.ts';
@@ -41,6 +40,7 @@ import {
   SortSelect,
   StatusLine,
   useCanSort,
+  useChoices,
   useCount,
   useFocusFollow,
   useGridFocus,
@@ -49,12 +49,12 @@ import {
   useLoadingWords,
   useMainEntry,
   useOpenName,
-  useOrders,
   useRailGone,
+  useWhose,
   WORDS,
   type Restore,
 } from './rules.tsx';
-import { Source, sourceName, useSource } from './source.tsx';
+import { Source, useSource } from './source.tsx';
 import { useStill } from './still.ts';
 
 /** Two columns on the laptop's table: 240 for the categories, and two posters at least. */
@@ -64,77 +64,6 @@ const NO_ITEMS: readonly ItemSummary[] = [];
 
 interface ModelProps {
   readonly model: BrowseModel;
-}
-
-/** From, Sort and Hide, headed by the category and its number of titles: the title line's ⋯ (J3). */
-function useChoices(model: BrowseModel, touch: boolean): void {
-  const { t } = useTranslator();
-  const category = useStore(model.selected);
-  const source = useSource(model);
-  const heading = useOpenName(model);
-  const count = useCount(model);
-  const order = useStore(model.order);
-  const { names, choose } = useOrders(model);
-  const canSort = useCanSort(model);
-  const rows: ChoiceRow[] = [];
-  if (source !== null && source.choices.length > 0) {
-    rows.push({
-      id: 'from',
-      label: t('browse.source'),
-      value: sourceName(t, source),
-      options: source.choices.map((each, i) => ({
-        id: String(i),
-        label: sourceName(t, each),
-        chosen: each.shown,
-      })),
-      onChoose: (id) => {
-        const chosen = source.choices[Number(id)];
-        if (chosen !== undefined) model.across?.show(chosen);
-      },
-    });
-  }
-  if (canSort) {
-    rows.push({
-      id: 'sort',
-      label: t('browse.sort.title'),
-      value: names.find(([id]) => id === order)?.[1] ?? '',
-      options: names.map(([id, label]) => ({ id, label, chosen: id === order })),
-      onChoose: (id) => {
-        if (id !== undefined) choose(id);
-      },
-    });
-  }
-  if (category !== null && model.canHide(category)) {
-    rows.push({
-      id: 'hide',
-      label: t('languages.options.hide'),
-      onChoose: () => model.hide(category),
-    });
-  }
-  useCategoryChoices(
-    touch && category !== null
-      ? { heading, ...(count === null ? {} : { note: count }), rows }
-      : null,
-  );
-}
-
-/**
- * "From: Backup" under the title on touch (05 §4.7): only when the grid isn't the account in use's, or its
- * source failed. It changes with the grid and never before: while another list loads, the last words stay.
- * `from`: All accounts with one alone taking part, for as long as the screen is open.
- */
-function useWhose(model: BrowseModel, from: string | null): string | null {
-  const { t } = useTranslator();
-  const source = useSource(model);
-  const list = useStore(model.list);
-  const said = useRef<string | null>(null);
-  if (list.s !== 'loading' && list.s !== 'none') {
-    said.current =
-      source !== null && (source.other || list.s === 'failed')
-        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(t, source))}`
-        : null;
-  }
-  return from === null ? said.current : t('live.from', from);
 }
 
 /** The laptop's wall (05 §4.7): the category, its number of titles or what loads, then the three keys. */

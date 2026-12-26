@@ -133,7 +133,6 @@ describe('Favourites first in the rail (05 §4.7)', () => {
       library: library.service,
       details: { open },
     });
-    b.press('right');
     expect(b.focused()).toBe(`grid-${encodeURIComponent(FAVOURITES_ID)}-provider`);
     b.press('right');
     b.press('ok');
@@ -203,7 +202,6 @@ describe('Favourites first in the rail (05 §4.7)', () => {
     const library = testLibrary({ favourites: [TWO[0]!] });
     const b = await startBrowse({ uiMode: 'tv', catalogue: lists(), library: library.service });
     // Into Favourites' grid, OK on its film (the player stands in for its page), removed there.
-    b.press('right');
     b.press('ok');
     b.press('ok', 'up');
     await settle();

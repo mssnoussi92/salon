@@ -46,6 +46,7 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { warmUp } from '../../shell/test-support.tsx';
+import type { CategoryChoices } from '../../shell/stage/types.ts';
 import type { AccountPages, AcrossAccounts, FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
@@ -375,6 +376,10 @@ export interface Browse {
   select(label: string): HTMLButtonElement;
   /** Touch: opens the title line's ⋯; the row of its sheet that starts with `label` is pressed when given. */
   more(label?: string): Promise<void>;
+  /** The TV: the open category's group in the accounts' sheet (J3); null: none. */
+  choices(): CategoryChoices | null;
+  /** Presses the row `id` of that group, or the option of it that says `option`. */
+  pick(id: 'from' | 'sort' | 'hide', option?: string): Promise<void>;
   /** What the TV's wall says; null in the other layouts. */
   wall(): HTMLElement | null;
   stop(): void;
@@ -601,6 +606,16 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
       );
       if (row === undefined) throw new Error(`no ${label} in the sheet`);
       sync(() => row.click());
+      await settle();
+    },
+    choices: () => shell.context.stage?.parts.choices.get() ?? null,
+    async pick(id, option) {
+      const row = browse.choices()?.rows.find((each) => each.id === id);
+      const chosen = row?.options?.find((each) => plain(each.label) === option);
+      if (row === undefined || (option !== undefined && chosen === undefined)) {
+        throw new Error(`no ${id} ${option ?? ''} in the accounts' sheet`);
+      }
+      sync(() => row.onChoose(chosen?.id));
       await settle();
     },
     wall: () => host.querySelector<HTMLElement>('[data-stage="words"]'),

@@ -53,6 +53,9 @@ export const browseFr = {
   'browse.loading': (name: string) => `Chargement de ${isolate(name)}…`,
   'browse.loading.from': (name: string, nickname: string) =>
     `Chargement de ${isolate(name)} depuis «\u00a0${isolate(nickname)}\u00a0»…`,
+  'browse.loading.here': 'Chargement…',
+  'browse.loading.here.from': (nickname: string) =>
+    `Chargement depuis «\u00a0${isolate(nickname)}\u00a0»…`,
   'browse.loading.categories': 'Chargement des catégories…',
   'browse.slow': 'Le fournisseur met du temps à répondre.',
   'browse.cancel': 'Annuler',

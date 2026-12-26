@@ -128,6 +128,9 @@
 
 .oneLine .facts {
   flex: 0 0 auto;
+
+  /* With an account's long name at its end: a title keeps its room, in two smaller lines. */
+  max-inline-size: 38rem;
   margin-inline-start: 2.25rem;
 }
 
@@ -171,44 +174,13 @@
   top: 17.75rem;
 }
 
-/* Films' and Series' Sort and ⋯ until the accounts' sheet has them (UI-13b b7): on the wall, at its end.
-   Above the table's own column, where they stand in the focus. */
-.tools {
-  position: absolute;
-  bottom: 100%;
-  display: flex;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  inline-size: 100%;
-  padding-block-end: 2.25rem;
-  padding-inline-end: 1rem;
-}
-
-/* Over the posters they share the wall's line with its words, 96 → 1824: the words take what the choices
-   leave, up to the 1,078 of UX §3.6, and never lie under one. */
-.inGrid .tools {
-  align-items: flex-end;
-  inline-size: 109rem;
-  margin-inline-start: -19.875rem;
-}
-
-/* Both over the light of a poster of the first row, which is later in the page. */
-.line,
-.inGrid .choices {
-  z-index: 1;
-}
-
+/* The one line over a wall of posters, 96 → 1174 (UX §3.6), over the light of a poster of the first row. */
 .line {
-  flex: 1 0 48rem;
-  max-inline-size: 67.375rem;
-  margin-block-end: -1rem;
-  margin-inline-end: auto;
-}
-
-/* An account's name so long that the words would have less than their 768: it is cut shorter. */
-.inGrid .choices {
-  flex: 0 1 auto;
-  min-inline-size: 0;
+  position: absolute;
+  top: 8rem;
+  z-index: 1;
+  inline-size: 67.375rem;
+  margin-inline-start: 6rem;
 }
 
 /* ---- The arch window (UX §2.14): 1404, 48, 420 × 330, its rim the lamp's ---- */

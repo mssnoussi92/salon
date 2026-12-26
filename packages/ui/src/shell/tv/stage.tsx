@@ -8,15 +8,13 @@ import { cx } from '../../components/control.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import styles from './tv.module.css';
 
-/** Where the screens stand on the stage (05 §3.2): the page, its two columns, Sort and ⋯. */
+/** Where the screens stand on the stage (05 §3.2): the page, its two columns. */
 export const TV_PLACES = {
   page: styles.page,
   rail: styles.rail,
   main: styles.main,
   inList: styles.inList,
   inGrid: styles.inGrid,
-  tools: styles.tools,
-  choices: styles.choices,
 };
 
 /** What the wall says: one title and one line of facts (05 §3.6), the language chips after them. */

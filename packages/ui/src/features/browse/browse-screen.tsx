@@ -1,16 +1,14 @@
-// Movies and Series on the TV (S11; US-26, US-32; 05 §3.2, §4.7, §5.4): the look of the screen with the
-// remote. The phone, the Fold and the laptop have ./page-browse.tsx; the models, the rules of the focus,
+// Movies and Series on the TV (S11; UI-15; US-26, US-32; 05 §3.2, §4.7, §5.4): the look of the screen with
+// the remote. The phone, the Fold and the laptop have ./page-browse.tsx; the models, the rules of the focus,
 // the lines and the panels are the same (./rules.tsx).
-// - The category rail at the inline start; the wall's words, with Sort ▾ and ⋯ at their end, and the poster
-//   grid beside it. The rail selects on focus once the key is up; Right or OK moves into the grid; toward
-//   the inline start from column 1 returns to the rail on the selected category; Up from the grid's first
-//   row reaches the choices, then the tabs. Its painted posters, its rail's rest and the wall that says the
-//   title in focus are ./tv-browse.tsx's (UI-21).
-// - Panels and loading lines are 05 §4.14's and §4.15's, inside the grid area: the rail stays usable the
-//   whole time. ★ Favourites (US-39) heads the rail while it has items.
-// - Under All accounts (US-69; ADR-0020 §11) the rail is every account's: whose list the grid shows, and
-//   the switch to another's, stand before Sort ▾ (./source.tsx).
-// The choices move to the accounts' side sheet later (J3; docs/briefs/UI-15.md).
+// - The categories at the inline start and the posters beside them, where the focus starts, on the one left
+//   there. The rail selects on focus once the key is up; Right or OK moves into the grid; toward the inline
+//   start from column 1 returns to the rail on the selected category; Up from the first row reaches the
+//   tabs. The painted posters and the wall, which says the title in focus, are ./tv-browse.tsx's (UI-21).
+// - No toolbar (J3): From, Sort and Hide this category are in the accounts' sheet, under the category's name
+//   and its number of titles. A right click on a category offers Hide too.
+// - Panels stand in the grid's place (05 §4.14, §4.15): the rail stays usable the whole time. What loads is
+//   said on the wall, whose line also ends with the account when the films aren't the one in use's.
 import type { ItemSummary } from '@salon/core/domain';
 import type { InputEvent } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
@@ -26,14 +24,11 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualGrid } from '../../virtual/virtual-grid.tsx';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import {
-  CategoryOptionsButton,
-  useCategoryOptions,
-  useCategoryPress,
-} from '../languages/category-options.tsx';
-import { FromLine } from '../live/from.tsx';
+import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { entryKey, selectedIn, useCategoryName } from '../live/entries.ts';
+import { useLateWords } from '../live/late-words.ts';
+import table from '../live/live.module.css';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
@@ -44,20 +39,21 @@ import {
   Panel,
   posterTile,
   RailPanel,
-  SortSelect,
   StatusLine,
-  useCanSort,
+  useChoices,
   useCount,
   useFocusFollow,
   useGridFocus,
   useGridPlace,
+  useLoadingWords,
   useMainEntry,
   useOpenName,
   useRailGone,
+  useWhose,
+  isWhole,
   WORDS,
   type Restore,
 } from './rules.tsx';
-import { Source, useSource } from './source.tsx';
 import { useStill } from './still.ts';
 import {
   BrowseWall,
@@ -72,6 +68,7 @@ import {
 
 const NO_CATEGORIES: readonly BrowseEntry[] = [];
 const NO_ITEMS: readonly ItemSummary[] = [];
+const STAGE = { tableTop: 270 } as const;
 
 function RowPlaceholder() {
   return <RowSkeleton />;
@@ -121,12 +118,12 @@ function GridArea(props: {
   useGridFocus(model, restore, shown);
   useGridPlace(model, shown);
   const still = useStill(model, items, gridId, true);
-  const pillText = usePillText();
+  const pillText = usePillText(model);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
   return (
-    <div class={styles.gridArea}>
-      <div class={styles.fill}>
+    <div class={table.listArea}>
+      <div class={table.fill}>
         <VirtualGrid
           key={gridId}
           id={gridId}
@@ -150,12 +147,22 @@ function GridArea(props: {
   );
 }
 
-/** "412 of 2,000" (05 §4.7), where a held arrow races: the race needs it (virtual/DESIGN.md §17). */
-function usePillText(): (position: number, total: number) => string {
+/**
+ * "412 of 2,000" (05 §4.7), where a held arrow races: the race needs it (virtual/DESIGN.md §17). In the grid of
+ * `model`, "412 of 640 and more" until an entry of Salon's own is whole.
+ */
+function usePillText(model?: BrowseModel): (position: number, total: number) => string {
   const { t, format } = useTranslator();
   return useMemo(
-    () => (position, total) => t('browse.position', format.number(position), format.number(total)),
-    [t, format],
+    () => (position, total) => {
+      const all = format.number(total);
+      return t(
+        'browse.position',
+        format.number(position),
+        model === undefined || isWhole(model) ? all : t('live.salon.count.more', all),
+      );
+    },
+    [t, format, model],
   );
 }
 
@@ -197,7 +204,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   };
   return (
     <nav class={cx(TV_PLACES.rail, TV_PLACES.inGrid)} aria-label={label} {...press}>
-      <div class={styles.fill}>
+      <div class={table.fill}>
         <VirtualList
           id="rail"
           order={0}
@@ -219,38 +226,18 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   );
 }
 
-/** The wall's line (05 §4.7): its words, then whose films these are, Sort ▾ and ⋯. */
-function Toolbar(props: { readonly model: BrowseModel; readonly titleId: string }) {
-  const { model, titleId } = props;
-  const category = useStore(model.selected);
-  const source = useSource(model);
+/** "Action · 1,240 films", the grid's name for screen readers: on the TV the wall says it. */
+function Title({ model, titleId }: { readonly model: BrowseModel; readonly titleId: string }) {
   const name = useOpenName(model);
   const count = useCount(model);
-  const canSort = useCanSort(model);
-  const nameOf = useCategoryName();
   return (
-    <div class={TV_PLACES.tools}>
-      <h1 id={titleId} class={UTILITY_CLASSES.visuallyHidden}>
-        {count === null ? name : `${name} · ${count}`}
-      </h1>
-      <BrowseWall model={model} />
-      {category !== null && (
-        <FocusZone id="toolbar" layout="row" order={0} class={cx(styles.tools, TV_PLACES.choices)}>
-          {source !== null && <Source model={model} source={source} />}
-          {canSort && <SortSelect model={model} />}
-          {model.canHide(category) && (
-            <CategoryOptionsButton
-              category={category}
-              hide={(c) => model.hide(c)}
-              nameOf={nameOf}
-            />
-          )}
-        </FocusZone>
-      )}
-    </div>
+    <h1 id={titleId} class={UTILITY_CLASSES.visuallyHidden}>
+      {count === null ? name : `${name} · ${count}`}
+    </h1>
   );
 }
 
+/** The wall, and on the table the rail and the grid; or the panel alone, without a rail to show. */
 function Paned(props: {
   readonly model: BrowseModel;
   /** All accounts with one alone taking part: whose films these are (05 §4.7); null: no line. */
@@ -263,52 +250,62 @@ function Paned(props: {
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const list = useStore(model.list);
-  const restore = useRef(model.start === 'grid');
+  // One arrives among the posters (05 §4.7): on the first one, or on the one left there.
+  const restore = useRef(true);
+  const whose = useWhose(model, from);
+  const loading = useLateWords(useLoadingWords(model, true));
   // The slow line's Cancel, while it is all the column has to offer (05 §4.15.1).
   const into = entry ?? (list.s === 'loading' && list.slow ? 'slow' : undefined);
   useFocusFollow(model, RAIL_STEP_MS);
   useSwitchedFocus(props.switched, entry, gone);
-  useStage(gone ? null : { tableTop: 270 });
-  if (gone) {
-    return (
-      <div class={styles.page}>
-        <FromLine name={from} />
-        <RailPanel model={model} />
-      </div>
-    );
-  }
+  useChoices(model);
+  // The TV takes the table's edge from its screens, not from their routes (stage/DESIGN.md §3).
+  useStage(STAGE);
   return (
     <div class={TV_PLACES.page}>
-      <FocusZone
-        id="page"
-        layout="row"
-        defaultChild={model.start === 'grid' && entry !== undefined ? 'main' : 'rail'}
-        onAction={arrowDrops(restore)}
-      >
-        <Rail model={model} />
-        <section class={cx(TV_PLACES.main, TV_PLACES.inGrid)} aria-labelledby={titleId}>
-          <FocusZone
-            id="main"
-            layout="column"
-            rememberLast={false}
-            {...(into === undefined ? {} : { defaultChild: into })}
-            class={styles.mainZone}
-          >
-            <FromLine name={from} />
-            <Toolbar model={model} titleId={titleId} />
-            <StatusLine model={model} />
-            <GridArea
-              model={model}
-              titleId={titleId}
-              toRail={() => engine.focus(scoped('rail'))}
-              restore={restore}
-            />
-            <div class={styles.under}>
-              <GridFoot model={model} />
-            </div>
-          </FocusZone>
+      {gone ? (
+        <section class={cx(table.whole, TV_PLACES.inGrid)} aria-labelledby={titleId}>
+          <Title model={model} titleId={titleId} />
+          <RailPanel model={model} />
         </section>
-      </FocusZone>
+      ) : (
+        <FocusZone
+          id="page"
+          layout="row"
+          defaultChild={entry === undefined ? 'rail' : 'main'}
+          onAction={arrowDrops(restore)}
+        >
+          <Rail model={model} />
+          <section class={cx(TV_PLACES.main, TV_PLACES.inGrid)} aria-labelledby={titleId}>
+            <FocusZone
+              id="main"
+              layout="column"
+              rememberLast={false}
+              {...(into === undefined ? {} : { defaultChild: into })}
+              class={table.mainZone}
+            >
+              <Title model={model} titleId={titleId} />
+              {/* The wall says what loads, this line only to a screen reader; Cancel, once it is slow, to all. */}
+              <div
+                class={cx(!(list.s === 'loading' && list.slow) && UTILITY_CLASSES.visuallyHidden)}
+              >
+                <StatusLine model={model} />
+              </div>
+              <GridArea
+                model={model}
+                titleId={titleId}
+                toRail={() => engine.focus(scoped('rail'))}
+                restore={restore}
+              />
+              <div class={styles.under}>
+                <GridFoot model={model} />
+              </div>
+            </FocusZone>
+          </section>
+        </FocusZone>
+      )}
+      {/* Last: over the light of a poster of the first row. */}
+      <BrowseWall model={model} loading={loading} whose={whose} />
     </div>
   );
 }

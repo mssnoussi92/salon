@@ -102,8 +102,6 @@ describe('a category’s own grid (05 §4.18)', () => {
   it('the TV’s wall shows every chip of the focused poster, the shared ones too', async () => {
     const b = await startBrowse({ uiMode: 'tv', catalogue: lists(tagged(), FRENCH) });
     await settle();
-    b.press('ok');
-    await settle();
     expect(b.focused()).toMatch(/^grid-/);
     expect(drawn(b.wall())).toEqual(['FR']);
     b.press('right');
@@ -148,8 +146,6 @@ describe('a category’s own grid (05 §4.18)', () => {
     // A quality tag is no chip: it is on the film's page.
     expect(drawn(poster(b, 1))).toEqual([]);
     expect(poster(b, 1).textContent).not.toContain('4K');
-    b.press('ok');
-    await settle();
     expect(drawn(b.wall())).toEqual(['FR', 'Sub']);
   });
 
@@ -187,8 +183,6 @@ describe('Favourites mixes categories (05 §4.18)', () => {
     expect(drawn(poster(b, 2))).toEqual([]);
     expect(poster(b, 0).getAttribute('aria-label')).toContain('French, Arabic, Subtitled');
     // The wall: all of them.
-    b.press('ok');
-    await settle();
     expect(drawn(b.wall())).toEqual(['FR', 'AR', 'Sub']);
   });
 });

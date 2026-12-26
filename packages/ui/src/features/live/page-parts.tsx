@@ -1,13 +1,12 @@
 // What the pages of the phone, the Fold and the laptop share around their list (UI-17, UI-15; 05 §4.6,
 // §4.7): Live TV's (./page-live.tsx), and Movies' and Series' (../browse/page-browse.tsx). What stands in
-// the slot for the categories, the key of a window too narrow for two columns, and what loads.
+// the slot for the categories, and the key of a window too narrow for two columns.
 import type { GroupNote } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import { Select } from '../../components/choice.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp } from '../../shell/context.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { useTableSlot, useTitleLine } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -16,9 +15,6 @@ import { CategoryChips, OpenKey } from './chips.tsx';
 import styles from './frame.module.css';
 import type { AcrossAccounts, LiveEntry } from './live-view.ts';
 import { useCategoryName } from './entries.ts';
-
-/** What loads is said after this long, as the kit's line does (05 §4.15.1). */
-const LOADING_MS = 500;
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NOT_AWAITING = writable(false);
@@ -55,17 +51,6 @@ export function CategorySlot<E extends LiveEntry>(
   } as const;
   useTableSlot(slot === 'all' ? { main: all } : others === null ? null : { others });
   return null;
-}
-
-/** What loads (`words`), once it takes a while; null otherwise. */
-export function useLateWords(words: string | null): string | null {
-  const { clock } = useApp();
-  const [late, setLate] = useState<string | null>(null);
-  useEffect(() => {
-    setLate(null);
-    return words === null ? undefined : clock.after(LOADING_MS, () => setLate(words));
-  }, [clock, words]);
-  return late === words ? words : null;
 }
 
 /** Something stands under the list: the accounts it is without, or still waits for (./foot.tsx). */
