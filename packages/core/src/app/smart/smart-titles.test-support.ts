@@ -94,6 +94,8 @@ interface Options {
   readonly indexed?: readonly number[];
   readonly capabilities?: ServerCapabilities | null;
   readonly pages?: Partial<SmartPages>;
+  /** Each look at the clock is 30 ms after the one before: every join of the pages is in slices, 5 ms apart. */
+  readonly isSlow?: boolean;
 }
 
 export function setupTitles(o: Options = {}) {
@@ -118,6 +120,12 @@ export function setupTitles(o: Options = {}) {
   const takingPart = derived([t.accounts], ([views]) => takingPartOf(views));
   const together = derived([isAll, takingPart], ([all, ids]) => all && ids.length > 1);
   const languages = openLibraryChoices({ clock, log });
+  let late = 0;
+  const slow = {
+    ...clock,
+    monotonic: () => clock.monotonic() + (late += 30),
+    after: (ms: number, fn: () => void) => clock.after(ms === 0 ? 5 : ms, fn),
+  };
 
   /** Whose category lists were read. */
   const read: string[] = [];
@@ -195,7 +203,7 @@ export function setupTitles(o: Options = {}) {
     indexes: t.indexes,
     capabilities: t.capabilities,
     titles,
-    clock,
+    clock: o.isSlow === true ? slow : clock,
     log,
     ...(o.pages === undefined ? {} : { pages: o.pages }),
   });
