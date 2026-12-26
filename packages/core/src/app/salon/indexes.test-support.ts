@@ -107,7 +107,12 @@ export async function setupIndexed(
       .sort((a, b) => b.item.addedAt - a.item.addedAt);
     const { offset, limit } = request;
     const items = found.slice(offset, offset + limit).map(({ item }) => item);
-    return { items, total: found.length, builtAt: 1 };
+    const counts: Partial<Record<GenreId, number>> = {};
+    for (const genre of found.flatMap(({ genres }) => genres)) {
+      counts[genre] = (counts[genre] ?? 0) + 1;
+    }
+    const said = request.countGenres === true ? { genres: counts } : {};
+    return { items, total: found.length, builtAt: 1, ...said };
   }
 
   async function titles(

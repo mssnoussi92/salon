@@ -20,6 +20,9 @@
 //   | `after`: those cards, then the lists of the other accounts | what a library shows changes | `index` |
 //   | `lists`: the lists alone | the entry is left while nobody is among the cards | `asking` |
 //
+// - **The genres under a year** (`narrowBy` of the state) are those that the indexes count with their first
+//   pages, once each that is asked has counted or failed: no row comes between two others. A genre chosen
+//   is a question of its own, which no list answers.
 // - **One index for accounts with the same lists** (./entry-answers.ts): the others' copies stand behind the
 //   first one's on its card.
 // - **An index file of before** answers less, and is asked all the same: titles without a genre, a year
@@ -28,11 +31,14 @@
 // - Logs carry counts, codes and times: no entry, no title, no account (rule 12).
 import {
   appError,
+  GENRES_OF,
   itemKeyOf,
+  THEMES_OF,
   type AccountId,
   type LibraryKey,
   type SalonCategoryId,
   type SmartKind,
+  type ThemeId,
 } from '../../domain/index.ts';
 import { derived, writable, type Unsubscribe } from '../../ports/index.ts';
 import { SMART_PAGES } from '../smart/limits.ts';
@@ -50,6 +56,7 @@ import {
   createEntryAnswers,
   type AskedTogether,
   type AsksWhat,
+  type CountedGenres,
   type EntryAnswersDeps,
 } from './entry-answers.ts';
 import { SALON_READING } from './limits.ts';
@@ -81,9 +88,20 @@ const LOADING: SalonTitlesState = { s: 'loading' };
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((one, at) => one === b[at]);
 
-/** What a row leaves of an entry: its own lists, and no title but by them. */
-const askedBy = ({ category, where, lists }: SalonEntry, row: SalonRow | null): AsksWhat =>
-  row === null ? { category, where, lists } : { category, where: null, lists: row.lists };
+/**
+ * What a row leaves of an entry: its own lists, and no title but by them; or under a year, one theme's
+ * genres.
+ */
+function askedBy({ category, where, lists }: SalonEntry, row: SalonRow | null): AsksWhat {
+  if (row === null) {
+    const isYear = typeof category.about === 'number';
+    return { category, where, lists, ...(isYear ? { countGenres: true } : {}) };
+  }
+  if (row.by.by !== 'theme') return { category, where: null, lists: row.lists };
+  const genres = GENRES_OF[category.kind as SmartKind][row.by.id] ?? [];
+  // Without a genre it would be the whole year.
+  return { category, where: genres.length === 0 ? null : { ...where, genres }, lists: null };
+}
 
 const keyOf = ({ category: { id } }: SalonEntry, row: SalonRow | null): string =>
   row === null ? id : JSON.stringify([id, row.by]);
@@ -140,6 +158,10 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     /** Each card with the copies of the accounts that weren't asked. */
     let withOthers = new WeakMap<TitleCard, TitleCard>();
 
+    /** What each index that was asked has counted; null: it didn't. */
+    const counts = new Map<AccountId, CountedGenres | null>();
+    let rowsUnder: readonly SalonRow[] = [];
+
     /** Libraries whose choices are being read, for `mayShow`. */
     const awaited = new Set<LibraryKey>();
 
@@ -167,11 +189,29 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
           lacksFilters: () => false,
         },
         asked: derived([together], ([all]) => all.map((one) => one.first), sameList),
-        of: (one) => answers.of(togetherOf(one.id), what),
+        of: (one) =>
+          answers.of(togetherOf(one.id), what, (genres) => {
+            counts.set(one.id, genres);
+            countRows();
+          }),
         serverOf,
         keep: limits.aheadCards,
         drawEveryMs: limits.drawEveryMs,
       });
+    }
+
+    /** The genres under a year, from two on: a filter that leaves everything isn't one. */
+    function countRows(): void {
+      const all = together.get().map(({ first: id }) => counts.get(id));
+      if (all.includes(undefined)) return;
+      const has = (theme: ThemeId): boolean =>
+        (GENRES_OF[kind][theme] ?? []).some((genre) => all.some((one) => one?.has(genre)));
+      const themes = THEMES_OF[kind].filter(has);
+      const before = rowsUnder.map(({ by }) => by.by === 'theme' && by.id);
+      const now = themes.length < 2 ? [] : themes;
+      if (sameList(before, now)) return;
+      rowsUnder = now.map((theme) => ({ by: { by: 'theme', id: theme }, lists: null }));
+      draw();
     }
 
     /** The accounts with the same lists give the same streams, each under its own login. */
@@ -301,6 +341,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         const error = appError('COMPANION_UNAVAILABLE', 'search');
         next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error };
       } else next = index === undefined ? LOADING : indexState(index.state.get());
+      if (next.s === 'ready' && rowsUnder.length > 0) next = { ...next, narrowBy: rowsUnder };
       if (next.s === 'loading' && state.get().s === 'loading') return;
       state.set(next);
     }

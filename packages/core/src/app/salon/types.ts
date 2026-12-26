@@ -249,6 +249,12 @@ export type SalonReadState<Row> =
        * (`SmartCards.waiting`). Absent: none.
        */
       readonly waiting?: number;
+      /**
+       * The rows under a year (`SalonEntryTitles`), beside the entry's own `narrowBy`: the themes whose
+       * genres its indexes have counted. They come once, all together, after the first cards. Absent:
+       * none, or not known yet, or no index says it.
+       */
+      readonly narrowBy?: readonly SalonRow[];
     }
   /** No list came: the first account that was asked, and why. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };

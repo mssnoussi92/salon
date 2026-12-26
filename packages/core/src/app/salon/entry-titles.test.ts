@@ -3,6 +3,7 @@
 // names and placeholders only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
+import type { GenreId } from '../../domain/index.ts';
 import { TITLES } from '../smart/smart-titles.test-support.ts';
 import type { TestGrouped } from '../sources/grouped-live.test-support.ts';
 import { setupIndexed } from './indexes.test-support.ts';
@@ -180,6 +181,7 @@ describe('what is asked', () => {
       where: { yearFrom: 2025, yearTo: 2025 },
       excludeCategoryIds: [],
       includeAdultItems: false,
+      countGenres: true,
       offset: 0,
       limit: 100,
     });
@@ -189,6 +191,86 @@ describe('what is asked', () => {
       'Mossgate (2025)',
       'Wickerdale',
     ]);
+  });
+
+  /** The themes under the entry, as the screen has them. */
+  const under = (state: SalonTitlesState): readonly string[] =>
+    state.s === 'ready'
+      ? (state.narrowBy ?? []).map(({ by }) => (by.by === 'theme' ? by.id : by.by))
+      : [];
+
+  it('X4 the genres of a year are those that every index asked has counted', async () => {
+    const film = (id: string, genre: GenreId, year = 2025): Title => ({
+      ...{ id, name: `Example ${id} (${String(year)})`, genre },
+    });
+    const { t, open, cards, answer, questions } = await setupIndexed({
+      1: {
+        'FR | FILMS 2025': [film('1', 'comedy'), film('2', 'western'), film('3', 'horror', 2019)],
+      },
+      2: { 'EN | FILMS': [film('4', 'drama'), film('5', 'comedy')] },
+      3: { 'EN | FILMS': [film('6', 'crime')] },
+    });
+    answer.ms = (n) => (n === 1 ? 20 : 1_500);
+    answer.status = (n) => (n === 3 ? 503 : undefined);
+    const { entry, visit } = await open('movie/all/2025');
+    const seen = watch(visit);
+    await passing(t, 1_000);
+    expect(cardsNow(t, visit).sort()).toEqual(['1:1', '1:2']);
+    expect(under(visit.state.get())).toEqual([]);
+    await passing(t, 1_000);
+    // In the rail's order, all at once; none for the genre of another year, nor of an index that failed.
+    expect(under(visit.state.get())).toEqual(['action', 'comedy', 'drama']);
+    expect(new Set(seen.map((state) => under(state).join()))).toEqual(
+      new Set(['', 'action,comedy,drama']),
+    );
+
+    questions.length = 0;
+    const state = readyIn(visit);
+    const comedy = state.narrowBy?.[1];
+    if (comedy === undefined) throw new Error('no row');
+    const row = cards.open(entry, comedy);
+    await passing(t, 3_000);
+    expect(cardsNow(t, row).sort()).toEqual(['1:1', '2:5']);
+    expect(questions[0]?.request).toMatchObject({
+      where: { yearFrom: 2025, yearTo: 2025, genres: ['comedy'] },
+    });
+    expect(questions.every(({ request }) => request.countGenres === undefined)).toBe(true);
+    expect(under(row.state.get())).toEqual([]);
+  });
+
+  it('X4 without an index a year has no genres under it', async () => {
+    const { t, open } = await setupIndexed(
+      { 1: { 'FR | FILMS 2025': [{ id: '1', name: 'Larkhollow (2025)', genre: 'comedy' }] } },
+      { capabilities: null },
+    );
+    const { visit } = await open('movie/all/2025');
+    await passing(t, 1_000);
+    expect(readyIn(visit).rows).toHaveLength(1);
+    expect(readyIn(visit).narrowBy).toBeUndefined();
+  });
+
+  it('X4a a year in French: the language and the year together, with its own genres', async () => {
+    const { t, open, cards, questions } = await setupIndexed({
+      1: {
+        'FR | FILMS 2025': [
+          { id: '1', name: 'Larkhollow (2025)', genre: 'comedy' },
+          { id: '2', name: 'Brindlemere (2025)', genre: 'drama' },
+        ],
+        'EN | FILMS 2025': [{ id: '3', name: 'Mossgate (2025)', genre: 'horror' }],
+        'FR | COMEDY': [{ id: '4', name: 'Fernhollow (2025)' }],
+      },
+    });
+    const { entry, visit } = await open('movie/fr/2025');
+    await passing(t, 1_000);
+    expect(questions[0]?.request.where).toEqual({
+      ...{ languages: ['fr'], yearFrom: 2025, yearTo: 2025 },
+    });
+    expect(cardsNow(t, visit).sort()).toEqual(['1:1', '1:2', '1:4']);
+    expect(under(visit.state.get())).toEqual(['comedy', 'drama']);
+    // "French comedies of 2025".
+    const row = cards.open(entry, readyIn(visit).narrowBy?.[0]);
+    await passing(t, 1_000);
+    expect(cardsNow(t, row).sort()).toEqual(['1:1', '1:4']);
   });
 
   it('X6a no request but the adult entry’s own asks for adult items', async () => {
