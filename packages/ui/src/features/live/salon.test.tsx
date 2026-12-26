@@ -27,7 +27,17 @@ import {
   salonAccounts,
   type FakeSalon,
 } from './salon.test-support.ts';
-import { settle, startLive, stopLive, sync, type Live, type LiveOptions } from './test-support.tsx';
+import {
+  cached,
+  categories,
+  channels,
+  settle,
+  startLive,
+  stopLive,
+  sync,
+  type Live,
+  type LiveOptions,
+} from './test-support.tsx';
 
 let dom: Dom;
 beforeEach(() => {
@@ -162,6 +172,48 @@ describe('the providers’ list', () => {
     expect(l.focused()).toBe('channels-en%20news');
     l.press('down');
     expect(l.index()).toBe(1);
+  });
+});
+
+describe('who has Salon’s own', () => {
+  /** The account in use's own lists, beside Salon's. */
+  const own: LiveOptions = {
+    setup: (catalogue) => {
+      catalogue.categories.mockResolvedValue(cached(categories(2)));
+      catalogue.items.mockResolvedValue(cached(channels(4)));
+    },
+  };
+
+  it('one account chosen: Salon’s too, and its provider’s own list one step away', async () => {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.view.set('one');
+    accounts.grouped.set(false);
+    const l = await start(salon, own, accounts);
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+    await click(l.row(liveEn['live.salon.to.provider']));
+    expect(railNames(l)).toEqual([liveEn['live.salon.to.salon'], 'Category 1', 'Category 2']);
+    expect(l.heading()).toBe('Category 1 · 4 channels');
+    await click(l.row(liveEn['live.salon.to.salon']));
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+  });
+
+  it('“Live TV from every account” off under All accounts: one account’s, as before', async () => {
+    const salon = answered();
+    const accounts = salonAccounts(salon);
+    accounts.grouped.set(false);
+    const l = await start(salon, own, accounts);
+    expect(railNames(l)).toEqual(['Category 1', 'Category 2']);
+    expect(salon.opened).toEqual([]);
+  });
+
+  it('a chunk that didn’t load: the providers’, as before', async () => {
+    const accounts = salonAccounts(answered());
+    accounts.lists.rail.mockResolvedValue({ groups: [group('News', 1, [MONDAY])], notes: [] });
+    accounts.lists.channels.mockResolvedValue({ rows: ROWS, notes: [] });
+    const none = { ...accounts, live: { ...accounts.live, salon: () => Promise.resolve(null) } };
+    const l = await start(fakeSalon(), {}, none);
+    expect(railNames(l)).toEqual(['News']);
   });
 });
 
