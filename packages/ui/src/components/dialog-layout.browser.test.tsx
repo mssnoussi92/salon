@@ -6,7 +6,7 @@ import { writable } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { createI18n } from '../i18n/create-i18n.ts';
 import type { I18n, Translator } from '../i18n/types.ts';
 import { settle, warmUp } from '../shell/test-support.tsx';
@@ -215,5 +215,41 @@ describe('a dialog on the phone: its keys never leave the screen (05 §2.16, §4
     expect(field.left).toBeGreaterThanOrEqual(within.left);
     expect(field.right).toBeLessThanOrEqual(within.right);
     for (const key of [d.safe, d.other]) expect(inside(box(key), 882, 344)).toBe(true);
+  });
+
+  // Seen on the laptop: Tab from the last key went to the page under the dialog (US-11 AC3).
+  it('1280 × 800: Tab and Shift+Tab go round in the dialog, a field included, never to the page', async () => {
+    await page.viewport(1280, 800);
+    const t = fr.translator.get().t;
+    const d = await open({
+      title: t('accounts.rename.title'),
+      body: <TextField id="long.name" label="Nom" value="Secours" onInput={() => undefined} />,
+      keys: [t('accounts.rename.save'), t('accounts.rename.cancel')],
+    });
+    const field = d.scroller.querySelector('input');
+    const outside = [...document.querySelectorAll('button')].filter(
+      (each) => each.closest('[role="dialog"]') === null && each.tabIndex >= 0,
+    );
+    expect(outside.length).toBeGreaterThan(0);
+    const walk = async (options?: { readonly shift: boolean }) => {
+      const seen: (Element | null)[] = [];
+      for (let i = 0; i < 4; i++) {
+        await userEvent.tab(options);
+        seen.push(document.activeElement);
+      }
+      return seen;
+    };
+    d.safe.focus();
+    expect(await walk()).toEqual([d.other, field, d.safe, d.other]);
+    d.safe.focus();
+    expect(await walk({ shift: true })).toEqual([field, d.other, d.safe, field]);
+    // From the frame itself, and with nothing in the dialog that Tab stops on.
+    const frame = d.panel.closest<HTMLElement>('[role="dialog"]');
+    frame?.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(d.other);
+    for (const each of [field, d.safe, d.other]) each?.setAttribute('tabindex', '-1');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(d.other);
   });
 });

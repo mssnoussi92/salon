@@ -167,6 +167,29 @@ describe('the title’s line (05 §4.4)', () => {
       }
     }
   });
+
+  const PAGES = ['settings.languages', 'settings.tracks', 'settings.diagnostics'] as const;
+  for (const width of [344, 360, 412, 884]) {
+    it(`${String(width)} px: the pages under Settings have their whole name, in both languages`, async () => {
+      await page.viewport(width, 882);
+      for (const i18n of [en, fr]) {
+        for (const key of PAGES) {
+          const title = i18n.translator.get().t(key);
+          const t = await start([
+            route('/home', writable<Said>({ title: { title } }), { touchLight: 'section' }),
+          ]);
+          const el = t.title();
+          if (el === null) throw new Error('no title');
+          expect(el.scrollWidth - el.clientWidth, title).toBeLessThanOrEqual(0);
+          expect(el.scrollHeight - el.clientHeight, title).toBeLessThanOrEqual(0);
+          // Out of the light's corner, and in the line.
+          expect(box(el).right).toBeLessThanOrEqual(width - 132 + 4.5);
+          expect(box(el).top).toBeGreaterThanOrEqual(0);
+          expect(box(el).bottom).toBeLessThanOrEqual(box(t.line()).bottom);
+        }
+      }
+    });
+  }
 });
 
 describe('the table (05 §2.13, §3.1)', () => {
@@ -457,6 +480,8 @@ const KINDS: readonly (readonly [TouchLight, Partial<RouteDef>, string])[] = [
   ['section', { section: 'movies', topLevel: true }, 'films'],
   ['section', { section: 'series', topLevel: true }, 'series'],
   ['section', { section: 'settings', topLevel: true }, 'home'],
+  // One level down: a long title is on two lines there.
+  ['section', { section: 'settings' }, 'home'],
   ['films', {}, 'films'],
   ['series', {}, 'series'],
 ];

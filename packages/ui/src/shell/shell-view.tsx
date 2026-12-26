@@ -268,6 +268,28 @@ function OverlayHost({ overlays }: { readonly overlays: OverlayController }) {
   );
 }
 
+/** What the browser's own Tab stops on. */
+const STOPS = 'a[href], button, input, select, textarea, [tabindex]';
+
+/**
+ * Tab goes round in the dialog (US-11 AC3): the browser alone would take it to the page underneath, which
+ * only looks out of reach (`aria-modal`; `inert` needs Chromium 102).
+ */
+function keepTab(event: KeyboardEvent, frame: HTMLElement): void {
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+  const stops = [...frame.querySelectorAll<HTMLElement>(STOPS)].filter(
+    (each) => each.tabIndex >= 0 && !each.matches(':disabled') && each.getClientRects().length > 0,
+  );
+  const [first, last] = [stops[0], stops[stops.length - 1]];
+  const at = document.activeElement;
+  const [from, to] = event.shiftKey ? [first, last] : [last, first];
+  // The frame itself, or a stop of ours that is not the browser's (tabindex -1), may have the focus.
+  const past = event.shiftKey && at === frame;
+  if (to !== undefined && at !== from && !past && frame.contains(at)) return;
+  event.preventDefault();
+  to?.focus();
+}
+
 /**
  * A dialog on its scrim. A press on the scrim itself never takes the DOM focus out of the trap
  * (05 §5.3 rule 1: one focus, always). A sheet, from the side, at the foot or beside its key, is a light
@@ -306,6 +328,9 @@ function DialogFrame({
       aria-hidden={top ? undefined : true}
       onMouseDown={onMouseDown}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (top && frame.current !== null) keepTab(event, frame.current);
+      }}
     >
       <div
         ref={frame}

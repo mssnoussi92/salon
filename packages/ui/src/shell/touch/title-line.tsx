@@ -97,16 +97,20 @@ function AccountsButton(props: {
 
 /**
  * The title: `type-wall-1`; where it has no room beside the keys `type-display`, then an ellipsis. It
- * is `small` from the start beside the account's name, and one level down, where a film's is long.
+ * is `small` from the start beside the account's name, and one level down, where a film's is long: there
+ * (`wraps`) one that is still too long goes on two lines of `type-title-1`, then an ellipsis.
  */
-function Title({ text, small }: { readonly text: string; readonly small: boolean }) {
+function Title(props: { readonly text: string; readonly small: boolean; readonly wraps: boolean }) {
+  const { text, small, wraps } = props;
   const box = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (el === null) return undefined;
     const fit = (): void => {
+      el.toggleAttribute('data-two', false);
       el.toggleAttribute('data-small', small);
       if (el.scrollWidth > el.clientWidth) el.toggleAttribute('data-small', true);
+      if (wraps && el.scrollWidth > el.clientWidth) el.toggleAttribute('data-two', true);
     };
     fit();
     // The font may come after the first paint, and folding changes the room.
@@ -115,7 +119,7 @@ function Title({ text, small }: { readonly text: string; readonly small: boolean
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [text, small]);
+  }, [text, small, wraps]);
   return (
     <p ref={box} class={cx(styles.title, UTILITY_CLASSES.truncate)} dir={lineDir(text)}>
       {text}
@@ -204,6 +208,7 @@ export function TitleLine({
           <Title
             text={said?.title ?? (section === null ? '' : t(sectionDef(section).label))}
             small={!top || several?.view === 'one'}
+            wraps={!top}
           />
           {top && account !== null && <AccountsButton account={account} several={several} />}
           {more !== undefined && (
