@@ -1,7 +1,8 @@
 // Movies and Series (S11; US-26, US-32; 05 §4.7), whatever the device, as Live TV (../live/live-root.tsx):
 // the model is one (./browse-host.ts), its look is the TV's or the page's (./views.ts), whose chunk the
 // route loaded and which brought this one. Another look chosen in Settings (US-15) loads its own here,
-// over the same model: the category, the order and the list stay.
+// over the same model: the category, the order and the list stay. With several accounts the
+// route loaded their model too (./grouped-model.ts).
 import type { UiMode } from '@salon/core/ports';
 import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
@@ -20,6 +21,8 @@ export interface BrowseParts {
 }
 
 export type BrowseLook = ReturnType<typeof lazyPart<BrowseParts>>;
+/** The accounts' model (./grouped-model.ts): null in `views` before several accounts asked for it. */
+export type SeveralModel = ReturnType<typeof lazyPart<typeof import('./grouped-model.ts')>>;
 export type ViewOf = (mode: UiMode) => BrowseLook;
 
 function BrowseView({ host, viewOf }: { readonly host: BrowseHost; readonly viewOf: ViewOf }) {
@@ -37,9 +40,17 @@ export function browseScreen(
   shared: BrowseShared,
   section: BrowseSection,
   viewOf: ViewOf,
+  several: SeveralModel,
 ): ScreenModule {
   return defineScreen({
-    createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
+    createModel: (ctx, params) =>
+      createBrowseHost(
+        ctx,
+        shared,
+        section,
+        params,
+        several.views.get()?.createGroupedModel ?? null,
+      ),
     View: ({ model }) => <BrowseView host={model} viewOf={viewOf} />,
   });
 }

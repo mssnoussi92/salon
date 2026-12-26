@@ -1,9 +1,9 @@
 // What the S11 screen draws (US-26, US-32, US-69; 05 §4.7), whichever model is behind it: the account
 // in use's films or series (./browse-model.ts), or, under All accounts, one rail across the accounts
-// and one account's grid (./grouped-model.ts; ADR-0020 §11). The view (./browse-screen.tsx) reads this
+// and one card for each title (./grouped-model.ts; ADR-0020 §11, §13). The view (./browse-screen.tsx) reads this
 // shape only: a rail of entries, the entry selected, its items. The rail's states are Live TV's
 // (../live/live-view.ts); what is under the rail is ./browse-grid.ts's for both models.
-import type { BadgeIndex, CategorySource, GroupNote } from '@salon/core/app';
+import type { BadgeIndex, CategoryGroupMember, GroupNote } from '@salon/core/app';
 import type {
   AccountId,
   AppError,
@@ -26,43 +26,60 @@ export type ListState =
   | { readonly s: 'none' }
   /** `slow`: 8 s have passed (05 §4.15.1). */
   | { readonly s: 'loading'; readonly slow: boolean }
-  /** The items in the provider's order; `items` (the model's store) has them sorted. */
-  | { readonly s: 'ready'; readonly items: readonly ItemSummary[] }
+  /**
+   * The items in the provider's order; `items` (the model's store) has them sorted. `sorted`: they are
+   * in the order chosen already (the accounts' cards, ./card-list.ts).
+   */
+  | { readonly s: 'ready'; readonly items: readonly ItemSummary[]; readonly sorted?: true }
   | { readonly s: 'failed'; readonly error: AppError }
   /** Cancel stopped a slow load. */
   | { readonly s: 'cancelled' };
 
-/** The account whose category the grid shows, under All accounts (US-69; 05 §4.7 "From: ▾"). */
-export interface SourceShown {
-  readonly nickname: string;
+/** Whose films the grid shows: an account's, or those of several in one grid. */
+export interface SourceName {
+  /** One nickname; several, when they are together. */
+  readonly nicknames: readonly string[];
+  /** The accounts whose films are one grid (US-71): "Together: …". */
+  readonly together: boolean;
   /** Its category, when the account has two in the entry: the closed switch names it too. */
-  readonly category?: string;
+  readonly category?: string | undefined;
+}
+
+/** A row of "From" (US-71 AC11): the accounts together, then each one that couldn't join them. */
+export interface SourceChoice extends SourceName {
+  readonly shown: boolean;
+  /** The account's category; null: the accounts together. */
+  readonly member: CategoryGroupMember | null;
+}
+
+/**
+ * Whose films the grid shows, under All accounts, where it has to be said: an account couldn't join
+ * the others (05 §4.7 "From: ▾"), or none gave anything.
+ */
+export interface SourceShown extends SourceName {
   /** Another account than the one in use. */
   readonly other: boolean;
-  /**
-   * The toolbar names it: there is a choice, it is another account than the one in use, or it
-   * failed (its panel's title can be the account's own state).
-   */
-  readonly named: boolean;
-  /**
-   * What the source switch offers: two sources or more, the one on screen `shown`; empty, there is
-   * no switch.
-   */
-  readonly choices: readonly CategorySource[];
+  /** What the switch offers, the one on screen `shown`; empty, there is no switch. */
+  readonly choices: readonly SourceChoice[];
+}
+
+/** An account the lists are without; `tooMany`: with its films there would be too many to hold. */
+export interface TitleNote extends GroupNote {
+  readonly tooMany?: true;
 }
 
 /** What Movies and Series say of the accounts under All accounts (US-69; 05 §4.7). */
 export interface AcrossTitles {
-  /** Null in Favourites, which mix the accounts, and while no entry is open. */
+  /** Null while every account that has the entry is in the grid, or still coming (US-71 AC3). */
   readonly source: ReadableStore<SourceShown | null>;
-  /** The accounts the rail is without, one each: the quiet lines at the foot. */
-  readonly notes: ReadableStore<readonly GroupNote[]>;
-  /** Other accounts' categories are still being read. */
+  /** The accounts the rail or the grid is without, one each: the quiet lines at the foot. */
+  readonly notes: ReadableStore<readonly TitleNote[]>;
+  /** Other accounts' categories, or their films of the entry, are still being read. */
   readonly awaiting: ReadableStore<boolean>;
   /** The account a failure on screen is about (its login, its expiry); null when none shows. */
   readonly failing: ReadableStore<AccountId | null>;
-  /** The source switch: drops the list on screen and loads that one category (ADR-0020 §11.2). */
-  show(source: CategorySource): void;
+  /** The switch: the accounts together, or the one category of an account that isn't with them. */
+  show(source: SourceChoice): void;
 }
 
 export interface BrowseModel extends ScreenModel {
@@ -120,6 +137,13 @@ export interface BrowseModel extends ScreenModel {
   remember(item: ItemSummary | null): void;
   /** Where the grid is entered: the item remembered for the list, else the first. */
   entryIndex(): number;
+  /**
+   * The person is among the posters: the first `count` keep their place while other accounts' films
+   * join (US-71 AC3). Absent: nobody else's come.
+   */
+  hold?(count: number): void;
+  /** The grid is back at its top, or the focus has left it: what waited takes its place. */
+  settle?(): void;
   /**
    * The film the player's Previous film or Next film left the household on (US-70 AC10): its place
    * in the list now, once; null when there is none, or it isn't in this list.

@@ -126,6 +126,11 @@ export interface VirtualProps<T> {
   readonly onScrolled?: (scrolled: boolean) => void;
   /** The visible indexes changed, after the render: now/next for the rows on screen (US-19). */
   readonly onVisible?: (range: IndexRange) => void;
+  /**
+   * New items above the first line show at once while the view is at its top; else the first visible
+   * item keeps its place (DESIGN.md §5), and they are out of sight above it (US-71).
+   */
+  readonly topStays?: boolean;
   readonly class?: string;
 }
 

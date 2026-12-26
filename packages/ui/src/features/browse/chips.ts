@@ -9,7 +9,7 @@
 //   item of "FR | Action" is French): a card shows what differs. Favourites mixes categories, so its
 //   cards show every chip, from the tags each record saved (CORE-11b), as Home's rows do.
 // - The TV's wall and the detail pages show every chip.
-import type { AccountItem } from '@salon/core/app';
+import type { AccountItem, TitleCard } from '@salon/core/app';
 import {
   languageChips,
   type Category,
@@ -29,9 +29,9 @@ type ChipItem = Pick<ItemSummary, 'id' | 'categoryIds' | 'name' | 'title' | 'yea
 /** An item's chips: on its card, and all of them (the TV's wall). */
 export interface ListChips {
   /** What the card draws (two at most, 05 §4.18): without the chips its category shares. */
-  card(item: ChipItem): readonly LanguageChip[];
+  card(item: ItemSummary): readonly LanguageChip[];
   /** Every chip of the item. */
-  all(item: ChipItem): readonly LanguageChip[];
+  all(item: ItemSummary): readonly LanguageChip[];
 }
 
 const NONE: readonly LanguageChip[] = [];
@@ -109,31 +109,34 @@ export function listChips(
 }
 
 /**
- * Favourites' chips under All accounts (US-69; ADR-0020 §11.1): two servers can number two films the
- * same, so they go by the item itself. The tags its record saved (CORE-11b), else those of its
- * categories in its own account, and its name's marks; every chip on its card, as in one account's
- * Favourites.
+ * The chips of cards across the accounts (US-71 AC4): those of all the copies behind each, every copy
+ * by its own account's tags (`tagsOf`) and its own name's marks. `shared`: what every account's category
+ * of the entry says, left off the cards; none in Favourites, which mix the categories.
  */
-export function favouriteChips(
-  accountOf: ReadonlyMap<object, AccountItem>,
-  tagsOf: (accountId: AccountItem['accountId']) => TagIndex,
+export function cardChips(
+  cardOf: (item: ItemSummary) => TitleCard | undefined,
+  tagsOf: (copy: AccountItem) => readonly LangTag[],
+  shared: readonly LangTag[] = NO_TAGS,
 ): ListChips {
-  const indexes = new Map<AccountItem['accountId'], TagIndex>();
-  const memo = new Map<object, readonly LanguageChip[]>();
-  const all: ListChips['all'] = (item) => {
-    const at = accountOf.get(item);
-    if (at === undefined) return NONE;
-    let chips = memo.get(item);
+  const leftOff = new Set<LanguageChip>(languageChips(shared));
+  const memo = new WeakMap<TitleCard, readonly LanguageChip[]>();
+  const all = (item: ItemSummary): readonly LanguageChip[] => {
+    const card = cardOf(item);
+    if (card === undefined) return NONE;
+    let chips = memo.get(card);
     if (chips === undefined) {
-      const index = indexes.get(at.accountId) ?? tagsOf(at.accountId);
-      indexes.set(at.accountId, index);
-      const tags = at.langHint.length > 0 ? at.langHint : itemTags(index, item.categoryIds);
-      chips = chipsOfTags([...tags, ...takenOff(item).langTags]);
-      memo.set(item, chips);
+      chips = chipsOfTags(
+        card.sources.flatMap((copy) => [...tagsOf(copy), ...takenOff(copy.item).langTags]),
+      );
+      memo.set(card, chips);
     }
     return chips;
   };
-  return { card: all, all };
+  return {
+    all,
+    card: (item) =>
+      leftOff.size === 0 ? all(item) : all(item).filter((chip) => !leftOff.has(chip)),
+  };
 }
 
 /** No chip for anything: a list before its categories are known. */

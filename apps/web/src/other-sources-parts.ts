@@ -39,19 +39,22 @@ import {
   type RefuseStart,
   type TitleCard,
 } from '@salon/core/app';
-import { ruledOut } from '@salon/core/capabilities';
 import type { DataClient } from '@salon/core/data';
 import type { AccountId, LangTag } from '@salon/core/domain';
-import type {
-  CapabilityProfile,
-  Clock,
-  CompanionClient,
-  Db,
-  Logger,
-  ReadableStore,
+import {
+  writable,
+  type CapabilityProfile,
+  type Clock,
+  type CompanionClient,
+  type Db,
+  type Logger,
+  type ReadableStore,
 } from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
+import { copyChoice } from './copy-choice.ts';
 import type { GroupedParts } from './grouped-live-parts.ts';
+
+const NOBODY = writable<readonly AccountId[]>([]);
 
 export interface SourcesPartsDeps {
   readonly playback: Pick<PlaybackControllerHandle, 'state' | 'position' | 'play' | 'intents'>;
@@ -138,16 +141,17 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     }
     hosts = now;
   });
-  const choice = (card: TitleCard): CopyChoice => {
-    const begun = household?.loaded()?.cards.begun(card)?.copy ?? null;
-    return {
-      accounts: household?.takingPart.get() ?? [],
-      languages: household?.languages() ?? [],
-      cannotPlay: ({ container = '' }) =>
-        ruledOut(deps.profile, { mode: 'vod', container }, deps.engineMajor),
-      ...(begun === null ? {} : { begun }),
-    };
-  };
+  const choice = (card: TitleCard): CopyChoice =>
+    copyChoice(
+      {
+        takingPart: household?.takingPart ?? NOBODY,
+        languages: household?.languages ?? (() => []),
+        profile: deps.profile,
+        engineMajor: deps.engineMajor,
+      },
+      household?.loaded()?.cards,
+      card,
+    );
   const policy = createOtherSources({
     playback,
     intents: playback.intents,

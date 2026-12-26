@@ -153,6 +153,8 @@ describe('the household’s 22 accounts (05 §4.4, §5.3)', () => {
         s.button('Masquer', s.dialog() ?? document).getBoundingClientRect().bottom,
       ];
       const still = foot();
+      // The rows out of sight come after its first picture.
+      await vi.waitFor(() => expect(s.rows()).toHaveLength(23), { timeout: 5000 });
       expect(still[0]).toBeGreaterThan(list.getBoundingClientRect().bottom - 1);
       expect(still[1]).toBeLessThanOrEqual(innerHeight);
       for (const way of ['up', 'down'] as const) {

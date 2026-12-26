@@ -326,7 +326,11 @@ export function createMovieDetailModel(
         // The player closed on another film: its page, in place of this one (US-70 AC10).
         handoff.item = left.item;
         handoff.list = left.zapList ?? null;
-        handoff.shown = { id: left.item.id, listId: left.zapList?.listId ?? '' };
+        handoff.shown = {
+          id: left.item.id,
+          listId: left.zapList?.listId ?? '',
+          itemKey: left.itemKey,
+        };
         // Another account's when a copy was chosen there (CORE-20).
         const its = left.accountId === page?.id ? params[ACCOUNT_PARAM] : left.accountId;
         const path = accountPath(moviePath(left.item.id), its, '');

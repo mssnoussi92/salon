@@ -31,6 +31,11 @@ export interface MergeOptions {
   readonly maxCards: number;
   /** The first cards shown, up to the last one on screen: they stay as they are. None: nobody looks. */
   readonly held?: readonly TitleCard[];
+  /**
+   * The provider's server of a copy, when two accounts may share one and not a library: the same stream
+   * is then on one card (`CardJoin.add`). Absent: a library is one server's.
+   */
+  readonly serverOf?: ((copy: KeyedCopy['copy']) => string | undefined) | undefined;
 }
 
 export interface MergedCards {
@@ -48,6 +53,8 @@ export interface MergedCards {
    * may go up then too, held or not, and it isn't counted: put them in order at 0 as well.
    */
   readonly waiting: number;
+  /** Those films, newest first: for a list that puts them at its end instead (US-72). */
+  readonly above: readonly TitleCard[];
   /** Whose next page is needed; empty: there are enough cards, or there are no others. */
   readonly awaited: readonly AccountId[];
 }
@@ -126,7 +133,7 @@ function copiesOf(
  */
 export function mergePages(
   accounts: readonly AccountPages[],
-  { together, wanted, maxCards, held = [] }: MergeOptions,
+  { together, wanted, maxCards, held = [], serverOf }: MergeOptions,
 ): MergedCards {
   const last = held[held.length - 1]?.sources[0].item;
   const isAbove = (item: ItemSummary): boolean =>
@@ -146,16 +153,20 @@ export function mergePages(
     ...copies.filter(({ copy }) => isAbove(copy.item)),
   ];
   // Without a key a copy joins nothing: a title that two pages have is still there once.
-  join.add(together ? all : all.map(({ copy }) => ({ copy, match: null })));
+  const keyed = together ? all : all.map(({ copy }) => ({ copy, match: null }));
+  if (serverOf === undefined) join.add(keyed);
+  else for (const one of keyed) join.add([one], serverOf(one.copy));
   const cards = join.cards();
   const others = cards.slice(held.length);
   const after = others.filter(({ sources: [first] }) => !isAbove(first.item));
+  const above = others.filter(({ sources: [first] }) => isAbove(first.item));
 
   const late = accounts.filter((one) => isLate(one) && one.copies.length < maxCards);
   const isEnough = held.length + after.length >= wanted;
   return {
     cards: [...cards.slice(0, held.length), ...after.slice(0, Math.max(0, wanted - held.length))],
-    waiting: Math.min(others.length - after.length, maxCards),
+    waiting: Math.min(above.length, maxCards),
+    above: above.slice(0, maxCards),
     awaited: [...late.map(({ accountId }) => accountId), ...(isEnough ? [] : awaited)],
   };
 }
