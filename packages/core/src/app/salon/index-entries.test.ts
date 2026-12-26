@@ -194,7 +194,7 @@ describe('few questions', () => {
 
   it('accounts with the same lists are asked as one, once an answer was the same', async () => {
     const same: Panel = { 'FR | ACTION': [{ id: '1', name: 'Larkhollow (2025)' }] };
-    const { visit, questions } = await setup({ 1: same, 2: same }, { sharing: { 2: 1 } });
+    const { visit, questions } = await setup({ 1: same, 2: same }, { servers: { 2: 1 } });
     await visit();
     const count = (n: number) => questions.filter((one) => one.n === n).length;
     expect(count(1)).toBeGreaterThan(5);
