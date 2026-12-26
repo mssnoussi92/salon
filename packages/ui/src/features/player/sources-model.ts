@@ -21,7 +21,14 @@ import {
   type SourceAccountRow,
   type SourceCandidate,
 } from '@salon/core/app';
-import { itemFactsOf, sayTheSame, type AccountId, type ItemKey } from '@salon/core/domain';
+import {
+  itemFactsOf,
+  sayTheSame,
+  type AccountId,
+  type AppError,
+  type ErrorCode,
+  type ItemKey,
+} from '@salon/core/domain';
 import type { ChannelBanner, PlaybackState, PlayContext, ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
@@ -29,12 +36,75 @@ import type { NextElsewhere } from './next-elsewhere.ts';
 /** A run of the policy: every state but `idle`. */
 export type SourcesRun = Exclude<OtherSourcesState, { readonly s: 'idle' }>;
 
+/** What an account tried did (05 §4.14): it is starting, or why it doesn't play. */
+type StopState =
+  'starting' | 'silent' | 'busy' | 'removed' | 'expired' | 'disabled' | 'refused' | 'format';
+
+/** One of the accounts tried after a failure, in the order they were. */
+export interface Stop {
+  readonly accountId: AccountId;
+  readonly state: StopState;
+}
+
+const STOP_OF: Partial<Readonly<Record<ErrorCode, StopState>>> = {
+  ACCOUNT_BUSY: 'busy',
+  TITLE_REMOVED: 'removed',
+  ACCOUNT_EXPIRED: 'expired',
+  ACCOUNT_DISABLED: 'disabled',
+  AUTH_REFUSED: 'refused',
+  FORMAT_UNSUPPORTED: 'format',
+};
+
+/** An error that says nothing of the account or the title: it doesn't answer. */
+const stopOf = (error: AppError): StopState => STOP_OF[error.code] ?? 'silent';
+
+/**
+ * The accounts tried since a failure, each with what its own try did. The policy names them; why one
+ * didn't play is the controller's `failed` for it, so they are followed together: `next` is called at
+ * every state of either, in order.
+ */
+export function stopsFollower(): (state: PlaybackState, run: SourcesRun | null) => readonly Stop[] {
+  let failure: FailedPlay | null = null;
+  let stops: readonly Stop[] = [];
+  const mark = (accountId: AccountId, state: StopState): void => {
+    const at = stops.findIndex((stop) => stop.accountId === accountId);
+    if (at < 0) stops = [...stops, { accountId, state }];
+    else if (stops[at]?.state !== state) {
+      stops = stops.map((stop, i) => (i === at ? { accountId, state } : stop));
+    }
+  };
+  return (state, run) => {
+    if (run === null) {
+      failure = null;
+      stops = [];
+      return stops;
+    }
+    if (failure !== run.failure) {
+      failure = run.failure;
+      stops = [{ accountId: failure.ctx.accountId, state: stopOf(failure.error) }];
+    }
+    if (run.s === 'trying') mark(run.accountId, 'starting');
+    if (state.s === 'failed' && state.error !== failure.error) {
+      mark(state.ctx.accountId, stopOf(state.error));
+    }
+    if (run.s !== 'trying') {
+      if (run.s === 'none') {
+        for (const id of run.tried) if (!stops.some((s) => s.accountId === id)) mark(id, 'silent');
+      }
+      for (const stop of stops) if (stop.state === 'starting') mark(stop.accountId, 'silent');
+    }
+    return stops;
+  };
+}
+
 /** What the player's views read of other sources (`PlayerModel.sources`). */
 export interface PlayerSourcesModel {
   /** Two or more saved accounts now: the source line and ⋯ More's Other sources (05 §4.11.7). */
   readonly several: ReadableStore<boolean>;
   /** The policy's run while it is this screen's failure's; `idle` otherwise. */
   readonly run: ReadableStore<OtherSourcesState>;
+  /** The accounts tried for this failure, the first one's own included (05 §4.14); empty without a run. */
+  readonly stops: ReadableStore<readonly Stop[]>;
   /** The source line's nickname: the account in use; null with one saved account. */
   readonly source: ReadableStore<string | null>;
   /**

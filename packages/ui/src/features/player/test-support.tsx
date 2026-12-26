@@ -50,6 +50,8 @@ import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
+import haltStyles from './halt.module.css';
+import { filmPagePart } from './film-page-part.ts';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 import { sheetsPart } from './sheets.ts';
@@ -59,7 +61,9 @@ export { settle };
 // The player's chunks, before the tests of every file that imports this support (CHORE-FLAKE-9).
 warmUp(
   () => import('./player-screen.tsx'),
-  () => import('./live-part.ts'),
+  () => import('./table-part.ts'),
+  () => import('./guide-part.ts'),
+  () => filmPagePart.load(),
   () => import('./touch.ts'),
   () => sheetsPart.load(),
   loadRace,
@@ -622,4 +626,62 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
   };
   running.push(player);
   return player;
+}
+
+/**
+ * The tracks offered now: the TV's open menu, or elsewhere the group `kind` of the open sheet "Audio and
+ * subtitles" (UI-18). Null while neither is open.
+ */
+export function trackOptions(kind: 'audio' | 'text'): HTMLButtonElement[] | null {
+  const menu = document.querySelector('[role="menu"]');
+  if (menu !== null) return [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+  const group = document.querySelector(`[role="radiogroup"][aria-labelledby$="tracks-${kind}"]`);
+  return group && [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+}
+
+/** The keys of the sound and the subtitles with their words, in the page's order: "Audio:Français". */
+export function trackKeys(p: { readonly host: HTMLElement }): HTMLButtonElement[] {
+  const keys = p.host.querySelectorAll<HTMLButtonElement>(
+    '[data-focus-id$="/audio"], [data-focus-id$="/subtitles"]',
+  );
+  return [...keys].filter((key) => wordsOf(key) !== '');
+}
+
+/** A key's word and its value: "Audio:Français". */
+export const wordsOf = (key: Element): string =>
+  key.getAttribute('aria-haspopup') === 'menu'
+    ? (key.textContent ?? '')
+    : [...key.children]
+        .map((part) => part.textContent ?? '')
+        .filter((part) => part !== '')
+        .join(':');
+
+/** What stands while nothing plays, off the TV (UI-18, ./halt.tsx): its words, and its keys in order. */
+export function haltOf(p: { readonly host: HTMLElement }): {
+  readonly words: string;
+  readonly keys: string[];
+} | null {
+  const says = p.host.querySelector(`.${haltStyles.wall ?? 'none'} [role], p[role="alert"]`);
+  const row = p.host.querySelector(`.${haltStyles.row ?? 'none'}`);
+  if (says === null && row === null) return null;
+  const parts = [...(says?.children ?? [])].filter((part) => part.tagName !== 'SPAN');
+  return {
+    words:
+      parts.length === 0
+        ? (says?.textContent ?? '')
+        : parts.map((part) => part.textContent ?? '').join('. '),
+    keys: [...(row?.querySelectorAll('button') ?? [])].map(
+      (key) => key.getAttribute('aria-label') ?? '',
+    ),
+  };
+}
+
+/** What ⋯ More holds, open: the TV's menu, or elsewhere the options sheet's rows (UI-18), by their labels. */
+export function moreRows(): string[] {
+  const rows = [
+    ...document.querySelectorAll(
+      '[role="menuitem"], button[data-focus-id*="player-options."]:not([data-focus-id$=".close"])',
+    ),
+  ];
+  return rows.map((row) => (row.querySelector('[dir="auto"]') ?? row).textContent ?? '');
 }

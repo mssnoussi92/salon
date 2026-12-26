@@ -1,0 +1,31 @@
+// The seek bar of a film and an episode (US-42; 05 §4.11.1): the TV's row and the tables of the other
+// devices set it in their own words and hours.
+import { SeekBar } from '../../components/seek-bar.tsx';
+import { useTranslator } from '../../i18n/use-translator.ts';
+import { useStore } from '../../shell/use-store.ts';
+import { handleKey, type KeyHost } from './keys.ts';
+import { clockOf } from './time.ts';
+
+export function FilmSeek({ host, buffering }: { readonly host: KeyHost; buffering: boolean }) {
+  const { model } = host;
+  const { t, format } = useTranslator();
+  const { position, duration, buffered } = useStore(model.time);
+  return (
+    <SeekBar
+      id="seek"
+      label={t('player.seek')}
+      position={position}
+      duration={duration}
+      buffered={buffered}
+      valueText={t(
+        'player.seek.value',
+        format.duration(position * 1000),
+        format.duration(duration * 1000),
+      )}
+      {...(model.uiMode === 'tv' ? { timeLabel: clockOf(position) } : {})}
+      buffering={buffering}
+      onScrub={(sec, phase) => model.scrub(sec, phase)}
+      focus={{ onAction: (event) => handleKey(host, event, 'seek') }}
+    />
+  );
+}

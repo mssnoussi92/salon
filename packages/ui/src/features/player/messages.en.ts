@@ -159,6 +159,8 @@ export const playerEn = {
   'player.sources.notice': (nickname: string) => `Now playing from “${isolate(nickname)}”`,
   /** The same account's other version (CORE-20): an offer, a try by itself, the notice. */
   'player.sources.version': 'Play another version',
+  /** In short, on an offer of a phone held sideways. */
+  'player.sources.version.short': 'Another version',
   'player.sources.version.next': 'Another version takes over',
   'player.sources.version.now': 'Now playing another version',
   /** ⋯ More's entry and the sheet's title. */
@@ -177,4 +179,48 @@ export const playerEn = {
   'player.sources.word.loginmissing': 'Login missing',
   'player.sources.busy': 'In use elsewhere',
   'player.sources.foot': 'Salon finds copies by their name. A copy may differ slightly.',
+  /**
+   * The table of a film and an episode on the phone, the Fold and the laptop (UI-18; 05 §4.11.1,
+   * §4.11.4), and the Fold's second page.
+   */
+  'player.table.episode': (season: string, episode: string) =>
+    `Season ${season}, episode ${episode}`,
+  'player.table.film.previous': 'Previous film',
+  'player.table.film.next': 'Next film',
+  /** Both on the phone's line: their names say the film. */
+  'player.table.film.previous.short': 'Previous',
+  'player.table.film.next.short': 'Next',
+  'player.table.category': 'In the same category',
+  'player.table.season': (season: string) => `Season ${season}`,
+  'player.table.specials': 'Specials',
+  /** "S2 E5" (05 §4.11.2), as the card at an episode's end names the next one. */
+  'player.next.code': (season: string, episode: string) => `S${season} E${episode}`,
+  /**
+   * Nothing plays (05 §4.14): what the wall says, with the name of what failed; then who takes over
+   * from whom, who was tried, and where it goes on from.
+   */
+  'player.fail.live': (name: string) => `${isolate(name)} doesn’t answer`,
+  'player.fail.film': (name: string) => `${isolate(name)} doesn’t start`,
+  'player.fail.stopped': (name: string) => `${isolate(name)} stopped`,
+  'player.fail.live.on': (name: string, nickname: string) =>
+    `${isolate(name)} doesn’t answer on ${isolate(nickname)}`,
+  'player.fail.film.on': (name: string, nickname: string) =>
+    `${isolate(name)} doesn’t start on ${isolate(nickname)}`,
+  'player.fail.first.on': (nickname: string) =>
+    `The first one doesn’t start on ${isolate(nickname)}`,
+  'player.fail.takes': (nickname: string) => `${isolate(nickname)} takes over`,
+  'player.fail.tried': (nicknames: string) => `Salon tried ${nicknames}`,
+  'player.fail.and': (first: string, last: string) => `${first} and ${last}`,
+  'player.fail.kept': (time: string) => `Your place is kept, at ${time}`,
+  /** Why an account tried doesn't play, on the thread. */
+  'player.stop.starting': 'starting',
+  'player.stop.silent': 'doesn’t answer',
+  'player.stop.busy': 'in use on another screen',
+  'player.stop.removed': 'not found there',
+  'player.stop.expired': 'expired',
+  'player.stop.disabled': 'disabled',
+  'player.stop.refused': 'login refused',
+  'player.stop.format': 'can’t play here',
+  'player.sources.choose': 'Choose the source',
+  'player.sources.unsure.choose': 'Perhaps in another account: see Choose the source',
 };

@@ -11,12 +11,12 @@ import statesCss from '../../styles/states.css?raw';
 import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { tracksEn } from '../tracks/messages.en.ts';
-import { DIM_AFTER_MS } from './live-layout.ts';
+import { DIM_AFTER_MS } from './table-layout.ts';
 import { answer, openLive, playingLive, TRACKS } from './live-table.test-support.tsx';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
-import { liveChannels, stopPlayers, type Player } from './test-support.tsx';
+import { liveChannels, stopPlayers, trackOptions, type Player } from './test-support.tsx';
 
 beforeAll(async () => {
   // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
@@ -182,16 +182,14 @@ describe('the options sheet (J6)', () => {
     expect(p.playback.stop).not.toHaveBeenCalled();
   });
 
-  /** Track `name` of the menu that is open. */
-  const choice = (name: string): HTMLElement => {
-    const found = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
-      (each) => each.textContent?.startsWith(name) === true,
-    );
+  /** Track `name` of the sheet that is open. */
+  const choice = (kind: 'audio' | 'text', name: string): HTMLElement => {
+    const found = trackOptions(kind)?.find((each) => each.textContent?.startsWith(name) === true);
     if (found === undefined) throw new Error(`no ${name}`);
     return found;
   };
 
-  it('laptop: Audio and Subtitles say what is on; each opens its menu, and a choice plays', async () => {
+  it('laptop: Audio and Subtitles say what is on; each opens the sheet of both, and a choice plays', async () => {
     const p = await playingLive(LAPTOP);
     p.act(() => p.playback.tracks.set(TRACKS));
     p.press('right');
@@ -206,17 +204,19 @@ describe('the options sheet (J6)', () => {
     press(p, 'player-options.audio');
     await atRest();
     expect(byId('player-options.audio')).toBeNull();
-    p.act(() => choice('العربية').click());
+    p.act(() => choice('audio', 'العربية').click());
     await atRest();
     expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
     expect(p.playback.selectText).not.toHaveBeenCalled();
-    expect(document.querySelector('[role="menu"]')).toBeNull();
+    p.press('back');
+    await atRest();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
 
     p.press('right');
     await atRest();
     press(p, 'player-options.subtitles');
     await atRest();
-    p.act(() => choice('العربية').click());
+    p.act(() => choice('text', 'العربية').click());
     expect(p.playback.selectText).toHaveBeenCalledExactlyOnceWith('text-0');
     expect(p.playback.selectAudio).toHaveBeenCalledTimes(1);
   });

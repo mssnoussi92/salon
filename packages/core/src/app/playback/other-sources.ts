@@ -386,7 +386,7 @@ export interface OtherSources {
 export interface OtherSourcesHandle extends OtherSources {
   /**
    * Reads the stored setting (salon-library open); a `setMode` made meanwhile wins. A stored value
-   * that isn't a mode is ignored (Ask me). Never rejects: a failed read logs its code.
+   * that isn't a mode is ignored (the default stays). Never rejects: a failed read logs its code.
    */
   load(): Promise<void>;
 }

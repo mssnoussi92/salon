@@ -11,7 +11,13 @@
 // (`AppContext.statusActive`), unless the screen handles them itself. `AboutAccount` around a panel
 // makes it about another saved account. It lives here, not in a file of its own: the build made that
 // one a chunk too small to compress, which every screen that uses it paid for (CHORE-PLAYER-15).
-import { describeError, placeOf, type ErrorAction, type ErrorContext } from '@salon/core/app';
+import {
+  describeError,
+  placeOf,
+  type ErrorAction,
+  type ErrorCondition,
+  type ErrorContext,
+} from '@salon/core/app';
 import type { AccountId, AccountStatus, AppError } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
@@ -89,10 +95,26 @@ function useRetryWhenOnline(
   }, [can, online]);
 }
 
-export function AppErrorPanel(props: AppErrorPanelProps) {
+type ErrorSaysProps = Pick<
+  AppErrorPanelProps,
+  'error' | 'context' | 'on' | 'labels' | 'title' | 'prefix'
+>;
+
+/** What a panel shows of an error: the player draws it on the wall and the table (05 §4.14). */
+export interface ErrorSays {
+  readonly condition: ErrorCondition;
+  readonly title: string;
+  readonly sentence: string;
+  readonly actions: readonly PanelAction[];
+  /** Behind Details: "HTTP 521 · play · 21:40:13". */
+  readonly details: string;
+}
+
+/** `ctx`: the app's context as the error's account sees it (`useAccountContext`). */
+export function useErrorSays(props: ErrorSaysProps, ctx: AppContext): ErrorSays {
   const translator = useTranslator();
   const tv = useUiMode() === 'tv';
-  const { clock, services, navigation, replaceActive, statusActive } = useApp();
+  const { clock, services, navigation, replaceActive, statusActive } = ctx;
   const { error, prefix = '' } = props;
   // The time the error reached the screen: a new error gets its own.
   const at = useMemo(() => clock.now(), [clock, error]);
@@ -123,13 +145,24 @@ export function AppErrorPanel(props: AppErrorPanelProps) {
       onPress,
     });
   }
+  return {
+    condition: description.condition,
+    title: words.title,
+    sentence: words.sentence,
+    actions,
+    details: `${description.details} · ${clockTime(at)}`,
+  };
+}
+
+export function AppErrorPanel(props: AppErrorPanelProps) {
+  const says = useErrorSays(props, useApp());
   return (
     <ErrorPanel
       id={props.id}
-      title={words.title}
-      sentence={words.sentence}
-      actions={actions}
-      details={`${description.details} · ${clockTime(at)}`}
+      title={says.title}
+      sentence={says.sentence}
+      actions={says.actions}
+      details={says.details}
       {...(props.alert === undefined ? {} : { alert: props.alert })}
       {...(props.compact === true ? { compact: true } : {})}
     />
@@ -154,6 +187,12 @@ function contextAbout(ctx: AppContext, id: AccountId | null): AppContext {
   };
 }
 
+/** The app's context for an error about `id`, in the account that `AboutAccount` would give it. */
+export function useAccountContext(id: AccountId | null): AppContext {
+  const ctx = useApp();
+  return useMemo(() => contextAbout(ctx, id), [ctx, id]);
+}
+
 /**
  * Around an error panel that is about one saved account, which may not be the one in use: grouped
  * Live TV's (US-67), another server's lists in Content languages (US-68), the channel list over the
@@ -164,8 +203,7 @@ export function AboutAccount(props: {
   readonly id: AccountId | null;
   readonly children: ComponentChildren;
 }) {
-  const ctx = useApp();
-  const { id } = props;
-  const about = useMemo(() => contextAbout(ctx, id), [ctx, id]);
-  return <AppContextProvider value={about}>{props.children}</AppContextProvider>;
+  return (
+    <AppContextProvider value={useAccountContext(props.id)}>{props.children}</AppContextProvider>
+  );
 }

@@ -3,7 +3,7 @@
 // on a live picture, last channel; (US-51c) a failed channel's panel and row, in the controls;
 // (US-70) CH± on a film with its list.
 import type { NextUp } from '@salon/core/app';
-import { appError } from '@salon/core/domain';
+import { appError, type AccountId, type ItemKey } from '@salon/core/domain';
 import {
   writable,
   type ChannelBanner,
@@ -11,6 +11,7 @@ import {
   type InputAction,
   type InputEvent,
   type PlaybackTracks,
+  type PlayContext,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import { handleKey, type KeyHost, type KeyPlace } from './keys.ts';
@@ -18,6 +19,11 @@ import { createLinkWarning } from '../stream-link/link-warning.ts';
 import type { AutoChoice } from '../tracks/auto-line.ts';
 import type { PlayerModel, PlayerTime, PlayerView } from './player-model.ts';
 
+const ON_SCREEN: PlayContext = {
+  accountId: '' as AccountId,
+  item: { kind: 'movie', id: '92002', name: '', title: 'Film 92002', categoryIds: [] },
+  itemKey: '' as ItemKey,
+};
 const NO_TRACKS: PlaybackTracks = {
   audio: [],
   text: [],
@@ -79,6 +85,11 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     // As the model: false when there is no list to step through.
     stepFilm: vi.fn<PlayerModel['stepFilm']>(() => false),
     input: vi.fn<PlayerModel['input']>(),
+    playFilm: vi.fn<PlayerModel['playFilm']>(),
+    season: writable(null),
+    playEpisode: vi.fn<PlayerModel['playEpisode']>(),
+    onScreen: writable(ON_SCREEN),
+    keptAt: () => 0,
     linkWarning: createLinkWarning(),
     external: writable<readonly ExternalKind[]>([]),
     openExternal: vi.fn<PlayerModel['openExternal']>(),

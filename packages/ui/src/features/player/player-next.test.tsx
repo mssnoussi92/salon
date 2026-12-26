@@ -185,7 +185,12 @@ const has = (p: Player, name: string): boolean =>
   [...p.host.querySelectorAll('button')].some(
     (button) => button.textContent === name || button.getAttribute('aria-label') === name,
   );
-const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+/** The title, then an episode's line under it (UI-18). */
+const heading = (p: Player): string => {
+  const title = p.host.querySelector('h1');
+  const line = title?.nextElementSibling?.firstElementChild;
+  return [title?.textContent, line?.textContent].filter(Boolean).join(', ');
+};
 
 /** The episode ends: the controller releases it with `ended`, then is idle. */
 function ends(p: Player): void {
@@ -223,11 +228,12 @@ describe('while an episode plays: the next one from the details already loaded (
   it('shows Next episode at the end of the button row, with no stream asked for', async () => {
     const { p, catalogue } = await watching(ep(1, 2));
     expect(has(p, NEXT)).toBe(true);
-    expect(p.button(NEXT).closest(`.${styles.end ?? 'none'}`)).not.toBeNull();
+    // Its word, among the keys of the table (UI-18).
+    expect(p.button(NEXT).textContent).toBe(NEXT);
     // Read from the saved details in the background lane; only the episode on screen was played.
-    expect(catalogue.reads).toEqual([
-      { id: SERIES_ID, priority: 'background', maxAgeMs: undefined },
-    ]);
+    // Once for the next one, once for the season's list.
+    const read = { id: SERIES_ID, priority: 'background', maxAgeMs: undefined };
+    expect(catalogue.reads).toEqual([read, read]);
     expect(p.playback.play).toHaveBeenCalledExactlyOnceWith(episodeContext(ep(1, 2)));
   });
 
@@ -282,9 +288,9 @@ describe('while an episode plays: the next one from the details already loaded (
     expect(has(p, NEXT)).toBe(true);
   });
 
-  it('on the phone, at the end of the seek row', async () => {
+  it('on the phone, a key with its word on the table’s last line (UI-18)', async () => {
     const { p } = await watching(ep(1, 2), { uiMode: 'touch' });
-    expect(p.button(NEXT).closest(`.${styles.seekRow ?? 'none'}`)).not.toBeNull();
+    expect(p.button(NEXT).textContent).toBe(NEXT);
   });
 });
 
@@ -294,7 +300,7 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     const { p, catalogue } = await watching(ep(1, 2), { resume });
     p.act(() => p.button(NEXT).click());
     await settle();
-    expect(catalogue.reads[1]).toEqual({
+    expect(catalogue.reads.find(({ priority }) => priority === 'user')).toEqual({
       id: SERIES_ID,
       priority: 'user',
       maxAgeMs: 6 * 3_600_000,
@@ -307,7 +313,7 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     expect(p.playback.play).toHaveBeenCalledTimes(2);
     // Released by the controller's lease, not by a stop: nothing else was asked of it.
     expect(p.playback.stop).not.toHaveBeenCalled();
-    expect(heading(p)).toBe('Example Series · S01E03');
+    expect(heading(p)).toBe('Example Series, Season 1, episode 3');
     // The one after it, once it plays: S02E01, across the season.
     p.act(() => p.playback.playing());
     await settle();
@@ -329,7 +335,22 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
   });
 
-  it.each(['tv', 'desktop'] as const)(
+  it('the laptop, by keys: Down goes to Next episode, then Audio, Subtitles and ⋯; the transport before it (J7)', async () => {
+    const { p } = await watching(ep(1, 2), { external: ['copy-link'] });
+    p.act(() => p.playback.tracks.set(TRACKS));
+    p.press('down');
+    expect(p.focused()).toBe('next-episode');
+    for (const id of ['audio', 'subtitles', 'more', 'more']) {
+      p.press('right');
+      expect(p.focused()).toBe(id);
+    }
+    for (const id of ['subtitles', 'audio', 'next-episode', 'forward10', 'toggle', 'back10']) {
+      p.press('left');
+      expect(p.focused()).toBe(id);
+    }
+  });
+
+  it.each(['tv'] as const)(
     '%s, by keys: the row’s end as drawn, Audio, Subtitles, Next episode, ⋯, though the menus came last (CHORE-PLAYER-12)',
     async (uiMode) => {
       const { p } = await watching(ep(1, 2), { uiMode, external: ['copy-link'] });
@@ -382,7 +403,7 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     catalogue.hold();
     p.act(() => p.button(NEXT).click());
     await settle();
-    expect(heading(p)).toBe('Example Series · S01E03');
+    expect(heading(p)).toBe('Example Series, Season 1, episode 3');
     expect(p.text()).toContain(playerEn['player.starting']);
     expect(p.playback.play).toHaveBeenCalledOnce();
     catalogue.answer();
@@ -407,7 +428,7 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     p.act(() => p.button(NEXT).click());
     await settle();
     expect(p.playback.play).toHaveBeenCalledOnce();
-    expect(heading(p)).toBe('Example Series · S01E02');
+    expect(heading(p)).toBe('Example Series, Season 1, episode 2');
     expect(p.slider()).not.toBeNull();
     expect(has(p, NEXT)).toBe(false);
   });
@@ -498,7 +519,7 @@ describe('the panel once an episode ended, with autoplay off (US-35 AC2)', () =>
   it('an episode without a title is named by its code', async () => {
     const { p } = await watching(ep(1, 3), { autoplay });
     ends(p);
-    expect(p.text()).toContain(playerEn['player.next.title']('S02E01', ''));
+    expect(p.text()).toContain(playerEn['player.next.title']('S2 E1', ''));
   });
 
   it('stopped from elsewhere: Play again first, then Next episode', async () => {

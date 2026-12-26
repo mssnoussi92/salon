@@ -55,8 +55,12 @@ export interface Films {
   readonly beside: ReadableStore<FilmsBeside>;
   /** A press at an end of the list, for `EDGE_MS`: what the screen says. */
   readonly edge: ReadableStore<FilmEdge | null>;
+  /** The list to step through (two films or more), the film on screen at its index; null without one. */
+  readonly list: ReadableStore<FilmList | null>;
   /** There is a list to step through (two films or more). */
   listed(): boolean;
+  /** The film at `index` of the list, as its neighbours come; null outside it. */
+  at(index: number): PlayContext | null;
   /** The neighbour's context, where the household left it; null at an end, which `edge` then says. */
   step(step: 1 | -1): PlayContext | null;
   /** `film` from where the library says it was left (AC4), or from its start. */
@@ -111,10 +115,11 @@ export function createFilms(host: {
     }
     return zapList === null || zapList.entries.length < 2 ? null : { ...on, zapList };
   };
-  const besideAt = (step: 1 | -1): PlayContext | null => {
+  const at = (index: number): PlayContext | null => {
     const on = listed();
-    return on === null ? null : contextAt(on, (on.zapList?.index ?? 0) + step);
+    return on === null ? null : contextAt(on, index);
   };
+  const besideAt = (step: 1 | -1): PlayContext | null => at((listed()?.zapList?.index ?? 0) + step);
 
   async function readOwn(from: CatalogueService): Promise<void> {
     const { item, itemKey } = first;
@@ -156,6 +161,8 @@ export function createFilms(host: {
       return previous === null && next === null ? ALONE : { previous, next };
     }),
     edge,
+    list: derived([film, own], () => listed()?.zapList ?? null),
+    at,
     listed: () => listed() !== null,
     step(step) {
       const target = besideAt(step);
