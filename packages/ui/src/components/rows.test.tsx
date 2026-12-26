@@ -14,14 +14,11 @@ import {
   CategoryRow,
   ChannelRow,
   CheckRow,
-  EpisodeRow,
-  type EpisodeRowProps,
   OrderRow,
   RowSkeleton,
   SettingsRow,
 } from './rows.tsx';
 import { byClass, cls, kit, spokenText, sync, type Kit, unmountKits } from './test-support.tsx';
-import threadStyles from './thread.module.css';
 
 let k: Kit;
 afterEach(unmountKits);
@@ -134,136 +131,6 @@ describe('ChannelRow', () => {
     );
     expect(byClass(k.item('ch'), plateStyles, 'initials')?.textContent).toBe('KE');
     expect(k.item('ch').querySelector('img')).toBeNull();
-  });
-});
-
-describe('EpisodeRow', () => {
-  const view = (props: Partial<EpisodeRowProps>, onSelect = vi.fn()) => (
-    <Bound
-      id="ep"
-      tile={(control) => (
-        <EpisodeRow
-          control={control}
-          title="4. Pilot"
-          duration="48 min"
-          plot="Somebody arrives."
-          onSelect={onSelect}
-          {...props}
-        />
-      )}
-    />
-  );
-
-  it('title, duration, two lines of plot, the still; no marker before it is started', () => {
-    k = kit();
-    const onSelect = vi.fn();
-    k.show(view({}, onSelect));
-    const row = k.item('ep');
-    expect(spokenText(row)).toBe('4. Pilot 48 min Somebody arrives.');
-    expect(byClass(row, styles, 'plot')?.getAttribute('dir')).toBe('auto');
-    expect(byClass(row, styles, 'barLine')).toBeNull();
-    expect(byClass(row, styles, 'mark')).toBeNull();
-    expect(row.classList.contains(cls(styles, 'started'))).toBe(false);
-    k.focus('ep');
-    k.press('ok');
-    expect(onSelect).toHaveBeenCalledTimes(1);
-  });
-
-  it('watched (US-31 AC2): "✓ Watched" at the end of the title line, the tick a shape only', () => {
-    k = kit();
-    k.show(view({ watched: true, progress: 0.5, progressText: '12:30 of 44:00' }));
-    const row = k.item('ep');
-    const titleRow = byClass(row, styles, 'titleRow');
-    const mark = byClass(titleRow ?? row, styles, 'mark');
-    expect(mark?.textContent).toBe('Watched');
-    expect(mark?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(byClass(mark ?? row, badgeStyles, 'watched')).not.toBeNull();
-    // Once watched, the bar and its words are gone: one status, said once.
-    expect(byClass(row, styles, 'barLine')).toBeNull();
-    expect(byClass(row, badgeStyles, 'progressFill')).toBeNull();
-    expect(spokenText(row)).toBe('4. Pilot Watched 48 min Somebody arrives.');
-  });
-
-  it('started (US-31 AC2): "12:30 of 44:00" at the title line\'s end, the thread under the words', () => {
-    k = kit();
-    k.show(view({ progress: 0.28, progressText: '12:30 of 44:00' }));
-    const row = k.item('ep');
-    expect(row.classList.contains(cls(styles, 'started'))).toBe(true);
-    const titleRow = byClass(row, styles, 'titleRow');
-    expect(byClass(titleRow ?? row, styles, 'markText')?.textContent).toBe('12:30 of 44:00');
-    const line = byClass(row, styles, 'barLine');
-    expect(line?.parentElement).toBe(byClass(row, styles, 'words'));
-    expect(line?.classList.contains(cls(styles, 'noBar'))).toBe(false);
-    const thread = byClass(line ?? row, threadStyles, 'thread');
-    expect(thread?.style.getPropertyValue('--at')).toBe('0.28');
-    // The phone's copy after the thread; the stylesheet shows one of the two (rows.module.css).
-    expect(byClass(line ?? row, styles, 'barText')?.textContent).toBe('12:30 of 44:00');
-    expect(byClass(row, styles, 'still')?.querySelector(`.${cls(threadStyles, 'thread')}`)).toBe(
-      null,
-    );
-  });
-
-  it('started with no duration known: the words without a bar', () => {
-    k = kit();
-    k.show(view({ progressText: 'In progress' }));
-    const row = k.item('ep');
-    expect(byClass(row, styles, 'markText')?.textContent).toBe('In progress');
-    expect(byClass(row, styles, 'barLine')?.classList.contains(cls(styles, 'noBar'))).toBe(true);
-    expect(byClass(row, badgeStyles, 'progress')).toBeNull();
-  });
-
-  it('the dot between the duration and the plot only when both are there (phone)', () => {
-    k = kit();
-    k.show(view({ progress: 0.5 }));
-    expect(byClass(k.item('ep'), styles, 'beforePlot')?.textContent).toBe('48 min');
-    k.show(
-      <Bound
-        id="ep"
-        tile={(control) => <EpisodeRow control={control} title="4. Pilot" duration="48 min" />}
-      />,
-    );
-    expect(byClass(k.item('ep'), styles, 'beforePlot')).toBeNull();
-  });
-
-  it('a playability badge (US-28) after the duration, inside the one control', () => {
-    k = kit();
-    const onSelect = vi.fn();
-    k.show(
-      view(
-        {
-          badge: { label: 'MKV', text: 'May not play on this device', icon: 'warning', warn: true },
-        },
-        onSelect,
-      ),
-    );
-    const row = k.item('ep');
-    const flag = byClass(row, styles, 'flag');
-    expect(flag?.parentElement).toBe(byClass(row, styles, 'facts'));
-    expect(flag?.previousElementSibling?.textContent).toBe('48 min');
-    expect(byClass(flag ?? row, badgeStyles, 'warn')).not.toBeNull();
-    expect(spokenText(row)).toBe(
-      '4. Pilot 48 min MKV May not play on this device Somebody arrives.',
-    );
-    // The dot before the plot stays the duration's (phone).
-    expect(byClass(row, styles, 'beforePlot')?.textContent).toBe('48 min');
-    k.focus('ep');
-    k.press('ok');
-    expect(onSelect).toHaveBeenCalledTimes(1);
-  });
-
-  it('a badge with no duration known stands alone on its line', () => {
-    k = kit();
-    k.show(
-      <Bound
-        id="ep"
-        tile={(control) => (
-          <EpisodeRow control={control} title="4. Pilot" badge={{ text: 'Plays in VLC' }} />
-        )}
-      />,
-    );
-    const facts = byClass(k.item('ep'), styles, 'facts');
-    expect(facts?.children).toHaveLength(1);
-    expect(facts?.textContent).toBe('Plays in VLC');
   });
 });
 
@@ -554,7 +421,7 @@ describe('OrderRow', () => {
 });
 
 describe('RowSkeleton', () => {
-  it.each(['logo', 'still', 'tick', undefined] as const)(
+  it.each(['logo', 'tick', undefined] as const)(
     'the %s skeleton row is hidden and not focusable',
     (art) => {
       k = kit();

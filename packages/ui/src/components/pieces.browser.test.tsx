@@ -17,15 +17,7 @@ import { ChannelTile, PosterCard, SectionTile } from './cards.tsx';
 import { OptionsMenu, Select, Switch, Tab } from './choice.tsx';
 import { EndsAt } from './ends-at.tsx';
 import { ErrorPanel } from './feedback.tsx';
-import {
-  AccountRow,
-  CategoryRow,
-  ChannelRow,
-  CheckRow,
-  EpisodeRow,
-  OrderRow,
-  SettingsRow,
-} from './rows.tsx';
+import { AccountRow, CategoryRow, ChannelRow, CheckRow, OrderRow, SettingsRow } from './rows.tsx';
 import { kit, unmountKits } from './test-support.tsx';
 import { Thread } from './thread.tsx';
 
@@ -195,20 +187,6 @@ const PIECES: readonly (readonly [
     'a category’s row',
     { tv: 300, touch: 380 },
     (title) => <CategoryRow control={control} name={title} icon="star-filled" selected />,
-  ],
-  [
-    'an episode’s row',
-    { tv: 1388, touch: 380 },
-    (title) => (
-      <EpisodeRow
-        control={control}
-        title={title}
-        duration="1 h 52 min"
-        plot={`${title} ${title}`}
-        progress={0.5}
-        progressText="24:00 sur 48:00"
-      />
-    ),
   ],
   [
     'a language’s row',

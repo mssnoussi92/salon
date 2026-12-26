@@ -160,30 +160,15 @@ export function TagChip({ text }: TextBadgeProps) {
 }
 
 export interface WatchedBadgeProps {
-  /**
-   * The word "Watched" beside the tick, where a row has room for it (05 §4.9: "✓ Watched"); the
-   * tick is then a shape only. Without it, the tick alone is named "Watched" (a poster, 05 §2.3).
-   */
-  readonly word?: boolean;
   readonly class?: string | undefined;
 }
 
 /** The round tick of a watched card or row, in the lamp's colour, "Watched" for screen readers (05 §2.3). */
-export function WatchedBadge({ word = false, class: className }: WatchedBadgeProps) {
+export function WatchedBadge({ class: className }: WatchedBadgeProps) {
   const { t } = useTranslator();
-  if (!word) {
-    return (
-      <span class={cx(styles.watched, className)}>
-        <Icon name="check" size="inline" label={t('components.watched')} />
-      </span>
-    );
-  }
   return (
-    <span class={cx(styles.watchedMark, className)}>
-      <span class={styles.watched}>
-        <Icon name="check" size="inline" />
-      </span>
-      <span class={styles.watchedWord}>{t('components.watched')}</span>
+    <span class={cx(styles.watched, className)}>
+      <Icon name="check" size="inline" label={t('components.watched')} />
     </span>
   );
 }
