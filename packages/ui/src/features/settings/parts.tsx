@@ -36,10 +36,10 @@ import styles from './settings.module.css';
 import type { RowId } from './types.ts';
 
 /** The focus ID of a row: the same in every layout, so a mode switch finds it again. */
-export const rowFocusId = (row: RowId): string => `row.${row}`;
+const rowFocusId = (row: RowId): string => `row.${row}`;
 
 /** About's own stops: Try again (the version), Open-source licences (US-54). */
-export const ABOUT_RETRY = 'about.retry';
+const ABOUT_RETRY = 'about.retry';
 export const ABOUT_LICENCES = 'about.licences';
 /** Film database (CMP-06): it does nothing on OK. */
 const ABOUT_FILMS = 'about.films';

@@ -203,6 +203,15 @@ describe('Clear watch progress', () => {
     expect(s.focused()).toBe('row.clear-progress');
   });
 
+  it.each([
+    ['en-GB', 'The channel watched last goes too, whatever its account.'],
+    ['fr-FR', 'La dernière chaîne regardée aussi, quel que soit son compte.'],
+  ] as const)('%s: one account in view, the last channel goes too (#85)', async (locale, line) => {
+    const s = await startSettings({ uiMode: 'tv', locale, data: fakeData() });
+    for (const key of ['down', 'down', 'right', 'down', 'ok'] as const) s.press(key);
+    expect(plain(dialog()?.textContent)).toContain(line);
+  });
+
   it('under All accounts it says every saved account, before and in the confirmation (US-71)', async () => {
     const data = fakeData(fakeAccounts([account(1), account(2)]));
     data.progressOfAll.set(true);

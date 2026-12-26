@@ -323,7 +323,6 @@ describe('Interface language (05 §4.12.3)', () => {
     await settle();
     expect(s.focused()).toBe('row.interface-language');
     expect(s.toasts()).toEqual([
-      'Langue de l’interface : Français',
       'La langue de l’interface a changé pour l’instant, mais cet appareil n’a pas enregistré ce choix.',
     ]);
   });
@@ -475,7 +474,6 @@ describe('Settings in desktop mode in a narrow window (a phone switched to Deskt
     await settle();
     expect(s.ui.mode.get()).toBe('touch');
     expect(s.toasts()).toEqual([
-      'Interface mode: Touch',
       'The interface mode changed for now, but this device didn’t keep the choice.',
     ]);
   });

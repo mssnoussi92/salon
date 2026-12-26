@@ -201,7 +201,7 @@ export const settingsFr = {
   'settings.data.cache.confirm': 'Vider le cache',
   'settings.data.progress.title': 'Effacer la progression ?',
   'settings.data.progress.lost': (name: string) =>
-    `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
+    `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. La dernière chaîne regardée aussi, quel que soit son compte. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
   'settings.data.progress.kept':
     'Les favoris, et la progression sur les autres serveurs, sont conservés.',
   'settings.data.progress.lost.all':
