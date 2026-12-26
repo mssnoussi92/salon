@@ -366,7 +366,7 @@ describe('the genres under a year', () => {
 
   it('the TV, keys alone: Down to a genre, and one without a film says so', async () => {
     const b = await start(counted(), { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     await rested(b);
     expect(b.heading()).toBe('Films 2026 · Action · 4 films');
     await press(b, 'down');
@@ -379,7 +379,7 @@ describe('the genres under a year', () => {
   it('the TV: those that come late don’t push down the row that one is on', async () => {
     const salon = answered();
     const b = await start(salon, { uiMode: 'tv' });
-    await press(b, 'down');
+    await press(b, 'left', 'down');
     salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
     await settle();
     expect(railNames(b).slice(0, 2)).toEqual(['Films 2026', 'Top rated']);
@@ -400,6 +400,7 @@ describe('the genres under a year', () => {
 
   it('the TV: a late answer in the same visit, while the rail still fills: the focus stays on the year', async () => {
     const [salon, b] = await early('tv');
+    await press(b, 'left');
     const other = titlesEntry('movie/en/action', 5);
     salon.setRail(
       railOf([YEAR, other, TOP, ACTION, COMEDY], { settled: false, waiting: [BACKUP] }),
