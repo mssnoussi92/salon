@@ -6,7 +6,7 @@ import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../shell/types.ts';
 import { manualClock } from '../player/test-support.tsx';
-import { createHomeModel, HOME_SLOW_MS, HOME_TILES } from './home-model.ts';
+import { createHomeModel, HOME_SLOW_MS } from './home-model.ts';
 import {
   ACCOUNT,
   fakeCatalogue,
@@ -55,8 +55,6 @@ describe('the rows', () => {
     const series = [favourite('series', '3')];
     const { model } = setUp({ continueWatching: cw, series });
     expect(model.rows.get().map((row) => row.id)).toEqual(['continue', 'series']);
-    expect(model.tiles).toBe(HOME_TILES);
-    expect(HOME_TILES).toEqual(['live', 'movies', 'series', 'settings']);
   });
 
   it('follows the library, and only when a row changes', () => {
@@ -280,7 +278,8 @@ describe('the channel watched last (J1)', () => {
 describe('the tiles', () => {
   it('open their section, as the tab does', () => {
     const { model, navigate } = setUp();
-    for (const section of HOME_TILES) model.openSection(section);
+    for (const section of ['live', 'movies', 'series', 'settings'] as const)
+      model.openSection(section);
     expect(navigate.mock.calls.map((call) => call[0])).toEqual([
       '/live',
       '/movies',

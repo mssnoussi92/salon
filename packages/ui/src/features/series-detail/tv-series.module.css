@@ -1,0 +1,66 @@
+/* The series' page on the TV (UI-16; UX §3.2, §4.9), on the table, in TV px (16 to a rem). Under the edge:
+   the cards from 40 down, with the room of their rings around them; the seasons, centred 336 down. */
+.page {
+  padding-block-start: 1rem;
+}
+
+/* From before the margin to the screen's end. */
+.rail {
+  block-size: 17.0625rem;
+  padding-inline-start: 4.5rem;
+}
+
+.waiting {
+  block-size: 100%;
+  border-radius: var(--radius-picture);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  block-size: 6rem;
+  padding-inline-end: 6rem;
+}
+
+/* The first season's word stands at the margin: its key reaches 24 before it, and its ring farther. */
+.seasons {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.tabs {
+  display: flex;
+  overflow: hidden;
+  padding-block-start: 1rem;
+  padding-block-end: 1rem;
+  padding-inline-start: 3.75rem;
+  padding-inline-end: 1rem;
+}
+
+.tabs > * {
+  flex: none;
+}
+
+.tabs > * + * {
+  margin-inline-start: 0.75rem;
+}
+
+.notice {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: 2.25rem;
+}
+
+.panel,
+.gone {
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+}
+
+.panel {
+  padding-block-start: 2.5rem;
+}
+
+.gone {
+  padding-block-start: var(--page-margin-block);
+}
