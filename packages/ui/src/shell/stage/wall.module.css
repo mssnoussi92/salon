@@ -366,6 +366,12 @@
   max-inline-size: 65rem;
 }
 
+/* Under the high table (Home with a favourite and nothing begun) the wall is 264 high: the words keep the
+   middle of what is left under the notice. */
+:root[data-ui='tv'] [data-top='376'][data-notice] .words {
+  padding-block-start: 5.25rem;
+}
+
 :root[data-ui='tv'] [data-top='134'] > .noticePlace {
   --color-bg-surface-1: var(--color-key-low);
 

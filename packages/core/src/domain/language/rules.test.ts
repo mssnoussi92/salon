@@ -1,4 +1,4 @@
-// The keyword rules v3 are well-formed data (CORE-18a, CORE-18c; ADR-0019 §1). Their content is the
+// The keyword rules v4 are well-formed data (CORE-18a, CORE-18c; ADR-0019 §1). Their content is the
 // PO's; these checks catch a malformed or contradictory entry in a data PR before it reaches a device.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { LangTag } from '../catalogue.ts';
@@ -17,10 +17,10 @@ const entries = (phrases: LanguagePhrases<LangTag>): (readonly [LangTag, string]
 
 const key = (text: string): string => foldWords(text).join(' ');
 
-describe('CONTENT_LANGUAGE_RULES v3', () => {
-  it('is typed by ContentLanguageRules and is dataVersion 3', () => {
+describe('CONTENT_LANGUAGE_RULES v4', () => {
+  it('is typed by ContentLanguageRules and is dataVersion 4', () => {
     expectTypeOf(rules).toEqualTypeOf<ContentLanguageRules>();
-    expect(rules.dataVersion).toBe(3);
+    expect(rules.dataVersion).toBe(4);
   });
 
   it('uses the separators of ADR-0019 §1: | : - before a prefix, | between parts', () => {

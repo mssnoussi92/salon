@@ -1,7 +1,7 @@
 // The entries of Salon's own list (US-72 PR 2b; ADR-0024 §1 to §4): which there are, which lists are in
 // each, and what a settled rail does. Invented names (ADR-0001). E8 to E8b, and what the setting keeps,
 // are in ./rails.test.ts and ./choices.test.ts.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CATALOGUE_KINDS,
   DEFAULT_SALON_CHOICES,
@@ -465,6 +465,20 @@ describe('a rail that is there already', () => {
     expect(idsOn(arrangeRail([gone], settled))).toEqual(['live/ar/sport', 'live/fr/sport']);
   });
 
+  it('has no list that was marked as adult since in an ordinary entry, also once it is settled', () => {
+    const marked = (adult: boolean) =>
+      accountOf('live', 1, {
+        lists: ['AR | SPORT', { name: 'FR | SPORT', adult }],
+        showAdult: true,
+      });
+    const before = arrangeRail([marked(false)], o);
+    expect(idsOn(before)).toEqual(['live/ar/sport', 'live/fr/sport']);
+    const after = arrangeRail([marked(true)], { ...o, before, isSettled: true });
+    expect(idsOn(after)).toEqual(['live/ar/sport']);
+    // Its own entry comes at the next opening, as every other.
+    expect(after.late).toEqual(['account-1']);
+  });
+
   it('keeps of an entry without a list of now what isn’t hidden', () => {
     const names = ['FR | EXAMPLE PLUS', 'FR | EXAMPLE EXTRA'];
     const before = arrangeRail([accountOf('live', 1, { lists: names })], o);
@@ -620,15 +634,19 @@ function draw(seed: number) {
 }
 
 /** Each household is drawn once for all the tests below: to read its names is most of their time. */
-const households = new Map<number, ReturnType<typeof draw>>();
+const households: ReturnType<typeof draw>[] = [];
 function drawn(seed: number): ReturnType<typeof draw> {
-  const household = households.get(seed) ?? draw(seed);
-  households.set(seed, household);
+  const household = households[seed];
+  if (household === undefined) throw new Error(`household ${String(seed)} isn’t drawn`);
   return household;
 }
 
 describe('for any accounts and any choices', () => {
   const SEEDS = Array.from({ length: 150 }, (_, seed) => seed);
+  // Apart, with a limit of its own: 0.2 s, and over 5 on a very busy laptop.
+  beforeAll(() => {
+    households.push(...SEEDS.map(draw));
+  }, 60_000);
   const at = (accountId: string, categoryId: string): string => `${accountId} ${categoryId}`;
   type Arranged = ReturnType<typeof arrangeRail>;
   const listsIn = ({ lists }: Pick<SalonEntry, 'lists'>): readonly string[] =>

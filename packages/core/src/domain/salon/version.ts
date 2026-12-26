@@ -12,7 +12,7 @@ export const THEME_RULES_VERSION = 3;
 
 /**
  * One number for the two, kept with the stored list (`rulesVersion`): the languages' version in the
- * thousands, the themes' in the rest. 3003 is languages 3 and themes 3. Whichever changes, the list is
+ * thousands, the themes' in the rest. 4003 is languages 4 and themes 3. Whichever changes, the list is
  * read again, whole, from the names that are stored: the provider is asked for nothing. A list stored
  * before the themes has the languages' version alone, so it is read again too.
  */
