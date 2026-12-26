@@ -1,195 +1,41 @@
 // The films and series of an entry of Salon's own list, without an index (US-72 PR 3b; ADR-0024 §5.5),
-// over the real data runtime behind the in-process RPC, the pool, the accounts' turns, each library's
-// choices and Salon's rails (../sources/grouped-live.test-support.ts). What every entry has in common
-// is in ./live-reading.test.ts. Invented names and placeholders only.
+// over ./titles.test-support.ts. What every entry has in common is in ./live-reading.test.ts. Invented
+// names and placeholders only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
-import { createCategoryReader, type SalonCategoryId } from '../../domain/index.ts';
-import { writable, type PlaybackState } from '../../ports/index.ts';
+import type { SalonCategoryId } from '../../domain/index.ts';
 import { HOUR } from '../accounts/accounts.test-support.ts';
-import { createSmartSetting } from '../smart/setting.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
-import {
-  notesIn,
-  setupGrouped,
-  type GroupedSetup,
-  type TestGrouped,
-} from '../sources/grouped-live.test-support.ts';
+import { notesIn } from '../sources/grouped-live.test-support.ts';
 import type { CategoryGroup, TitleKind } from '../sources/types.ts';
-import { createSalonChoices } from './choices.ts';
 import { SALON_READING } from './limits.ts';
-import { createSalonRails } from './rails.ts';
-import { entryOn } from './salon.test-support.ts';
-import { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
+import {
+  ACTION,
+  asked,
+  cardsNow,
+  closeTitles,
+  films,
+  keysOf,
+  moved,
+  namesOf,
+  panelOf,
+  passing,
+  randomOf,
+  readyIn,
+  setupTitles,
+  watch,
+  type Panel,
+  type Title,
+} from './titles.test-support.ts';
 import type { SalonTitlesState, SalonTitlesVisit } from './types.ts';
 
 const { aheadCards, overtakeAfterMs, lastAnswerMs } = SALON_READING;
-const ACTION: SalonCategoryId = 'movie/fr/action';
 
-/** A title: its name, and its ID when it isn't by its place. */
-type Title = string | { readonly id: string; readonly name: string; readonly adult?: boolean };
-/** An account's lists by name, in order. The list `n` has the ID `n`, its titles `n001`, `n002`… */
-type Panel = Readonly<Record<string, readonly Title[]>>;
-
-/** `count` films that nobody else has, from the number `from`. */
-const films = (from: number, count: number): Title[] =>
-  Array.from({ length: count }, (_, at) => ({
-    id: String(from + at),
-    name: `Example ${String(from + at)} (2021)`,
-  }));
-
-/** Account `n`'s: `lists` lists of `count` films each, none of them in another list. */
-const panelOf = (n: number, lists: number, count: number): Panel =>
-  Object.fromEntries(
-    Array.from({ length: lists }, (_, at) => [
-      `FR | ACTION ${String(at + 1)}`,
-      films(n * 100_000 + (at + 1) * 1_000, count),
-    ]),
-  );
-
-let current: { readonly t: TestGrouped; readonly close: () => void } | undefined;
-
-afterEach(() => {
-  // AGENTS.md rule 5: one category at a time, never a whole catalogue.
-  const whole = current?.t.transport.requests.filter((request) => request.whole) ?? [];
-  current?.close();
-  current = undefined;
-  if (whole.length > 0) throw new Error(`a whole catalogue was listed: ${whole[0]?.call ?? ''}`);
-});
-
-async function setup(
-  panels: Readonly<Record<number, Panel>>,
-  o: Omit<GroupedSetup, 'answer' | 'limits'> & Partial<Pick<SalonTitlesDeps, 'maxCopies'>> = {},
-) {
-  const now: Record<number, Panel> = { ...panels };
-  const { maxCopies = 10_000, ...rest } = o;
-  const t = await setupGrouped({
-    accounts: Object.keys(panels).map(Number),
-    tagger: createCategoryReader(),
-    ...rest,
-    answer: (n, action, params) => {
-      const panel = Object.entries(now[n] ?? {});
-      if (action === 'get_vod_categories' || action === 'get_series_categories') {
-        return panel.map(([category_name], at) => ({
-          category_id: String(at + 1),
-          category_name,
-          parent_id: 0,
-        }));
-      }
-      if (action !== 'get_vod_streams' && action !== 'get_series') return [];
-      const list = Number(params['category_id']);
-      return (panel[list - 1]?.[1] ?? []).map((one, at) => {
-        const { id, name, adult } =
-          typeof one === 'string' ? { id: String(list * 1_000 + at + 1), name: one } : one;
-        const is_adult = adult === true ? '1' : '0';
-        return { stream_id: Number(id), series_id: Number(id), name, num: at + 1, is_adult };
-      });
-    },
-  });
-  const setting = createSmartSetting({ db: t.library.db, clock: t.clock, log: t.library.log });
-  const railsOf = (kind: TitleKind) =>
-    createSalonRails(kind, {
-      ...t.deps,
-      choices: createSalonChoices(setting),
-      year: () => 2026,
-    });
-  const rails = { movie: railsOf('movie'), series: railsOf('series') };
-  const playback = writable<Pick<PlaybackState, 's'>>({ s: 'idle' });
-  const together = writable(true);
-  const titles = createSalonTitles({
-    ...t.deps,
-    rails,
-    playback,
-    view: { together },
-    maxCopies,
-    replacedSince: () => false,
-  });
-  current = {
-    t,
-    close: () => {
-      titles.forget();
-      rails.movie.dispose();
-      rails.series.dispose();
-      t.close();
-    },
-  };
-  /** The entry's lists, as the rail that is opened now has them. */
-  async function lists(id: SalonCategoryId = ACTION): Promise<CategoryGroup> {
-    const visit = rails[id.startsWith('movie') ? 'movie' : 'series'].open(id);
-    await passing(t, 1_000);
-    const state = visit.state.get();
-    visit.close();
-    if (state.s !== 'ready') throw new Error(`the rail is ${state.s}`);
-    const { lists: found } = entryOn(state.rail, id);
-    if (found === null) throw new Error(`${id} has no list`);
-    return found;
-  }
-  return { t, panels: now, playback, together, titles, lists };
-}
-
-/** `ms` go by, a little at a time, as the answers come. */
-async function passing(t: TestGrouped, ms: number): Promise<void> {
-  await flush();
-  for (let left = ms; left > 0; left -= 100) {
-    t.clock.advance(Math.min(left, 100));
-    await flush();
-  }
-}
-
-/** Mulberry32: the same numbers for the same seed. */
-function randomOf(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
-
-/** The lists that were asked for, as `<n>:<list>`, in order. */
-const asked = (t: TestGrouped): string[] =>
-  t.transport.requests
-    .filter(({ call }) => /^get_(vod_streams|series):/.test(call))
-    .map(({ n, call }) => `${String(n)}:${call.split(':')[1] ?? ''}`);
-
-function readyIn(visit: SalonTitlesVisit) {
-  const state = visit.state.get();
-  if (state.s !== 'ready') throw new Error(`the entry is ${state.s}`);
-  return state;
-}
-const keysOf = (rows: readonly TitleCard[]): string[] => rows.map(({ key }) => key);
-const namesOf = (rows: readonly TitleCard[]): string[] =>
-  rows.map(({ sources: [{ item }] }) => item.name);
-/** Each card as `<n>:<id> …`, its copies in order. */
-const cardsNow = (t: TestGrouped, visit: SalonTitlesVisit): string[] =>
-  readyIn(visit).rows.map(({ sources }) =>
-    sources.map(({ accountId, item }) => `${String(t.number(accountId))}:${item.id}`).join(' '),
-  );
-
-/** Every state of an entry, from now. */
-function watch(visit: SalonTitlesVisit): SalonTitlesState[] {
-  const seen = [visit.state.get()];
-  visit.state.subscribe((state) => seen.push(state));
-  return seen;
-}
-
-/** The first drawing whose cards aren't at the head of the next one's, in the same order. */
-function moved(seen: readonly SalonTitlesState[]): string | undefined {
-  const drawn = seen.flatMap((state) => (state.s === 'ready' ? [state.rows] : []));
-  for (const [at, rows] of drawn.entries()) {
-    const next = drawn[at + 1];
-    if (next === undefined) continue;
-    const is = (cards: readonly TitleCard[]): string =>
-      cards.map(({ key, sources: [first] }) => `${key} ${first.itemKey}`).join('\n');
-    if (is(next.slice(0, rows.length)) !== is(rows)) return `drawing ${String(at + 1)}`;
-  }
-  return undefined;
-}
+afterEach(closeTitles);
 
 describe('the next list, near the end of what is shown', () => {
   it('R11 films without an index: the next list is asked 40 cards before the end, not before', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 3, 100) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 3, 100) });
     const visit = titles.open('movie', await lists());
     await passing(t, 5_000);
     // One list is more than a screen and what is kept ready after it.
@@ -214,7 +60,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('lists that add no card don’t end it: the next one is asked until there are enough', async () => {
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: {
         'FR | ACTION 1': films(1_000, 10),
         'FR | ACTION 2': [],
@@ -230,7 +76,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('one list at a time, however many servers there are', async () => {
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: panelOf(1, 2, 10),
       2: panelOf(2, 2, 10),
       3: panelOf(3, 2, 10),
@@ -249,7 +95,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('while something plays no more is asked, and what was near the end is asked after it', async () => {
-    const { t, titles, lists, playback } = await setup({ 1: panelOf(1, 3, 100) });
+    const { t, titles, lists, playback } = await setupTitles({ 1: panelOf(1, 3, 100) });
     const group = await lists();
     t.transport.pace = () => 500;
     const visit = titles.open('movie', group);
@@ -269,7 +115,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('left and opened again, it is there at once with nothing asked, and goes on where it was', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 3, 100) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 3, 100) });
     const group = await lists();
     const visit = titles.open('movie', group);
     await passing(t, 1_000);
@@ -289,7 +135,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('past the bound nothing more is asked, and the state says `over`', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 5, 60) }, { maxCopies: 150 });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 5, 60) }, { maxCopies: 150 });
     const visit = titles.open('movie', await lists());
     visit.hold(1_000);
     await passing(t, 3_000);
@@ -299,7 +145,7 @@ describe('the next list, near the end of what is shown', () => {
   });
 
   it('one entry in all: a series’ lets the films go', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 2, 50) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 2, 50) });
     const group = await lists();
     const visit = titles.open('movie', group);
     await passing(t, 1_000);
@@ -315,7 +161,7 @@ describe('the next list, near the end of what is shown', () => {
 
 describe('one card for each title', () => {
   it('whichever accounts and lists have it; the first copy stays the one that shows', async () => {
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: {
         'FR | ACTION': ['Larkhollow (2021)', 'Brindlemere (2019)'],
         'FR | ACTION HD': ['Larkhollow 2021 4K', 'Wickerdale (2020)'],
@@ -330,7 +176,7 @@ describe('one card for each title', () => {
   });
 
   it('its copies are those of the grids: the star, the minute and the page go by the same keys', async () => {
-    const { t, titles, lists } = await setup({ 1: { 'FR | ACTION': ['Larkhollow (2021)'] } });
+    const { t, titles, lists } = await setupTitles({ 1: { 'FR | ACTION': ['Larkhollow (2021)'] } });
     const group = await lists();
     const [member] = group.members;
     if (member === undefined) throw new Error('no list');
@@ -349,17 +195,17 @@ describe('one card for each title', () => {
   });
 
   it('without a year: joined when each account has one list, on cards of their own else', async () => {
-    const one = await setup({
+    const one = await setupTitles({
       1: { 'FR | ACTION': ['Larkhollow'] },
       2: { 'FR | ACTION': ['Larkhollow HD'] },
     });
     const visit = one.titles.open('movie', await one.lists());
     await passing(one.t, 1_000);
     expect(cardsNow(one.t, visit)).toEqual(['1:1001 2:1001']);
-    current?.close();
+    closeTitles();
 
     // Its second list has another film of that title: nobody could know when the first one was read.
-    const two = await setup({
+    const two = await setupTitles({
       1: { 'FR | ACTION': ['Larkhollow'], 'FR | ACTION HD': ['Larkhollow'] },
       2: { 'FR | ACTION': ['Larkhollow HD'] },
     });
@@ -374,7 +220,7 @@ describe('one card for each title', () => {
   ])(
     'without a year, an account %s: the cards are made again at the next opening',
     async (_, first, then) => {
-      const { t, titles, lists } = await setup({
+      const { t, titles, lists } = await setupTitles({
         1: { 'FR | ACTION': ['Larkhollow'], 'FR | ACTION HD': ['Larkhollow'] },
         2: { 'FR | ACTION': ['Larkhollow HD'] },
       });
@@ -406,7 +252,7 @@ describe('one card for each title', () => {
   it('a later list shows once all of it is read: no card that goes on another one is seen alone', async () => {
     const some = Array.from({ length: 60 }, (_, at) => `Example ${String(at)}`);
     const more = Array.from({ length: 200 }, (_, at) => `Another ${String(at)}`);
-    const { t, titles, lists, playback } = await setup({
+    const { t, titles, lists, playback } = await setupTitles({
       1: { 'FR | ACTION': some },
       2: { 'FR | ACTION': [...some, ...more] },
     });
@@ -427,7 +273,7 @@ describe('one card for each title', () => {
 
   it('accounts with the same lists are asked once, each with its copy, without a year too', async () => {
     const panel = { 'FR | ACTION': ['Larkhollow', 'FHD'], 'FR | ACTION HD': ['Wickerdale'] };
-    const { t, titles, lists } = await setup({ 1: panel, 2: panel }, { servers: { 2: 1 } });
+    const { t, titles, lists } = await setupTitles({ 1: panel, 2: panel }, { servers: { 2: 1 } });
     const visit = titles.open('movie', await lists());
     await passing(t, 1_000);
     expect(asked(t)).toEqual(['1:1', '2:1', '1:2']);
@@ -436,7 +282,7 @@ describe('one card for each title', () => {
   });
 
   it('two servers behind one kept library: the same IDs are other films', async () => {
-    const { t, titles, lists } = await setup(
+    const { t, titles, lists } = await setupTitles(
       {
         1: { 'FR | ACTION': ['Larkhollow (2021)'] },
         2: { 'FR | ACTION': ['Mossgate (2018)'] },
@@ -451,7 +297,7 @@ describe('one card for each title', () => {
 
   it('one account alone or chosen: nothing is joined but one stream of two lists', async () => {
     const hd = { id: '1001', name: 'Larkhollow (2021)' };
-    const { t, titles, lists, together } = await setup({
+    const { t, titles, lists, together } = await setupTitles({
       1: { 'FR | ACTION': [hd, 'Larkhollow 2021 4K'], 'FR | ACTION HD': [hd] },
     });
     const group = await lists();
@@ -468,7 +314,7 @@ describe('one card for each title', () => {
 
 describe('servers that are slow, or gone', () => {
   it('one that never answers holds the others 3 s, goes last, and is named', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 2, 30), 2: panelOf(2, 2, 30) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 2, 30), 2: panelOf(2, 2, 30) });
     const group = await lists();
     t.transport.pace = (n) => (n === 1 ? 'never' : 0);
     const visit = titles.open('movie', group);
@@ -492,7 +338,7 @@ describe('servers that are slow, or gone', () => {
   });
 
   it('one whose list takes long to come lets the next go first, and its cards come at the end', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 1, 50), 2: panelOf(2, 1, 50) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 1, 50), 2: panelOf(2, 1, 50) });
     const group = await lists();
     t.transport.bodyPace = (n) => (n === 1 ? 6_000 : 0);
     const visit = titles.open('movie', group);
@@ -511,7 +357,7 @@ describe('servers that are slow, or gone', () => {
 
   it('22 accounts, every second one gone or slow: what comes shows at once, and it ends', async () => {
     const accounts = Array.from({ length: 22 }, (_, at) => at + 1);
-    const { t, titles, lists } = await setup(
+    const { t, titles, lists } = await setupTitles(
       Object.fromEntries(accounts.map((n) => [n, panelOf(n, 2, 10)])),
     );
     // The first questions of a rail to so many accounts go in turns.
@@ -532,7 +378,7 @@ describe('servers that are slow, or gone', () => {
   });
 
   it('nobody answers: it has failed, and Try again asks again', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 2, 50) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 2, 50) });
     const group = await lists();
     t.transport.pace = () => 'never';
     const visit = titles.open('movie', group);
@@ -546,7 +392,7 @@ describe('servers that are slow, or gone', () => {
   });
 
   it('a list over the byte guard is left out, and the next one is read', async () => {
-    const { t, titles, lists } = await setup({ 1: panelOf(1, 2, 50) });
+    const { t, titles, lists } = await setupTitles({ 1: panelOf(1, 2, 50) });
     const group = await lists();
     t.transport.tooLarge.add('1:1');
     const visit = titles.open('movie', group);
@@ -558,7 +404,7 @@ describe('servers that are slow, or gone', () => {
 
 describe('what changes meanwhile', () => {
   it('an old first list shows, and its new copy moves no card while the person is among them', async () => {
-    const { t, panels, titles, lists } = await setup({ 1: panelOf(1, 2, 60) });
+    const { t, panels, titles, lists } = await setupTitles({ 1: panelOf(1, 2, 60) });
     titles.open('movie', await lists());
     await passing(t, 1_000);
     t.clock.advance(13 * HOUR);
@@ -596,7 +442,7 @@ describe('what changes meanwhile', () => {
   });
 
   it('an account that answers late adds its lists; a list that is hidden takes its cards away', async () => {
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: { 'FR | ACTION': ['Larkhollow (2021)'], 'FR | ACTION HD': ['Wickerdale (2020)'] },
       2: { 'FR | ACTION': ['Larkhollow 2021 HD', 'Mossgate (2018)'] },
     });
@@ -617,7 +463,7 @@ describe('what changes meanwhile', () => {
 
   it('a first list that a close cut goes on before one that has come since, without a year too', async () => {
     const many = Array.from({ length: 1_000 }, (_, at) => `Example ${String(at)}`);
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: { 'FR | ACTION': many.slice(0, 300) },
       2: { 'FR | ACTION': many },
     });
@@ -649,7 +495,7 @@ describe('what changes meanwhile', () => {
 
   it('adult titles turned off while the entry is open leave at once', async () => {
     const night = { id: '1002', name: 'Example Night (2021)', adult: true };
-    const { t, titles, lists } = await setup({
+    const { t, titles, lists } = await setupTitles({
       1: { 'FR | ACTION': ['Larkhollow (2021)', night] },
     });
     await t.choices.of(t.key(1)).setShowAdult(true);
@@ -683,7 +529,7 @@ describe('what changes meanwhile', () => {
         'FR | ACTION HD': titlesOf(n, 2),
         'FR | ACTION 1': titlesOf(n, 3),
       });
-      const s = await setup({ 1: panel(1), 2: panel(2) });
+      const s = await setupTitles({ 1: panel(1), 2: panel(2) });
       const { t, titles } = s;
       const choicesOf = (n: number) => t.choices.of(t.key(n));
       for (const n of [1, 2]) if (upTo(2) === 0) await choicesOf(n).setShowAdult(true);
@@ -768,8 +614,7 @@ describe('what changes meanwhile', () => {
         say(`${state?.s ?? ''}, ${String(shown.length)} of ${String(expected.length)}`);
       }
       stop?.();
-      current?.close();
-      current = undefined;
+      closeTitles();
     }
     expect(wrong).toEqual([]);
   }, 120_000);
@@ -785,7 +630,7 @@ describe('what changes meanwhile', () => {
           // Every third film is everywhere, every fourth has no year.
           name: `Example ${String(at % 3 === 0 ? at : n * 100_000 + list * 1_000 + at)}${at % 4 === 0 ? '' : ' (2021)'}`,
         }));
-      const s = await setup(
+      const s = await setupTitles(
         Object.fromEntries(
           [1, 2, 3, 4].map((n) => [
             n,
@@ -841,8 +686,7 @@ describe('what changes meanwhile', () => {
         state.s === 'ready' ? state.rows.reduce((sum, { sources }) => sum + sources.length, 0) : 0;
       const all = Object.values(s.panels).flatMap((panel) => Object.values(panel).flat()).length;
       if (copies !== all) wrong.push(`seed ${String(seed)}: ${String(copies)} of ${String(all)}`);
-      current?.close();
-      current = undefined;
+      closeTitles();
     }
     expect(wrong).toEqual([]);
   }, 120_000);
@@ -858,7 +702,7 @@ describe('what changes meanwhile', () => {
           { length: 1 + upTo(30) },
           () => `Example ${String(upTo(40))}${upTo(3) === 0 ? ' (2021)' : ''}`,
         );
-      const s = await setup(
+      const s = await setupTitles(
         Object.fromEntries(
           [1, 2, 3].map((n) => [n, { 'FR | ACTION': titlesOf(), 'FR | ACTION HD': titlesOf() }]),
         ),
@@ -908,14 +752,13 @@ describe('what changes meanwhile', () => {
       titles.forget();
       const fromStart = together(await read(last));
       if (updated !== fromStart) wrong.push(`seed ${String(seed)}`);
-      current?.close();
-      current = undefined;
+      closeTitles();
     }
     expect(wrong).toEqual([]);
   }, 60_000);
 
   it('logs counts and codes, and no name', async () => {
-    const { t, titles, lists } = await setup({ 1: { 'FR | ACTION': ['Larkhollow (2021)'] } });
+    const { t, titles, lists } = await setupTitles({ 1: { 'FR | ACTION': ['Larkhollow (2021)'] } });
     titles.open('movie', await lists());
     await passing(t, 1_000);
     const logged = JSON.stringify(t.log.lines);

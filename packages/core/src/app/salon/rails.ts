@@ -39,7 +39,7 @@ import { createAccountCategoryLists } from '../sources/account-categories.ts';
 import type { AccountCategories } from '../sources/grouping.ts';
 import type { AccountsView, GroupedListsDeps } from '../sources/types.ts';
 import type { SalonChoicesSetting } from './choices.ts';
-import { arrangeRail, entriesOf, type SalonAccount } from './entries.ts';
+import { arrangeRail, entriesOf, placedBySignal, type SalonAccount } from './entries.ts';
 import { SALON_READING } from './limits.ts';
 import type {
   ReadingLimits,
@@ -440,6 +440,10 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     open: (open = null) => visitOf(open),
     categories: (id) =>
       readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
+    placed(id) {
+      const account = known(id);
+      return account === undefined ? [] : placedBySignal(account);
+    },
     dispose() {
       for (const visit of [...visits]) visit.close();
     },
