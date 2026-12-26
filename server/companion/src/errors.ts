@@ -18,6 +18,7 @@ export type ApiErrorCode =
   | 'code-used'
   | 'too-many-codes'
   | 'build-running'
+  | 'server-day-used'
   | 'internal';
 
 export interface ErrorBody {

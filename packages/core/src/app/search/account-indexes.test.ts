@@ -780,6 +780,65 @@ describe('a smart category asks too, by the same rules (US-64, OD-27)', () => {
   });
 });
 
+describe('the server had its build of the day (US-72, OD-30)', () => {
+  /** The day of the server of all three accounts is used. */
+  function setupUsed() {
+    const t = setupIndexes();
+    t.companion.serverOf = () => 1;
+    t.companion.days.set(1, t.time.clock.now());
+    t.companion.tripMs = SECOND;
+    return t;
+  }
+
+  it.each(['search', 'smart'] as const)(
+    'a section’s refusal that comes once a person asks (%s) isn’t theirs: their own goes',
+    async (by) => {
+      const t = setupUsed();
+      t.indexes.follow([id(1)], { by: 'section' });
+      await t.time.run(SECOND / 2);
+      t.indexes.follow([id(1), id(2)], { by });
+      await t.time.run(3 * BUILT);
+      expect(t.companion.asked).toEqual(['ensure 1', 'ensure 1', 'ensure 2']);
+      expect(t.companion.onceADay).toEqual([1]);
+      expect(t.companion.started).toEqual([1, 2]);
+      expect(t.phases()).toEqual(['rest', 'rest']);
+    },
+  );
+
+  it('nor when a film has started in between: their own goes after it', async () => {
+    const t = setupUsed();
+    t.indexes.follow([id(1)], { by: 'section' });
+    await t.time.run(SECOND / 2);
+    t.indexes.follow([id(1)]);
+    t.playback.set(PLAYING);
+    await t.time.run(MINUTE);
+    expect(t.companion.asked).toEqual(['ensure 1']);
+    t.playback.set(IDLE);
+    await t.time.run(2 * BUILT);
+    expect(t.companion.started).toEqual([1]);
+  });
+
+  it('the other way round, a person’s request on its way builds, and the section follows it', async () => {
+    const t = setupUsed();
+    t.indexes.follow([id(1)]);
+    await t.time.run(SECOND / 2);
+    t.indexes.leave();
+    t.indexes.follow([id(1)], { by: 'section' });
+    await t.time.run(2 * BUILT);
+    expect(t.companion.asked).toEqual(['ensure 1']);
+    expect(t.companion.onceADay).toEqual([]);
+    expect(t.phases()).toEqual(['rest']);
+  });
+
+  it('a section that still asks is refused, and asks no more', async () => {
+    const t = setupUsed();
+    t.indexes.follow([id(1)], { by: 'section' });
+    await t.time.run(10 * MINUTE);
+    expect(t.companion.asked).toEqual(['ensure 1']);
+    expect(t.phases()).toEqual(['gave-up']);
+  });
+});
+
 describe('is there a companion? (DESIGN.md §4)', () => {
   it('I20 is asked when Search opens while it is null, then 30 s after each answer; never while Search is closed, never two at once', async () => {
     const t = setupIndexes({ capabilities: null });

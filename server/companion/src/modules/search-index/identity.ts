@@ -18,6 +18,10 @@ export function indexIdOf(key: Buffer, sourceKey: SourceKey, username: string): 
   return id;
 }
 
+/** A provider's server, for its build of the day (server-days.ts): its own first word, so it is no index's. */
+export const serverMarkOf = (key: Buffer, sourceKey: SourceKey): string =>
+  sign(key, ['server', sourceKey]).slice(0, 32);
+
 /**
  * Tells one login from another without keeping either: the index ID holds no password. In memory
  * only, while a build runs and for the rest after a refused one (builds.ts).

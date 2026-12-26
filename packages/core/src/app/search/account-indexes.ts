@@ -27,6 +27,7 @@ import {
   afterLeft,
   afterStatusFailed,
   afterStopped,
+  isDayUsed,
   isPlaying,
   mayHaveStarted,
   nextCall,
@@ -140,7 +141,7 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
   }
 
   function ensureFailed(id: AccountId, error: AppError): void {
-    change(id, afterEnsureFailed(plan.get(), id, error, clock.now()));
+    change(id, afterEnsureFailed(plan.get(), id, error, clock.now(), limits));
   }
 
   async function ensure(id: AccountId): Promise<void> {
@@ -164,11 +165,19 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
       return;
     }
     const known = refOf(id);
+    // Nobody asked for a section's: the companion holds OD-30's limit for the whole house.
+    const isSections = screen === 'section';
     let status: IndexStatus;
     try {
-      status = await index.ensure({ type: account.sourceType, config: account.config, secrets });
+      status = await index.ensure({
+        ...{ type: account.sourceType, config: account.config, secrets },
+        ...(isSections ? { onceADay: true as const } : {}),
+      });
     } catch (caught) {
       const error = toAppError(caught, 'search');
+      // A person asks now, in Search or a smart category, and is never refused by that limit: the
+      // account's turn stays, and goes without the part.
+      if (isDayUsed(error) && isSections && screen !== 'section') return;
       // The same login gives the same ID. Without one, that build can't be stopped (DESIGN.md §4).
       if (known !== null && mayHaveStarted(error)) noteAsked(id, known.indexId);
       ensureFailed(id, error);
