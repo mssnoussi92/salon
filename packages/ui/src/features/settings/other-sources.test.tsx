@@ -120,7 +120,7 @@ describe('When a stream fails on TV (05 §4.12.4: one row)', () => {
     );
     s.press('ok');
     await settle();
-    expect(s.toasts()).toEqual(['Quand une lecture échoue : Me demander']);
+    expect(s.toasts()).toEqual(['Quand une lecture échoue : Me demander']);
   });
 });
 
@@ -182,6 +182,7 @@ describe('When a stream fails by mouse and touch', () => {
   it('keeps the focus on the setting when the layout changes', async () => {
     const s = await startSettings({
       uiMode: 'touch',
+      width: 1024,
       otherSources: fakeOtherSources(undefined, 'off'),
       open: '/settings/playback',
     });
@@ -244,19 +245,19 @@ describe('the choice is the policy’s (PLY-28 playback.otherSources)', () => {
     });
     s.press('down');
     s.press('right');
-    expect(policy.mode.get()).toBe('auto');
-    s.press('ok');
     expect(policy.mode.get()).toBe('ask');
+    s.press('ok');
+    expect(policy.mode.get()).toBe('off');
     await settle();
     expect(memory.rows.get(`${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`)).toEqual({
       key: 'playback.otherSources',
-      value: 'ask',
+      value: 'off',
       updatedAt: 1_766_000_000_000,
     });
     const after = policyOver(memory.db).policy;
-    expect(after.mode.get()).toBe('auto');
-    await after.load();
     expect(after.mode.get()).toBe('ask');
+    await after.load();
+    expect(after.mode.get()).toBe('off');
   });
 
   it('Settings shows what the policy read', async () => {

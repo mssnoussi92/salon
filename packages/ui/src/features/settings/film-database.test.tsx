@@ -122,6 +122,9 @@ describe('with a key on the home server', () => {
     s.press('right');
     s.press('down');
     sync(() => void s.ui.choose('touch'));
+    // The Fold's two pages have the card too.
+    expect(s.focused()).toBe('about.films');
+    s.resize(412);
     expect(s.focused()).toBe('section.about');
   });
 

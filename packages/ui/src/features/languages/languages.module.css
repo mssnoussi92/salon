@@ -205,9 +205,18 @@
   min-inline-size: 28rem;
 }
 
-/* The four switches, words on the wall or the table: their names line up with the title. */
+/* The four switches, words on the table: their names line up with the title. */
 .switches {
   margin-inline-start: calc(-1 * var(--space-4));
+  font-weight: var(--font-weight-semibold);
+}
+
+.switches [aria-hidden='true'] {
+  font-weight: var(--font-weight-regular);
+}
+
+:root[data-ui='tv'] .switches [role='switch'] {
+  min-block-size: 6rem;
 }
 
 .switches > * + * {
@@ -326,8 +335,11 @@
   padding-inline-start: var(--space-4);
 }
 
-/* The virtualiser's viewport takes its parent's size: an absolutely placed box in a sized one. */
+/* The virtualiser's viewport takes its parent's size: an absolutely placed box in a sized one. Its rows
+   are words on the table, without boxes. */
 .listBox {
+  --color-bg-surface-1: transparent;
+
   position: relative;
   flex: 1 1 auto;
   min-block-size: 0;

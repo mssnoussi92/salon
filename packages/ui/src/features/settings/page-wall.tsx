@@ -59,6 +59,8 @@ export function PageWall(props: {
       last = id;
       setSubject(next);
     };
+    // Back from a page gives the focus to its row before this listens.
+    speakOf(engine.focused.get()?.id);
     const stop = engine.focused.subscribe((at) => speakOf(at?.id));
     const over = (event: Event): void => {
       if (!(event.target instanceof Element)) return;

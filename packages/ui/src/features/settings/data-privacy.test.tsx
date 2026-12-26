@@ -61,15 +61,15 @@ describe('the section (05 §4.12; OD-11: whom each action applies to)', () => {
       'Remove all accounts from this device Every saved account (2)',
       'Reset app Everything on this device',
     ]);
-    const text = plain(s.host.textContent);
-    expect(text).toContain('They load again from the provider.');
-    expect(text).toContain('for every account on the same server. Favourites stay.');
-    expect(text).toContain('Favourites and progress stay with their servers.');
-    expect(text).toContain('Salon starts again at the welcome screen.');
-    // Down walks the rows, without wrapping (05 §5.3); Left goes back to the sections.
+    // Down walks the rows, without wrapping (05 §5.3), each explained by the wall; Left goes back to the
+    // sections.
+    expect(plain(s.wall())).toContain('They load again from the provider.');
     s.press('down');
+    expect(plain(s.wall())).toContain('for every account on the same server. Favourites stay.');
     s.press('down');
+    expect(plain(s.wall())).toContain('Favourites and progress stay with their servers.');
     s.press('down');
+    expect(plain(s.wall())).toContain('Salon starts again at the welcome screen.');
     expect(s.focused()).toBe('row.reset-app');
     s.press('down');
     expect(s.focused()).toBe('row.reset-app');

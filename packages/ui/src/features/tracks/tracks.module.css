@@ -118,6 +118,14 @@
   max-inline-size: 46rem;
 }
 
+/* The rows are words on the table, without boxes, lined up with the title. */
+.orderSlot,
+.switchSlot {
+  --color-bg-surface-1: transparent;
+
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
 :root[data-ui='tv'] .content {
   max-inline-size: 75rem;
 }

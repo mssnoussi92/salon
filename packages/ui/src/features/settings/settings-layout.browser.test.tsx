@@ -352,7 +352,6 @@ describe('When a stream fails by touch (US-66; 05 §4.12.4): each choice whole, 
       expectChoicesWhole(width);
     });
   }
-
 });
 
 /** The words a row's box holds: none cut, the name and the value apart. */

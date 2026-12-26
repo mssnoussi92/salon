@@ -146,6 +146,17 @@ describe('Settings on TV: two panes (05 §4.12, §5.4)', () => {
   });
 });
 
+it('OK on a section goes into its rows, and Back comes back (05 §5.4)', async () => {
+  const s = await startSettings({ uiMode: 'tv' });
+  s.press('down');
+  s.press('ok');
+  s.press('ok', 'up');
+  expect(s.focused()).toBe('row.interface-language');
+  expect(s.i18n.choice.get()).toBe('auto');
+  s.press('back');
+  expect(s.focused()).toBe('section.display');
+});
+
 it('opens on the section open last (05 §4.12)', async () => {
   const s = await startSettings({ uiMode: 'tv' });
   s.press('down');
@@ -604,7 +615,7 @@ describe('Show adult categories (US-49; 05 §4.12 Content)', () => {
     expect(adultSwitch().getAttribute('aria-checked')).toBe('true');
     // A switch to two panes stays on Content.
     sync(() => void s.ui.choose('desktop'));
-    expect(paneTitle()).toBe('Content');
+    expect(s.heading()).toBe('Content');
   });
 
   it('a write that fails puts it back off and says so', async () => {

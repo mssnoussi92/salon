@@ -218,7 +218,7 @@ describe('Export library', () => {
     expect(backup.exportFile).toHaveBeenLastCalledWith({ accounts: true });
     expect(told()[1]).toContain('5 titles started or watched and 1 account.');
     await s.open('/home');
-    await s.open('/settings');
+    await s.open('/settings/data');
     expect(box().getAttribute('aria-checked')).toBe('false');
     expect(told()).toEqual([]);
   });
@@ -444,7 +444,7 @@ describe('one action at a time, with the section’s others', () => {
     const { s } = await onPhone({}, backup);
     await choose(FILE);
     await s.open('/home');
-    await s.open('/settings');
+    await s.open('/settings/data');
     expect(s.button('Import library').textContent).toContain('Importing…');
     tap(s, 'Export library');
     expect(backup.exportFile).not.toHaveBeenCalled();

@@ -107,11 +107,22 @@ function SectionTab(props: {
 /** The section list: it selects on focus (05 §4.12), so the pane follows the focus at once. */
 function SectionList({ model }: { readonly model: SettingsModel }) {
   const { t } = useTranslator();
+  const { engine, scoped } = useFocusEngine();
   const selected = useStore(model.selected);
   useSelectOnFocus(model);
   return (
     <nav class={styles.sections} aria-label={t('settings.sections')}>
-      <FocusZone id="sections" layout="column" defaultChild={sectionFocusId(selected)}>
+      <FocusZone
+        id="sections"
+        layout="column"
+        defaultChild={sectionFocusId(selected)}
+        // The focus has opened the section already: OK goes into its rows (05 §5.4). A click stays here.
+        onAction={({ action, phase }) => {
+          if (action !== 'ok' || phase !== 'down') return false;
+          engine.focus(scoped('pane'));
+          return true;
+        }}
+      >
         {model.sections.map((section) => (
           <div key={section.id} class={styles.sectionSlot}>
             <SectionTab
@@ -211,6 +222,7 @@ function PanedSettings(props: {
 /** One page at a time: the list of the sections, or, on its own address, the rows of one. */
 function SinglePage({ model, mode }: { readonly model: SettingsModel; readonly mode: UiMode }) {
   const { t } = useTranslator();
+  const { engine, scoped } = useFocusEngine();
   const selected = useStore(model.selected);
   const section = model.page ? model.sections.find(({ id }) => id === selected) : undefined;
   // A laptop's window this narrow has no room for the wall: the plain stage.
@@ -236,7 +248,11 @@ function SinglePage({ model, mode }: { readonly model: SettingsModel; readonly m
                 <SettingsRow
                   id={sectionFocusId(id)}
                   label={t(SECTION_TITLE[id])}
-                  onSelect={() => model.openSection(id)}
+                  onSelect={() => {
+                    // For Back: a tap doesn't focus a button everywhere (Safari).
+                    engine.focus(scoped(sectionFocusId(id)), { source: 'pointer' });
+                    model.openSection(id);
+                  }}
                 />
               </div>
             ))}
