@@ -27,7 +27,7 @@ import { Foot } from '../live/foot.tsx';
 import { AboutFailing, FromLine, useFailing } from '../live/from.tsx';
 import { useCategoryName } from '../live/entries.ts';
 import { useKeptPlace } from '../live/kept-place.ts';
-import { isFavourites } from '../live/lists.ts';
+import { isFavourites, LANGUAGES } from '../live/lists.ts';
 import { OtherWay, SilentRail } from '../live/rail-panel.tsx';
 import styles from '../live/rules.module.css';
 import { SalonFoot, useSalonLines } from '../live/salon-foot.tsx';
@@ -494,6 +494,8 @@ export function useGridFocus(model: BrowseModel, restore: Restore, shown: boolea
     restore.current = false;
     if (!shown) return;
     const at = engine.focused.get();
+    // The languages stand in the rail's place: somebody chooses there.
+    if (at?.id === scoped(LANGUAGES)) return;
     if (at === null || at.id.startsWith(`${scope}/`)) engine.focus(scoped(gridId));
   }, [engine, scope, scoped, gridId, shown, settledList, restore]);
 }

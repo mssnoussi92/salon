@@ -7,6 +7,7 @@ import { fail, itemKeyOf, splitItemKey, type AccountId } from '@salon/core/domai
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../shell/types.ts';
+import { copy, fakeCopies, SPARE } from '../live/grouped.test-support.ts';
 import { manualClock } from '../player/test-support.tsx';
 import { HOME_TURNS } from './accounts.ts';
 import { createHomeModel, UP_NEXT_WAIT_MS, type HomeModel } from './home-model.ts';
@@ -262,6 +263,24 @@ describe('the rows, from every taking-part account (US-69 AC3)', () => {
     expect(ctx?.zapList?.entries.map(({ accountId }) => accountId)).toEqual([BACKUP.id]);
     model.unstar(news);
     expect(home.setFavourite).toHaveBeenCalledExactlyOnceWith(news, false);
+  });
+
+  it('its sheet asks the household’s others for it, and only then (US-72)', async () => {
+    const home = household([
+      main({ live: [favourite('live', '7', { title: 'News' })] }),
+      backup({ live: [] }),
+    ]);
+    const finder = fakeCopies();
+    const { model, row } = start({ ...home, home: { ...home.home, copies: finder.load } });
+    await tick();
+    const [news] = row('channels');
+    if (news === undefined || !isGrouped(news)) throw new Error('one channel');
+    expect(finder.load).not.toHaveBeenCalled();
+    const found = model.elsewhere(news, new AbortController().signal);
+    await tick();
+    finder.answer(copy(7, SPARE));
+    expect(found?.get().sources.map(({ accountId }) => accountId)).toEqual([SPARE.id]);
+    expect(finder.asked[0]?.exclude).toEqual([MAIN.id]);
   });
 
   it('a star on another screen changes the channels, and only then', async () => {

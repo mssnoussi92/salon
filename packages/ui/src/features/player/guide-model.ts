@@ -81,6 +81,7 @@ import {
   zapListIdOf,
 } from '../live/lists.ts';
 import type { SheetChannels } from '../live/channel-sheet.tsx';
+import { lookElsewhere } from '../live/elsewhere.ts';
 import type { AcrossAccounts } from '../live/live-view.ts';
 import { createProgrammes, type Programmes } from '../live/now-next.ts';
 import {
@@ -210,6 +211,7 @@ export interface GuideGrouped {
   readonly lists: GuideGroupedLists;
   /** Where each grouped zap list's rows are kept: the handed one's, and each one chosen here. */
   readonly zap: Pick<GroupedZapLists, 'keep' | 'rowsOf'>;
+  readonly copies?: PlayerGrouped['copies'];
 }
 
 export interface GuideDeps {
@@ -318,7 +320,7 @@ export function groupedGuide(grouped: PlayerGrouped | undefined): {
   readonly grouped?: GuideGrouped;
 } {
   const lists = grouped?.lists() ?? null;
-  return grouped === undefined || lists === null ? {} : { grouped: { lists, zap: grouped.zap } };
+  return grouped === undefined || lists === null ? {} : { grouped: { ...grouped, lists } };
 }
 
 /** The grouped lists, when the handed list is a grouped entry's; null otherwise. */
@@ -1148,6 +1150,14 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
             across: {
               sourcesOf: (entry) => rowOf(entry.itemKey)?.sources ?? [],
               playFrom: choose,
+              more: (entry, signal) => {
+                const known = rowOf(entry.itemKey)?.sources;
+                return known === undefined ||
+                  grouped.copies === undefined ||
+                  categoryIdOf(channels.get()) !== FAVOURITES_ID
+                  ? null
+                  : lookElsewhere(grouped.copies, known, signal);
+              },
             },
           }),
     },

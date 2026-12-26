@@ -19,6 +19,7 @@ import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@sal
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
+import type { Elsewhere } from './elsewhere.ts';
 import type { Programmes } from './now-next.ts';
 import type { Translator } from '../../i18n/types.ts';
 
@@ -48,6 +49,8 @@ export interface LiveEntry {
     readonly isUnder?: true;
     /** The way to the other list: OK or a tap opens it, never the focus nor an arrow. */
     readonly isWay?: true;
+    /** With `isWay`: it opens the rest of the rows under an entry, in its own place. */
+    readonly isMore?: true;
     /** The category that the row is, or is under: its language and its theme. Absent: the way. */
     readonly of?: SalonCategory;
     /** Its name in a list that says each language once, over the first row of it ("Sport"). */
@@ -86,10 +89,15 @@ export interface AcrossAccounts<R> {
   /** The row's sources, in the order they play. */
   sourcesOf(row: R): readonly ChannelSource[];
   /**
-   * The row's source chooser (its menu, US-67b): plays `source`, one of the row's, instead of its
-   * first, with the entry as its list, as OK on the row does.
+   * The row's source chooser (its menu, US-67b): plays `source`, one of the row's or one that `more`
+   * found, instead of its first, with the entry as its list, as OK on the row does.
    */
   playFrom(row: R, source: ChannelSource): void;
+  /**
+   * The accounts that have the channel and that the row doesn't say, looked for from now until `signal`
+   * aborts; null where a row has them all: every list but the favourites (./elsewhere.ts).
+   */
+  more?(row: R, signal: AbortSignal): ReadableStore<Elsewhere> | null;
   /** Salon's own categories alone (US-72): an entry can gather over a hundred lists. */
   readonly salon?: {
     /** How much of the open entry is read; null: it isn't a reading (Favourites), or nothing is here. */

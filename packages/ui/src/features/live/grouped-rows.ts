@@ -9,10 +9,12 @@ import { derived, type ReadableStore, type ZapEntry } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
+import { lookElsewhere } from './elsewhere.ts';
 import { isFavourites } from './lists.ts';
 import {
   createMinutes,
   openLanguages,
+  type AcrossAccounts,
   type ListState,
   type LiveEntry,
   type LivePlace,
@@ -85,7 +87,7 @@ export interface GroupedRows {
   readonly view: Pick<LiveTv<LiveEntry, GroupedChannel>, OfRows>;
   /** How many accounts the rows come from. */
   readonly spans: ReadableStore<number>;
-  readonly playFrom: (row: GroupedChannel, source: ChannelSource) => void;
+  readonly sheet: Pick<AcrossAccounts<GroupedChannel>, 'sourcesOf' | 'playFrom' | 'more'>;
   /** Another entry opens: its rows on screen aren't known yet. */
   opened(): void;
   /** The row that `entryId` is entered on, and whether the player is what left it there. */
@@ -169,6 +171,7 @@ export function createGroupedRows(deps: GroupedRowsDeps): GroupedRows {
     const index = rows.indexOf(row);
     if (current !== null) positions.set(current.id, keyOfRow(row));
     const first = source === row.sources[0];
+    if (!row.sources.includes(source)) shared.playedFor = { source: itemKey, row: keyOfRow(row) };
     const entries =
       current === null || index === -1
         ? null
@@ -253,8 +256,13 @@ export function createGroupedRows(deps: GroupedRowsDeps): GroupedRows {
       },
     },
 
-    playFrom(row, source) {
-      if (row.sources.includes(source)) playSource(row, source);
+    sheet: {
+      sourcesOf: (row) => row.sources,
+      playFrom: playSource,
+      more: ({ sources }, signal) =>
+        shared.copies !== undefined && isFavourites(selected.get())
+          ? lookElsewhere(shared.copies, sources, signal)
+          : null,
     },
 
     opened() {
@@ -277,9 +285,11 @@ export function createGroupedRows(deps: GroupedRowsDeps): GroupedRows {
       const last = shared.player.lastChannel();
       const entryId = last?.zapList === undefined ? null : entryOfList(last.zapList.listId);
       if (last === null || entryId === null) return null;
-      if (positions.get(entryId) !== last.itemKey) {
-        positions.set(entryId, last.itemKey);
-        landOn = { entryId, itemKey: last.itemKey };
+      const { playedFor } = shared;
+      const itemKey = playedFor?.source === last.itemKey ? playedFor.row : last.itemKey;
+      if (positions.get(entryId) !== itemKey) {
+        positions.set(entryId, itemKey);
+        landOn = { entryId, itemKey };
       }
       return entryId;
     },

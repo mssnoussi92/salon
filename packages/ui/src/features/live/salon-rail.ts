@@ -1,7 +1,7 @@
 // The rows of the rail over Salon's own categories (US-72; ADR-0024 §2), pure, for every look: Favourites
 // while there are some, a language's entries after the other's, the language said over the first, the Arab
 // countries under the entry that is open when its lists name two or more (OD-30), under Live TV's "Others"
-// its lists by their providers' names, under a year the genres that the home server has counted, the adult
+// its lists by their providers' names, a few and then all of them on demand, under a year the genres that the home server has counted, the adult
 // entry, and last the way to the providers' list.
 import type { CategoryGroup, SalonEntry, SalonRail, SalonRow } from '@salon/core/app';
 import { salonCategoryOf, THEMES_OF, type SalonGroup } from '@salon/core/domain';
@@ -33,6 +33,13 @@ export const TO_PROVIDER: SalonRailEntry = {
   group: null,
   entry: null,
 };
+
+/** So many lists stand under "Others"; with two or more left, one row opens the rest. */
+export const LISTS_AT_ONCE = 8;
+
+const MORE = '/:all';
+/** The row that opens the rest of the lists: never an entry's ID. */
+export const isMoreId = (rowId: string): boolean => rowId.endsWith(MORE);
 
 /** The entry of a row's ID: a country's row is `live/ar/general/eg`, under `live/ar/general`. */
 export const entryIdOf = (rowId: string): string => rowId.split('/').slice(0, 3).join('/');
@@ -72,8 +79,16 @@ function listsIn({ category, narrowBy }: SalonEntry): readonly (SalonRow & Lists
   const rows = narrowBy.filter(
     (row): row is SalonRow & Lists => row.by.by === 'list' && row.lists !== null,
   );
-  return rows.length > 1 ? rows : [];
+  if (rows.length < 2) return [];
+  // A list that names a country is in that country's row.
+  const said = new Set(
+    narrowBy.filter(isCountry).flatMap(({ lists }) => lists.members.map(memberKey)),
+  );
+  return rows.filter(({ lists }) => !lists.members.every((each) => said.has(memberKey(each))));
 }
+
+const memberKey = ({ accountId, category }: CategoryGroup['members'][number]): string =>
+  `${accountId} ${category.id}`;
 
 interface Lists {
   readonly lists: CategoryGroup;
@@ -113,6 +128,44 @@ export function filtersOf(entry: SalonEntry): readonly SalonRailEntry[] {
     rowsUnder.set(entry, rows);
   }
   return rows;
+}
+
+const moreUnder = new WeakMap<SalonEntry, SalonRailEntry>();
+
+/** The lists under an entry that aren't shown at once: none when only one would be left. */
+function restOf(entry: SalonEntry): readonly SalonRailEntry[] {
+  const lists = filtersOf(entry).filter(({ by }) => by?.by.by === 'list');
+  return lists.length < LISTS_AT_ONCE + 2 ? [] : lists.slice(LISTS_AT_ONCE);
+}
+
+/** Whether a row shows only once the rest of the lists do. */
+export const isInRest = ({ id, entry }: SalonRailEntry): boolean =>
+  entry !== null && restOf(entry).some((row) => row.id === id);
+
+/** The rows under the open entry: with `isAll`, or one of the rest open, every one. */
+function shownUnder(entry: SalonEntry, open: string, isAll: boolean): readonly SalonRailEntry[] {
+  const rows = filtersOf(entry);
+  const rest = restOf(entry);
+  if (isAll || rest.length === 0 || rest.some(({ id }) => id === open)) return rows;
+  let more = moreUnder.get(entry);
+  if (more === undefined) {
+    const count = String(LISTS_AT_ONCE + rest.length);
+    more = {
+      id: `${entry.category.id}${MORE}`,
+      name: '',
+      salon: {
+        name: (t) => t('live.salon.lists.all', count),
+        isUnder: true,
+        isWay: true,
+        isMore: true,
+        of: entry.category,
+      },
+      group: null,
+      entry,
+    };
+    moreUnder.set(entry, more);
+  }
+  return [...rows.slice(0, rows.length - rest.length), more];
 }
 
 /** A row that didn't change is the same object, for the entry of now. */
@@ -168,12 +221,13 @@ function atHead(row: SalonRailEntry, head: SalonLanguage | null): SalonRailEntry
   return known;
 }
 
-/** The rows of now; `open`: the ID of the row that is open. */
+/** The rows of now; `open`: the ID of the row that is open; `allOf`: the entry whose lists show whole. */
 export function salonRows(
   rail: SalonRail,
   open: string | null,
   withFavourites: boolean,
   genres: KnownGenres = NO_GENRES,
+  allOf: string | null = null,
 ): readonly SalonRailEntry[] {
   const openEntry = open === null ? null : entryIdOf(open);
   let said: SalonGroup | null = null;
@@ -184,8 +238,12 @@ export function salonRows(
     const isFirst = group !== said && (group !== 'all' || said !== null);
     if (isFirst) said = group;
     const row = isFirst ? atHead(plain, group === 'all' ? null : group) : plain;
-    return row.id === openEntry
-      ? [row, ...filtersOf(entry), ...genresOf(entry, genres.get(row.id) ?? [])]
+    return row.id === openEntry && open !== null
+      ? [
+          row,
+          ...shownUnder(entry, open, allOf === openEntry),
+          ...genresOf(entry, genres.get(row.id) ?? []),
+        ]
       : [row];
   });
   const shown = withFavourites ? [FAVOURITES_ROW, ...entries] : entries;

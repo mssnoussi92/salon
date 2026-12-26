@@ -6,7 +6,16 @@ import { browseEn } from '../browse/messages.en.ts';
 import { browseFr } from '../browse/messages.fr.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
-import { entryIdOf, FAVOURITES_ROW, genreNamed, salonRows, TO_PROVIDER } from './salon-rail.ts';
+import { group, MONDAY } from './grouped.test-support.ts';
+import {
+  entryIdOf,
+  FAVOURITES_ROW,
+  genreNamed,
+  isInRest,
+  LISTS_AT_ONCE,
+  salonRows,
+  TO_PROVIDER,
+} from './salon-rail.ts';
 import { entry, railOf } from './salon.test-support.ts';
 import { salonName } from './salon-words.ts';
 
@@ -91,6 +100,50 @@ describe('the rows', () => {
   it('without an entry there is no row at all, not even the last one', () => {
     const empty = railOf([]);
     expect(empty.s === 'ready' && salonRows(empty.rail, null, false)).toEqual([]);
+  });
+});
+
+describe('the lists under “Others”', () => {
+  const others = (count: number, countries: readonly ('eg' | 'ma')[] = []) => {
+    const base = entry('live/ar/other', 1, [MONDAY], []);
+    const lists = Array.from({ length: count }, (_, i) => ({
+      by: { by: 'list', key: `ar|${String(i)}` } as const,
+      lists: { ...group(`List ${String(i)}`, i + 1, [MONDAY]), key: `ar|${String(i)}` },
+    }));
+    // The first lists name a country each: a row for it, with that list.
+    const named = countries.map((id, i) => ({
+      by: { by: 'country', id } as const,
+      lists: { ...group(`List ${String(i)}`, i + 1, [MONDAY]), key: `live/ar/other/${id}` },
+    }));
+    const state = railOf([{ ...base, narrowBy: [...named, ...lists] }]);
+    if (state.s !== 'ready') throw new Error('not ready');
+    return (open: string, allOf?: string) =>
+      salonRows(state.rail, open, false, undefined, allOf)
+        .slice(1, -1)
+        .map(({ id }) => id.replace('live/ar/other/', ''));
+  };
+
+  it('a country’s list isn’t there twice', () => {
+    expect(others(4, ['eg', 'ma'])('live/ar/other')).toEqual(['eg', 'ma', 'ar|2', 'ar|3']);
+    expect(others(2, ['eg', 'ma'])('live/ar/other')).toEqual(['eg', 'ma']);
+  });
+
+  it('a few, then one row for the rest: all of them once asked, or with one of the rest open', () => {
+    const rows = others(30, ['eg', 'ma']);
+    const few = rows('live/ar/other');
+    expect(few).toHaveLength(2 + LISTS_AT_ONCE + 1);
+    expect(few[few.length - 1]).toBe(':all');
+    expect(rows('live/ar/other/ar|3')).toEqual(few);
+    const all = rows('live/ar/other', 'live/ar/other');
+    expect(all).toHaveLength(30);
+    expect(all).not.toContain(':all');
+    expect(rows('live/ar/other/ar|29')).toEqual(all);
+  });
+
+  it('one more than a few is that one, not a row for it', () => {
+    expect(others(LISTS_AT_ONCE + 1)('live/ar/other')).toHaveLength(LISTS_AT_ONCE + 1);
+    expect(others(LISTS_AT_ONCE + 2)('live/ar/other')).toHaveLength(LISTS_AT_ONCE + 1);
+    expect(isInRest(FAVOURITES_ROW)).toBe(false);
   });
 });
 

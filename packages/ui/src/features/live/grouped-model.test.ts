@@ -614,9 +614,12 @@ describe('zapping across the accounts (US-67b; ADR-0020 §4.8, §4.9)', () => {
       MONDAY.id,
       BACKUP.id,
     ]);
-    // Not a source of this row: nothing plays.
+    // One that was found for its sheet (US-72) plays in the list too; the next ones are the finder's.
     model.across?.playFrom(first, source(9, SPARE));
-    expect(play).toHaveBeenCalledTimes(1);
+    const found = play.mock.lastCall?.[1];
+    expect(found).toMatchObject({ accountId: SPARE.id, zapList: { index: 0 } });
+    if (found === undefined) throw new Error('nothing played');
+    expect(accounts.zap.sourcesOf(found)).toBeNull();
   });
 
   it('Back from the player lands on the row a zap moved it to, in the entry it came from', async () => {

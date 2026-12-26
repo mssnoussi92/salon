@@ -220,14 +220,14 @@ function Rail<E extends LiveEntry, R>(
   // Several accounts together have many hundreds of categories: a held arrow crosses them too (UI-21).
   const pillText = usePillText();
   const options = useCategoryOptions<E>((category) => model.hide(category), useCategoryName());
+  const languages = useLanguages({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   const press = useCategoryPress(
     (index) => {
-      const category = shown[index];
+      const category = languages.list === null ? shown[index] : undefined;
       return model.canHide(category ?? null) ? category : undefined;
     },
     (category) => options(category),
   );
-  const languages = useLanguages({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   // OK selects at once and moves into the list's column (05 §5.4).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
     if (languages.onKey(event, at.index)) return true;
@@ -240,7 +240,7 @@ function Rail<E extends LiveEntry, R>(
     if (event.action !== 'ok' && !enters) return undefined;
     if (event.phase === 'down' && category !== undefined) {
       model.select(category.id);
-      onEnter();
+      if (category.salon?.isMore !== true) onEnter();
     }
     return true;
   };

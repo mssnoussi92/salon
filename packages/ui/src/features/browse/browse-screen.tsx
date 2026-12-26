@@ -27,6 +27,7 @@ import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { entryKey, selectedIn, useCategoryName, useRowWords } from '../live/entries.ts';
+import { useLanguages, type LanguageRow } from '../live/languages.tsx';
 import { useLateWords } from '../live/late-words.ts';
 import table from '../live/live.module.css';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
@@ -90,6 +91,11 @@ function categoryTile(model: BrowseModel) {
       />
     );
   };
+}
+
+/** One of the languages, in the rail's place (US-72). */
+function LanguageTile({ open, ...row }: LanguageRow) {
+  return <CategoryRow {...row} selected={open} />;
 }
 
 /**
@@ -180,9 +186,10 @@ function Rail({ model }: { readonly model: BrowseModel }) {
     (category) => model.hide(category),
     useCategoryName(),
   );
+  const languages = useLanguages({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   const press = useCategoryPress(
     (index) => {
-      const category = shown[index];
+      const category = languages.list === null ? shown[index] : undefined;
       return model.canHide(category ?? null) ? category : undefined;
     },
     (category) => options(category),
@@ -190,6 +197,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   // OK selects at once and moves into the grid; its focus waits for the first poster, so the
   // focus stays on the rail while the category loads (05 §4.15.1).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
+    if (languages.onKey(event, at.index)) return true;
     const category = at.index === undefined ? undefined : shown[at.index];
     // Right on the way to the other list goes into the posters that are there.
     const isWay = category?.salon?.isWay === true;
@@ -204,7 +212,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   };
   return (
     <nav class={cx(TV_PLACES.rail, TV_PLACES.inGrid)} aria-label={label} {...press}>
-      <div class={table.fill}>
+      <div class={cx(table.fill, languages.list !== null && table.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -222,6 +230,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
           pillText={pillText}
         />
       </div>
+      {languages.list !== null && <div class={table.fill}>{languages.list}</div>}
     </nav>
   );
 }
