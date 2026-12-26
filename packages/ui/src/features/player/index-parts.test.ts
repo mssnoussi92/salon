@@ -9,10 +9,26 @@ import { playerFeature } from './index.ts';
 import { CHANNEL, contextOf, FILM } from './test-support.tsx';
 
 /** Each part's import: how often it was asked for, and whether it comes. */
-const part = vi.hoisted(() => ({ asked: 0, comes: true, touch: 0, touchComes: true }));
+const FRESH = { asked: 0, comes: true, touch: 0, touchComes: true, table: 0, rows: 0 };
+const part = vi.hoisted(() => ({
+  asked: 0,
+  comes: true,
+  touch: 0,
+  touchComes: true,
+  table: 0,
+  rows: 0,
+}));
 beforeEach(() => {
   vi.resetModules();
-  Object.assign(part, { asked: 0, comes: true, touch: 0, touchComes: true });
+  Object.assign(part, FRESH);
+  vi.doMock('./table-part.ts', () => {
+    part.table += 1;
+    return { TableControls: vi.fn() };
+  });
+  vi.doMock('../live/tv-rows.tsx', () => {
+    part.rows += 1;
+    return { channelRows: vi.fn() };
+  });
   vi.doMock('./touch.ts', () => {
     part.touch += 1;
     if (!part.touchComes) throw new Error('not loaded');
@@ -79,6 +95,24 @@ describe('the channel list is a part of a channel’s screen alone (CHORE-SIZE-1
     await route.load(ctx);
     expect(route.stale?.(ctx)).toBe(false);
   });
+});
+
+describe('the table and the TV’s rows are parts of their own too (UI-18)', () => {
+  it.each([
+    ['tv', FILM, 0, 0],
+    ['tv', CHANNEL, 1, 1],
+    ['desktop', FILM, 1, 0],
+    ['touch', CHANNEL, 1, 0],
+  ] as const)(
+    '%s, %o: the table %i times, the rows %i times',
+    async (uiMode, item, table, rows) => {
+      const { route } = opened(item, uiMode);
+      await route.load(ctx);
+      await route.load(ctx);
+      expect(part.table).toBe(table);
+      expect(part.rows).toBe(rows);
+    },
+  );
 });
 
 describe('the gestures are a part of a touch device’s player alone (CHORE-SIZE-18)', () => {

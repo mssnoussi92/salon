@@ -793,8 +793,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   });
 
   // 9. The shell. The lists hand a chosen item to the player through its launcher (US-42), which
-  // reads the UI mode each time it opens, so a switch applies from the next play. The live
-  // banner's key hint counts this device's zaps in salon-library (US-23a). A film's Subtitles menu
+  // reads the UI mode each time it opens, so a switch applies from the next play. A film's Subtitles menu
   // loads a subtitle file where the device has a file picker (PLY-07a: capability data). The
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);

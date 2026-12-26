@@ -616,7 +616,7 @@ describe('"Switch automatically"', () => {
     expect(p.focused()).toBe('picture');
   });
 
-  it("a live copy plays with the focus moved into the channel's bottom row: it stays", async () => {
+  it('a live copy plays with the focus in the row under the panel: the picture has it, where the arrows zap', async () => {
     const LIST = liveChannels(4);
     const s = await setup();
     const { p, finder } = s;
@@ -633,7 +633,7 @@ describe('"Switch automatically"', () => {
     expect(p.focused()).toBe('channel-down');
     p.act(() => p.playback.playing());
     await settle();
-    expect(p.focused()).toBe('channel-down');
+    expect(p.focused()).toBe('picture');
   });
 });
 
@@ -1071,6 +1071,14 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     });
   }
   async function openSheet(p: Player): Promise<void> {
+    if (p.slider() === null && p.host.querySelector('[data-layout="tv"]') !== null) {
+      // A channel's options hold the accounts on the TV, which are asked once the focus is on one.
+      p.press('right');
+      await settle();
+      for (let i = 0; i < 8 && p.focused()?.includes('.source-') !== true; i += 1) p.press('down');
+      await settle();
+      return;
+    }
     if (!p.shown()) p.press('up');
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
@@ -1085,7 +1093,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
   async function choose(p: Player, name: string): Promise<void> {
     await openSheet(p);
     const row = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((each) =>
-      each.textContent?.startsWith(name),
+      plain(each.textContent ?? '').startsWith(name),
     );
     if (row === undefined) throw new Error(`no "${name}" row`);
     p.act(() => row.click());
@@ -1230,7 +1238,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       const s = await start(null, zapContextOf([one, two], 0));
       await s.policy().setMode(mode);
       s.finder.give(copyOf(one, B));
-      await choose(s.p, 'Channel 11');
+      await choose(s.p, 'Backup');
       expect(last(s.p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       expect(await replaceDetails(s.p)).toBe(BACKUPS);
     });
@@ -1583,7 +1591,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
       const { p, finder } = s;
       await s.policy().setMode('off');
       finder.give(onOneServer(LIST[0] as ItemSummary));
-      await choose(p, 'Channel 11');
+      await choose(p, 'Backup');
       expect(last(p)).toMatchObject({ accountId: B, origin: { accountId: A } });
       plays(p, 0);
       await expires(p, zapped(p));
@@ -1605,7 +1613,7 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     const { p, finder } = s;
     await s.policy().setMode('off');
     finder.give(copy);
-    await choose(p, 'Channel 11');
+    await choose(p, 'Backup');
     plays(p, 0);
     expect(zapped(p)).toMatchObject({ accountId: A, item: { id: two.id } });
     plays(p, 0);

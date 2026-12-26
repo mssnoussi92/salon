@@ -143,7 +143,11 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
 
   it('TV: a pointer that moves makes it a key; the remote stays on the picture', async () => {
     const p = await watchedTwo({ uiMode: 'tv' });
-    p.act(() => void p.picture().dispatchEvent(new MouseEvent('mousemove', { bubbles: true })));
+    p.act(() => {
+      p.picture().dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }),
+      );
+    });
     const button = lastButton(p);
     expect(button?.getAttribute('aria-label')).toBe(playerEn['player.table.back.to']('Channel 14'));
     p.act(() => button?.click());

@@ -70,8 +70,13 @@ function useOnAir(model: PlayerModel) {
 }
 
 /** The programme's line: what the playback does, else what is on, else that it is live. */
-function WhatIsOn(props: { readonly view: PlayerView; readonly title: string | undefined }) {
-  const { view, title } = props;
+function WhatIsOn(props: {
+  readonly view: PlayerView;
+  readonly title: string | undefined;
+  /** The TV says nothing of a programme it doesn't know. */
+  readonly tv?: boolean;
+}) {
+  const { view, title, tv = false } = props;
   const { t, format } = useTranslator();
   if (view.s === 'starting') {
     return (
@@ -90,7 +95,7 @@ function WhatIsOn(props: { readonly view: PlayerView; readonly title: string | u
     );
   }
   if (title !== undefined) return <ProviderText as="span" text={title} class={truncate} />;
-  return view.s === 'playing' ? <span class={truncate}>{t('player.live')}</span> : null;
+  return view.s === 'playing' && !tv ? <span class={truncate}>{t('player.live')}</span> : null;
 }
 
 /** "11 Channel B · Backup": the name is the one cut, never the account (05 §4.11.4). */
@@ -375,7 +380,7 @@ function Wide(props: LiveTableProps) {
           <div class={styles.blockWords}>
             <ChannelLine model={model} />
             <p class={styles.what}>
-              <WhatIsOn view={view} title={now?.title} />
+              <WhatIsOn view={view} title={now?.title} tv={layout === 'tv'} />
             </p>
           </div>
           {more !== null &&

@@ -11,6 +11,7 @@ import {
   CHANNEL,
   FILM,
   NO_TRACKS,
+  settle,
   startPlayer,
   stopPlayers,
   trackKeys,
@@ -165,18 +166,17 @@ describe('a film (TV and desktop)', () => {
   });
 });
 
-describe('a live channel (TV and desktop)', () => {
-  it('Right on the picture goes to the bottom row’s Subtitles; Back gives the picture back', async () => {
+describe('a live channel on the TV (UI-18)', () => {
+  it('Right, then OK on the only row: the sheet of the subtitles; Back gives the picture back', async () => {
     const p = await playing('tv', CHANNEL);
-    expect(p.focused()).toBe('picture');
     p.press('right');
-    expect(p.shown()).toBe(true);
-    expect(p.focused()).toBe('subtitles');
+    await settle();
+    expect(p.focused()).toBe('player-options.tracks');
     p.press('ok');
-    expect(menu()).not.toBeNull();
+    await settle();
+    expect(trackOptions('text')).not.toBeNull();
     p.press('back');
-    expect(p.focused()).toBe('subtitles');
-    p.press('back');
+    await settle();
     expect(p.focused()).toBe('picture');
     expect(p.playback.stop).not.toHaveBeenCalled();
   });

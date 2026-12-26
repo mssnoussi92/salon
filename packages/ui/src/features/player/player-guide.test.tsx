@@ -91,12 +91,12 @@ const rowsOf = (l: Live, list: string): HTMLElement[] =>
 const rowText = (l: Live, list: string, index: number): string =>
   rowsOf(l, list).find((row) => row.dataset['focusIndex'] === String(index))?.textContent ?? '';
 const banner = (l: Live): string | null =>
-  l.host.querySelector(`.${styles.banner ?? 'none'}`)?.textContent ?? null;
+  l.host.querySelector('[data-part="said"]')?.textContent ?? null;
 const lastPlayed = (l: Live) => l.playback.play.mock.lastCall?.[0];
 const keyOf = (id: string) => itemKeyOf(ACCOUNT.libraryKey, 'live', id);
 
 describe('TV: the list over the video (US-21 AC1, AC2; 05 §4.11.3)', () => {
-  it('OK opens it on the playing channel, marked ▶; the picture plays on; the keys show', async () => {
+  it('OK opens it on the playing channel, marked ▶; the picture plays on', async () => {
     const l = await watching();
     expect(l.press('ok')).toBe(true);
     await settle();
@@ -106,8 +106,10 @@ describe('TV: the list over the video (US-21 AC1, AC2; 05 §4.11.3)', () => {
     expect(rowText(l, 'guide-list', 1)).toContain('Channel 2');
     expect(rowText(l, 'guide-list', 1)).toContain('Playing');
     expect(rowText(l, 'guide-list', 0)).not.toContain('Playing');
-    expect(byId(l, 'guide-title').textContent).toContain('Category 1 · 5 channels');
-    expect(l.host.textContent).toContain('▲ ▼browse');
+    // Its name alone, and no ✕ (UI-18).
+    expect(byId(l, 'guide-title').textContent).toContain('Category 1');
+    expect(l.host.textContent).not.toContain('5 channels');
+    expect(l.host.querySelector('[data-focus-id$="/guide-close"]')).toBeNull();
     // Nothing stopped or started: the one stream plays on under the list.
     expect(l.playback.stop).not.toHaveBeenCalled();
     expect(l.playback.play).toHaveBeenCalledTimes(1);
@@ -145,21 +147,42 @@ describe('TV: the list over the video (US-21 AC1, AC2; 05 §4.11.3)', () => {
     expect(lastPlayed(l)).toMatchObject({ item: { id: '2' } });
   });
 
-  it('Right on a row focuses its star; OK toggles it; Left goes back to the row (US-25 AC1)', async () => {
+  it('Right on a row opens that channel’s sheet on its favourite; OK toggles it (US-25 AC1; J6)', async () => {
     const l = await watching();
     await openList(l);
     l.press('down');
     l.press('right');
-    expect(l.focused()).toBe('guide-star');
+    await settle();
+    expect(l.focused()).toBe('live-channel.favourite');
     l.press('ok');
     await settle();
     expect(l.store.stored.has(keyOf('3'))).toBe(true);
     expect(document.body.textContent).toContain('Channel added to Favourites');
-    expect(guideOpen(l)).toBe(true);
-    l.press('left');
+    if (l.focused() !== 'guide-list') l.press('back');
+    await settle();
     expect(l.focused()).toBe('guide-list');
     expect(l.index()).toBe(2);
     expect(guideOpen(l)).toBe(true);
+    expect(l.playback.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back closes that sheet alone, then the list; after 10 s both are gone', async () => {
+    const l = await watching();
+    await openList(l);
+    l.press('right');
+    await settle();
+    expect(l.focused()).toBe('live-channel.favourite');
+    l.press('back');
+    await settle();
+    expect(l.focused()).toBe('guide-list');
+    expect(guideOpen(l)).toBe(true);
+    l.press('right');
+    await settle();
+    sync(() => l.clock.advance(GUIDE_IDLE_MS));
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(guideOpen(l)).toBe(false);
+    expect(l.focused()).toBe('picture');
   });
 
   it('closes after 10 s without input; each key starts the count again (US-21 AC4)', async () => {
@@ -208,11 +231,10 @@ describe('TV: the categories (US-21 AC3; 05 §5.4)', () => {
     // Beside the list (TV): both panels.
     expect(l.host.textContent).toContain('Categories');
     expect(byId(l, 'guide-title').textContent).toContain('Category 1');
-    expect(l.host.textContent).toContain('OKopen');
     l.press('right');
     expect(l.focused()).toBe('guide-list');
     expect(l.index()).toBe(1);
-    expect(l.host.textContent).not.toContain('OKopen');
+    expect(l.host.textContent).not.toContain('Categories');
   });
 
   it('OK on another shows its channels; OK there tunes with that list; Up then zaps within it', async () => {
@@ -224,7 +246,7 @@ describe('TV: the categories (US-21 AC3; 05 §5.4)', () => {
     await settle();
     expect(l.focused()).toBe('guide-list');
     expect(l.index()).toBe(0);
-    expect(byId(l, 'guide-title').textContent).toContain('Category 2 · 5 channels');
+    expect(byId(l, 'guide-title').textContent).toContain('Category 2');
     expect(rowText(l, 'guide-list', 0)).toContain('Channel 101');
     // Browsing another category changed no channel.
     expect(l.playback.play).toHaveBeenCalledTimes(1);
@@ -245,7 +267,7 @@ describe('TV: the categories (US-21 AC3; 05 §5.4)', () => {
     const answer = deferred<Cached<Category[]>>();
     l.catalogue.categories.mockReturnValueOnce(answer.promise);
     await openList(l);
-    expect(byId(l, 'guide-title').textContent).toContain('Channels · 5 channels');
+    expect(byId(l, 'guide-title').textContent).toContain('Channels');
     l.press('left');
     expect(l.focused()).toBe('guide-list');
     expect(l.host.textContent).toContain('Loading the categories…');
@@ -253,7 +275,7 @@ describe('TV: the categories (US-21 AC3; 05 §5.4)', () => {
     await settle();
     expect(l.focused()).toBe('guide-rail');
     expect(l.index()).toBe(0);
-    expect(byId(l, 'guide-title').textContent).toContain('Category 1 · 5 channels');
+    expect(byId(l, 'guide-title').textContent).toContain('Category 1');
   });
 
   it('Back closes the topmost panel only, then the list, then leaves (05 §5.2 row 3)', async () => {
@@ -263,7 +285,7 @@ describe('TV: the categories (US-21 AC3; 05 §5.4)', () => {
     l.press('back');
     expect(guideOpen(l)).toBe(true);
     expect(l.focused()).toBe('guide-list');
-    expect(l.host.textContent).not.toContain('OKopen');
+    expect(l.host.textContent).not.toContain('Categories');
     l.press('back');
     expect(guideOpen(l)).toBe(false);
     expect(l.focused()).toBe('picture');
@@ -350,9 +372,12 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
         sync(() => l.button('Channel list').click());
         await settle();
       }
-      expect(rowText(l, 'guide-list', 1)).not.toContain('Show 2');
+      // The TV's table asked for the channel's own already.
+      expect(rowText(l, 'guide-list', 0)).not.toContain('Show 1');
       l.clock.advance(EPG_DELAY_MS);
       await settle();
+      // The TV paints its rows once a frame.
+      sync(() => dom.frames());
       expect(l.catalogue.nowNext.mock.calls.length).toBeGreaterThan(before);
       expect(rowText(l, 'guide-list', 0)).toContain('Show 1');
       expect(rowText(l, 'guide-list', 1)).toContain('Show 2');
@@ -377,8 +402,9 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
     await settle();
     expect(guideOpen(l)).toBe(false);
     expect(last?.aborted).toBe(true);
+    // The table over the picture asks for the two channels beside this one alone.
     l.clock.advance(EPG_DELAY_MS);
-    expect(l.catalogue.nowNext.mock.calls.length).toBe(asked);
+    expect(l.catalogue.nowNext.mock.calls.length).toBeLessThanOrEqual(asked + 2);
   });
 
   it('TV: the focused row’s number and programme read on the linen fill (05 §2.8)', () => {
@@ -462,13 +488,14 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
 });
 
 describe('French', () => {
-  it('names the button, the title’s action and the keys in French', async () => {
+  it('names the title’s action and the unknown programme in French', async () => {
     const l = await watching({ locale: 'fr-FR' });
-    expect(l.host.querySelector('[aria-label="Liste des chaînes"]')).not.toBeNull();
     await openList(l);
     expect(byId(l, 'guide-title').textContent).toContain('Afficher les catégories');
-    expect(l.host.textContent).toContain('parcourir');
-    expect(l.host.textContent).toContain('Retourfermer');
-    expect(byId(l, 'guide-close').getAttribute('aria-label')).toBe('Fermer la liste des chaînes');
+    // Once the provider's guide has answered with nothing.
+    l.clock.advance(EPG_DELAY_MS);
+    await settle();
+    sync(() => dom.frames());
+    expect(rowText(l, 'guide-list', 0)).toContain('Programme inconnu');
   });
 });

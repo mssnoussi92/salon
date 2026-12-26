@@ -199,7 +199,7 @@ describe('a press before the part is there', () => {
     expect(p.shown()).toBe(false);
   });
 
-  it('in a channel’s row too: Back takes the press back, the next one goes to the picture', async () => {
+  it('over a channel too: Back takes Right back, and the channel plays on', async () => {
     const p = await startPlayer({ uiMode: 'tv' });
     await p.open(CHANNEL);
     p.act(() => {
@@ -207,12 +207,11 @@ describe('a press before the part is there', () => {
       p.playback.tracks.set(TRACKS);
     });
     p.press('right');
-    expect(p.focused()).toBe('subtitles');
-    p.press('ok');
+    expect(p.text()).toContain(playerEn['player.sheets.loading']);
     p.press('back');
-    expect(p.focused()).toBe('subtitles');
-    p.press('back');
+    expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
     expect(p.focused()).toBe('picture');
+    expect(p.playback.stop).not.toHaveBeenCalled();
     await part.give();
     expect(dialogs()).toHaveLength(0);
   });
@@ -265,11 +264,7 @@ describe('a press before the part is there', () => {
       p.playback.tracks.set(TRACKS);
     });
     p.press('right');
-    expect(p.focused()).toBe('subtitles');
-    p.press('ok');
     expect(p.text()).toContain(playerEn['player.sheets.loading']);
-    for (let i = 0; i < 4 && p.focused() !== 'guide-open'; i += 1) p.press('left');
-    expect(p.focused()).toBe('guide-open');
     p.press('ok');
     expect(p.host.querySelector('[data-guide]')).not.toBeNull();
     expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
