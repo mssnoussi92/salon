@@ -1,7 +1,7 @@
 // The BackupService's lazy chunk (US-41; 04 B7): core's service, with Valibot for the file, and the
 // settings a file carries, each with its owner here, which reads its record again after an import.
 // What isn't in this list stays on the device (docs/briefs/US-41.md §3): the interface mode, the
-// view of the accounts, the channel watched last, the hints' and the link warning's counters.
+// view of the accounts, the channel watched last and whether Salon opens on it, the hints' and the link warning's counters.
 import {
   createBackupService,
   GROUPED_LIVE_SETTING,

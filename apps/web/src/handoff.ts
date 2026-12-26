@@ -104,6 +104,15 @@ export function matchable(accounts: HandoffAccounts): Pick<AccountServices['sess
   };
 }
 
+/**
+ * This device keeps no account (ADR-0012 §8.1). Not after the browser deleted Salon's data, nor with
+ * any other start-up problem: then what is saved isn't known, or keeping removes what is left.
+ */
+export function keepsNone(accounts: HandoffAccounts): boolean {
+  const { services, session } = accounts;
+  return session.problem.get() === null && services.session.accounts.get().length === 0;
+}
+
 type KeepAll = AccountServices['accounts']['keepAll'];
 
 /** Keep: the leftovers of a deleted store go first; if they can't, nothing is kept, and why. */
@@ -187,6 +196,7 @@ export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
             keepAll: keepingAfterLoss(accounts),
           },
           session: matchable(accounts),
+          noAccounts: () => keepsNone(accounts),
           account: accounts.services.account,
           secrets: accounts.secrets,
           clock: deps.clock,

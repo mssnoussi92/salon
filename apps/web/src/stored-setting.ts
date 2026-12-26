@@ -6,6 +6,7 @@
 import { isLastChannel, LAST_CHANNEL_SETTING, LIBRARY_STORES } from '@salon/core/app';
 import { AppFailure, toAppError, type LastChannel } from '@salon/core/domain';
 import { writable, type Clock, type Db, type Logger, type ReadableStore } from '@salon/core/ports';
+import type { StartScreen } from '@salon/ui';
 import type { SettingRecord } from './device-settings.ts';
 import { AUTOPLAY_SETTING } from './setting-keys.ts';
 
@@ -88,6 +89,15 @@ export const createAutoplaySetting = (deps: StoredSettingDeps): StoredSetting<bo
     name: 'autoplay',
     initial: true,
     is: (value): value is boolean => typeof value === 'boolean',
+  });
+
+/** Settings → Playback → When Salon opens (PERS-05, J14): Home by default. */
+export const createStartSetting = (deps: StoredSettingDeps): StoredSetting<StartScreen> =>
+  createStoredSetting<StartScreen>(deps, {
+    key: 'start.screen',
+    name: 'start',
+    initial: 'home',
+    is: (value): value is StartScreen => value === 'home' || value === 'last-channel',
   });
 
 /** The channel watched last on this device (CORE-11e): null for none, and once it is cleared. */

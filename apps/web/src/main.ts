@@ -11,7 +11,7 @@ import { fetchVersionJson, recoverStart, runningBuild } from './updates.ts';
 // (CORE-13); otherwise the page stays empty. The worker's own failure shows "Salon can't start"
 // (app.ts).
 void startApp(
-  { window, document, location, history, navigator, screen, crypto },
+  { window, document, location, history, navigator, screen, crypto, performance },
   // 04 §1.5 B3: a classic worker (no `type: 'module'`); Vite builds it as one IIFE file from this
   // literal `new URL(…, import.meta.url)`. Its boot message carries the device profile's limits.
   { worker: () => new Worker(new URL('./data-worker.ts', import.meta.url)) },

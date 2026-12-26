@@ -4,6 +4,7 @@
 // one's do. Placeholders only: `pro•••`-style hosts, made-up nicknames, no credential anywhere.
 // Imported by tests only.
 import type {
+  ContentLanguageService,
   HandoffReceiver,
   KeepOutcome,
   ReceivedAccount,
@@ -84,8 +85,12 @@ export function countsOf(rows: readonly ReceivedAccount[]): ReceivedCounts {
   };
 }
 
-function received(rows: readonly ReceivedAccount[], saving = false): ReceiveState {
-  return { phase: 'received', accounts: rows, counts: countsOf(rows), saving };
+function received(
+  rows: readonly ReceivedAccount[],
+  saving = false,
+  byItself = false,
+): ReceiveState {
+  return { phase: 'received', accounts: rows, counts: countsOf(rows), saving, byItself };
 }
 
 /** CORE-17's receiver, faked: a test sets its state; ticks change the rows as the real ones do. */
@@ -99,11 +104,15 @@ interface FakeReceiver extends HandoffReceiver {
   readonly tickOffer: Mock<(key: string, on: boolean) => void>;
   readonly checkAgain: Mock<() => void>;
   readonly keep: Mock<() => Promise<KeepOutcome | null>>;
+  readonly keepByItself: Mock<() => Promise<KeepOutcome | null>>;
+  readonly waitForKeep: Mock<() => void>;
   readonly dispose: Mock<() => void>;
   /** The rows, for a test to change one. */
   rows(): readonly ReceivedAccount[];
   /** Sets the received rows. */
   receive(rows: readonly ReceivedAccount[]): void;
+  /** The same on a TV without any account: `byItself` while none needs a decision. */
+  receiveFirst(rows: readonly ReceivedAccount[]): void;
 }
 
 /** "3 accounts saved": what Keep did, by default one new account kept and none in use. */
@@ -172,9 +181,23 @@ function fakeReceiver(code = '482913'): FakeReceiver {
     ),
     checkAgain: vi.fn(() => undefined),
     keep: vi.fn(() => Promise.resolve<KeepOutcome | null>(outcome())),
+    keepByItself: vi.fn(() => {
+      const kept = rows().map((r) => ({ ...r, kept: true, canKeep: false, ticked: false }));
+      state.set(received(kept));
+      return Promise.resolve<KeepOutcome | null>(outcome({ saved: kept.length, opened: idOf(1) }));
+    }),
+    waitForKeep: vi.fn(() => state.set(received(rows()))),
     dispose: vi.fn(() => undefined),
     rows,
     receive: (next) => state.set(received(next)),
+    receiveFirst: (next) =>
+      state.set(
+        received(
+          next,
+          false,
+          next.every((r) => r.result === 'checking' || r.result === 'active'),
+        ),
+      ),
   };
 }
 
@@ -210,6 +233,8 @@ export interface ReceiveOptions {
   /** `appOrigins.tailnet`. Default the placeholder tailnet origin. */
   readonly tailnet?: string | null;
   readonly available?: ReadableStore<boolean>;
+  /** The server in use has no content-language choice yet: Keep opens the language step. */
+  readonly languages?: ContentLanguageService;
 }
 
 export interface ReceiveHarness {
@@ -275,6 +300,7 @@ export async function startReceive(options: ReceiveOptions = {}): Promise<Receiv
     header: { account: { active: writable(null) } },
     address: { read: () => '', write: () => undefined },
     engine,
+    ...(options.languages === undefined ? {} : { services: { languages: options.languages } }),
     focus: engineFocusKeeper(engine, document),
   });
   sync(() => shell.mount(host));

@@ -238,9 +238,7 @@ describe('what a send gets (05 §4.3.2; US-05 AC5, AC7)', () => {
     expect(deps.handoff.send).toHaveBeenCalledTimes(1);
     expect(deps.handoff.send).toHaveBeenCalledWith(CODE, [idOf(1), idOf(2)]);
     expect(plain(s.host.textContent)).toContain('Sent. Look at the TV.');
-    expect(plain(s.host.textContent)).toContain(
-      '2 accounts sent. Choose on the TV the ones to keep.',
-    );
+    expect(plain(s.host.textContent)).toContain('2 accounts sent.');
     expect(s.focused()).toBe('done');
     s.press('ok');
     await settle();

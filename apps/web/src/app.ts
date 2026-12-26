@@ -144,6 +144,7 @@ import {
   headerAccountsView,
   HOME_PATH,
   homeFeature,
+  startOnChannel,
   INITIAL_INPUT_MODE,
   languagesFeature,
   languagesSettingsPage,
@@ -183,7 +184,11 @@ import { createBackupSlot } from './backup.ts';
 import { afterFirstPaint, indexPlaceOf, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
-import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
+import {
+  createAutoplaySetting,
+  createLastChannelSetting,
+  createStartSetting,
+} from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
   createPageSession,
@@ -225,6 +230,8 @@ export interface Browser {
   readonly screen: Pick<Screen, 'width' | 'height'>;
   /** `getRandomValues` only: it needs no secure context (ADR-0013). */
   readonly crypto: Pick<Crypto, 'getRandomValues'>;
+  /** How the page was opened (PERS-05). Absent: not known, so it opens on Home. */
+  readonly performance?: Pick<Performance, 'getEntriesByType'>;
 }
 
 /** What the root builds from; a test replaces the factories to watch the order. */
@@ -409,7 +416,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   void autoplay.load();
   // The channel watched last (CORE-11e), for Home's row "Continue"; step 7 follows the player.
   const lastChannel = createLastChannelSetting(kept);
-  void lastChannel.load();
+  const lastChannelRead = lastChannel.load();
+  // Settings → Playback → When Salon opens (PERS-05), read before step 9.
+  const startSetting = createStartSetting(kept);
+  const startRead = startSetting.load();
 
   // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
@@ -874,6 +884,21 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     const { readHealth } = await import('./device-report.ts');
     return readHealth(companion, companionHttp, WEB_COMPANION_BASE_URL);
   };
+  // The channel watched last, at a fresh start of a device that chose it (PERS-05); else null: Home.
+  await startRead;
+  const opens =
+    startSetting.value.get() === 'home' || session.active.get() === null
+      ? null
+      : await startOnChannel({
+          page: { hash: browser.location.hash, performance: browser.performance },
+          read: lastChannelRead,
+          library,
+          together: several?.view.together,
+          across: groupedLive?.across,
+          account: session.active,
+          player,
+          accounts: { zap },
+        }).catch(() => null);
   const shell = createShell({
     env: { staging: isStagingOrigin(browser.location) },
     clock,
@@ -976,6 +1001,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             }),
         // Content → Hidden from Salon's categories (US-72 AC12): with two or more saved accounts.
         ...(groupedLive === undefined ? {} : { salon: groupedLive.choices.get }),
+        ...(stored === undefined ? {} : { start: startSetting }),
         autoplay: { on: autoplay.value, set: autoplay.set },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,
@@ -1030,7 +1056,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     engine,
     // The first screen taking the focus, when it is Home, ends the cold start (M1, CORE-14).
     focus: homeReadyKeeper(engineFocusKeeper(engine, doc), {
-      atHome: session.active.get() !== null,
+      atHome: session.active.get() !== null && opens === null,
       clock,
       frame,
       diagnostics,
@@ -1066,6 +1092,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     return shell.handle(event);
   });
   shell.mount(element);
+  // Over Home, whose screen isn't made before Back shows it.
+  opens?.(shell.context.navigation);
   if (workerFailed) reportFailure();
 
   // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.

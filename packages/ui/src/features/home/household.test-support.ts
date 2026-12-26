@@ -159,6 +159,7 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
     return member.library;
   };
   const library = {
+    ready: () => Promise.resolve(),
     state: derived(
       [
         takingPart,

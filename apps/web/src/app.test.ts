@@ -13,6 +13,7 @@ import {
   createUpdateService,
   GROUPED_LIVE_SETTING,
   LAST_CHANNEL_SETTING,
+  LIBRARY_STORES,
   openLibraryDb,
   type CreatePlaybackController,
   type TrackPolicy,
@@ -774,6 +775,59 @@ describe('the channel watched last (CORE-11e)', () => {
     const cleared = await start(browser(''), parts);
     await cleared.shell.context.services.library?.ready();
     expect(cleared.shell.context.services.library?.lastChannel.get()).toBeNull();
+  });
+
+  it('opens at a fresh start of a device that chose it (PERS-05), over Home; not at a reload, a link or without it', async () => {
+    const memory = createMemoryStorage();
+    const player = stagedController();
+    const worker = fakeWorker(SESSION_ANSWERS);
+    const parts = {
+      worker: () => worker,
+      storage: memory,
+      createPlaybackController: player.create,
+    };
+    const opened = (type: string, hash = ''): Browser => {
+      const page = browser('');
+      page.location.hash = hash;
+      const entry = { type } as unknown as PerformanceNavigationTiming;
+      return { ...page, performance: { getEntriesByType: () => [entry] } };
+    };
+    const pathOf = (on: App): string => on.shell.context.navigation.path.get();
+    const again = async (type: string, hash?: string): Promise<App> => {
+      await app?.stop();
+      document.body.replaceChildren();
+      worker.posted.length = 0;
+      return start(opened(type, hash), parts);
+    };
+    const first = await start(opened('navigate'), parts);
+    await logIn();
+    const account = first.session.active.get();
+    if (account === null) throw new Error('not wired');
+    await first.shell.context.services.library?.ready();
+    player.watch(account, '5', 60_000);
+
+    // Home is the default.
+    expect(pathOf(await again('navigate'))).toBe('/home');
+    const row = { key: 'start.screen', value: 'last-channel', updatedAt: 1 };
+    const db = await openLibraryDb({ storage: memory, clock: createWebClock(), log: first.log });
+    await db.put(LIBRARY_STORES.settings, row);
+
+    const next = await again('navigate');
+    expect(pathOf(next)).toBe('/play/live/5');
+    expect(next.shell.context.navigation.depth.get()).toBe(2);
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app main')?.textContent).toContain('Channel 5'),
+    );
+    // Home hasn't asked for anything: its live categories wait for Back.
+    const asked = (): boolean => JSON.stringify(worker.posted).includes('"catalogue.categories"');
+    expect(asked()).toBe(false);
+    expect(next.shell.back()).toBe('screen');
+    expect(pathOf(next)).toBe('/home');
+    await vi.waitFor(() => expect(asked()).toBe(true));
+    expect(next.shell.back()).toBe('root');
+
+    expect(pathOf(await again('reload'))).toBe('/home');
+    expect(pathOf(await again('navigate', '#/live'))).toBe('/home');
   });
 
   it('goes with its account, deleted on this device', async () => {

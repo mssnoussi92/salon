@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   handoffParts,
   keepingAfterLoss,
+  keepsNone,
   matchable,
   opensSend,
   type HandoffAccounts,
@@ -244,6 +245,13 @@ describe('after the browser deleted Salon’s data (CORE-17 open point 5)', () =
     expect(matchable(lost.accounts).accounts.get()).toEqual([]);
     const fine = fakeAccounts(null, 2);
     expect(matchable(fine.accounts).accounts.get()).toHaveLength(2);
+  });
+
+  it('is never a TV without any account: the accounts received wait for Keep (ADR-0012 §8.1)', () => {
+    expect(keepsNone(fakeAccounts(null, 0).accounts)).toBe(true);
+    expect(keepsNone(fakeAccounts(null, 1).accounts)).toBe(false);
+    expect(keepsNone(fakeAccounts('storage-lost', 2).accounts)).toBe(false);
+    expect(keepsNone(fakeAccounts('storage-lost', 0).accounts)).toBe(false);
   });
 
   it('removes the leftovers before Keep, as the form’s save does', async () => {

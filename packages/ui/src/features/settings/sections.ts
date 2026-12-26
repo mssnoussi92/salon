@@ -58,9 +58,10 @@ function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
         ...(liveTogether(deps) ? (['live-together'] as const) : []),
       ];
     case 'playback':
-      // Autoplay next episode (US-35), When a stream fails (US-66), then Audio and subtitles
+      // When Salon opens (PERS-05), Autoplay next episode (US-35), When a stream fails (US-66), then Audio and subtitles
       // (US-44a), as 05 §4.12 lists them.
       return [
+        ...(deps.start === undefined ? [] : (['start'] as const)),
         ...(deps.autoplay === undefined ? [] : (['autoplay'] as const)),
         ...(severalAccounts(deps) ? (['other-sources'] as const) : []),
         ...(pages.tracks === undefined ? [] : (['tracks'] as const)),
