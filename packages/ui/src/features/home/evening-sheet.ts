@@ -4,9 +4,16 @@
 import { writable, type Clock } from '@salon/core/ports';
 import { minuteOf } from '../../components/ends-at.tsx';
 import type { SheetChannels } from '../live/channel-sheet.tsx';
+import type { EveningChannel } from './evening-programmes.ts';
 import type { HomeModel } from './home-model.ts';
 import { isGrouped } from './rows.ts';
-import type { Shown } from './tv-evening.tsx';
+import type { HomeChannel } from './types.ts';
+
+/** A favourite channel, and as its programmes are asked for. */
+export interface Shown {
+  readonly channel: HomeChannel;
+  readonly asked: EveningChannel;
+}
 
 const starred = writable(() => true);
 

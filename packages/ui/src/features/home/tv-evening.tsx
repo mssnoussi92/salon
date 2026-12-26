@@ -20,8 +20,7 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import { openChannelSheet } from '../live/channel-sheet.tsx';
 import { useCardAccount, useHomeModel } from './cards.tsx';
 import { LONG_LINE_MS, layoutEvening, type EveningPiece, type EveningRow } from './evening.ts';
-import type { EveningChannel } from './evening-programmes.ts';
-import { eveningSheet } from './evening-sheet.ts';
+import { eveningSheet, type Shown } from './evening-sheet.ts';
 import { eveningChannel } from './rows.ts';
 import styles from './tv-home.module.css';
 import type { HomeChannel } from './types.ts';
@@ -39,12 +38,6 @@ const BARE_LEAST = 176;
 const GAP = 16;
 
 const rem = (px: number): string => `${String(Math.round(px * 100) / 1600)}rem`;
-
-/** A favourite channel, and as its programmes are asked for. */
-export interface Shown {
-  readonly channel: HomeChannel;
-  readonly asked: EveningChannel;
-}
 
 export const shownOf = (channels: readonly HomeChannel[]): readonly Shown[] =>
   channels.slice(0, ROWS_MOST).flatMap((channel) => {
