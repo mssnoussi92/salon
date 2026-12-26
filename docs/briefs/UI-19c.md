@@ -27,7 +27,7 @@
 
 ## Limits, and what nobody has tested
 - A TV browser that opens again on its last address (`#/play/…`) names a screen: Home. The household's bookmark must be Salon's plain address, or Home's.
-- UNVERIFIED on every device: the CHiQ, the LG, the iPhone's Home Screen app, the Fold. In a browser where Back is the history's (the phone), the first Back before any touch may leave Salon, as it does on Home today: the browser ignores a history trap set without a press.
+- UNVERIFIED on every device: the CHiQ, the LG, the iPhone's Home Screen app, the Fold. In a browser where Back is the history's (the phone), a Back before any touch leaves Salon instead of going to Home (seen in the walk): the history trap goes in at the first input (US-12). After one touch, Back is Home. The player's own ‹ always is.
 - The Android app isn't there yet: a page that it loads again after losing its renderer looks fresh, and must then say `#/home` (AND-02, or its successor).
 
 **Tests.** `start-channel.test.ts`, `settings.test.tsx` (keys, touch, French), `stored-setting.test.ts`, `app.test.ts` (the root), and the built app walked at `?ui=tv` and as a phone on the mock provider.
