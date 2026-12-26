@@ -475,6 +475,13 @@ function useAsked(model: HomeModel, wanted: readonly EveningChannel[], now: numb
   }, [evening, now]);
 }
 
+/** Where a row comes from: with the table's edge, or beside the row that was there. */
+function wayTo(from: RowId | undefined, to: RowId, rows: readonly RowId[]): string {
+  if (from === undefined || from === to) return '';
+  if (EDGE[from] !== EDGE[to]) return EDGE[from] > EDGE[to] ? 'rise' : 'sink';
+  return rows.indexOf(from) < rows.indexOf(to) ? 'down' : 'up';
+}
+
 /** The rows' own places on the table, and which one is there (05 §5.3 rule 4: no layout is read). */
 function useTable(rows: readonly RowId[]) {
   const { engine, scoped } = useFocusEngine();
@@ -492,15 +499,14 @@ function useTable(rows: readonly RowId[]) {
     const from = shown.current;
     if (from === id && boxes.get(id)?.hasAttribute('data-on') === true) return;
     shown.current = id;
-    const way =
-      from === undefined || from === id
-        ? ''
-        : rows.indexOf(from) < rows.indexOf(id)
-          ? 'down'
-          : 'up';
     boxes.forEach((box, key) => {
-      if (key === id) box.setAttribute('data-on', way);
-      else box.removeAttribute('data-on');
+      if (key === id) {
+        box.setAttribute('data-on', wayTo(from, id, rows));
+        box.removeAttribute('aria-hidden');
+      } else {
+        box.removeAttribute('data-on');
+        box.setAttribute('aria-hidden', 'true');
+      }
     });
     setOn(id);
   };
@@ -560,6 +566,8 @@ function Content({ model, onFirstRow }: TvHomeProps) {
   }, [continued, last, inOrder, engine, scoped]);
 
   const shown = useMemo(() => shownOf(channels), [channels]);
+  /** The same ones as plates, when nobody says what they show. */
+  const plated = useMemo(() => shown.map(({ channel }) => channel), [shown]);
   const first = shown.slice(0, ROWS_AT_ONCE);
   const mute = first.length > 0 && first.every(({ asked }) => silent.has(asked.key));
   // Once for this visit: a programme that comes back later finds the plates, and the next visit its grid.
@@ -693,7 +701,7 @@ function Content({ model, onFirstRow }: TvHomeProps) {
         return (
           <Rail
             {...common}
-            items={channels}
+            items={plated}
             itemKey={cardKey}
             layout={WIDE_RAIL}
             look={looks.channels}
@@ -741,7 +749,7 @@ function Content({ model, onFirstRow }: TvHomeProps) {
                   order={order}
                   top={top}
                   onTop={setTop}
-                  awake={on === 'evening'}
+                  awake={table.awakeOf('evening')}
                 />
               ) : (
                 <>

@@ -7,6 +7,7 @@
 .page {
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
+  --color-bg-surface-1: var(--color-key-low);
 
   position: absolute;
   top: 0;
@@ -20,15 +21,29 @@
   top: 0;
   inline-size: 100%;
   block-size: 100%;
-  visibility: hidden;
+
+  /* Far past the TV's edge, where the table's box cuts it: neither drawn nor under a cursor. Not by
+     `visibility`, which every card and word of the row inherits: they would all be styled again. */
+  transform: translateY(400rem);
+  will-change: transform;
 }
 
 .section[data-on] {
-  visibility: visible;
+  transform: none;
 }
 
-/* The row comes with the table, in one translation; at once under a held key and with reduced motion,
-   where the duration is 0. */
+/* The row comes with the table, in one translation (UX §4.5): from "Continue" and back, as far as the
+   edge goes, 302. At once under a held key and with reduced motion, where the duration is 0. */
+.section[data-on='rise'] {
+  --row-from: 18.875rem;
+}
+
+.section[data-on='sink'] {
+  --row-from: -18.875rem;
+}
+
+.section[data-on='rise'],
+.section[data-on='sink'],
 .section[data-on='down'] {
   animation: row-comes var(--motion-base) var(--ease-out);
 }

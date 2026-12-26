@@ -100,7 +100,9 @@ const one = (s: HomeHarness, selector: string): HTMLElement => {
   if (found === null) throw new Error(`no ${selector}`);
   return found;
 };
-const drawn = (element: Element): boolean => getComputedStyle(element).visibility === 'visible';
+/** On the TV: the rows that aren't on the table stand far past its edge. */
+const drawn = (element: Element): boolean =>
+  getComputedStyle(element).visibility === 'visible' && box(element).top < 1080;
 const frames = async (count = 4): Promise<void> => {
   for (let i = 0; i < count; i++) {
     await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));

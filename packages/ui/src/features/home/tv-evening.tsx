@@ -4,6 +4,7 @@
 // nor asked for. The rows have their height from the start, so nothing moves when programmes arrive; the
 // programme on now and the channel without any are one control, so the focus stays under it.
 import type { Programme } from '@salon/core/domain';
+import type { ReadableStore } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
@@ -94,6 +95,9 @@ function GridRow(props: {
 }) {
   const { channel, asked } = props.shown;
   const { now, next } = props.row;
+  // Once it has been in sight a plate stays: the next visit has nothing to build or to load.
+  const seen = useRef(false);
+  seen.current ||= props.awake && !props.off;
   const model = useHomeModel();
   const translator = useTranslator();
   const { t, format } = translator;
@@ -116,7 +120,7 @@ function GridRow(props: {
         aria-label={spoken(title, props.row, translator) + from}
         onClick={play}
       >
-        {props.awake && !props.off && <Plate name={title} logo={image} class={styles.plate} />}
+        {seen.current && <Plate name={title} logo={image} class={styles.plate} />}
       </button>
       <div class={styles.time} dir="ltr">
         <button
@@ -210,11 +214,12 @@ export interface EveningProps {
   readonly top: number;
   readonly onTop: (top: number) => void;
   /** The grid has been on the table: its logos may be asked for. */
-  readonly awake: boolean;
+  readonly awake: ReadableStore<boolean>;
 }
 
 export function EveningGrid(props: EveningProps) {
   const { shown, top, onTop } = props;
+  const awake = useStore(props.awake);
   const model = useHomeModel();
   const { format } = useTranslator();
   const { scoped } = useFocusEngine();
@@ -305,7 +310,7 @@ export function EveningGrid(props: EveningProps) {
                       now={evening.at}
                       order={i}
                       off={off}
-                      awake={props.awake}
+                      awake={awake}
                     />
                   </FocusZone>
                 </div>
