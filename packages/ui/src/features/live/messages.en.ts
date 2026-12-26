@@ -82,8 +82,13 @@ export const liveEn = {
   'live.salon.country.tn': 'Tunisia',
   'live.salon.country.ye': 'Yemen',
   'live.salon.country.gulf': 'Gulf',
+  /** A rail that is silent: two lists to choose from. */
+  'live.late': 'No answer yet. Salon keeps asking.',
+  'live.late.again': 'Try again',
   'live.salon.to.provider': 'Provider’s categories',
   'live.salon.to.salon': 'Salon’s categories',
+  /** The TV's wall, with the remote on either of the two rows: they open on OK alone. */
+  'live.salon.way': 'Press OK to open them',
   /** Under the list: how much of the entry is read, and the count until all of it is. */
   'live.salon.read': (read: string, lists: string) => `${read} lists of ${lists} read`,
   'live.salon.over': (channels: string) =>
