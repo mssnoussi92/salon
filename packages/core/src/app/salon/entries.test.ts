@@ -244,6 +244,19 @@ describe('the entries', () => {
     expect(entryOn(movie, 'movie/fr/other').folded).toEqual(['sport', 'music']);
   });
 
+  it('fold themes that only an index says as the others, and "Others" has their genres', () => {
+    const movie = rail(
+      'movie',
+      [{ lists: MANY.slice(0, 12).filter((name) => name !== 'FR | HORREUR') }],
+      { byIndex: (id) => (/^movie\/fr\/(horror|music)$/.test(id) ? 'there' : 'no') },
+    );
+    expect(movie.blocks[0]?.entries).toHaveLength(MAX_ENTRIES_PER_LANGUAGE);
+    expect(entryOn(movie, 'movie/fr/horror').lists).toBeNull();
+    const other = entryOn(movie, 'movie/fr/other');
+    expect(other).toMatchObject({ folded: ['music', 'uhd'], where: { genres: ['music'] } });
+    expect(namesIn(movie, 'movie/fr/other')).toEqual(['FR | 4K']);
+  });
+
   it('doesn’t fold what the household took off, nor into an "Others" that isn’t there', () => {
     const off = hiding('movie/fr/sport', 'movie/fr/music', 'movie/fr/action', 'movie/fr/crime');
     const movie = rail('movie', [{ lists: MANY }], off);

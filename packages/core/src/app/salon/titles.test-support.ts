@@ -22,7 +22,13 @@ import { createSalonChoices } from './choices.ts';
 import { createSalonRails } from './rails.ts';
 import { entryOn } from './salon.test-support.ts';
 import { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
-import type { SalonEntry, SalonTitlesState, SalonTitlesVisit } from './types.ts';
+import type {
+  IndexEntries,
+  SalonEntry,
+  SalonRails,
+  SalonTitlesState,
+  SalonTitlesVisit,
+} from './types.ts';
 
 export const ACTION: SalonCategoryId = 'movie/fr/action';
 
@@ -72,10 +78,18 @@ export function closeTitles(): void {
 
 export async function setupTitles(
   panels: Readonly<Record<number, Panel>>,
-  o: Omit<GroupedSetup, 'answer' | 'limits'> & Partial<Pick<SalonTitlesDeps, 'maxCopies'>> = {},
+  o: Omit<GroupedSetup, 'answer' | 'limits'> &
+    Partial<Pick<SalonTitlesDeps, 'maxCopies'>> & {
+      /** What the indexes add to each rail. */
+      readonly byIndex?: (
+        kind: TitleKind,
+        t: TestGrouped,
+        rail: Pick<SalonRails, 'categories' | 'placed'>,
+      ) => IndexEntries;
+    } = {},
 ) {
   const now: Record<number, Panel> = { ...panels };
-  const { maxCopies = 10_000, ...rest } = o;
+  const { maxCopies = 10_000, byIndex, ...rest } = o;
   const t = await setupGrouped({
     accounts: Object.keys(panels).map(Number),
     tagger: createCategoryReader(),
@@ -105,6 +119,7 @@ export async function setupTitles(
       ...t.deps,
       choices: createSalonChoices(setting),
       year: () => 2026,
+      ...(byIndex === undefined ? {} : { byIndex: (rail) => byIndex(kind, t, rail) }),
     });
   const rails = { movie: railsOf('movie'), series: railsOf('series') };
   const playback = writable<Pick<PlaybackState, 's'>>({ s: 'idle' });

@@ -14,6 +14,7 @@ import {
   type Account,
   type AccountId,
   type AppError,
+  type GenreId,
   type SmartKind,
 } from '../../domain/index.ts';
 import type { CompanionClient, ReadableStore } from '../../ports/index.ts';
@@ -44,7 +45,12 @@ export interface EntryAnswersDeps extends Pick<
 export interface AsksWhat extends EntryQuestion {
   /** The entry's lists, or the row's. */
   readonly lists: CategoryGroup | null;
+  /** Each first page also says how many titles each genre has: a year's, for the rows under it. */
+  readonly countGenres?: true;
 }
+
+/** The genres that an index has titles of, for what was asked. */
+export type CountedGenres = ReadonlySet<GenreId>;
 
 /** Accounts that one index answers for. */
 export interface AskedTogether {
@@ -62,7 +68,15 @@ export interface EntryAnswers {
   whoIsAsked(what: AsksWhat): readonly AskedTogether[];
   /** The index that would be asked; null: none can answer. */
   refOf(together: AskedTogether): IndexRef | null;
-  of(together: AskedTogether, what: AsksWhat): AskedAccount;
+  /**
+   * `counted`: for `countGenres`, what the first page says; null when none of these accounts' indexes
+   * could, or when it didn't say.
+   */
+  of(
+    together: AskedTogether,
+    what: AsksWhat,
+    counted?: (genres: CountedGenres | null) => void,
+  ): AskedAccount;
 }
 
 export function createEntryAnswers(
@@ -134,7 +148,7 @@ export function createEntryAnswers(
       return id === undefined ? null : indexOf(id);
     },
 
-    of({ first, all }, what) {
+    of({ first, all }, what, counted) {
       const kind = kindOf(what);
       const isAdultEntry = what.category.about === 'adult';
       /** Whose index gave the first page: the others may have been built at another time. */
@@ -178,8 +192,10 @@ export function createEntryAnswers(
           });
         });
         try {
-          const { items, total } = await Promise.race([
-            deps.index.titles(ref.indexId, { ...request, ...page }, stop.signal),
+          const counts = page.offset === 0 && what.countGenres === true;
+          const asks = { ...request, ...page, ...(counts ? { countGenres: true } : {}) };
+          const { items, total, genres } = await Promise.race([
+            deps.index.titles(ref.indexId, asks, stop.signal),
             silent,
           ]);
           const hasNeighbour = asked
@@ -190,6 +206,10 @@ export function createEntryAnswers(
             const count = { id: '', name: String(total) };
             const said = items.length === 0 ? [] : [...items, count];
             same.answers[kind].note(id, JSON.stringify(request), said);
+          }
+          if (counts) {
+            const said = Object.entries(genres ?? {}).filter(([, count]) => count > 0);
+            counted?.(genres === undefined ? null : new Set(said.map(([id]) => id as GenreId)));
           }
           const from = {
             accountId: first,
@@ -227,6 +247,7 @@ export function createEntryAnswers(
               error = toAppError(caught, 'search');
             }
           }
+          if (offset === 0 && what.countGenres === true) counted?.(null);
           if (error !== undefined) throw fail(error.code, error.op);
           return null;
         },
