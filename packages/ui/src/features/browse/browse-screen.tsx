@@ -78,7 +78,7 @@ function RowPlaceholder() {
 function categoryTile(model: BrowseModel) {
   return function CategoryTile({ item, control }: TileProps<BrowseEntry>) {
     const selected = useStore(model.selected);
-    const words = useRowWords(item, model);
+    const words = useRowWords(item);
     return (
       <CategoryRow
         control={control}

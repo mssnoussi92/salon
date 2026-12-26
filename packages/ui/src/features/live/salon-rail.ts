@@ -7,6 +7,7 @@ import type { CategoryGroup, SalonEntry, SalonRail, SalonRow } from '@salon/core
 import { salonCategoryOf, THEMES_OF, type SalonGroup } from '@salon/core/domain';
 import { isolate } from '../../i18n/bidi.ts';
 import type { RailEntry } from './grouped-rail.ts';
+import type { SalonLanguage } from './live-view.ts';
 import { FAVOURITES_ID } from './lists.ts';
 import { salonName, shortName } from './salon-words.ts';
 
@@ -158,7 +159,7 @@ export const salonEntriesOf = ({ blocks, adult }: SalonRail): readonly SalonEntr
 ];
 
 /** `row` with its language said over it; the entries of none ("Adult", the years) have a line or nothing. */
-function atHead(row: SalonRailEntry, head: SalonGroup | null): SalonRailEntry {
+function atHead(row: SalonRailEntry, head: SalonLanguage | null): SalonRailEntry {
   let known = headOfRow.get(row);
   if (known === undefined) {
     known = { ...row, ...(row.salon && { salon: { ...row.salon, head } }) };

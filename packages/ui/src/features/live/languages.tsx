@@ -4,7 +4,6 @@
 // and has the focus on the rail. Back goes to the row that Left was pressed on.
 // - The rail stays behind it, unseen, and takes what comes meanwhile: its rows are followed by their IDs.
 // - It is open as long as the focus is in it: Up to the top line, or a click elsewhere, closes it.
-import type { SalonGroup } from '@salon/core/domain';
 import type { InputEvent } from '@salon/core/ports';
 import { toLogicalDir, type ActionResult } from '@salon/focus';
 import type { ComponentType, VNode } from 'preact';
@@ -14,11 +13,11 @@ import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
 import type { TileControl, TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import type { LiveEntry } from './live-view.ts';
+import type { LiveEntry, SalonLanguage } from './live-view.ts';
 import { LANGUAGES } from './lists.ts';
 
 /** The languages that have an entry, in the rail's order; "Adult" has none. */
-export const languagesOf = (rows: readonly LiveEntry[]): readonly SalonGroup[] => [
+export const languagesOf = (rows: readonly LiveEntry[]): readonly SalonLanguage[] => [
   ...new Set(
     rows.flatMap(({ salon }) => {
       const group = salon?.of?.group;
@@ -30,7 +29,7 @@ export const languagesOf = (rows: readonly LiveEntry[]): readonly SalonGroup[] =
 /** The entry of `group` to land on, from the row `from`: the same theme, else its first. */
 export function entryIn(
   rows: readonly LiveEntry[],
-  group: SalonGroup,
+  group: SalonLanguage,
   from: LiveEntry | undefined,
 ): LiveEntry | undefined {
   const own = rows.filter(({ salon }) => salon?.of?.group === group && salon.isUnder !== true);
@@ -47,7 +46,7 @@ export interface LanguageRow {
   readonly onSelect: () => void;
 }
 
-const languageKey = (group: SalonGroup): string => group;
+const languageKey = (group: SalonLanguage): string => group;
 
 interface Rail<E extends LiveEntry> {
   readonly model: { readonly selected: { get(): E | null }; select(id: string): void };
@@ -100,7 +99,7 @@ export function useLanguages<E extends LiveEntry>({
     setTo(id);
     setFrom(null);
   };
-  const choose = (group: SalonGroup | undefined): void => {
+  const choose = (group: SalonLanguage | undefined): void => {
     const entry = group && entryIn(shown, group, from ?? undefined);
     if (entry === undefined) return;
     model.select(entry.id);
@@ -111,7 +110,7 @@ export function useLanguages<E extends LiveEntry>({
   const openGroup = (from?.salon?.of ?? model.selected.get()?.salon?.of)?.group;
   const Tile = useMemo(
     () =>
-      function Language({ item, control }: TileProps<SalonGroup>) {
+      function Language({ item, control }: TileProps<SalonLanguage>) {
         const { t: say } = useTranslator();
         return (
           <Row
@@ -152,7 +151,12 @@ export function useLanguages<E extends LiveEntry>({
         Tile={Tile}
         label={t('live.salon.languages')}
         layout={layout}
-        entryIndex={() => Math.max(0, openGroup === undefined ? 0 : groups.indexOf(openGroup))}
+        entryIndex={() =>
+          Math.max(
+            0,
+            groups.findIndex((group) => group === openGroup),
+          )
+        }
         onAction={onAction}
         onBack={() => {
           leave(from.id);

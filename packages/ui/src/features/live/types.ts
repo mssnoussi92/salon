@@ -2,6 +2,7 @@
 // entry (index.ts, in the first download) and its lazy screen share them without an import cycle.
 import type {
   AccountsView,
+  CategoryGroup,
   GroupedLive,
   GroupedLiveSetting,
   SalonChannels,

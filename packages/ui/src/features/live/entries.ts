@@ -67,13 +67,13 @@ function useCountOf(entry: LiveEntry, store = NO_COUNT): number | undefined {
 /** `isAlone`: among a filter's matches, where no language stands over the row. */
 export function useRowWords(
   entry: LiveEntry,
-  model: { readonly countOf?: ReadableStore<CountOf> },
+  countOf?: ReadableStore<CountOf>,
   isAlone = false,
 ): RowWords {
   const { t, format } = useTranslator();
   const nameOf = useCategoryName(true);
   const wholeOf = useCategoryName();
-  const count = useCountOf(entry, model.countOf);
+  const count = useCountOf(entry, countOf);
   const { salon } = entry;
   const whole = salon === undefined && count === undefined ? undefined : wholeOf(entry);
   return {

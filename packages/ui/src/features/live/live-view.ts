@@ -31,6 +31,9 @@ export const SLOW_MS = 8_000;
 /** The clock of the programme lines: they move on at each minute. */
 const MINUTE_MS = 60_000;
 
+/** A language of Salon's list, or what stands for one: not "all together". */
+export type SalonLanguage = Exclude<SalonGroup, 'all'>;
+
 /** A line of the rail: a provider's category, Favourites, or a category across the accounts. */
 export interface LiveEntry {
   /** Unique in the rail; the entry's list and focus memory go by it. */
@@ -50,7 +53,7 @@ export interface LiveEntry {
     /** Its name in a list that says each language once, over the first row of it ("Sport"). */
     readonly short?: (t: Translator['t']) => string;
     /** The first row of a language, whose name stands over it; null: of none, so a line alone. */
-    readonly head?: SalonGroup | null;
+    readonly head?: SalonLanguage | null;
   };
 }
 

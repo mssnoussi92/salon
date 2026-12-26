@@ -84,7 +84,7 @@ function ChannelPlaceholder() {
 function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   return function CategoryTile({ item, control }: TileProps<E>) {
     const selected = useStore(model.selected);
-    const words = useRowWords(item, model);
+    const words = useRowWords(item, model.countOf);
     return (
       <CategoryRow
         control={control}

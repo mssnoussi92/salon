@@ -107,7 +107,7 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
-    const words = useRowWords(item, model, isFound);
+    const words = useRowWords(item, model.countOf, isFound);
     return (
       <div
         class={cx(
