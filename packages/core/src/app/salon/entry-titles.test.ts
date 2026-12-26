@@ -260,6 +260,42 @@ describe('what is asked', () => {
     expect(visit.state.get().s).not.toBe('ready');
   });
 
+  it.each([true, false])(
+    'a film marked adult by one account alone: out once a list says it, there while no index does (shown: %s)',
+    async (showAdult) => {
+      const panels: Readonly<Record<number, Panel>> = {
+        1: {
+          'FR | ACTION': [
+            { id: '1', name: 'Larkhollow (2021)', added: 3 },
+            { id: '2', name: 'Brindlemere (2021)', added: 2 },
+          ],
+        },
+        2: {
+          'FR | ACTION': [
+            { id: '3', name: 'Brindlemere (2021)', adult: true, added: 2 },
+            { id: '4', name: 'Mossgate (2021)', added: 1 },
+            { id: '5', name: 'Fernhollow (2021)', adult: true, added: 1 },
+          ],
+        },
+      };
+      const cardsBy = async (indexed: readonly number[]): Promise<string[]> => {
+        const { t, open, questions } = await setupIndexed(panels, { indexed });
+        for (const n of [1, 2]) await choicesOf(t, n).setShowAdult(showAdult);
+        const { visit } = await open(ACTION);
+        await passing(t, 4_000);
+        // No request is made to find out.
+        expect(questions.every(({ request }) => !request.includeAdultItems)).toBe(true);
+        const now = cardsNow(t, visit);
+        closeTitles();
+        return now;
+      };
+      expect(await cardsBy([1, 2])).toEqual(['1:1', '1:2', '2:4']);
+      expect(await cardsBy([1])).toEqual(['1:1', '2:4']);
+      expect(await cardsBy([2])).toEqual(['2:4', '1:1', '1:2']);
+      expect(await cardsBy([])).toEqual(['1:1', '2:4']);
+    },
+  );
+
   it('X7 a title of a list with an unknown name is under its own genre, language not said', async () => {
     const { t, open } = await setupIndexed({
       1: {
@@ -527,6 +563,37 @@ describe('nothing moves', () => {
     await passing(t, 1_000);
     expect(questions[0]?.request).toMatchObject({ where: null, alsoIn: ['1'] });
     expect(cardsNow(t, visit)).toEqual(['1:100', '1:101']);
+  });
+
+  it('an account read to its bound says that there is more, however few cards its copies make', async () => {
+    const copies = (from: number, name: string): Title[] =>
+      Array.from({ length: 130 }, (_, at) => ({
+        id: String(from + at),
+        name: `Example ${String(at)}${name} (2021)`,
+        added: 2_000 - at,
+      }));
+    const panels: Readonly<Record<number, Panel>> = {
+      1: { 'FR | ACTION': copies(10_000, ''), 'FR | ACTION 4K': copies(20_000, ' 4K') },
+      2: { 'FR | ACTION': [{ id: '1', name: 'Larkhollow (2021)', added: 1 }] },
+    };
+    // Alone, beside another index, and with the lists of an account behind it.
+    for (const indexed of [[1, 2], [1]]) {
+      const { t, open } = await setupIndexed(panels, {
+        indexed,
+        pages: { titles: 50, maxTitles: 200 },
+      });
+      const { visit } = await open(ACTION);
+      for (let held = 0; held <= 130; held += 30) {
+        visit.hold(held);
+        await passing(t, 300);
+      }
+      await passing(t, 5_000);
+      const { rows, reading } = readyIn(visit);
+      expect(rows.length).toBeLessThan(131);
+      expect(namesOf(rows)).toContain('Larkhollow (2021)');
+      expect(reading.rest).toBe('over');
+      closeTitles();
+    }
   });
 
   it('for any accounts, times and refusals: no card moves, none is lost, and it ends', async () => {

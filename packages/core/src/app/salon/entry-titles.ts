@@ -270,7 +270,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
           ? isNear
             ? 'coming'
             : 'below'
-          : rows.length >= limits.maxCards
+          : now.end === 'cut' || rows.length >= limits.maxCards
             ? 'over'
             : 'none';
       return {
@@ -282,11 +282,19 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       };
     }
 
+    /** An index was read to a bound, and has more: the lists behind it don't make the entry whole. */
+    function orOver(now: SalonTitlesState): SalonTitlesState {
+      const given = phase === 'after' ? index?.state.get() : undefined;
+      const isCut = given?.s === 'ready' && given.end === 'cut';
+      if (!isCut || now.s !== 'ready' || now.reading.rest !== 'none') return now;
+      return { ...now, reading: { ...now.reading, rest: 'over' } };
+    }
+
     function draw(): void {
       if (current === null) return;
       let next: SalonTitlesState;
       if (phase === 'asking' || !mayShow()) next = LOADING;
-      else if (tail !== undefined) next = tail.state.get();
+      else if (tail !== undefined) next = orOver(tail.state.get());
       else if (phase === 'lists') {
         // No index answers, and no name says it.
         const [one] = accounts.get();

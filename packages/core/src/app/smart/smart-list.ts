@@ -1,5 +1,5 @@
 // The smart category that is open (US-64; DESIGN.md §5, §6), and what the indexes give for an entry of
-// Salon's own list (US-72; ../salon/indexed-titles.ts): each account's pages, asked for as far as
+// Salon's own list (US-72; ../salon/entry-titles.ts): each account's pages, asked for as far as
 // the grid needs, as one list of cards that keeps still, and kept for a Back. ./merge.ts has the order,
 // ./account-titles.ts asks one account, the search's AccountIndexes asks for builds. Main thread.
 //

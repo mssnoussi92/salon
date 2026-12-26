@@ -490,23 +490,58 @@ describe('what changes meanwhile', () => {
     expect(rows.filter(({ sources }) => sources.length === 2)).toHaveLength(300);
   });
 
-  it('adult titles turned off while the entry is open leave at once', async () => {
-    const night = { id: '1002', name: 'Example Night (2021)', adult: true };
+  it('adult titles turned off while their entry is open leave at once', async () => {
     const { t, titles, lists } = await setupTitles({
-      1: { 'FR | ACTION': ['Larkhollow (2021)', night] },
+      1: { 'FR | ADULT 18+': ['Larkhollow (2021)', 'Example Night (2021)'] },
     });
     await t.choices.of(t.key(1)).setShowAdult(true);
-    const visit = titles.open('movie', await lists());
+    const visit = titles.open('movie', await lists('movie/all/adult'));
     await passing(t, 1_000);
     expect(cardsNow(t, visit)).toEqual(['1:1001', '1:1002']);
     visit.hold(2);
     await t.choices.of(t.key(1)).setShowAdult(false);
     expect(visit.state.get()).toEqual({ s: 'loading' });
-    await passing(t, 1_000);
-    expect(cardsNow(t, visit)).toEqual(['1:1001']);
   });
 
-  it('whatever happens in whatever order: no adult title while they are off or unknown, and it always shows in the end', async () => {
+  it.each([true, false])(
+    'a card with a copy marked adult is in no ordinary entry, nor one marked alone (adult titles shown: %s)',
+    async (showAdult) => {
+      const { t, titles, lists } = await setupTitles({
+        1: {
+          'FR | ACTION': [
+            { id: '1', name: 'Larkhollow (2021)' },
+            { id: '2', name: 'Brindlemere (2021)' },
+            { id: '3', name: 'Wickerdale' },
+          ],
+        },
+        2: {
+          'FR | ACTION': [
+            { id: '4', name: 'Mossgate (2021)' },
+            { id: '5', name: 'Brindlemere (2021)', adult: true },
+            { id: '6', name: 'Fernhollow (2021)', adult: true },
+            { id: '7', name: 'Wickerdale', adult: true },
+            // The copy of the same list, in the best quality.
+            { id: '8', name: 'Fernhollow 4K (2021)' },
+          ],
+        },
+      });
+      for (const n of [1, 2]) await t.choices.of(t.key(n)).setShowAdult(showAdult);
+      const visit = titles.open('movie', await lists());
+      const seen = watch(visit);
+      visit.hold(3);
+      await passing(t, 2_000);
+      expect(cardsNow(t, visit)).toEqual(['1:1', '2:4']);
+      const drawn = seen.flatMap((state) => (state.s === 'ready' ? [namesOf(state.rows)] : []));
+      expect(drawn.flat()).not.toContain('Fernhollow 4K (2021)');
+
+      // The switch changes nothing of it.
+      await t.choices.of(t.key(2)).setShowAdult(!showAdult);
+      await passing(t, 2_000);
+      expect(cardsNow(t, visit)).toEqual(['1:1', '2:4']);
+    },
+  );
+
+  it('whatever happens in whatever order: no title marked adult, and it always shows in the end', async () => {
     const wrong: string[] = [];
     for (let seed = 1; seed <= 60; seed += 1) {
       const random = randomOf(seed);
@@ -538,13 +573,8 @@ describe('what changes meanwhile', () => {
       };
       const look = (state: SalonTitlesState): void => {
         if (state.s !== 'ready') return;
-        for (const n of [1, 2]) {
-          const { loaded, showAdult } = choicesOf(n).state.get();
-          const isIn = state.rows.some(({ sources }) =>
-            sources.some(({ accountId, item }) => accountId === t.id(n) && item.adult === true),
-          );
-          if (isIn && !(loaded && showAdult)) say(`adult titles of ${String(n)}`);
-        }
+        if (state.rows.some(({ sources }) => sources.some(({ item }) => item.adult === true)))
+          say('adult titles');
       };
       let members = group.members;
       let visit: SalonTitlesVisit | undefined;
@@ -598,9 +628,8 @@ describe('what changes meanwhile', () => {
       const state = visit?.state.get();
       const expected = members.flatMap(({ accountId, category }) => {
         const n = t.number(accountId);
-        const { showAdult } = choicesOf(n).state.get();
         return (s.panels[n]?.[category.name] ?? []).flatMap((one) =>
-          typeof one === 'string' || (one.adult === true && !showAdult) ? [] : [one.id],
+          typeof one === 'string' || one.adult === true ? [] : [one.id],
         );
       });
       const shown =

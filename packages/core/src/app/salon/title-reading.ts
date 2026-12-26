@@ -13,12 +13,16 @@
 //   account gets a second list, or has one left, the cards are made again at the next opening.
 // - **One account alone, or one chosen:** nothing is joined (US-71 AC12). A stream that two of its lists
 //   have is one card. When that changes, the cards are made again.
+// - **A title marked adult** shows in the entry of the adult lists and in no other, whatever the adult
+//   switch says, and neither does a card with a copy marked so, another account's or not: it leaves
+//   when the list with that copy is read (ADR-0024 §1).
 // - A list read anew, or one that leaves, makes the cards again. While the person is among them they keep
 //   their order, and what is new goes to the end (`placeCards`).
-import { itemKeyOf, type AccountId, type CardMatch } from '../../domain/index.ts';
+import { itemKeyOf, type AccountId, type CardMatch, type ItemKey } from '../../domain/index.ts';
 import { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from '../sources/cards/join.ts';
 import { placeCards } from '../sources/cards/place.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
+import { isAdult } from '../sources/shown.ts';
 import type { AccountsView, TitleKind } from '../sources/types.ts';
 import { SALON_READING } from './limits.ts';
 import {
@@ -60,6 +64,8 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
   const matches = new WeakMap<Items, Map<string, CardMatch | null>>();
   /** The cards that every shelf begins with. */
   let before: readonly TitleCard[] = NO_CARDS;
+  /** The entry that is open is the one of the adult lists. */
+  let isAdultEntry = false;
 
   /** They stay as they are: their copies without a year join nothing, as those of an index. */
   function putFirst(join: CardJoin): void {
@@ -80,7 +86,12 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
     let growing: string | null = null;
     /** By list: whether its account was alone in the entry when it was added. */
     const wasOnly = new Map<string, readonly [AccountId, boolean]>();
-    const rows = (): readonly TitleCard[] => (cards ??= join.cards());
+    /** The titles marked adult in a list of an ordinary entry: they are joined, to know their cards. */
+    const marked = new Set<ItemKey>();
+    const isOut = ({ sources }: TitleCard): boolean =>
+      sources.some(({ itemKey }) => marked.has(itemKey));
+    const rows = (): readonly TitleCard[] =>
+      (cards ??= marked.size === 0 ? join.cards() : join.cards().filter((card) => !isOut(card)));
     return {
       rows,
       isCurrent: () => joins === together.get(),
@@ -98,8 +109,13 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
           cards = null;
         };
         const waiting: KeyedCopy[] = [];
+        const adult = isAdultEntry ? [] : given.filter((item) => item.adult === true);
+        for (const { kind, id } of adult) marked.add(itemKeyOf(libraryKey, kind, id));
+        // First, so that no other copy of the same list shows before them.
+        const all =
+          adult.length === 0 ? shown : [...adult, ...shown.filter((item) => item.adult !== true)];
         const isWhole = await inSlices(
-          shown,
+          all,
           (item) => {
             const copy = {
               accountId,
@@ -150,6 +166,7 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
     open(kind, lists, after = NO_CARDS) {
       if (after !== before) readers[kind].forget();
       before = after;
+      isAdultEntry = lists.members.some(({ category }) => isAdult(category));
       readers[kind === 'movie' ? 'series' : 'movie'].forget();
       return readers[kind].open(lists);
     },

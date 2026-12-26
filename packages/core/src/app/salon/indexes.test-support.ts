@@ -39,11 +39,12 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
   readonly indexed?: readonly number[];
   readonly capabilities?: ServerCapabilities | null;
   readonly limits?: SalonEntryTitlesDeps['limits'];
+  readonly pages?: SalonEntryTitlesDeps['pages'];
 }
 
 export async function setupIndexed(
   panels: Readonly<Record<number, Panel>>,
-  { indexed, capabilities = SALON, limits, ...rest }: IndexedOptions = {},
+  { indexed, capabilities = SALON, limits, pages, ...rest }: IndexedOptions = {},
 ) {
   const s = await setupTitles(panels, rest);
   const { t } = s;
@@ -144,6 +145,7 @@ export async function setupIndexed(
     capabilities: said,
     index: { titles },
     ...(limits === undefined ? {} : { limits }),
+    ...(pages === undefined ? {} : { pages }),
   });
 
   return {
