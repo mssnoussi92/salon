@@ -38,6 +38,7 @@ class NativeTest : InTheApp() {
         assertEquals("200 200  broken", get("/unsized", ", 'X-Salon-Max-Bytes': '1000'"))
         assertEquals("200  too-large 0", get("/x", ", 'X-Salon-Max-Bytes': '10'"))
         assertEquals("200  timeout 0", get("/never", ", 'X-Salon-Timeout': '500'"))
+        assertEquals("200 200  broken", get("/never-ends", ", 'X-Salon-Timeout': '1000'"))
         get("/x", ", 'X-Poll-Token': 'TOKEN', 'X-Other': 'no'")
         val asked = ear.asked.last().headers
         assertEquals("TOKEN", asked["x-poll-token"])

@@ -113,8 +113,7 @@ class NetworkTest {
         val sized = head(ask("${ear.address}/x", maxBytes = 10)) as Head.Failed
         assertEquals("too-large ${Ear.PICTURE.length}", "${sized.failure} ${sized.approxBytes}")
         val unsized = answered(ask("${ear.address}/unsized", maxBytes = 1000))
-        assertThrows(IOException::class.java) { unsized.body.readBytes() }
-        assertEquals("too-large", unsized.broken())
+        assertThrows(IOException::class.java) { unsized.body.reader().readText() }
         assertEquals("too-large", (sent(ask("${ear.address}/unsized", maxBytes = 1000)) as Sent.Failed).failure)
         assertEquals(50_000, (sent(ask("${ear.address}/unsized")) as Sent.Answered).text.length)
     }
@@ -122,7 +121,7 @@ class NetworkTest {
     @Test
     fun `a connection that breaks says so, and no exception has an address in it`() {
         val head = answered(ask("${ear.address}/cut"))
-        val broken = assertThrows(IOException::class.java) { head.body.readBytes() }
+        val broken = assertThrows(IOException::class.java) { head.body.reader().readText() }
         assertNull(broken.message)
         assertNull(broken.cause)
         assertEquals("unreachable", failure(ask("http://127.0.0.1:1/USER/PASS")))

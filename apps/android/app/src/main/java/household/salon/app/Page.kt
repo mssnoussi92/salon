@@ -120,7 +120,8 @@ internal class Page(
             timeoutMs = header("X-Salon-Timeout")?.toLongOrNull()?.coerceIn(1, LONGEST_MS) ?: LONGEST_MS,
             maxBytes = header("X-Salon-Max-Bytes")?.toLongOrNull() ?: Long.MAX_VALUE,
         )
-        return when (val head = network.start(ask).get()) {
+        val head: Head = network.start(ask).get()
+        return when (head) {
             is Head.Failed -> answer(
                 mapOf("X-Salon-Failure" to head.failure, "X-Salon-Approx-Bytes" to head.approxBytes?.toString()),
             )

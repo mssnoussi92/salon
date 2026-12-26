@@ -14,7 +14,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 
 /** One request of the page. It prints nothing of itself: its address may hold a login. */
 internal class Ask(
@@ -38,8 +37,6 @@ internal sealed interface Head {
         val retryAfter: String?,
         /** Ends with an IOException, without a word, when it is cut, late, aborted or too long. */
         val body: InputStream,
-        /** Why the body broke; null while it hasn't. */
-        val broken: () -> String?,
     ) : Head
 }
 
@@ -69,8 +66,10 @@ internal class Network(
     private val early = ConcurrentHashMap.newKeySet<String>()
 
     /** Its head comes within the timeout, whatever the network does. */
-    fun start(ask: Ask): CompletableFuture<Head> {
-        val call = Call(ask)
+    fun start(ask: Ask): CompletableFuture<Head> = begin(Call(ask))
+
+    private fun begin(call: Call): CompletableFuture<Head> {
+        val ask = call.ask
         calls += call
         call.watch()
         if (ask.name != null && early.remove(ask.name)) call.end("aborted") else threads.execute(call::run)
@@ -78,28 +77,34 @@ internal class Network(
     }
 
     /** The same, read to its end as a browser does: UTF-8, without a BOM. For `http.answer`. */
-    fun send(ask: Ask): CompletableFuture<Sent> = start(ask).thenApplyAsync(
-        { head ->
-            when (head) {
-                is Head.Failed -> Sent.Failed(head.failure, head.approxBytes)
-                is Head.Answered -> try {
-                    val text = head.body.use { String(it.readBytes(), Charsets.UTF_8).removePrefix("\uFEFF") }
-                    Sent.Answered(head, text)
-                } catch (_: IOException) {
-                    Sent.Failed(head.broken() ?: "unreachable", null)
+    fun send(ask: Ask): CompletableFuture<Sent> {
+        val sent = CompletableFuture<Sent>()
+        val call = Call(ask)
+        // Said at once, not when a blocked read gives up.
+        call.broken.thenAccept { sent.complete(Sent.Failed(it.failure, it.approxBytes)) }
+        begin(call).thenAcceptAsync(
+            { head: Head ->
+                if (head is Head.Answered) {
+                    try {
+                        val text = head.body.use { String(it.readBytes(), Charsets.UTF_8).removePrefix("\uFEFF") }
+                        sent.complete(Sent.Answered(head, text))
+                    } catch (_: IOException) {
+                        // The call has said why.
+                    }
                 }
-            }
-        },
-        threads,
-    )
+            },
+            threads,
+        )
+        return sent
+    }
 
+    /** By the page's name for it, either way in. */
     fun abort(name: String) {
-        val known = calls.filter { it.ask.name == name }
-        known.forEach { it.end("aborted") }
-        if (known.isNotEmpty()) return
-        // Over, unknown, or still on its way: a name is never used twice, so it is kept a moment.
+        // Over, unknown, or still on its way: a name is never used twice, so it is kept a moment. Kept
+        // first, looked for next: a request that starts meanwhile sees one or the other.
         early += name
         clock.schedule({ early -= name }, EARLY_MS, TimeUnit.MILLISECONDS)
+        calls.filter { it.ask.name == name }.forEach { it.end("aborted") }
     }
 
     /** The page is gone, and nobody reads the answers. */
@@ -109,8 +114,8 @@ internal class Network(
         val head = CompletableFuture<Head>()
         private val deadline = System.nanoTime() + ask.timeoutMs * 1_000_000
 
-        /** The first reason counts: what follows it is our own closing. */
-        private val ended = AtomicReference<String?>()
+        /** Why it ended before its body did. The first reason counts: the others come from our closing. */
+        val broken = CompletableFuture<Head.Failed>()
 
         @Volatile private var connection: HttpURLConnection? = null
         private var alarm: ScheduledFuture<*>? = null
@@ -121,10 +126,11 @@ internal class Network(
 
         /** Before the head: [failure] is the answer. After it: the body breaks. */
         fun end(failure: String, approxBytes: Long? = null) {
-            if (!ended.compareAndSet(null, failure)) return
+            val why = Head.Failed(failure, approxBytes)
+            if (!broken.complete(why)) return
             alarm?.cancel(false)
             calls -= this
-            head.complete(Head.Failed(failure, approxBytes))
+            head.complete(why)
             // Never on the caller's thread: closing a socket may be the main thread's crash.
             connection?.let { threads.execute(it::disconnect) }
         }
@@ -178,7 +184,7 @@ internal class Network(
             val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()).coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
             val call = url.openConnection() as HttpURLConnection
             connection = call
-            if (ended.get() != null) return null
+            if (broken.isDone) return null
             call.instanceFollowRedirects = false
             call.useCaches = false
             call.connectTimeout = left
@@ -203,13 +209,12 @@ internal class Network(
                 printable(call.url.toString()).replace(" ", "%20"),
                 call.contentType?.let(::printable)?.take(200),
                 call.getHeaderField("Retry-After")?.let(::printable)?.take(100),
-                Body(body),
-                ended::get,
+                Body(body, size),
             )
             if (!head.complete(answered)) call.disconnect()
         }
 
-        private inner class Body(private val from: InputStream) : InputStream() {
+        private inner class Body(private val from: InputStream, private val size: Long) : InputStream() {
             private var count = 0L
 
             override fun read(): Int {
@@ -218,7 +223,7 @@ internal class Network(
             }
 
             override fun read(into: ByteArray, at: Int, most: Int): Int {
-                if (ended.get() != null) throw IOException()
+                if (broken.isDone) throw IOException()
                 val got = try {
                     from.read(into, at, most)
                 } catch (_: IOException) {
@@ -226,6 +231,10 @@ internal class Network(
                     throw IOException()
                 }
                 if (got < 0) {
+                    if (count < size) {
+                        end("unreachable")
+                        throw IOException()
+                    }
                     over()
                     return -1
                 }
