@@ -286,6 +286,7 @@ export function createSalonModel(
   });
 
   const stops = [
+    salon.opened(),
     byTitle.state.subscribe(loadFavourites),
     byTitle.favourites[kind].subscribe(loadFavourites),
   ];

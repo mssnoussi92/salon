@@ -200,9 +200,13 @@ describe('the rail', () => {
 
 describe('the providers’ list, one step away', () => {
   it('there and back, each where it was left', async () => {
-    const b = await start(answered());
+    const salon = answered();
+    const b = await start(salon);
     await click(row(b, 'French · Comedy'));
+    expect(salon.sections.now).toBe(1);
     await click(row(b, WAY));
+    // The home server prepares an index for Salon's categories alone.
+    expect(salon.sections.now).toBe(0);
     expect(railNames(b)).toEqual([BACK, 'Westerns', 'Dramas']);
     expect(b.heading()).toBe('Westerns · 3 films');
     await click(row(b, 'Dramas'));

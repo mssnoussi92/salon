@@ -78,7 +78,9 @@ export interface FakeSalonTitles extends SalonTitleLists {
   /** The state of an entry's cards, or of a row's under it, by its ID; loading until the test says. */
   setTitles(id: string, state: SalonTitlesState): void;
   /** What was opened, in turn. */
-  readonly opened: string[];
+  readonly asked: string[];
+  /** How many screens say that they show them. */
+  readonly sections: { readonly now: number };
   /** What was given anew while it was open. */
   readonly updated: string[];
   /** The entry that the rail was last told is open. */
@@ -103,7 +105,8 @@ export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeS
   const idOf = (entry: SalonEntry, row?: SalonRow | null): string =>
     row?.lists?.key ?? entry.category.id;
   let held: SalonCategoryId | null = null;
-  const opened: string[] = [];
+  const sections = { now: 0 };
+  const asked: string[] = [];
   const updated: string[] = [];
   const kept: number[] = [];
   const settled = vi.fn<() => void>();
@@ -122,7 +125,7 @@ export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeS
     rails: { movie: rails, series: rails },
     titles: {
       open(entry, row) {
-        opened.push(idOf(entry, row));
+        asked.push(idOf(entry, row));
         return {
           state: stateOf(idOf(entry, row)),
           update: (now, nowRow) => void updated.push(idOf(now, nowRow)),
@@ -134,11 +137,20 @@ export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeS
       },
     },
     entryIn,
+    opened: vi.fn(() => {
+      let isOpen = true;
+      sections.now += 1;
+      return () => {
+        if (isOpen) sections.now -= 1;
+        isOpen = false;
+      };
+    }),
+    sections,
     view: vi.fn<SalonTitleLists['view']>(() => 'salon'),
     hide: vi.fn<SalonTitleLists['hide']>(() => Promise.resolve()),
     setRail: (state) => sync(() => rail.set(state)),
     setTitles: (id, state) => sync(() => stateOf(id).set(state)),
-    opened,
+    asked,
     updated,
     held: () => held,
     kept,

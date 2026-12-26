@@ -27,7 +27,8 @@ import type { SalonIndexes, SalonTitlesParts, SalonTitlesPartsDeps } from './sal
 export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** What Salon's own categories need besides. */
   readonly salon: Pick<SalonLiveDeps, 'replacedSince' | 'maxCategoryBytes'> &
-    Pick<SmartSettingDeps, 'db'> & {
+    Pick<SmartSettingDeps, 'db'> &
+    Pick<SalonTitlesPartsDeps, 'lifecycle'> & {
       /** The search's indexes, for films and series. Rejects when they didn't load. */
       readonly home: () => Promise<SalonIndexes>;
     };

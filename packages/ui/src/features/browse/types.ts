@@ -92,6 +92,11 @@ export interface SalonTitleLists {
   readonly titles: Pick<SalonEntryTitles, 'open'>;
   /** The entry of a rail for a list, or for an entry's ID (core/app/salon). */
   readonly entryIn: (rail: SalonRail, place: SalonPlace) => SalonEntry | undefined;
+  /**
+   * Movies or Series is on screen with them; gives what to call when it is left. The home server may
+   * prepare an index later: nothing on the screen waits for it.
+   */
+  readonly opened: () => () => void;
   /** Which list the sections open with, as the household chose: Salon's unless it said otherwise. */
   readonly view: () => SalonView;
   /**

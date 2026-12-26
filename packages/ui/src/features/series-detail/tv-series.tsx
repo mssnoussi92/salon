@@ -110,7 +110,12 @@ function WallKeys(props: {
   return (
     <>
       <FavouriteButton favourite={props.model.favourite} />
-      <MoreKey sheet="show-more" title={props.item?.title ?? ''} rows={rows} />
+      <MoreKey
+        sheet="show-more"
+        title={props.item?.title ?? ''}
+        rows={rows}
+        sources={props.model.sources}
+      />
     </>
   );
 }

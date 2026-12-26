@@ -219,6 +219,48 @@ describe('what one account has new', () => {
   });
 });
 
+describe('an account whose choices are being read, as at a switch', () => {
+  it('a language that only it shows keeps its rows; adult titles go, and are back once it is read', async () => {
+    const { t, rails, visit } = await setup({
+      1: { 'FR | ACTION': ['Larkhollow (2021)'] },
+      2: {
+        'EXAMPLE+': [
+          { id: '1', name: 'Mossgate (2021)', langTags: ['en'], genre: 'comedy' },
+          { id: '2', name: 'Fernmoor (2021)', langTags: ['en'], adult: true },
+        ],
+      },
+    });
+    await t.choices.of(t.key(1)).setSelection({ ar: true, fr: true, en: false, sub: false });
+    await t.choices.of(t.key(2)).setSelection({ ar: false, fr: false, en: true, sub: false });
+    await showAdult(t, 2, true);
+    await visit();
+    const rail = rails.movie.open();
+    await passing(t, 5_000);
+    const before = idsOn(railOf(rail));
+    expect(before).toEqual(expect.arrayContaining(['movie/en/general', 'movie/all/adult']));
+
+    const seen: (readonly string[])[] = [];
+    rail.state.subscribe((state) => {
+      if (state.s === 'ready') seen.push(idsOn(state.rail));
+    });
+    t.use(2);
+    // Something has the rail drawn while nobody knows what the second account shows.
+    expect(t.choices.of(t.key(2)).state.get().loaded).toBe(false);
+    rail.retry();
+    expect(seen).toHaveLength(1);
+    await passing(t, 5_000);
+    const english = before.filter((id) => id.startsWith('movie/en/'));
+    for (const ids of seen) expect(ids).toEqual(expect.arrayContaining(english));
+    expect(seen.some((ids) => !ids.includes('movie/all/adult'))).toBe(true);
+    expect([...idsOn(railOf(rail))].sort()).toEqual([...before].sort());
+
+    // Read, and it doesn't show English any more: the rows go.
+    await t.choices.of(t.key(2)).setSelection({ ar: false, fr: true, en: false, sub: false });
+    await passing(t, 1_000);
+    expect(idsOn(railOf(rail)).filter((id) => id.startsWith('movie/en/'))).toEqual([]);
+  });
+});
+
 describe('a year that nobody has', () => {
   it('opens empty, and says so: never `loading` for ever', async () => {
     const { t, entry, cards, answer } = await setup({ 1: { 'FR | ACTION': ['Mossgate (2019)'] } });

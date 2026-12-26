@@ -64,6 +64,8 @@ export interface AskedTogether {
 export interface EntryAnswers {
   /** Salon's questions can be asked. */
   isThere(): boolean;
+  /** A list or an answer that both gave was the same. */
+  haveSameLists(kind: SmartKind, a: AccountId, b: AccountId): boolean;
   /** Those that an index can answer for now, in the accounts' order. */
   whoIsAsked(what: AsksWhat): readonly AskedTogether[];
   /** The index that would be asked; null: none can answer. */
@@ -119,6 +121,7 @@ export function createEntryAnswers(
 
   return {
     isThere,
+    haveSameLists,
 
     whoIsAsked(what) {
       if (!isThere()) return [];
