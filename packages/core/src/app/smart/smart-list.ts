@@ -99,7 +99,6 @@ interface Join {
   /** Their pages were on their way: what comes after is another join's. */
   readonly wereAsked: ReadonlySet<Part>;
   readonly wanted: number;
-  readonly isEnd: boolean;
   readonly held: number;
   /** Something has come or changed since: they are put together again after it. How many keep still. */
   again: number | undefined;
@@ -272,7 +271,7 @@ export function createSmartList({
     );
     const wereAsked = new Set(giving.filter(({ isAsking }) => isAsking));
     const again = undefined;
-    joining = { steps, giving, wereAsked, wanted, isEnd, held: still, again, stopNext: noop };
+    joining = { steps, giving, wereAsked, wanted, held: still, again, stopNext: noop };
     goOnJoining(joining);
   }
 
@@ -306,7 +305,7 @@ export function createSmartList({
   }
 
   function joined(join: Join, merged: MergedCards): void {
-    const { giving, wanted, isEnd, again } = join;
+    const { giving, wanted, again } = join;
     if (!keepsStill(join, merged, stillNow(0))) {
       update(again);
       return;
