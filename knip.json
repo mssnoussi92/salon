@@ -4,6 +4,9 @@
     "catalog": "warn"
   },
   "workspaces": {
+    "apps/web": {
+      "entry": ["src/android/{main,data-worker}.ts"]
+    },
     "tools": {
       "project": ["**/*.ts"],
       "ignore": ["eslint-rules/fixtures/**"]
