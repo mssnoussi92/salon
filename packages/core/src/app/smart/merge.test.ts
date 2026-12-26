@@ -74,6 +74,7 @@ describe('mergePages', () => {
     const answered = pages(B, [film(2, 'One', 9)]);
     expect(merge([pages(A, [], true), answered, pages(C, [], true)])).toEqual({
       cards: [],
+      above: [],
       waiting: 0,
       awaited: [A, C],
     });
