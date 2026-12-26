@@ -406,9 +406,7 @@ describe('Hide (AC12)', () => {
 describe('from a film and back', () => {
   it('Back finds the entry and the poster as they were left (05 §5.5)', async () => {
     const salon = answered();
-    const opens = vi.fn<ItemOpener['open']>((navigation) =>
-      navigation.navigate('/settings/languages'),
-    );
+    const opens = vi.fn<ItemOpener['open']>((pages) => pages.navigate('/settings/languages'));
     const b = await start(salon, { uiMode: 'tv', details: { open: opens } });
     await press(b, 'down', 'down', 'down');
     await rested(b);

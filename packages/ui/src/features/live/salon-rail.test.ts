@@ -105,7 +105,7 @@ describe('the names', () => {
     }
   });
 
-  it.each(['movie', 'series'] as const)('every theme of %s has its words, and a year', (kind) => {
+  it.each(['movie', 'series'] as const)('every theme of %s has its words', (kind) => {
     const both: readonly object[] = [
       { ...liveEn, ...browseEn },
       { ...liveFr, ...browseFr },
@@ -115,11 +115,12 @@ describe('the names', () => {
         expect(name(`${kind}/ar/${theme}`, undefined, false, messages)).not.toContain('undefined');
       }
     }
-    if (kind === 'movie') {
-      const year = salonCategoryOf('movie/all/2026');
-      const say = vi.fn(() => 'Films 2026');
-      expect(year && salonName(year)(say, true)).toBe('Films 2026');
-      expect(say).toHaveBeenCalledExactlyOnceWith('browse.salon.year', '2026');
-    }
+  });
+
+  it('a year of films is said by its number', () => {
+    const year = salonCategoryOf('movie/all/2026');
+    const say = vi.fn(() => 'Films 2026');
+    expect(year && salonName(year)(say, true)).toBe('Films 2026');
+    expect(say).toHaveBeenCalledExactlyOnceWith('browse.salon.year', '2026');
   });
 });

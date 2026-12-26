@@ -40,6 +40,16 @@
   min-block-size: 0;
 }
 
+/* The lines under the posters: these go on below their own place, down to the edge of the picture. */
+.under {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  max-block-size: 30%;
+  overflow-y: auto;
+  background: var(--color-table-low);
+}
+
 /* From, Sort ▾ and ⋯ at the end of the wall's line. */
 .tools {
   display: flex;

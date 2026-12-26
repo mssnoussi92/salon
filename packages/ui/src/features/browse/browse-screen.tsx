@@ -303,7 +303,9 @@ function Paned(props: {
               toRail={() => engine.focus(scoped('rail'))}
               restore={restore}
             />
-            <GridFoot model={model} />
+            <div class={styles.under}>
+              <GridFoot model={model} />
+            </div>
           </FocusZone>
         </section>
       </FocusZone>
