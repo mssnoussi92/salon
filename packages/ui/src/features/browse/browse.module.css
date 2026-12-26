@@ -50,6 +50,10 @@
   background: var(--color-table-low);
 }
 
+.under > div {
+  max-block-size: none;
+}
+
 /* From, Sort ▾ and ⋯ at the end of the wall's line. */
 .tools {
   display: flex;

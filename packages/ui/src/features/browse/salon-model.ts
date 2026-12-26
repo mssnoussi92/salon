@@ -299,8 +299,8 @@ export function createSalonModel(
     list,
     items: grid.items,
     order,
-    canSort: derived([selected, reading], ([open, now]) =>
-      isFavourites(open) ? true : now?.rest === 'none',
+    canSort: derived([selected, reading, grid.items], ([open, now, items]) =>
+      isFavourites(open) ? true : now?.rest === 'none' && items.length > 0,
     ),
     gridId: grid.gridId,
     badges: library.badges,

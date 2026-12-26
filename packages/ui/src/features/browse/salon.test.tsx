@@ -243,7 +243,7 @@ describe('an entry that still gets cards', () => {
     salon.setTitles('movie/all/2026', coming);
     const b = await start(salon);
     expect(b.heading()).toBe('Films 2026 · 30 films and more');
-    expect(main(b)).toContain('2 lists of 9 read');
+    expect(main(b)).toContain('Lists read: 2 of 9');
     expect(hasSort(b)).toBe(false);
     salon.setTitles('movie/all/2026', titlesOf(FILMS));
     await settle();
@@ -256,7 +256,7 @@ describe('an entry that still gets cards', () => {
     salon.setTitles('movie/all/2026', titlesOf(FILMS, { read: 0, lists: 3, rest: 'below' }));
     const b = await start(salon);
     expect(b.heading()).toBe('Films 2026 · 30 films and more');
-    expect(main(b)).not.toContain('lists of');
+    expect(main(b)).not.toContain('Lists read');
   });
 
   it('the device’s bound: how many are here, and where the others are', async () => {
@@ -311,6 +311,7 @@ describe('an entry without a film', () => {
     const b = await start(salon);
     expect(b.heading()).toBe('Films 2026 · 0 films');
     expect(main(b)).toContain('No films from 2026 yet.');
+    expect(hasSort(b)).toBe(false);
     await click(row(b, 'French · Comedy'));
     salon.setTitles('movie/fr/comedy', titlesOf([]));
     await settle();
