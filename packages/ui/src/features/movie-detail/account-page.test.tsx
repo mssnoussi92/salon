@@ -20,7 +20,10 @@ import {
   fakeAcross,
   fakePages,
   OTHER,
+  listOf,
+  phone,
   settle,
+  sourceLists,
   startDetail,
   stopDetails,
   sync,
@@ -239,7 +242,7 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
   const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');
 
   /** Its card met in a grid, played on both, on the other's last. */
-  async function shared(byTitle = true) {
+  async function shared(byTitle = true, options: Partial<DetailOptions> = {}) {
     const mine = testLibrary({ progress: [left(ACCOUNT, 300, 1)] });
     const theirs = testLibrary({
       libraryKey: OTHER.libraryKey,
@@ -269,8 +272,12 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
       ],
     });
     const { across } = fakeAcross(theirs.service, { byTitle: lists });
-    const pair = await start({ library: mine.service, across });
-    return { ...pair, mine, theirs };
+    const sources = sourceLists([
+      { ...ACCOUNT, nickname: 'Main', catalogue: detailCatalogue() },
+      { ...OTHER, nickname: 'Backup', catalogue: detailCatalogue() },
+    ]);
+    const pair = await start({ library: mine.service, across, sources: sources.load, ...options });
+    return { ...pair, mine, theirs, sources };
   }
   const star = (d: Detail): HTMLButtonElement => d.button(movieEn['movie.favourite']);
 
@@ -317,6 +324,78 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
     await settle();
     expect(star(d).getAttribute('aria-pressed')).toBe('false');
     expect(mine.stored.size + theirs.stored.size).toBe(0);
+  });
+
+  /** What the open sheet has: each row's account, its words, and whether it is the one in use. */
+  const rows = (): string[] =>
+    [...document.querySelectorAll('[role=radio]')].map(
+      (row) => `${row.getAttribute('aria-checked') === 'true' ? '> ' : ''}${row.textContent}`,
+    );
+
+  it('TV: Sources is the first group of More; OK plays the copy as its own film, Back shows its page', async () => {
+    const { d, mine, theirs, sources } = await shared(true, { uiMode: 'tv' });
+    const list = listOf([chosenFilm('41'), chosenFilm('42')], 1);
+    await d.choose(chosenFilm('42'), list);
+    expect(sources.find).not.toHaveBeenCalled();
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    expect(rows()).toEqual(['> Main', 'Backup']);
+    expect(d.engine.focused.get()?.id).toContain('source-');
+    // Both are on the card: nobody else is looked in.
+    expect(sources.find.mock.lastCall?.[1].exclude).toEqual([OTHER.id]);
+    d.press('ok');
+    await settle();
+    const played = d.playback.play.mock.lastCall?.[0];
+    expect(played).toMatchObject({ accountId: OTHER.id, itemKey: THEIRS, startAtSec: 2530 });
+    expect(played?.origin).toBeUndefined();
+    expect(played?.zapList?.entries.map(({ itemKey }) => itemKey)).toContain(THEIRS);
+    // The test's clock stands still: without this account's own, the copy that played is the last begun.
+    await mine.service.removeProgress(MINE);
+    theirs.service.recordProgress({ ...left(OTHER, 3000, 9), itemKey: THEIRS });
+    d.press('back');
+    await settle();
+    expect(d.shell.context.navigation.path.get()).toBe(ofOther);
+    d.press('back');
+    await settle();
+    expect(d.shell.context.navigation.path.get()).toBe('/movies');
+  });
+
+  it('a chosen copy that never played: Back shows the page it was chosen on', async () => {
+    const { d, theirs } = await shared();
+    await theirs.service.removeProgress(THEIRS);
+    await d.choose(chosenFilm('42'));
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    sync(() => d.button('Backup').click());
+    await settle();
+    d.press('back');
+    await settle();
+    expect(d.shell.context.navigation.path.get()).toBe('/movie/42');
+  });
+
+  it('More closes with Back: the search stops, and the focus is on More', async () => {
+    const { d, sources } = await shared(true, { uiMode: 'tv' });
+    await d.choose(chosenFilm('42'));
+    while (d.focused() !== 'options') d.press('right');
+    d.press('ok');
+    await settle();
+    expect(sources.find.mock.lastCall?.[1].signal?.aborted).toBe(false);
+    d.press('back');
+    await settle();
+    expect(sources.find.mock.lastCall?.[1].signal?.aborted).toBe(true);
+    expect(d.focused()).toBe('options');
+  });
+
+  it('the phone: Sources is a key, with a sheet of its own', async () => {
+    phone();
+    const { d } = await shared(true, { uiMode: 'touch' });
+    await d.choose(chosenFilm('42'));
+    sync(() => d.button('Sources').click());
+    await settle();
+    expect(rows()).toEqual(['> Main', 'Backup']);
+    expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+      movieEn['movie.about'],
+    );
   });
 
   it('one account chosen: its own star and its own minute', async () => {

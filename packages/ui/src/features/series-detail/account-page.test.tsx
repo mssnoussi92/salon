@@ -9,7 +9,7 @@ import { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from '../movie-detail/messages.en.ts';
-import { fakeAcross, fakePages, OTHER } from '../movie-detail/test-support.tsx';
+import { fakeAcross, fakePages, OTHER, sourceLists } from '../movie-detail/test-support.tsx';
 import {
   ACCOUNT,
   cached,
@@ -167,7 +167,11 @@ it('a series that two accounts have: one star, and an episode leaves Continue wa
   });
   byTitle.cardMemory.note({ key: 'shared', sources: [copyOn(ACCOUNT), copyOn(OTHER)] });
   const { across } = fakeAcross(theirs.service, { byTitle });
-  const { d } = await start({ library: mine.service, across });
+  const { load } = sourceLists([
+    { ...ACCOUNT, nickname: 'Main', catalogue: showCatalogue() },
+    { ...OTHER, nickname: 'Backup', catalogue: showCatalogue() },
+  ]);
+  const { d } = await start({ library: mine.service, across, sources: load });
   await d.choose(item);
   sync(() => d.button(movieEn['movie.favourite']).click());
   await settle();
@@ -178,4 +182,22 @@ it('a series that two accounts have: one star, and an episode leaves Continue wa
   await settle();
   expect(mine.service.continueWatching.get()).toEqual([]);
   expect(theirs.service.continueWatching.get()).toEqual([]);
+  // Sources, in More: the other account's seasons in this page's place, and Back leaves both.
+  expect(d.text()).not.toContain('Episode Title 1.3');
+  sync(() => d.button(movieEn['movie.actions']).click());
+  await settle();
+  sync(() => d.button('Backup').click());
+  await settle();
+  const { path } = d.shell.context.navigation;
+  expect(path.get()).toBe(`/show/42?acc=${OTHER.id}`);
+  expect(d.text()).toContain('Episode Title 1.3');
+  // And back to the first one from there.
+  sync(() => d.button(movieEn['movie.actions']).click());
+  await settle();
+  sync(() => d.button('Main').click());
+  await settle();
+  expect(path.get()).toBe(`/show/42?acc=${ACCOUNT.id}`);
+  d.press('back');
+  await settle();
+  expect(path.get()).toBe('/series');
 });

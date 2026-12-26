@@ -6,6 +6,7 @@ import type { ReadableStore } from '@salon/core/ports';
 import type { PageAccount } from '../../shell/types.ts';
 import type { FilmList, LastShown } from '../browse/types.ts';
 import type { FilmLauncher } from '../player/types.ts';
+import type { SourceLists } from './page-sources.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
 /** The page's account, as Play needs it: the one in use, or the one its route names (US-69). */
@@ -24,6 +25,11 @@ export interface MovieDetailDeps {
    * Absent: the feature keeps its own, for the page.
    */
   readonly links?: LinkWarning;
+  /**
+   * The copies of a title in the household's accounts (US-71 AC6), a chunk loaded when Sources opens.
+   * Absent: the page has no Sources.
+   */
+  readonly sources?: () => Promise<SourceLists | null>;
 }
 
 /**

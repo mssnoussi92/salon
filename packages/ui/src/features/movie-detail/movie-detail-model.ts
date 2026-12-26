@@ -15,7 +15,8 @@
 //   Next film walk it. Back from the player on another film opens that film's page in this one's
 //   place (AC10), with the same list, and the grid then lands on it.
 // - Across the accounts the star and the point are the title's, whichever copy is open (US-71 AC7, AC8;
-//   title.ts).
+//   title.ts). Sources lists its copies (AC6, page-sources.ts): one chosen there plays from the title's
+//   minute as its own film, and once it has been begun Back shows its page in this one's place.
 // - ☆ Favourite (US-39 AC1): the film in the library's Favourites (CORE-11b), with its duration
 //   once the details give it (Continue watching words it, 05 §4.5).
 // - Its playability on this device (US-28): US-43's answer for the film, its container and the
@@ -28,7 +29,7 @@
 //   section's categories, read once in the background (categories.ts); with a Sub chip and a
 //   container whose subtitles this device can't show, "Subtitles may not show on this device" (US-44
 //   AC9, TrackService's rule).
-import type { CatalogueService } from '@salon/core/app';
+import type { CatalogueService, SourceCandidate } from '@salon/core/app';
 import {
   itemKeyOf,
   toAppError,
@@ -57,6 +58,7 @@ import { completed, takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, sayRemoved, type ResumePoint } from './resume.ts';
+import { pageSources, type PageSources, type SourceLists } from './page-sources.ts';
 import { pageTitle } from './title.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
 
@@ -106,6 +108,8 @@ export interface MovieDetailModel extends ScreenModel {
   readonly category: ReadableStore<FilmList | null>;
   /** Opens the page of another film of that grid, over this one. */
   openFilm(entry: FilmList['entries'][number]): void;
+  /** The title's copies in the household's accounts (US-71 AC6); null with one account. */
+  readonly sources: PageSources | null;
   /** The app's stream-link warning (US-45a): shown before the link until "Don't show this again". */
   readonly linkWarning: LinkWarning;
   /**
@@ -125,11 +129,18 @@ export interface MovieDetailModel extends ScreenModel {
   back(): void;
 }
 
+interface ChosenCopy {
+  readonly copy: SourceCandidate;
+  readonly list: FilmList | null;
+}
+
 /** What Back brings back: the film the list handed over (the hand-over may hold another by then). */
 interface Saved {
   readonly item: ItemSummary | null;
   /** The grid it was chosen in (US-70 AC2). */
   readonly list?: FilmList | null;
+  /** The copy chosen in Sources, which the player was given, and the grid with it in it (US-71). */
+  readonly chosen?: ChosenCopy | null;
 }
 
 const isSaved = (value: unknown): value is Saved =>
@@ -249,6 +260,38 @@ export function createMovieDetailModel(
     return playback.openExternally(kind, film);
   }
 
+  let copyChosen: ChosenCopy | null = null;
+  const sources = pageSources(title, deps.sources, playCopy);
+
+  /**
+   * A copy of the card is what the person chose, with its own record; one that the finder found
+   * stands for the film on the page (DESIGN.md §7's table).
+   */
+  function playCopy(candidate: SourceCandidate, lists: SourceLists): void {
+    const now = title?.shown.get() ?? null;
+    const base = contextOf();
+    if (now === null || base === null) return;
+    const { accountId, item: film, itemKey, langHint } = candidate;
+    const onCard = now.card.sources.some((copy) => copy.itemKey === itemKey);
+    const startAtSec = onCard
+      ? ctx.services.across?.loaded()?.minuteOf(now.card, itemKey, undefined)?.positionSec
+      : resume.get()?.atSec;
+    const zapList =
+      base.zapList !== undefined && onCard
+        ? lists.listWith(base.zapList, candidate, base.accountId)
+        : base.zapList;
+    copyChosen = onCard ? { copy: candidate, list: zapList ?? null } : null;
+    deps.player.play(ctx.navigation, {
+      accountId,
+      item: film,
+      itemKey,
+      langHint,
+      ...(startAtSec === undefined ? {} : { startAtSec }),
+      ...(onCard ? {} : { origin: now.copy }),
+      ...(zapList === undefined ? {} : { zapList }),
+    });
+  }
+
   const read = readCategories(catalogue, 'movie');
   const languages = itemLanguages(read.categories, item);
   const { tracks } = ctx.services;
@@ -256,6 +299,21 @@ export function createMovieDetailModel(
     [item, languages.tags],
     ([film, tags]) => film !== null && tracks?.subtitlesMayNotShow(film, tags) === true,
   );
+
+  /** Back from a copy chosen in Sources: once it was begun the film is that copy's, and so is its page. */
+  function backOn({ copy: { accountId, item: film, itemKey }, list }: ChosenCopy): boolean {
+    const across = ctx.services.across?.loaded() ?? null;
+    const card = across?.cardMemory.of(itemKey);
+    if (across === null || card === undefined) return false;
+    if (across.cards.begun(card)?.copy.itemKey !== itemKey) return false;
+    handoff.item = film;
+    handoff.account = accountId;
+    handoff.list = list;
+    handoff.shown = null;
+    const acc = accountId === page?.id ? params[ACCOUNT_PARAM] : accountId;
+    ctx.navigation.navigate(accountPath(moviePath(film.id), acc, ''), { replace: true });
+    return true;
+  }
 
   const favourite = createFavourite(ctx, {
     kind: 'movie',
@@ -316,6 +374,8 @@ export function createMovieDetailModel(
       ctx.navigation.navigate(accountPath(moviePath(entry.item.id), acc, ''));
     },
 
+    sources,
+
     linkWarning: deps.links ?? createLinkWarning(),
 
     resolveLink() {
@@ -335,7 +395,7 @@ export function createMovieDetailModel(
     },
 
     snapshot(): Saved {
-      return { item: given.get(), list: category.get() };
+      return { item: given.get(), list: category.get(), chosen: copyChosen };
     },
 
     restore(saved) {
@@ -354,6 +414,7 @@ export function createMovieDetailModel(
         ctx.navigation.navigate(path, { replace: true });
         return;
       }
+      if (isSaved(saved) && saved.chosen != null && backOn(saved.chosen)) return;
       if (!isSaved(saved) || saved.item === null || given.get() !== null) return;
       if (saved.item.id !== id) return;
       given.set(saved.item);
@@ -364,6 +425,7 @@ export function createMovieDetailModel(
       disposed = true;
       running?.abort();
       read.stop();
+      sources?.dispose();
       title?.dispose();
       for (const stop of stops.splice(0)) stop();
     },

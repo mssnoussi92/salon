@@ -19,7 +19,15 @@ import { progressFacts } from '../browse/markers.ts';
 import { resumePointOf, samePoint, type ResumePoint } from './resume.ts';
 import type { DetailAccount } from './types.ts';
 
+/** The page's copy, and the card it is on. */
+export interface ShownCopy {
+  readonly card: TitleCard;
+  readonly copy: AccountItem;
+}
+
 export interface PageTitle {
+  /** Null until the item is known. */
+  readonly shown: ReadableStore<ShownCopy | null>;
   /** Any copy of the title has the star. */
   readonly starred: ReadableStore<boolean>;
   /** The star of the title, `extras` kept with this page's copy. Rejects when it wasn't saved. */
@@ -52,8 +60,7 @@ export function pageTitle(
   if (lists === null || !lists.byTitle.get()) return null;
   const { cards, cardMemory, library } = lists;
 
-  /** The page's copy, and the card it is on. */
-  const shown = derived([item, active], ([film, account]) => {
+  const shown = derived([item, active], ([film, account]): ShownCopy | null => {
     if (film === null || account === null) return null;
     const { id: accountId, libraryKey } = account;
     const itemKey = itemKeyOf(libraryKey, kind, film.id);
@@ -96,6 +103,8 @@ export function pageTitle(
   ] as readonly ReadableStore<unknown>[];
 
   return {
+    shown,
+
     starred: derived(starStores, () => {
       const now = shown.get();
       if (now === null) {
