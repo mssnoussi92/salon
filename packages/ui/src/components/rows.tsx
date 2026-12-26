@@ -114,7 +114,6 @@ export interface CategoryRowProps {
 
 /** A category of the rail (05 §3.3: 64 TV px, one line). */
 export function CategoryRow(props: CategoryRowProps) {
-  const { t } = useTranslator();
   const selected = props.selected === true;
   return (
     <button

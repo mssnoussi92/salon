@@ -13,7 +13,6 @@ import { appFontCss, latinFontLoaded } from '../styles/test-support.ts';
 import tokensCss from '../styles/tokens.css?raw';
 import artworkStyles from './artwork.module.css';
 import badgeStyles from './badges.module.css';
-import cardStyles from './cards.module.css';
 import { PosterCard } from './cards.tsx';
 import type { ControlBinding } from './control.ts';
 import { kit, unmountKits } from './test-support.tsx';

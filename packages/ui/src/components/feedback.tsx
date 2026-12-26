@@ -6,7 +6,6 @@ import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FocusZone } from '../shell/focus/index.ts';
 import { Button, type ButtonVariant } from './button.tsx';
-import { cx } from './control.ts';
 import styles from './feedback.module.css';
 
 /** One button of a panel or an empty state. */
