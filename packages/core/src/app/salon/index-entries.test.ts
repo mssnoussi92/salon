@@ -8,6 +8,8 @@ import type { SalonRail, SalonRailVisit } from './types.ts';
 
 afterEach(closeTitles);
 
+const YEARS: readonly string[] = ['movie/all/2026', 'movie/all/2025', 'movie/all/2024'];
+
 async function setup(panels: Readonly<Record<number, Panel>>, o: IndexedOptions = {}) {
   const s = await setupIndexed(panels, { ...o, railAsks: true });
   /** The section is opened, stays open for `ms`, and is left. */
@@ -39,7 +41,7 @@ describe('the presets', () => {
     });
     const first = await visit();
     // After the years, before the languages; the dubbed ones with the Arabic entries.
-    expect(first.slice(0, 2)).toEqual(['movie/all/top', 'movie/ar/dubbed']);
+    expect(first.slice(0, 5)).toEqual([...YEARS, 'movie/all/top', 'movie/ar/dubbed']);
     expect(first.filter((id) => id.endsWith('/top'))).toHaveLength(1);
 
     const rail = rails.movie.open();
@@ -57,6 +59,24 @@ describe('the presets', () => {
     const arabic = cards.open(dubbed);
     await passing(t, 1_000);
     expect(cardsNow(t, arabic)).toEqual(['1:2']);
+  });
+
+  it('the three years are there at the first opening, and those that nobody has leave at the next', async () => {
+    const { t, rails, visit, cards, entry } = await setup({
+      1: { 'FR | ACTION': ['Larkhollow (2025)'] },
+      2: { 'FR | ACTION': ['Mossgate (2019)'] },
+    });
+    const rail = rails.movie.open();
+    await passing(t, 200);
+    expect(idsOn(railOf(rail)).slice(0, 3)).toEqual(YEARS);
+    // None leaves while the rail is there, whatever the indexes say.
+    await passing(t, 6_000);
+    expect(idsOn(railOf(rail)).slice(0, 3)).toEqual(YEARS);
+    rail.close();
+    expect((await visit()).filter((id) => YEARS.includes(id))).toEqual(['movie/all/2025']);
+    const year = cards.open(await entry('movie/all/2025'));
+    await passing(t, 1_000);
+    expect(cardsNow(t, year)).toHaveLength(1);
   });
 
   it('leave at the next opening once every account has said that it has none', async () => {
@@ -94,7 +114,7 @@ describe('what no list names', () => {
     ],
   };
 
-  it('a year and a genre that an index knows are there at the next opening, and no row comes before', async () => {
+  it('a genre that an index knows is there at the next opening, and no row comes before', async () => {
     const { t, rails, visit, cards, entry } = await setup({ 1: panel });
     const rail = rails.movie.open();
     await passing(t, 200);
@@ -106,7 +126,7 @@ describe('what no list names', () => {
     await passing(t, 5_000);
     const before = idsOn(railOf(rail));
     expect(new Set(seen.map((one) => idsOn(one).join())).size).toBe(1);
-    expect(before).not.toContain('movie/all/2025');
+    expect(before).not.toContain('movie/fr/comedy');
     rail.close();
 
     expect(await visit()).toEqual([

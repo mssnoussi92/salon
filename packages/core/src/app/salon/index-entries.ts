@@ -5,8 +5,8 @@
 // - **Nothing waits for an index.** The rail is decided from the names, and once it is settled the indexes
 //   are asked for what it lacks. What they find is kept in memory, and is there at the next opening: no
 //   row comes under the finger or the focus. Only a year in one language, which is no row, comes at once.
-// - **"Top rated" and "Dubbed into Arabic"** (US-64's presets) are there as soon as an account has an
-//   index, and leave once every account has said that it has none (US-64 AC2). The others are there only
+// - **The three years, "Top rated" and "Dubbed into Arabic"** are there as soon as an account has an index,
+//   and leave once every account has said that it has none (US-64 AC2). The others are there only
 //   once an index has said so: no entry is empty (AC3).
 // - **Few questions, one at a time:** an account is asked only what nobody has found yet, one title a
 //   question, and for the genres of a language one question in all. Accounts with the same lists are asked
@@ -73,7 +73,11 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
     SMART_PAGES.answerMs,
   );
   const asked = askedAccounts(deps);
-  const presets = [salonCategory(kind, 'all', 'top').id, salonCategory(kind, 'ar', 'dubbed').id];
+  /** There before an index has said so: the years of OD-29, which the rail counts, and US-64's presets. */
+  const isPreset = ({ group, about }: SalonCategory): boolean =>
+    group === 'all'
+      ? about === 'top' || typeof about === 'number'
+      : group === 'ar' && about === 'dubbed';
 
   /** What `found` and `said` were drawn from. */
   let from = '';
@@ -136,9 +140,11 @@ export function createIndexEntries(kind: TitleKind, deps: IndexEntriesDeps): Ind
       let is = known.get(id);
       if (is === undefined) {
         const category = salonCategoryOf(id);
-        const isPreset = canAsk && presets.includes(id) && !isNowhere(id);
         if (category === undefined || !mayShow(category)) is = 'no';
-        else is = isPreset || (canAsk && found.has(id)) ? 'there' : 'may';
+        else {
+          const isThere = found.has(id) || (isPreset(category) && !isNowhere(id));
+          is = canAsk && isThere ? 'there' : 'may';
+        }
         known.set(id, is);
       }
       return is;
