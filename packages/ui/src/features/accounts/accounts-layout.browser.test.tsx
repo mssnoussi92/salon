@@ -57,7 +57,8 @@ for (const [mode, width, height] of SCREENS) {
         if (mode === 'touch') return;
         expect(s.focused()).toBe('list');
         expectFocusShown(mode);
-        expect((await walk(s, 'down', mode)).at(-1)).toBe('remove-all');
+        const stops = await walk(s, 'down', mode);
+        expect(stops[stops.length - 1]).toBe('remove-all');
         await walk(s, 'up', mode);
         expect(s.focused()).toBe('add');
       });
@@ -84,7 +85,7 @@ it('Rename at 344 px: the field is as wide as its sheet, never wider (#96)', asy
   sync(() => s.button('Renommer', s.dialog() ?? document).click());
   await atRest();
   const dialog = s.dialog();
-  const field = dialog?.querySelector('input');
+  const field = dialog?.querySelector('input')?.parentElement;
   if (dialog === null || field === null || field === undefined) throw new Error('no field');
   const box = field.getBoundingClientRect();
   const save = s.button('Enregistrer', dialog).getBoundingClientRect();
