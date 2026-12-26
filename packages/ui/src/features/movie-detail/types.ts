@@ -1,15 +1,22 @@
 // What the film detail feature takes and keeps (US-27). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
 // FE-3's own, not CORE-01 contracts.
+import type { CardCopies, TitleCard } from '@salon/core/app';
 import type { AccountId, ItemSummary } from '@salon/core/domain';
-import type { ReadableStore } from '@salon/core/ports';
+import type { PlayOrigin, ReadableStore } from '@salon/core/ports';
 import type { PageAccount } from '../../shell/types.ts';
 import type { FilmList, LastShown } from '../browse/types.ts';
-import type { FilmLauncher } from '../player/types.ts';
+import type { FilmLauncher, PlayerSources } from '../player/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
 /** The page's account, as Play needs it: the one in use, or the one its route names (US-69). */
 export type DetailAccount = PageAccount;
+
+/** What the pages take of the other sources' parts, a lazy chunk; null when it didn't load. */
+export interface SourceLists extends Pick<PlayerSources, 'listWith'> {
+  /** The copies of `card` beside `open`, and the accounts that have none (`createCardCopies`). */
+  copies(card: TitleCard, open: PlayOrigin): CardCopies;
+}
 
 /** What `movieDetailFeature` takes from the composition root. The catalogue comes through AppServices. */
 export interface MovieDetailDeps {
@@ -24,6 +31,11 @@ export interface MovieDetailDeps {
    * Absent: the feature keeps its own, for the page.
    */
   readonly links?: LinkWarning;
+  /**
+   * The copies of a title in the household's accounts (US-71 AC6), a chunk loaded when Sources opens.
+   * Absent: the page has no Sources.
+   */
+  readonly sources?: () => Promise<SourceLists | null>;
 }
 
 /**
