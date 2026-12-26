@@ -576,7 +576,7 @@ describe('nothing moves', () => {
       1: { 'FR | ACTION': copies(10_000, ''), 'FR | ACTION 4K': copies(20_000, ' 4K') },
       2: { 'FR | ACTION': [{ id: '1', name: 'Larkhollow (2021)', added: 1 }] },
     };
-    // Alone, beside another index, and with the lists of an account behind it.
+    // Beside another index, and with the lists of an account behind it.
     for (const indexed of [[1, 2], [1]]) {
       const { t, open } = await setupIndexed(panels, {
         indexed,
@@ -589,7 +589,7 @@ describe('nothing moves', () => {
       }
       await passing(t, 5_000);
       const { rows, reading } = readyIn(visit);
-      expect(rows.length).toBeLessThan(131);
+      expect(rows).toHaveLength(101);
       expect(namesOf(rows)).toContain('Larkhollow (2021)');
       expect(reading.rest).toBe('over');
       closeTitles();
