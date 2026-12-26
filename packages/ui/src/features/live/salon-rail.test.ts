@@ -80,6 +80,11 @@ describe('the names', () => {
     expect(name('live/ar/general', 'eg')).toBe('Arabic · General · Egypt');
   });
 
+  it('a language that is not said is short in the rail, so that the theme stays in sight', () => {
+    expect(name('live/unsaid/sport', undefined, true, liveFr)).toBe('Sans langue · Sport');
+    expect(name('live/unsaid/sport', undefined, false, liveFr)).toBe('Langue non indiquée · Sport');
+  });
+
   it('every language, theme and country that Live TV can have has its words', () => {
     const themes = [
       ...['general', 'news', 'sport', 'cinema', 'kids', 'documentary', 'music', 'religion'],

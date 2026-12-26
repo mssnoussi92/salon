@@ -27,8 +27,10 @@ import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
   type LoadGroupedParts,
+  type LoadSalonChoices,
   type LoadSalonLive,
 } from './grouped-live.ts';
+import { createSalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveParts } from './salon-live-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
@@ -62,6 +64,19 @@ const log: Logger = {
   error() {},
 };
 
+/** salon-library's settings, in memory. */
+function settingsDb() {
+  const kept = new Map<string, { readonly key: string; readonly value?: unknown }>();
+  return {
+    kept,
+    get: (_store: string, key: string) => Promise.resolve(kept.get(key)),
+    put: (_store: string, record: { readonly key: string }) => {
+      kept.set(record.key, record);
+      return Promise.resolve();
+    },
+  };
+}
+
 /** The root's parts, with `count` accounts saved: no category is asked for. */
 function deps(count: number) {
   const accounts = writable([view(A, 1), view(B, 2)].slice(0, count));
@@ -93,6 +108,7 @@ function deps(count: number) {
       showAdult: writable(false),
     },
     records: {},
+    salon: { db: settingsDb() },
     lastChannel: writable(null),
     playback: writable({ s: 'idle' }),
     device: {
@@ -163,7 +179,7 @@ describe('the slot in the first download', () => {
     const loader = fakeLoader();
     const stop = vi.fn();
     const live = { dispose: stop } as unknown as SalonLiveParts;
-    const createSalonLive = vi.fn(() => Promise.resolve(live));
+    const createSalonLive = vi.fn(() => live);
     const loadSalon = vi.fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive }));
     const slot = createGroupedLiveSlot(given, loader.load, loadSalon);
     // One saved account: Live TV is its own, as before.
@@ -181,12 +197,45 @@ describe('the slot in the first download', () => {
     warnings.length = 0;
     const live = { dispose: vi.fn() } as unknown as SalonLiveParts;
     const loadSalon = vi
-      .fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive: () => Promise.resolve(live) }))
+      .fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive: () => live }))
       .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
     const slot = createGroupedLiveSlot(deps(2).given, fakeLoader().load, loadSalon);
     expect(await slot.live.salon?.()).toBeNull();
     expect(warnings).toEqual(['grouped live: Salon’s categories did not load']);
     expect(await slot.live.salon?.()).toBe(live);
+  });
+
+  it('what the household chose about them: one instance for Live TV and Settings, read again after an import', async () => {
+    const { given, accounts } = deps(1);
+    const loadChoices = vi.fn<LoadSalonChoices>(() => Promise.resolve({ createSalonChoicesPart }));
+    const live = { dispose: vi.fn() } as unknown as SalonLiveParts;
+    const createSalonLive = vi.fn(() => live);
+    const slot = createGroupedLiveSlot(
+      given,
+      fakeLoader().load,
+      () => Promise.resolve({ createSalonLive }),
+      loadChoices,
+    );
+    // One saved account: no list of Salon's, so nothing to show again.
+    expect(await slot.choices.get()).toBeNull();
+    await slot.choices.reload();
+    expect(loadChoices).not.toHaveBeenCalled();
+    accounts.set([view(A, 1), view(B, 2)]);
+    const [choices] = await Promise.all([slot.choices.get(), slot.live.salon?.()]);
+    expect(createSalonLive).toHaveBeenCalledWith(
+      expect.objectContaining({ choices }),
+      expect.anything(),
+    );
+    expect(loadChoices).toHaveBeenCalledOnce();
+    await choices?.hide('live/ar/sport');
+    const { kept } = given.salon.db as unknown as ReturnType<typeof settingsDb>;
+    expect(kept.get('smart.categories')).toMatchObject({ value: { hidden: ['live/ar/sport'] } });
+    kept.set('smart.categories', {
+      key: 'smart.categories',
+      value: { own: [], hidden: ['live/fr/news'] },
+    });
+    await slot.choices.reload();
+    expect(choices?.value.get().hidden).toEqual(['live/fr/news']);
   });
 
   it('stopped while the chunk loads: nothing is made', async () => {
