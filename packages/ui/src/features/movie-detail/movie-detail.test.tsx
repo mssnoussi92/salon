@@ -4,7 +4,7 @@
 // panels (05 §4.14), the page opened by its path (Home, a reload), a revalidation, leaving, and
 // Back to the grid's poster.
 import { appError, AppFailure, itemKeyOf, type MovieDetail } from '@salon/core/domain';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { movieEn } from './messages.en.ts';
 import {
@@ -42,7 +42,11 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     expect(d.writes[d.writes.length - 1]).toBe('#/movie/42');
     expect(title(d)).toBe('Film 42');
     expect(d.facts()).toBe('2021, rated 7.2');
-    expect(d.host.querySelectorAll('img')).toHaveLength(1);
+    // The picture's turn comes from the image queue, a moment after the words.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(d.host.querySelectorAll('img')).toHaveLength(1);
+    });
     expect(d.catalogue.movieDetail).toHaveBeenCalledTimes(1);
     expect(d.catalogue.movieDetail).toHaveBeenCalledWith(
       '42',

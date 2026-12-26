@@ -95,13 +95,14 @@ interface WallProgress {
 }
 
 /**
- * A single line whose middle gives way: `gives` shortens with an ellipsis, down to nothing, and what stands
- * around it stays: an episode's hour, an account's name. The three make the line as they are; the commas are
- * at the start of the last two.
+ * A single line whose middle gives way: the parts of `gives` go whole, the last one first; the first one
+ * shortens with an ellipsis, and goes too when only a letter or two would be left. What stands around them
+ * stays: an episode's hour, an account's name. All make the line as they are; each has its own comma, at
+ * its start.
  */
 export interface YieldingLine {
   readonly before: string;
-  readonly gives: string;
+  readonly gives: readonly string[];
   readonly after: string;
 }
 
