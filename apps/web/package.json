@@ -9,10 +9,12 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:android": "vite build --config vite.android.config.ts",
     "build:test": "vite build --mode test"
   },
   "dependencies": {
     "@salon/core": "workspace:*",
+    "@salon/platform-android": "workspace:*",
     "@salon/platform-web": "workspace:*",
     "@salon/ui": "workspace:*",
     "preact": "catalog:"
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@babel/core": "catalog:",
     "@preact/preset-vite": "catalog:",
+    "@salon/test-fixtures": "workspace:*",
     "@salon/tools": "workspace:*",
     "vite": "catalog:"
   }

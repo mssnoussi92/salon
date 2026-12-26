@@ -5,9 +5,7 @@
 import type { IndexPlace } from '@salon/core/data';
 import type { Account } from '@salon/core/domain';
 import type { Clock, Unsubscribe } from '@salon/core/ports';
-
-/** `Platform.companionBaseUrl()` on the web: same origin, so no new host (US-58 AC1). */
-export const WEB_COMPANION_BASE_URL = '/api/v1';
+import { WEB_COMPANION_BASE_URL } from './platform/companion-base.ts';
 
 /** Undefined until a build's answer has put an index in the account's record (CORE-16). */
 export function indexPlaceOf(

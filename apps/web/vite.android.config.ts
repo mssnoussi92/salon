@@ -1,0 +1,50 @@
+// The Android app's page (AND-03; ADR-0021 §2): the web app's build with its own entry, data worker and
+// platform pieces, into dist/android, which the APK packs as it is (apps/android).
+//   pnpm --filter @salon/web build:android
+// One page in one APK: no /r/<buildId>/, no .gz, and no update from the server.
+import { fileURLToPath } from 'node:url';
+import { defineConfig, type Plugin } from 'vite';
+import { appConfig } from './vite.config.ts';
+
+const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+/** What app.ts and companion.ts take from src/platform: both files give way to the one below. */
+const WEB_PLATFORM = [file('src/platform/index.ts'), file('src/platform/companion-base.ts')];
+const ANDROID_PLATFORM = file('src/android/platform.ts');
+const WEB_ENTRY = 'src="/src/main.ts"';
+
+function androidPage(): Plugin {
+  const replaced = new Set<string>();
+  return {
+    name: 'salon:android-page',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (importer === undefined || !source.includes('/platform/')) return null;
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+      if (found === null || !WEB_PLATFORM.includes(found.id)) return null;
+      replaced.add(found.id);
+      return ANDROID_PLATFORM;
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        if (!html.includes(WEB_ENTRY)) throw new Error(`index.html has no ${WEB_ENTRY}`);
+        return html.replace(WEB_ENTRY, 'src="/src/android/main.ts"');
+      },
+    },
+    // Without this the page would call the provider itself, and the CSP would refuse each request.
+    buildEnd(error) {
+      if (error === undefined && replaced.size < WEB_PLATFORM.length) {
+        throw new Error('nothing imports src/platform: the page would have the web’s pieces');
+      }
+    },
+  };
+}
+
+export default defineConfig(
+  appConfig({
+    dir: 'android',
+    base: () => '/',
+    plugins: [androidPage()],
+    define: (buildId) => ({ 'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId) }),
+  }),
+);

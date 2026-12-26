@@ -15,7 +15,8 @@
     "smoke-*/**/*",
     "*.ts",
     "../vitest.config.ts",
-    "../apps/web/vite.config.ts"
+    "../apps/web/vite.config.ts",
+    "../apps/web/vite.android.config.ts"
   ],
   "exclude": ["gate0-probe", "eslint-rules/fixtures"]
 }

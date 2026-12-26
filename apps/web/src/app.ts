@@ -59,7 +59,6 @@ import {
   adultCategoryRule,
   createCatalogueService,
   createCatalogueTiming,
-  createCompanionClient,
   createContentLanguageService,
   createDiagnosticsService,
   createFailureClassifier,
@@ -92,11 +91,7 @@ import {
   goesByTitle,
 } from '@salon/core/app';
 import {
-  CAPABILITY_TABLE,
-  KEY_MAP_TABLE,
   actionForKey,
-  capabilityProfileFor,
-  keyMapFor,
   subtitleFilesFor,
   subtitleGapsFor,
   tellsPictureSize,
@@ -109,15 +104,10 @@ import {
 } from '@salon/core/ports';
 import { connectDataWorker, type DataWorkerPort } from '@salon/core/worker';
 import {
-  createFetchTransport,
-  createHlsjsEngineFactory,
-  createHtml5EngineFactory,
   createIdbStorage,
   createPointerActivity,
   createVideoHost,
   createWebClock,
-  createWebExternalPlayer,
-  createWebLifecycle,
   type IdbStorage,
 } from '@salon/platform-web';
 import {
@@ -134,7 +124,6 @@ import {
   createGroupedZapLists,
   createI18n,
   createImagePipeline,
-  createInputSource,
   createLinkWarning,
   createPressFeedback,
   createShell,
@@ -181,7 +170,7 @@ import {
   type StartedAccounts,
 } from './accounts.ts';
 import { createBackupSlot } from './backup.ts';
-import { afterFirstPaint, indexPlaceOf, WEB_COMPANION_BASE_URL } from './companion.ts';
+import { afterFirstPaint, indexPlaceOf } from './companion.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
 import {
@@ -189,7 +178,21 @@ import {
   createLastChannelSetting,
   createStartSetting,
 } from './stored-setting.ts';
-import { webDevice } from './platform/device.ts';
+import {
+  CAPABILITY_TABLE,
+  KEY_MAP_TABLE,
+  WEB_COMPANION_BASE_URL,
+  capabilityProfileFor,
+  createCompanionClient,
+  createFetchTransport,
+  createHlsjsEngineFactory,
+  createHtml5EngineFactory,
+  createInputSource,
+  createWebExternalPlayer,
+  createWebLifecycle,
+  keyMapFor,
+  webDevice,
+} from './platform/index.ts';
 import {
   createPageSession,
   createRedactor,
