@@ -31,5 +31,5 @@
   right: 0;
   display: block;
   padding-block-start: var(--space-7);
-  background-image: linear-gradient(to top, var(--color-scrim-strong), var(--color-scrim-clear));
+  background-image: linear-gradient(to top, var(--color-veil-strong), var(--color-veil-clear));
 }

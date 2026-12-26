@@ -175,7 +175,7 @@
   bottom: 0;
   inline-size: 100%;
   block-size: 4.375rem;
-  background-image: linear-gradient(to top, var(--color-veil), var(--color-scrim-clear));
+  background-image: linear-gradient(to top, var(--color-veil), var(--color-veil-clear));
   opacity: 0.85;
 }
 
@@ -303,7 +303,7 @@
   background-image: radial-gradient(
     ellipse closest-side,
     var(--color-glow),
-    var(--color-scrim-clear)
+    var(--color-veil-clear)
   );
   content: '';
   opacity: 0.5;
@@ -395,7 +395,7 @@
   inline-size: var(--past);
   block-size: 100%;
   border-radius: 1.375rem 0 0 1.375rem;
-  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  background-image: linear-gradient(to right, var(--color-veil-clear), var(--color-glow));
   content: '';
   opacity: 0.5;
 }

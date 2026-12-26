@@ -92,8 +92,8 @@
   padding-inline-end: var(--space-6);
   background-image: linear-gradient(
     to bottom,
-    var(--color-scrim-clear),
-    var(--color-scrim) 4.5rem,
-    var(--color-scrim-strong)
+    var(--color-veil-clear),
+    var(--color-veil-mid) 4.5rem,
+    var(--color-veil-strong)
   );
 }

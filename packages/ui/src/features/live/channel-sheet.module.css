@@ -87,7 +87,7 @@
   left: 0;
   z-index: -1;
   inline-size: calc(100% * var(--past, 0));
-  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  background-image: linear-gradient(to right, var(--color-veil-clear), var(--color-glow));
   content: '';
   opacity: 0.5;
 }

@@ -18,7 +18,6 @@ import {
 import styles from './cards.module.css';
 import {
   ChannelTile,
-  ChannelTileSkeleton,
   ContinueCard,
   PosterCard,
   PosterCardSkeleton,
@@ -390,7 +389,7 @@ describe('PosterCard and ContinueCard', () => {
     k.show(
       <>
         <PosterCardSkeleton />
-        <ChannelTileSkeleton />
+        <PosterCardSkeleton words={false} />
       </>,
     );
     const skeletons = k.host.querySelectorAll(`.${cls(styles, 'skeleton')}`);

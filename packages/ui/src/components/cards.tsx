@@ -255,16 +255,6 @@ export function ChannelTile(props: ChannelTileProps) {
   );
 }
 
-/** A channel tile's skeleton. */
-export function ChannelTileSkeleton() {
-  return (
-    <span class={styles.skeleton} aria-hidden="true">
-      <Skeleton class={styles.wideSkeleton} />
-      <Skeleton shape="text" short class={styles.textSkeleton} />
-    </span>
-  );
-}
-
 export interface SectionTileProps extends FocusableProps {
   readonly icon: IconName;
   /** "Live TV", "Movies": interface words, never truncated. */

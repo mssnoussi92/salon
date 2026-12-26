@@ -798,7 +798,7 @@
   background-image: radial-gradient(
     ellipse closest-side,
     var(--color-glow),
-    var(--color-scrim-clear)
+    var(--color-veil-clear)
   );
   content: '';
   opacity: 0.5;
@@ -882,7 +882,7 @@
   left: 0;
   inline-size: calc(100% * var(--past));
   block-size: 100%;
-  background-image: linear-gradient(to right, var(--color-scrim-clear), var(--color-glow));
+  background-image: linear-gradient(to right, var(--color-veil-clear), var(--color-glow));
   content: '';
   opacity: 0.5;
 }

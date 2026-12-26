@@ -22,7 +22,6 @@ export { Button, ToggleButton } from './button.tsx';
 export type { ButtonProps, ButtonVariant, ToggleButtonProps } from './button.tsx';
 export {
   ChannelTile,
-  ChannelTileSkeleton,
   ContinueCard,
   PosterCard,
   PosterCardSkeleton,
