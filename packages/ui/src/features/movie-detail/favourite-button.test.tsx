@@ -17,7 +17,6 @@ import {
   stopShows,
 } from '../series-detail/test-support.tsx';
 import { movieEn } from './messages.en.ts';
-import styles from './movie-detail.module.css';
 import {
   ACCOUNT,
   cached,
@@ -26,6 +25,7 @@ import {
   deferred,
   detail,
   detailCatalogue,
+  phone,
   settle,
   startDetail,
   stopDetails,
@@ -76,11 +76,11 @@ describe('on the film page (05 §4.8)', () => {
       library: library.service,
     });
     await d.choose(chosenFilm('42'));
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     expect(pressed()).toBe('false');
     expect(favourite().star).toBe('star');
     d.press('right');
-    expect(d.focused()).toBe('favourite');
+    expect(d.focused()).toBe('wall/favourite');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -96,7 +96,7 @@ describe('on the film page (05 §4.8)', () => {
       durationSec: 6120,
     });
     // The focus stays on it, so OK again takes it back.
-    expect(d.focused()).toBe('favourite');
+    expect(d.focused()).toBe('wall/favourite');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -104,9 +104,9 @@ describe('on the film page (05 §4.8)', () => {
     expect(library.service.favourites.movie.get()).toEqual([]);
     expect(library.stored.has(FILM)).toBe(false);
     expect(toast()).toBe(movieEn['movie.favourite.removed']);
-    // Up from it reaches ‹ Back, Left goes back to Play.
+    // Left goes back to Play.
     d.press('left');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
   });
 
   it('shows a favourite as one, and a click takes it out (desktop)', async () => {
@@ -120,12 +120,8 @@ describe('on the film page (05 §4.8)', () => {
     expect(library.service.isFavourite(FILM)).toBe(false);
   });
 
-  it('the phone: a tap, the button on the line under the full-width Play', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+  it('the phone: a tap on the small key beside Play in the slot', async () => {
+    phone();
     const library = testLibrary();
     const d = await startDetail({
       uiMode: 'touch',
@@ -133,9 +129,7 @@ describe('on the film page (05 §4.8)', () => {
       library: library.service,
     });
     await d.choose(chosenFilm('42'));
-    const play = d.button(movieEn['movie.play']);
-    expect(play.classList.contains(styles['actionWide'] ?? 'none')).toBe(true);
-    expect(play.nextElementSibling).toBe(favourite().button);
+    expect(favourite().button.closest('[data-focus-id$="/slot"]')).not.toBeNull();
     sync(() => favourite().button.click());
     await settle();
     expect(pressed()).toBe('true');
@@ -149,7 +143,7 @@ describe('on the film page (05 §4.8)', () => {
     const d = await startDetail({ uiMode: 'desktop', catalogue, library: library.service });
     await d.open('/movie/42');
     d.press('right');
-    expect(d.focused()).toBe('favourite');
+    expect(d.focused()).toBe('wall/favourite');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -169,8 +163,10 @@ describe('on the film page (05 §4.8)', () => {
     const d = await startDetail({ catalogue, library: testLibrary().service });
     // What the library saved: the clean title only, as Favourites hands it over.
     await d.choose(chosenFilm('42', { name: 'Film 42', rating: undefined as never }));
-    expect(d.text()).toContain(`${movieEn['movie.raw.name']}FR - Film 42 (2021) [MULTI]`);
-    expect(d.host.querySelector('h1')?.textContent).toBe('Film 42');
+    expect(d.title()).toBe('Film 42');
+    expect(await d.about()).toContain(
+      `${movieEn['movie.raw.name']}FR - Film 42 (2021) [MULTI]`,
+    );
   });
 
   it('saves the list’s name when the details’ says less, so Favourites shows its chips (US-29b)', async () => {
@@ -220,12 +216,12 @@ describe('on the film page (05 §4.8)', () => {
     expect(toast()).toBe('Ajouté aux favoris');
   });
 
-  it('without a library there is no button, and Right from Play stays', async () => {
+  it('without a library there is no button: Right from Play is More', async () => {
     const d = await startDetail({ uiMode: 'desktop', catalogue: answeringFilm() });
     await d.choose(chosenFilm('42'));
     expect(favourite).toThrow();
     d.press('right');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/options');
   });
 });
 
@@ -245,9 +241,9 @@ describe('on the series page (05 §4.9)', () => {
       library: library.service,
     });
     await s.choose(chosenShow('42'));
-    expect(s.focused()).toBe('main');
+    expect(s.focused()).toBe('wall/main');
     s.press('right');
-    expect(s.focused()).toBe('favourite');
+    expect(s.focused()).toBe('wall/favourite');
     await s.ok();
     expect(pressed()).toBe('true');
     expect(library.service.favourites.series.get().map((record) => record.itemKey)).toEqual([
@@ -266,9 +262,9 @@ describe('on the series page (05 §4.9)', () => {
     });
     await s.choose(chosenShow('42'));
     expect(s.focused()).toBe('retry');
-    expect(() => s.button('Play S01E01')).toThrow();
+    expect(() => s.button('Play S1 E1')).toThrow();
     s.press('up');
-    expect(s.focused()).toBe('favourite');
+    expect(s.focused()).toBe('wall/favourite');
     await s.ok();
     expect(library.service.isFavourite(SERIES)).toBe(true);
   });

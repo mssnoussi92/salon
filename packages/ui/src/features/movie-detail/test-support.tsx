@@ -41,6 +41,7 @@ import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import wallStyles from '../../shell/stage/wall.module.css';
 import { warmUp } from '../../shell/test-support.tsx';
 import type {
   AccountPages,
@@ -69,6 +70,7 @@ import { movieDetailFeature, type MovieDetailFeature } from './index.ts';
 import type { DetailAccount } from './types.ts';
 
 export { ACCOUNT, cached, categories, deferred, films } from '../browse/test-support.tsx';
+export { phone } from '../../shell/test-support.tsx';
 export { settle, sync };
 
 // The film page's chunk, with the grid's and the player's (registered by their supports), before
@@ -78,8 +80,6 @@ warmUp(
   () => import('./tv-film.tsx'),
   () => import('./page-film.tsx'),
   () => import('../../shell/tv/tv-frame.tsx'),
-  () => import('../../shell/touch/touch-stage.tsx'),
-  () => import('../../shell/desktop/desktop-stage.tsx'),
 );
 
 export interface DetailCatalogue extends FakeCatalogue {
@@ -282,12 +282,22 @@ export interface Detail {
   index(): number | undefined;
   /** The screen's text and its frame's, without the dialogs'. */
   text(): string;
-  /** What stands on the TV's wall, without the isolates. */
+  /** The page's title: on the wall, or under the window on touch; null while it waits. */
+  title(): string | null;
+  /** Its line of facts, on touch the parts it is made of. */
+  facts(): string;
+  /** What stands on the wall, without the isolates. */
   wall(): string;
+  /** Opens "About this film" by its plot, says its text and leaves it open. */
+  about(): Promise<string>;
   /** How high the TV's table stands (05 §3.2). */
   table(): string | null | undefined;
   stop(): void;
 }
+
+/** An element's text without the isolates, its non-breaking spaces as plain ones. */
+const plain = (el: Element | null): string =>
+  (el?.textContent ?? '').replace(/[\u2068\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' ');
 
 const running: Detail[] = [];
 
@@ -392,6 +402,18 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     },
     index: () => engine.focused.get()?.index,
     text: () => host.textContent ?? '',
+    title: () => plain(host.querySelector('main h1, [data-focus-id$="/wall/says"] h1')) || null,
+    facts: () =>
+      plain(
+        host.querySelector(
+          `[data-focus-id$="/wall/says"] .${wallStyles['facts'] ?? 'none'}, [data-focus-id$="/page"] h1 + p`,
+        ),
+      ),
+    async about() {
+      sync(() => host.querySelector<HTMLElement>('[data-focus-id$="/plot"]')?.click());
+      await settle();
+      return plain(document.querySelector('[role="dialog"]'));
+    },
     wall: () =>
       [...host.querySelectorAll('[data-focus-id$="/wall/says"] > *')]
         .map((part) => part.textContent ?? '')

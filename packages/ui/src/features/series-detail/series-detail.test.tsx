@@ -5,11 +5,8 @@
 // panels (05 §4.14, §4.15), the page opened by its path, a revalidation, leaving, and Back.
 import { appError, AppFailure, itemKeyOf, type SeriesDetail } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import rowsCss from '../../components/rows.module.css?raw';
-import rowStyles from '../../components/rows.module.css';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { showEn } from './messages.en.ts';
-import styles from './series-detail.module.css';
 import {
   ACCOUNT,
   cached,
@@ -18,6 +15,7 @@ import {
   deferred,
   episode,
   fakeShowLibrary,
+  phone,
   season,
   seriesList,
   settle,
@@ -36,11 +34,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   stopShows();
+  vi.unstubAllGlobals();
   dom.restore();
 });
 
-/** The page's title, its first heading. */
-const title = (s: Show): string | null => s.host.querySelector('h1')?.textContent ?? null;
+const title = (s: Show): string => s.title();
 
 /** The rows of a list by its focus ID, in index order. */
 function rows(s: Show, id: string): HTMLElement[] {
@@ -53,26 +51,20 @@ function rows(s: Show, id: string): HTMLElement[] {
 const plain = (text: string | null | undefined): string =>
   (text ?? '').replace(/[\u2066-\u2069]/g, '').trim();
 
-/** Each row's first line: an episode's title line, a season's name. */
+/** Each row's first line: its number and its title. */
 const words = (elements: readonly HTMLElement[]): string[] =>
-  elements.map((row) =>
-    plain(
-      [...row.querySelectorAll('span')].find((span) => plain(span.textContent) !== '')?.textContent,
-    ),
+  elements.map((row) => plain(row.querySelector('span > span')?.textContent));
+
+/** The seasons' chips: their names, the open one between brackets. */
+const seasons = (s: Show): string[] =>
+  [...s.host.querySelectorAll('[role="tab"][data-focus-id*="/season"]')].map((tab) =>
+    tab.getAttribute('aria-selected') === 'true'
+      ? `[${tab.textContent ?? ''}]`
+      : (tab.textContent ?? ''),
   );
-
-/** The marker's words at the end of a row's title line ("Watched", "12:30 of 40:00"), if any. */
-const mark = (row: HTMLElement | undefined): string | undefined =>
-  row?.querySelector(`.${rowStyles['mark'] ?? 'none'}`)?.textContent ?? undefined;
-
-/** The phone's season picker. */
-const picker = (s: Show): HTMLButtonElement | null =>
-  s.host.querySelector<HTMLButtonElement>('button[aria-haspopup]');
-
-/** Elements carrying one of the page's classes. */
-const all = (root: ParentNode | undefined, name: string): Element[] => [
-  ...(root?.querySelectorAll(`.${styles[name] ?? 'none'}`) ?? []),
-];
+/** The episodes' list, by what a reader hears of it. */
+const listed = (s: Show): string | null | undefined =>
+  s.host.querySelector('[data-focus-id*="/episodes"]')?.getAttribute('aria-label');
 
 /** Seasons 1 and 2 (4 and 10 episodes) and one special, given season 2 first. */
 const SEASONS = [...season(2, 10), ...season(1, 4), episode(0, 1)];
@@ -104,9 +96,7 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     await s.choose(chosenShow('42'));
     expect(s.writes[s.writes.length - 1]).toBe('#/show/42');
     expect(title(s)).toBe('Series 42');
-    expect(s.text()).toContain('2016');
-    expect(s.text()).toContain('★ 8.1');
-    expect(s.text()).toContain('Rated 8.1 out of 10');
+    expect(s.facts()[0]).toBe('2016, rated 8.1');
     expect(s.catalogue.seriesDetail).toHaveBeenCalledTimes(1);
     expect(s.catalogue.seriesDetail).toHaveBeenCalledWith(
       '42',
@@ -114,7 +104,7 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     );
     // The main button waits for the episodes; the lists are skeletons.
     expect(s.button(showEn['show.play']).getAttribute('aria-busy')).toBe('true');
-    expect(s.focused()).toBe('main');
+    expect(s.focused()).toBe('wall/main');
   });
 
   it('adds the plot, the seasons by number and the shown season’s episodes as they arrive', async () => {
@@ -126,38 +116,39 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     pending.resolve(cached(showDetail('42', SEASONS)));
     await settle();
     expect(s.text()).toContain('A made-up plot about an example household.');
-    expect(s.host.querySelector('h1 + p')?.textContent).toBe(
-      '2016·★ 8.1Rated 8.1 out of 10·3 seasons',
-    );
-    expect(words(rows(s, 'seasons'))).toEqual(['Specials', 'Season 1', 'Season 2']);
-    // Nothing watched: season 1, where the series starts (AC3), selected in the list.
-    expect(rows(s, 'seasons')[1]?.getAttribute('aria-current')).toBe('true');
-    expect(s.text()).toContain('Season 1 · 4 episodes');
+    // The wall's second line is what the main key plays, and the hour it ends.
+    expect(s.facts()).toEqual([
+      '2016, rated 8.1',
+      expect.stringMatching(/^Episode 1, Episode Title 1\.1, ends at /),
+    ]);
+    // Nothing watched: season 1, where the series starts (AC3), is the open one.
+    expect(seasons(s)).toEqual(['Specials', '[Season 1]', 'Season 2']);
+    expect(listed(s)).toBe('Season 1, 4 episodes');
     const first = rows(s, 'episodes-1')[0];
-    expect(plain(first?.textContent)).toContain('1 · Episode Title 1.1');
+    expect(plain(first?.textContent)).toContain('E1 Episode Title 1.1');
     expect(first?.textContent).toMatch(/40\smin/);
     expect(first?.textContent).toContain('A made-up plot for episode 1.');
     expect(first?.querySelector('img')).not.toBeNull();
     expect(rows(s, 'episodes-1')).toHaveLength(4);
-    expect(s.button('Play S01E01').hasAttribute('aria-busy')).toBe(false);
+    expect(s.button('Play S1 E1').hasAttribute('aria-busy')).toBe(false);
   });
 
   it('a year only the details know: once, in the facts, not in the title too (OD-19)', async () => {
     const catalogue = showCatalogue();
     const s = await startShow({ catalogue });
-    const listed = 'Umbrella Court 2021';
+    const name = 'Umbrella Court 2021';
     catalogue.seriesDetail.mockResolvedValue(
       cached(
         showDetail('42', season(1, 1), {
-          summary: chosenShow('42', { name: listed, title: 'Umbrella Court', year: 2021 }),
+          summary: chosenShow('42', { name, title: 'Umbrella Court', year: 2021 }),
         }),
       ),
     );
-    await s.choose(chosenShow('42', { name: listed, title: listed, year: undefined as never }));
+    await s.choose(chosenShow('42', { name, title: name, year: undefined as never }));
     expect(title(s)).toBe('Umbrella Court');
-    // Once in the facts, once in the provider's own name under the plot.
-    expect(s.text().split('2021')).toHaveLength(3);
-    expect(s.text()).toContain(listed);
+    // Once in the facts, once in the provider's own name of About.
+    expect(s.text().split('2021')).toHaveLength(2);
+    expect(await s.about()).toContain(name);
   });
 
   it('never shows "undefined" or "null"; an episode without a title is "Episode 3"', async () => {
@@ -171,10 +162,10 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     const text = s.text().toLowerCase();
     expect(text).not.toContain('undefined');
     expect(text).not.toContain('null');
-    expect(text).not.toContain('★');
-    expect(words(rows(s, 'episodes-1'))[1]).toBe('3 · Episode 3');
+    expect(text).not.toContain('rated');
+    expect(words(rows(s, 'episodes-1'))[1]).toBe('Episode 3');
     expect(plain(rows(s, 'episodes-1')[1]?.textContent)).not.toMatch(/min/);
-    expect(s.host.querySelector('h1 + p')?.textContent).toBe('1 season');
+    expect(s.facts()).toEqual([expect.stringMatching(/^Episode 1, /)]);
   });
 
   it('lists only the seasons with episodes, whatever the provider’s seasons say', async () => {
@@ -183,8 +174,10 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     });
     const s = await startShow({ catalogue: answering(detail) });
     await s.choose(chosenShow('42'));
-    expect(words(rows(s, 'seasons'))).toEqual(['Season 3']);
-    expect(s.text()).toContain('Season 3 · 2 episodes');
+    // A lone season is a name, not a key.
+    expect(seasons(s)).toEqual([]);
+    expect(s.text()).toContain('Season 3');
+    expect(listed(s)).toBe('Season 3, 2 episodes');
   });
 
   it('swaps in a revalidated detail; another series’ does nothing', async () => {
@@ -214,39 +207,39 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
 });
 
 describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', () => {
-  it('nothing watched: Play S01E01', async () => {
+  it('nothing watched: Play S1 E1', async () => {
     const library = fakeShowLibrary();
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
-    expect(s.button('Play S01E01')).toBeDefined();
-    expect(s.text()).toContain('Season 1 · 4 episodes');
+    expect(s.button('Play S1 E1')).toBeDefined();
+    expect(listed(s)).toBe('Season 1, 4 episodes');
   });
 
-  it('an episode under way: Resume S02E04 at 12:30, season 2 shown', async () => {
+  it('an episode under way: Resume S2 E4 at 12:30, season 2 shown', async () => {
     const library = fakeShowLibrary(
       played([1, 4, { watched: true }], [2, 4, { positionSec: 750 }]),
     );
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
-    expect(s.button('Resume S02E04 at 12:30')).toBeDefined();
-    expect(s.text()).toContain('Season 2 · 10 episodes');
-    expect(rows(s, 'seasons')[2]?.getAttribute('aria-current')).toBe('true');
+    expect(s.button('Resume S2 E4 at 12:30')).toBeDefined();
+    expect(listed(s)).toBe('Season 2, 10 episodes');
+    expect(seasons(s)[2]).toBe('[Season 2]');
   });
 
   it('the last one watched: Play the next, across seasons', async () => {
     const library = fakeShowLibrary(played([1, 4, { watched: true }]));
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
-    expect(s.button('Play S02E01')).toBeDefined();
-    expect(s.text()).toContain('Season 2 · 10 episodes');
+    expect(s.button('Play S2 E1')).toBeDefined();
+    expect(listed(s)).toBe('Season 2, 10 episodes');
   });
 
-  it('every episode watched: Watch again from S01E01', async () => {
+  it('every episode watched: Watch again from S1 E1', async () => {
     const all15 = SEASONS.map((e) => [e.season, e.number, { watched: true }] as const);
     const library = fakeShowLibrary(played(...all15));
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
-    expect(s.button('Watch again from S01E01')).toBeDefined();
+    expect(s.button('Watch again from S1 E1')).toBeDefined();
   });
 
   it('marks the watched episodes and the one under way (AC2, US-31 AC2)', async () => {
@@ -265,24 +258,21 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
     const [watched, started, untimed, barely, fresh] = rows(s, 'episodes-2');
-    // "✓ Watched" at the end of the title line: the tick a shape, the word said once.
-    expect(mark(watched)).toBe('Watched');
+    expect(watched?.querySelector('[aria-label="Watched"]')).not.toBeNull();
     expect(watched?.querySelector('[style*="--at"]')).toBeNull();
-    // 750 s of 2,400: the bar under the words and "12:30 of 40:00" at the title line's end.
-    expect(mark(started)).toBe('12:30 of 40:00');
+    // 750 s of 2,400: the thread on its picture, and the hour it ends in place of its length.
+    expect(started?.textContent).toMatch(/In progress.*ends at /);
+    expect(started?.textContent).not.toMatch(/40\smin/);
     expect(started?.querySelector('[style*="--at: 0.31"]')).not.toBeNull();
-    expect(started?.textContent).not.toContain('Watched');
-    // No duration known: the words without a bar.
-    expect(mark(untimed)).toBe('In progress');
-    expect(untimed?.querySelector('[style*="--at"]')).toBeNull();
-    // 60 s, and never played: nothing.
-    for (const row of [barely, fresh]) {
-      expect(mark(row)).toBeUndefined();
+    expect(started?.querySelector('[aria-label="Watched"]')).toBeNull();
+    // No duration known, 60 s, never played: no thread.
+    for (const row of [untimed, barely, fresh]) {
       expect(row?.querySelector('[style*="--at"]')).toBeNull();
     }
+    for (const row of [barely, fresh]) expect(row?.textContent).toMatch(/40\smin/);
   });
 
-  it('a position saved while the page is open moves the bar and its words', async () => {
+  it('a position saved while the page is open moves its thread', async () => {
     const library = fakeShowLibrary(played([2, 2, { positionSec: 750 }]));
     const s = await startShow({ catalogue: answering(), library: library.service });
     await s.choose(chosenShow('42'));
@@ -295,11 +285,10 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
     });
     sync(() => library.records.set(updated));
     const started = rows(s, 'episodes-2')[1];
-    expect(mark(started)).toBe('30:00 of 40:00');
     expect(started?.querySelector('[style*="--at: 0.75"]')).not.toBeNull();
   });
 
-  it('in French: « Vu », « 12:30 sur 40:00 »', async () => {
+  it('in French: « Vu », « fin à 21:32 »', async () => {
     const library = fakeShowLibrary(
       played([2, 1, { watched: true }], [2, 2, { positionSec: 750, updatedAt: 9 }]),
     );
@@ -310,8 +299,8 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
     });
     await s.choose(chosenShow('42'));
     const [watched, started] = rows(s, 'episodes-2');
-    expect(mark(watched)).toBe('Vu');
-    expect(mark(started)).toBe('12:30 sur 40:00');
+    expect(watched?.querySelector('[aria-label="Vu"]')).not.toBeNull();
+    expect(started?.textContent).toMatch(/fin à \d/);
   });
 });
 
@@ -324,7 +313,7 @@ describe('playing an episode (US-42)', () => {
       library: library.service,
     });
     await s.choose(chosenShow('42'));
-    expect(s.focused()).toBe('main');
+    expect(s.focused()).toBe('wall/main');
     await s.ok();
     const four = episode(2, 4);
     expect(s.writes[s.writes.length - 1]).toBe(`#/play/episode/${four.id}`);
@@ -349,8 +338,8 @@ describe('playing an episode (US-42)', () => {
     await settle();
     expect(s.writes[s.writes.length - 1]).toBe('#/show/42');
     expect(title(s)).toBe('Series 42');
-    expect(s.text()).toContain('Season 2 · 10 episodes');
-    expect(s.focused()).toBe('main');
+    expect(listed(s)).toBe('Season 2, 10 episodes');
+    expect(s.focused()).toBe('wall/main');
   });
 
   it('an episode row plays that episode from its own resume point; Back comes back to it', async () => {
@@ -363,7 +352,7 @@ describe('playing an episode (US-42)', () => {
     await s.choose(chosenShow('42'));
     s.press('down');
     expect(s.focused()).toBe('episodes-1');
-    // The list is entered on the next episode: S01E03, under way.
+    // The list is entered on the next episode: S1 E3, under way.
     expect(s.index()).toBe(2);
     s.press('up');
     s.press('down');
@@ -400,85 +389,69 @@ describe('playing an episode (US-42)', () => {
     const s = await startShow({ catalogue: answering() });
     await s.choose(chosenShow('42'));
     sync(() => s.active.set(null));
-    sync(() => s.button('Play S01E01').click());
+    sync(() => s.button('Play S1 E1').click());
     await settle();
     expect(s.playback.play).not.toHaveBeenCalled();
   });
 });
 
 describe('the focus map (05 §4.9, §5.4)', () => {
-  it('main · ‹ Back above · episodes below · seasons on their left', async () => {
+  it('the plot, the wall’s keys, the seasons, the episodes, from top to bottom', async () => {
     const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
-    expect(s.focused()).toBe('main');
+    expect(s.focused()).toBe('wall/main');
     s.press('up');
-    expect(s.focused()).toBe('back');
+    expect(s.focused()).toBe('wall/plot');
     s.press('down');
-    expect(s.focused()).toBe('main');
+    expect(s.focused()).toBe('wall/main');
+    // Down from the wall: the episodes, on the one to watch; the seasons are over them.
     s.press('down');
     expect(s.focused()).toBe('episodes-1');
     expect(s.index()).toBe(0);
-    // Left: the seasons, on the selected one; moving through them shows their episodes at once.
-    s.press('left');
-    expect(s.focused()).toBe('seasons');
-    expect(s.index()).toBe(1);
-    s.press('down');
-    expect(s.index()).toBe(2);
-    expect(s.text()).toContain('Season 2 · 10 episodes');
-    // The row that became the selected one under the focus still shows the focus.
-    expect(rows(s, 'seasons')[2]?.classList.contains('is-focused')).toBe(true);
-    expect(rows(s, 'seasons')[2]?.getAttribute('aria-current')).toBe('true');
+    s.press('up');
+    expect(s.focused()).toBe('season-1');
+    // Along the seasons their episodes come at once.
     s.press('right');
+    expect(s.focused()).toBe('season-2');
+    expect(seasons(s)[2]).toBe('[Season 2]');
+    expect(listed(s)).toBe('Season 2, 10 episodes');
+    s.press('down');
     expect(s.focused()).toBe('episodes-2');
     expect(s.index()).toBe(0);
     s.press('up');
-    expect(s.focused()).toBe('main');
-  });
-
-  it('OK on a season shows it and moves into its episodes', async () => {
-    const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
-    await s.choose(chosenShow('42'));
-    s.press('down');
-    s.press('left');
     s.press('up');
-    expect(s.focused()).toBe('seasons');
-    expect(s.index()).toBe(0);
-    await s.ok();
-    expect(s.focused()).toBe('episodes-0');
-    expect(s.text()).toContain('Specials · 1 episode');
+    expect(s.focused()).toBe('wall/main');
   });
 
   it('the episode list is entered again where it was left, per season', async () => {
     const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
+    const climb = (times: number): void => {
+      for (let i = 0; i < times; i += 1) s.press('up');
+    };
     s.press('down');
     s.press('down');
     s.press('down');
     expect(s.index()).toBe(2);
-    s.press('left');
+    climb(3);
+    expect(s.focused()).toBe('season-1');
     s.press('right');
-    expect(s.focused()).toBe('episodes-1');
-    expect(s.index()).toBe(2);
-    // Another season, and back to this one: its place is kept too.
-    s.press('left');
     s.press('down');
-    s.press('right');
     expect(s.focused()).toBe('episodes-2');
     expect(s.index()).toBe(0);
-    s.press('left');
     s.press('up');
-    s.press('right');
+    s.press('left');
+    s.press('down');
     expect(s.focused()).toBe('episodes-1');
-    expect(s.index()).toBe(2);
   });
 
   it('Back from the player keeps the season picked and the episode played', async () => {
     const s = await startShow({ uiMode: 'desktop', catalogue: answering() });
     await s.choose(chosenShow('42'));
     s.press('down');
-    s.press('left');
-    s.press('down');
+    s.press('up');
     s.press('right');
+    s.press('down');
     s.press('down');
     expect(s.focused()).toBe('episodes-2');
     expect(s.index()).toBe(1);
@@ -487,7 +460,7 @@ describe('the focus map (05 §4.9, §5.4)', () => {
     s.press('back');
     await settle();
     expect(s.writes[s.writes.length - 1]).toBe('#/show/42');
-    expect(s.text()).toContain('Season 2 · 10 episodes');
+    expect(listed(s)).toBe('Season 2, 10 episodes');
     expect(s.focused()).toBe('episodes-2');
     expect(s.index()).toBe(1);
   });
@@ -530,104 +503,86 @@ describe('a long season (AC4)', () => {
       catalogue: answering(showDetail('42', season(1, 250))),
     });
     await s.choose(chosenShow('42'));
-    expect(s.text()).toContain('Season 1 · 250 episodes');
+    expect(listed(s)).toBe('Season 1, 250 episodes');
     expect(rows(s, 'episodes-1').length).toBeLessThan(40);
     s.press('down');
     for (let i = 0; i < 249; i += 1) s.press('down');
     expect(s.index()).toBe(249);
     expect(rows(s, 'episodes-1').length).toBeLessThan(40);
-    expect(plain(s.text())).toContain('250 · Episode Title 1.250');
+    expect(plain(s.text())).toContain('E250 Episode Title 1.250');
   }, 30_000);
 
   it('desktop: a short season is as tall as its rows, a long one scrolls in a box of its own', async () => {
     const short = await startShow({ catalogue: answering(showDetail('42', season(1, 4))) });
     await short.choose(chosenShow('42'));
-    const box = (s: Show): HTMLElement | undefined =>
-      rows(s, 'episodes-1')[0]?.closest<HTMLElement>(`.${styles['box'] ?? '-'}`) ?? undefined;
-    // 8 + 4 × 112 + 3 × 8 + 8 design px.
-    expect(box(short)?.style.blockSize).toBe('30.5rem');
+    const box = (s: Show): HTMLElement | null | undefined =>
+      rows(s, 'episodes-1')[0]?.closest<HTMLElement>('[style*="block-size"]:not([role] *)');
+    // 8 + 4 × 97 + 3 × 15 + 8 design px.
+    expect(box(short)?.style.blockSize).toBe('28.0625rem');
     stopShows();
     const long = await startShow({ catalogue: answering(showDetail('42', season(1, 250))) });
     await long.choose(chosenShow('42'));
-    expect(box(long)?.style.blockSize).toBe('calc(100vh - 8rem)');
+    expect(box(long)?.style.blockSize).toBe('calc(100vh - 12rem)');
     expect(rows(long, 'episodes-1').length).toBeLessThan(40);
   });
 });
 
-describe('the phone (05 §4.9 compact, §5.8)', () => {
-  /** A narrow window: the compact layout. */
-  const narrow = (): void => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-  };
+describe('the phone (05 §4.9)', () => {
+  const slot = (s: Show) => s.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
 
-  it('Season 1 ▾ opens the seasons in a sheet; a tap shows that season and closes it', async () => {
-    narrow();
-    const s = await startShow({ uiMode: 'touch', catalogue: answering() });
+  it('the title, its facts, the seasons as chips, the rows; the main key in the slot', async () => {
+    phone();
+    const library = fakeShowLibrary(played([2, 4, { positionSec: 750 }]));
+    const s = await startShow({
+      uiMode: 'touch',
+      catalogue: answering(),
+      library: library.service,
+    });
     await s.choose(chosenShow('42'));
-    expect(all(s.host, 'hero')).toHaveLength(0);
-    expect(all(s.host, 'seasonBar')[0]?.textContent).toContain('4 episodes');
-    expect(rows(s, 'seasons')).toHaveLength(0);
-    expect(plain(picker(s)?.textContent)).toBe(`${showEn['show.season.pick']}:1`);
-    sync(() => picker(s)?.click());
+    expect(title(s)).toBe('Series 42');
+    expect(s.facts()[0]).toBe('20168.1Rated 8.1 out of 10');
+    expect(seasons(s)).toEqual(['Specials', 'Season 1', '[Season 2]']);
+    expect(slot(s)?.textContent).toMatch(/^Resume S2 E4ends at /);
+    expect(slot(s)?.getAttribute('aria-label')).toMatch(/^Resume S2 E4 at 12:30, ends at /);
+    const first = [...s.host.querySelectorAll('button')].find((b) => b.textContent === 'Season 1');
+    sync(() => first?.click());
+    await settle();
+    expect(rows(s, 'episodes-1')).toHaveLength(4);
+    sync(() => slot(s)?.click());
+    await settle();
+    expect(s.playback.last().item.id).toBe(episode(2, 4).id);
+  });
+
+  it('past six seasons: one key, "Season 1", opens them in a sheet; a choice closes it', async () => {
+    phone();
+    const many = Array.from({ length: 7 }, (_, i) => season(i + 1, 2)).flat();
+    const s = await startShow({ uiMode: 'touch', catalogue: answering(showDetail('42', many)) });
+    await s.choose(chosenShow('42'));
+    expect(seasons(s)).toEqual([]);
+    sync(() => s.button('Season 1').click());
     await settle();
     const sheet = document.querySelector('[role="dialog"]');
-    expect(sheet?.textContent).toContain('Specials');
-    const second = [...(sheet?.querySelectorAll('button') ?? [])].find(
-      (button) => button.textContent?.trim() === 'Season 2',
+    expect(sheet?.textContent).toContain(showEn['show.seasons']);
+    const seventh = [...(sheet?.querySelectorAll('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Season 7',
     );
-    sync(() => second?.click());
+    sync(() => seventh?.click());
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(all(s.host, 'seasonBar')[0]?.textContent).toContain('10 episodes');
-    expect(rows(s, 'episodes-2')).toHaveLength(10);
-    expect(s.button('Play S01E01').classList.contains(styles['actionWide'] ?? '-')).toBe(true);
+    expect(s.button('Season 7')).toBeDefined();
+    expect(listed(s)).toBe('Season 7, 2 episodes');
   });
 
-  it('phone rows are 96 tall with the kit’s 128 × 72 still, a tablet’s 112 (05 §3.3)', async () => {
-    const box = (s: Show): HTMLElement | undefined =>
-      rows(s, 'episodes-1')[0]?.closest<HTMLElement>(`.${styles['box'] ?? '-'}`) ?? undefined;
-    narrow();
-    const phone = await startShow({
-      uiMode: 'touch',
-      catalogue: answering(showDetail('42', season(1, 4))),
-    });
-    await phone.choose(chosenShow('42'));
-    // 4 × 96 + 3 × 8 design px.
-    expect(box(phone)?.style.blockSize).toBe('25.5rem');
-    stopShows();
-    // A tablet (05 §3.1): narrower than the two columns' 900, as wide as the tokens' tablet.
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 600px) and (min-height: 500px)',
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const tablet = await startShow({
-      uiMode: 'touch',
-      catalogue: answering(showDetail('42', season(1, 4))),
-    });
-    await tablet.choose(chosenShow('42'));
-    expect(all(tablet.host, 'seasonBar')).toHaveLength(1);
-    // 4 × 112 + 3 × 8.
-    expect(box(tablet)?.style.blockSize).toBe('29.5rem');
-    // The kit draws the phone's row under the negation of that query.
-    expect(rowsCss).toMatch(
-      /@media not all and \(min-width: 600px\) and \(min-height: 500px\) \{[^@]*\.still,\s*:root\[data-ui='touch'\] \.stillSkeleton \{\s*inline-size: 8rem;/,
-    );
-  });
-
-  it('one season: its name, no picker', async () => {
-    narrow();
+  it('one season: its name, no key', async () => {
+    phone();
     const s = await startShow({
       uiMode: 'touch',
       catalogue: answering(showDetail('42', season(1, 3))),
     });
     await s.choose(chosenShow('42'));
-    expect(picker(s)).toBeNull();
-    expect(all(s.host, 'seasonBar')[0]?.textContent).toBe('Season 13 episodes');
+    expect(seasons(s)).toEqual([]);
+    expect(() => s.button('Season 1')).toThrow();
+    expect(s.text()).toContain('Season 1');
   });
 });
 
@@ -694,8 +649,8 @@ describe('panels (05 §4.14, §4.15)', () => {
     catalogue.seriesDetail.mockReturnValue(pending.promise as never);
     const s = await startShow({ uiMode: 'desktop', catalogue });
     await s.open('/show/92001');
-    expect(title(s)).toBeNull();
-    expect(s.focused()).toBe('main');
+    expect(title(s)).toBe(showEn['show.loading']);
+    expect(s.focused()).toBe('wall/main');
     pending.resolve(
       cached(
         showDetail('92001', season(1, 2), {
@@ -705,7 +660,7 @@ describe('panels (05 §4.14, §4.15)', () => {
     );
     await settle();
     expect(title(s)).toBe('Example Series One');
-    expect(s.button('Play S01E01')).toBeDefined();
+    expect(s.button('Play S1 E1')).toBeDefined();
   });
 });
 
@@ -713,10 +668,9 @@ describe('French', () => {
   it('writes the page in French', async () => {
     const s = await startShow({ catalogue: answering(), locale: 'fr-FR' });
     await s.choose(chosenShow('42'));
-    expect(s.text()).toContain('Note de 8,1 sur 10');
-    expect(s.text()).toContain('3 saisons');
-    expect(s.text()).toContain('Saison 1 · 4 épisodes');
-    expect(s.text()).toContain('Épisodes spéciaux');
-    expect(s.button('Lecture S01E01')).toBeDefined();
+    expect(s.facts()[0]).toBe('2016, note 8,1');
+    expect(seasons(s)).toEqual(['Épisodes spéciaux', '[Saison 1]', 'Saison 2']);
+    expect(listed(s)).toBe('Saison 1, 4 épisodes');
+    expect(s.button('Lecture S1 É1')).toBeDefined();
   });
 });

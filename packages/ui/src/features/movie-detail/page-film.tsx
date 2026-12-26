@@ -16,6 +16,7 @@ import { LoadingLine } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { ENTER_ATTRIBUTE } from '../../shell/focus-keeper.ts';
 import { pageReveal } from '../../shell/page-reveal.ts';
 import type { SlotKey, WallSays } from '../../shell/stage/types.ts';
 import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
@@ -384,11 +385,13 @@ function LaptopFilm(props: FilmProps) {
   };
   useWall(says);
   return (
-    <FocusZone id="page" layout="column" reveal={pageReveal} class={cx(parts.page, styles.table)}>
-      <Notice model={model} />
-      <Failed model={model} state={state} />
-      {neighbours.films.length > 0 && <Category model={model} neighbours={neighbours} />}
-    </FocusZone>
+    <div {...{ [ENTER_ATTRIBUTE]: 'wall/keys' }}>
+      <FocusZone id="page" layout="column" reveal={pageReveal} class={cx(parts.page, styles.table)}>
+        <Notice model={model} />
+        <Failed model={model} state={state} />
+        {neighbours.films.length > 0 && <Category model={model} neighbours={neighbours} />}
+      </FocusZone>
+    </div>
   );
 }
 

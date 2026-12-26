@@ -58,7 +58,7 @@ export function EpisodeRow(props: EpisodeRowProps) {
         {(line !== undefined || badge != null) && (
           <span class={styles.line}>
             {line !== undefined && <span>{line}</span>}
-            {badge != null && <PlayabilityBadge {...badge} brief />}
+            {badge != null && <PlayabilityBadge {...badge} />}
           </span>
         )}
         {plot !== undefined && <ProviderText text={plot} as="span" class={styles.plot} />}

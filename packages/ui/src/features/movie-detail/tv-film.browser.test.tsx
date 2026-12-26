@@ -22,7 +22,7 @@ import {
 } from './test-support.tsx';
 import { box, control, drawn, frames, picture, styled, TV_SIZES } from './tv-page.test-support.ts';
 
-beforeAll(styled);
+beforeAll(() => styled());
 afterEach(stopDetails);
 
 const LONG = 'An example film whose long title goes on and on until the end of the night';

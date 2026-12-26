@@ -17,6 +17,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { ENTER_ATTRIBUTE } from '../../shell/focus-keeper.ts';
 import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage.ts';
 import type { TouchLayout } from '../../shell/touch-layout.ts';
 import { Window } from '../../shell/touch/window.tsx';
@@ -254,6 +255,8 @@ function listRem(count: number, { tileSize, gap, padding }: ListLayout): number 
 function episodeTile(model: SeriesDetailModel) {
   return function EpisodeTile({ item, control }: TileProps<Episode>) {
     const { t, format } = useTranslator();
+    // A phone's line has no room for the badge's words; a reader hears them.
+    const brief = useUiMode() === 'touch';
     const now = useStore(minuteOf(useApp().clock));
     const badges = useStore(model.badges);
     // A failure learned or forgotten (US-28 AC3) draws the rows on screen again.
@@ -282,7 +285,7 @@ function episodeTile(model: SeriesDetailModel) {
         seed={`${model.item.get()?.title ?? ''} ${codeOf(item)}`}
         watched={watched}
         progress={progress}
-        badge={badgeProps(t, model.playable(item), true)}
+        badge={badgeProps(t, model.playable(item), brief)}
         onSelect={() => void model.play(item)}
       />
     );
@@ -388,11 +391,12 @@ function Lists({ model, state }: Pick<SeriesProps, 'model' | 'state'>) {
 }
 
 /**
- * The page scrolls as a whole: a key, or Back that brings the page's place again, shows the focused row; a
- * pointer or a finger already shows what it touches (05 §5.3 rule 4).
+ * The page scrolls as a whole: a key, or Back that brings the page's place again, shows the focused row
+ * (05 §5.3 rule 4). A pointer or a finger already shows what it touches, and the page opens at its top: its
+ * first focus, the episode to watch, doesn't scroll it.
  */
 function rowReveal(at: FocusTarget, source: FocusSource): void {
-  if (source === 'pointer') return;
+  if (source === 'pointer' || source === 'program') return;
   const control = document.querySelector(`[data-focus-id="${at.id}"]`);
   const row =
     at.index === undefined
@@ -554,10 +558,12 @@ function LaptopSeries(props: SeriesProps) {
     ...(item === null ? {} : { window: pictureOf(item, detail?.backdrop) }),
   });
   return (
-    <FocusZone id="page" layout="column" reveal={rowReveal} class={cx(parts.page, styles.table)}>
-      <Notice model={model} />
-      <Lists model={model} state={state} />
-    </FocusZone>
+    <div {...{ [ENTER_ATTRIBUTE]: 'wall/keys' }}>
+      <FocusZone id="page" layout="column" reveal={rowReveal} class={cx(parts.page, styles.table)}>
+        <Notice model={model} />
+        <Lists model={model} state={state} />
+      </FocusZone>
+    </div>
   );
 }
 

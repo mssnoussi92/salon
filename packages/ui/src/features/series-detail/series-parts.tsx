@@ -12,7 +12,7 @@ import type { SideSheetRow } from '../../components/side-sheet.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
-import { useApp } from '../../shell/context.ts';
+import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useStage } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -167,11 +167,12 @@ export function tabReveal(at: FocusTarget): void {
 }
 
 /**
- * The focus goes to a panel that takes the row's place, unless a key took it to the wall; and back to the row
+ * The focus goes to a panel that takes the row's place, on the TV unless a key took it to the wall; and back to the row
  * when Try again takes the panel away, where it waits for the episodes.
  */
 export function usePanelFocus(shown: boolean): void {
   const { engine, scope, scoped } = useFocusEngine();
+  const tv = useUiMode() === 'tv';
   const was = useRef(false);
   useLayoutEffect(() => {
     if (!shown) {
@@ -180,9 +181,11 @@ export function usePanelFocus(shown: boolean): void {
       return;
     }
     was.current = true;
-    const at = engine.focused.get();
-    if (at === null || !at.id.startsWith(`${scope}/wall/`)) engine.focus(scoped('extra'));
-  }, [engine, scope, scoped, shown]);
+    const at = engine.focused.get()?.id;
+    // The laptop's first focus is on the wall, on a main key that goes with nothing to play.
+    if (tv && at?.startsWith(`${scope}/wall/`) === true) return;
+    engine.focus(scoped('extra'));
+  }, [engine, scope, scoped, shown, tv]);
 }
 
 /** Nothing to show (05 §4.14): the page didn't load, or the provider has no such series. */

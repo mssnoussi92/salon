@@ -27,7 +27,7 @@ import {
   type Show,
 } from './test-support.tsx';
 
-beforeAll(styled);
+beforeAll(() => styled());
 afterEach(stopShows);
 
 const LONG = 'An example series whose long title goes on and on until the end of the night';

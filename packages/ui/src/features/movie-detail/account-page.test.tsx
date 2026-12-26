@@ -36,9 +36,6 @@ afterEach(() => {
   dom.restore();
 });
 
-/** The meta line, its non-breaking spaces as plain ones. */
-const meta = (d: Detail): string =>
-  (d.host.querySelector('h1 + p')?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ');
 const ofOther = `/movie/42?acc=${OTHER.id}`;
 
 interface Pair {
@@ -72,10 +69,10 @@ describe('the film page of another account (AC3)', () => {
     expect(d.writes[d.writes.length - 1]).toBe(`#${ofOther}`);
     expect(ofOther).not.toMatch(/Backup|example/);
     // The list's item at once, handed over for this account.
-    expect(d.host.querySelector('h1')?.textContent).toBe('Film 42');
+    expect(d.title()).toBe('Film 42');
     expect(theirs.movieDetail).toHaveBeenCalledOnce();
     expect(mine.movieDetail).not.toHaveBeenCalled();
-    expect(meta(d)).toBe('2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Theirs·Backup');
+    expect(d.facts()).toMatch(/^2021, 1 h 42, Theirs, rated 7\.2, Backup, ends at /);
   });
 
   it('Play plays from it, under its own library key, and the player’s route names it', async () => {
@@ -96,14 +93,14 @@ describe('the film page of another account (AC3)', () => {
     const { d, mine, theirs } = await start();
     await d.choose(chosenFilm('42'));
     expect(d.shell.context.navigation.path.get()).toBe('/movie/42');
-    expect(meta(d)).toBe('2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Mine·Main');
+    expect(d.facts()).toMatch(/^2021, 1 h 42, Mine, rated 7\.2, Main, ends at /);
     expect(theirs.movieDetail).not.toHaveBeenCalled();
     // The other's film 42 by its path: from its own details, not from what the list handed over.
     await d.open(ofOther);
     expect(theirs.movieDetail).toHaveBeenCalledOnce();
     expect(mine.movieDetail).toHaveBeenCalledOnce();
-    expect(d.host.querySelector('h1')?.textContent).toBe('Their film');
-    expect(meta(d)).toBe('1999·1 h 42 min·★ 7.2Rated 7.2 out of 10·Theirs·Backup');
+    expect(d.title()).toBe('Their film');
+    expect(d.facts()).toMatch(/^1999, 1 h 42, Theirs, rated 7\.2, Backup, ends at /);
   });
 
   it('an error about it offers its Replace details, not the account in use’s', async () => {
@@ -121,7 +118,7 @@ describe('the film page of another account (AC3)', () => {
     const accounts: AccountPages = fakePages([{ ...ACCOUNT, nickname: 'Main', catalogue: mine }]);
     const d = await startDetail({ catalogue: mine, accounts });
     await d.choose(chosenFilm('42'));
-    expect(meta(d)).toBe('2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Drama, Comedy');
+    expect(d.facts()).toMatch(/^2021, 1 h 42, Drama, Comedy, rated 7\.2, ends at /);
   });
 });
 
@@ -138,7 +135,8 @@ describe('☆ and Resume on another server’s page (US-69b; ADR-0020 §10.5)', 
     updatedAt: 1,
   });
   const has = (d: Detail, text: string): boolean =>
-    [...d.host.querySelectorAll('button')].some((each) => each.textContent?.trim() === text);
+    [...d.host.querySelectorAll('button')].some((each) => each.textContent?.trim() === text || each.getAttribute('aria-label') === text,
+    );
   const star = (d: Detail): HTMLButtonElement => d.button(movieEn['movie.favourite']);
   const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');
 

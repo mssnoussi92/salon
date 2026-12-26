@@ -53,7 +53,7 @@ describe('the series page of another account (AC3)', () => {
     await settle();
     expect(navigation.path.get()).toBe(`/show/42?acc=${OTHER.id}`);
     expect(mine.seriesDetail).not.toHaveBeenCalled();
-    expect(d.host.querySelector('h1 + p')?.textContent).toMatch(/·Backup$/);
+    expect(d.facts()[0]).toMatch(/, Backup$/);
     expect(d.text()).toContain('Episode Title 1.3');
     const row = [...d.host.querySelectorAll('button')].find(
       (each) => each.textContent?.includes('Episode Title 1.2') === true,
@@ -73,7 +73,7 @@ describe('the series page of another account (AC3)', () => {
   it('the account in use’s page ends with its own name', async () => {
     const { d } = await start();
     await d.choose(chosenShow('42'));
-    expect(d.host.querySelector('h1 + p')?.textContent).toMatch(/·Main$/);
+    expect(d.facts()[0]).toMatch(/, Main$/);
   });
 
   it('an account no longer saved: never the account in use’s series under its route', async () => {
@@ -109,12 +109,12 @@ describe('the series page of another account (AC3)', () => {
     });
     sync(() => void d.feature.open(d.shell.context.navigation, chosenShow('42'), OTHER.id));
     await settle();
-    expect(d.text()).toContain('Watched');
+    expect(d.host.querySelector('[aria-label="Watched"]')).not.toBeNull();
     sync(() => d.button(movieEn['movie.favourite']).click());
     await settle();
     expect([...theirs.stored.keys()]).toEqual([itemKeyOf(OTHER.libraryKey, 'series', '42')]);
     expect(mine.stored.size).toBe(0);
-    sync(() => d.button('Resume S01E02 at 12:30').click());
+    sync(() => d.button('Resume S1 E2 at 12:30').click());
     await settle();
     expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
       accountId: OTHER.id,
@@ -128,6 +128,6 @@ describe('the series page of another account (AC3)', () => {
     sync(() => d.button(movieEn['movie.continue.remove']).click());
     await settle();
     expect(theirs.service.resumeAt(keyOf('102'))).toBeUndefined();
-    expect(d.button('Play S01E02')).toBeDefined();
+    expect(d.button('Play S1 E2')).toBeDefined();
   });
 });
