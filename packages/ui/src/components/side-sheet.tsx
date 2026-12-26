@@ -5,14 +5,18 @@
 // there are six lines at most. Touch: the kit's Sheet. The shell gives it the veil, Back, a click outside
 // and the focus back on its opener.
 //
+// A list longer than the sheet opens with the rows one sees first; the others come right after the first
+// picture, a few at a time (`useRowsInSight`): 22 accounts at once are most of what opening costs.
+//
 // A list longer than the sheet scrolls to the focus. A group at the `foot` doesn't scroll with it: it stays
 // in sight, and Right goes to it from any row, Left back to the row one left (05 §5.4).
 import type { UiMode } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from '../icons/index.ts';
 import { useTranslator } from '../i18n/use-translator.ts';
+import { afterPicture } from '../shell/after-picture.ts';
 import { useUiMode } from '../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
@@ -138,6 +142,46 @@ function revealIn(list: Element | null, at: FocusTarget, source: FocusSource, tv
   row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+/** The rows drawn at first: what the highest sheet shows at once, and one over it. */
+const FIRST_ROWS = { tv: 10, desktop: 20, touch: 20 } as const;
+/** The rows that come with each picture after it: a frame's work on a slow TV. */
+const NEXT_ROWS = 8;
+
+/** The rows drawn, by their order: from `from`, up to `to`. */
+interface Drawn {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Which of `count` rows to draw: at first those around `start`, the row the focus enters, then all of
+ * them, those above first so that the list soon has its place. `grew`: rows came above the focus.
+ */
+function useRowsInSight(count: number, start: number, mode: UiMode, grew: () => void): Drawn {
+  const [drawn, setDrawn] = useState((): Drawn => {
+    const size = FIRST_ROWS[mode];
+    // The kit's Sheet doesn't follow the focus: its list keeps its top.
+    if (mode === 'touch') return { from: 0, to: Math.max(size, start + NEXT_ROWS) };
+    const from = Math.max(0, Math.min(start - CONTEXT_ROWS - 1, count - size));
+    return { from, to: from + size };
+  });
+  const { from, to } = drawn;
+  useEffect(() => {
+    if (from === 0 && to >= count) return undefined;
+    return afterPicture(() =>
+      setDrawn(
+        from > 0 ? { from: Math.max(0, from - NEXT_ROWS), to } : { from, to: to + NEXT_ROWS },
+      ),
+    );
+  }, [from, to, count]);
+  const last = useRef(from);
+  useLayoutEffect(() => {
+    if (from < last.current) grew();
+    last.current = from;
+  });
+  return drawn;
+}
+
 /** A sheet of groups, from the side, beside its key or, on touch, from the foot (above). */
 export function SideSheet(props: SideSheetProps) {
   const { t } = useTranslator();
@@ -167,10 +211,35 @@ export function SideSheet(props: SideSheetProps) {
   });
   const rows = groups.flatMap((group) => group.rows ?? []);
   const orderOf = (row: SideSheetRow): number => rows.indexOf(row);
-  const drawn = (some: readonly SideSheetGroup[]) =>
-    some.map((group) => <Group key={group.id} sheet={id} group={group} orderOf={orderOf} />);
   const start =
     rows.find((row) => row.id === props.start) ?? rows.find((row) => row.chosen) ?? rows[0];
+  const tv = mode === 'tv';
+  const reveal = (at: FocusTarget, source: FocusSource): void =>
+    revealIn(document.querySelector(`[data-focus-id="${scoped(listId)}"]`), at, source, tv);
+  const sight = useRowsInSight(
+    rows.length,
+    start === undefined ? 0 : orderOf(start),
+    mode,
+    // The list stays where it is under the focus.
+    () => {
+      const at = engine.focused.get();
+      if (at !== null) reveal(at, 'restore');
+    },
+  );
+  const inSight = (row: SideSheetRow): boolean => {
+    const order = orderOf(row);
+    return order >= sight.from && order < sight.to;
+  };
+  const drawn = (some: readonly SideSheetGroup[]) =>
+    some.map((group) => (
+      <Group
+        key={group.id}
+        sheet={id}
+        group={group}
+        rows={(group.rows ?? []).filter((row) => group.foot === true || inSight(row))}
+        orderOf={orderOf}
+      />
+    ));
   const startId = `${id}.${start?.id ?? 'close'}`;
   if (mode === 'touch') {
     return (
@@ -179,7 +248,6 @@ export function SideSheet(props: SideSheetProps) {
       </Sheet>
     );
   }
-  const tv = mode === 'tv';
   const foot = groups.filter((group) => group.foot === true);
   const list = groups.filter((group) => group.foot !== true);
   const inFoot = foot.some((group) => start !== undefined && group.rows?.includes(start));
@@ -190,9 +258,7 @@ export function SideSheet(props: SideSheetProps) {
       id={id}
       type="trap"
       layout="column"
-      reveal={(at, source) =>
-        revealIn(document.querySelector(`[data-focus-id="${scoped(listId)}"]`), at, source, tv)
-      }
+      reveal={reveal}
       defaultChild={start === undefined ? startId : inFoot ? footId : listId}
       class={cx(overlays.sheet, opener === null ? styles.side : styles.popover)}
     >
@@ -246,13 +312,14 @@ export function SideSheet(props: SideSheetProps) {
 function Group(props: {
   readonly sheet: string;
   readonly group: SideSheetGroup;
+  /** Those of its rows that are drawn by now. */
+  readonly rows: readonly SideSheetRow[];
   /** The engine keeps the order a row came in; this is the one it is drawn in. */
   readonly orderOf: (row: SideSheetRow) => number;
 }) {
-  const { sheet, group } = props;
+  const { sheet, group, rows } = props;
   const headingId = `${useFocusEngine().scoped(sheet)}-${group.id}`;
-  const rows = group.rows ?? [];
-  const oneOf = rows.some((row) => row.chosen !== undefined);
+  const oneOf = (group.rows ?? []).some((row) => row.chosen !== undefined);
   return (
     <div
       role={oneOf ? 'radiogroup' : 'group'}

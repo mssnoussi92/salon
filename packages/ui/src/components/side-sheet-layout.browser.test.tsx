@@ -3,7 +3,7 @@
 // a list longer than the sheet, by keys. What it does is side-sheet.test.tsx's. Placeholders only.
 import { writable } from '@salon/core/ports';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createI18n } from '../i18n/create-i18n.ts';
 import type { I18n } from '../i18n/types.ts';
@@ -204,6 +204,8 @@ describe('from the side (05 §2.16)', () => {
       top: '200px',
       start: '300px',
     });
+    // Its last rows come after its first picture.
+    await vi.waitFor(() => expect(panel().querySelectorAll('h3 ~ button')).toHaveLength(30));
     for (let i = 0; i < 29; i += 1) t.press('down');
     expect(t.focused()).toMatch(/sheet\.r29$/);
     const last = box(document.activeElement);
@@ -214,6 +216,52 @@ describe('from the side (05 §2.16)', () => {
     expect(first.top).toBeGreaterThanOrEqual(head.bottom);
     // Its heading comes back with it.
     expect(box(panel().querySelector('h3')).top).toBeGreaterThanOrEqual(head.bottom);
+  });
+});
+
+describe('twenty-two accounts on the TV (05 §5.3 rule 4)', () => {
+  const ACCOUNTS: readonly SideSheetGroup[] = [
+    {
+      id: 'accounts',
+      heading: 'Comptes',
+      rows: Array.from({ length: 22 }, (_, i) => ({
+        id: `r${String(i)}`,
+        label: `Example ${String(i + 1)}`,
+        icon: 'account' as const,
+        chosen: i === 12,
+        onPress: nothing,
+      })),
+    },
+  ];
+  const rows = (): HTMLElement[] => [...panel().querySelectorAll<HTMLElement>('h3 ~ button')];
+
+  it('its first picture has the rows in sight, the chosen one in its place; the others move nothing', async () => {
+    await page.viewport(1920, 1080);
+    const opening = open(ACCOUNTS, { top: '200px', start: '300px' }, { mode: 'tv' });
+    await vi.waitFor(() => expect(s?.dialogs()).toHaveLength(1), { interval: 1 });
+    expect(rows()).toHaveLength(10);
+    const focused = document.activeElement;
+    expect(focused?.textContent).toBe('Example 13');
+    const at = box(focused);
+    // The sheet is full to its foot.
+    expect(box(rows()[9]).bottom).toBeGreaterThan(1080 - 100);
+    const places: number[] = [];
+    await vi.waitFor(
+      () => {
+        places.push(box(focused).top);
+        expect(rows()).toHaveLength(22);
+      },
+      { interval: 4 },
+    );
+    await opening;
+    expect(new Set(places.map(Math.round))).toEqual(new Set([Math.round(at.top)]));
+    expect(document.activeElement).toBe(focused);
+    expect(rows().map((row) => row.textContent)).toEqual(
+      ACCOUNTS[0]?.rows?.map(({ label }) => label),
+    );
+    for (let i = 0; i < 12; i += 1) s?.press('up');
+    expect(document.activeElement?.textContent).toBe('Example 1');
+    expect(box(panel().querySelector('h3')).top).toBeGreaterThanOrEqual(0);
   });
 });
 

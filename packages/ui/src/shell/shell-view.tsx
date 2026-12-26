@@ -244,14 +244,18 @@ function OverlayHost({ overlays }: { readonly overlays: OverlayController }) {
   const { dialogs, toasts } = useStore(overlays.state);
   return (
     <>
-      {dialogs.map((dialog, i) => (
-        <DialogFrame
-          key={dialog.key}
-          dialog={dialog}
-          top={i === dialogs.length - 1}
-          overlays={overlays}
-        />
-      ))}
+      {/* A box of their own, always there: a dialog that came and went among the shell's children made
+          the browser restyle every element of the page (`> * + *` rules look at an element's siblings). */}
+      <div>
+        {dialogs.map((dialog, i) => (
+          <DialogFrame
+            key={dialog.key}
+            dialog={dialog}
+            top={i === dialogs.length - 1}
+            overlays={overlays}
+          />
+        ))}
+      </div>
       {/* Always in the document, so a new toast is announced (05 §7.3); toasts never take the focus. */}
       <div class={styles.toasts} role="status" aria-live="polite">
         {toasts.map((toast) => (
