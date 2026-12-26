@@ -151,7 +151,7 @@
 
 /* Stacked: the icon over the label, centred (the phone's row of equal tabs, 05 §3.1). The words stay
    whole: a tab never truncates (05 §7.6), and "TV en direct", semibold when it is open, keeps to one
-   line on a phone 344 px wide: the words have the whole of their quarter. */
+   line on a phone 344 px wide: the words have the whole of their tab. */
 .stacked {
   --focus-ring-radius: var(--radius-md);
 
