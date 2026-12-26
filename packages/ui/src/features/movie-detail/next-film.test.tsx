@@ -75,7 +75,6 @@ async function pageOf(index: number, progress: readonly Progress[] = []): Promis
     catalogue,
     library: testLibrary({ progress }).service,
   });
-  d.press('right');
   for (let at = 0; at < index; at += 1) d.press('right');
   expect(d.index()).toBe(index);
   await ok(d);
