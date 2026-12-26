@@ -16,9 +16,9 @@ import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../compone
 import { useTranslator } from '../../i18n/use-translator.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { FileTiming } from './file-timing.tsx';
 import { trackNames } from './names.ts';
 import { hasMenu, MENU_TITLES, partsOf, type FileRows, type TrackKind } from './track-menu.tsx';
+import { FileTiming } from './track-panel.tsx';
 
 const SHEET_ID = 'tracks';
 const TITLE_ID = `${SHEET_ID}-title`;

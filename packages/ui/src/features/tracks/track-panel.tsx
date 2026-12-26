@@ -1,6 +1,6 @@
 // The open menu of sound or subtitles (US-44a, US-44b; PRD US-44 AC1–AC3, AC7; 05 §4.11.1, §4.18,
 // §8.2 OptionsMenu): the kit's OptionsMenu in the shell's overlay layer, a popover above the
-// controls at the inline end on TV and the desktop, at the bottom of the screen on the phone.
+// controls at the inline end, on the TV layout. Elsewhere it is one sheet (./track-sheet.tsx).
 // Subtitles start with **Off**; the choice the app made by itself carries "(automatic)" until the
 // user picks something. Back, a click outside or a choice closes it.
 // Where the device has a file picker (PLY-07a; OD-09 §2), the Subtitles menu of a film or an
@@ -15,10 +15,12 @@ import { Button } from '../../components/button.tsx';
 import { OptionsMenu, type MenuOption } from '../../components/choice.tsx';
 import { cx } from '../../components/control.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { FocusZone } from '../../shell/focus/index.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { FileTiming } from './file-timing.tsx';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { trackNames, type TrackName } from './names.ts';
+import { SHIFT_STEP_SEC } from './subtitle-files.ts';
 import {
   hasMenu,
   MENU_TITLES,
@@ -103,6 +105,64 @@ function TrackMenuPanel({ id, kind, tracks, close, onChoose, files }: PanelProps
       }}
     >
       <div class={styles.panel}>{menu}</div>
+    </div>
+  );
+}
+
+/** The offset as the timing row shows it: "+1.5 s", "−0.5 s", "0 s". */
+function useOffsetText(): (sec: number) => string {
+  const { t, format } = useTranslator();
+  return (sec) => {
+    const sign = sec > 0 ? '+' : sec < 0 ? '\u2212' : '';
+    return t('tracks.timing.value', `${sign}${format.number(Math.abs(sec))}`);
+  };
+}
+
+/**
+ * The timing of the subtitles from a file while they are on (PLY-07a; 05 §4.11.1): −0.5 s, the offset, read
+ * out as it changes, +0.5 s, and a line saying which way to press. The sheet has it too (./track-sheet.tsx).
+ */
+export function FileTiming(props: {
+  /** The sheet's or the menu's focus ID: the keys are `<id>.earlier` and `<id>.later`. */
+  readonly id: string;
+  readonly files: FileRows;
+  readonly offsetSec: number;
+  readonly order?: number;
+}) {
+  const { id, files, offsetSec, order } = props;
+  const { t } = useTranslator();
+  const offsetText = useOffsetText();
+  const labelId = `${id}-timing-label`;
+  return (
+    <div class={styles.timing} role="group" aria-labelledby={labelId}>
+      <span id={labelId} class={styles.timingLabel}>
+        {t('tracks.timing')}
+      </span>
+      <FocusZone
+        id={`${id}.timing`}
+        layout="row"
+        class={styles.timingRow}
+        {...(order === undefined ? {} : { order })}
+      >
+        <Button
+          id={`${id}.earlier`}
+          label={t('tracks.timing.earlier')}
+          onPress={() => files.shift(-SHIFT_STEP_SEC)}
+        />
+        <span
+          class={cx(styles.timingValue, UTILITY_CLASSES.tabularNums)}
+          role="status"
+          aria-live="polite"
+        >
+          {offsetText(offsetSec)}
+        </span>
+        <Button
+          id={`${id}.later`}
+          label={t('tracks.timing.later')}
+          onPress={() => files.shift(SHIFT_STEP_SEC)}
+        />
+      </FocusZone>
+      <p class={styles.timingHint}>{t('tracks.timing.hint')}</p>
     </div>
   );
 }
