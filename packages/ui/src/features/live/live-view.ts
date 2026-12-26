@@ -5,7 +5,7 @@
 // category, or a grouped one), `R` its row (a channel, or a channel with its sources). Then the
 // machinery both models run: one load at a time, the rail's select on focus, the programme lines'
 // clock, and what Back gives back.
-import type { ChannelSource, GroupNote } from '@salon/core/app';
+import type { ChannelSource, GroupNote, ReadingState } from '@salon/core/app';
 import {
   toAppError,
   type AccountId,
@@ -18,6 +18,7 @@ import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import type { Programmes } from './now-next.ts';
+import type { SalonName } from './salon-words.ts';
 
 /**
  * "The provider is slow to answer." and Cancel show after this (05 §4.15.1). "Loading Sports…"
@@ -32,8 +33,10 @@ const MINUTE_MS = 60_000;
 export interface LiveEntry {
   /** Unique in the rail; the entry's list and focus memory go by it. */
   readonly id: string;
-  /** As the provider writes it; Favourites' is the view's, in the interface language. */
+  /** As the provider writes it; Favourites' and Salon's own are the view's, in the interface language. */
   readonly name: string;
+  /** One of Salon's own categories, or the row to the other list (US-72): what the view names it by. */
+  readonly salon?: SalonName;
 }
 
 export type RailState<E> =
@@ -69,6 +72,13 @@ export interface AcrossAccounts<R> {
    * first, with the entry as its list, as OK on the row does.
    */
   playFrom(row: R, source: ChannelSource): void;
+  /** Salon's own categories alone (US-72): an entry can gather over a hundred lists. */
+  readonly salon?: {
+    /** How much of the open entry is read; null: it isn't a reading (Favourites), or nothing is here. */
+    readonly reading: ReadableStore<ReadingState | null>;
+    /** The accounts whose lists aren't all on the rail. */
+    readonly waiting: ReadableStore<readonly AccountId[]>;
+  };
 }
 
 export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {

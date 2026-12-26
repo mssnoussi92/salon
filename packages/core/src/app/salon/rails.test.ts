@@ -457,7 +457,7 @@ describe('what changes behind a rail', () => {
     // The section opens now: its first drawing.
     const next = rails.open();
     look(next);
-    expect(drawn.at(-1)).toEqual({ isRead: false, hasAdult: false });
+    expect(drawn[drawn.length - 1]).toEqual({ isRead: false, hasAdult: false });
     await passing(t, 0);
     expect(drawn.filter(({ isRead, hasAdult }) => hasAdult && !isRead)).toEqual([]);
     expect(idsOn(railIn(visit))).toEqual(['live/fr/sport', 'live/en/sport', 'live/all/adult']);

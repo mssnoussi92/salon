@@ -86,6 +86,8 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     player: { play, lastChannel: () => null },
     accounts: accounts.live,
     visit: null,
+    salon: null,
+    chosen: null,
     lists,
   };
   const ctx = {
@@ -637,6 +639,8 @@ describe('zapping across the accounts (US-67b; ADR-0020 §4.8, §4.9)', () => {
         player: { play: () => true, lastChannel: () => zapped },
         accounts: accounts.live,
         visit: null,
+        salon: null,
+        chosen: null,
         lists,
       },
       saved: { categoryId: NEWS.key, positions: [] },
@@ -868,6 +872,8 @@ describe('where the list is entered (05 §5.5, §4.10)', () => {
         player: { play: () => true, lastChannel: () => null },
         accounts: accounts.live,
         visit: { accountId: MONDAY.id, categoryId: SPORTS.key, channelId: null },
+        salon: null,
+        chosen: null,
         lists,
       },
     });

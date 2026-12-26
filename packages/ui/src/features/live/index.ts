@@ -5,10 +5,18 @@
 // the first download, so it holds the route table and what one visit hands the next. With two or more
 // saved accounts the route's load also waits for the lists across the accounts, the root's lazy chunk.
 import type { AppContext, FeatureModule } from '../../shell/types.ts';
+import { loadSalon } from './salon-part.ts';
 import type { LiveDeps, LiveShared } from './types.ts';
 import { viewOf } from './views.ts';
 
-export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } from './types.ts';
+export type {
+  GroupedLists,
+  LiveAccount,
+  LiveAccounts,
+  LiveDeps,
+  LiveSession,
+  SalonLive,
+} from './types.ts';
 /** Grouped Live TV's zap lists and their rows (US-67b): the root's, for other sources and the player. */
 export { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 /** The live banner's now/next (US-23b): the PlaybackController's `nowNext`, bound by the root. */
@@ -16,12 +24,19 @@ export { channelProgrammes } from './banner-programme.ts';
 
 /** The Live TV feature: `/live` opens on the remembered or first category, `/live/c/:catId` on that one. */
 export function liveFeature(deps: LiveDeps): FeatureModule {
-  const shared: LiveShared = { ...deps, visit: null, lists: null };
+  const shared: LiveShared = { ...deps, visit: null, lists: null, salon: null, chosen: null };
   const { accounts } = deps;
   const load = async (ctx: AppContext) => {
     const look = viewOf(ctx.ui.mode.get());
-    const [lists] = await Promise.all([accounts?.lists(), look.load()]);
+    // Salon's own categories (US-72): the TV's look doesn't draw them yet.
+    const isTv = ctx.ui.mode.get() === 'tv';
+    const [lists, salon] = await Promise.all([
+      accounts?.lists(),
+      isTv ? null : loadSalon(accounts?.salon),
+      look.load(),
+    ]);
     shared.lists = lists ?? null;
+    shared.salon ??= salon;
     const parts = look.views.get();
     if (parts === null) throw new Error('Live TV has no look');
     return parts.liveScreen(shared, viewOf);
@@ -31,6 +46,7 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
   /** The accounts' view changed (US-69): Live TV opens as on a first visit. */
   const forget = (): void => {
     shared.visit = null;
+    shared.chosen = null;
   };
   const route = {
     topLevel: true,

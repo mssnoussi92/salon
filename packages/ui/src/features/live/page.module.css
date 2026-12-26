@@ -475,6 +475,15 @@
   font-size: var(--type-body-size);
 }
 
+/* A country, under the open list of one language (US-72). */
+.entryUnder > .entryKey {
+  padding-inline-start: var(--space-8);
+}
+
+:root[data-ui='desktop'] .entryUnder > .entryKey {
+  padding-inline-start: var(--space-6);
+}
+
 :root[data-ui='touch'] .entryOpen > .entryKey {
   background-image: var(--matter-key);
   box-shadow: var(--key-edge);

@@ -3,8 +3,8 @@
 // because a household's accounts together have over a thousand. The open one is a key on touch and has the
 // lamp's dot on the laptop; Favourites has a ★. A category's own choice, Hide, is a long press on touch; on
 // the laptop its ⋯, a right click or the keyboard's menu key.
-// An entry is drawn from its name alone. Salon's own categories (US-72 PR 7) add a heading over a group, a
-// count, and the countries as rows under the open entry: more kinds of rows in the same list.
+// Of Salon's own categories (US-72) each says its language, "Arabic · Sport", and the countries are rows
+// under the open entry, set in. A heading over each language, and a count, come with PR 7.
 import type { InputEvent } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -61,9 +61,11 @@ function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>, acts: TileAct
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
-    const nameOf = useCategoryName();
+    const nameOf = useCategoryName(true);
+    const { salon } = item;
+    const isCountry = salon !== undefined && 'country' in salon;
     return (
-      <div class={cx(styles.entry, open && styles.entryOpen)}>
+      <div class={cx(styles.entry, open && styles.entryOpen, isCountry && styles.entryUnder)}>
         <button
           {...control}
           type="button"

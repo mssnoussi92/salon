@@ -76,6 +76,8 @@ async function setup(): Promise<{
     session: { active },
     player: { play, lastChannel: () => null },
     visit: null,
+    salon: null,
+    chosen: null,
     lists: null,
   };
   const ctx = {

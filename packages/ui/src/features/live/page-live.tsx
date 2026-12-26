@@ -31,7 +31,7 @@ import { CategoryChips } from './chips.tsx';
 import { Foot } from './foot.tsx';
 import { useFailing } from './from.tsx';
 import type { LiveHost } from './live-host.ts';
-import type { LiveEntry, LiveTv } from './live-view.ts';
+import type { AcrossAccounts, LiveEntry, LiveTv } from './live-view.ts';
 import { ChannelList } from './page-list.tsx';
 import styles from './page.module.css';
 import { nowNextAt } from './programmes.ts';
@@ -48,6 +48,7 @@ import {
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
+import { SalonFoot, useSalonLines } from './salon-foot.tsx';
 
 /** The Fold opened: two pages (05 §3.5). */
 const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
@@ -60,6 +61,11 @@ const LOADING_MS = 500;
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NOT_AWAITING = writable(false);
+/** The lists that aren't Salon's own: whole as they are. */
+const NO_SALON: NonNullable<AcrossAccounts<never>['salon']> = {
+  reading: writable(null),
+  waiting: writable([]),
+};
 
 /** The open category's name as a line of the interface shows it; "Live TV" until one is open. */
 function useOpenName<E extends LiveEntry, R>(model: LiveTv<E, R>): string {
@@ -287,7 +293,13 @@ function Page<E extends LiveEntry, R>(
   const entry = useMainEntry(model);
   const into = useMainDefault(model, entry);
   const gone = useRailGone(model);
-  const footed = useFooted(model);
+  const salon = model.across?.salon;
+  const lines = useSalonLines(
+    { notes: model.across?.notes ?? NO_NOTES, salon: salon ?? NO_SALON },
+    useStore(model.channels).length,
+  );
+  const awaited = useFooted(model);
+  const footed = salon === undefined ? awaited : lines.length > 0;
   const onEnter = useEnterList(entry);
   const name = useOpenName(model);
   const count = useCount(model);
@@ -364,7 +376,11 @@ function Page<E extends LiveEntry, R>(
               footed={footed}
               {...(touch ? {} : { onHover })}
             />
-            <Foot across={model.across} ready={list.s === 'ready'} />
+            {salon === undefined ? (
+              <Foot across={model.across} ready={list.s === 'ready'} />
+            ) : (
+              <SalonFoot lines={list.s === 'ready' ? lines : []} />
+            )}
           </FocusZone>
         </section>
       </FocusZone>
@@ -372,13 +388,13 @@ function Page<E extends LiveEntry, R>(
   );
 }
 
-/** The accounts' Live TV together, or the account in use's: another one is another screen. */
+/** Salon's own, the accounts' Live TV together, or the account in use's: another one is another screen. */
 export function PageLive({ host }: { readonly host: LiveHost }) {
   const live = useStore(host.live);
   return live.s === 'grouped' ? (
-    <Page key="grouped" model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} />
   ) : (
-    <Page key="one" model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} />
   );
 }
 

@@ -45,6 +45,8 @@ async function setup(
     session: { active: writable<LiveAccount | null>(MONDAY) },
     player: { play: () => true, lastChannel: () => null },
     visit: null,
+    salon: null,
+    chosen: null,
     lists: accounts === undefined || options.lists === null ? null : accounts.lists,
     ...(accounts === undefined ? {} : { accounts: accounts.live }),
   };

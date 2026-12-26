@@ -676,6 +676,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       records: stored.library,
       lastChannel: lastChannel.value,
       playback: playback.state,
+      // Salon's own categories of Live TV (US-72).
+      salon: {
+        replacedSince: accounts.services.replacedSince,
+        db: stored.db,
+        maxCategoryBytes: profile.limits.maxCategoryBytes,
+      },
       clock,
       log,
     });

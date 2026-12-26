@@ -1,9 +1,19 @@
 // What the Live TV feature takes and shares (US-19, US-67). In their own file so the feature's
 // entry (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountsView, GroupedLive, GroupedLiveSetting } from '@salon/core/app';
-import type { AccountId, LibraryKey } from '@salon/core/domain';
+import type {
+  AccountsView,
+  GroupedLive,
+  GroupedLiveSetting,
+  SalonChannels,
+  SalonEntry,
+  SalonPlace,
+  SalonRail,
+  SalonRails,
+} from '@salon/core/app';
+import type { AccountId, LibraryKey, SalonView } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { LiveLauncher } from '../player/types.ts';
+import type { SalonPart } from './salon-part.ts';
 import type { GroupedZapLists } from './zap-rows.ts';
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
@@ -23,6 +33,16 @@ export type GroupedLists = Pick<
   'rail' | 'channels' | 'favourites' | 'starred' | 'setFavourite' | 'hide' | 'nowNext' | 'onChanged'
 >;
 
+/** Salon's own categories of Live TV (US-72; ADR-0024), as the screen uses them. */
+export interface SalonLive {
+  readonly rails: Pick<SalonRails, 'open'>;
+  readonly channels: Pick<SalonChannels, 'open'>;
+  /** The entry of a rail for a list, or for an entry's ID (core/app/salon). */
+  readonly entryIn: (rail: SalonRail, place: SalonPlace) => SalonEntry | undefined;
+  /** Which list Live TV opens with, as the household chose: Salon's unless it said otherwise. */
+  readonly view: () => SalonView;
+}
+
 /**
  * Live TV across the saved accounts (US-67; ADR-0020 §4.1). The nicknames are the shell's
  * (`AppContext.accounts`, US-69).
@@ -40,6 +60,11 @@ export interface LiveAccounts {
    * didn't load: Live TV is then the account in use's. The route's load waits for it. Never rejects.
    */
   readonly lists: () => Promise<GroupedLists | null>;
+  /**
+   * Salon's own categories, a chunk of their own; null with one saved account, or when it didn't
+   * load: the rail is then the providers'. Asked for by the looks that draw them. Never rejects.
+   */
+  readonly salon?: () => Promise<SalonLive | null>;
   /** Two or more accounts are saved: a screen loaded without the lists loads again. */
   readonly several: () => boolean;
   /**
@@ -67,9 +92,9 @@ export interface LiveDeps {
  * catalogue differs, and a grouped entry's key is no category's ID (05 §5.5 "Cleared: when the
  * account changes"; ADR-0020 §9.8).
  */
-interface LiveVisit {
-  /** The account, or `all`: the accounts together. */
-  readonly accountId: AccountId | 'all';
+export interface LiveVisit {
+  /** The account, or `all`: the accounts together; `salon`: Salon's own categories. */
+  readonly accountId: AccountId | 'all' | 'salon';
   /** The rail entry's ID: the category's, or the grouped entry's key. */
   readonly categoryId: string;
   /** The channel the list's focus was last on (its provider ID, or its ItemKey), or null. */
@@ -81,4 +106,8 @@ export interface LiveShared extends LiveDeps {
   visit: LiveVisit | null;
   /** What `LiveAccounts.lists` gave the route's load: null with one saved account. */
   lists: GroupedLists | null;
+  /** Salon's own categories and their model (./salon-part.ts); null before, or without them. */
+  salon: SalonPart | null;
+  /** The list chosen in this session, Salon's or the providers'; null: as the household starts. */
+  chosen: SalonView | null;
 }

@@ -10,7 +10,7 @@ import { Icon } from '../../icons/index.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
-import { chipPlaces, chipsIn, viewOn, type ChipPlaces } from './chip-places.ts';
+import { chipPlaces, chipsIn, shiftOf, viewOn, type ChipPlaces } from './chip-places.ts';
 import { isFavourites } from './lists.ts';
 import type { LiveEntry } from './live-view.ts';
 import styles from './page.module.css';
@@ -20,6 +20,12 @@ const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
 /** The ★ of Favourites and the space after it. */
 const STAR = 28;
+
+interface Placed {
+  readonly places: ChipPlaces;
+  /** The entries they are the places of. */
+  readonly of: readonly LiveEntry[];
+}
 
 /** A name's width in the chips' font; without a canvas (a test's page), by its letters. */
 function measurer(box: HTMLElement | null): (text: string) => number {
@@ -68,18 +74,23 @@ export function CategoryChips<E extends LiveEntry, R>(
   const { t, dir } = useTranslator();
   const rail = useStore(model.rail);
   const selected = useStore(model.selected);
-  const nameOf = useCategoryName();
+  const nameOf = useCategoryName(true);
   const strip = useRef<HTMLDivElement>(null);
   const entries: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   // The font may come after the first paint: the words are measured again then.
   const [font, setFont] = useState(0);
-  const [places, setPlaces] = useState<ChipPlaces>(() => chipPlaces([], () => 0));
+  const [placed, setPlaced] = useState<Placed>(() => ({
+    of: NONE,
+    places: chipPlaces([], () => 0),
+  }));
+  const { places } = placed;
   useLayoutEffect(() => {
-    setPlaces(
-      chipPlaces(entries.map(nameOf), measurer(strip.current), (i) =>
+    setPlaced({
+      of: entries,
+      places: chipPlaces(entries.map(nameOf), measurer(strip.current), (i) =>
         isFavourites(entries[i]) ? STAR : 0,
       ),
-    );
+    });
   }, [entries, nameOf, font]);
   useLayoutEffect(() => {
     if (document.fonts?.status !== 'loading') return undefined;
@@ -104,19 +115,31 @@ export function CategoryChips<E extends LiveEntry, R>(
     );
   };
   const open = entries.findIndex(({ id }) => id === selected?.id);
-  // The open chip stands in view: at once when the screen opens, gliding after a choice elsewhere.
-  const opened = useRef(false);
+  // The open chip stands in view: at once when the screen opens, gliding after a choice elsewhere. When
+  // others come before it, as accounts answer (US-72), the chips on the screen keep their places: a finger
+  // may be on its way to one.
+  const stood = useRef<(Placed & { readonly open: string | undefined }) | null>(null);
+  const openId = entries[open]?.id;
   useLayoutEffect(() => {
     const box = strip.current;
-    if (box === null || open === -1 || places.widths.length !== entries.length) return;
-    const to = viewOn(places, open, box.clientWidth);
-    box.scrollTo?.({
-      left: dir === 'rtl' ? -to : to,
-      behavior: opened.current ? 'smooth' : 'auto',
-    });
-    opened.current = true;
+    if (box === null || open === -1 || placed.of !== entries) return;
+    const before = stood.current;
+    stood.current = { ...placed, open: openId };
+    const go = (to: number, behavior: 'smooth' | 'auto'): void =>
+      box.scrollTo?.({ left: dir === 'rtl' ? -to : to, behavior });
+    if (before === null || before.open !== openId) {
+      go(viewOn(places, open, box.clientWidth), before === null ? 'auto' : 'smooth');
+    } else {
+      const from = Math.abs(box.scrollLeft);
+      const moved = shiftOf(
+        { places: before.places, ids: before.of.map(({ id }) => id) },
+        { places, ids: entries.map(({ id }) => id) },
+        from,
+      );
+      if (moved !== 0) go(from + moved, 'auto');
+    }
     look();
-  }, [open, places, entries, dir]);
+  }, [open, openId, placed, places, entries, dir]);
   useLayoutEffect(() => {
     const box = strip.current;
     if (box === null || typeof ResizeObserver !== 'function') return undefined;
