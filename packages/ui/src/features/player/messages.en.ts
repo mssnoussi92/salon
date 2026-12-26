@@ -47,8 +47,6 @@ export const playerEn = {
    * The channel watched before this one (US-22; 05 §4.11.3 "Previous channel", §4.11.4 "◄ Previous"):
    * named apart from ▼, the previous channel in the list. Its accessible name names the channel.
    */
-  'player.channel.last': 'Last channel',
-  'player.channel.last.to': (name: string) => `Last channel: ${isolate(name)}`,
   /**
    * The live table on the phone, the Fold and the laptop (UI-18; 05 §4.11.4): the last channel's key
    * ("Back to" over the name), the short words of its keys, and the rocker.
@@ -105,8 +103,6 @@ export const playerEn = {
   'player.ended.released': 'The stream was let go for other devices.',
   'player.back': 'Back',
   /** Previous and next film (US-70; 05 §4.11.8): the buttons' words, their names, the ends. */
-  'player.film.previous': 'Previous',
-  'player.film.next': 'Next',
   'player.film.previous.to': (title: string) => `Previous film: ${isolate(title)}`,
   /** The end card's line too (05 §4.11.2). */
   'player.film.next.to': (title: string) => `Next film: ${isolate(title)}`,
@@ -135,11 +131,10 @@ export const playerEn = {
   'player.sources.label.year': 'Year unknown',
   'player.sources.label.language': 'Language not stated',
   'player.sources.label.version': 'Other language version',
-  'player.sources.more': 'Other sources…',
   'player.sources.none': 'Not in your other accounts',
   /** CORE-21: the same would say too much: an account not searched whole, or a copy that isn't sure. */
   'player.sources.partly': "Not found. Some accounts couldn't be searched entirely.",
-  'player.sources.unsure': 'Perhaps in another account: see Other sources',
+  'player.sources.unsure': 'Perhaps in another account: see Choose the source',
   'player.sources.trying': (nickname: string) => `Trying “${isolate(nickname)}”…`,
   'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
   /** The notice once a copy plays, 4 s, passive (05 §4.11.7). */
@@ -176,6 +171,8 @@ export const playerEn = {
   /** Both on the phone's line: their names say the film. */
   'player.table.film.previous.short': 'Previous',
   'player.table.film.next.short': 'Next',
+  'player.table.left': (time: string) => `${time} left`,
+  'player.table.more': 'More',
   'player.table.category': 'In the same category',
   'player.table.season': (season: string) => `Season ${season}`,
   'player.table.specials': 'Specials',
@@ -207,6 +204,11 @@ export const playerEn = {
   'player.stop.disabled': 'disabled',
   'player.stop.refused': 'login refused',
   'player.stop.format': 'can’t play here',
+  /** Under a failure on the TV: where a copy is (05 §4.11.7); each name comes in its quotation marks. */
+  'player.sources.quoted': (nickname: string) => `“${isolate(nickname)}”`,
+  'player.sources.also': (nicknames: string) => `Also in ${nicknames}`,
+  'player.sources.version.in': (nickname: string) => `Another version in ${nickname}`,
+  'player.sources.version.also': (nickname: string, nicknames: string) =>
+    `Another version in ${nickname}, also in ${nicknames}`,
   'player.sources.choose': 'Choose the source',
-  'player.sources.unsure.choose': 'Perhaps in another account: see Choose the source',
 };

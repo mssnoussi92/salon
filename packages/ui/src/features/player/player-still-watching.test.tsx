@@ -8,12 +8,13 @@
 import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { labelFor, wordsFor } from '../errors/test-support.ts';
+import { labelFor } from '../errors/test-support.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
   CHANNEL,
   HOME_TITLE,
+  haltOf,
   settle,
   startPlayer,
   stopPlayers,
@@ -116,16 +117,12 @@ describe('"Still watching?" (US-47 AC2; 05 §4.16)', () => {
     });
     await settle();
     expect(dialog()).toBeNull();
-    expect(p.text()).toContain(wordsFor(FAILED, { live: true, afterPlay: true }).title);
+    expect(haltOf(p)?.words).toContain(playerEn['player.fail.stopped']('Channel 501'));
     // On the failure's panel in the controls, not on the picture under it (where Up and Down zap
     // and OK opens the channel list).
     expect(p.focused()).toBe('retry');
     expect(document.activeElement?.textContent).toBe(labelFor('retry'));
     expect(p.playback.confirmStillWatching).not.toHaveBeenCalled();
-    p.press('up');
-    expect(p.focused()).toBe('close');
-    p.press('down');
-    expect(p.focused()).toBe('retry');
     expect(p.playback.zap).not.toHaveBeenCalled();
     // OK on Try again plays the same channel again.
     p.press('ok');

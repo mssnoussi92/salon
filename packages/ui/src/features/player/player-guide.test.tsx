@@ -441,11 +441,11 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
     );
   }
 
-  it('TV: Down reaches List; OK opens the list over the video; Back gives the focus to the panel', async () => {
+  it('TV: Right reaches List; OK opens the list over the video; Back gives the focus to the panel', async () => {
     const l = await watching();
     fails(l);
     expect(l.focused()).toBe('retry');
-    l.press('down');
+    l.press('right');
     expect(l.focused()).toBe('guide-open');
     l.press('ok');
     await settle();

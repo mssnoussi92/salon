@@ -58,7 +58,6 @@ describe('the player feature', () => {
     const feature = playerFeature({ uiMode: 'tv', sources, several: () => saved >= 2 });
     const [route] = feature.routes ?? [];
     const ctx = { services: {} } as unknown as AppContext;
-    expect(route?.stale?.(ctx)).toBe(false);
     await route?.load(ctx);
     expect(route?.stale?.(ctx)).toBe(false);
     saved = 2;

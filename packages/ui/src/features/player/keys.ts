@@ -4,8 +4,8 @@
 // has seen the key already (it counts input for "Still watching?", playback DESIGN.md §15).
 // Zapping (US-20): Up/Down on a live picture and CH± (PageUp/PageDown on the laptop) wherever the
 // focus is; on a failed or a stopped channel too, whose panel sits in the controls over their row
-// (US-51c, BUG-PLY-13), so neither ends the zapping: there Up and Down move between the panel and
-// ▲ ▼. A stopped channel's panel leaves Play/Pause alone: Space presses Play again. OK on a
+// (US-51c, BUG-PLY-13), so neither ends the zapping: with the remote and on the laptop Up and Down zap there
+// too, whichever key is lit (./table-frame.tsx). A stopped channel's panel leaves Play/Pause alone: Space presses Play again. OK on a
 // live picture opens the channel list over it (US-21, through `press`), whose own keys are its
 // (./guide.tsx); Left on it goes back to the last channel watched (US-22, through `zapBack`), once
 // per press: held, it would flip between the two. With none to go back to, it shows the overlay, as
@@ -158,8 +158,8 @@ export function handleKey(host: KeyHost, event: InputEvent, place: KeyPlace): Ac
         // key only shows the controls (PRD §5.7). A film's controls take the focus, on the seek bar.
         if (action === 'ok') model.press();
         else model.show();
-        // On the laptop Down goes to the keys at once (J7): the first one is what comes next, or Audio.
-        if (!model.live) host.focusSeek(model.uiMode === 'desktop' && action === 'down');
+        // Down goes to the keys at once (J7): the first one is what comes next, or Audio.
+        if (!model.live) host.focusSeek(model.uiMode !== 'touch' && action === 'down');
       }
       // The picture keeps every key: nothing behind it moves.
       return true;

@@ -2,9 +2,9 @@
 // starts, plays or has failed, or Other sources… on the failure's panel: the title and the item's,
 // the first source ("Playing", or "Try again"), then every other saved account in the user's order
 // with its copies, each under its own name and labelled when it isn't a sure match, or its one word;
-// the foot line says how copies are found. A side sheet at the inline end, 480 px, on TV and the
-// desktop (✕ on the desktop; Back everywhere); the kit's bottom sheet on the phone, 480 px wide on a
-// tablet, its title in line with the rows. The focus starts on the first copy not playing (moved
+// the foot line says how copies are found. On the TV the kit's side sheet (UI-18), a row for each account and for each
+// of its copies; on the desktop a side sheet at the inline end, 480 px, with ✕; the kit's bottom sheet on the phone, 480 px wide on a
+// tablet, its title in line with the rows. The focus starts on the first copy not tried yet, or not playing (moved
 // there once when it arrives, if it is still on the first row), else the first row; Up and Down walk
 // the rows, OK plays, Back closes it and the focus goes back to what opened it. The list is a plain
 // one, not UI-04's VirtualList: it holds the saved accounts (a household's handful) and their few
@@ -12,13 +12,17 @@
 // Choosing a copy closes the sheet, then plays it through the policy (the lease lets the playing
 // or failed stream go first); the notice and the source line follow (./sources.tsx).
 // It loads after the picture, with the player's other sheets (./sheets.ts, CHORE-SIZE-18).
+import type { AccountView, SourceCandidate } from '@salon/core/app';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { Sheet } from '../../components/overlays.tsx';
+import { SideSheet, type SideSheetRow } from '../../components/side-sheet.tsx';
 import { Spinner } from '../../components/spinner.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
@@ -144,6 +148,72 @@ function Rows(props: {
   );
 }
 
+const isSame = (copy: SourceCandidate, other: SourceCandidate | undefined): boolean =>
+  copy.accountId === other?.accountId && copy.itemKey === other.itemKey;
+
+/**
+ * The rows of the TV (05 §4.11.7): every one says its account. An account without a copy keeps one, with its
+ * word; one with several has one for each, under which stands which.
+ */
+function tvRows(
+  rows: readonly SheetRow[],
+  views: readonly AccountView[],
+  t: Translator['t'],
+  then: (act: (sources: PlayerSourcesModel) => void) => () => void,
+): readonly SideSheetRow[] {
+  const out: SideSheetRow[] = [];
+  const busy = new Set(
+    rows.flatMap((row) => (row.kind === 'account' && row.busy ? [row.accountId] : [])),
+  );
+  for (const row of rows) {
+    const { key: id } = row;
+    if (row.kind === 'copy') {
+      const { candidate, label, playing } = row;
+      const line = [
+        isolate(candidate.item.name),
+        ...(label === null ? [] : [t(COPY_LABEL_KEYS[label])]),
+      ];
+      out.push({
+        id,
+        icon: 'play',
+        label: isolate(nicknameOf(views, candidate.accountId)),
+        line: line.join(' · '),
+        ...(playing
+          ? { value: t('player.sources.playing') }
+          : busy.has(candidate.accountId)
+            ? { value: t('player.sources.busy') }
+            : {}),
+        onPress: then((sources) => {
+          if (!playing) sources.choose(candidate);
+        }),
+      });
+      continue;
+    }
+    const label = isolate(nicknameOf(views, row.accountId));
+    if (row.kind === 'origin') {
+      out.push({
+        id,
+        icon: 'play',
+        label,
+        value: t(row.playing ? 'player.sources.playing' : 'player.sources.retry'),
+        onPress: then((sources) => {
+          if (!row.playing) sources.retry();
+        }),
+      });
+    } else if (row.word !== null) {
+      out.push({
+        id,
+        icon: 'play',
+        label,
+        value: t(SOURCE_WORD_KEYS[row.word]),
+        disabled: true,
+        onPress: () => undefined,
+      });
+    }
+  }
+  return out;
+}
+
 function SourcesSheet(props: {
   readonly model: PlayerModel;
   readonly sources: PlayerSourcesModel;
@@ -156,8 +226,16 @@ function SourcesSheet(props: {
   const { engine, scoped } = useFocusEngine();
   const found = useStore(list.rows);
   const rows = sheetRows(list, found);
-  // The first copy that isn't the one playing: OK on it plays something else.
-  const first = rows.find((row) => row.kind === 'copy' && !row.playing);
+  // OK on it plays something else: the surest copy offered, else one of an account not tried, else the first that
+  // isn't playing (05 §4.11.7).
+  const run = useStore(sources.run);
+  const tried = useStore(sources.stops).map((stop) => stop.accountId);
+  const [offer] = run.s === 'offers' ? run.offers : [];
+  const copies = rows.flatMap((row) => (row.kind === 'copy' && !row.playing ? [row] : []));
+  const first =
+    copies.find(({ candidate }) => isSame(candidate, offer)) ??
+    copies.find(({ candidate }) => !tried.includes(candidate.accountId)) ??
+    copies[0];
   const firstId = first === undefined ? null : copyId(first.key);
   // That copy takes the focus once, as it arrives, if the focus is still on the first row where
   // the sheet opened (05 §4.11.7: "opens with the focus on the first copy").
@@ -168,6 +246,29 @@ function SourcesSheet(props: {
     if (engine.focused.get()?.id === scoped(ORIGIN_ID)) engine.focus(scoped(firstId));
   }, [engine, scoped, firstId]);
   const entry = firstId ?? ORIGIN_ID;
+  const views = useStore(sources.accounts);
+  if (mode === 'tv') {
+    return (
+      <SideSheet
+        id={SHEET_ID}
+        titleId={TITLE_ID}
+        title={t('player.options.sources')}
+        start={first?.key ?? 'origin'}
+        groups={[
+          {
+            id: 'copies',
+            body: <ProviderText text={list.origin.item.title} as="p" class={styles.subtitle} />,
+            rows: tvRows(rows, views, t, (act) => () => {
+              close();
+              act(sources);
+            }),
+          },
+          { id: 'foot', body: <p class={styles.foot}>{t('player.sources.foot')}</p> },
+        ]}
+        onClose={close}
+      />
+    );
+  }
   const body = (
     <>
       <ProviderText text={list.origin.item.title} as="p" class={styles.subtitle} />

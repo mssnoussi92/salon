@@ -1,18 +1,17 @@
 // What the player says when nothing plays (05 §4.14, §4.11.2; US-36, US-51a, US-51c): the words and the
-// actions of a failure and of a stop, for the TV's panels here and for the wall and the table of the
-// phone, the Fold and the laptop (./halt.tsx).
+// actions of a failure and of a stop, for the wall and the table (./halt.tsx).
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
+import type { PanelAction } from '../../components/feedback.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { AboutAccount, AppErrorPanel, type AppErrorPanelProps } from '../errors/index.ts';
-import { codeOf } from '../series-detail/episodes.ts';
+import type { AppErrorPanelProps } from '../errors/index.ts';
 import { appKindOf } from '../stream-link/kinds.ts';
 import { useEpisodeName } from './episode-name.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
+import { useNextTitle } from './next-title.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import { useSheets } from './sheets.ts';
 
@@ -43,8 +42,9 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const { dialogOpen } = useApp().overlays;
-  const nameOf = useEpisodeName(model);
+  const nameOf = useEpisodeName();
   const next = useStore(model.next);
+  const nextTitle = useNextTitle(model);
   const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
   const soon = stopped && next === null && there?.soon === true;
   const wasSoon = useRef(false);
@@ -58,15 +58,10 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
   const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
   const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
   const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
-  if (ended && next !== null) {
-    const { name } = next.ctx.item;
+  if (ended && nextTitle !== null) {
     return {
       soon,
-      title: t(
-        'player.next.title',
-        nameOf(next.episode),
-        name === codeOf(next.episode) ? '' : name,
-      ),
+      title: nextTitle,
       sentence: t('player.ended.sentence'),
       actions: [onward, again, back],
     };
@@ -96,25 +91,6 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
   };
 }
 
-/** The panel of a stop on the TV. */
-export function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: boolean }) {
-  const { model, ended } = props;
-  const says = useStopSays(model, true, ended);
-  return (
-    <ErrorPanel
-      key={says.soon ? 'offer' : 'stop'}
-      id="panel"
-      icon="info"
-      alert={false}
-      title={says.title}
-      sentence={says.sentence}
-      actions={says.actions}
-      // A channel's sits over its row, as a failure's does (BUG-PLY-13).
-      compact={model.live}
-    />
-  );
-}
-
 export type FailedView = Extract<PlayerView, { readonly s: 'failed' }>;
 
 /**
@@ -122,10 +98,8 @@ export type FailedView = Extract<PlayerView, { readonly s: 'failed' }>;
  * always. "This video stopped" after a first frame (BUG-SEEK-1). Copy stream link where the
  * table offers another app (a format this device can't play) and the device has it (US-45a);
  * there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
- * (US-51b). The account's facts and the offline wait are the panel's (../errors). Next channel
- * (US-24 AC2; 05 §4.14.2 "Try again · Next channel · Back"): a channel opened from a list zaps on
- * from its panel on the TV, as ▲ in the row under it does. Open in another app in Copy stream link's
- * place on an Android phone or tablet (US-45d). VLC and the CHiQ's bridge (US-45b, c) and Switch
+ * (US-51b). The account's facts and the offline wait are ../errors'. Open in another app in Copy stream
+ * link's place on an Android phone or tablet (US-45d). The next channel is the player's own keys (05 §4.14). VLC and the CHiQ's bridge (US-45b, c) and Switch
  * account (US-07) show once their items pass them here.
  */
 export function useFailure(
@@ -138,7 +112,6 @@ export function useFailure(
   const container = useStore(model.container);
   const copyLink = view?.external?.includes('copy-link') === true;
   const external = appKindOf(view?.external) ?? (copyLink ? 'copy-link' : undefined);
-  const zaps = model.uiMode === 'tv' && model.canZap;
   return {
     context: {
       live: model.live,
@@ -147,7 +120,6 @@ export function useFailure(
     },
     on: {
       ...(model.playable ? { retry: () => model.retry() } : {}),
-      ...(model.playable && zaps ? { 'next-channel': () => model.zap(1, 'button') } : {}),
       back: () => model.leave(),
       ...(external === undefined
         ? {}
@@ -157,17 +129,4 @@ export function useFailure(
     },
     labels: { 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') },
   };
-}
-
-/**
- * A failure's panel on the TV, above the controls' bottom row (US-51c; 05 §4.14.1, §4.14.2): the kit's
- * compact panel.
- */
-export function FailurePanel({ model, view }: { readonly model: PlayerModel; view: FailedView }) {
-  const failure = useFailure(model, view);
-  return (
-    <AboutAccount id={model.elsewhere()}>
-      <AppErrorPanel id="panel" compact error={view.error} {...failure} />
-    </AboutAccount>
-  );
 }

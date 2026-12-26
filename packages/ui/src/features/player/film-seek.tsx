@@ -1,5 +1,4 @@
-// The seek bar of a film and an episode (US-42; 05 §4.11.1): the TV's row and the tables of the other
-// devices set it in their own words and hours.
+// The seek bar of a film and an episode (US-42; 05 §4.11.1): each table sets it in its own words and hours.
 import { SeekBar } from '../../components/seek-bar.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useStore } from '../../shell/use-store.ts';

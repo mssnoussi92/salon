@@ -84,7 +84,6 @@ function file(name: string, text: string | Uint8Array, size?: number): PickedFil
 }
 
 const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
-const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
 const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 const fileInput = (p: Player): HTMLInputElement | null =>
   p.host.querySelector<HTMLInputElement>('input[type="file"]');
@@ -195,24 +194,24 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     const p = await playing({ uiMode: 'tv' });
     p.act(() => void p.playback.addSubtitles({ source: 'file', label: 'Film.fr', vtt: () => '' }));
     p.press('down');
-    p.press('right');
-    p.press('right');
     expect(p.focused()).toBe('subtitles');
     p.press('ok');
-    expect(p.focused()).toBe('subtitles-menu.track0');
+    await settle();
+    expect(p.focused()).toBe('tracks.text0');
     p.press('down');
-    expect(p.focused()).toBe('subtitles-menu.load');
+    expect(p.focused()).toBe('tracks.load');
     p.press('down');
-    expect(p.focused()).toBe('subtitles-menu.earlier');
+    expect(p.focused()).toBe('tracks.earlier');
     p.press('ok');
     expect(p.playback.shiftSubtitles).toHaveBeenLastCalledWith(-0.5);
     p.press('right');
-    expect(p.focused()).toBe('subtitles-menu.later');
+    expect(p.focused()).toBe('tracks.later');
     p.press('ok');
     expect(p.playback.shiftSubtitles).toHaveBeenLastCalledWith(0.5);
     // Back closes the menu; the focus goes back to its trigger.
     p.press('back');
-    expect(menu()).toBeNull();
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(p.focused()).toBe('subtitles');
   });
 

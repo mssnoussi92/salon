@@ -1,11 +1,12 @@
-// The table of a film and an episode on the phone, the Fold and the laptop (UI-18; 05 §4.11.1, §4.11.4): the
+// The table of a film and an episode (UI-18; 05 §4.11.1, §4.11.4): the
 // title, its line (the season and the episode, or the year, then the account), the seek bar with the time
 // reached and the hour it ends, −10 s, play and +10 s, and the keys. Its box is the same in every state.
 // - Upright, and on the Fold's first page: one under another, the keys sharing the last line.
 // - Sideways: one line of words, the seek bar, one line of keys; −10 s, play and +10 s on the middle of
 //   the picture (./table-controls.tsx).
-// - A tablet wider than tall and the laptop: the TV's drawing, the transport before the keys. The first
-//   key is what Down from the picture lands on (J7).
+// - The TV, the laptop and a tablet wider than tall: three lines and the keys. The first key is what Down
+//   from the picture lands on (J7). The TV has −10 s, play and +10 s, and Previous film, for a pointer alone:
+//   the arrows and OK do them on the seek bar, and Previous film is in ⋯ More.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, RefObject } from 'preact';
 import { cx } from '../../components/control.ts';
@@ -29,7 +30,7 @@ import { useSheets } from './sheets.ts';
 import { SourceLine } from './sources.tsx';
 import { TableFrame } from './table-frame.tsx';
 import { FullKey, Key, MoreKey } from './table-keys.tsx';
-import { isTall, type TableLayout } from './table-layout.ts';
+import { isTall, isWide, type TableLayout } from './table-layout.ts';
 import { clockOf } from './time.ts';
 
 const { tabularNums, truncate } = UTILITY_CLASSES;
@@ -47,6 +48,8 @@ export interface FilmTableProps {
   readonly more: MoreMenuControl | null;
   readonly halt: Halt | null;
   readonly box: RefObject<HTMLDivElement>;
+  /** What a pointer needs is drawn as a key: everywhere but on the TV, and there while one is there. */
+  readonly keys: boolean;
   /** The Fold's second page. */
   readonly children?: ComponentChildren;
 }
@@ -102,6 +105,7 @@ function Clock() {
 
 function FilmWordsView(props: FilmTableProps) {
   const { model, view, layout, host } = props;
+  const { t, format } = useTranslator();
   const { runs, paused, buffering } = useRuns(model, view);
   const { position, duration } = useStore(model.time);
   const reached = (
@@ -134,9 +138,17 @@ function FilmWordsView(props: FilmTableProps) {
       </div>
     );
   }
+  const tv = layout === 'tv';
+  const minutes = Math.ceil((duration - position) / 60);
+  let left: string | null = null;
+  if (runs && duration > 0) {
+    left = tv
+      ? t('player.table.left', format.duration(minutes * 60_000))
+      : `−${clockOf(duration - position)}`;
+  }
   return (
-    <div class={cx(styles.lines, layout === 'side' && styles.low)}>
-      <div class={cx(styles.head, layout === 'laptop' && styles.wide)}>
+    <div class={cx(styles.lines, layout === 'side' && styles.low, tv && styles.tv)}>
+      <div class={cx(styles.head, isWide(layout) && styles.wide)}>
         <Words model={model} />
         {ends}
         {layout === 'laptop' && <Clock />}
@@ -145,14 +157,14 @@ function FilmWordsView(props: FilmTableProps) {
         {reached}
         {seek}
         <span class={cx(styles.time, styles.left, tabularNums)} aria-hidden="true">
-          {runs && duration > 0 && `−${clockOf(duration - position)}`}
+          {left}
         </span>
       </div>
     </div>
   );
 }
 
-/** Audio and Subtitles as keys with what is on (05 §4.11.1): the laptop's; on touch they are round, at the top. */
+/** Audio and Subtitles as keys with what is on (05 §4.11.1): the TV's and the laptop's; on touch they are round, at the top. */
 function TrackKey(props: {
   readonly model: PlayerModel;
   readonly kind: TrackKind;
@@ -188,11 +200,15 @@ function Onward(props: {
   readonly order: number;
   /** The phone's line, which three keys share. */
   readonly short?: boolean;
+  /** Previous film is a key too: not for the remote, which has it in ⋯ More. */
+  readonly back: boolean;
 }) {
   const { model, order, short = false } = props;
   const { t } = useTranslator();
   const nextEpisode = useStore(model.next);
-  const { previous, next } = useFilmsBeside(model);
+  const beside = useFilmsBeside(model);
+  const { next } = beside;
+  const previous = props.back ? beside.previous : null;
   const both = short && previous !== null && next !== null;
   return (
     <>
@@ -237,12 +253,13 @@ function Onward(props: {
 export function FilmTable(props: FilmTableProps) {
   const { model, view, layout, fullscreen, files, more, halt } = props;
   const { runs, paused } = useRuns(model, view);
-  const laptop = layout === 'laptop';
+  const wide = isWide(layout);
+  const tv = layout === 'tv';
   const tall = isTall(layout);
   const beside = useFilmsBeside(model);
   /** Previous film and Next film leave no room for a third word. */
   const both = beside.previous !== null && beside.next !== null;
-  const tracks = laptop && halt === null && view.s !== 'stopped';
+  const tracks = wide && halt === null && view.s !== 'stopped';
   return (
     <TableFrame
       id="film-row"
@@ -252,21 +269,22 @@ export function FilmTable(props: FilmTableProps) {
       on={props.on}
       halt={halt}
       box={props.box}
+      pointer={wide && props.keys}
       words={<FilmWordsView {...props} />}
       keysClass={tall ? styles.share : cx(styles.film, layout === 'side' && styles.late)}
-      entry={useFirstKey(model, files, laptop)}
+      entry={useFirstKey(model, files, wide, props.keys)}
       keys={
         <>
-          {!tall && layout !== 'side' && halt === null && (
+          {!tall && layout !== 'side' && halt === null && props.keys && (
             <span class={styles.buttons}>
               {runs && <Transport model={model} paused={paused} />}
             </span>
           )}
-          {model.episode && <Onward model={model} order={1} />}
+          {model.episode && <Onward model={model} order={1} back={props.keys} />}
           {tracks && <TrackKey model={model} kind="audio" files={files} order={2} />}
           {tracks && <TrackKey model={model} kind="text" files={files} order={3} />}
-          {!model.episode && <Onward model={model} order={4} short={tall} />}
-          {laptop && more !== null && <MoreKey more={more} order={6} />}
+          {!model.episode && <Onward model={model} order={4} short={tall} back={props.keys} />}
+          {wide && more !== null && <MoreKey more={more} order={6} words={tv} />}
           {fullscreen.enabled && (
             <span class={styles.full}>
               <FullKey fullscreen={fullscreen} words={tall && !both} order={7} />
@@ -281,14 +299,20 @@ export function FilmTable(props: FilmTableProps) {
 }
 
 /** The first key after the transport (J7): Down from the bare picture lands there. */
-function useFirstKey(model: PlayerModel, files: FileRows | undefined, laptop: boolean): string {
+function useFirstKey(
+  model: PlayerModel,
+  files: FileRows | undefined,
+  wide: boolean,
+  keys: boolean,
+): string {
   const nextEpisode = useStore(model.next);
   const { previous, next } = useFilmsBeside(model);
   const audio = useTrackMenu({ kind: 'audio', tracks: model.tracks });
   const text = useTrackMenu({ kind: 'text', tracks: model.tracks, files });
   if (nextEpisode !== null) return 'next-episode';
-  if (laptop && audio.shown) return 'audio';
-  if (laptop && text.shown) return 'subtitles';
+  if (wide && audio.shown) return 'audio';
+  if (wide && text.shown) return 'subtitles';
   if (next !== null) return STEP_IDS.next;
+  if (!keys) return 'more';
   return previous !== null ? STEP_IDS.previous : 'toggle';
 }

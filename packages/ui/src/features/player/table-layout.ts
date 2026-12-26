@@ -1,5 +1,4 @@
-// How the player is laid out (UI-18; 05 §4.11.3, §4.11.4), and when the upright Fold dims (J17). On the TV a
-// film, and a channel that nothing plays of, still have its own rows and panels (./controls.tsx).
+// How the player is laid out (UI-18; 05 §4.11.3, §4.11.4), and when the upright Fold dims (J17).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../../shell/context.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
@@ -13,7 +12,8 @@ import type { PlayerModel } from './player-model.ts';
  * - `fold`: a tablet upright: the picture across the top, then two pages, always there: the table, and the
  *   channel list, the season's episodes or the films of the category.
  * - `laptop`: the TV's table, for the mouse.
- * - `tv`: a channel that plays; the remote's keys are the picture's, nothing on it takes the focus.
+ * - `tv`: the drawing itself. Over a channel that plays the remote's keys are the picture's, and nothing
+ *   on the table takes the focus.
  */
 export type TableLayout = 'upright' | 'side' | 'turned' | 'fold' | 'laptop' | 'tv';
 
@@ -25,21 +25,13 @@ const LANDSCAPE_QUERY = '(orientation: landscape)';
 const hasPage = (model: PlayerModel): boolean =>
   model.playable && (!model.live || model.guide !== null);
 
-/**
- * The layout now, following a rotation, the Fold opening and full screen. Null on the TV for a film, and
- * while nothing plays (`halted`).
- */
-export function useTableLayout(
-  model: PlayerModel,
-  full: boolean,
-  halted: boolean,
-): TableLayout | null {
+/** The layout now, following a rotation, the Fold opening and full screen. */
+export function useTableLayout(model: PlayerModel, full: boolean): TableLayout {
   const touch = model.uiMode === 'touch';
   const place = useTouchLayout(model.uiMode);
   const fold = useMediaQuery(touch ? FOLD_QUERY : null, false);
   const landscape = useMediaQuery(touch ? LANDSCAPE_QUERY : null, false);
-  if (model.uiMode === 'tv') return model.live && !halted ? 'tv' : null;
-  if (!touch) return 'laptop';
+  if (!touch) return model.uiMode === 'tv' ? 'tv' : 'laptop';
   if (place === 'landscape' || (place === 'tablet' && full)) return 'side';
   if (place === 'phone') return 'upright';
   if (landscape) return 'turned';

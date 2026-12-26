@@ -83,7 +83,6 @@ describe('controls fading out take no tap (CHORE-PLAYER-12)', () => {
     ['touch', 412, 915],
     ['touch', 344, 882],
     ['desktop', 1366, 768],
-    ['tv', 1920, 1080],
   ] as const) {
     it(`${mode} ${String(width)}×${String(height)}: Pause takes a tap while shown, none from the moment they hide`, async () => {
       const p = await film(mode, width, height);

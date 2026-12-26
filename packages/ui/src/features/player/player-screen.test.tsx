@@ -87,13 +87,13 @@ describe('a film by keys (TV and desktop)', () => {
     expect(slider?.getAttribute('aria-valuenow')).toBe('600');
     expect(slider?.getAttribute('aria-valuemax')).toBe('6000');
     expect(p.text()).toContain('10:00');
-    expect(p.text()).toContain('−1:30:00');
+    expect(p.text()).toMatch(/1\sh 30\smin left/);
     p.clock.advance(5_000);
     expect(p.shown()).toBe(false);
     expect(p.focused()).toBe('picture');
   });
 
-  it('any key shows them again, on the seek bar; OK on the picture pauses', async () => {
+  it('any key shows them again, on the seek bar, Down too when the table has no key; OK on the picture pauses', async () => {
     const p = await playingFilm();
     p.clock.advance(5_000);
     expect(p.press('down')).toBe(true);
@@ -106,7 +106,7 @@ describe('a film by keys (TV and desktop)', () => {
   });
 
   it('paused: the controls stay; Play/Pause plays again', async () => {
-    const p = await playingFilm();
+    const p = await playingFilm('desktop');
     p.act(() => p.playback.playing({ paused: true }));
     p.clock.advance(30_000);
     expect(p.shown()).toBe(true);
@@ -184,8 +184,21 @@ describe('a film by keys (TV and desktop)', () => {
     expect(p.text()).toContain(HOME_TITLE);
   });
 
-  it('Close in the top bar leaves', async () => {
+  it('Close and Play/Pause are for a pointer: on the TV they come with one, and go with the table', async () => {
     const p = await playingFilm();
+    expect(() => p.button(playerEn['player.close'])).toThrow();
+    expect(() => p.button(playerEn['player.pause'])).toThrow();
+    p.act(() => pointer('pointermove', p.picture(), { pointerType: 'mouse' }));
+    expect(p.button(playerEn['player.pause'])).toBeDefined();
+    expect(p.button(playerEn['player.close'])).toBeDefined();
+    p.clock.advance(5_000);
+    p.press('ok');
+    expect(p.shown()).toBe(true);
+    expect(() => p.button(playerEn['player.close'])).toThrow();
+  });
+
+  it('Close in the top bar leaves', async () => {
+    const p = await playingFilm('desktop');
     p.act(() => p.button(playerEn['player.close']).click());
     await settle();
     expect(p.playback.stop).toHaveBeenCalledExactlyOnceWith('back');
