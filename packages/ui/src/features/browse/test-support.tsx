@@ -67,6 +67,7 @@ export { settle };
 warmUp(
   () => import('./page-browse.tsx'),
   () => import('./browse-screen.tsx'),
+  () => import('./grouped-model.ts'),
   loadRace,
 );
 

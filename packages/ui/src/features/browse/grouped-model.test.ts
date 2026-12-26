@@ -22,6 +22,7 @@ import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import type { PlayerLauncher } from '../player/types.ts';
 import { createBrowseHost, type BrowseHost } from './browse-host.ts';
 import type { AcrossTitles, BrowseModel } from './browse-view.ts';
+import { createGroupedModel } from './grouped-model.ts';
 import {
   BACKUP,
   fakeTitles,
@@ -142,6 +143,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     { ...shared, details: { open: details, lastShown: () => options.lastShown ?? null } },
     MOVIES,
     options.params ?? {},
+    createGroupedModel,
   );
   if (options.saved !== undefined) host.restore?.(options.saved);
   hosts.push(host);

@@ -42,7 +42,7 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     await look.load();
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
-    return parts.browseScreen(shared, section, viewOf);
+    return parts.browseScreen(ctx, shared, section, viewOf);
   });
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {

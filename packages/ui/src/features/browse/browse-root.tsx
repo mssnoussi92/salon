@@ -1,14 +1,15 @@
 // Movies and Series (S11; US-26, US-32; 05 §4.7), whatever the device, as Live TV (../live/live-root.tsx):
 // the model is one (./browse-host.ts), its look is the TV's or the page's (./views.ts), whose chunk the
 // route loaded and which brought this one. Another look chosen in Settings (US-15) loads its own here,
-// over the same model: the category, the order and the list stay.
+// over the same model: the category, the order and the list stay. With several accounts it loads their
+// model too (./grouped-model.ts), a chunk that one account never asks for.
 import type { UiMode } from '@salon/core/ports';
 import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { useUiMode } from '../../shell/context.ts';
 import type { lazyPart } from '../../shell/lazy-part.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import type { ScreenModule } from '../../shell/types.ts';
+import type { AppContext, ScreenModule } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { createBrowseHost, type BrowseHost } from './browse-host.ts';
 import type { BrowseSection, BrowseShared } from './types.ts';
@@ -33,13 +34,17 @@ function BrowseView({ host, viewOf }: { readonly host: BrowseHost; readonly view
 }
 
 /** S11 for one section of one feature instance; `viewOf` is the first download's (./views.ts). */
-export function browseScreen(
+export async function browseScreen(
+  ctx: AppContext,
   shared: BrowseShared,
   section: BrowseSection,
   viewOf: ViewOf,
-): ScreenModule {
+): Promise<ScreenModule> {
+  // The route waits for it too (`acrossAccounts`): asked again, it is the same answer.
+  const several = ((await ctx.services.across?.load()) ?? null) !== null;
+  const grouped = several ? (await import('./grouped-model.ts')).createGroupedModel : null;
   return defineScreen({
-    createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
+    createModel: (on, params) => createBrowseHost(on, shared, section, params, grouped),
     View: ({ model }) => <BrowseView host={model} viewOf={viewOf} />,
   });
 }
