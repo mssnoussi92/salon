@@ -2,7 +2,8 @@
 // `key`), joined to the page's own input source: the subscribers see one source, in one order, and the
 // first that takes an event ends it, wherever it came from.
 // - `back`: one `down` without an `up`, as the history trap gives it on the web (ports/input.ts). No
-//   history trap here: the composition makes the page's source without one.
+//   history trap here: the composition makes the page's source without one. The shell takes every Back
+//   there is, so one that nobody takes came before the first screen: it leaves the app.
 // - `key`: already an action. One press has one way (the app's promise), so nothing is paired.
 import type { Clock, InputAction, InputEvent, InputSource, Unsubscribe } from '@salon/core/ports';
 import type { NativeBridge } from '../bridge/index.ts';
@@ -41,19 +42,28 @@ export function withNativeInput<Source extends InputSource & { dispose(): void }
     return false;
   }
 
-  function emit(action: InputAction, phase: InputEvent['phase'], from: InputEvent['source']): void {
+  function emit(
+    action: InputAction,
+    phase: InputEvent['phase'],
+    from: InputEvent['source'],
+  ): boolean {
     const at = clock.monotonic();
     const since = phase === 'down' ? at : (held.get(action) ?? at);
     if (phase === 'up' || action === 'back') held.delete(action);
     else held.set(action, since);
     const consumed = dispatch({ action, phase, heldMs: at - since, at, source: from });
     keyLog?.({ at, phase, key: '', code: '', keyCode: 0, action, consumed });
+    return consumed;
   }
 
   const stops: readonly Unsubscribe[] = [
     source.subscribe(dispatch),
-    bridge.on('back', () => emit('back', 'down', source.mode.get())),
-    bridge.on('key', ({ action, phase }) => emit(action, phase, 'keys')),
+    bridge.on('back', () => {
+      if (!emit('back', 'down', source.mode.get())) bridge.tell({ type: 'app.exit' });
+    }),
+    bridge.on('key', ({ action, phase }) => {
+      emit(action, phase, 'keys');
+    }),
     // The keys that were down when the app went away have no `up` of their own.
     bridge.on('lifecycle', () => {
       for (const action of [...held.keys()]) emit(action, 'up', 'keys');

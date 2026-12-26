@@ -38,6 +38,17 @@ it('gives Back as one down, and says to the app only that we leave', async () =>
   expect(app.left).toBe(true);
 });
 
+it('leaves the app at a Back that nobody takes: no screen is there yet', async () => {
+  const { app, leave } = await setup();
+  leave();
+  app.press('channelUp');
+  await flush();
+  expect(app.left).toBe(false);
+  app.back();
+  await flush();
+  expect(app.left).toBe(true);
+});
+
 it('counts how long a key was held, and ends it when the app goes away', async () => {
   const { app, clock, events } = await setup();
   app.say({ type: 'key', action: 'channelUp', phase: 'down' });
