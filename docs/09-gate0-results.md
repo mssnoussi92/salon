@@ -79,7 +79,7 @@ UV-14 and UV-16 belong to G0b and have no row here.
 | UV-1 | LG viewport and full screen | Not run (OD-08) | — | — |
 | UV-2 | LG Back as key 461 and/or a history step | Not run (OD-08) | — | — |
 | UV-3 | The first arrow after pointer mode reaches the page | Not run (OD-08) | — | — |
-| UV-4 | TV system keyboards leave the top half visible and send input as you type | Not run (OD-08) | — | `UI-10` for v0.2 search |
+| UV-4 | TV system keyboards leave the top half visible and send input as you type | Not run (OD-08) | — | `UI-10` uses the system keyboard; the in-app one is Later (`SRCH-05`) |
 | UV-5 | Enter opens the keyboard for the next field | Not run (OD-08) | — | — |
 | UV-6 | The CHiQ WebView gets the arrows and Back, no cursor | Not run (OD-08) | — | — |
 | UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Not run (OD-08) | — | — |
