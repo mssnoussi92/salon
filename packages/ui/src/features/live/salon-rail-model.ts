@@ -198,7 +198,9 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       shown.find(({ id }) => id === entryIdOf(current.id));
     if (same !== undefined) return same;
     const before = rail.get();
-    const at = before.s === 'ready' ? before.shown.findIndex(({ id }) => id === current.id) : 0;
+    // Without the rows under it, which went with it: the next entry opens.
+    const had = before.s === 'ready' ? before.shown.filter(({ salon: of }) => !of?.isUnder) : [];
+    const at = had.findIndex(({ id }) => id === entryIdOf(current.id));
     const left = shown.filter((row) => row !== TO_PROVIDER);
     return left[Math.min(Math.max(0, at), left.length - 1)] ?? null;
   }
