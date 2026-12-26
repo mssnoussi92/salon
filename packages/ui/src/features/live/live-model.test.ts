@@ -84,8 +84,6 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     session: { active },
     player: { play, lastChannel: () => options.lastChannel ?? null },
     visit: null,
-    salon: null,
-    chosen: null,
     lists: null,
   };
   const ctx = {
@@ -647,8 +645,6 @@ describe('play and the other ways out', () => {
     const shared = {
       session: { active: writable(null) },
       visit: null,
-      salon: null,
-      chosen: null,
       lists: null,
     } as unknown as LiveShared;
     expect(() => createLiveModel(ctx, shared, {})).toThrow(/CatalogueService/);

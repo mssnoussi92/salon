@@ -1,12 +1,21 @@
 // Salon's own categories of Live TV on the screens (US-72; ADR-0024): the lists from the composition
 // root and the model over them, both lazy. In the first download, so nothing else is here.
-import type { SalonLive } from './types.ts';
+import type { SalonView } from '@salon/core/domain';
+import type { LiveShared, SalonLive } from './types.ts';
 
 type Models = typeof import('./salon-model.ts');
 
 export interface SalonPart {
   readonly live: SalonLive;
   readonly models: Models;
+}
+
+/** What the host shares besides the models, which know nothing of this (./live-host.ts). */
+export interface HostShared extends LiveShared {
+  /** Null before, or without them. */
+  salon: SalonPart | null;
+  /** The list chosen in this session, Salon's or the providers'; null: as the household starts. */
+  chosen: SalonView | null;
 }
 
 /** Of its own, so that a stylesheet that fails is caught too (04 B7). */

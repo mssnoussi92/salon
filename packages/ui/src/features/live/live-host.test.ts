@@ -14,7 +14,8 @@ import {
   fakeCatalogue,
   type FakeCatalogue,
 } from './test-support.tsx';
-import type { LiveAccount, LiveShared } from './types.ts';
+import type { HostShared } from './salon-part.ts';
+import type { LiveAccount } from './types.ts';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -25,7 +26,7 @@ afterEach(() => {
 
 interface Setup {
   readonly host: LiveHost;
-  readonly shared: LiveShared;
+  readonly shared: HostShared;
   readonly catalogue: FakeCatalogue;
 }
 
@@ -41,7 +42,7 @@ async function setup(
     notes: [],
   });
   accounts?.lists.channels.mockResolvedValue({ rows: [], notes: [] });
-  const shared: LiveShared = {
+  const shared: HostShared = {
     session: { active: writable<LiveAccount | null>(MONDAY) },
     player: { play: () => true, lastChannel: () => null },
     visit: null,

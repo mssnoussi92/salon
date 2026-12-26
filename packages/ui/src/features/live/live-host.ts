@@ -15,8 +15,8 @@ import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts'
 import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
 import type { RailEntry } from './grouped-rail.ts';
 import { createLiveModel, type LiveModel } from './live-model.ts';
-import { loadSalon } from './salon-part.ts';
-import type { LiveShared, LiveVisit } from './types.ts';
+import { loadSalon, type HostShared } from './salon-part.ts';
+import type { LiveVisit } from './types.ts';
 
 /** Another `key` is another screen. Salon's own have the grouped lists' shape. */
 type LiveNow =
@@ -44,12 +44,12 @@ const WAY_BACK: RailEntry & Category = {
 };
 
 /** The account in use's screen shows no other account's category (§12.2): it opens as its own. */
-function ownParams(shared: LiveShared, params: RouteParams): RouteParams {
+function ownParams(shared: HostShared, params: RouteParams): RouteParams {
   const named = params[ACCOUNT_PARAM];
   return named === undefined || named === shared.session.active.get()?.id ? params : {};
 }
 
-export function createLiveHost(ctx: AppContext, shared: LiveShared, params: RouteParams): LiveHost {
+export function createLiveHost(ctx: AppContext, shared: HostShared, params: RouteParams): LiveHost {
   const { accounts, lists } = shared;
   const saved = ctx.accounts;
   const { mode } = ctx.ui;

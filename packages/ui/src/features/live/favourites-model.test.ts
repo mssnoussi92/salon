@@ -83,8 +83,6 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     session: { active },
     player: { play, lastChannel: () => null },
     visit: null,
-    salon: null,
-    chosen: null,
     lists: null,
   };
   const store = options.store ?? fakeLibraryStore();
@@ -277,8 +275,6 @@ describe('the star (US-25 AC1)', () => {
         session: { active },
         player: { play: vi.fn(), lastChannel: () => null },
         visit: null,
-        salon: null,
-        chosen: null,
         lists: null,
       },
       {},

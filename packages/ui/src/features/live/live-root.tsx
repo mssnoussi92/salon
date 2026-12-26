@@ -11,12 +11,12 @@ import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
-import type { LiveShared } from './types.ts';
+import type { HostShared } from './salon-part.ts';
 
 /** What a look's chunk has: the look, over either model, and the screen. */
 export interface LiveParts {
   readonly View: ComponentType<{ readonly host: LiveHost }>;
-  readonly liveScreen: (shared: LiveShared, viewOf: ViewOf) => ScreenModule;
+  readonly liveScreen: (shared: HostShared, viewOf: ViewOf) => ScreenModule;
 }
 
 export type LiveLook = ReturnType<typeof lazyPart<LiveParts>>;
@@ -33,7 +33,7 @@ function LiveView({ host, viewOf }: { readonly host: LiveHost; readonly viewOf: 
 }
 
 /** S10 for one feature instance; `viewOf` is the first download's (./views.ts). */
-export function liveScreen(shared: LiveShared, viewOf: ViewOf): ScreenModule {
+export function liveScreen(shared: HostShared, viewOf: ViewOf): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
     View: ({ model }) => <LiveView host={model} viewOf={viewOf} />,

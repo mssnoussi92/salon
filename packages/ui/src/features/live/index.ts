@@ -5,8 +5,8 @@
 // the first download, so it holds the route table and what one visit hands the next. With two or more
 // saved accounts the route's load also waits for the lists across the accounts, the root's lazy chunk.
 import type { AppContext, FeatureModule } from '../../shell/types.ts';
-import { loadSalon } from './salon-part.ts';
-import type { LiveDeps, LiveShared } from './types.ts';
+import { loadSalon, type HostShared } from './salon-part.ts';
+import type { LiveDeps } from './types.ts';
 import { viewOf } from './views.ts';
 
 export type {
@@ -24,7 +24,7 @@ export { channelProgrammes } from './banner-programme.ts';
 
 /** The Live TV feature: `/live` opens on the remembered or first category, `/live/c/:catId` on that one. */
 export function liveFeature(deps: LiveDeps): FeatureModule {
-  const shared: LiveShared = { ...deps, visit: null, lists: null, salon: null, chosen: null };
+  const shared: HostShared = { ...deps, visit: null, lists: null, salon: null, chosen: null };
   const { accounts } = deps;
   const load = async (ctx: AppContext) => {
     const look = viewOf(ctx.ui.mode.get());

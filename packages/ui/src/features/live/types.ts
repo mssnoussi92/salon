@@ -13,7 +13,6 @@ import type {
 import type { AccountId, LibraryKey, SalonView } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { LiveLauncher } from '../player/types.ts';
-import type { SalonPart } from './salon-part.ts';
 import type { GroupedZapLists } from './zap-rows.ts';
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
@@ -106,8 +105,4 @@ export interface LiveShared extends LiveDeps {
   visit: LiveVisit | null;
   /** What `LiveAccounts.lists` gave the route's load: null with one saved account. */
   lists: GroupedLists | null;
-  /** Salon's own categories and their model (./salon-part.ts); null before, or without them. */
-  salon: SalonPart | null;
-  /** The list chosen in this session, Salon's or the providers'; null: as the household starts. */
-  chosen: SalonView | null;
 }
