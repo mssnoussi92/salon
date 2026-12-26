@@ -28,11 +28,9 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
   const { accounts } = deps;
   const load = async (ctx: AppContext) => {
     const look = viewOf(ctx.ui.mode.get());
-    // Salon's own categories (US-72): the TV's look doesn't draw them yet.
-    const isTv = ctx.ui.mode.get() === 'tv';
     const [lists, salon] = await Promise.all([
       accounts?.lists(),
-      isTv ? null : loadSalon(accounts?.salon),
+      loadSalon(accounts?.salon),
       look.load(),
     ]);
     shared.lists = lists ?? null;

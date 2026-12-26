@@ -1,5 +1,5 @@
 // Salon's own categories of Live TV (US-72; ADR-0024): the composition root's part, a lazy chunk that
-// the slot (./grouped-live.ts) loads when Live TV opens on a look that draws them, with two or more
+// the slot (./grouped-live.ts) loads when Live TV opens, with two or more
 // saved accounts. It shares with grouped Live TV each library's choices and the accounts' turns, so
 // neither reads an account while the other does. What the household chose about the list is read
 // before the first rail. Nothing is asked of a provider before a screen opens a rail.

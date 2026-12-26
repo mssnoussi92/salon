@@ -64,8 +64,11 @@ export const liveFr = {
   'live.salon.country.tn': 'Tunisie',
   'live.salon.country.ye': 'Yémen',
   'live.salon.country.gulf': 'Golfe',
+  'live.late': 'Pas encore de réponse. Salon continue de demander.',
+  'live.late.again': 'Réessayer',
   'live.salon.to.provider': 'Catégories du fournisseur',
   'live.salon.to.salon': 'Catégories de Salon',
+  'live.salon.way': 'Appuyez sur OK pour les ouvrir',
   'live.salon.read': (read: string, lists: string) => `${read} listes lues sur ${lists}`,
   'live.salon.over': (channels: string) =>
     `${channels} chaînes sont ici. Les autres sont dans les catégories du fournisseur.`,

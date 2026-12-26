@@ -40,3 +40,22 @@
   padding-inline-start: var(--ring-room);
   padding-inline-end: var(--ring-room);
 }
+
+/* The panel, and under it the way to the other list (US-72). */
+.stuck {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  min-block-size: 0;
+}
+
+.stuck > .panelArea {
+  flex: 0 1 auto;
+  align-self: stretch;
+}
+
+.stuck > button {
+  flex-shrink: 0;
+  margin-block-end: var(--space-4);
+}

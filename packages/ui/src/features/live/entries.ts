@@ -1,5 +1,6 @@
 // An entry of a rail of categories: its key, where the open one stands, and its name as shown. Apart from
 // ./rules.tsx because the TV's Movies and Series read these alone (../browse/browse-screen.tsx).
+import type { ReadingState } from '@salon/core/app';
 import { useMemo } from 'preact/hooks';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { isFavourites } from './lists.ts';
@@ -35,3 +36,7 @@ export function useCategoryName(inRail = false): (category: LiveEntry) => string
     [t, inRail],
   );
 }
+
+/** Whether the number of channels is a total: all the lists of an entry of Salon's are here (US-72). */
+export const isWhole = (reading: ReadingState | null | undefined): boolean =>
+  reading == null || reading.read === reading.lists;

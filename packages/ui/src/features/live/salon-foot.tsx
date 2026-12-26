@@ -3,6 +3,7 @@
 // with a list too big, and those that aren't all here. One line whatever their number: a household can
 // have twenty, half of them down. Never focusable. ./foot.tsx is the grouped lists'.
 import type { AccountId } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -14,17 +15,22 @@ import type { AcrossAccounts } from './live-view.ts';
 /** Accounts named in a line, before "and 4 others". */
 const NAMED = 2;
 
-type Across = Pick<AcrossAccounts<never>, 'notes'> & {
-  readonly salon: NonNullable<AcrossAccounts<never>['salon']>;
+type Across = Pick<AcrossAccounts<never>, 'notes' | 'salon'>;
+
+const NO_NOTES: Across['notes'] = writable([]);
+/** The lists that aren't Salon's own: whole as they are. */
+const NO_SALON: NonNullable<Across['salon']> = {
+  reading: writable(null),
+  waiting: writable([]),
 };
 
 /** The lines of now; none when the entry and the rail are whole. */
-export function useSalonLines(across: Across, channels: number): readonly string[] {
+export function useSalonLines(across: Across | undefined, channels: number): readonly string[] {
   const { t, format } = useTranslator();
   const nickname = useNicknames();
-  const reading = useStore(across.salon.reading);
-  const waiting = useStore(across.salon.waiting);
-  const notes = useStore(across.notes);
+  const reading = useStore(across?.salon?.reading ?? NO_SALON.reading);
+  const waiting = useStore(across?.salon?.waiting ?? NO_SALON.waiting);
+  const notes = useStore(across?.notes ?? NO_NOTES);
   const names = (ids: readonly AccountId[]): string => {
     // An account removed meanwhile has no name, and is in no line.
     const all = ids.flatMap((id) => nickname(id) ?? []).map(isolate);
