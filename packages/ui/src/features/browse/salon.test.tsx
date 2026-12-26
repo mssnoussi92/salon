@@ -4,9 +4,10 @@
 // that still gets cards, one that is empty, one that needs the home server, accounts that never answer,
 // Hide, and Back from a film. Placeholders only: every name is made up.
 import { appError, fail } from '@salon/core/domain';
+import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RAIL_STEP_MS } from '../../shell/tv/rail.ts';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, pass, type Dom } from '../../virtual/test-support.tsx';
 import { languagesEn } from '../languages/messages.en.ts';
 import { SLOW_MS } from '../live/live-view.ts';
 import { liveEn } from '../live/messages.en.ts';
@@ -288,6 +289,27 @@ describe('an entry that still gets cards', () => {
     expect(b.focused()).toBe('rail');
     expect(salon.settled).toHaveBeenCalled();
     expect(salon.kept[salon.kept.length - 1]).toBe(0);
+  });
+
+  it('the TV: “and more” on the wall and in the position pill, no Sort in the sheet; then all of it', async () => {
+    const many = filmsOf(MONDAY, 600).map((item) => cardFor(item));
+    const salon = answered();
+    salon.setTitles('movie/all/2026', titlesOf(many, { read: 2, lists: 9, rest: 'below' }));
+    const b = await start(salon, { uiMode: 'tv' });
+    expect(b.choices()?.rows.map(({ id }) => id)).toEqual(['hide']);
+    b.press('down');
+    pass(b, dom, 2_000, 'down');
+    expect(b.text()).toContain(`${String((b.index() ?? 0) + 1)} of 600 and more`);
+    b.press('down', 'up');
+    // As the source of the keys does.
+    document.documentElement.removeAttribute(KEY_REPEAT_ATTRIBUTE);
+    b.press('back');
+    sync(() => b.clock.advance(200));
+    expect(wall(b)).toContain('600 films and more');
+    salon.setTitles('movie/all/2026', titlesOf(many));
+    await settle();
+    expect(wall(b)).toMatch(/600 films$/);
+    expect(b.choices()?.rows.map(({ id }) => id)).toEqual(['sort', 'hide']);
   });
 
   it('Sort once it is whole: by name; another entry is in Salon’s order again', async () => {
