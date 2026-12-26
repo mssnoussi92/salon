@@ -34,11 +34,22 @@ const SHEET_ID = 'player-options';
 const TITLE_ID = `${SHEET_ID}-title`;
 /** As the channel list (US-21 AC4). */
 const IDLE_MS = 10_000;
-/** On the TV, the height for the rows and the evening, and what each takes, in design px (05 §2.16, §2.17). */
-const TV_ROOM = 826;
-const TV_ROW = 104;
-const TV_HEADING = 76;
-const TV_LINE = 50;
+/**
+ * The TV's sheet in design px (05 §2.16, §2.17): the height under its title, a row with the space after it, the
+ * space and the heading over a group, the space over one without, the evening's first line and the others.
+ */
+const TV = { room: 870, row: 104, heading: 74, space: 32, first: 74, line: 42 };
+
+/** How many lines of the evening stand whole under `groups`: it takes no focus, so nothing scrolls to one. */
+function linesUnder(groups: readonly SideSheetGroup[]): number {
+  const taken = groups.reduce(
+    (sum, { rows = [], heading }) =>
+      sum + rows.length * TV.row - 12 + (heading === undefined ? TV.space : TV.heading),
+    -TV.space,
+  );
+  const left = TV.room - taken - TV.heading - TV.first;
+  return left < 0 ? 0 : Math.min(TV_LINES, 1 + Math.floor(left / TV.line));
+}
 
 const NEVER = writable(false);
 const NO_NAME = writable<string | null>(null);
@@ -202,14 +213,7 @@ function OptionsSheet(props: {
     groups.push({ id: 'sources', heading: t('player.options.sources'), rows: accounts });
     if (ways.length > 0) groups.push({ id: 'ways', rows: ways });
   }
-  // It takes no focus, so nothing could scroll to a line under the TV's sheet: those that fit.
-  const taken = groups.reduce(
-    (sum, group) =>
-      sum + (group.rows?.length ?? 0) * TV_ROW + (group.heading === undefined ? 32 : TV_HEADING),
-    0,
-  );
-  const lines = Math.min(TV_LINES, Math.floor((TV_ROOM - taken - TV_HEADING) / TV_LINE));
-  const evening = eveningOf(channel?.nowNext, now, tv ? Math.max(0, lines) : undefined);
+  const evening = eveningOf(channel?.nowNext, now, tv ? linesUnder(groups) : undefined);
   groups.push(
     // With words in it, the kit makes it a side sheet, never a popover over the picture.
     evening.length === 0

@@ -262,7 +262,13 @@ function SourcesSheet<R>(
  * One line per programme, with its start and its end. The one on now has its thread under it on the TV;
  * elsewhere it stands on a piece tinted up to the hour (05 §2.17).
  */
-export function Evening({ lines, tv }: { readonly lines: readonly EveningLine[]; readonly tv: boolean }) {
+export function Evening({
+  lines,
+  tv,
+}: {
+  readonly lines: readonly EveningLine[];
+  readonly tv: boolean;
+}) {
   const { t, format } = useTranslator();
   return (
     <ul class={cx(styles.evening, tv && styles.onTv)}>

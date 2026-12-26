@@ -1120,7 +1120,12 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     sheet: {
       programmes: rows.programmes,
       now,
-      starred: derived([starred], ([isStarred]) => (entry) => isStarred(entry.itemKey)),
+      starred: derived(
+        [starred],
+        ([isStarred]) =>
+          (entry) =>
+            isStarred(entry.itemKey),
+      ),
       stars: library !== undefined,
       itemOf: (entry) => entry.item,
       epgKeyOf: (entry) => entry.itemKey,

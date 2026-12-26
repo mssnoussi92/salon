@@ -62,11 +62,7 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
-import {
-  Controls,
-  type FullscreenControl,
-  type MoreMenuControl,
-} from './controls.tsx';
+import { Controls, type FullscreenControl, type MoreMenuControl } from './controls.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import { filmPagePart } from './film-page-part.ts';
@@ -497,6 +493,8 @@ function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
   return zone?.contains(document.activeElement) === true;
 }
 
+const WATCHING = 'data-watching';
+
 /** Whether the item `id` is on screen under `root`. */
 const isThere = (root: HTMLElement | null, id: string): boolean =>
   root?.querySelector(`[data-focus-id="${id}"]`) != null;
@@ -522,6 +520,11 @@ function PlayerScreenView({
   const panelOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
   const guideOpen = panelOpen && !docked;
   useLayoutEffect(() => model.guide?.dock(docked), [model, docked]);
+  // The veil under a sheet lets more of a playing picture through (05 §4.11.1; shell.module.css).
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute(WATCHING, '');
+    return () => document.documentElement.removeAttribute(WATCHING);
+  }, []);
   const picker = useSubtitlePicker(model);
   const sheets = useNewSheets(model);
   // "Still watching?" after 4 h of live TV with no input (US-47 AC2), and after three episodes that
@@ -547,7 +550,7 @@ function PlayerScreenView({
         }
       },
       focusActions() {
-        if (film || model.view.get().s !== 'playing') return;
+        if (film || panelUp(model.view.get())) return;
         // Right opens the options sheet (J6).
         options.current?.open();
       },

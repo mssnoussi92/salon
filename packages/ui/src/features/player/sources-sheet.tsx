@@ -106,7 +106,11 @@ function Rows(props: {
         }
         if (row.kind === 'account') {
           const word =
-            row.word !== null ? t(SOURCE_WORD_KEYS[row.word]) : row.busy ? t('player.sources.busy') : null;
+            row.word !== null
+              ? t(SOURCE_WORD_KEYS[row.word])
+              : row.busy
+                ? t('player.sources.busy')
+                : null;
           return (
             <p key={row.key} class={styles.account}>
               <bdi class={styles.accountName}>{name}</bdi>

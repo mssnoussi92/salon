@@ -4,6 +4,11 @@
   inline-size: 4rem;
 }
 
+:root[data-ui='tv'] .art {
+  inline-size: 6rem;
+  margin-inline-end: 1.25rem;
+}
+
 .plate {
   --plate-radius: var(--radius-sm);
 }

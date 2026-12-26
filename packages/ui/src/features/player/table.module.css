@@ -1070,7 +1070,7 @@
 .tv .ends {
   min-block-size: 3.5rem;
   color: var(--color-text-primary);
-  font-size: var(--type-title-2-size);
+  font-size: var(--type-title-1-size);
   font-weight: var(--font-weight-semibold);
   line-height: 3.5rem;
 }

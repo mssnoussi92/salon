@@ -58,12 +58,7 @@ function setUp(
   } as unknown as AppContext;
   const handoff = options.handoff ?? { ctx: contextOf(item) };
   const params = options.params ?? { kind: item.kind, id: item.id };
-  const model = createPlayerModel(
-    ctx,
-    handoff,
-    params,
-    options.uiMode ?? 'tv',
-  );
+  const model = createPlayerModel(ctx, handoff, params, options.uiMode ?? 'tv');
   return { model, playback, clock, back, dialogOpen };
 }
 

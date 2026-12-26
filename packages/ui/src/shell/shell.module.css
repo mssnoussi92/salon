@@ -102,6 +102,11 @@
   background-color: var(--color-veil-sheet);
 }
 
+/* Over the TV's player (UX §4.11.1). */
+:root[data-ui='tv'][data-watching] .scrim {
+  background-color: rgb(18 5 28 / 40%);
+}
+
 /* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end; on touch at
    the top (below). */
 .toasts {

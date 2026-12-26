@@ -607,10 +607,7 @@ function CategoriesPanel({ guide, mode, compact, dir, focusRow }: PanelProps) {
 }
 
 /** The TV's painter of channel rows, in the chunk of its own that brings it. */
-type GuideRows = Pick<
-  typeof import('../live/tv-rows.tsx'),
-  'channelRows' | 'TV_GUIDE_CHANNELS'
->;
+type GuideRows = Pick<typeof import('../live/tv-rows.tsx'), 'channelRows' | 'TV_GUIDE_CHANNELS'>;
 
 /** The start edge (the TV, the laptop), the end (sideways), over the table (upright), or the Fold's page. */
 type GuidePlace = 'start' | 'end' | 'foot' | 'page';
