@@ -28,6 +28,9 @@ import {
   settle,
   startPlayer,
   stopPlayers,
+  trackKeys,
+  trackOptions,
+  wordsOf,
   type Player,
   type PlayerOptions,
 } from './test-support.tsx';
@@ -80,11 +83,9 @@ function file(name: string, text: string | Uint8Array, size?: number): PickedFil
   };
 }
 
-const select = (p: Player): HTMLButtonElement | null =>
-  p.host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
-const options = (): string[] =>
-  [...document.querySelectorAll('[role="menuitemradio"]')].map((o) => o.textContent ?? '');
+const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 const fileInput = (p: Player): HTMLInputElement | null =>
   p.host.querySelector<HTMLInputElement>('input[type="file"]');
 
@@ -120,15 +121,15 @@ const toasts = (): string =>
 describe('where the device has a file picker: always a Subtitles menu on a film (OD-09)', () => {
   it('desktop: "Subtitles: Off" with no text track; the menu ends with Load a subtitle file…', async () => {
     const p = await playing();
-    expect(select(p)?.textContent).toBe('Subtitles:Off');
+    expect(trackKeys(p).map(wordsOf)).toEqual(['Subtitles:Off']);
     p.act(() => select(p)?.click());
     expect(options()).toEqual(['Off']);
-    expect(menu()?.parentElement?.textContent).toContain(tracksEn['tracks.file.load']);
+    expect(hasButton(tracksEn['tracks.file.load'])).toBe(true);
     // No timing before a file.
     expect(hasButton(tracksEn['tracks.timing.later'])).toBe(false);
   });
 
-  it('Load opens the hidden file input within the press, and closes the menu', async () => {
+  it('Load opens the hidden file input within the press; the sheet stays open', async () => {
     const p = await playing({ tracks: WITH_TEXT });
     const input = fileInput(p);
     expect(input?.accept).toBe('.srt,.vtt,text/vtt,application/x-subrip');
@@ -139,7 +140,7 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     expect(options()).toEqual(['Off', 'العربية']);
     p.act(() => button(tracksEn['tracks.file.load']).click());
     expect(click).toHaveBeenCalledOnce();
-    expect(menu()).toBeNull();
+    expect(options()).toEqual(['Off', 'العربية']);
   });
 
   it('a picked file: read, handed to the controller, named and on in the menu, with a toast', async () => {
@@ -155,8 +156,7 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     );
     // Named by the file, less its .srt: in the toast, the trigger and the menu.
     expect(toasts()).toContain(`Subtitles added: ${FSI}Film.fr${PDI}`);
-    expect(select(p)?.textContent).toBe('Subtitles:Film.fr');
-    p.act(() => select(p)?.click());
+    expect(trackKeys(p).map(wordsOf)).toEqual(['Subtitles:Film.fr']);
     expect(options()).toEqual(['Off', 'العربية', 'Film.fr']);
     expect(document.querySelector('[aria-checked="true"]')?.textContent).toBe('Film.fr');
     // Off turns it off, through the controller's frozen selectText.
@@ -169,12 +169,12 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     p.act(() => select(p)?.click());
     p.act(() => button(tracksEn['tracks.file.load']).click());
     await pick(p, file('Film.fr.srt', SRT));
-    p.act(() => select(p)?.click());
+    // The sheet the file was asked for in is open still, and has its timing now.
     const timing = (): string =>
       document.querySelector('[role="group"] [role="status"]')?.textContent ?? '';
-    expect(document.querySelector('[role="group"]')?.textContent).toContain(
-      tracksEn['tracks.timing'],
-    );
+    expect(
+      button(tracksEn['tracks.timing.later']).closest('[role="group"]')?.textContent,
+    ).toContain(tracksEn['tracks.timing']);
     expect(timing()).toBe('0 s');
     p.act(() => button(tracksEn['tracks.timing.later']).click());
     expect(p.playback.shiftSubtitles).toHaveBeenLastCalledWith(0.5);
@@ -182,7 +182,7 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     p.act(() => button(tracksEn['tracks.timing.earlier']).click());
     p.act(() => button(tracksEn['tracks.timing.earlier']).click());
     expect(timing()).toBe('−0.5 s');
-    expect(menu()).not.toBeNull();
+    expect(options()).toEqual(['Off', 'Film.fr']);
     expect(document.body.textContent).toContain(tracksEn['tracks.timing.hint']);
     // Off: no timing.
     p.act(() =>
@@ -219,13 +219,12 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
   it('touch: the top bar’s subtitles icon opens the sheet, with Load and the timing', async () => {
     const p = await playing({ uiMode: 'touch' });
     p.act(() => p.button(tracksEn['tracks.subtitles.now']('Off')).click());
-    expect(menu()?.closest('[class*="sheet"]')).not.toBeNull();
     const input = fileInput(p) as HTMLInputElement;
     const click = vi.spyOn(input, 'click');
     p.act(() => button(tracksEn['tracks.file.load']).click());
     expect(click).toHaveBeenCalledOnce();
     await pick(p, file('Film.fr.srt', SRT));
-    p.act(() => p.button(tracksEn['tracks.subtitles.now']('Film.fr')).click());
+    expect(p.button(tracksEn['tracks.subtitles.now']('Film.fr'))).toBeDefined();
     p.act(() => button(tracksEn['tracks.timing.later']).click());
     expect(p.playback.shiftSubtitles).toHaveBeenLastCalledWith(0.5);
   });
@@ -257,7 +256,6 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     expect(toasts()).toContain(tracksFr['tracks.file.empty']);
     await pick(p, file('Film.fr.srt', SRT));
     expect(toasts()).toContain(`Sous-titres ajoutés : ${FSI}Film.fr${PDI}`);
-    p.act(() => select(p)?.click());
     p.act(() => button(tracksFr['tracks.timing.later']).click());
     expect(document.querySelector('[role="group"] [role="status"]')?.textContent).toBe('+0,5 s');
   });

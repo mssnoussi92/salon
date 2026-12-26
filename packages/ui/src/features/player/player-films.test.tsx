@@ -206,12 +206,13 @@ describe('the buttons (AC1, AC5)', () => {
     expect(p.playback.stop).toHaveBeenCalledWith('back');
   });
 
-  it('on the phone: round buttons in the seek row, before Full screen', async () => {
+  it('on the phone: keys with their words on the table’s last line, before Full screen (UI-18)', async () => {
     const p = await watching(1, { uiMode: 'touch' });
-    const row = p.button(NEXT(2)).closest(`.${styles.seekRow ?? 'none'}`);
-    expect(row).toBe(p.button(PREVIOUS(0)).closest(`.${styles.seekRow ?? 'none'}`));
-    expect(row).not.toBeNull();
-    expect(p.button(NEXT(2)).textContent).toBe('');
+    const [previous, next] = [p.button(PREVIOUS(0)), p.button(NEXT(2))];
+    expect(previous.textContent).toBe(playerEn['player.table.film.previous']);
+    expect(next.textContent).toBe(playerEn['player.table.film.next']);
+    expect(previous.parentElement).toBe(next.parentElement);
+    expect(previous.nextElementSibling).toBe(next);
   });
 
   it('in French', async () => {

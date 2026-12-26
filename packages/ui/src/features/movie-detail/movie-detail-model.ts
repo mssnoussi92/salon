@@ -14,6 +14,8 @@
 // - The grid the film was chosen in goes with it to the player (US-70 AC2), whose Previous film and
 //   Next film walk it. Back from the player on another film opens that film's page in this one's
 //   place (AC10), with the same list, and the grid then lands on it.
+// - Across the accounts the star and the point are the title's, whichever copy is open (US-71 AC7, AC8;
+//   title.ts).
 // - ☆ Favourite (US-39 AC1): the film in the library's Favourites (CORE-11b), with its duration
 //   once the details give it (Continue watching words it, 05 §4.5).
 // - Its playability on this device (US-28): US-43's answer for the film, its container and the
@@ -54,7 +56,8 @@ import { createFavourite, type FavouriteToggle } from './favourite.ts';
 import { completed, takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
-import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
+import { removeFromContinue, resumePoint, sayRemoved, type ResumePoint } from './resume.ts';
+import { pageTitle } from './title.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
 
 export type DetailState =
@@ -197,7 +200,16 @@ export function createMovieDetailModel(
     const active = deps.session.active.get();
     return active === null ? null : itemKeyOf(active.libraryKey, 'movie', id);
   };
-  const resume = resumePoint(ctx.services.library, [deps.session.active], keyOf);
+  /** The film whichever accounts have it (US-71): its star and its minute are one. */
+  const title = pageTitle(ctx, { kind: 'movie', id, active: deps.session.active, item });
+  const resume =
+    title === null
+      ? resumePoint(ctx.services.library, [deps.session.active], keyOf)
+      : title.resume(
+          derived([detail], ([state]) =>
+            state.s === 'ready' ? state.detail.durationSec : undefined,
+          ),
+        );
   const reader = playabilityReader(ctx.services, deps.session.active);
   const playable = derived([item, detail, deps.session.active, reader.changes], ([film, state]) =>
     film === null ? null : reader.of(film, state.s === 'ready' ? state.detail : undefined),
@@ -250,6 +262,7 @@ export function createMovieDetailModel(
     id,
     active: deps.session.active,
     item,
+    title,
     categories: read.categories,
     extras: () => {
       const state = detail.get();
@@ -282,6 +295,10 @@ export function createMovieDetailModel(
     },
 
     removeFromContinue() {
+      if (title !== null) {
+        const removed = resume.get() === null ? null : title.removeMinutes();
+        return removed === null ? Promise.resolve(false) : sayRemoved(ctx, removed);
+      }
       const key = keyOf();
       return removeFromContinue(ctx, key === null || resume.get() === null ? [] : [key]);
     },
@@ -347,6 +364,7 @@ export function createMovieDetailModel(
       disposed = true;
       running?.abort();
       read.stop();
+      title?.dispose();
       for (const stop of stops.splice(0)) stop();
     },
   };

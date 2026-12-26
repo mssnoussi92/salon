@@ -1,0 +1,308 @@
+/* What stands while nothing plays, on touch and the laptop (UI-18; UX §4.14): the wall's words in the
+   picture's place, the accounts on their thread, the offers, what to do. Logical longhands, no gap. */
+.wall {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
+  padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start, 0px));
+  padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end, 0px));
+  pointer-events: auto;
+}
+
+/* In the middle of the room, and from its top when they are longer than it. */
+.says {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: 100%;
+  max-inline-size: 36rem;
+}
+
+.title {
+  margin: 0;
+  margin-block-end: var(--space-2);
+  font-size: var(--type-wall-1-size);
+  font-weight: var(--type-wall-1-weight);
+  letter-spacing: var(--type-wall-tracking);
+  line-height: var(--type-wall-1-line);
+  overflow-wrap: break-word;
+}
+
+.soft {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.art {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  inline-size: 6.625rem;
+  margin-block-end: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.artPlate {
+  inline-size: 5rem;
+}
+
+.art[data-veiled]::after {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--color-veil-sheet);
+  content: '';
+}
+
+/* A tablet: in the picture's own box, the window standing on the table at its end. */
+.wide {
+  position: absolute;
+  top: var(--picture-top);
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 56.25vw;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  overflow: visible;
+}
+
+.wide .says {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-block-size: 0;
+}
+
+.window {
+  display: flex;
+  flex: 0 0 50%;
+  justify-content: flex-end;
+}
+
+/* A phone held sideways: between the round keys. */
+.beside {
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-1);
+  padding-inline-start: calc(5rem + var(--safe-area-start, 0px));
+  padding-inline-end: calc(5rem + var(--safe-area-end, 0px));
+}
+
+.beside .title {
+  margin-block-end: var(--space-1);
+  font-size: var(--type-title-1-size);
+  line-height: var(--type-title-1-line);
+}
+
+/* --- the accounts, as stops on a thread ------------------------------------------------------ */
+
+.stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.5rem fit-content(45%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  min-block-size: 2rem;
+}
+
+.dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 1.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-accent-2);
+}
+
+/* The thread from one stop to the next. */
+.stop + .stop::before {
+  position: absolute;
+  top: calc(-0.25rem);
+  inline-size: 1px;
+  block-size: 0.5rem;
+  margin-inline-start: 0.75rem;
+  background-color: var(--color-line-strong);
+  content: '';
+}
+
+.starting > .dot {
+  background-color: var(--color-accent);
+  background-clip: content-box;
+  padding: 0.375rem;
+}
+
+.stopName {
+  font-weight: var(--font-weight-semibold);
+}
+
+.why {
+  color: var(--color-text-secondary);
+}
+
+/* On a table wider than tall the thread lies (UX §2.17): the names under their stops. */
+.lying {
+  display: flex;
+}
+
+.lying > .stop {
+  flex: 0 1 17.5rem;
+  display: block;
+  min-inline-size: 0;
+}
+
+.lying > .stop::before {
+  top: 0.6875rem;
+  inline-size: calc(100% - 1.5rem);
+  block-size: 2px;
+  margin-inline-start: calc(1.5rem - 100%);
+}
+
+.lying .dot {
+  inline-size: 1.5rem;
+}
+
+.lying .stopName,
+.lying .why {
+  display: block;
+  padding-inline-end: var(--space-3);
+}
+
+.lying .stopName {
+  margin-block-start: var(--space-1);
+}
+
+.lying .why {
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.block {
+  min-inline-size: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.line > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* Under the offers, whose end says nothing more: its room stays, so that none of them moves. */
+.places + .line {
+  min-block-size: 3.5rem;
+}
+
+.inLine + .line {
+  min-block-size: 2rem;
+}
+
+.stops + .line:not(:empty) {
+  margin-block-start: var(--space-1);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
+.row > * {
+  flex: 1 1 auto;
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-3);
+}
+
+/* The offers' room is theirs from the start, one place an account. */
+.places {
+  display: flow-root;
+  min-block-size: 10.5rem;
+}
+
+.places[data-places='2'] {
+  min-block-size: 7rem;
+}
+
+.places .offers > * {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+  block-size: 3rem;
+}
+
+/* Three and more under a page's words: the first has a line of its own, and no word is cut. */
+.stacked > :first-child:nth-last-child(n + 3) {
+  flex-basis: calc(100% - var(--space-3));
+}
+
+/* On a table wider than tall they share one line. */
+.places.inLine {
+  min-block-size: 3.5rem;
+}
+
+.inLine > .offers {
+  display: flex;
+}
+
+/* Never wider than its share: one that comes makes no room for itself among the others. */
+.places.inLine > .offers > * {
+  flex: 0 0 auto;
+  max-inline-size: calc(33.33% - var(--space-2));
+  inline-size: auto;
+}
+
+.places.inLine > .offers > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+.places.inLine[data-places='2'] > .offers > * {
+  max-inline-size: calc(50% - var(--space-2));
+}
+
+/* On a phone held sideways that share is small: two lines for the name and one for the note. The line under
+   them gives half of the room back to the wall. */
+.places.narrow {
+  min-block-size: 4.5rem;
+}
+
+.places.inLine.narrow > .offers > * {
+  block-size: 3.75rem;
+}
+
+.places.narrow + .line {
+  min-block-size: var(--type-body-line);
+}
+
+/* The closed Fold: two words on one line need the icons' room. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 379px) {
+  .stacked > :not(:only-child) > svg {
+    display: none;
+  }
+
+  .stacked > :not(:only-child) > * {
+    margin-inline-start: 0;
+  }
+
+  /* An offer's account, whole. */
+  .places:not(.inLine) .offers svg {
+    display: none;
+  }
+
+  .places:not(.inLine) .offers > * > * {
+    margin-inline-start: 0;
+  }
+}

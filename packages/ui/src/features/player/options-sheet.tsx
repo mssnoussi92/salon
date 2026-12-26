@@ -1,11 +1,13 @@
-// The options sheet of the channel on screen (J6; UI-18; 05 §4.11.3): Right on the laptop, ⋯ on touch.
-// The favourite first, with the focus; the sound and the subtitles on the laptop (on touch they are keys
-// of their own); Sources, a row that opens the list of the accounts, so that none is asked before it is
-// opened; another app or the stream's link; then the channel's evening, which takes no focus. It closes
-// with Back, and by itself 10 s after the last press.
-import type { Programme } from '@salon/core/domain';
+// The options sheet of what is on screen (J6, J7; UI-18; 05 §4.11.1, §4.11.3): ⋯ More, and Right on a channel on
+// the laptop. The favourite first, with the focus (an episode's is its series); a channel's sound and
+// subtitles on the laptop (elsewhere they are keys of their own); Sources, a row that opens the list of the
+// accounts, so that none is asked before it is opened; another app or the stream's link; then the
+// channel's evening, or a failure's details, which take no focus. It closes with Back, and by itself 10 s
+// after the last press.
+import { chosenOf } from '@salon/core/app';
+import { splitItemKey, type Programme } from '@salon/core/domain';
 import { writable, type Unsubscribe } from '@salon/core/ports';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
@@ -16,11 +18,13 @@ import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
-import { useTrackMenu, type TrackKind } from '../tracks/track-menu.tsx';
-import { openTrackMenu } from '../tracks/track-panel.tsx';
+import { useTrackMenu, type FileRows, type TrackKind } from '../tracks/track-menu.tsx';
+import { openTrackSheet } from '../tracks/track-sheet.tsx';
+import { readCategories } from '../movie-detail/categories.ts';
+import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
 import { openExternal } from './external.ts';
 import styles from './options-sheet.module.css';
-import type { MoreMenu } from './more.ts';
+import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
@@ -84,22 +88,56 @@ function useIdleClose(close: () => void): void {
   }, [clock, engine, close]);
 }
 
+/** The film's favourite, or its series' for an episode, once its details are read (05 §4.11.1). */
+function useFavourite(app: AppContext, model: PlayerModel): FavouriteToggle | null {
+  const on = useStore(model.onScreen);
+  const season = useStore(model.season);
+  const kind = model.episode ? 'series' : 'movie';
+  // Read as the sheet opens, from the cache: what the record keeps of them, the adult flag too (US-39).
+  const read = useMemo(
+    () => (model.live ? null : readCategories(app.services.catalogue, kind)),
+    [app, model, kind],
+  );
+  useEffect(() => () => read?.stop(), [read]);
+  return useMemo(() => {
+    const { item, itemKey, accountId } = on;
+    // A copy that stands in for it isn't the one to star: the page's own is.
+    if (chosenOf(on).itemKey !== itemKey) return null;
+    const libraryKey = splitItemKey(itemKey)?.libraryKey;
+    const starred = model.episode ? (season?.series ?? null) : item;
+    if (read === null || !model.playable || starred === null || libraryKey === undefined)
+      return null;
+    return createFavourite(app, {
+      kind,
+      id: starred.id,
+      active: writable({ id: accountId, libraryKey }),
+      item: writable(starred),
+      categories: read.categories,
+    });
+  }, [app, model, kind, read, on, season]);
+}
+
 function OptionsSheet(props: {
   readonly app: AppContext;
   readonly model: PlayerModel;
   readonly menu: MoreMenu;
+  readonly files: FileRows | undefined;
+  readonly details: string | null;
   readonly close: () => void;
 }) {
-  const { app, model, menu, close } = props;
+  const { app, model, menu, files, details, close } = props;
   const { t } = useTranslator();
   const { guide, sources } = model;
   const channel = useStore(model.channel);
+  const heading = useStore(model.heading);
   const starred = useStore(guide?.onAir ?? NEVER);
   const kinds = useStore(model.external);
   const several = useStore(sources?.several ?? NEVER);
   const source = useStore(sources?.source ?? NO_NAME);
   const audio = useTrackMenu({ kind: 'audio', tracks: model.tracks });
-  const text = useTrackMenu({ kind: 'text', tracks: model.tracks });
+  const text = useTrackMenu({ kind: 'text', tracks: model.tracks, files });
+  const own = useFavourite(app, model);
+  const favourite = useStore(own?.on ?? NEVER);
   useIdleClose(close);
   const now = app.clock.now();
   const evening = eveningOf(channel?.nowNext, now);
@@ -118,20 +156,27 @@ function OptionsSheet(props: {
       onPress: then(() => guide.toggleOnAir()),
     });
   }
+  if (own?.available === true) {
+    rows.push({
+      id: 'favourite',
+      icon: favourite ? 'star-filled' : 'star',
+      label: t(favourite ? 'player.options.remove' : 'player.options.add'),
+      onPress: then(() => void own.toggle()),
+    });
+  }
   const track = (kind: TrackKind, icon: 'audio' | 'subtitles', on: typeof audio): void => {
-    if (model.uiMode === 'touch' || !on.shown) return;
+    // On touch they are keys at the top; a film has them among its own on the laptop.
+    if (model.uiMode === 'touch' || !model.live || details !== null || !on.shown) return;
     rows.push({
       id: icon,
       icon,
       label: t(kind === 'text' ? 'tracks.subtitles' : 'tracks.audio'),
       value: on.value.text,
       onPress: then(() =>
-        openTrackMenu(app.overlays, {
+        openTrackSheet(app.overlays, {
           kind,
           tracks: model.tracks,
-          files: undefined,
           onChoose: (chosen) => model.chooseTrack(chosen),
-          place: 'popover',
         }),
       ),
     });
@@ -141,7 +186,7 @@ function OptionsSheet(props: {
   if (several && sources?.listable() === true) {
     rows.push({
       id: 'sources',
-      icon: 'server',
+      icon: 'sources',
       label: t('player.options.sources'),
       ...(source === null ? {} : { value: source }),
       onPress: then(() => openSourcesSheet(app.overlays, model)),
@@ -168,28 +213,44 @@ function OptionsSheet(props: {
           body: <Evening lines={evening} now={now} />,
         },
   ];
-  const title = channel?.title ?? model.title;
+  if (details !== null) {
+    groups.push({
+      id: 'details',
+      heading: t('components.details'),
+      body: <p class={styles.details}>{details}</p>,
+    });
+  }
+  const title = channel?.title ?? heading;
   return (
     <SideSheet
       id={SHEET_ID}
       titleId={TITLE_ID}
       title={title}
-      art={
-        <span class={styles.art}>
-          <Plate name={title} logo={channel?.image} class={styles.plate} />
-        </span>
-      }
+      {...(model.live
+        ? {
+            art: (
+              <span class={styles.art}>
+                <Plate name={title} logo={channel?.image} class={styles.plate} />
+              </span>
+            ),
+          }
+        : {})}
       groups={groups}
       onClose={close}
     />
   );
 }
 
-export function openOptions(app: AppContext, model: PlayerModel, menu: MoreMenu): void {
+export function openOptions(
+  app: AppContext,
+  model: PlayerModel,
+  menu: MoreMenu,
+  { files, details }: MoreOptions,
+): void {
   menu.shown(true);
   app.overlays.openDialog({
     labelledBy: TITLE_ID,
     onClose: () => menu.shown(false),
-    render: (close) => <OptionsSheet app={app} model={model} menu={menu} close={close} />,
+    render: (close) => <OptionsSheet {...{ app, model, menu, files, details, close }} />,
   });
 }

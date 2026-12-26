@@ -89,6 +89,7 @@ import {
   type ResumeSaverDeps,
   type UpdateService,
   type UpdateServiceDeps,
+  goesByTitle,
 } from '@salon/core/app';
 import {
   CAPABILITY_TABLE,
@@ -759,6 +760,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       welcome: WELCOME_PATH,
       ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
       ...(stored === undefined ? {} : { canary: stored.canary }),
+      ...(several === undefined || accounts === undefined
+        ? {}
+        : {
+            household: {
+              byTitle: goesByTitle(several.view, accounts.services.session.accounts),
+              load: () => groupedLive?.across.load() ?? Promise.resolve(null),
+            },
+          }),
     });
     // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
     return filePicker && backup !== null ? { ...actions, backup } : actions;

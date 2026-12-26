@@ -172,9 +172,12 @@ export const settingsFr = {
     'Les listes de chaînes, de films et de séries gardées sur cet appareil. Elles se rechargent depuis le fournisseur.',
   'settings.data.progress': 'Effacer la progression',
   'settings.data.progress.scope': (name: string) => `Le compte utilisé : « ${name} »`,
+  'settings.data.progress.scope.all': 'Tous les comptes enregistrés',
   'settings.data.progress.none': 'Aucun compte utilisé',
   'settings.data.progress.hint':
     'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur, et la dernière chaîne regardée, quel que soit son compte. Les favoris restent.',
+  'settings.data.progress.hint.all':
+    'Les points de reprise, les marques «\u202fVu\u202f» et la dernière chaîne regardée, pour tous les comptes enregistrés. Les favoris restent.',
   'settings.data.accounts.scope': (n: string) => `Tous les comptes enregistrés (${n})`,
   'settings.data.accounts.none': 'Aucun compte enregistré',
   'settings.data.accounts.hint':
@@ -198,6 +201,9 @@ export const settingsFr = {
     `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
   'settings.data.progress.kept':
     'Les favoris, et la progression sur les autres serveurs, sont conservés.',
+  'settings.data.progress.lost.all':
+    'Tous les points de reprise et les marques «\u202fVu\u202f» sont effacés, pour tous les comptes enregistrés. La dernière chaîne regardée aussi. «\u202fReprendre la lecture\u202f» et «\u202fÀ suivre\u202f» repartent à zéro.',
+  'settings.data.progress.kept.all': 'Les favoris sont conservés.',
   'settings.data.progress.confirm': 'Effacer',
   'settings.data.reset.title': 'Réinitialiser Salon ?',
   'settings.data.reset.lost':

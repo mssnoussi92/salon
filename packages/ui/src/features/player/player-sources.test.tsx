@@ -66,6 +66,7 @@ import {
   liveChannels,
   ROUTE,
   settle,
+  moreRows,
   startPlayer,
   stopPlayers,
   zapContextOf,
@@ -265,7 +266,7 @@ async function setup(
     readonly uiMode?: UiMode;
     readonly locale?: 'fr-FR';
     readonly accounts?: readonly AccountView[];
-    /** The card met (CORE-20). Default: none, as while no screen notes one. */
+    /** The card met (CORE-20). Default: none, as when no screen noted one. */
     readonly card?: TitleCard;
     readonly player?: Pick<PlayerOptions, 'accounts' | 'services' | 'pages' | 'busyRetry'>;
   } = {},
@@ -314,6 +315,8 @@ async function setup(
       };
     },
   });
+  // The setting is "Switch automatically" unless the device chose (CHORE-PLAYER-16); most of these are "Ask me".
+  await (made as OtherSourcesHandle | null)?.setMode('ask');
   return {
     p,
     finder,
@@ -326,6 +329,12 @@ async function setup(
 }
 
 const FAILED = appError('STREAM_FAILED', 'play');
+
+/** Sources, in ⋯ More: in the options sheet of the phone and the laptop, in the TV's menu. */
+const openSources = (): void =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [data-focus-id$=".sources"]')]
+    .find(({ textContent }) => /^(Other sources|Sources)/.test(textContent ?? ''))
+    ?.click();
 
 /** The controller gives up on `ctx`: the release, then `failed`; the policy's turn settles. */
 async function fail(p: Player, ctx: PlayContext, error = FAILED): Promise<void> {
@@ -669,11 +678,11 @@ describe('the sheet (05 §4.11.7)', () => {
     finder.give(copyOf(FILM, B, 'differs', { name: 'Film 92002 VOSTFR' }));
     await film(s);
     p.act(() => p.button(playerEn['player.more']).click());
-    p.act(() => p.button(playerEn['player.sources.title']).click());
+    p.act(() => openSources());
     await settle();
     const sheet = document.querySelector('[role="dialog"]');
     const words = plain(sheet?.textContent ?? '');
-    expect(words).toContain(playerEn['player.sources.title']);
+    expect(words).toContain(playerEn['player.options.sources']);
     expect(words).toContain('Trial Monday');
     expect(words).toContain(playerEn['player.sources.playing']);
     expect(words).toContain('Film 92002 VOSTFR');
@@ -699,7 +708,7 @@ describe('the sheet (05 §4.11.7)', () => {
     p.act(() => p.playback.playing());
     await settle();
     p.act(() => p.button(playerEn['player.more']).click());
-    p.act(() => p.button(playerEn['player.sources.title']).click());
+    p.act(() => openSources());
     await settle();
     const words = plain(document.querySelector('[role="dialog"]')?.textContent ?? '');
     // The first source reads Try again; Backup's copy is the one playing.
@@ -776,8 +785,6 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     mode: 'vod',
     container: 'mkv',
   } as const;
-  const menuItems = (): string[] =>
-    [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent ?? '');
   const anywhere = (text: string): HTMLButtonElement => {
     const found = [...document.querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === text,
@@ -820,8 +827,8 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
-    expect(menuItems()).toEqual([playerEn['player.sources.title']]);
-    p.act(() => anywhere(playerEn['player.sources.title']).click());
+    expect(moreRows()).toEqual([playerEn['player.options.sources']]);
+    p.act(() => openSources());
     await settle();
     const words = plain(document.querySelector('[role="dialog"]')?.textContent ?? '');
     // The source that failed reads Try again; Backup's copy is there to choose.
@@ -847,7 +854,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     expect(plainButtons(p)).toContain(plain(offer('Backup')));
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
-    expect(menuItems()).toEqual([COPY, playerEn['player.sources.title']]);
+    expect(moreRows()).toEqual([playerEn['player.options.sources'], COPY]);
   });
 
   it('the link of the first source after a copy failed: the panel keeps its words, the run ends, Try again plays the first source', async () => {
@@ -872,7 +879,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     // Nothing for the sheet to list now: ⋯ More holds the link alone.
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
-    expect(menuItems()).toEqual([COPY]);
+    expect(moreRows()).toEqual([COPY]);
     p.press('back');
     await settle();
     p.playback.play.mockClear();
@@ -923,9 +930,7 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     // Backup's copy from ⋯ More's sheet while the channel plays: a play of its own (A15).
     p.act(() => p.button(playerEn['player.more']).click());
     // On the live table's options sheet its row says who plays now (UI-18; J6).
-    p.act(() =>
-      document.querySelector<HTMLElement>('[data-focus-id$="player-options.sources"]')?.click(),
-    );
+    p.act(() => openSources());
     await settle();
     expect(p.focused()).toBe('player-sources.copy-0-0');
     p.press('ok');
@@ -970,7 +975,7 @@ describe('in French (05 §4.11.7)', () => {
     const ctx = await film(s);
     await fail(p, ctx);
     expect(plainButtons(p)).toContain(plain(playerFr['player.sources.offer']('Backup')));
-    expect(buttons(p)).toContain(playerFr['player.sources.more']);
+    expect(buttons(p)).toContain(playerFr['player.sources.choose']);
   });
 });
 
@@ -1676,7 +1681,7 @@ describe('an episode of the series’ card, chosen in Sources (CORE-20)', () => 
     p.act(() => p.playback.playing());
     await settle();
     p.act(() => p.button(playerEn['player.more']).click());
-    p.act(() => p.button(playerEn['player.sources.title']).click());
+    p.act(() => openSources());
     await settle();
     // The focus is on the first copy.
     p.press('ok');

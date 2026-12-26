@@ -182,9 +182,12 @@ export const settingsEn = {
     'The channel, film and series lists kept on this device. They load again from the provider.',
   'settings.data.progress': 'Clear watch progress',
   'settings.data.progress.scope': (name: string) => `The account in use: “${name}”`,
+  'settings.data.progress.scope.all': 'Every saved account',
   'settings.data.progress.none': 'No account in use',
   'settings.data.progress.hint':
     'Resume points and Watched marks, for every account on the same server, and the channel watched last, whatever its account. Favourites stay.',
+  'settings.data.progress.hint.all':
+    'Resume points, Watched marks and the channel watched last, for every saved account. Favourites stay.',
   'settings.data.accounts.scope': (n: string) => `Every saved account (${n})`,
   'settings.data.accounts.none': 'No account saved',
   'settings.data.accounts.hint':
@@ -209,6 +212,9 @@ export const settingsEn = {
   'settings.data.progress.lost': (name: string) =>
     `Every resume point and Watched mark of “${name}” goes, and of any other account on the same server. The channel watched last goes too, whatever its account. Continue watching and Up next start empty.`,
   'settings.data.progress.kept': 'Favourites, and the progress on other servers, are kept.',
+  'settings.data.progress.lost.all':
+    'Every resume point and Watched mark goes, for every saved account. The channel watched last goes too. Continue watching and Up next start empty.',
+  'settings.data.progress.kept.all': 'Favourites are kept.',
   'settings.data.progress.confirm': 'Clear progress',
   'settings.data.reset.title': 'Reset Salon?',
   'settings.data.reset.lost':

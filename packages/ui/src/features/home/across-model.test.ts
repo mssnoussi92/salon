@@ -100,12 +100,15 @@ const cabin = (content: Partial<MemberContent> = {}): MemberContent => ({
   ...content,
 });
 
+/** "Film 1" with its year, which the other server's doesn't say. */
+const DATED = { title: 'Film 1', year: 2019 };
+
 describe('the rows, from every taking-part account (US-69 AC3)', () => {
   it('Continue watching newest first, the favourites as they were added, each with its account', async () => {
     const { model, cards } = start(
       household([
         main({
-          continueWatching: [inProgress('movie', '1', { updatedAt: 5 })],
+          continueWatching: [inProgress('movie', '1', { updatedAt: 5, snapshot: DATED })],
           movie: [favourite('movie', '10', {}, 2)],
           series: [favourite('series', '20', {}, 9)],
         }),
@@ -127,7 +130,7 @@ describe('the rows, from every taking-part account (US-69 AC3)', () => {
       'Main movie 1',
       'Backup episode 3',
     ]);
-    // Two servers' records of one film are two cards (ADR-0020 §10.2).
+    // "Film 1" with a year here and without one there may be two films: two cards (US-71 AC2).
     expect(cards('movies')).toEqual(['Backup movie 11', 'Main movie 10']);
     expect(cards('series')).toEqual(['Main series 20']);
   });
@@ -264,8 +267,10 @@ describe('a card of another account (US-69 AC3; ADR-0020 §10.4, §10.5)', () =>
   const both = () =>
     household([
       main({
-        continueWatching: [inProgress('movie', '1', { positionSec: 300, updatedAt: 1 })],
-        movie: [favourite('movie', '10')],
+        continueWatching: [
+          inProgress('movie', '1', { positionSec: 300, updatedAt: 1, snapshot: DATED }),
+        ],
+        movie: [favourite('movie', '10', { year: 2019 })],
       }),
       backup({
         continueWatching: [inProgress('movie', '1', { positionSec: 754, updatedAt: 2 })],
@@ -501,5 +506,99 @@ describe('one account saved, or one chosen (US-69 AC8; ADR-0020 §10.7)', () => 
       accountId: MAIN.id,
       zapList: { listId: 'favourites' },
     });
+  });
+});
+
+describe('one card for a title, whichever accounts have it (US-71 AC7, AC8)', () => {
+  const film = { title: 'Shared', year: 2021 };
+  const both = () =>
+    household([
+      main({
+        continueWatching: [
+          { ...inProgress('movie', '1', { positionSec: 300, updatedAt: 1 }), snapshot: film },
+        ],
+        movie: [favourite('movie', '1', film, 1), favourite('movie', '9', {}, 3)],
+      }),
+      backup({
+        continueWatching: [
+          { ...inProgress('movie', '2', { positionSec: 754, updatedAt: 2 }), snapshot: film },
+        ],
+        movie: [favourite('movie', '2', film, 2)],
+      }),
+    ]);
+
+  it('Continue watching has it once, at its newest minute, and removes it everywhere', async () => {
+    const home = both();
+    const { model, row, cards, player, showToast } = start(home);
+    await tick();
+    expect(cards('continue')).toEqual(['Backup movie 2']);
+    const [card] = row('continue');
+    if (card === undefined) throw new Error('no card');
+    model.resume(card);
+    expect(player.play.mock.lastCall?.[1]).toMatchObject({ accountId: BACKUP.id, startAtSec: 754 });
+    // Known by its card from now on, so its minute goes to both when it is left.
+    expect(
+      home.across
+        .loaded()
+        ?.cardMemory.of(card.itemKey)
+        ?.sources.map(({ accountId }) => accountId),
+    ).toEqual([BACKUP.id, MAIN.id]);
+    expect(await model.remove(card)).toBe(true);
+    expect(cards('continue')).toEqual([]);
+    for (const { library } of home.members) {
+      expect(library.removeProgress).toHaveBeenCalledOnce();
+    }
+    expect(showToast).toHaveBeenCalledExactlyOnceWith({ text: 'movie.continue.removed' });
+  });
+
+  it('its star is one card, which opens the copy begun last', async () => {
+    const { model, row, cards, navigate } = start(both());
+    await tick();
+    expect(cards('movies')).toEqual(['Main movie 1', 'Main movie 9']);
+    const [card] = row('movies');
+    if (card === undefined) throw new Error('no card');
+    model.open(card);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/movie/2?acc=${BACKUP.id}`);
+  });
+
+  it('a series is once in Up next, after the episode played last, in its account', async () => {
+    const show = { title: 'Series 40 · S01E01', year: 2020 };
+    const { cards } = start(
+      household([
+        main({
+          records: [{ ...played(episode('40', 1, 1), WATCHED, 5, show), season: 1, episode: 1 }],
+          seriesDetails: [seriesDetail('40')],
+        }),
+        backup({
+          records: [{ ...played(episode('41', 1, 1), WATCHED, 7, show), season: 1, episode: 1 }],
+          seriesDetails: [seriesDetail('41')],
+        }),
+      ]),
+    );
+    await tick();
+    expect(cards('upnext')).toEqual(['Backup series 41']);
+  });
+
+  it('one account left: its own rows still remove the title from the ended one’s library', async () => {
+    const home = both();
+    home.expire(BACKUP);
+    const { model, row, cards } = start(home);
+    await tick();
+    expect(cards('continue')).toEqual(['- movie 1']);
+    const [card] = row('continue');
+    if (card === undefined) throw new Error('no card');
+    await model.remove(card);
+    expect(home.members[1]?.library.removeProgress).toHaveBeenCalledOnce();
+  });
+
+  it('one account chosen: its own library alone, as before', async () => {
+    const home = both();
+    home.view.set('one');
+    const { model, row } = start(home);
+    await tick();
+    const [card] = row('continue');
+    if (card === undefined) throw new Error('no card');
+    await model.remove(card);
+    expect(home.members[1]?.library.removeProgress).not.toHaveBeenCalled();
   });
 });

@@ -81,7 +81,13 @@ import {
   type OtherSourcesState,
   type OutsideTextState,
 } from '@salon/core/app';
-import { appError, type AccountId, type AppError, type ItemKey } from '@salon/core/domain';
+import {
+  appError,
+  type AccountId,
+  type AppError,
+  type Episode,
+  type ItemKey,
+} from '@salon/core/domain';
 import {
   derived,
   writable,
@@ -117,7 +123,7 @@ import type { GestureOffers } from './gestures.ts';
 import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { watchNextElsewhere, type NextElsewhere } from './next-elsewhere.ts';
-import { createEpisodeNext } from './next-episode.ts';
+import { createEpisodeNext, type SeasonNow } from './next-episode.ts';
 import type { PlayerParts } from './parts.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
@@ -127,6 +133,7 @@ import {
   nicknameOf,
   ownRun,
   pressAccount,
+  stopsFollower,
   type PlayerSourcesModel,
   type SourcesRun,
 } from './sources-model.ts';
@@ -351,7 +358,17 @@ export interface PlayerModel extends ScreenModel {
    * Previous and next film (US-70): the films beside the one on screen in its list, what a press at
    * an end says, and what the library knows of a film. Null for an episode or a channel.
    */
-  readonly films: Pick<Films, 'beside' | 'edge' | 'factsOf'> | null;
+  readonly films: Pick<Films, 'beside' | 'edge' | 'factsOf' | 'list'> | null;
+  /** A film of the list, tapped on the Fold's second page (J17): as Next film, at once. */
+  playFilm(index: number): void;
+  /** An episode's season, as its series' page lists it; null elsewhere, and while it isn't known. */
+  readonly season: ReadableStore<SeasonNow | null>;
+  /** An episode of it, tapped on the Fold's second page. */
+  playEpisode(episode: Episode): void;
+  /** The film, the episode or the channel on screen, as a favourite is made of it. */
+  readonly onScreen: ReadableStore<PlayContext>;
+  /** Where Try again and Play again go on from, in seconds (05 §4.14: "Your place is kept"); 0: the start. */
+  keptAt(): number;
   /**
    * Another film was asked for here (US-70): its controls' bottom row shows while it starts, so the
    * button pressed stays under the focus, and the next press goes on from it.
@@ -546,6 +563,12 @@ function playbackOf(ctx: AppContext): PlaybackController {
 }
 
 const ignore = (): void => undefined;
+/** The context of a screen with nothing to play. */
+const NOTHING: PlayContext = {
+  accountId: '' as AccountId,
+  item: { kind: 'movie', id: '', name: '', title: '', categoryIds: [] },
+  itemKey: '' as ItemKey,
+};
 const NO_LINK = (): Promise<ExternalOutcome> => Promise.resolve({ result: 'failed' });
 /** No classifier watched (a test's root): no refusal is ever told, "Starting…" meanwhile. */
 const NO_REFUSAL: ReadableStore<BusyRefusal | null> = writable(null);
@@ -608,6 +631,11 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     next: writable<NextUp | null>(null),
     autoplay: null,
     films: null,
+    playFilm: ignore,
+    season: writable<SeasonNow | null>(null),
+    playEpisode: ignore,
+    onScreen: writable(NOTHING),
+    keptAt: () => 0,
     stepped: writable(false),
     stepFilm: () => false,
     input: ignore,
@@ -863,7 +891,7 @@ export function createPlayerModel(
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
-      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt)
+      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt, uiMode !== 'tv')
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
@@ -1164,7 +1192,11 @@ export function createPlayerModel(
   const stepFilm = (step: 1 | -1): boolean => {
     if (left || films?.listed() !== true) return false;
     const target = films.step(step);
-    if (target === null) return true; // the list's end, which the screen says: nothing stops
+    if (target !== null) aimAt(films, target); // null: the list's end, which the screen says
+    return true;
+  };
+  /** The screen is on `target` at once; it plays 400 ms after the last such press. */
+  const aimAt = (films: Films, target: PlayContext): void => {
     settleFilm?.();
     settleFilm = undefined;
     leaving ??= {
@@ -1189,7 +1221,7 @@ export function createPlayerModel(
       picked = now === null || now === was.film.itemKey ? was.picked : now;
       leftRun = was.leftRun;
       onScreen.set(was.film);
-      return true;
+      return;
     }
     stepped.set(true);
     moveTo(films.resumed(target));
@@ -1201,7 +1233,6 @@ export function createPlayerModel(
       onScreen.set(films.resumed(target));
       start();
     });
-    return true;
   };
 
   const autoplay =
@@ -1373,12 +1404,16 @@ export function createPlayerModel(
   );
   // Followed for as long as the screen lives, so no state goes unseen.
   const stopSource = sources === null ? ignore : sourceId.subscribe(ignore);
+  const nextStops = stopsFollower();
+  const stops = derived([playback.state, ownedRun], ([state, run]) => nextStops(state, run));
+  const stopStops = sources === null ? ignore : stops.subscribe(ignore);
   const sourcesModel: PlayerSourcesModel | null =
     sources === null
       ? null
       : {
           several: derived([sources.accounts], ([views]) => views.length >= 2),
           run: derived([ownedRun], ([run]) => run ?? IDLE),
+          stops,
           source: derived([sourceId, sources.accounts], ([id, views]) =>
             views.length >= 2 ? nicknameOf(views, id) || null : null,
           ),
@@ -1527,6 +1562,22 @@ export function createPlayerModel(
     next: episodes?.next ?? writable<NextUp | null>(null),
     autoplay,
     films,
+    playFilm(index) {
+      const target = films?.at(index) ?? null;
+      if (left || films === null || target === null) return;
+      if (target.itemKey !== onScreen.get().itemKey) aimAt(films, target);
+    },
+    season: episodes?.season ?? writable<SeasonNow | null>(null),
+    playEpisode(episode) {
+      const season = episodes?.season.get() ?? null;
+      if (left || moving || season === null || episode.id === onScreen.get().item.id) return;
+      const next = season.contextOf(episode);
+      leaveRun();
+      moveTo(next);
+      start(next.startAtSec);
+    },
+    onScreen,
+    keptAt: () => (live ? 0 : (resumeAt() ?? onScreen.get().startAtSec ?? 0)),
     stepped,
     stepFilm,
     input() {
@@ -1561,6 +1612,7 @@ export function createPlayerModel(
       cancelCommit();
       stopWatching();
       stopSource();
+      stopStops();
       stopTaking();
       stopPositions();
       stopCovered();

@@ -13,10 +13,12 @@ import { copiesInOrder, nextCopies } from './best.ts';
 import { A, B, cardOf, cardsOf, copy } from './cards.test-support.ts';
 import {
   adultTitlesIn,
+  cardOfRecords,
   copiesToWrite,
   joinLastEpisodes,
   joinRecords,
   lastEpisodeOf,
+  minuteFor,
   newestOf,
   recordsLike,
   recordsOfTitle,
@@ -575,5 +577,65 @@ describe('resumeAcross', () => {
 
   it('is never past the end of the copy', () => {
     expect(resumeAcross(point(7_190, 7_200), 7_150)).toBe(7_150);
+  });
+});
+
+describe('cardOfRecords', () => {
+  it('a film: a copy for each record, with the clean title', () => {
+    const card = cardOfRecords(
+      [
+        copy(2, 'FR: Larkhollow 2021', { title: 'Larkhollow', year: 2021, tags: ['fr'] }),
+        copy(1, 'Larkhollow (2021)', { title: 'Larkhollow', year: 2021 }),
+      ].map(recordOf),
+    );
+    expect(card?.sources.map(({ accountId, item }) => [accountId, item.title, item.year])).toEqual([
+      [copy(2, '').accountId, 'Larkhollow', 2021],
+      [copy(1, '').accountId, 'Larkhollow', 2021],
+    ]);
+    expect(card?.sources[0].langHint).toEqual(['fr']);
+    expect(copiesToWrite(card as TitleCard, null)).toHaveLength(2);
+  });
+
+  it('an episode: its series, by the series’ own key, and once for each library', () => {
+    const card = cardOfRecords([
+      episode(1, 'Example Series', [2, 4], { year: 2021 }),
+      episode(1, 'Example Series', [2, 3], { year: 2021, id: '6' }),
+      episode(2, 'Example Series', [2, 4], { year: 2021, seriesId: '90' }),
+    ]);
+    expect(card?.sources.map(({ itemKey, item }) => [itemKey, item.kind, item.title])).toEqual([
+      [itemKeyOf(copy(1, '').libraryKey, 'series', '60'), 'series', 'Example Series'],
+      [itemKeyOf(copy(2, '').libraryKey, 'series', '90'), 'series', 'Example Series'],
+    ]);
+  });
+
+  it('nothing for a record that doesn’t say its series', () => {
+    expect(cardOfRecords([episode(1, 'Example Series', [2, 4], { seriesId: '' })])).toBeNull();
+  });
+});
+
+describe('minuteFor', () => {
+  const own = copy(1, 'Larkhollow (2021)').itemKey;
+  const saved = (extra: Partial<Progress> = {}): Progress => ({
+    ...recordOf(copy(2, 'Larkhollow (2021)')),
+    kind: 'movie',
+    positionSec: 1000,
+    durationSec: 6000,
+    watched: false,
+    updatedAt: 1,
+    ...extra,
+  });
+
+  it('another copy goes on at the same second, at the same share, or not at all', () => {
+    expect(minuteFor(saved(), own, 6000)).toMatchObject({ positionSec: 1000, durationSec: 6000 });
+    expect(minuteFor(saved(), own, undefined)).toMatchObject({ positionSec: 1000 });
+    expect(minuteFor(saved(), own, 5760)).toMatchObject({ positionSec: 960, durationSec: 5760 });
+    expect(minuteFor(saved(), own, 4000)).toBeNull();
+  });
+
+  it('its own record is as it is; one watched, or none, gives nothing', () => {
+    const mine = saved({ itemKey: own });
+    expect(minuteFor(mine, own, 4000)).toBe(mine);
+    expect(minuteFor(saved({ watched: true }), own, 6000)).toBeNull();
+    expect(minuteFor(undefined, own, 6000)).toBeNull();
   });
 });

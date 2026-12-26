@@ -1,12 +1,9 @@
 // Other sources in the player (US-65; 05 §4.11.7) in a real Chromium with the real stylesheets
-// (CHORE-PLAYER-13, from US-65's review): the phone's sheet starts its title where its rows start
-// (on main the title started at 16 px, the item's title and the rows at 24 px), as TV's and the
-// desktop's side sheet do; the failure panel's offers are each as wide as the next on touch, full
-// width on the phone and on the tablet ("Tablet: the phone's offers"; on main the 884 px tablet
-// wrapped them into centred buttons of their words' widths), and one row of equal widths on a
-// phone held sideways. happy-dom lays nothing out, so player-sources.test.tsx checks the behaviour
-// and this file the boxes. A stand-in policy whose state the test writes. Placeholders only:
-// accounts "Trial Monday", "Backup" and "Spare" on provider.example.
+// (CHORE-PLAYER-13): the sheet starts its title where its rows start; the offers of a failure that come one
+// by one move nothing, in the TV's panel nor on the table of the phone, the Fold and the laptop (UI-18).
+// happy-dom lays nothing out, so player-sources.test.tsx checks the behaviour and this file the boxes. A
+// stand-in policy whose state the test writes. Placeholders only: accounts "Trial Monday", "Backup" and
+// "Spare" on provider.example.
 import {
   lineOf,
   listWith,
@@ -31,6 +28,7 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import halt from './halt.module.css';
 import { labelFor } from '../errors/test-support.ts';
 import { playerFr } from './messages.fr.ts';
 import player from './player.module.css';
@@ -158,59 +156,15 @@ const box = (element: Element): DOMRect => element.getBoundingClientRect();
 const wordsStart = (element: Element): number =>
   box(element).left + Number.parseFloat(getComputedStyle(element).paddingLeft);
 
-function offerButtons(p: Player): HTMLElement[] {
-  const offers = [...p.host.querySelectorAll<HTMLElement>(`.${sheetStyles.offer ?? 'none'}`)];
-  expect(offers).toHaveLength(2);
-  return offers;
-}
-
-describe('the failure panel’s offers on touch: each as wide as the next', () => {
-  for (const [width, height] of [
-    [344, 882],
-    [412, 915],
-    [884, 1104],
-  ] as const) {
-    it(`touch ${String(width)}×${String(height)}: full width, one above the other`, async () => {
-      const p = await offered('touch', width, height);
-      const [first, second] = offerButtons(p).map(box);
-      if (first === undefined || second === undefined) throw new Error('no offers');
-      const row = p.host.querySelector(`.${sheetStyles.row ?? 'none'}`);
-      if (row === null) throw new Error('no row of offers');
-      expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(first.width - box(row).width)).toBeLessThanOrEqual(0.5);
-      expect(second.top).toBeGreaterThanOrEqual(first.bottom - 0.5);
-      // Other sources… under them, as wide.
-      const more = p.button(playerFr['player.sources.more']);
-      expect(Math.abs(box(more).width - first.width)).toBeLessThanOrEqual(0.5);
-    });
-  }
-
-  it('touch 915×412 (held sideways): one row, the two the same width, Other sources… under them', async () => {
-    const p = await offered('touch', 915, 412);
-    const [first, second] = offerButtons(p).map(box);
-    if (first === undefined || second === undefined) throw new Error('no offers');
-    expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(first.top - second.top)).toBeLessThanOrEqual(0.5);
-    expect(box(p.button(playerFr['player.sources.more'])).top).toBeGreaterThanOrEqual(
-      first.bottom - 0.5,
-    );
+describe('the TV’s offers', () => {
+  it('buttons as wide as their words, on a row that wraps', async () => {
+    const p = await offered('tv', 1920, 1080);
+    const row = p.host.querySelector(`.${sheetStyles.row ?? 'none'}`);
+    if (row === null) throw new Error('no row of offers');
+    const offers = [...p.host.querySelectorAll<HTMLElement>(`.${sheetStyles.offer ?? 'none'}`)];
+    expect(offers).toHaveLength(2);
+    for (const offer of offers) expect(box(offer).width).toBeLessThan(box(row).width - 1);
   });
-
-  // TV and the desktop keep a row of buttons that wraps (UX §4.11.7, §7.6): the French words
-  // are long enough to wrap it at 1920 px; what matters here is that touch's rule stays on touch.
-  for (const [mode, width, height] of [
-    ['tv', 1920, 1080],
-    ['desktop', 1366, 768],
-  ] as const) {
-    it(`${mode} ${String(width)}×${String(height)}: buttons as wide as their words, not the touch column`, async () => {
-      const p = await offered(mode, width, height);
-      const row = p.host.querySelector(`.${sheetStyles.row ?? 'none'}`);
-      if (row === null) throw new Error('no row of offers');
-      for (const offer of offerButtons(p)) {
-        expect(box(offer).width).toBeLessThan(box(row).width - 1);
-      }
-    });
-  }
 });
 
 describe('offers that come one by one (CORE-21b): nothing on the panel moves, from its first moment', () => {
@@ -241,8 +195,11 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
     ['Automatically, unsure', [{ s: 'looking' }, { s: 'none', tried: [], doubt: 'unsure' }]],
     ['Automatically, tried', [{ s: 'looking' }, { s: 'none', tried: [B, C, D] }]],
   ];
+  /** The TV's panel; elsewhere the table's offers and what to do (UI-18). */
   const keysOf = (p: Player): HTMLElement[] => [
-    ...p.host.querySelectorAll<HTMLElement>(`.${player.failure ?? 'none'} button`),
+    ...p.host.querySelectorAll<HTMLElement>(
+      `.${player.failure ?? 'none'} button, .${halt.places ?? 'none'} button, .${halt.row ?? 'none'} button`,
+    ),
   ];
   const isOver = (one: DOMRect, other: DOMRect): boolean =>
     one.left < other.right - 0.5 &&
@@ -257,7 +214,9 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
     ['touch', 390, 700],
     ['touch', 360, 640],
     ['touch', 884, 1104],
+    ['touch', 1104, 884],
     ['touch', 915, 412],
+    ['touch', 882, 344],
     ['desktop', 1366, 768],
     ['tv', 1920, 1080],
   ] as const) {
@@ -266,12 +225,13 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
       const p = await offered(mode, width, height, start);
       const words = labelFor('retry', 'fr');
       const first = new Map(keysOf(p).map((key) => [key, box(key)]));
-      expect([...first.keys()].map((key) => key.textContent)).toEqual([
-        words,
-        expect.any(String),
-        expect.any(String),
-        playerFr['player.sources.more'],
-      ]);
+      const [back, choose] = [labelFor('back', 'fr'), playerFr['player.sources.choose']];
+      const wanted = {
+        tv: [words, back, expect.any(String), playerFr['player.sources.more']],
+        desktop: [choose, words, back],
+        touch: [choose, words],
+      }[mode];
+      expect([...first.keys()].map((key) => key.textContent)).toEqual(wanted);
       const seen = new Map(first);
       const wrong: string[] = [];
       for (const next of others) {
@@ -288,7 +248,7 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
           }
           seen.set(key, now);
         }
-        expect(wrong).toEqual([]);
+        expect(wrong.join('; ')).toBe('');
         for (const key of first.keys()) expect(key.isConnected).toBe(true);
       }
     });
@@ -297,10 +257,7 @@ describe('offers that come one by one (CORE-21b): nothing on the panel moves, fr
 
 describe('offers centred on the panel (CORE-21b): a wider one beside them moves them by nothing', () => {
   // In a box as wide as its widest key, a new key moved the others by 1/64 px, with some fonts only.
-  for (const [mode, width, height] of [
-    ['desktop', 1366, 768],
-    ['tv', 1920, 1080],
-  ] as const) {
+  for (const [mode, width, height] of [['tv', 1920, 1080]] as const) {
     it(`${mode} ${String(width)}×${String(height)}: whatever the letters’ width`, async () => {
       const p = await offered(mode, width, height, { s: 'looking', offering: true });
       const letters = document.createElement('style');
@@ -318,26 +275,6 @@ describe('offers centred on the panel (CORE-21b): a wider one beside them moves 
   }
 });
 
-describe('a phone held upright, whose panel may be longer than its screen (CORE-21b)', () => {
-  for (const [width, height] of [
-    [344, 882],
-    [390, 844],
-    [390, 700],
-  ] as const) {
-    it(`${String(width)}×${String(height)}: Other sources… is in sight while Salon looks, the offers under it`, async () => {
-      const p = await offered('touch', width, height, { s: 'looking', offering: true });
-      const card = p.host.querySelector(`.${player.failure ?? 'none'}`);
-      if (card === null) throw new Error('no panel');
-      const more = box(p.button(playerFr['player.sources.more']));
-      expect(more.bottom).toBeLessThanOrEqual(box(card).bottom);
-      await p.say({ s: 'offers', offers: OFFERS, looking: true });
-      for (const offer of offerButtons(p)) {
-        expect(box(offer).top).toBeGreaterThanOrEqual(more.bottom);
-      }
-    });
-  }
-});
-
 describe('the sheet’s title in line with its rows', () => {
   for (const [mode, width, height] of [
     ['touch', 344, 882],
@@ -348,7 +285,9 @@ describe('the sheet’s title in line with its rows', () => {
   ] as const) {
     it(`${mode} ${String(width)}×${String(height)}`, async () => {
       const p = await offered(mode, width, height);
-      p.act(() => p.button(playerFr['player.sources.more']).click());
+      p.act(() =>
+        p.button(playerFr[mode === 'tv' ? 'player.sources.more' : 'player.sources.choose']).click(),
+      );
       await atRest();
       const sheet = document.querySelector('[role="dialog"]');
       const title = sheet?.querySelector('h2');

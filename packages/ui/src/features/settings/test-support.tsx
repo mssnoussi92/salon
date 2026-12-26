@@ -5,12 +5,7 @@
 // and privacy's actions (US-53) and the export and import service (US-41). Imported by tests only:
 // happy-dom's (settings.test.tsx and the others) and a real Chromium's
 // (settings-layout.browser.test.tsx, which leaves out `width`).
-import {
-  DEFAULT_OTHER_SOURCES_MODE,
-  type BackupService,
-  type ImportReport,
-  type OtherSourcesMode,
-} from '@salon/core/app';
+import { type BackupService, type ImportReport, type OtherSourcesMode } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import {
   writable,
@@ -145,7 +140,7 @@ export interface FakeOtherSources extends SettingsOtherSources {
 }
 
 /**
- * Ask me (the policy's default) and two saved accounts by default ("Trial Monday" in use, then
+ * Ask me, the middle row, and two saved accounts by default ("Trial Monday" in use, then
  * "Backup": made-up nicknames); a choice applies at once, as `OtherSources.setMode` does.
  */
 export function fakeOtherSources(
@@ -153,7 +148,7 @@ export function fakeOtherSources(
     account(1, { nickname: 'Trial Monday', isActive: true }),
     account(2, { nickname: 'Backup' }),
   ]),
-  mode: OtherSourcesMode = DEFAULT_OTHER_SOURCES_MODE,
+  mode: OtherSourcesMode = 'ask',
 ): FakeOtherSources {
   const store = writable<OtherSourcesMode>(mode);
   const calls = vi.fn<(mode: OtherSourcesMode) => void>();
@@ -223,6 +218,7 @@ export interface FakeData extends SettingsData {
   readonly accounts: FakeAccounts;
   readonly clearCache: Mock<() => Promise<AppError | null>>;
   readonly clearProgress: Mock<() => Promise<AppError | null>>;
+  readonly progressOfAll: WritableStore<boolean>;
   readonly reset: Mock<() => Promise<AppError | null>>;
   readonly reload: Mock<() => void>;
 }
@@ -243,6 +239,7 @@ export function fakeData(
     welcome: '/welcome',
     clearCache: vi.fn(done),
     clearProgress: vi.fn(done),
+    progressOfAll: writable(false),
     reset: vi.fn(done),
     reload: vi.fn(),
   };

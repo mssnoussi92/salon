@@ -5,6 +5,8 @@ import type {
   AccountItem,
   AccountsLibrary,
   CardLibrary,
+  CardMemory,
+  OnAccount,
   CatalogueService,
   ContentLanguageService,
   Countdown,
@@ -19,7 +21,14 @@ import type {
   TrackService,
   UpdateService,
 } from '@salon/core/app';
-import type { AccountId, AccountStatus, LibraryKey } from '@salon/core/domain';
+import type {
+  AccountId,
+  AccountStatus,
+  Favourite,
+  ItemKey,
+  LibraryKey,
+  Progress,
+} from '@salon/core/domain';
 import type { Clock, PlaybackController, Platform, ReadableStore, UiMode } from '@salon/core/ports';
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
@@ -151,8 +160,23 @@ export interface TogetherLists {
   readonly titleCards: Pick<TitleCards, 'open'>;
   /** The copy that a card opens (US-71 AC5). */
   readonly copyOf: (card: TitleCard) => AccountItem;
-  /** The household's library by title: the favourites, each once (US-71 AC7). */
-  readonly cards: Pick<CardLibrary, 'state' | 'favourites'>;
+  /**
+   * Stars and minutes go by title (US-71 AC8, AC9): All accounts, with two or more saved, also when one
+   * alone takes part. False with one account chosen: each library is then its own.
+   */
+  readonly byTitle: ReadableStore<boolean>;
+  /** The household's library by title: Home's rows, and a title's star and minute (US-71 AC7). */
+  readonly cards: Omit<CardLibrary, 'left' | 'clearProgress'>;
+  /** The cards met: what the player and the library know a title's copies by. */
+  readonly cardMemory: CardMemory;
+  /** The card of a row of Home, from its records, met from now on; null when they are damaged. */
+  readonly cardOf: (records: readonly OnAccount<Progress | Favourite>[]) => TitleCard | null;
+  /** The title's newest minute as the copy `itemKey` goes on from it; null when nothing goes on. */
+  readonly minuteOf: (
+    card: TitleCard,
+    itemKey: ItemKey,
+    durationSec: number | undefined,
+  ) => Progress | null;
   /** Any one server's content-language choices (CORE-19d): what a page of its account shows. */
   readonly languages: Pick<LibraryLanguages, 'of'>;
 }

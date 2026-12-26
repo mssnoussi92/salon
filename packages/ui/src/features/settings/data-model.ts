@@ -4,7 +4,7 @@
 //   time: a second press while one runs does nothing, and the row that runs says so.
 // - Whom each applies to, since several accounts can be saved (OD-11): Clear catalogue cache,
 //   Remove all accounts and Reset app take every saved account; Clear watch progress the account in
-//   use (its server's library, LIB-05). `scope` gives the rows their words.
+//   use (its server's library, LIB-05), and under All accounts every saved one too (US-71 AC9). `scope` gives the rows their words.
 // - Done: a toast says so (05 §4.14.1). Remove all accounts is US-10's own (`removeAllAccounts`:
 //   its toast, then Welcome on a new stack). Reset app reloads the page, which opens at Welcome:
 //   the row stays busy until then.
@@ -22,6 +22,8 @@ export interface DataScope {
   readonly saved: number;
   /** The account in use's nickname, as every screen shows it (US-10); null with none. */
   readonly inUse: string | null;
+  /** Clear watch progress takes every saved account. */
+  readonly progressOfAll: boolean;
 }
 
 export interface DataModel {
@@ -51,12 +53,13 @@ const DONE = {
 } as const satisfies Readonly<Record<'clear-cache' | 'clear-progress', MessageKey>>;
 
 const sameScope = (a: DataScope, b: DataScope): boolean =>
-  a.saved === b.saved && a.inUse === b.inUse;
+  a.saved === b.saved && a.inUse === b.inUse && a.progressOfAll === b.progressOfAll;
 
 export function createDataModel(ctx: AppContext, data: SettingsData, working: Working): DataModel {
   const scope = derived(
-    [data.accounts.list],
-    ([list]): DataScope => ({
+    [data.accounts.list, data.progressOfAll],
+    ([list, progressOfAll]): DataScope => ({
+      progressOfAll,
       saved: list.length,
       inUse: list.find((account) => account.isActive)?.nickname ?? null,
     }),
@@ -87,8 +90,8 @@ export function createDataModel(ctx: AppContext, data: SettingsData, working: Wo
 
   /** Whether the row has something to act on. */
   function applies(row: DataRowId): boolean {
-    const { saved, inUse } = scope.get();
-    if (row === 'clear-progress') return inUse !== null;
+    const { saved, inUse, progressOfAll } = scope.get();
+    if (row === 'clear-progress') return progressOfAll ? saved > 0 : inUse !== null;
     if (row === 'remove-accounts') return saved > 0;
     return true;
   }

@@ -55,11 +55,16 @@ const cabin = (content: Partial<MemberContent> = {}): MemberContent => ({
   ...content,
 });
 
-/** Every kind of row, from three servers; "Film 1" and "Film 10" on two of them. */
+/**
+ * Every kind of row, from three servers; "Film 1" and "Film 10" on two of them. One says the year and
+ * the other doesn't, so nobody knows that they are one film: two cards (US-71 AC2).
+ */
 const three = (): Household =>
   household([
     main({
-      continueWatching: [inProgress('movie', '1', { updatedAt: 9 })],
+      continueWatching: [
+        inProgress('movie', '1', { updatedAt: 9, snapshot: { title: 'Film 1', year: 2019 } }),
+      ],
       live: [favourite('live', '7')],
       movie: [favourite('movie', '10', { year: 2019 })],
     }),

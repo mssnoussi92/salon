@@ -116,12 +116,18 @@ function EpisodeCard(props: CardProps) {
   const next = useStore(model.next);
   const seconds = useStore(model.autoplay?.card ?? NO_CARD);
   if (next === null || seconds === null) return null;
-  const code = codeOf(next.episode);
+  const spoken = codeOf(next.episode);
+  const { season, number } = next.episode;
+  // "S2 E5", in French "S2 É5": on the TV with its own pull request (UI-18).
+  const code =
+    model.uiMode === 'tv'
+      ? spoken
+      : t('player.next.code', format.number(season), format.number(number));
   const { name } = next.ctx.item;
   return (
     <Card
       {...props}
-      title={t('player.next.title', code, name === code ? '' : name)}
+      title={t('player.next.title', code, name === spoken ? '' : name)}
       text={t('player.card.starts', format.number(seconds))}
       actions={[
         {

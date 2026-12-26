@@ -88,6 +88,7 @@ function scopeWords(row: DataRowId, scope: DataScope, { t, format }: Translator)
     case 'clear-cache':
       return t('settings.data.cache.scope');
     case 'clear-progress':
+      if (scope.progressOfAll) return t('settings.data.progress.scope.all');
       return scope.inUse === null
         ? t('settings.data.progress.none')
         : t('settings.data.progress.scope', isolate(scope.inUse));
@@ -130,8 +131,11 @@ export function useRowWords(model: SettingsModel, row: RowId): Words {
             ),
           };
     }
+    case 'clear-progress': {
+      const hint = scope.progressOfAll ? 'settings.data.progress.hint.all' : HINT[row];
+      return { label, hint: t(hint), state: scopeWords(row, scope, words) };
+    }
     case 'clear-cache':
-    case 'clear-progress':
     case 'remove-accounts':
     case 'reset-app':
       return { label, hint: t(HINT[row]), state: scopeWords(row, scope, words) };

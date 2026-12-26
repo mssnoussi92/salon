@@ -1,6 +1,6 @@
 // The open menu of sound or subtitles (US-44a, US-44b; PRD US-44 AC1–AC3, AC7; 05 §4.11.1, §4.18,
 // §8.2 OptionsMenu): the kit's OptionsMenu in the shell's overlay layer, a popover above the
-// controls at the inline end on TV and the desktop, at the bottom of the screen on the phone.
+// controls at the inline end, on the TV layout. Elsewhere it is one sheet (./track-sheet.tsx).
 // Subtitles start with **Off**; the choice the app made by itself carries "(automatic)" until the
 // user picks something. Back, a click outside or a choice closes it.
 // Where the device has a file picker (PLY-07a; OD-09 §2), the Subtitles menu of a film or an
@@ -30,16 +30,12 @@ import {
 } from './track-menu.tsx';
 import styles from './tracks.module.css';
 
-/** Where the menu opens: above the controls at the inline end, or at the bottom (the phone). */
-type MenuPlace = 'popover' | 'sheet';
-
 const OFF = 'off';
 const keyOf = (index: number): string => `track${String(index)}`;
 
 export interface TrackPanelSpec extends TrackMenuOptions {
   /** A track, or null for Subtitles: Off. The player hands it to `chooseTrack` (US-44 AC7). */
   readonly onChoose: (track: PlaybackTrack | null) => void;
-  readonly place: MenuPlace;
 }
 
 /** Opens the menu over the player; the focus goes back to its trigger (05 §5.2 row 2). */
@@ -60,7 +56,7 @@ interface PanelProps extends TrackPanelSpec {
  * The open menu: the kit's OptionsMenu, the focus on the chosen option. It follows the tracks while
  * open (live HLS adds tracks late) and closes itself when there is nothing left to choose.
  */
-function TrackMenuPanel({ id, kind, tracks, place, close, onChoose, files }: PanelProps) {
+function TrackMenuPanel({ id, kind, tracks, close, onChoose, files }: PanelProps) {
   const words = useTranslator();
   const { t } = words;
   const now = useStore(tracks);
@@ -94,15 +90,12 @@ function TrackMenuPanel({ id, kind, tracks, place, close, onChoose, files }: Pan
         const track = key === OFF ? null : list.find((_, i) => keyOf(i) === key);
         if (track !== undefined) onChoose(track);
       }}
-      // The phone: the kit's Sheet, as every menu there (UI-06a; 05 §8.2).
-      {...(place === 'sheet' ? { sheet: { onClose: close } } : {})}
     >
       {files !== undefined && (
         <FileRowsView id={id} files={files} on={on === OUTSIDE_TEXT_ID} close={close} />
       )}
     </OptionsMenu>
   );
-  if (place === 'sheet') return menu;
   return (
     <div
       class={cx(styles.layer, styles.popover)}
@@ -125,6 +118,55 @@ function useOffsetText(): (sec: number) => string {
   };
 }
 
+/**
+ * The timing of the subtitles from a file while they are on (PLY-07a; 05 §4.11.1): −0.5 s, the offset, read
+ * out as it changes, +0.5 s, and a line saying which way to press. The sheet has it too (./track-sheet.tsx).
+ */
+export function FileTiming(props: {
+  /** The sheet's or the menu's focus ID: the keys are `<id>.earlier` and `<id>.later`. */
+  readonly id: string;
+  readonly files: FileRows;
+  readonly offsetSec: number;
+  readonly order?: number;
+}) {
+  const { id, files, offsetSec, order } = props;
+  const { t } = useTranslator();
+  const offsetText = useOffsetText();
+  const labelId = `${id}-timing-label`;
+  return (
+    <div class={styles.timing} role="group" aria-labelledby={labelId}>
+      <span id={labelId} class={styles.timingLabel}>
+        {t('tracks.timing')}
+      </span>
+      <FocusZone
+        id={`${id}.timing`}
+        layout="row"
+        class={styles.timingRow}
+        {...(order === undefined ? {} : { order })}
+      >
+        <Button
+          id={`${id}.earlier`}
+          label={t('tracks.timing.earlier')}
+          onPress={() => files.shift(-SHIFT_STEP_SEC)}
+        />
+        <span
+          class={cx(styles.timingValue, UTILITY_CLASSES.tabularNums)}
+          role="status"
+          aria-live="polite"
+        >
+          {offsetText(offsetSec)}
+        </span>
+        <Button
+          id={`${id}.later`}
+          label={t('tracks.timing.later')}
+          onPress={() => files.shift(SHIFT_STEP_SEC)}
+        />
+      </FocusZone>
+      <p class={styles.timingHint}>{t('tracks.timing.hint')}</p>
+    </div>
+  );
+}
+
 interface FileRowsProps {
   readonly id: string;
   readonly files: FileRows;
@@ -142,8 +184,6 @@ interface FileRowsProps {
 function FileRowsView({ id, files, on, close }: FileRowsProps) {
   const { t } = useTranslator();
   const outside = useStore(files.outside);
-  const offsetText = useOffsetText();
-  const timingId = `${id}-timing-label`;
   return (
     <div class={styles.fileRows}>
       <Button
@@ -157,33 +197,7 @@ function FileRowsView({ id, files, on, close }: FileRowsProps) {
           close();
         }}
       />
-      {on && outside !== null && (
-        <div class={styles.timing} role="group" aria-labelledby={timingId}>
-          <span id={timingId} class={styles.timingLabel}>
-            {t('tracks.timing')}
-          </span>
-          <FocusZone id={`${id}.timing`} layout="row" class={styles.timingRow}>
-            <Button
-              id={`${id}.earlier`}
-              label={t('tracks.timing.earlier')}
-              onPress={() => files.shift(-SHIFT_STEP_SEC)}
-            />
-            <span
-              class={cx(styles.timingValue, UTILITY_CLASSES.tabularNums)}
-              role="status"
-              aria-live="polite"
-            >
-              {offsetText(outside.offsetSec)}
-            </span>
-            <Button
-              id={`${id}.later`}
-              label={t('tracks.timing.later')}
-              onPress={() => files.shift(SHIFT_STEP_SEC)}
-            />
-          </FocusZone>
-          <p class={styles.timingHint}>{t('tracks.timing.hint')}</p>
-        </div>
-      )}
+      {on && outside !== null && <FileTiming id={id} files={files} offsetSec={outside.offsetSec} />}
     </div>
   );
 }

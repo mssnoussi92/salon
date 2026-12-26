@@ -246,19 +246,19 @@ describe('the choice is the policy’s (PLY-28 playback.otherSources)', () => {
     });
     s.press('down');
     s.press('right');
-    expect(policy.mode.get()).toBe('ask');
+    expect(policy.mode.get()).toBe('auto');
     s.press('ok');
-    expect(policy.mode.get()).toBe('off');
+    expect(policy.mode.get()).toBe('ask');
     await settle();
     expect(memory.rows.get(`${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`)).toEqual({
       key: 'playback.otherSources',
-      value: 'off',
+      value: 'ask',
       updatedAt: 1_766_000_000_000,
     });
     const after = policyOver(memory.db).policy;
-    expect(after.mode.get()).toBe('ask');
+    expect(after.mode.get()).toBe('auto');
     await after.load();
-    expect(after.mode.get()).toBe('off');
+    expect(after.mode.get()).toBe('ask');
   });
 
   it('Settings shows what the policy read', async () => {

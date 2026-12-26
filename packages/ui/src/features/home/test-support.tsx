@@ -30,6 +30,7 @@ import {
   type SeriesDetail,
 } from '@salon/core/domain';
 import {
+  derived,
   writable,
   type InputAction,
   type InputEvent,
@@ -198,7 +199,20 @@ export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
     continueWatching.set(continueWatching.get().filter((record) => record.itemKey !== itemKey));
     return Promise.resolve();
   });
+  // Every record, by the row or by its key, as CORE-11b keeps them.
+  const progress = derived([continueWatching, lastEpisodes], ([going]) => {
+    const own = new Set(going.map(({ itemKey }) => itemKey));
+    return [...going, ...[...records.values()].filter(({ itemKey }) => !own.has(itemKey))];
+  });
   const service = {
+    progress,
+    records: derived([progress, movie, series], (all) => all.flat()),
+    ready: () => Promise.resolve(),
+    flush: () => Promise.resolve(),
+    recordProgress: vi.fn(),
+    setFavourite: vi.fn(() => Promise.resolve()),
+    isFavourite: (itemKey: ItemKey) =>
+      [...movie.get(), ...series.get()].some((record) => record.itemKey === itemKey),
     state,
     continueWatching,
     lastChannel,

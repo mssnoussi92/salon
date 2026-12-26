@@ -52,8 +52,8 @@ export function filmKey(model: PlayerModel, event: InputEvent): ActionResult {
 
 export interface KeyHost {
   readonly model: PlayerModel;
-  /** Moves the focus to the film's seek bar, once its controls show (05 §4.11.1). */
-  focusSeek(): void;
+  /** Moves the focus to the film's seek bar, once its controls show (05 §4.11.1); `keys`: to its keys (J7). */
+  focusSeek(keys?: boolean): void;
   /**
    * Moves the focus to a live channel's bottom row, the track menus (05 §4.11.3, UX-9: Right
    * opens the info panel with its actions). Nothing when the row has nothing to offer.
@@ -158,7 +158,8 @@ export function handleKey(host: KeyHost, event: InputEvent, place: KeyPlace): Ac
         // key only shows the controls (PRD §5.7). A film's controls take the focus, on the seek bar.
         if (action === 'ok') model.press();
         else model.show();
-        if (!model.live) host.focusSeek();
+        // On the laptop Down goes to the keys at once (J7): the first one is what comes next, or Audio.
+        if (!model.live) host.focusSeek(model.uiMode === 'desktop' && action === 'down');
       }
       // The picture keeps every key: nothing behind it moves.
       return true;

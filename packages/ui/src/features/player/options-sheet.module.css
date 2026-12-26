@@ -40,3 +40,9 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+.details {
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
+}
