@@ -484,7 +484,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     expect(statuses(b)[0]).toBe(liveEn['live.awaiting.late']('Backup'));
   });
 
-  it('it answers while the focus is on From: From goes, and the focus stays in the bar', async () => {
+  it('an answer while the focus is on From: From goes, and the focus stays in the bar', async () => {
     const all = answering();
     const silent = deferred<readonly ItemSummary[]>();
     give(all.titles, new Map([[BACKUP, () => silent.promise]]));
