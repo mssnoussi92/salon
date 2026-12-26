@@ -38,7 +38,8 @@ import {
   neighboursOf,
   useAbout,
   useFilmWall,
-  useLeads,
+  useFirstKeyFocus,
+  useLead,
   useMoreRows,
   usePlayWords,
   type Lead,
@@ -74,8 +75,9 @@ function useFilm({ model, item }: FilmProps) {
   const playable = useStore(model.playable);
   const external = useExternal(model, item, playable);
   const about = useAbout(model);
-  const rows = useMoreRows({ model, external, playable, point, about });
-  return { point, playable, about, rows, leads: useLeads(model, playable, external) };
+  const lead = useLead(model, playable, external);
+  const rows = useMoreRows({ model, external, lead, point, about });
+  return { point, playable, about, rows, lead };
 }
 
 /** The hour it ends, from the clock and what is left of it (05 §2.15); none for an unknown length. */
@@ -121,8 +123,8 @@ function useSmallKeys(props: {
   readonly model: MovieDetailModel;
   readonly playable: Playable | null;
   readonly point: ResumePoint | null;
-  /** What stands before Play: the first is the main key, Play and the others are small ones. */
-  readonly leads: readonly Lead[];
+  /** What stands in Play's place: Play is then a small key. */
+  readonly lead: Lead | undefined;
   /** Opens Sources, where they are a key. */
   readonly onSources?: () => void;
 }) {
@@ -157,10 +159,7 @@ function useSmallKeys(props: {
       onPress: props.onSources,
     });
   }
-  for (const { id, icon, label, press } of props.leads.slice(1)) {
-    keys.push({ id, icon, label: t(label), onPress: press });
-  }
-  if (props.leads.length > 0) {
+  if (props.lead !== undefined) {
     keys.push({
       id: 'play',
       icon: 'play' as const,
@@ -196,8 +195,7 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
   const { t, format } = useTranslator();
   const { model, item, state, touch, pages } = props;
   const heading = useRef<HTMLHeadingElement>(null);
-  const { point, playable, about, rows, leads } = useFilm(props);
-  const [lead] = leads;
+  const { point, playable, about, rows, lead } = useFilm(props);
   const chips = useStore(model.chips);
   const end = useEnd(state, point);
   // The phone has Sources as a key of the table, the Fold in ⋯ More (05 §4.8).
@@ -216,7 +214,7 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
     model,
     playable,
     point,
-    leads,
+    lead,
     ...(keyed && several ? { onSources: copies.onOpen } : {}),
   });
   const words = usePlayWords(playable, point);
@@ -346,8 +344,8 @@ const NARROW_WALL_QUERY = '(max-width: 1365.98px)';
 /** The wall's keys, the first one focused (05 §4.8's table of situations), then ‹ Back for the mouse. */
 function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
   const { t } = useTranslator();
-  const { model, item, point, playable, leads, rows } = props;
-  const [lead, ...others] = leads;
+  const { model, item, point, playable, lead, rows } = props;
+  useFirstKeyFocus(lead?.id ?? 'play');
   const waits = item === null;
   const narrow = useMediaQuery(NARROW_WALL_QUERY, false);
   const play = (
@@ -364,9 +362,6 @@ function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
     <>
       {lead === undefined ? play : <LeadKey lead={lead} variant="primary" />}
       <FavouriteButton favourite={model.favourite} />
-      {others.map((other) => (
-        <LeadKey key={other.id} lead={other} />
-      ))}
       {lead !== undefined && play}
       {point !== null && (
         <Button

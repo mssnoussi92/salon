@@ -504,6 +504,14 @@ describe('the parts', () => {
     );
   });
 
+  it("the film's page reads the stored choice, though Settings, never opened, still says the default (US-71)", async () => {
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 };
+    const kept = { ...db, get: vi.fn(() => Promise.resolve(stored)) } as unknown as Db;
+    const parts = createSourcesParts({ ...deps(2), db: kept, mode: writable('auto') });
+    await vi.waitFor(() => expect(parts.player.mode.get()).toBe('off'));
+    parts.dispose();
+  });
+
   it("Settings' store that couldn't read the record (Ask me) doesn't write over it", async () => {
     const put = vi.fn(() => Promise.resolve());
     const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };

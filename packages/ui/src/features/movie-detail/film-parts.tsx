@@ -3,6 +3,7 @@
 // the phone's, the Fold's and the laptop's ./page-film.tsx.
 import type { ItemSummary } from '@salon/core/domain';
 import { derived, type ZapEntry } from '@salon/core/ports';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { ErrorPanel } from '../../components/feedback.tsx';
 import type { SideSheetRow } from '../../components/side-sheet.tsx';
@@ -11,7 +12,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import type { IconName } from '../../icons/index.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
 import { useApp } from '../../shell/context.ts';
-import { FocusZone } from '../../shell/focus/index.ts';
+import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { WallSays } from '../../shell/stage/types.ts';
 import { useStage } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -115,36 +116,50 @@ export interface Lead {
 }
 
 /**
- * What leads the row, the first one in Play's place: another version of a copy that is known not to play
- * here (Ask me, OD-26), then the other app, where the route puts it before Play.
+ * What leads the row, in Play's place: another version of a copy that is known not to play here (Ask me,
+ * OD-26), else the other app, where the route puts it before Play. One alone, as the TV's row has no room
+ * for both: the app is then in More.
  */
-export function useLeads(
+export function useLead(
   model: MovieDetailModel,
   playable: Playable | null,
   external: ExternalActions,
-): readonly Lead[] {
+): Lead | undefined {
   const instead = useStore(model.instead);
-  const kind = leadKind(playable);
-  const app = opensApp(kind);
-  const press = kind === 'copy-link' ? external.copyLink : app ? external.openApp : undefined;
-  const leads: Lead[] = [];
   if (instead?.byItself === false) {
-    leads.push({
+    return {
       id: 'another',
       label: 'player.sources.version',
       icon: 'play',
       press: () => void model.playAnother(),
-    });
+    };
   }
-  if (press !== undefined) {
-    leads.push({
-      id: 'external',
-      ...(app ? { label: 'link.app', icon: 'external-app' } : { label: 'link.copy', icon: 'copy' }),
-      haspopup: 'dialog',
-      press,
-    });
-  }
-  return leads;
+  const kind = leadKind(playable);
+  const app = opensApp(kind);
+  const press = kind === 'copy-link' ? external.copyLink : app ? external.openApp : undefined;
+  if (press === undefined) return undefined;
+  return {
+    id: 'external',
+    ...(app ? { label: 'link.app', icon: 'external-app' } : { label: 'link.copy', icon: 'copy' }),
+    haspopup: 'dialog',
+    press,
+  };
+}
+
+/**
+ * The focus stays on the row's first key when another takes its place: what rules a copy out (its codecs,
+ * the household's other versions) may come after the page. Without it, it falls to the key beside.
+ */
+export function useFirstKeyFocus(first: string): void {
+  const { engine, scoped } = useFocusEngine();
+  // Read before the row changes: afterwards the key that had it is gone.
+  const at = engine.focused.get()?.id;
+  const was = useRef(first);
+  useLayoutEffect(() => {
+    const had = at === scoped(was.current);
+    if (was.current !== first && had) engine.focus(scoped(first));
+    was.current = first;
+  }, [first]);
 }
 
 /** A lead as a key of the row. */
@@ -175,20 +190,20 @@ export function usePlayWords(playable: Playable | null, point: ResumePoint | nul
 export function useMoreRows(props: {
   readonly model: MovieDetailModel;
   readonly external: ExternalActions;
-  readonly playable: Playable | null;
+  /** What leads the row isn't in More as well. */
+  readonly lead: Lead | undefined;
   readonly point: ResumePoint | null;
   readonly about: () => void;
 }): readonly SideSheetRow[] {
   const { t } = useTranslator();
-  const { model, external, playable, point } = props;
-  const lead = leadKind(playable);
+  const { model, external, lead, point } = props;
   const rows: SideSheetRow[] = [
     { id: 'about', label: t('movie.about'), icon: 'info', onPress: props.about },
   ];
-  if (external.openApp !== undefined && !opensApp(lead)) {
+  if (external.openApp !== undefined && lead?.label !== 'link.app') {
     rows.push({ id: 'app', label: t('link.app'), icon: 'external-app', onPress: external.openApp });
   }
-  if (external.copyLink !== undefined && lead !== 'copy-link') {
+  if (external.copyLink !== undefined && lead?.label !== 'link.copy') {
     rows.push({ id: 'link', label: t('link.copy'), icon: 'copy', onPress: external.copyLink });
   }
   if (point !== null) {

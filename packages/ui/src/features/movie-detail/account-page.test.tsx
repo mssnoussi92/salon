@@ -11,6 +11,7 @@ import type { AccountPages, PageAccount } from '../../shell/types.ts';
 import { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
+import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { movieEn } from './messages.en.ts';
 import {
   ACCOUNT,
@@ -481,7 +482,12 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
   const HD = copy('44', 'Film 42', 'mp4');
 
   /** The account in use has both; the details of the 4K one say a codec that a rule rules out. */
-  async function known(mode: OtherSourcesMode, options: Partial<DetailOptions> = {}, next = true) {
+  async function known(
+    mode: OtherSourcesMode,
+    options: Partial<DetailOptions> = {},
+    next = true,
+    container = 'mkv',
+  ) {
     const progress: Progress = {
       itemKey: HD.itemKey,
       libraryKey: ACCOUNT.libraryKey,
@@ -519,7 +525,8 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
       ...options,
     });
     pair.mine.movieDetail.mockResolvedValue(cached(detail('42', { codecs: { video: 'av1' } })));
-    await pair.d.choose(UHD.item);
+    pair.d.playback.externalOptions.mockReturnValue(['android-intent']);
+    await pair.d.choose({ ...UHD.item, container });
     return { ...pair, sources, library: mine };
   }
   const playedKey = (d: Detail) => d.playback.play.mock.lastCall?.[0].itemKey;
@@ -561,7 +568,7 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     expect(d.playback.play.mock.lastCall?.[0].startAtSec).toBeUndefined();
   });
 
-  it('Ask me: Play another version comes first and has the focus, then the other app and Try here anyway', async () => {
+  it('Ask me: Play another version comes first and has the focus, with Try here anyway after it', async () => {
     const { d } = await known('ask', { uiMode: 'tv' });
     expect(d.focused()).toBe('another');
     expect(keys(d)[0]).toBe('Play another version');
@@ -569,6 +576,23 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     d.press('ok');
     await settle();
     expect(playedKey(d)).toBe(HD.itemKey);
+  });
+
+  it('Ask me, where another app comes before Play: the app is in More while the version leads', async () => {
+    const APP = streamLinkEn['link.app'];
+    const { d, sources } = await known(
+      'off',
+      { uiMode: 'tv', playability: routeSelector('android-browser') },
+      true,
+      'avi',
+    );
+    expect(keys(d)[0]).toBe(APP);
+    expect(d.focused()).toBe('external');
+    sync(() => sources.mode.set('ask'));
+    expect(d.focused()).toBe('another');
+    expect(keys(d)).not.toContain(APP);
+    sync(() => d.button(movieEn['movie.more.key']).click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(APP);
   });
 
   it('Ask me: Try here anyway tries the page’s own', async () => {
@@ -602,4 +626,24 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     sync(() => sources.mode.set('ask'));
     expect(keys(d)[0]).toBe('Play another version');
   });
+
+  it.each([
+    ['tv', ''],
+    ['desktop', 'wall/'],
+  ] as const)(
+    'the version comes after the page (%s): the focus stays on the first key, or where it was moved to',
+    async (uiMode, at) => {
+      const { d, sources } = await known('off', { uiMode });
+      expect(d.focused()).toBe(`${at}play`);
+      sync(() => sources.mode.set('ask'));
+      expect(d.focused()).toBe(`${at}another`);
+      sync(() => sources.mode.set('off'));
+      expect(d.focused()).toBe(`${at}play`);
+      const { engine } = d;
+      const play = engine.focused.get()?.id ?? '';
+      sync(() => engine.focus(play.replace(/play$/, 'favourite')));
+      sync(() => sources.mode.set('ask'));
+      expect(d.focused()).toBe(`${at}favourite`);
+    },
+  );
 });

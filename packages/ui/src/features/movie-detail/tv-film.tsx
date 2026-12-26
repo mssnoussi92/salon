@@ -38,7 +38,8 @@ import {
   neighboursOf,
   useAbout,
   useFilmWall,
-  useLeads,
+  useFirstKeyFocus,
+  useLead,
   useMoreRows,
   usePlayWords,
   type Neighbours,
@@ -106,8 +107,9 @@ function Keys(props: {
   const { model, item, point, about } = props;
   const playable = useStore(model.playable);
   const external = useExternal(model, item, playable);
-  const rows = useMoreRows({ model, external, playable, point, about });
-  const [lead, ...others] = useLeads(model, playable, external);
+  const lead = useLead(model, playable, external);
+  const rows = useMoreRows({ model, external, lead, point, about });
+  useFirstKeyFocus(lead?.id ?? 'play');
   const waits = item === null;
   const play = (
     <Button
@@ -129,9 +131,6 @@ function Keys(props: {
     >
       {lead === undefined ? play : <LeadKey lead={lead} />}
       <FavouriteButton favourite={model.favourite} />
-      {others.map((other) => (
-        <LeadKey key={other.id} lead={other} />
-      ))}
       {lead !== undefined && play}
       {point !== null && (
         <Button

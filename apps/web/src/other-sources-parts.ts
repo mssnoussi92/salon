@@ -202,7 +202,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
         if (next !== null) known.add(open.itemKey);
         return next;
       },
-      mode,
+      // The policy's, which has read the stored choice: Settings' store has when that screen opened.
+      mode: policy.mode,
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
