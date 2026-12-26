@@ -157,7 +157,9 @@ describe('the names', () => {
     const said = salonName(year, { by: 'theme', id: 'action' });
     const words = ((key: MessageKey, arg?: string) => {
       const message = (browseFr as Record<string, unknown>)[key];
-      return typeof message === 'function' ? String(message(arg)) : String(message);
+      return typeof message === 'function'
+        ? (message as (of?: string) => string)(arg)
+        : String(message);
     }) as Translator['t'];
     expect(said(words, true)).toBe('Action');
     expect(said(words, false)).toBe('Films 2026 · Action');
