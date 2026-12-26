@@ -76,7 +76,12 @@ internal class Page(
     }
 
     private inner class Client : WebViewClient() {
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = when {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.isForMainFrame) bridge.asked()
+            return answerTo(request)
+        }
+
+        private fun answerTo(request: WebResourceRequest): WebResourceResponse? = when {
             isPage(request.url) && request.url.path == "/native/" -> native(request)
             PageFiles.isOurs(request.url) -> files.answer(request.url)
             // The lock below comes first; this one is for what it isn't asked about.
@@ -89,7 +94,7 @@ internal class Page(
             !(request.isForMainFrame && isPage(request.url))
 
         /** Another document: nothing the page before it said counts any more. */
-        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = bridge.gone()
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = bridge.started()
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             if (isPage(Uri.parse(url))) place = placeOf(url)
