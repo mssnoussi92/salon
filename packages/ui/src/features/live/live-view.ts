@@ -41,6 +41,8 @@ export interface LiveEntry {
     readonly name: (t: Translator['t'], inRail: boolean) => string;
     /** A country's row, set in under its entry. */
     readonly isUnder?: true;
+    /** The way to the other list: OK or a tap opens it, never the focus nor an arrow. */
+    readonly isWay?: true;
   };
 }
 
@@ -86,6 +88,16 @@ export interface AcrossAccounts<R> {
   };
 }
 
+/** The other list, for the panels in the rail's place: nobody may be stuck in one that failed or is silent. */
+export interface OtherList {
+  readonly name: NonNullable<LiveEntry['salon']>['name'];
+  readonly open: () => void;
+  /** This rail has been loading for `SLOW_MS`. */
+  readonly late: ReadableStore<boolean>;
+  /** Everybody is asked anew. */
+  readonly again: () => void;
+}
+
 export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
   readonly rail: ReadableStore<RailState<E>>;
   readonly selected: ReadableStore<E | null>;
@@ -102,6 +114,10 @@ export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
   readonly starred: ReadableStore<(row: R) => boolean>;
   /** The rows have a star: the app has a library (CORE-11b). */
   readonly stars: boolean;
+  /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
+  readonly other?: OtherList;
+  /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
+  holdRail?(isOn: boolean): void;
   /** Under All accounts, grouped (US-67); absent: one account's Live TV. */
   readonly across?: AcrossAccounts<R>;
   /** The channel a row shows (its first source's) and plays. */
