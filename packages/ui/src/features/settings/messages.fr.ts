@@ -179,7 +179,7 @@ export const settingsFr = {
   'settings.data.progress.hint':
     'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur. Les favoris restent.',
   'settings.data.progress.hint.all':
-    'Les points de reprise et les marques « Vu », pour tous les comptes enregistrés. Les favoris restent.',
+    'Les points de reprise et les marques «\u202fVu\u202f», pour tous les comptes enregistrés. Les favoris restent.',
   'settings.data.accounts.scope': (n: string) => `Tous les comptes enregistrés (${n})`,
   'settings.data.accounts.none': 'Aucun compte enregistré',
   'settings.data.accounts.hint':
@@ -204,7 +204,7 @@ export const settingsFr = {
   'settings.data.progress.kept':
     'Les favoris, et la progression sur les autres serveurs, sont conservés.',
   'settings.data.progress.lost.all':
-    'Tous les points de reprise et les marques « Vu » sont effacés, pour tous les comptes enregistrés. « Reprendre la lecture » et « À suivre » repartent à zéro.',
+    'Tous les points de reprise et les marques «\u202fVu\u202f» sont effacés, pour tous les comptes enregistrés. «\u202fReprendre la lecture\u202f» et «\u202fÀ suivre\u202f» repartent à zéro.',
   'settings.data.progress.kept.all': 'Les favoris sont conservés.',
   'settings.data.progress.confirm': 'Effacer',
   'settings.data.reset.title': 'Réinitialiser Salon ?',
