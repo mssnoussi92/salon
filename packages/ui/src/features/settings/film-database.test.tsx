@@ -121,9 +121,9 @@ describe('with a key on the home server', () => {
     await settle();
     s.press('right');
     s.press('down');
-    sync(() => void s.ui.choose('touch'));
-    // The Fold's two pages have the card too.
+    sync(() => void s.ui.choose('desktop'));
     expect(s.focused()).toBe('about.films');
+    // The phone's list has the section only.
     s.resize(412);
     expect(s.focused()).toBe('section.about');
   });

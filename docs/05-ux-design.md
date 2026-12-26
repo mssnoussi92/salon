@@ -2604,7 +2604,9 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **The look** (OD-22)
 - **TV:** the wall names the focused setting (`type-wall-2`) and says in one line what it does or what it is set to: the explanations of v2's Notes that people need are there, so the rows carry a name and a value only. The table (376): the sections at the start, the rows (96) beside them, the value at the end. **OK** on a switch turns it; on a choice of two or three it takes the next one on the spot (J12); from four on it opens a side sheet with the options, a tick on the one in use. The dot marks the open section only. One arrives on the sections, on the one open last (**Accounts** the first time); **Down** and **Up** open them, **Right** or OK goes into the rows, **Left** or **Back** back to the sections, then Home.
 - **Fold open:** sections on the first page, rows on the second. **Phone:** one list of sections; each opens its own page with ‹ Back. Settings opens from the last row of the accounts' sheet (§4.4; J16), so its pages have no tabs in the table and no slot.
-- **Laptop:** as the TV.
+- **Laptop:** as the TV, and the wall also speaks of the row under the mouse; a choice opens its sheet. A window under 720 px has the phone's pages.
+- **The wall's words** (`UI-19`): on a section, its name and its rows' names; on a row, its name and its line. With the focus in the top line, or on something that has no words of its own, the last ones stay. On touch the line is under its row.
+- **Addresses:** `#/settings` is the panes, or the phone's list; `#/settings/:section` is one section. A section that is one page only (Accounts alone, Diagnostics, About) opens that page from the phone's list.
 
 **Sections and rows (v0.1)**
 

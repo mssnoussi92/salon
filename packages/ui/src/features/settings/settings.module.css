@@ -53,7 +53,7 @@
 
   min-block-size: 100%;
   padding-block-start: 3.25rem;
-  padding-block-end: 3.25rem;
+  padding-block-end: 3.375rem;
 }
 
 .panes {
@@ -159,6 +159,11 @@
   font-size: var(--type-title-2-size);
   font-weight: var(--type-title-2-weight);
   line-height: var(--type-title-2-line);
+}
+
+/* What a row leaves or keeps, under its name: soft, as a value. */
+.rows button > span > span + span {
+  font-weight: var(--font-weight-regular);
 }
 
 /* A row's explanation, where no wall says it: under it, lined up with its words. */
@@ -315,8 +320,39 @@
   color: var(--color-text-secondary);
 }
 
+/* A row like the others: its words line up with the text over it. */
 .licencesRow {
+  --color-bg-surface-1: transparent;
+
   margin-block-start: var(--space-6);
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--space-4));
+  font-weight: var(--font-weight-semibold);
+}
+
+/* In the TV's pane: the text lines up with the other panes' names, the row is as they are. */
+:root[data-ui='tv'] .pane .about {
+  max-inline-size: none;
+  padding-block-start: 1.75rem;
+  padding-inline-start: 1.5rem;
+}
+
+:root[data-ui='tv'] .pane .paragraph {
+  max-inline-size: var(--measure-plot);
+}
+
+:root[data-ui='tv'] .pane .licencesRow {
+  margin-block-start: var(--space-4);
+  margin-inline-start: -1.5rem;
+  margin-inline-end: 0;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+:root[data-ui='tv'] .pane .licencesRow > button {
+  min-block-size: 6rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
 }
 
 /* Film database (CMP-06): a card, last. TMDB's logo is at the end of its title's line. */
@@ -367,9 +403,10 @@
   color: var(--color-text-secondary);
 }
 
-/* One card per package: name and version, licence, copyright lines (the cards don't act on OK). */
+/* One block of words per package: name and version, licence, copyright lines (they don't act on OK). */
 .licences {
   margin-block-start: 0;
+  margin-inline-start: calc(-1 * var(--space-4));
   margin-block-end: 0;
   padding-inline-start: 0;
   list-style: none;
@@ -381,7 +418,6 @@
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-surface-1);
 }
 
 .licence + .licence,

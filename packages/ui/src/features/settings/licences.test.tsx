@@ -183,9 +183,10 @@ describe('Open-source licences on TV (05 §5.4)', () => {
     s.press('down');
     s.press('right');
     expect(s.focused()).toBe('about.licences');
-    sync(() => void s.ui.choose('touch'));
+    sync(() => void s.ui.choose('desktop'));
     expect(s.focused()).toBe('about.licences');
     s.resize(412);
+    sync(() => void s.ui.choose('touch'));
     expect(s.focused()).toBe('section.about');
     sync(() => void s.ui.choose('tv'));
     expect(s.focused()).toBe('section.about');

@@ -288,7 +288,7 @@ function useFocusAcrossLayouts(model: SettingsModel, layout: string): void {
     const row = scoped('row.other-sources');
     const to = id.startsWith(`${row}.`) ? row : id;
     const has = [to, scoped(sectionFocusId(model.selected.get()))].find((each) =>
-      document.querySelector(`[data-focus-id="${each}"]`),
+      document.querySelector(`[data-focus-id="${each}"], [data-focus-id^="${each}."]`),
     );
     engine.focus(has ?? scoped('page'));
   }, [engine, model, scope, scoped, layout]);

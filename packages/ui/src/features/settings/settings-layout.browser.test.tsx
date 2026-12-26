@@ -186,7 +186,7 @@ describe('TV: About’s Open-source licences row in Settings’ pane stays on sc
   }
 
   it('the top line stays where it is, for the row and for the list (05 §3.2)', async () => {
-    const s = await start('tv', 'fr-FR', 1366, 650);
+    const s = await start('tv', 'fr-FR', 1366, 520);
     await pressTo(s, 'down', 'section.about');
     const line = headerBottom();
     expect(line).toBeGreaterThan(0);
@@ -324,18 +324,17 @@ function expectChoicesWhole(width: number): void {
   };
   for (const radio of radios) {
     const box = radio.getBoundingClientRect();
-    const circle = radio.querySelector('[aria-hidden="true"]')?.getBoundingClientRect();
     const name = byId(radio.getAttribute('aria-labelledby'));
     const help = byId(radio.getAttribute('aria-describedby'));
-    if (circle === undefined) throw new Error('no circle');
     // Inside the page, never cut: the help line wraps within its row.
     expect(box.left).toBeGreaterThanOrEqual(-0.5);
     expect(box.right).toBeLessThanOrEqual(width + 0.5);
     expect(help.right).toBeLessThanOrEqual(box.right + 0.5);
     expect(help.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
-    // A round circle before the name; the help under the name, lined up with it.
-    expect(Math.abs(circle.width - circle.height)).toBeLessThan(0.5);
-    expect(name.left).toBeGreaterThan(circle.right);
+    // A tick at the end of the one in use, clear of its name; the help under the name, lined up with it.
+    const tick = radio.querySelector('svg')?.getBoundingClientRect();
+    expect(tick !== undefined).toBe(radio.getAttribute('aria-checked') === 'true');
+    if (tick !== undefined) expect(tick.left).toBeGreaterThanOrEqual(name.right - 0.5);
     expect(Math.abs(help.left - name.left)).toBeLessThan(0.5);
     expect(help.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
   }
@@ -354,13 +353,20 @@ describe('When a stream fails by touch (US-66; 05 §4.12.4): each choice whole, 
   }
 });
 
-/** The words a row's box holds: none cut, the name and the value apart. */
+/** A row inside the window, its words inside the row, none cut. */
 function expectRowWhole(id: string): void {
   const row = document.querySelector<HTMLElement>(`[data-focus-id$="/${id}"]`);
   if (row === null) throw new Error(`no ${id}`);
   const box = row.getBoundingClientRect();
-  expect(row.scrollWidth, `${id}: wider than its box`).toBeLessThanOrEqual(row.clientWidth + 1);
-  expect(row.scrollHeight, `${id}: taller than its box`).toBeLessThanOrEqual(row.clientHeight + 1);
+  for (const words of row.querySelectorAll<HTMLElement>('span:not([aria-hidden]), bdi')) {
+    if (words.textContent === '') continue;
+    const at = words.getBoundingClientRect();
+    const what = `${id}: ${words.textContent ?? ''}`;
+    expect(at.right, what).toBeLessThanOrEqual(box.right + 0.5);
+    expect(at.bottom, what).toBeLessThanOrEqual(box.bottom + 0.5);
+    if (getComputedStyle(words).overflowX === 'hidden')
+      expect(words.scrollWidth, what).toBeLessThanOrEqual(words.clientWidth + 1);
+  }
   expect(box.left).toBeGreaterThanOrEqual(-0.5);
   expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
 }
@@ -371,6 +377,24 @@ const idsOf = (start: string): string[] =>
     .filter((id) => id.startsWith(start));
 
 const SECTIONS = ['accounts', 'playback', 'content', 'display', 'data', 'diagnostics', 'about'];
+
+describe('the Fold, opened and folded', () => {
+  it('keeps the focus: on the row, then on its section where the phone has the list only', async () => {
+    const s = await start('touch', 'fr-FR', 884, 1104);
+    await pressTo(s, 'down', 'section.display');
+    s.press('right');
+    await atRest();
+    expect(s.focused()).toBe('row.interface-language');
+    await browser.viewport(412, 915);
+    await atRest();
+    expect(idsOf('row.')).toEqual([]);
+    expect(s.focused()).toBe('section.display');
+    await browser.viewport(884, 1104);
+    await atRest();
+    expect(idsOf('row.')).toContain('row.interface-language');
+    expect(s.focused()).toBe('section.display');
+  });
+});
 
 describe('two panes under the wall (05 §4.12)', () => {
   for (const [mode, width, height] of [
@@ -439,7 +463,8 @@ describe('by touch (05 §3.5, §4.12)', () => {
         expect(boxOf(`section.${section}`).right).toBeLessThanOrEqual(442);
         for (const row of idsOf('row.')) {
           expectRowWhole(row);
-          expect(boxOf(row).left).toBeGreaterThanOrEqual(441.5);
+          // Its words are on the second page; its shape goes 16 px out of them.
+          expect(boxOf(row).left + 16).toBeGreaterThanOrEqual(441.5);
         }
       }
     });
@@ -453,8 +478,8 @@ describe('TV: a pane longer than the screen moves without an arrow', () => {
   const paneTop = (): number => boxOf('section.accounts').top;
 
   for (const [width, height] of [
-    [1920, 960],
-    [960, 440],
+    [1920, 720],
+    [960, 360],
   ] as const) {
     /** The page at its top, under the top line, About's pane beside the section list. */
     const about = async (): Promise<SettingsHarness> => {

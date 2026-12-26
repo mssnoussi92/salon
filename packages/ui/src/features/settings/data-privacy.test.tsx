@@ -65,7 +65,9 @@ describe('the section (05 §4.12; OD-11: whom each action applies to)', () => {
     // sections.
     expect(plain(s.wall())).toContain('They load again from the provider.');
     s.press('down');
-    expect(plain(s.wall())).toContain('for every account on the same server. Favourites stay.');
+    expect(plain(s.wall())).toContain(
+      'the channel watched last, whatever its account. Favourites stay.',
+    );
     s.press('down');
     expect(plain(s.wall())).toContain('Favourites and progress stay with their servers.');
     s.press('down');
