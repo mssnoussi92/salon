@@ -502,7 +502,7 @@ export function createSalonModel(
       letGo();
     },
 
-    hold(isOn) {
+    holdRail(isOn) {
       isTouched = isOn;
       letGo();
     },

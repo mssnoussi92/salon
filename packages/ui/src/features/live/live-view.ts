@@ -117,7 +117,7 @@ export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
   /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
   readonly other?: OtherList;
   /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
-  hold?(isOn: boolean): void;
+  holdRail?(isOn: boolean): void;
   /** Under All accounts, grouped (US-67); absent: one account's Live TV. */
   readonly across?: AcrossAccounts<R>;
   /** The channel a row shows (its first source's) and plays. */
