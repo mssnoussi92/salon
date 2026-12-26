@@ -86,6 +86,19 @@ describe('versionInstead', () => {
     expect(instead('ios-safari', none, MKV)).toBeNull();
   });
 
+  it('a copy that has played here wins over the rule: its picture came, or it is the one begun last', () => {
+    const from = deps('android-app-tv', new Set([UHD.itemKey]));
+    const choice = copyChoice(from, undefined, card);
+    expect(versionInstead(from, choice, card, UHD, AV1)).toBe(HD);
+    expect(versionInstead(from, { ...choice, begun: HD }, card, UHD, AV1)).toBe(HD);
+    expect(versionInstead(from, { ...choice, begun: UHD }, card, UHD, AV1)).toBeNull();
+    const seen = { ...from, played: new Set([UHD.itemKey]) };
+    const now = copyChoice(seen, undefined, card);
+    expect(versionInstead(seen, now, card, UHD, AV1)).toBeNull();
+    // Nor does the card's order put it last any more.
+    expect(now.cannotPlay?.(UHD.item)).toBe(false);
+  });
+
   it('once known, that copy is never the next one of another', () => {
     const from = deps('android-app-tv', new Set([UHD.itemKey]));
     const choice = copyChoice(from, undefined, card);

@@ -194,12 +194,22 @@ export function useMoreRows(props: {
   readonly lead: Lead | undefined;
   readonly point: ResumePoint | null;
   readonly about: () => void;
+  /** The TV's row has no room for From the start once something stands before Play. */
+  readonly fromStart?: boolean;
 }): readonly SideSheetRow[] {
   const { t } = useTranslator();
   const { model, external, lead, point } = props;
   const rows: SideSheetRow[] = [
     { id: 'about', label: t('movie.about'), icon: 'info', onPress: props.about },
   ];
+  if (props.fromStart === true && point !== null) {
+    rows.unshift({
+      id: 'startover',
+      label: t('movie.fromstart'),
+      icon: 'refresh',
+      onPress: () => void model.startOver(),
+    });
+  }
   if (external.openApp !== undefined && lead?.label !== 'link.app') {
     rows.push({ id: 'app', label: t('link.app'), icon: 'external-app', onPress: external.openApp });
   }

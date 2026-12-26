@@ -595,6 +595,31 @@ describe('a version that this device is known not to play (OD-26; 05 §4.8)', ()
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(APP);
   });
 
+  it('Ask me: From the start goes with the first key; on the TV it is in More then', async () => {
+    const { d } = await known('ask', { uiMode: 'tv' });
+    expect(keys(d)).not.toContain(movieEn['movie.fromstart']);
+    sync(() => d.button(movieEn['movie.more.key']).click());
+    sync(() => d.button(movieEn['movie.fromstart']).click());
+    await settle();
+    expect(playedKey(d)).toBe(HD.itemKey);
+    expect(d.playback.play.mock.lastCall?.[0].startAtSec).toBeUndefined();
+  });
+
+  it('Switch automatically: OK on the ticked row of Sources plays the page’s own, from the title’s minute', async () => {
+    const { d } = await known('auto', { uiMode: 'tv' });
+    sync(() => d.button(movieEn['movie.more.key']).click());
+    await settle();
+    const ticked = document.querySelector<HTMLElement>('[role="dialog"] [aria-checked="true"]');
+    sync(() => ticked?.click());
+    await settle();
+    expect(d.playback.play).toHaveBeenCalledOnce();
+    expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
+      itemKey: UHD.itemKey,
+      startAtSec: 2530,
+    });
+    expect(d.playback.play.mock.lastCall?.[0].origin).toBeUndefined();
+  });
+
   it('Ask me: Try here anyway tries the page’s own', async () => {
     const { d } = await known('ask', { uiMode: 'tv' });
     sync(() => d.button(movieEn['movie.try']).click());

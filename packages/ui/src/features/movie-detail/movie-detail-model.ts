@@ -269,7 +269,9 @@ export function createMovieDetailModel(
   }
 
   let copyChosen: ChosenCopy | null = null;
-  const sources = pageSources(title, deps.sources, playCopy);
+  const sources = pageSources(title, deps.sources, playCopy, () => {
+    start(resume.get()?.atSec);
+  });
   const instead: ReadableStore<VersionInstead | null> =
     sources?.instead(
       derived([detail], ([state]) => (state.s === 'ready' ? state.detail.codecs : undefined)),
@@ -316,11 +318,15 @@ export function createMovieDetailModel(
     });
   }
 
-  /** Plays the version that stands for this copy; false when Play has none, or only offers it. */
+  /**
+   * Plays the version that stands for this copy; false when there is none, or when Play only comes after
+   * it (Ask me). From the start goes with the first key.
+   */
   function playInstead(fromStart: boolean): boolean {
     const other = instead.get();
     const lists = sources?.loaded() ?? null;
-    return other?.byItself === true && lists !== null && playCopy(other.copy, lists, fromStart);
+    if (other === null || lists === null) return false;
+    return (other.byItself || fromStart) && playCopy(other.copy, lists, fromStart);
   }
 
   const read = readCategories(catalogue, 'movie');

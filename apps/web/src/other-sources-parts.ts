@@ -144,6 +144,14 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
   });
   /** The copies that a page's details have ruled out here: nothing starts or offers them either. */
   const known = new Set<ItemKey>();
+  /** Those whose picture came: `playing` never comes without one. They aren't ruled out any more. */
+  const played = new Set<ItemKey>();
+  const see = (): void => {
+    const now = playback.state.get();
+    if (now.s === 'playing') played.add(now.ctx.itemKey);
+  };
+  const stopSeeing = playback.state.subscribe(see);
+  see();
   const choice = (card: TitleCard): CopyChoice =>
     copyChoice(
       {
@@ -152,6 +160,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
         profile: deps.profile,
         engineMajor: deps.engineMajor,
         known,
+        played,
       },
       household?.loaded()?.cards,
       card,
@@ -198,8 +207,9 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       listWith,
       copies: (card, open) => createCardCopies({ accounts, finder }, card, open, choice(card)),
       versionInstead(card, open, codecs) {
-        const next = versionInstead(deps, choice(card), card, open, codecs);
-        if (next !== null) known.add(open.itemKey);
+        const next = versionInstead({ ...deps, played }, choice(card), card, open, codecs);
+        if (next === null) known.delete(open.itemKey);
+        else known.add(open.itemKey);
         return next;
       },
       // The policy's, which has read the stored choice: Settings' store has when that screen opened.
@@ -215,6 +225,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     },
     dispose() {
       stopMode();
+      stopSeeing();
       stopAccounts();
       policy.dispose();
       index?.dispose();

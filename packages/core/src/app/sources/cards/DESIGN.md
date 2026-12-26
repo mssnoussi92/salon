@@ -225,6 +225,8 @@ The words are in 05 §4.11.7.
 - *Ask me:* **Play another version** stands first, Try here anyway after it;
 - *Do nothing,* or no next copy: Try here anyway, as today.
 
+**A copy that has played wins over the rule** (`US-71` b3): one whose picture came since the app started, for §6's first point too, or the copy begun last. The rules are starting values. The page's own copy can always be tried: OK on its ticked row in Sources plays it.
+
 A next copy that is known not to play is neither tried nor offered; it stays in Sources. A copy that only warns ("Likely no sound: AC-3") is tried. So is one that **a learned failure** speaks against (US-28 AC3): such a memo is about a container, not a film, because `resolvePlayback` knows no codec. The memo of a 4K MKV that failed a second ago would rule out the HD one, an MKV too. So `cannotPlay` reads the profile's rules (`ruledOut`, `core/capabilities`: no rule, another app first, or the badge "format not supported"), never the memos.
 
 Today no rule of the capability table is about a picture's codec, only about sound (DTS, AC-3). A browser finds out that it can't play HEVC by trying (below). The Android app can say it from its decoders (ADR-0021); a rule is data, and nothing here changes for it.

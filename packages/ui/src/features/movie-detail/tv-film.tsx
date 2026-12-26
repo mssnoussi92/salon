@@ -108,7 +108,14 @@ function Keys(props: {
   const playable = useStore(model.playable);
   const external = useExternal(model, item, playable);
   const lead = useLead(model, playable, external);
-  const rows = useMoreRows({ model, external, lead, point, about });
+  const rows = useMoreRows({
+    model,
+    external,
+    lead,
+    point,
+    about,
+    fromStart: lead !== undefined,
+  });
   useFirstKeyFocus(lead?.id ?? 'play');
   const waits = item === null;
   const play = (
@@ -132,7 +139,7 @@ function Keys(props: {
       {lead === undefined ? play : <LeadKey lead={lead} />}
       <FavouriteButton favourite={model.favourite} />
       {lead !== undefined && play}
-      {point !== null && (
+      {point !== null && lead === undefined && (
         <Button
           id="startover"
           label={t('movie.fromstart')}

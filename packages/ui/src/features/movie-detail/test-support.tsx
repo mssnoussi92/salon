@@ -45,6 +45,7 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
+import { pseudoCatalogue } from '../../i18n/pseudo.ts';
 import type { listsByTitle } from '../../shell/by-title.test-support.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
@@ -356,6 +357,8 @@ export function stopDetails(): void {
 export interface DetailOptions {
   readonly uiMode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
+  /** The pseudo-locale: every text 35 % longer (US-61 AC1). */
+  readonly pseudo?: boolean;
   /** Set before the shell starts (the first request is made at mount). */
   readonly catalogue?: DetailCatalogue;
   /** The library (CORE-11b): the page's ☆ Favourite (US-39); none by default. */
@@ -376,7 +379,10 @@ export interface DetailOptions {
 
 /** The shell with Movies at `/movies`, the film detail it opens, and the player. No header. */
 export async function startDetail(options: DetailOptions = {}): Promise<Detail> {
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await createI18n({
+    deviceLanguage: options.locale ?? 'en-GB',
+    ...(options.pseudo === true ? { pseudo: pseudoCatalogue } : {}),
+  });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const active = writable<DetailAccount | null>(ACCOUNT);
   const catalogue = options.catalogue ?? detailCatalogue();

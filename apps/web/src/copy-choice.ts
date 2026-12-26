@@ -21,6 +21,8 @@ export interface CopyChoiceDeps {
   readonly engineMajor: number;
   /** The copies that a page's details have ruled out (`versionInstead`): a list doesn't say why. */
   readonly known?: ReadonlySet<ItemKey>;
+  /** The copies whose picture came here since the app started: no rule speaks against them. */
+  readonly played?: ReadonlySet<ItemKey>;
 }
 
 const vod = (container: string | undefined, codecs?: Codecs) => ({
@@ -30,18 +32,20 @@ const vod = (container: string | undefined, codecs?: Codecs) => ({
 });
 
 export function copyChoice(
-  { takingPart, languages, profile, engineMajor, known }: CopyChoiceDeps,
+  { takingPart, languages, profile, engineMajor, known, played }: CopyChoiceDeps,
   cards: Pick<CardLibrary, 'begun'> | undefined,
   card: TitleCard,
 ): CopyChoice {
   const begun = cards?.begun(card)?.copy ?? null;
-  const out = new Set(
-    card.sources.filter(({ itemKey }) => known?.has(itemKey) === true).map(({ item }) => item),
-  );
+  const itemsIn = (keys: ReadonlySet<ItemKey> | undefined) =>
+    new Set(card.sources.filter(({ itemKey }) => keys?.has(itemKey) === true).map((of) => of.item));
+  const out = itemsIn(known);
+  const fine = itemsIn(played);
   return {
     accounts: takingPart.get(),
     languages: languages(),
-    cannotPlay: (item) => out.has(item) || ruledOut(profile, vod(item.container), engineMajor),
+    cannotPlay: (item) =>
+      !fine.has(item) && (out.has(item) || ruledOut(profile, vod(item.container), engineMajor)),
     ...(begun === null ? {} : { begun }),
   };
 }
@@ -49,15 +53,17 @@ export function copyChoice(
 /**
  * What Play has instead of `open` when the profile's rules say that this device can't play it: its
  * account's next version, in its language (OD-26; DESIGN.md §7, "A copy known not to play here"). Null
- * when no rule says so, or when there is none.
+ * when no rule says so, or when there is none. A copy that has played here wins over the rules, which are
+ * starting values: one whose picture came since the app started, or the title's copy begun last.
  */
 export function versionInstead(
-  { profile, engineMajor }: Pick<CopyChoiceDeps, 'profile' | 'engineMajor'>,
+  { profile, engineMajor, played }: Pick<CopyChoiceDeps, 'profile' | 'engineMajor' | 'played'>,
   choice: CopyChoice,
   card: TitleCard,
   open: AccountItem,
   codecs: Codecs | undefined,
 ): AccountItem | null {
+  if (played?.has(open.itemKey) === true || choice.begun?.itemKey === open.itemKey) return null;
   if (!ruledOut(profile, vod(open.item.container, codecs), engineMajor)) return null;
   return nextCopies(card, open, choice)[0] ?? null;
 }
