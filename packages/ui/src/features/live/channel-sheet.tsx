@@ -25,7 +25,7 @@ import { useCategoryPress } from '../languages/category-options.tsx';
 import { useNamedSources, type NamedSource } from './across.tsx';
 import styles from './channel-sheet.module.css';
 import { eveningOf, isTonight, type EveningLine } from './evening.ts';
-import type { LiveEntry, LiveTv } from './live-view.ts';
+import type { AcrossAccounts, LiveEntry, LiveTv } from './live-view.ts';
 
 const CHANNEL_SHEET = 'live-channel';
 const SOURCES_SHEET = 'live-sources';
@@ -34,17 +34,25 @@ const OPEN = 'data-open';
 /** The evening's lines on the TV, as drawn; elsewhere evening.ts's. */
 const TV_LINES = 6;
 
-interface SheetProps<E extends LiveEntry, R> {
-  readonly model: LiveTv<E, R>;
+/**
+ * What the sheet needs of the screen that opens it: Live TV's model has it all, and another list of
+ * channels (Home's evening) can give the same without being Live TV.
+ */
+export interface SheetChannels<R> extends Pick<
+  LiveTv<LiveEntry, R>,
+  'programmes' | 'now' | 'starred' | 'stars' | 'itemOf' | 'epgKeyOf' | 'toggleFavourite' | 'play'
+> {
+  readonly across?: Pick<AcrossAccounts<R>, 'sourcesOf' | 'playFrom'>;
+}
+
+interface SheetProps<R> {
+  readonly model: SheetChannels<R>;
   readonly row: R;
   readonly close: () => void;
 }
 
-function openChannelSheet<E extends LiveEntry, R>(
-  overlays: Overlays,
-  model: LiveTv<E, R>,
-  row: R,
-): void {
+/** Opens it from the control that has the focus, which has the focus again once it is closed. */
+export function openChannelSheet<R>(overlays: Overlays, model: SheetChannels<R>, row: R): void {
   // The row it is about keeps a light ground on the TV while the sheet has the focus (tv.module.css).
   const opener = document.activeElement;
   opener?.setAttribute(OPEN, '');
@@ -59,7 +67,7 @@ function openChannelSheet<E extends LiveEntry, R>(
  * What opens it in a list of channels: `press` for the list's box, a right click or a long press on a row;
  * `onAction` for the list, the arrow toward the end of a row (05 §4.6, J6; not on touch).
  */
-export function useChannelSheet<E extends LiveEntry, R>(model: LiveTv<E, R>, rows: readonly R[]) {
+export function useChannelSheet<R>(model: SheetChannels<R>, rows: readonly R[]) {
   const { overlays } = useApp();
   const { dir } = useTranslator();
   const open = useMemo(
@@ -80,8 +88,8 @@ export function useChannelSheet<E extends LiveEntry, R>(model: LiveTv<E, R>, row
 }
 
 /** One row per account, in the order they play; OK plays the channel from it (US-67b). */
-function useSourceRows<E extends LiveEntry, R>(
-  { model, row }: SheetProps<E, R>,
+function useSourceRows<R>(
+  { model, row }: SheetProps<R>,
   sources: readonly NamedSource[],
   close: () => void,
 ): readonly SideSheetRow[] {
@@ -101,7 +109,7 @@ function useSourceRows<E extends LiveEntry, R>(
   }));
 }
 
-function ChannelSheet<E extends LiveEntry, R>(props: SheetProps<E, R>) {
+function ChannelSheet<R>(props: SheetProps<R>) {
   const { model, row, close } = props;
   const { t } = useTranslator();
   const { overlays } = useApp();
@@ -220,8 +228,8 @@ function SourcesRow(props: {
   );
 }
 
-function SourcesSheet<E extends LiveEntry, R>(
-  props: SheetProps<E, R> & {
+function SourcesSheet<R>(
+  props: SheetProps<R> & {
     readonly sources: readonly NamedSource[];
     readonly back: () => void;
   },

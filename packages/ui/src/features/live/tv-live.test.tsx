@@ -1,6 +1,7 @@
 // Live TV as the TV draws it (UI-21; 05 §3.2, §4.6), in the real shell, header, focus engine and
 // virtualiser: the stage, the painted rows and their names, the wall's words with the focus, the plate in
 // the window, the star, and who gets it. Placeholders only: made-up IDs and names.
+import { writable } from '@salon/core/app';
 import type { Programme } from '@salon/core/domain';
 import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,7 @@ import {
   type Live,
   type LiveOptions,
 } from './test-support.tsx';
+import { openChannelSheet, type SheetChannels } from './channel-sheet.tsx';
 import { SLOW_MS } from './live-view.ts';
 import { viewOf } from './views.ts';
 
@@ -564,6 +566,30 @@ describe('the channel’s sheet (J6; 05 §4.6)', () => {
     await settle();
     expect(menu.defaultPrevented).toBe(true);
     expect(sheet()?.querySelector('h2')?.textContent).toContain('Channel 3');
+  });
+
+  it('another screen opens it with its own channels, without Live TV’s model', async () => {
+    const l = await onTv();
+    const [channel] = channels(1, 9);
+    if (channel === undefined) throw new Error('no channel');
+    const own: SheetChannels<string> = {
+      programmes: writable(new Map([['nine', [programme('epg-9', 'A show', 0, 30 * MINUTE)]]])),
+      now: writable(MINUTE),
+      starred: writable(() => false),
+      stars: false,
+      itemOf: () => channel,
+      epgKeyOf: (key) => key,
+      toggleFavourite: vi.fn(),
+      play: vi.fn(),
+    };
+    sync(() => openChannelSheet(l.shell.context.overlays, own, 'nine'));
+    await settle();
+    expect(sheet()?.querySelector('h2')?.textContent).toContain('Channel 9');
+    expect(sheet()?.querySelector('li')?.textContent).toContain('A show');
+    l.press('back');
+    await settle();
+    expect(sheet()).toBeNull();
+    expect([l.focused(), l.index()]).toEqual(['channels-100', 0]);
   });
 
   it('its evening is six lines, what is on first with its thread', async () => {
