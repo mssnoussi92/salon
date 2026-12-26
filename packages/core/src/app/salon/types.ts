@@ -337,6 +337,8 @@ export interface SalonTitles {
    * a list adds cards after them or copies to them. The same array, or what was read is let go.
    */
   open(kind: TitleKind, lists: CategoryGroup, after?: readonly TitleCard[]): SalonTitlesVisit;
+  /** Known, in the entry that was open last, to hold a copy marked adult: no other card is out. */
+  isLeftOut(card: TitleCard): boolean;
   /** Lets the cards go, kept for a Back or open (`TitleCards.forget`). */
   forget(): void;
 }

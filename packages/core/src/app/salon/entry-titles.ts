@@ -300,9 +300,20 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return unread.length === 0 && giving.every((one) => showsAdult(one) === true);
     }
 
+    /** The first `count` cards shown, counted among the index's: those left out stand between them. */
+    function heldOf(count: number): number {
+      const now = index?.state.get();
+      if (count === 0 || now?.s !== 'ready') return count;
+      let left = count;
+      const last = now.cards.findIndex(
+        (card) => !byLists.isLeftOut(cardOf(card)) && (left -= 1) === 0,
+      );
+      return last < 0 ? now.cards.length + left : last + 1;
+    }
+
     function indexState(now: SmartCards): SalonTitlesState {
       if (now.s !== 'ready') return LOADING;
-      const rows = now.cards.map(cardOf);
+      const rows = now.cards.map(cardOf).filter((card) => !byLists.isLeftOut(card));
       const lists = listsLeft()?.members.length ?? 0;
       const isNear = rows.length < held + limits.aheadCards;
       const rest =
@@ -315,7 +326,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             : 'none';
       return {
         s: 'ready',
-        rows: phase === 'after' ? first : rows,
+        rows: phase === 'after' ? first.filter((card) => !byLists.isLeftOut(card)) : rows,
         reading: { read: 0, lists, rest },
         notes: [],
         ...(now.waiting > 0 && phase === 'index' ? { waiting: now.waiting } : {}),
@@ -539,9 +550,9 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             held = count;
             if (tail !== undefined) tail.hold(count);
             else if (phase === 'index') {
-              index?.hold(count);
+              index?.hold(heldOf(count));
               // More than there are, as a grid that finds its place again.
-              index?.need(count);
+              index?.need(heldOf(count));
               draw();
             }
           }),

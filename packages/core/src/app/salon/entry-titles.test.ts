@@ -378,6 +378,43 @@ describe('what is asked', () => {
     },
   );
 
+  it('once known, it doesn’t come back while the lists are read again', async () => {
+    const { t, open, rails } = await setupIndexed(
+      {
+        1: { 'FR | ACTION': dated(100, 60, 90), 'FR | ACTION 2': dated(500, 1, 1) },
+        2: {
+          'FR | ACTION': [
+            { id: '9', name: 'Example 105 (2021)', adult: true },
+            { id: '10', name: 'Mossgate (2021)' },
+          ],
+        },
+      },
+      { indexed: [1] },
+    );
+    const { entry, visit } = await open(ACTION);
+    await passing(t, 500);
+    visit.hold(61);
+    await passing(t, 3_000);
+    expect(cardsNow(t, visit)).toHaveLength(61);
+    expect(cardsNow(t, visit)).not.toContain('1:105');
+    const seen = watch(visit);
+
+    // Its index is asked again, then the other account's list; and the entry is opened again.
+    const [, second] = rails.movie.categories(t.id(1));
+    if (second === undefined) throw new Error('no list');
+    await choicesOf(t, 1).setOverride('movie', second, 'hide');
+    visit.update(entry);
+    await passing(t, 3_000);
+    visit.close();
+    const again = await open(ACTION);
+    seen.push(...watch(again.visit));
+    await passing(t, 3_000);
+    const drawn = seen.flatMap((state) => (state.s === 'ready' ? [state.rows] : []));
+    expect(drawn.length).toBeGreaterThan(1);
+    expect(drawn.flatMap(namesOf)).not.toContain('Example 105 (2021)');
+    expect(namesOf(readyIn(again.visit).rows)).toContain('Mossgate (2021)');
+  });
+
   it('X7 a title of a list with an unknown name is under its own genre, language not said', async () => {
     const { t, open } = await setupIndexed({
       1: {
