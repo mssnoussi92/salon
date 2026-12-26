@@ -547,7 +547,9 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     },
     row(text) {
       const found = buttons().find(
-        (b) => b.hasAttribute('data-focus-index') && b.textContent?.includes(text) === true,
+        (b) =>
+          b.hasAttribute('data-focus-index') &&
+          `${b.getAttribute('aria-label') ?? ''}\n${b.textContent ?? ''}`.includes(text),
       );
       if (found === undefined) throw new Error(`no row "${text}"`);
       return found;

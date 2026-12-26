@@ -8,6 +8,7 @@
 //   loads, and comes back where it was (./kept-place.ts).
 import { rowHolding } from '@salon/core/app';
 import type {
+  CategoryGroup,
   GroupedChannel,
   GroupNote,
   ReadingState,
@@ -18,14 +19,30 @@ import { parseAccountId, type AccountId } from '@salon/core/domain';
 import { derived, writable, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams } from '../../shell/types.ts';
+import { isWhole } from './entries.ts';
 import type { GroupedModel } from './grouped-model.ts';
 import { createGroupedRows, keepFavourites, NO_ROWS } from './grouped-rows.ts';
 import { isFavourites } from './lists.ts';
-import { isLivePlace, SLOW_MS, type ListState, type LivePlace } from './live-view.ts';
+import {
+  isLivePlace,
+  SLOW_MS,
+  type ListState,
+  type LiveEntry,
+  type LivePlace,
+} from './live-view.ts';
 import { noted, PARTIAL_WAIT_MS } from './parts.ts';
 import { createSalonRailModel, type SalonAsked } from './salon-rail-model.ts';
 import type { SalonRailEntry } from './salon-rail.ts';
-import type { GroupedLists, LiveShared, SalonLive } from './types.ts';
+import type { GroupedLists, KnownCount, LiveShared, SalonLive } from './types.ts';
+
+/** The same lists of the same accounts. */
+const isSameLists = (a: CategoryGroup, b: CategoryGroup): boolean =>
+  a === b ||
+  (a.members.length === b.members.length &&
+    a.members.every((one, at) => {
+      const other = b.members[at];
+      return one.accountId === other?.accountId && one.category.id === other.category.id;
+    }));
 
 export { withOther, withWayBack } from './other-list.ts';
 
@@ -59,6 +76,9 @@ export function createSalonModel(
   const listFailing = writable<AccountId | null>(null);
   const rows = createGroupedRows({ ctx, shared, lists, selected, list, of: 'salon' });
 
+  const counts = (shared.counts ??= new Map<string, KnownCount>());
+  const countOf = writable(counter());
+
   let favourites: readonly GroupedChannel[] = NO_ROWS;
   let favouriteRows: readonly GroupedChannel[] = NO_ROWS;
   let hasFavourites = false;
@@ -80,6 +100,26 @@ export function createSalonModel(
     if (categoryId !== undefined && accountId !== null)
       return { member: { accountId, categoryId } };
     return visit === null ? null : { id: visit.categoryId };
+  }
+
+  // --- The numbers of the rail ------------------------------------------------------------------
+  // Never asked for: a list is read because somebody opened its entry.
+  /** A new function each time, for the rows to look again. */
+  function counter() {
+    return (entry: LiveEntry): number | undefined => {
+      if (isFavourites(entry)) return hasFavourites ? favourites.length : undefined;
+      const { group } = entry as SalonRailEntry;
+      const known = counts.get(entry.id);
+      if (known === undefined || group === null) return undefined;
+      return isSameLists(known.lists, group) ? known.count : undefined;
+    };
+  }
+
+  function counted({ id, group }: SalonRailEntry, count: number): void {
+    const known = counts.get(id);
+    if (group === null || (known?.lists === group && known.count === count)) return;
+    counts.set(id, { lists: group, count });
+    countOf.set(counter());
   }
 
   const stopSlow = (): void => {
@@ -147,6 +187,7 @@ export function createSalonModel(
         reading.set(state.reading);
         listNotes.set(state.notes);
         list.set({ s: 'ready', channels: state.rows });
+        if (isWhole(state.reading)) counted(current, state.rows.length);
     }
   }
 
@@ -196,8 +237,10 @@ export function createSalonModel(
     const turn = favouritesAsked;
     const took = (latest: readonly GroupedChannel[]): void => {
       if (disposed || turn !== favouritesAsked) return;
+      const isOther = !hasFavourites || favourites.length !== latest.length;
       favourites = latest;
       hasFavourites = true;
+      if (isOther) countOf.set(counter());
       if (isFavourites(selected.get())) setFavouriteRows(keepFavourites(favouriteRows, latest));
       rail.show();
     };
@@ -271,6 +314,7 @@ export function createSalonModel(
     rail: rail.rail,
     selected,
     list,
+    countOf,
     ...rows.view,
     across: {
       spans: rows.spans,

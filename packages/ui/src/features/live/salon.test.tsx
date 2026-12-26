@@ -77,9 +77,22 @@ const start = (
 
 const plain = (text: string | null | undefined): string =>
   (text ?? '').replace(/[\u2066-\u2069]/g, '');
+const railRows = (l: Live): Element[] => [
+  ...l.host.querySelectorAll('main nav [data-focus-index]'),
+];
+/** Each row as a screen reader says it, without its number. */
 const railNames = (l: Live): string[] =>
-  [...l.host.querySelectorAll('main nav [data-focus-index]')].map((each) =>
-    plain(each.textContent),
+  railRows(l).map((each) =>
+    plain(each.getAttribute('aria-label') ?? each.textContent).replace(/ · \d+ channels?$/, ''),
+  );
+/** Each row as it is seen: what stands over the name, the name, the number. */
+const railWords = (l: Live): string[] =>
+  railRows(l).map((each) =>
+    [...each.querySelectorAll('span')]
+      .filter((span) => span.childElementCount === 0 || span.querySelector('bdi') !== null)
+      .map((span) => plain(span.textContent))
+      .filter((words) => words !== '')
+      .join(' | '),
   );
 const main = (l: Live): string => plain(l.host.querySelector('main')?.textContent);
 const click = async (target: HTMLElement): Promise<void> => {
@@ -92,8 +105,8 @@ describe('the rail', () => {
     const l = await start(answered());
     expect(railNames(l)).toEqual([
       'Arabic · General',
-      'Egypt',
-      'Morocco',
+      'Arabic · General · Egypt',
+      'Arabic · General · Morocco',
       'Arabic · Sport',
       'French · News',
       liveEn['live.salon.to.provider'],
@@ -125,6 +138,62 @@ describe('the rail', () => {
     await click(l.button('Égypte'));
     expect(l.heading()).toBe('Arabe · Généralistes · Égypte · 2 chaînes');
     expect(l.button(liveFr['live.salon.to.provider'])).toBeDefined();
+  });
+});
+
+describe('what a row says (PR 7)', () => {
+  it('the language over its first entry alone, and a number once an entry was read whole', async () => {
+    const salon = answered();
+    salon.setChannels('live/ar/sport', channelsOf(ROWS, { read: 1, lists: 3, rest: 'coming' }));
+    const l = await start(salon);
+    const last = liveEn['live.salon.to.provider'];
+    expect(railWords(l)).toEqual([
+      'Arabic | General | 6',
+      'Egypt',
+      'Morocco',
+      'Sport',
+      'French | News',
+      last,
+    ]);
+    await click(l.row('Arabic · Sport'));
+    // Part of it is here: no number yet, and none that grows.
+    expect(railWords(l)[1]).toBe('Sport');
+    salon.setChannels('live/ar/sport', channelsOf(ROWS));
+    await settle();
+    expect(railWords(l)).toEqual(['Arabic | General | 6', 'Sport | 6', 'French | News', last]);
+    expect(salon.opened).toEqual(['live/ar/general', 'live/ar/sport']);
+    expect(railRows(l)[1]?.getAttribute('aria-label')).toBe('Arabic · Sport · 6 channels');
+  });
+
+  it('an entry with other lists loses its number', async () => {
+    const salon = answered();
+    const l = await start(salon);
+    await click(l.row('Arabic · Sport'));
+    salon.setRail(railOf([entry('live/ar/general', 1, [MONDAY]), SPORT, FRENCH]));
+    await settle();
+    expect(railWords(l)[0]).toBe('Arabic | General');
+  });
+
+  it('“Others” has its lists under it, by their providers’ names', async () => {
+    const other = entry('live/ar/other', 4);
+    const lists = ['Dune', 'Palm'].map((name, i) => ({
+      by: { by: 'list', key: `ar|${name}` } as const,
+      lists: { ...group(name, i + 5, [MONDAY]), key: `ar|${name}` },
+    }));
+    const salon = fakeSalon(railOf([{ ...other, narrowBy: lists }, FRENCH]));
+    salon.setChannels('live/ar/other', channelsOf(ROWS));
+    salon.setChannels('ar|Palm', channelsOf(ROWS.slice(0, 2)));
+    const l = await start(salon);
+    expect(railWords(l).slice(0, 4)).toEqual([
+      'Arabic | Others | 6',
+      'Dune',
+      'Palm',
+      'French | News',
+    ]);
+    await click(l.row('Palm'));
+    expect(l.heading()).toBe('Arabic · Others · Palm · 2 channels');
+    expect(salon.opened).toEqual(['live/ar/other', 'ar|Palm']);
+    expect(salon.held()).toBe('live/ar/other');
   });
 });
 
@@ -316,7 +385,7 @@ describe('a list whose rows leave for a moment', () => {
     l.press('down');
     salon.setChannels('live/ar/general', { s: 'loading' });
     await settle();
-    l.press('left');
+    // It fell on the rail by itself.
     l.press('down');
     const on = l.focused();
     expect(on).toBe('rail');
@@ -539,8 +608,8 @@ describe('the TV’s rail', () => {
     const l = await onTv();
     expect(railNames(l)).toEqual([
       'Arabic · General',
-      'Egypt',
-      'Morocco',
+      'Arabic · General · Egypt',
+      'Arabic · General · Morocco',
       'Arabic · Sport',
       'French · News',
       liveEn['live.salon.to.provider'],
@@ -599,6 +668,57 @@ describe('the TV’s rail', () => {
     await press(l, 'left', 'up', 'ok');
     expect(railNames(l)[0]).toBe('Arabic · General');
     expect(l.focused()).toContain('channels-');
+  });
+
+  it('Left: the languages; Down and Right go to the same theme of the next one (ADR-0024 §2)', async () => {
+    const salon = answered();
+    const l = await onTv(salon);
+    salon.setRail(railOf([...ENTRIES, entry('live/fr/sport', 5)]));
+    salon.setChannels('live/fr/sport', channelsOf(ROWS));
+    await settle();
+    await press(l, 'left', 'down', 'down', 'down', 'left');
+    expect([l.focused(), l.index()]).toEqual(['languages-list', 0]);
+    // Nothing opens while one chooses, not even the row that Left was pressed on.
+    await rested(l);
+    expect(salon.opened).toEqual(['live/ar/general']);
+    await press(l, 'down', 'right');
+    expect(l.focused()).toBe('rail');
+    expect(railNames(l)[l.index() ?? -1]).toBe('French · Sport');
+    expect(salon.opened).toEqual(['live/ar/general', 'live/fr/sport']);
+    await press(l, 'right');
+    expect(l.focused()).toContain('channels-');
+  });
+
+  it('the languages: Back goes to the row, one without the theme opens on its first entry', async () => {
+    const salon = answered();
+    const l = await onTv(salon);
+    await press(l, 'left', 'down', 'left', 'left');
+    expect(l.focused()).toBe('languages-list');
+    l.press('back');
+    await settle();
+    expect([l.focused(), railNames(l)[l.index() ?? -1]]).toEqual([
+      'rail',
+      'Arabic · General · Egypt',
+    ]);
+    await press(l, 'left', 'down', 'ok');
+    expect(railNames(l)[l.index() ?? -1]).toBe('French · News');
+    // Up leaves them for the top line: the rail is back.
+    await press(l, 'left', 'up', 'up');
+    expect(railNames(l)).toHaveLength(4);
+  });
+
+  it('a late account brings a language while one chooses: the focus stays on the one it is on', async () => {
+    const salon = answered();
+    salon.setRail(railOf([SPORT, FRENCH], { settled: false, waiting: [BACKUP] }));
+    salon.setChannels('live/ar/sport', channelsOf(ROWS));
+    const l = await onTv(salon);
+    await press(l, 'left', 'left', 'down');
+    expect([l.focused(), l.index()]).toEqual(['languages-list', 1]);
+    salon.setRail(railOf([GENERAL, SPORT, entry('live/en/news', 6), FRENCH]));
+    await settle();
+    expect(l.focused()).toBe('languages-list');
+    await press(l, 'ok');
+    expect(railNames(l)[l.index() ?? -1]).toBe('French · News');
   });
 
   it('a list still being read: “and more” on the wall, and how far under the list', async () => {

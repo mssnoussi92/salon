@@ -110,4 +110,12 @@ export interface LiveShared extends LiveDeps {
   visit: LiveVisit | null;
   /** What `LiveAccounts.lists` gave the route's load: null with one saved account. */
   lists: GroupedLists | null;
+  /** How many channels Salon's entries had, by their rows' IDs, when they were last read whole. */
+  counts?: Map<string, KnownCount>;
+}
+
+/** Of these lists: with others, the number says nothing. */
+export interface KnownCount {
+  readonly lists: CategoryGroup;
+  readonly count: number;
 }

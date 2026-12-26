@@ -29,6 +29,7 @@ export const liveFr = {
     `«\u00a0${isolate(nickname)}\u00a0»\u00a0: cette catégorie est trop volumineuse pour cet appareil.`,
   'live.from': (nickname: string) => `Depuis «\u00a0${isolate(nickname)}\u00a0»`,
 
+  'live.salon.languages': 'Langues',
   'live.salon.group.ar': 'Arabe',
   'live.salon.group.fr': 'Français',
   'live.salon.group.en': 'Anglais',

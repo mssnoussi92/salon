@@ -210,8 +210,49 @@
   margin-inline-end: var(--space-2);
 }
 
+.entryWords {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
 .entryName {
   min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* The language, over the first entry of it, in the row's own height (US-72). */
+.entryHead {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-label-line);
+}
+
+.entryHead + .entryName {
+  line-height: 1.25;
+}
+
+.entryCount {
+  flex: none;
+  margin-inline-start: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Where the languages end: a line over the row. */
+.entryRuled {
+  background-image: linear-gradient(var(--color-line-subtle), var(--color-line-subtle));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+
+/* The rail while the languages stand in its place. */
+.behind {
+  visibility: hidden;
 }
 
 .entryWaiting {

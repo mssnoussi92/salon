@@ -13,7 +13,7 @@
 //   row says how many sources it has, and the list's foot names the accounts left out (./foot.tsx).
 // - Salon's own categories (US-72) are the rail with several accounts: the countries are rows set in under
 //   the open entry, and the last row, on OK, is the way to the providers' list, whose first leads back. A
-//   heading over a language, and a count, come with PR 7.
+//   language is said over its first entry, and Left on the rail opens the languages (./languages.tsx).
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useMemo } from 'preact/hooks';
@@ -34,11 +34,12 @@ import { useChannelSheet } from './channel-sheet.tsx';
 import { Foot, listExtent } from './foot.tsx';
 import { useFailing } from './from.tsx';
 import { useKeptPlace } from './kept-place.ts';
+import { useLanguages, type LanguageRow } from './languages.tsx';
 import { isFavourites } from './lists.ts';
 import type { LiveParts } from './live-root.tsx';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
-import { entryKey, selectedIn, useCategoryName } from './entries.ts';
+import { entryKey, selectedIn, useCategoryName, useRowWords } from './entries.ts';
 import {
   Panel,
   RailPanel,
@@ -83,11 +84,11 @@ function ChannelPlaceholder() {
 function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   return function CategoryTile({ item, control }: TileProps<E>) {
     const selected = useStore(model.selected);
-    const nameOf = useCategoryName(true);
+    const words = useRowWords(item, model);
     return (
       <CategoryRow
         control={control}
-        name={nameOf(item)}
+        {...words}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
         selected={selected?.id === item.id}
         under={item.salon?.isUnder === true}
@@ -95,6 +96,10 @@ function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
       />
     );
   };
+}
+
+function LanguageTile({ open, ...row }: LanguageRow) {
+  return <CategoryRow {...row} selected={open} />;
 }
 
 /** The rows are painted (./tv-live.tsx): the list renders no tile of its own. */
@@ -222,8 +227,10 @@ function Rail<E extends LiveEntry, R>(
     },
     (category) => options(category),
   );
+  const languages = useLanguages({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   // OK selects at once and moves into the list's column (05 §5.4).
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
+    if (languages.onKey(event, at.index)) return true;
     const category = at.index === undefined ? undefined : shown[at.index];
     // Right on the way to the other list goes into the channels that are there.
     const enters =
@@ -239,7 +246,7 @@ function Rail<E extends LiveEntry, R>(
   };
   return (
     <nav class={cx(TV_PLACES.rail, TV_PLACES.inList)} aria-label={label} {...press}>
-      <div class={styles.fill}>
+      <div class={cx(styles.fill, languages.list !== null && styles.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -257,6 +264,7 @@ function Rail<E extends LiveEntry, R>(
           pillText={pillText}
         />
       </div>
+      {languages.list !== null && <div class={styles.fill}>{languages.list}</div>}
     </nav>
   );
 }

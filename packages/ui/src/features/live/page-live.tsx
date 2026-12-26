@@ -243,6 +243,7 @@ function Page<E extends LiveEntry, R>(
             label={t('live.categories')}
             touch={touch}
             onEnter={onEnter}
+            withLanguages
           />
         )}
         <section class={styles.main} aria-labelledby={titleId}>

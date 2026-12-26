@@ -12,6 +12,8 @@ import {
   type AppError,
   type ItemSummary,
   type OperationId,
+  type SalonCategory,
+  type SalonGroup,
 } from '@salon/core/domain';
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
@@ -43,6 +45,12 @@ export interface LiveEntry {
     readonly isUnder?: true;
     /** The way to the other list: OK or a tap opens it, never the focus nor an arrow. */
     readonly isWay?: true;
+    /** The category that the row is, or is under: its language and its theme. Absent: the way. */
+    readonly of?: SalonCategory;
+    /** Its name in a list that says each language once, over the first row of it ("Sport"). */
+    readonly short?: (t: Translator['t']) => string;
+    /** The first row of a language, whose name stands over it; null: of none, so a line alone. */
+    readonly head?: SalonGroup | null;
   };
 }
 
@@ -116,6 +124,11 @@ export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
   readonly stars: boolean;
   /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
   readonly other?: OtherList;
+  /**
+   * How many channels an entry has, when that is known without asking anybody: it was read whole on this
+   * device, or it is Favourites. A new function when a number changed.
+   */
+  readonly countOf?: ReadableStore<(entry: LiveEntry) => number | undefined>;
   /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
   holdRail?(isOn: boolean): void;
   /** Under All accounts, grouped (US-67); absent: one account's Live TV. */
