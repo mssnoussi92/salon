@@ -28,6 +28,7 @@ import { derived, writable, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams } from '../../shell/types.ts';
 import type { GroupedModel } from './grouped-model.ts';
+import type { RailEntry } from './grouped-rail.ts';
 import { createGroupedRows, keepFavourites, NO_ROWS } from './grouped-rows.ts';
 import { FAVOURITES_ID, isFavourites } from './lists.ts';
 import {
@@ -57,8 +58,8 @@ const NO_NOTES: readonly GroupNote[] = [];
 const NOBODY: readonly AccountId[] = [];
 const NOT_AWAITING = writable(false);
 
-/** Taking an entry off the rail comes with the place that shows it again (US-72 AC12). */
-const canHide = ((): boolean => false) as GroupedModel['canHide'];
+/** What may be taken off the rail: nothing until there is a place that shows it again (US-72 AC12). */
+const MAY_HIDE: ReadonlySet<string> = new Set();
 
 /** What the screen opens on: a row, or the entry that has a provider's category. */
 type Asked = { readonly id: string } | { readonly member: NonNullable<SalonPlace['member']> };
@@ -469,7 +470,7 @@ export function createSalonModel(
       list.set({ s: 'cancelled' });
     },
 
-    canHide,
+    canHide: (entry): entry is RailEntry => entry !== null && MAY_HIDE.has(entry.id),
     hide: () => undefined,
 
     snapshot(): LivePlace {
