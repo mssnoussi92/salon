@@ -514,7 +514,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ID | Feature | Pri | Release | Notes |
 |---|---|---|---|---|
 | SYNC-01 | Library sync | S | Later (was R2) | |
-| SYNC-02 | Account sync | S | Later (was R2) | [DECIDE] Credentials would be stored on the server (Q5) |
+| SYNC-02 | Account sync | S | Later (was R2) | Decided: yes, encrypted, with "Salon anywhere", after its ADR (Q5, OD-33) |
 | SYNC-03 | Settings sync | C | Later (was R2) | |
 | SYNC-04 | Continue on this device | S | Later (was R2) | |
 | SYNC-05 | Who is watching | S | Later (was R2) | |
@@ -596,8 +596,8 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SRV-08 | EPG service | C | Later (was R3) | |
 | SRV-09 | Sync service | S | Later (was R2) | |
 | SRV-10 | Admin page | C | Later (was R3) | |
-| SRV-11 | [DECIDE] Credential vault | S | Later (was R2) | Q5 |
-| SRV-12 | [DECIDE] HTTPS mode | W | Later | Costed and deferred (ADR-0018); its trigger is a target browser that blocks or keeps warning about our plain-HTTP origins |
+| SRV-11 | Credential vault | S | Later (was R2) | Decided: yes, with "Salon anywhere", after its ADR (Q5, OD-33) |
+| SRV-12 | [DECIDE] HTTPS mode | W | Later | Costed and deferred (ADR-0018); its trigger is a target browser that blocks or keeps warning about our plain-HTTP origins; or "Salon anywhere", after its ADR (OD-33) |
 | SRV-13 | App distribution | C | Later (was R2) | Ships with a native APK |
 | SRV-14 | LG Developer Mode keep-alive | C | Later; v0.1 cond. | Ships with the packaged LG app, and comes forward with it if the LG browser fails a G0a go criterion (OD-02 D-9) |
 | SRV-15 | Backups | S | Later (was R2) | Ships with the sync database. (Nightly container backups to `local` exist from Step A, OD-02 D-5; that's operations, not this feature.) |
