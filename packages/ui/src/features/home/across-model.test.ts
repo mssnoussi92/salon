@@ -440,6 +440,27 @@ describe('Live TVâ€™s lists are warmed for every taking-part account (ADR-0020 Â
     expect(warmed(home)).toHaveLength(3);
   });
 
+  it('accounts that never answer give their turn to the next ones after a second', async () => {
+    const others = Array.from({ length: HOME_TURNS + 2 }, (_, i) => ({
+      account: { ...CABIN, id: `${CABIN.id}${String(i)}` as AccountId },
+      nickname: `Other ${String(i)}`,
+    }));
+    const home = household([main(), ...others]);
+    let asked = 0;
+    for (const { catalogue } of home.members) {
+      catalogue.categories.mockImplementation(() => {
+        asked += 1;
+        return new Promise(() => undefined);
+      });
+    }
+    const { clock } = start(home);
+    await tick();
+    expect(asked).toBe(HOME_TURNS);
+    clock.advance(1_000);
+    await tick();
+    expect(asked).toBe(home.members.length);
+  });
+
   it('a few accounts at once; when Home closes the others never start, and what runs goes on', async () => {
     const others = Array.from({ length: HOME_TURNS + 2 }, (_, i) => ({
       account: { ...CABIN, id: `${CABIN.id}${String(i)}` as AccountId },

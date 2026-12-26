@@ -3,7 +3,7 @@
 // (./grouped-lists.ts) and Salon's own (../salon/rails.ts) are both made of, so that neither shows what
 // the other hides. Main thread.
 //
-// - Each call is under a `lookup` hold, the account in use's too (on its open session that opens
+// - Each call is under a `read` hold, the account in use's too (on its open session that opens
 //   nothing). The caller has the account's turn (./turns.ts).
 // - What was read is kept, for the accounts that the caller keeps, with the category keys: each is made
 //   the first time that somebody asks for it, once per list. Salon's rail asks for few of them.

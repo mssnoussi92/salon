@@ -101,8 +101,8 @@ describe('limits and settings (ADR-0020 §1.4, §2.4, §2.5, §4.1)', () => {
     expect(DEFAULT_GROUPED_LIVE).toBe(true);
   });
 
-  it('holds a session for four purposes', () => {
-    expect(HOLD_PURPOSES).toEqual(['active', 'play', 'lookup', 'maintenance']);
+  it('holds a session for five purposes', () => {
+    expect(HOLD_PURPOSES).toEqual(['active', 'play', 'lookup', 'read', 'maintenance']);
   });
 });
 
@@ -362,6 +362,24 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     two.release();
     expect(w.events).toEqual(['open:1', 'open:2', 'close:2']);
     expect(one.ended.aborted).toBe(false);
+  });
+
+  it('P5b: a session that a call reads is never closed for the limit, nor counted; once let go it is a lookup session', async () => {
+    const t = setupPool({ maxLookupSessions: 1 });
+    const reads = [];
+    for (const n of [1, 2, 3]) {
+      reads.push(await t.pool.hold(t.id(n), 'read', LOOKUP));
+      t.clock.advance(1_000);
+    }
+    const idle = await t.pool.hold(t.id(4), 'lookup', LOOKUP);
+    idle.release();
+    expect(t.events).toEqual(['open:1', 'open:2', 'open:3', 'open:4']);
+    reads[0]?.release();
+    // Two are idle now: one too many.
+    expect(t.events.slice(4)).toEqual(['close:1']);
+    t.clock.advance(IDLE);
+    expect(t.events.slice(5)).toEqual(['close:4']);
+    expect(reads.slice(1).map(({ ended }) => ended.aborted)).toEqual([false, false]);
   });
 
   it("P6: drop (removed or replaced account) closes at once and aborts every hold's `ended`; a replaced account opens again with its new secrets at its next hold", async () => {

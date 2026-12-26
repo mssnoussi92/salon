@@ -372,6 +372,12 @@ export interface ReadingLimits {
   /** One list at a time a server, and this many servers. */
   readonly serversAtOnce: number;
   /**
+   * A server that hasn't given its list after this isn't counted any more, and lets others be asked:
+   * `serversOnceLate` side by side, the late ones apart (ADR-0020 §1.6).
+   */
+  readonly askNextAfterMs: number;
+  readonly serversOnceLate: number;
+  /**
    * A list that hasn't answered after this lets the next one's rows go first. A server that hasn't
    * begun to answer gives its place away too, and is asked again after all the others.
    */

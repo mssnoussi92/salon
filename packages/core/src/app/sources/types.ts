@@ -58,10 +58,13 @@ import type { ActiveAccount } from '../catalogue-service.ts';
  *   once unless another hold remains;
  * - `play`: another account than the active one plays (a copy, a grouped Live TV row, a zap across
  *   accounts); taken by `PlayHolds` alone, before each resolve; never closed for a limit;
- * - `lookup`: the finder and grouped Live TV read it; closes 10 min after its last use;
+ * - `lookup`: the finder reads it, or a screen follows its lists; closes 10 min after its last use;
+ * - `read`: one call of the lists of several accounts, or of a page of another account: as `lookup`,
+ *   but while it runs the session is neither closed for the limit nor counted in it, or accounts that
+ *   are slow would have their calls cut off and sent again (§1.6). The callers bound them (`Turns`);
  * - `maintenance`: a short job (AccountService's clear cache); closes at once after it.
  */
-export const HOLD_PURPOSES = ['active', 'play', 'lookup', 'maintenance'] as const;
+export const HOLD_PURPOSES = ['active', 'play', 'lookup', 'read', 'maintenance'] as const;
 export type HoldPurpose = (typeof HOLD_PURPOSES)[number];
 
 /** One hold on an account's data session. */
@@ -721,6 +724,14 @@ export type AppFavourites = Pick<
   LibraryService,
   'state' | 'ready' | 'favourites' | 'badges' | 'isFavourite' | 'setFavourite'
 >;
+
+/** The numbers of the turns (./limits.ts). */
+export interface TurnLimits {
+  /** After it an account being read gives its turn to the next, and goes on. */
+  readonly lateMs: number;
+  /** The most accounts being read, those that gave their turn up included. */
+  readonly openAtMost: number;
+}
 
 /** Whose turn it is to be read, among the accounts of the grouped lists (./turns.ts). */
 export interface Turns {

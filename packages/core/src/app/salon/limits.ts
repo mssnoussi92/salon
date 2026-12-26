@@ -6,6 +6,8 @@ import type { ReadingLimits } from './types.ts';
 
 export const SALON_READING: ReadingLimits = {
   serversAtOnce: 2,
+  askNextAfterMs: 1_000,
+  serversOnceLate: 3,
   overtakeAfterMs: 3_000,
   lastAnswerMs: 10_000,
   cacheAnswerMs: 50,

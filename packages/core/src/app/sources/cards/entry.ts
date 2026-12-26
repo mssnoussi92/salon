@@ -1,5 +1,6 @@
 // The entry of Movies or Series that is open (CORE-20; DESIGN.md §3, §4): one category of each
-// account, read one account after another, joined into cards that keep still, and kept for a Back.
+// account, read one account after another, several side by side once one is late (ADR-0020 §1.6),
+// joined into cards that keep still, and kept for a Back.
 // Main thread, in short tasks.
 //
 // - It reads its own visible categories and nothing else, each through `GroupedTitles.items`: the byte
@@ -62,7 +63,7 @@ interface Part {
 interface Reading {
   readonly stop: AbortController;
   running: boolean;
-  /** Tells it, while it waits for a slow account, that there is more to read. */
+  /** Tells it, while it waits for an answer, that there may be more to read. */
   wake: () => void;
 }
 
@@ -330,7 +331,7 @@ export function createEntry(
     return { answer, done };
   }
 
-  /** Whether an account takes so long to answer that the next one is asked meanwhile. */
+  /** Whether an account takes so long to answer that what it gave before is shown meanwhile. */
   const isSlow = (answer: Promise<unknown>): Promise<boolean> =>
     new Promise((resolve) => {
       const cancel = clock.after(limits.overtakeAfterMs, () => resolve(true));
@@ -343,21 +344,54 @@ export function createEntry(
   async function read(visit: Reading): Promise<void> {
     const { signal } = visit.stop;
     const started = clock.monotonic();
-    const late = new Set<Promise<void>>();
-    while (!signal.aborted) {
+    /** What is being read, the late ones too: those that the next ones don't wait for. */
+    const running = new Set<Part>();
+    const late = new Set<Part>();
+    let atOnce = 1;
+
+    /** Reads `part`; `visit.wake` says that it is done, or late. */
+    function begin(part: Part): void {
+      const { answer, done } = take(part, signal);
+      running.add(part);
+      const cancel = clock.after(limits.askNextAfterMs, () => {
+        late.add(part);
+        atOnce = limits.askedAtOnce;
+        visit.wake();
+      });
+      void done.then(() => {
+        cancel();
+        running.delete(part);
+        late.delete(part);
+        visit.wake();
+      });
+      // What its account gave already doesn't wait for it either.
+      void isSlow(answer).then((slow) => {
+        if (slow) void inTurn(() => endAccount(signal));
+      });
+    }
+
+    function nextPart(): Part | undefined {
+      if (running.size - late.size >= atOnce) return undefined;
+      const busy = [...running];
+      const isAsked = ({ member: { accountId } }: Part): boolean =>
+        busy.some((one) => one.member.accountId === accountId);
       const next = parts.filter(({ todo, asked }) => todo && !asked);
       // First the list that was left half read: its cards are shown, and only it gives them again.
-      // Then what is new, before what is read again.
-      const part = next.find((one) => one === growing) ?? next.find(isComing) ?? next[0];
+      // Then what is new, before what is read again; of an account that is late, last.
+      return (
+        next.find((one) => one === growing) ??
+        next.find((one) => isComing(one) && !isAsked(one)) ??
+        next.find(isComing) ??
+        next[0]
+      );
+    }
+
+    while (!signal.aborted) {
+      const part = nextPart();
       if (part !== undefined) {
-        const { answer, done } = take(part, signal);
-        late.add(done);
-        void done.then(() => late.delete(done));
-        // What its account gave already doesn't wait for it either.
-        if (await isSlow(answer)) void inTurn(() => endAccount(signal));
-        else await done;
-      } else if (late.size > 0) {
-        await Promise.race([...late, new Promise<void>((resolve) => (visit.wake = resolve))]);
+        begin(part);
+      } else if (running.size > 0) {
+        await new Promise<void>((resolve) => (visit.wake = resolve));
       } else if (outdated) {
         await inTurn(() => joinAgain(signal));
       } else {

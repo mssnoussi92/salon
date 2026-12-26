@@ -321,7 +321,7 @@ describe('servers that are slow, or gone', () => {
     expect(readyIn(visit).rows).toHaveLength(60);
     await passing(t, lastAnswerMs);
     // It had its two chances: its other list is looked for in the cache once the person needs more.
-    expect(asked(t)).toEqual(['1:1', '2:1', '1:1', '2:2']);
+    expect(asked(t)).toEqual(['1:1', '2:1', '2:2', '1:1']);
     expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'below' });
     visit.hold(60);
     await passing(t, 1_000);

@@ -4,8 +4,9 @@
 // films and series ./title-reading.ts's.
 //
 // - **What is asked** (AGENTS.md rule 5): the entry's visible categories, one at a time a server and two
-//   servers at once, each through the byte guard; never another category, never `listAllItems`. Each
-//   call is in the account's turn (../sources/turns.ts) and under a `lookup` hold.
+//   servers at once, three from the first one that is late for `askNextAfterMs`, the late ones apart
+//   (ADR-0020 §1.6); each through the byte guard; never another category, never `listAllItems`. Each
+//   call is in the account's turn (../sources/turns.ts) and under a `read` hold.
 // - **In which order:** ./plan.ts. The rows are in that order whoever answers first, except behind a
 //   server that lets `overtakeAfterMs` go by: the others' go before its own.
 // - **How far:** channels are read by themselves to the bound. Films and series (`ahead`) are read while
@@ -181,6 +182,8 @@ interface Part {
 /** How a server behaves, for as long as its entry is kept. */
 interface Server {
   busy: boolean;
+  /** What is asked of it hasn't come for `askNextAfterMs`: another server is asked meanwhile. */
+  isLate: boolean;
   /** What is asked of it hasn't come for `overtakeAfterMs`: the rows of the others don't wait. */
   isSlow: boolean;
   /** It let its time go by once: it is asked after all the others, and has longer to answer. */
@@ -285,6 +288,7 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
     const serverOf = (server: SourceKey): Server => {
       const known = servers.get(server) ?? {
         busy: false,
+        isLate: false,
         isSlow: false,
         isLast: false,
         isSilent: false,
@@ -455,14 +459,16 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
       // Cards of a list that a close has cut show already: the others' go after all of its own.
       const cut = ahead === null ? undefined : parts.find((part) => begun.has(part));
       if (cut?.s === 'here') return cut;
+      // One server has had its 3 s: each of the others that is late isn't given them again.
+      const isOnceSlow = [...servers.values()].some((how) => how.isSlow || how.isLast);
       for (const part of parts) {
         if (part.s === 'here' && (part.twinOf === null || part.twinOf.s === 'in')) return part;
-        const { isSlow, isLast } = serverOf(part.server);
+        const { isLate, isSlow, isLast } = serverOf(part.server);
         const isAwaited =
           ahead === null
             ? part.s === 'asked' || (part.s === 'todo' && isAsking && mayAsk(part))
             : part.s === 'asked' && !isMissing;
-        if (isAwaited && !isSlow && !isLast) return undefined;
+        if (isAwaited && !isSlow && !isLast && !(isLate && isOnceSlow)) return undefined;
       }
       return undefined;
     }
@@ -611,10 +617,17 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
       asking.set(part, stop);
       if (part !== old) part.s = 'asked';
       how.busy = true;
-      const cancel = clock.after(limits.overtakeAfterMs, () => {
-        how.isSlow = true;
-        void joinAll();
-      });
+      const cancels = [
+        clock.after(limits.askNextAfterMs, () => {
+          how.isLate = true;
+          askMore();
+          void joinAll();
+        }),
+        clock.after(limits.overtakeAfterMs, () => {
+          how.isSlow = true;
+          void joinAll();
+        }),
+      ];
       const load: LoadOpts = {
         priority: part === parts[0] ? 'user' : 'visible',
         signal,
@@ -661,8 +674,9 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
           if (!signal.aborted) failed(part, failAs(caught, 'load-category').error);
         }
       });
-      cancel();
+      for (const cancel of cancels) cancel();
       how.busy = false;
+      how.isLate = false;
       how.isSlow = false;
       asking.delete(part);
       if (part.s === 'asked') part.s = 'todo';
@@ -680,10 +694,15 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
         (part === old || (part.s === 'todo' && mayGoOn)) &&
         !serverOf(part.server).busy &&
         mayAsk(part);
-      const busy = (): number => [...servers.values()].filter((how) => how.busy).length;
-      const isLate =
-        isMissing || [...servers.values()].some((how) => how.busy && (how.isSlow || how.isLast));
-      const atOnce = ahead === null || isLate ? limits.serversAtOnce : 1;
+      const asked = [...servers.values()].filter((how) => how.busy);
+      const busy = (): number =>
+        [...servers.values()].filter((how) => how.busy && !how.isLate).length;
+      const isMore = isMissing || asked.some((how) => how.isLate || how.isLast);
+      const atOnce = asked.some((how) => how.isLate)
+        ? limits.serversOnceLate
+        : ahead === null || isMore
+          ? limits.serversAtOnce
+          : 1;
       while (busy() < atOnce) {
         const free = parts.filter(isFree);
         const part = free.find(({ server }) => !serverOf(server).isLast) ?? free[0];
