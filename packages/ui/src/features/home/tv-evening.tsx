@@ -17,9 +17,10 @@ import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import { openChannelSheet } from '../live/channel-sheet.tsx';
 import { useCardAccount, useHomeModel } from './cards.tsx';
 import { LONG_LINE_MS, layoutEvening, type EveningPiece, type EveningRow } from './evening.ts';
-import type { EveningChannel } from './evening-programmes.ts';
+import { eveningSheet, type Shown } from './evening-sheet.ts';
 import { eveningChannel } from './rows.ts';
 import styles from './tv-home.module.css';
 import type { HomeChannel } from './types.ts';
@@ -37,12 +38,6 @@ const BARE_LEAST = 176;
 const GAP = 16;
 
 const rem = (px: number): string => `${String(Math.round(px * 100) / 1600)}rem`;
-
-/** A favourite channel, and as its programmes are asked for. */
-export interface Shown {
-  readonly channel: HomeChannel;
-  readonly asked: EveningChannel;
-}
 
 export const shownOf = (channels: readonly HomeChannel[]): readonly Shown[] =>
   channels.slice(0, ROWS_MOST).flatMap((channel) => {
@@ -96,6 +91,7 @@ function GridRow(props: {
   readonly order: number;
   readonly off: boolean;
   readonly awake: boolean;
+  readonly onSheet: (shown: Shown) => void;
 }) {
   const { channel, asked } = props.shown;
   const { now, next } = props.row;
@@ -108,8 +104,9 @@ function GridRow(props: {
   const { from = '' } = useCardAccount(channel);
   const { title, image } = asked.item;
   const id = `evening.${asked.key}`;
-  // A channel's sheet, which the plate and the next programme will open, isn't on the TV yet.
+  // What is on now plays; the plate and what comes next open the channel's sheet (05 §2.17).
   const play = (): void => model.open(channel);
+  const openSheet = (): void => props.onSheet(props.shown);
   const plate = useControl(`${id}.plate`, { order: 0 });
   const main = useControl(`${id}.now`, { order: 1 });
   const shownNext = now === null || next?.words === true ? next : null;
@@ -123,7 +120,8 @@ function GridRow(props: {
         tabIndex={-1}
         class={cx(styles.plateKey, FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control)}
         aria-label={spoken(title, props.row, translator) + from}
-        onClick={play}
+        aria-haspopup="dialog"
+        onClick={openSheet}
       >
         {seen.current && <Plate name={title} logo={image} class={styles.plate} />}
       </button>
@@ -169,7 +167,7 @@ function GridRow(props: {
             piece={shownNext}
             from={now === null ? props.now + GAP + (wide ?? 0) : 0}
             end={from}
-            onPress={play}
+            onPress={openSheet}
           />
         )}
       </div>
@@ -205,6 +203,7 @@ function Next(props: {
       )}
       style={{ left: rem(start + 8), maxInlineSize: rem(LINE - start - 8) }}
       aria-label={t('home.evening.next', programme.title, time) + props.end}
+      aria-haspopup="dialog"
       onClick={props.onPress}
     >
       <span class={styles.nextTime}>{time}</span>
@@ -230,7 +229,9 @@ export function EveningGrid(props: EveningProps) {
   const model = useHomeModel();
   const { format } = useTranslator();
   const { scoped } = useFocusEngine();
-  const now = useStore(minuteOf(useApp().clock));
+  const { clock, overlays } = useApp();
+  const now = useStore(minuteOf(clock));
+  const sheet = useMemo(() => eveningSheet(model, clock), [model, clock]);
   const programmes = useStore(model.evening.programmes);
   const track = useRef<HTMLDivElement>(null);
   const evening = useMemo(
@@ -318,6 +319,7 @@ export function EveningGrid(props: EveningProps) {
                       order={i}
                       off={off}
                       awake={awake}
+                      onSheet={(row) => openChannelSheet(overlays, sheet, row)}
                     />
                   </FocusZone>
                 </div>

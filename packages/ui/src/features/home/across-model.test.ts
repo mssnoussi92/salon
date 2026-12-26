@@ -19,7 +19,7 @@ import {
   type Household,
   type MemberContent,
 } from './household.test-support.ts';
-import { accountOf, cardKey } from './rows.ts';
+import { accountOf, cardKey, isGrouped } from './rows.ts';
 import {
   ACCOUNT,
   episode,
@@ -243,6 +243,25 @@ describe('the rows, from every taking-part account (US-69 AC3)', () => {
       MAIN.id,
       BACKUP.id,
     ]);
+  });
+
+  it('its sheet plays another of its sources, and takes its star off every account', async () => {
+    const home = household([
+      main({ live: [favourite('live', '7', { title: 'News' })] }),
+      backup({ live: [favourite('live', '70', { title: 'News' })] }),
+    ]);
+    const { model, row, player } = start(home);
+    await tick();
+    const [news] = row('channels');
+    if (news === undefined || !isGrouped(news)) throw new Error('one channel');
+    const second = news.sources[1];
+    if (second === undefined) throw new Error('two sources');
+    model.playFrom(news, second);
+    const ctx = player.play.mock.lastCall?.[1];
+    expect(ctx).toMatchObject({ accountId: BACKUP.id, zapList: { index: 0 } });
+    expect(ctx?.zapList?.entries.map(({ accountId }) => accountId)).toEqual([BACKUP.id]);
+    model.unstar(news);
+    expect(home.setFavourite).toHaveBeenCalledExactlyOnceWith(news, false);
   });
 
   it('a star on another screen changes the channels, and only then', async () => {

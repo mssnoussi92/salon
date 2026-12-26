@@ -395,6 +395,52 @@ describe('the evening grid (05 §2.17)', () => {
     expect(ctx?.zapList).toMatchObject({ listId: 'favourites', index: 1 });
   });
 
+  /** The sheet's rows, as they say. */
+  const sheetRows = (): (string | null)[] =>
+    [...document.querySelectorAll('[role="dialog"] button')].map((row) => row.textContent);
+
+  it('OK on what comes next, or on the plate, opens the channel’s sheet; Back returns there', async () => {
+    const s = await startHome(ALL);
+    s.press('down');
+    await answer(s);
+    for (const [arrow, of] of [
+      ['right', 'next'],
+      ['left', 'now'],
+      ['left', 'plate'],
+    ] as const) {
+      s.press(arrow);
+      expect(s.focused()).toBe(part('7', of));
+      if (of === 'now') continue;
+      s.press('ok');
+      expect(sheetRows()).toEqual(['Watch the channel now', 'Remove from Favourites']);
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('The interview');
+      expect(document.activeElement?.textContent).toBe('Watch the channel now');
+      expect(s.player.play).not.toHaveBeenCalled();
+      s.press('back');
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(s.focused()).toBe(part('7', of));
+    }
+    s.press('ok');
+    s.press('ok');
+    const ctx = s.player.play.mock.lastCall?.[1];
+    expect(ctx?.itemKey).toBe(key('7'));
+    expect(ctx?.zapList).toMatchObject({ listId: 'favourites', index: 0 });
+  });
+
+  it('a channel taken out of the favourites in its sheet leaves; the remote stays in the evening', async () => {
+    const s = await startHome(ALL);
+    s.press('down');
+    await answer(s);
+    s.press('left');
+    s.press('ok');
+    s.press('down');
+    s.press('ok');
+    await flush();
+    expect(s.host.querySelectorAll('[data-row]')).toHaveLength(1);
+    expect(s.focused()).toContain(`s/evening.${key('8')}.`);
+    expect(document.body.textContent).toContain('Channel removed from Favourites');
+  });
+
   it('has 20 rows at most, five on the table: it asks for those, and goes by row', async () => {
     const live = Array.from({ length: 24 }, (_, i) => favourite('live', String(i + 1)));
     const programmes = Object.fromEntries(

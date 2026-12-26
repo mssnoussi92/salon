@@ -134,6 +134,8 @@ export const liveEn = {
   'live.favourite.removed': 'Channel removed from Favourites',
   'live.favourite.unsaved': 'Couldn’t save your favourite. Try again.',
   /** A channel's sheet (05 §4.6), and the laptop's ⋯ that opens it. */
+  /** First in the sheet opened from Home's evening (05 §2.17). */
+  'live.sheet.watch': 'Watch the channel now',
   'live.sheet.add': 'Add to Favourites',
   'live.sheet.remove': 'Remove from Favourites',
   'live.sheet.open': (channel: string) => `Options for ${isolate(channel)}`,
