@@ -4,7 +4,5 @@
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "types": []
   },
-  // platform-android has the same options and no project of its own: ESLint keeps every project in
-  // memory, and one more took it past its 4 GB (AND-03).
-  "include": ["src", "../platform-android/src"]
+  "include": ["src"]
 }

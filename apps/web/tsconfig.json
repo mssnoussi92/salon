@@ -8,5 +8,7 @@
     "jsxImportSource": "preact"
   },
   // vite.config.ts runs in Node: tools/tsconfig.json checks it.
-  "include": ["src"]
+  // platform-android has no project of its own: ESLint keeps every project in memory, and one more took
+  // it past its 4 GB. This one, the only one that imports it, has nearly all of it already (AND-03).
+  "include": ["src", "../../packages/platform-android/src"]
 }
