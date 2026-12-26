@@ -510,7 +510,7 @@ class Core<T> implements PaintedList<T> {
    */
   private keepFirstVisible(swap: Swap, g: Geometry, count: number): void {
     const before = swap.placed;
-    if (before === null) return;
+    if (before === null || (this.props.topStays === true && before.offset <= 0)) return;
     let from = before;
     let to = -1;
     for (let at = 0; at < swap.keys.length && to < 0; at += 1) {

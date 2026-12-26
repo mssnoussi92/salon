@@ -41,6 +41,11 @@ export const browseFr = {
   'browse.source.name': (source: string, n: number) =>
     `Source\u202f: ${source}. ${plural('fr', n, { one: '# source', other: '# sources' })} pour cette catégorie.`,
   'browse.source.title': 'Afficher cette catégorie depuis',
+  'browse.together': (nicknames: string) => `Ensemble\u202f: ${nicknames}`,
+  'browse.movie.many': (nickname: string) =>
+    `«\u00a0${isolate(nickname)}\u00a0» a trop de films ici pour les montrer avec les autres. Choisissez-le dans Depuis.`,
+  'browse.series.many': (nickname: string) =>
+    `«\u00a0${isolate(nickname)}\u00a0» a trop de séries ici pour les montrer avec les autres. Choisissez-le dans Depuis.`,
 
   'browse.wall.rating': (value: string) => `note ${value}`,
   'browse.left': (duration: string) => `Il reste ${duration}`,

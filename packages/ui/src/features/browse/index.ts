@@ -7,10 +7,10 @@
 // own sort order and its own place; a chosen series opens US-33's page through `details`. With two
 // saved accounts or more, both wait for what the accounts have together (US-69), as Home does.
 import { acrossAccounts } from '../../shell/account-routes.ts';
-import type { FeatureModule } from '../../shell/types.ts';
+import type { AppContext, FeatureModule } from '../../shell/types.ts';
 import { createSortMemory } from './sort-memory.ts';
 import type { BrowseDeps, BrowseSection, BrowseShared, SortMemory } from './types.ts';
-import { viewOf } from './views.ts';
+import { several, viewOf } from './views.ts';
 
 export type {
   BrowseAccount,
@@ -39,10 +39,12 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   };
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
-    await look.load();
+    // Asked again beside `acrossAccounts`: the answer is the same one.
+    const lists = await ctx.services.across?.load();
+    await Promise.all([look.load(), lists == null ? undefined : several.load()]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
-    return parts.browseScreen(shared, section, viewOf);
+    return parts.browseScreen(shared, section, viewOf, several);
   });
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {
@@ -53,6 +55,10 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     stage: { tableTop: 270 },
     touchLight: 'section',
     ...screen,
+    // The screen was loaded with one account, and another came since: their model is still to load.
+    stale: (ctx: AppContext) =>
+      screen.stale(ctx) ||
+      ((ctx.services.across?.loaded() ?? null) !== null && several.views.get() === null),
   } as const;
   return {
     id: section.section,

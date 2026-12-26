@@ -38,16 +38,38 @@ export function sortItems(
   order: SortOrder,
   compareTitles: (a: string, b: string) => number,
 ): readonly ItemSummary[] {
+  const compare = compareBy(order, compareTitles);
+  return compare === null ? items : [...items].sort(compare);
+}
+
+/** `order` between two items; null: Provider order. */
+function compareBy(
+  order: SortOrder,
+  compareTitles: (a: string, b: string) => number,
+): ((a: ItemSummary, b: ItemSummary) => number) | null {
   switch (order) {
     case 'provider':
-      return items;
+      return null;
     case 'added':
-      return [...items].sort((a, b) => descending(a.addedAt, b.addedAt));
+      return (a, b) => descending(a.addedAt, b.addedAt);
     case 'rating':
-      return [...items].sort((a, b) => descending(rated(a), rated(b)));
+      return (a, b) => descending(rated(a), rated(b));
     case 'a-z':
-      return [...items].sort((a, b) => compareTitles(a.title, b.title));
+      return (a, b) => compareTitles(a.title, b.title);
   }
+}
+
+const orders = new Map<string, ReturnType<typeof compareBy>>();
+
+/** `compareBy`, the same function for the same order and language: the entry of several accounts asks (US-71). */
+export function orderIn(order: SortOrder, locale: string): ReturnType<typeof compareBy> {
+  const key = `${order} ${locale}`;
+  let compare = orders.get(key);
+  if (compare === undefined) {
+    compare = compareBy(order, titleCollator(locale));
+    orders.set(key, compare);
+  }
+  return compare;
 }
 
 /**

@@ -1,0 +1,558 @@
+// The films and the series of an entry of Salon's own list, by the home server's indexes and by the
+// lists (US-72 PR 6; ADR-0024 §5.1, §6). ./questions.ts says what an index is asked, the smart
+// categories' list (../smart/smart-list.ts) puts the accounts' answers together, newest first, and
+// ./title-reading.ts reads the lists. This says which of the two shows, and when. Main thread.
+//
+// - **The indexes first,** when the companion answers Salon's questions (`features.salonTitles`) and an
+//   account has one. An account without an index, or whose index fails or is silent for 3 s, gives its
+//   lists after the others' titles.
+// - **The lists alone** without a companion, and while no index has given a card for `indexAloneMs`: they
+//   are read then too, and whoever has something to show first has the entry until it is opened anew.
+//   So it never waits for a companion that is slow or away.
+// - **Nothing moves by itself.** The first `aheadCards` cards, and those up to the last one on screen, stay
+//   where they are whatever comes. A newer film of an account that is late waits for `settle`, for the
+//   end of the indexes' titles, or for the next opening, whichever is first.
+//
+//   | What shows | Until | Then |
+//   |---|---|---|
+//   | `asking`: nothing | an index gives cards, or has none; a list gives cards | `index`, `after`; `lists` |
+//   | `index`: its cards | the indexes have no more | `after` |
+//   | `after`: those cards, then the lists of the other accounts | what a library shows changes | `index` |
+//   | `lists`: the lists alone | the entry is left while nobody is among the cards | `asking` |
+//
+// - **One index for accounts with the same lists** (./entry-answers.ts): the others' copies stand behind the
+//   first one's on its card.
+// - **An index file of before** answers less, and is asked all the same: titles without a genre, a year
+//   or a language of their own are then only where their list's name puts them (`alsoIn`), and in no
+//   year. One of the first format answers 404, and its account gives its lists.
+// - Logs carry counts, codes and times: no entry, no title, no account (rule 12).
+import {
+  appError,
+  itemKeyOf,
+  type AccountId,
+  type LibraryKey,
+  type SalonCategoryId,
+  type SmartKind,
+} from '../../domain/index.ts';
+import { derived, writable, type Unsubscribe } from '../../ports/index.ts';
+import { SMART_PAGES } from '../smart/limits.ts';
+import { createSmartList, type SmartList } from '../smart/smart-list.ts';
+import type { SmartCards, SmartPages, SmartVisit } from '../smart/types.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
+import { categoriesShown } from '../sources/shown.ts';
+import type {
+  AccountItem,
+  CategoryGroup,
+  CategoryGroupMember,
+  TitleKind,
+} from '../sources/types.ts';
+import {
+  createEntryAnswers,
+  type AskedTogether,
+  type AsksWhat,
+  type EntryAnswersDeps,
+} from './entry-answers.ts';
+import { SALON_READING } from './limits.ts';
+import { createSameLists, type SameLists } from './same-lists.ts';
+import { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
+import type {
+  SalonEntry,
+  SalonEntryTitles,
+  SalonEntryVisit,
+  SalonRow,
+  SalonTitlesState,
+  SalonTitlesVisit,
+} from './types.ts';
+
+export interface SalonEntryTitlesDeps
+  extends
+    Omit<SalonTitlesDeps, 'rails' | 'view' | 'sameListsOf'>,
+    Omit<EntryAnswersDeps, keyof SalonTitlesDeps>,
+    Pick<EntryAnswersDeps, 'rails' | 'view'> {
+  readonly pages?: Partial<SmartPages>;
+}
+
+type Phase = 'asking' | 'index' | 'after' | 'lists';
+
+const NOBODY: readonly AskedTogether[] = [];
+const NO_LISTS: CategoryGroup = { key: '', name: '', members: [] };
+const LOADING: SalonTitlesState = { s: 'loading' };
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((one, at) => one === b[at]);
+
+/** What a row leaves of an entry: its own lists, and no title but by them. */
+const askedBy = ({ category, where, lists }: SalonEntry, row: SalonRow | null): AsksWhat =>
+  row === null ? { category, where, lists } : { category, where: null, lists: row.lists };
+
+const keyOf = ({ category: { id } }: SalonEntry, row: SalonRow | null): string =>
+  row === null ? id : JSON.stringify([id, row.by]);
+
+export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTitles {
+  const { account, accounts, languages, rails, view, clock, log, replacedSince } = deps;
+  const limits = { ...SALON_READING, ...deps.limits };
+  const pages: SmartPages = {
+    ...SMART_PAGES,
+    ahead: limits.aheadCards,
+    maxCards: limits.maxCards,
+    // Nobody asks for a build here yet, so there is no wait for one to speak of.
+    stayMs: 0,
+    ...deps.pages,
+  };
+  const listsOf = (kind: TitleKind): SameLists =>
+    createSameLists({
+      categories: rails[kind].categories,
+      server: (id) => account(id)?.sourceKey,
+      replacedSince,
+      clock,
+      keptForMs: limits.keptForMs,
+    });
+  const both = (): Readonly<Record<TitleKind, SameLists>> => ({
+    movie: listsOf('movie'),
+    series: listsOf('series'),
+  });
+  const same = { lists: both(), answers: both() };
+  const answers = createEntryAnswers(deps, same, pages.answerMs);
+  const byLists = createSalonTitles({ ...deps, sameListsOf: same.lists });
+  const serverOf = ({ accountId }: AccountItem): string | undefined =>
+    account(accountId)?.sourceKey;
+
+  function createEntry(kind: SmartKind, id: SalonCategoryId, isAdult: boolean) {
+    const startedAt = clock.monotonic();
+    const state = writable<SalonTitlesState>(LOADING);
+    let what: AsksWhat;
+    let phase: Phase = 'asking';
+    /** The person is among the first so many. */
+    let held = 0;
+    /** They were when the entry was left. */
+    let wasHeld = false;
+    let current: object | null = null;
+    let stops: readonly Unsubscribe[] = [];
+    let stopWaiting: Unsubscribe | undefined;
+
+    // --- By the indexes -------------------------------------------------------------------------
+    const together = writable(NOBODY);
+    const togetherOf = (first: AccountId): AskedTogether =>
+      together.get().find((one) => one.first === first) ?? { first, all: [first], request: null };
+    let list: SmartList | undefined;
+    let index: SmartVisit | undefined;
+    let stopIndex: Unsubscribe | undefined;
+    /** Each card with the copies of the accounts that weren't asked. */
+    let withOthers = new WeakMap<TitleCard, TitleCard>();
+
+    /** Libraries whose choices are being read, for `mayShow`. */
+    const awaited = new Set<LibraryKey>();
+
+    // --- By the lists ---------------------------------------------------------------------------
+    let tail: SalonTitlesVisit | undefined;
+    let stopTail: Unsubscribe | undefined;
+    /** What they come after. */
+    let first: readonly TitleCard[] = [];
+
+    function createList(): SmartList {
+      return createSmartList({
+        deps: {
+          ...{ view, accounts, account, languages, clock, log },
+          indexes: {
+            plan: writable([]),
+            refOf: () => null,
+            follow: () => undefined,
+            leave: () => undefined,
+          },
+        },
+        pages,
+        titles: {
+          isThere: () => answers.isThere(),
+          refOf: (one) => answers.refOf(togetherOf(one)),
+          lacksFilters: () => false,
+        },
+        asked: derived([together], ([all]) => all.map((one) => one.first), sameList),
+        of: (one) => answers.of(togetherOf(one.id), what),
+        serverOf,
+        keep: limits.aheadCards,
+        drawEveryMs: limits.drawEveryMs,
+      });
+    }
+
+    /** The accounts with the same lists give the same streams, each under its own login. */
+    function cardOf(card: TitleCard): TitleCard {
+      const known = withOthers.get(card);
+      if (known !== undefined) return known;
+      const [head, ...others] = card.sources.map(
+        (copy): readonly [AccountItem, ...AccountItem[]] => [
+          copy,
+          ...togetherOf(copy.accountId).all.flatMap((accountId): AccountItem[] => {
+            const libraryKey = account(accountId)?.libraryKey;
+            if (accountId === copy.accountId || libraryKey === undefined) return [];
+            const itemKey = itemKeyOf(libraryKey, copy.item.kind, copy.item.id);
+            return [{ ...copy, accountId, libraryKey, itemKey }];
+          }),
+        ],
+      );
+      const more = [...(head?.slice(1) ?? []), ...others.flat()];
+      const isAlone = more.length + 1 === card.sources.length;
+      const now = isAlone ? card : { key: card.key, sources: [card.sources[0], ...more] as const };
+      withOthers.set(card, now);
+      return now;
+    }
+
+    /** Null: its choices are being read, and nobody knows. */
+    function showsAdult(libraryKey: LibraryKey): boolean | null {
+      const { loaded, showAdult } = languages.of(libraryKey).state.get();
+      return loaded ? showAdult : null;
+    }
+
+    /** By the choices of now: the rail says it anew a moment after they change. */
+    function isListShown({
+      visible,
+      accountId,
+      libraryKey,
+      category,
+    }: CategoryGroupMember): boolean {
+      const choices = languages.of(libraryKey).state.get();
+      if (!visible) return false;
+      if (!choices.loaded) return !isAdult;
+      const all = rails[kind].categories(accountId);
+      return all.length === 0 || categoriesShown(choices, kind, all)(category);
+    }
+
+    /** The entry's lists of the accounts for which no index has answered, or all of them. */
+    function listsLeft(all = false): CategoryGroup | null {
+      const { lists } = what;
+      if (lists === null) return null;
+      const lacking = list?.lacking() ?? [];
+      const given = new Set(
+        all ? [] : together.get().flatMap((one) => (lacking.includes(one.first) ? [] : one.all)),
+      );
+      const members = lists.members.filter((one) => !given.has(one.accountId) && isListShown(one));
+      return members.length === 0 ? null : { ...lists, members };
+    }
+
+    // --- What the screen draws ------------------------------------------------------------------
+    /**
+     * Titles marked adult show while each library that gives them shows them, and nobody guesses. The
+     * lists have this rule themselves (`mayShow`, ./reading.ts), once they are asked.
+     */
+    function mayShow(): boolean {
+      if (!isAdult) return true;
+      const libraryOf = (id: AccountId): readonly LibraryKey[] => {
+        const known = account(id)?.libraryKey;
+        return known === undefined ? [] : [known];
+      };
+      const giving =
+        phase === 'lists' ? [] : together.get().flatMap(({ all }) => all.flatMap(libraryOf));
+      const listed = (what.lists?.members ?? []).map(({ libraryKey }) => libraryKey);
+      const unread = [...giving, ...listed].filter((one) => showsAdult(one) === null);
+      for (const libraryKey of unread) {
+        if (awaited.has(libraryKey)) continue;
+        awaited.add(libraryKey);
+        void languages
+          .of(libraryKey)
+          .ready()
+          .then(() => {
+            // A task later: a switch may have moved the library meanwhile, and it is then asked again.
+            clock.after(0, () => {
+              awaited.delete(libraryKey);
+              if (current !== null) changed();
+            });
+          });
+      }
+      return unread.length === 0 && giving.every((one) => showsAdult(one) === true);
+    }
+
+    function indexState(now: SmartCards): SalonTitlesState {
+      if (now.s !== 'ready') return LOADING;
+      const rows = now.cards.map(cardOf);
+      const lists = listsLeft()?.members.length ?? 0;
+      const isNear = rows.length < held + limits.aheadCards;
+      const rest =
+        now.end === 'more'
+          ? isNear
+            ? 'coming'
+            : 'below'
+          : now.end === 'cut' || rows.length >= limits.maxCards
+            ? 'over'
+            : 'none';
+      return {
+        s: 'ready',
+        rows: phase === 'after' ? first : rows,
+        reading: { read: 0, lists, rest },
+        notes: [],
+        ...(now.waiting > 0 && phase === 'index' ? { waiting: now.waiting } : {}),
+      };
+    }
+
+    /** An index was read to a bound, and has more: the lists behind it don't make the entry whole. */
+    function orOver(now: SalonTitlesState): SalonTitlesState {
+      const given = phase === 'after' ? index?.state.get() : undefined;
+      const isCut = given?.s === 'ready' && given.end === 'cut';
+      if (!isCut || now.s !== 'ready' || now.reading.rest !== 'none') return now;
+      return { ...now, reading: { ...now.reading, rest: 'over' } };
+    }
+
+    function draw(): void {
+      if (current === null) return;
+      let next: SalonTitlesState;
+      if (phase === 'asking' || !mayShow()) next = LOADING;
+      else if (tail !== undefined) next = orOver(tail.state.get());
+      else if (phase === 'lists') {
+        // No index answers, and no name says it.
+        const [one] = accounts.get();
+        const error = appError('COMPANION_UNAVAILABLE', 'search');
+        next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error };
+      } else next = index === undefined ? LOADING : indexState(index.state.get());
+      if (next.s === 'loading' && state.get().s === 'loading') return;
+      state.set(next);
+    }
+
+    function closeTail(): void {
+      stopTail?.();
+      stopTail = undefined;
+      tail?.close();
+      tail = undefined;
+    }
+
+    function openTail(lists: CategoryGroup, after: readonly TitleCard[]): void {
+      closeTail();
+      if (!sameList(first, after)) first = after;
+      tail = byLists.open(kind, lists, first);
+      tail.hold(held);
+      stopTail = tail.state.subscribe(onTail);
+      onTail();
+    }
+
+    function onTail(): void {
+      const now = tail?.state.get();
+      if (phase !== 'asking') draw();
+      else if (now?.s === 'ready' && now.rows.length > 0) settleOn('lists');
+    }
+
+    function settleOn(next: Phase): void {
+      phase = next;
+      stopWaiting?.();
+      stopWaiting = undefined;
+      draw();
+    }
+
+    /** The indexes have no more to give, or none answers: the other accounts' lists. */
+    function goAfter(cards: readonly TitleCard[]): void {
+      const lists = listsLeft();
+      phase = cards.length === 0 && lists !== null ? 'lists' : 'after';
+      if (lists === null) {
+        closeTail();
+        if (!sameList(first, cards)) first = cards;
+      } else openTail(lists, cards);
+      settleOn(phase);
+    }
+
+    function onIndex(now: SmartCards): void {
+      if (current === null || phase === 'lists') return;
+      if (now.s === 'loading') {
+        // Nothing that it gave shows any more, and it is asked again.
+        if (phase === 'asking') return;
+        closeTail();
+        settleOn('index');
+      } else if (now.s !== 'ready') {
+        if (listsLeft(true) === null) settleOn('lists');
+        else goAfter([]);
+      } else if (now.end === 'more') {
+        if (now.cards.length === 0) return;
+        closeTail();
+        settleOn('index');
+      } else if (now.cards.length >= limits.maxCards) {
+        closeTail();
+        settleOn('index');
+      } else {
+        goAfter([...now.cards, ...(list?.above() ?? [])].map(cardOf));
+      }
+    }
+
+    // --- The visit ------------------------------------------------------------------------------
+    /** Who is asked now. True: it isn't as before. */
+    function gather(): boolean {
+      const now = answers.whoIsAsked(what);
+      if (JSON.stringify(now) === JSON.stringify(together.get())) return false;
+      withOthers = new WeakMap();
+      together.set(now);
+      return true;
+    }
+
+    /** The indexes are asked, and the lists read beside them when they are slow. */
+    function ask(): void {
+      phase = 'asking';
+      gather();
+      if (together.get().length === 0) {
+        list?.drop();
+        list = undefined;
+        const lists = listsLeft(true);
+        phase = 'lists';
+        if (lists !== null) openTail(lists, []);
+        draw();
+        return;
+      }
+      list ??= createList();
+      const visit = list.open();
+      index = visit;
+      stopIndex?.();
+      stopIndex = visit.state.subscribe(onIndex);
+      // It is in order again, unless the person comes back among the cards.
+      if (!wasHeld) visit.settle();
+      onIndex(visit.state.get());
+      if (phase !== 'asking') return;
+      stopWaiting = clock.after(limits.indexAloneMs, () => {
+        const lists = listsLeft(true);
+        if (phase === 'asking' && lists !== null) openTail(lists, []);
+      });
+    }
+
+    function goOnByLists(): boolean {
+      const lists = phase === 'lists' && wasHeld ? listsLeft(true) : null;
+      if (lists === null) return false;
+      openTail(lists, first);
+      draw();
+      return true;
+    }
+
+    /** The rail has the entry anew, or what a library shows has changed. */
+    function changed(): void {
+      if (phase === 'lists') {
+        const lists = listsLeft(true);
+        if (lists === null) closeTail();
+        else if (tail === undefined) openTail(lists, []);
+        else tail.update(lists);
+        draw();
+        return;
+      }
+      if (index === undefined) return;
+      const before = together.get();
+      const now = answers.whoIsAsked(what);
+      const isKept = before.every((one) =>
+        now.some((next) => JSON.stringify(next) === JSON.stringify(one)),
+      );
+      // Those that come after the indexes had ended give their lists, so that nothing moves.
+      if (phase === 'after' && isKept) {
+        const lists = listsLeft();
+        if (lists === null) closeTail();
+        else if (tail === undefined) openTail(lists, first);
+        else tail.update(lists);
+        draw();
+        return;
+      }
+      if (now.length === 0) {
+        closeTail();
+        ask();
+        return;
+      }
+      const wereAsked = together.get().map((one) => one.first);
+      const isOther = gather();
+      if (tail !== undefined) tail.update(listsLeft(phase === 'asking') ?? NO_LISTS);
+      // Other accounts are asked by themselves.
+      if (
+        isOther &&
+        sameList(
+          wereAsked,
+          together.get().map((one) => one.first),
+        )
+      )
+        list?.askAgain();
+      else draw();
+    }
+
+    function close(): void {
+      wasHeld = held > 0;
+      held = 0;
+      current = null;
+      for (const stop of stops) stop();
+      stops = [];
+      stopWaiting?.();
+      stopWaiting = undefined;
+      closeTail();
+      stopIndex?.();
+      stopIndex = undefined;
+      index?.close();
+      index = undefined;
+    }
+
+    return {
+      id,
+      startedAt,
+      open(entry: SalonEntry, row: SalonRow | null): SalonEntryVisit {
+        const visit = {};
+        if (current !== null) close();
+        current = visit;
+        what = askedBy(entry, row);
+        stops = [languages.onChanged(changed)];
+        if (!goOnByLists()) ask();
+        const whileOpen =
+          <A extends readonly unknown[]>(act: (...args: A) => void) =>
+          (...args: A): void => {
+            if (current === visit) act(...args);
+          };
+        return {
+          state: { get: () => state.get(), subscribe: (listener) => state.subscribe(listener) },
+          update: whileOpen((next: SalonEntry, nextRow: SalonRow | null = null) => {
+            what = askedBy(next, nextRow);
+            changed();
+          }),
+          hold: whileOpen((count: number) => {
+            held = count;
+            if (tail !== undefined) tail.hold(count);
+            else if (phase === 'index') {
+              index?.hold(count);
+              // More than there are, as a grid that finds its place again.
+              index?.need(count);
+              draw();
+            }
+          }),
+          settle: whileOpen(() => {
+            if (phase !== 'index') return;
+            held = 0;
+            index?.settle();
+          }),
+          retry: whileOpen(() => {
+            if (tail !== undefined) tail.retry();
+            else if (index === undefined) ask();
+            else {
+              if (phase === 'lists') phase = 'asking';
+              index.retry();
+              onIndex(index.state.get());
+              draw();
+            }
+          }),
+          close: whileOpen(close),
+        };
+      },
+      drop() {
+        if (current !== null) close();
+        list?.drop();
+        list = undefined;
+      },
+    };
+  }
+
+  let kept: { readonly key: string; readonly entry: ReturnType<typeof createEntry> } | undefined;
+
+  function forget(): void {
+    kept?.entry.drop();
+    kept = undefined;
+    byLists.forget();
+  }
+
+  /** It isn't too old, and its accounts are those of then. */
+  const isGood = (startedAt: number, { lists }: SalonEntry): boolean =>
+    clock.monotonic() - startedAt < limits.keptForMs &&
+    !(lists?.members ?? []).some(({ accountId }) => replacedSince(accountId, startedAt));
+
+  return {
+    open(entry, row = null) {
+      const { id, kind, about } = entry.category;
+      const key = keyOf(entry, row);
+      if (kept?.key !== key || !isGood(kept.entry.startedAt, entry)) {
+        forget();
+        kept = { key, entry: createEntry(kind as SmartKind, id, about === 'adult') };
+      }
+      return kept.entry.open(entry, row);
+    },
+    forget,
+  };
+}
