@@ -215,8 +215,13 @@ export function createShell(options: ShellOptions): Shell {
 
   const back = (): BackOutcome => {
     let outcome: BackOutcome = 'root';
+    const inside = stage.parts.titleLine.get()?.onBack;
     if (overlays.closeTopDialog()) outcome = 'overlay';
-    else if (climbs()) {
+    else if (typeof inside === 'function') {
+      // Touch: a step inside the page, as the title line's ‹ Back.
+      inside();
+      outcome = 'screen';
+    } else if (climbs()) {
       // From a section: its top, with the top line focused; the next Back goes to Home (05 §5.2 row 7).
       options.engine.focus(HEADER_SCOPE);
       outcome = 'top-line';

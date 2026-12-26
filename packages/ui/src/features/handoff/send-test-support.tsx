@@ -16,9 +16,9 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModule } from '../../shell/types.ts';
@@ -42,7 +42,10 @@ export function deferred<T>(): {
 }
 
 // The screen's chunk, before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./send-screen.tsx'));
+warmUp(
+  () => import('./send-screen.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -206,7 +209,7 @@ export interface SendOptions {
   readonly uiMode?: UiMode;
   /** The window's width in CSS px. Default happy-dom's 1024. */
   readonly width?: number;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   /** The shell's root: Home (default) or Welcome, as the root picks with no saved account. */
   readonly root?: '/home' | '/welcome';
   /** Where the screen opens from: Accounts (default), or the address bar (the TV's QR code). */
@@ -272,7 +275,7 @@ export async function startSend(
   options: SendOptions = {},
 ): Promise<SendHarness> {
   if (options.width !== undefined) setWindowWidth(options.width);
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({ detected: options.uiMode ?? 'desktop' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
@@ -286,6 +289,7 @@ export async function startSend(
     ui,
     features: [STAND_INS, sendToTvFeature(deps)],
     root: options.root ?? '/home',
+    header: { account: { active: writable(null) } },
     address: { read: () => (fromAddress ? `#${path}` : ''), write: () => undefined },
     engine,
     focus: engineFocusKeeper(engine, document),
@@ -321,7 +325,7 @@ export async function startSend(
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
+    heading: () => host.querySelector('h1')?.textContent ?? undefined,
     path: () => shell.context.navigation.path.get(),
     focused() {
       const id = engine.focused.get()?.id;

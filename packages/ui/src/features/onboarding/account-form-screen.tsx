@@ -1,10 +1,8 @@
 // The account form (S02; US-02, 05 §4.2): the paste box (not on TV; US-03), Server address,
-// Username, Password with Show, and Check account, in one column (US-02 AC5). Two places:
-// - its own page at `/accounts/new` (the TV welcome's Add an account; 05 §4.2 TV wireframe): ‹ Back
-//   at the top start, "Add an account", how the remote types, the form;
-// - inside the phone and desktop welcome (US-01; 05 §4.2 phone wireframe): "Add your IPTV
-//   account", what Salon is, the form; the welcome gives the page, its name, About and the
-//   disclaimer.
+// Username, Password with Show, and Check account, in one column (US-02 AC5), on its own page at
+// `/accounts/new` (Welcome's Add an account, Accounts' too): the title, how to type, the form. On
+// touch the title and ‹ Back are the frame's, Check account is in the slot, and a provider's error
+// takes the place of the first line, over the fields as they were typed (UI-19a).
 // The field rules (05 §4.2): the server's clean-up is visible (the cleaned address and what
 // changed, under the field); Check account stays disabled, and focusable on TV, until all three
 // fields are filled, and names the missing ones (AC4); a refused value shows under its field with
@@ -14,7 +12,7 @@
 // Enter/Done ends editing and opens the next field, and after the password goes to Check account
 // with the keyboard closed; while a field is edited on the page, the form shifts up so the field
 // sits in the top third of the screen, above the TV's keyboard. WSK-02: a line says where the
-// account is kept; the welcome's form says why the saved account didn't open.
+// account is kept.
 // Smart paste (US-03; 05 §4.2): the fields a paste filled are lit for a moment and named under the
 // paste box (or under the server field, for a link pasted there), and the focus goes to the first
 // field still empty (AC2), or to Check account: nothing is checked before it is pressed (AC1).
@@ -28,7 +26,7 @@
 // lead line, above the fields: one Up from the server field, which keeps the initial focus. Not in
 // replace mode, and not without the companion.
 import { parseAccountId, type FieldErrorCode } from '@salon/core/domain';
-import { writable, type ReadableStore, type WritableStore } from '@salon/core/ports';
+import { writable, type UiMode, type WritableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -42,31 +40,28 @@ import type { MessageKey, Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { pageReveal } from '../../shell/page-reveal.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
+import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import styles from './account-form.module.css';
 import {
   createAccountFormModel,
   missingFields,
   noteFrom,
+  saving,
   type AccountFormModel,
   type FormMode,
   type PasteNote,
   type ServerHint,
 } from './account-form-model.ts';
-import { CheckCard } from './check-card.tsx';
+import { CheckCard, CheckProblem } from './check-card.tsx';
 import { PASTE_AGAIN, PasteBox, pasteHow, PasteWaitNote, stillAtPaste } from './paste-box.tsx';
-import type {
-  AccountFormDeps,
-  AccountKeeping,
-  FormSlotModel,
-  KeptFields,
-  LoginField,
-  WelcomeProblem,
-} from './types.ts';
+import type { AccountFormDeps, AccountKeeping, KeptFields, LoginField } from './types.ts';
 
 /** The server field's placeholder, the same in every language (US-01 AC3). */
 const EXAMPLE_SERVER = 'http://provider.example:8080';
@@ -90,12 +85,6 @@ const FIELD_WORDS = {
   },
 } as const satisfies Record<LoginField, Record<FieldErrorCode, MessageKey>>;
 
-/** Why the welcome's form opened although an account was saved (WSK-02), in words. */
-const PROBLEM_WORDS = {
-  'storage-lost': 'onboarding.welcome.lost',
-  'not-opened': 'onboarding.form.notopened',
-} as const satisfies Record<WelcomeProblem, MessageKey>;
-
 /** Where the account is kept, in words (WSK-02). */
 const KEEPING_WORDS = {
   device: 'onboarding.form.saved',
@@ -110,11 +99,12 @@ const PASTE_FORMATS = [
 ] as const satisfies readonly MessageKey[];
 
 /** The zone the form is entered by: the first empty field (05 §5.4), or Check account. */
-function firstStop(missing: readonly LoginField[], tv: boolean): string {
-  // All three empty on the phone and desktop: the paste box first, the easiest way in (05 §4.2).
-  if (!tv && missing.length === 3) return 'paste';
+function firstStop(missing: readonly LoginField[], mode: UiMode): string {
+  // All three empty on the desktop: the paste box first, the easiest way in (05 §4.2). Not on touch:
+  // a field's box takes the focus without its keyboard, which the paste box would open at once.
+  if (mode === 'desktop' && missing.length === 3) return 'paste';
   const [first] = missing;
-  if (first === undefined) return 'submit';
+  if (first === undefined) return mode === 'touch' ? 'password-row' : 'submit';
   return first === 'password' ? 'password-row' : first;
 }
 
@@ -172,14 +162,18 @@ function PasteNoteText({ note, onAgain }: PasteNoteProps) {
 /** The fields, Check account, and where the account is kept. */
 function FormBody({ model, keeping }: BodyProps) {
   const { t } = useTranslator();
-  const tv = useUiMode() === 'tv';
+  const ui = useUiMode();
+  const tv = ui === 'tv';
+  const touch = ui === 'touch';
   const { engine, scoped } = useFocusEngine();
+  /** Check account: in the slot on touch (05 §4.2), else at the column's foot. */
+  const submitId = touch ? `${TABLE_SCOPE}/submit` : scoped('submit');
   const { fields, errors, hint, paste, pasteNote, highlight, status } = useStore(model.state);
   const missing = missingFields(fields);
   const checking = status.s === 'checking';
   const root = useRef<HTMLDivElement>(null);
   // The first stop, as the form opened: the zone's entry rule (05 §5.4).
-  const [entry] = useState(() => firstStop(missing, tv));
+  const [entry] = useState(() => firstStop(missing, ui));
   // The server field's text before an input event, to tell a paste from typing.
   const serverBefore = useRef(fields.server);
   serverBefore.current = fields.server;
@@ -198,7 +192,7 @@ function FormBody({ model, keeping }: BodyProps) {
   // After the password, Check account with the keyboard closed (05 §4.2); on the phone and
   // desktop, Enter there also checks, as a web form does, once the three are filled.
   const afterPassword = (): void => {
-    engine.focus(scoped('submit'));
+    engine.focus(submitId);
     if (!tv && missingFields(model.state.get().fields).length === 0) model.submit();
   };
 
@@ -211,15 +205,15 @@ function FormBody({ model, keeping }: BodyProps) {
     if (pasteNote?.s === 'unknown' && atAgain) engine.focus(scoped('paste'));
     if (pasteNote?.s !== 'filled' || (pasteNote.late && !atPaste)) return;
     const [first] = pasteNote.missing;
-    if (first === undefined) engine.focus(scoped('submit'));
+    if (first === undefined) engine.focus(submitId);
     else editField(first);
   }, [pasteNote, engine, scoped]);
   // Back from the check card (US-04; 05 §5.4): the form as it was typed, the focus on Check
   // account, or on the field Edit details names (the username after a refused login).
   const back = status.s === 'editing' ? status.at : undefined;
   useEffect(() => {
-    if (back !== undefined) engine.focus(scoped(back));
-  }, [back, engine, scoped]);
+    if (back !== undefined) engine.focus(back === 'submit' ? submitId : scoped(back));
+  }, [back, engine, scoped, submitId]);
   // Values refused while Check account had the focus (the account split, US-02 AC4): the focus
   // goes to the first one, whose message is under it (05 §4.14.1). A field left with a refused
   // value keeps the focus where the user took it.
@@ -227,10 +221,10 @@ function FormBody({ model, keeping }: BodyProps) {
     const first = (['server', 'username', 'password'] as const).find(
       (field) => errors[field] !== undefined,
     );
-    if (first !== undefined && engine.focused.get()?.id === scoped('submit')) {
+    if (first !== undefined && engine.focused.get()?.id === submitId) {
       engine.focus(scoped(first));
     }
-  }, [errors, engine, scoped]);
+  }, [errors, engine, scoped, submitId]);
 
   const errorOf = (field: LoginField): string | undefined => {
     const code = errors[field];
@@ -245,6 +239,21 @@ function FormBody({ model, keeping }: BodyProps) {
     serverBefore.current = target.value;
     if (how !== null) model.pasteServer(target.value);
   };
+  const why = missing.length === 0 ? undefined : t('onboarding.form.missing', missing);
+  useTableSlot(
+    touch
+      ? {
+          overKeyboard: true,
+          main: {
+            id: 'submit',
+            icon: 'check',
+            label: t(checking ? 'onboarding.form.checking' : 'onboarding.form.submit'),
+            disabled: checking || why !== undefined,
+            onPress: () => model.submit(),
+          },
+        }
+      : null,
+  );
   // Leaving the paste box for a button reads what was typed in it: its note waits for the click.
   const note = useStill(pasteNote);
   const from = noteFrom(note);
@@ -320,21 +329,22 @@ function FormBody({ model, keeping }: BodyProps) {
             />
           </FocusZone>
         </Slot>
-        <div class={styles.check}>
-          <Button
-            id="submit"
-            variant="primary"
-            label={t('onboarding.form.submit')}
-            class={styles.submit}
-            disabled={missing.length > 0}
-            {...withText(
-              'reason',
-              missing.length === 0 ? undefined : t('onboarding.form.missing', missing),
-            )}
-            loading={checking}
-            onPress={() => model.submit()}
-          />
-        </div>
+        {touch ? (
+          why !== undefined && <p class={styles.why}>{why}</p>
+        ) : (
+          <div>
+            <Button
+              id="submit"
+              variant="primary"
+              label={t('onboarding.form.submit')}
+              class={styles.submit}
+              disabled={why !== undefined}
+              {...withText('reason', why)}
+              loading={checking}
+              onPress={() => model.submit()}
+            />
+          </div>
+        )}
         {checking && <Notice live text={t('onboarding.form.checking')} />}
       </FocusZone>
       <p class={styles.keeping}>{t(KEEPING_WORDS[keeping])}</p>
@@ -418,7 +428,12 @@ function useTvLift(tv: boolean) {
       from.getBoundingClientRect().top +
       edited.getBoundingClientRect().bottom -
       moved.getBoundingClientRect().top;
-    setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+    // Under a table as low as the check card's, the top third is the wall: then the field's label
+    // stands right under the edge, still in the upper half.
+    const block = edited.parentElement?.parentElement;
+    const tall = edited.getBoundingClientRect().bottom - (block?.getBoundingClientRect().top ?? 0);
+    const edge = from.closest('main')?.getBoundingClientRect().top ?? 0;
+    setLift(Math.max(0, Math.ceil(bottom - Math.max(view.innerHeight / 3, edge + tall + 16))));
   }, [edited, pressed, pressing]);
   return {
     outer,
@@ -482,13 +497,16 @@ function PageBody({
   receive,
 }: PlaceProps & { readonly mode: FormMode; readonly receive: ReceiveEntry | undefined }) {
   const { t } = useTranslator();
-  const tv = useUiMode() === 'tv';
+  const ui = useUiMode();
+  const tv = ui === 'tv';
+  const { status } = useStore(model.state);
   if (mode.s === 'loading') return <LoadingLine text={t('onboarding.replace.loading')} />;
   if (mode.s === 'missing') {
     return (
       <EmptyState
         text={t('onboarding.replace.missing')}
         secondary={t('onboarding.replace.missing.secondary')}
+        action={{ id: 'leave', label: t('onboarding.form.back'), onPress: () => model.back() }}
       />
     );
   }
@@ -498,7 +516,11 @@ function PageBody({
       : t(tv ? 'onboarding.form.lead.tv' : 'onboarding.form.lead');
   return (
     <>
-      <p class={styles.lead}>{lead}</p>
+      {ui === 'touch' && status.s === 'failed' ? (
+        <CheckProblem model={model} status={status} />
+      ) : (
+        <p class={styles.lead}>{lead}</p>
+      )}
       {tv && mode.s === 'add' && <ReceiveLine entry={receive} />}
       <FormBody model={model} keeping={keeping} />
     </>
@@ -506,9 +528,9 @@ function PageBody({
 }
 
 /**
- * The form on its own page (`/accounts/new`, `/accounts/:id/replace`): ‹ Back, the title, how to
- * type, the form; or its check card (US-04), whose nickname the lift keeps above the TV keyboard
- * too.
+ * The form on its own page (`/accounts/new`, `/accounts/:id/replace`): the title, how to type, the
+ * form; or its check card (US-04), whose nickname the lift keeps above the TV keyboard too. On touch
+ * the check's message stands over the form instead of taking its place.
  */
 function FormPage({
   model,
@@ -516,9 +538,11 @@ function FormPage({
   receive,
 }: PlaceProps & { readonly receive?: ReceiveEntry | undefined }) {
   const { t } = useTranslator();
-  const tv = useUiMode() === 'tv';
-  const { outer, inner, lift, onFocusIn, onFocusOut } = useTvLift(tv);
-  const card = useStore(model.card);
+  const ui = useUiMode();
+  const { outer, inner, lift, onFocusIn, onFocusOut } = useTvLift(ui === 'tv');
+  const { status } = useStore(model.state);
+  const onCard = useStore(model.card);
+  const card = ui === 'touch' ? status.s === 'checked' : onCard;
   const mode = useStore(model.mode);
   const { engine, scoped } = useFocusEngine();
   // US-08: the replaced account read, its form shows; the focus enters it (05 §5.4: Username).
@@ -527,7 +551,7 @@ function FormPage({
     if (ready) engine.focus(scoped('form'));
   }, [ready, engine, scoped]);
   return (
-    <section class={cx(styles.page, !tv && styles.pageNarrow)}>
+    <section class={cx(styles.page, ui !== 'tv' && styles.pageNarrow, card && styles.cardPage)}>
       <div ref={outer}>
         <div
           ref={inner}
@@ -536,22 +560,20 @@ function FormPage({
           onFocusIn={onFocusIn}
           onFocusOut={onFocusOut}
         >
-          <FocusZone id="page" layout="column" defaultChild="form">
+          {/* A save that runs from the check's message holds Back, as it does on the card. */}
+          <FocusZone id="page" layout="column" defaultChild="form" onBack={() => saving(status)}>
             {card ? (
               <CheckCard model={model} keeping={t(KEEPING_WORDS[keeping])} />
             ) : (
               <>
-                <FocusZone id="top" layout="row" order={0} class={styles.top}>
-                  <Button
-                    id="back"
-                    label={t('onboarding.form.back')}
-                    icon="back"
-                    variant="ghost"
-                    class={styles.back}
-                    onPress={() => model.back()}
-                  />
-                </FocusZone>
-                <h1 class={styles.title}>{titleOf(mode, t)}</h1>
+                <PageTop
+                  mode={ui}
+                  title={titleOf(mode, t)}
+                  onBack={() => {
+                    if (!saving(status)) model.back();
+                  }}
+                  inside
+                />
                 <PageBody model={model} keeping={keeping} mode={mode} receive={receive} />
               </>
             )}
@@ -562,43 +584,16 @@ function FormPage({
   );
 }
 
-interface InWelcomeProps extends PlaceProps {
-  readonly problem: ReadableStore<WelcomeProblem | null>;
-}
-
-/**
- * The form in the phone and desktop welcome (05 §4.2 phone wireframe): the welcome is its page. The
- * check card takes the welcome's whole column (05 §4.2 "Phone · Check card").
- */
-function FormInWelcome({ model, keeping, problem: problems }: InWelcomeProps) {
-  const { t } = useTranslator();
-  const problem = useStore(problems);
-  const card = useStore(model.card);
-  if (card) return <CheckCard model={model} keeping={t(KEEPING_WORDS[keeping])} />;
-  return (
-    <section>
-      <h1 class={styles.title}>{t('onboarding.form.title.welcome')}</h1>
-      <p class={styles.lead}>{t('onboarding.form.intro')}</p>
-      {problem !== null && (
-        <div class={styles.problem}>
-          <Notice text={t(PROBLEM_WORDS[problem])} />
-        </div>
-      )}
-      <FormBody model={model} keeping={keeping} />
-    </section>
-  );
-}
-
 /** The model of one form: the session's, with what the feature keeps (index.ts). */
 function formModel(
   deps: AccountFormDeps,
   kept: WritableStore<KeptFields>,
 ): ScreenModule<AccountFormModel>['createModel'] {
-  return (ctx) => createAccountFormModel(ctx, deps.session, kept);
+  return (ctx) => createAccountFormModel(ctx, deps.session, kept, undefined, deps.send);
 }
 
 /**
- * The form's own page (`/accounts/new`): the TV welcome's Add an account opens it; with the
+ * The form's own page (`/accounts/new`): Welcome's Add an account opens it; with the
  * companion, it offers Receive from my phone above the fields (TV).
  */
 export function accountFormPage(
@@ -631,20 +626,6 @@ export function accountReplacePage(
     },
     View: ({ model }: ScreenProps<AccountFormModel>) => (
       <FormPage model={model} keeping={keeping} />
-    ),
-  });
-}
-
-/** The form as the phone and desktop welcome's slot (US-01; 05 §4.1), with its card (US-04). */
-export function accountFormInWelcome(
-  deps: AccountFormDeps,
-  kept: WritableStore<KeptFields>,
-): ScreenModule<FormSlotModel> {
-  const { keeping, problem } = deps.session;
-  return defineScreen({
-    createModel: formModel(deps, kept),
-    View: ({ model }: ScreenProps<AccountFormModel>) => (
-      <FormInWelcome model={model} keeping={keeping} problem={problem} />
     ),
   });
 }

@@ -119,17 +119,14 @@ describe('Send to TV in Accounts (US-05b; 05 §4.4)', () => {
     expect(labels(none.host)).not.toContain('Send to TV');
   });
 
-  it('the phone: an icon named Send to TV beside + Add; French says Envoyer vers la TV', async () => {
+  it('the phone: Send to TV on the page, Add account in the slot; French says Envoyer vers la TV', async () => {
     const phone = await startAccounts(two(), {
       send: entry(true).send,
       uiMode: 'touch',
       width: 412,
     });
-    const icon = [...phone.host.querySelectorAll('button')].find(
-      (b) => b.getAttribute('aria-label') === 'Send to TV',
-    );
-    expect(icon).toBeDefined();
-    expect(plain(icon?.textContent)).toBe('');
+    expect(labels(phone.host)).toContain('Send to TV');
+    expect(phone.shell.context.stage?.parts.slot.get()?.main?.label).toBe('Add account');
     stopAccounts();
     const fr = await startAccounts(two(), { send: entry(true).send, locale: 'fr-FR' });
     expect(labels(fr.host)).toContain('Envoyer vers la TV');

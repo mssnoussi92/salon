@@ -71,8 +71,6 @@ describe('the code (05 §4.3.2: six boxes that behave as one field)', () => {
   it('digits only, six at most: a paste of "482 913" fills all six; the button says what is missing', async () => {
     const s = await startSend(two());
     expect(s.heading()).toBe('Send to TV');
-    // A screen of its own, without the header.
-    expect(s.host.querySelector('header')).toBeNull();
     const input = s.codeInput();
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('autocomplete')).toBe('one-time-code');

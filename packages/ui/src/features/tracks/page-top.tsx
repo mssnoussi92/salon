@@ -13,12 +13,14 @@ export interface PageTopProps {
   readonly title: string;
   readonly titleId?: string;
   readonly onBack: () => void;
+  /** On touch too, ‹ Back is `onBack`: a step inside the page, not the page before. */
+  readonly inside?: boolean;
 }
 
-export function PageTop({ mode, title, titleId, onBack }: PageTopProps) {
+export function PageTop({ mode, title, titleId, onBack, inside = false }: PageTopProps) {
   const { t } = useTranslator();
   const touch = mode === 'touch';
-  useTitleLine(touch ? { title } : null);
+  useTitleLine(touch ? { title, ...(inside ? { onBack } : {}) } : null);
   if (touch) {
     return (
       <h1 id={titleId} class={UTILITY_CLASSES.visuallyHidden}>

@@ -14,7 +14,6 @@ const OUT: Readonly<Record<OutReason, string>> = {
 export const handoffSendEn = {
   /** The action, and the title (05 §4.3.2). */
   'handoff.send.title': 'Send to TV',
-  'handoff.send.back': 'Back',
   'handoff.send.code': 'Code shown on the TV',
   /** The six boxes' accessible description: one field. */
   'handoff.send.code.hint': 'Six digits',

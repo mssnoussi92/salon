@@ -833,8 +833,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     clock,
     log,
   });
-  // The account form (US-02): its page on TV, and in place in the phone and desktop welcome.
-  const addAccount = accountForm({ session, receive: handoff.formEntry });
+  // The account form (US-02), its check card's Save and send to TV with the companion (US-05b).
+  const addAccount = accountForm({
+    session,
+    receive: handoff.formEntry,
+    ...(handoff.send === null ? {} : { send: handoff.send.entry }),
+  });
   // The Accounts manager (US-06) and the header's account switcher (US-07): every saved account
   // (or the page's one), the form's route for Add account and its replace mode (US-08); Home after
   // a switch, Welcome once the last one is deleted. With two or more, the switcher is the chooser
@@ -842,7 +846,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const accountsDeps = {
     accounts: session.saved,
     ...(several === undefined ? {} : { view: several.view }),
-    add: addAccount.slot.path,
+    add: addAccount.path,
     receive: handoff.entry,
     // Send to TV (US-05b) after Add account and in each account's menu, with the companion.
     ...(handoff.send === null ? {} : { send: handoff.send.entry }),
@@ -884,18 +888,19 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // US-44a's, Show adult categories the library's (US-49), Content languages US-63b's,
     // Diagnostics US-52a's and Data and privacy's actions the root's (US-53).
     features: [
-      // Welcome (US-01): Add an account opens the form (TV); the phone and desktop show it in place.
+      // Welcome (US-01): Add an account opens the form; Try again asks a silent home server.
       onboardingFeature({
-        form: addAccount.slot,
+        form: addAccount.path,
         problem: session.problem,
         receive: handoff.entry,
+        server: { silent: companion.silent, ask: () => companion.start() },
       }),
       addAccount.feature,
       accountsFeature(accountsDeps),
       // Receive from my phone (US-05a): the code, then the accounts received, and Keep.
       receiveFeature(
         handoff.deps({
-          form: addAccount.slot.path,
+          form: addAccount.path,
           welcome: WELCOME_PATH,
           accounts: ACCOUNTS_PATH,
         }),

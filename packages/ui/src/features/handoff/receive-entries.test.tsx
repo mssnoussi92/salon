@@ -1,6 +1,5 @@
 // Where **Receive from my phone** is offered (US-05a; 05 §4.3 "Where it's offered", §4.1, §4.2,
-// §4.4, §5.4): the TV welcome (first and focused, the line under it; a late companion takes the
-// focus only before the first key), the TV add form (above the fields, one Up from the server
+// §4.4, §5.4): the TV welcome (its own tests are in onboarding/welcome.test.tsx), the TV add form (above the fields, one Up from the server
 // field, not in replace mode) and Accounts (before Add account, one Left away). TV mode only, and
 // never while the companion doesn't offer the handoff (US-05 AC7). Home's expiry banner is
 // expiry-banner.test.tsx's.
@@ -14,7 +13,7 @@ import {
   startForm,
   stopForms,
 } from '../onboarding/account-form-test-support.tsx';
-import { settle, startWelcome, stopWelcomes, sync } from '../onboarding/test-support.tsx';
+import { settle, startWelcome, stopWelcomes } from '../onboarding/test-support.tsx';
 
 afterEach(() => {
   stopWelcomes();
@@ -23,25 +22,9 @@ afterEach(() => {
 });
 
 const OPEN = 'Receive from my phone';
-const EASIEST = 'The easiest way: no typing with the remote';
 
-const labels = (host: HTMLElement): (string | null)[] =>
-  [...host.querySelectorAll('main button')].map((b) => b.textContent);
-
-describe('the TV welcome (05 §4.1 "Welcome with the companion")', () => {
-  it('puts Receive from my phone first and focused, the line under it, Add an account under that', async () => {
-    const w = await startWelcome({ uiMode: 'tv', receive: writable(true) });
-    expect(labels(w.host)).toEqual(['About', OPEN, 'Add an account']);
-    expect(w.text()).toContain(EASIEST);
-    expect(w.focused()).toBe('receive');
-    w.press('down');
-    expect(w.focused()).toBe('add');
-    w.press('up');
-    w.press('up');
-    expect(w.focused()).toBe('about');
-  });
-
-  it('OK opens S04; Back comes back to the welcome', async () => {
+describe('the TV welcome (05 §4.1)', () => {
+  it('OK on Receive from my phone opens S04; Back comes back to it', async () => {
     const w = await startWelcome({ uiMode: 'tv', receive: writable(true) });
     w.press('ok');
     await settle();
@@ -49,37 +32,6 @@ describe('the TV welcome (05 §4.1 "Welcome with the companion")', () => {
     w.press('back');
     await settle();
     expect(w.focused()).toBe('receive');
-  });
-
-  it('without the companion, the two-action welcome (US-05 AC7)', async () => {
-    const w = await startWelcome({ uiMode: 'tv', receive: writable(false) });
-    expect(labels(w.host)).toEqual(['About', 'Add an account']);
-    expect(w.text()).not.toContain(EASIEST);
-    expect(w.focused()).toBe('add');
-  });
-
-  it('a companion answering late takes the focus while no key was pressed', async () => {
-    const receive = writable(false);
-    const w = await startWelcome({ uiMode: 'tv', receive });
-    sync(() => receive.set(true));
-    await settle();
-    expect(w.focused()).toBe('receive');
-  });
-
-  it('… and leaves it where it is once a key was pressed', async () => {
-    const receive = writable(false);
-    const w = await startWelcome({ uiMode: 'tv', receive });
-    w.press('up');
-    expect(w.focused()).toBe('about');
-    sync(() => receive.set(true));
-    await settle();
-    expect(w.focused()).toBe('about');
-    expect(labels(w.host)).toContain(OPEN);
-  });
-
-  it('isn’t on the phone or the desktop welcome: receiving there is Later (05 §4.1)', async () => {
-    const w = await startWelcome({ uiMode: 'desktop', receive: writable(true) });
-    expect(labels(w.host)).not.toContain(OPEN);
   });
 });
 

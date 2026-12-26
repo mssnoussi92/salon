@@ -1,4 +1,4 @@
-// tools/unused-styles: what no code uses in the stylesheets (CHORE-CSS-16). A report, not a gate.
+// tools/unused-styles: what no code uses in the stylesheets (CHORE-CSS-16), part of `pnpm verify` (UI-19).
 //   - a class of a module stylesheet that no module importing it names;
 //   - a class the code names and its stylesheet doesn't have (the element gets no class);
 //   - a custom property of tokens.css that no stylesheet and no code reads. Listed only: 05 §2 may
@@ -22,7 +22,9 @@ const found = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map
 
 /** `files`: the sources' text by path from the repository root, `/` between the parts. */
 export function reportStyles(files: ReadonlyMap<string, string>): StyleReport {
-  const text = [...files].map(([file, t]) => [file, t.replace(/\/\*[\s\S]*?\*\//g, '')] as const);
+  const text = [...files].map(
+    ([file, t]) => [file, t.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')] as const,
+  );
   const code = text.filter(([file]) => !file.endsWith('.css'));
   const strings = new Set(code.flatMap(([, t]) => found(t, /['"]([\w-]+)['"]/g)));
   const unused: string[] = [];
@@ -34,7 +36,7 @@ export function reportStyles(files: ReadonlyMap<string, string>): StyleReport {
     for (const [user, t] of code) {
       for (const [, id = '', from = ''] of t.matchAll(/import (\w+) from '(\.[^']+\.css)'/g)) {
         if (posix.join(posix.dirname(user), from) !== file) continue;
-        found(t, new RegExp(`\\b${id}\\.(\\w+)`, 'g')).forEach((name) => named.add(name));
+        found(t, new RegExp(`(?<![\\w./-])${id}\\.(\\w+)`, 'g')).forEach((name) => named.add(name));
         for (const key of found(t, new RegExp(`\\b${id}\\[([^\\]]+)\\]`, 'g'))) {
           if (key.startsWith('`')) {
             const like = new RegExp(`^${key.slice(1, -1).replace(/\$\{[^}]*\}/g, '.*')}$`);

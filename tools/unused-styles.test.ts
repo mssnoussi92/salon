@@ -23,6 +23,15 @@ describe('reportStyles', () => {
     expect(missing).toEqual([`${UI}/a/a.module.css .nmae`]);
   });
 
+  it('takes no file’s name for a class: an import or a comment that names the stylesheet', () => {
+    const { missing } = report({
+      'a/frame.module.css': '.row {}',
+      'a/a.tsx':
+        "// The rows are frame.module.css's.\nimport frame from './frame.module.css';\ncx(frame.row);",
+    });
+    expect(missing).toEqual([]);
+  });
+
   it('takes a class for used when a computed name can be it', () => {
     const { unused } = report({
       'a.module.css': '.danger {} .info {} .never {} .smallWindow {} .smallDoor {}',

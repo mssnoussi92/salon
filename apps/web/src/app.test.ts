@@ -46,7 +46,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ACTIVE, createMemoryStorage, type MemoryStorage } from './accounts.test-support.ts';
 import type { CreateAccountServices } from './accounts.ts';
 import { startApp, type App, type AppParts, type Browser } from './app.ts';
-import { warmUpScreens } from './screens.test-support.ts';
+import { screenName, warmUpScreens, WELCOME } from './screens.test-support.ts';
 import type { WebSession } from './session.ts';
 
 let app: App | undefined;
@@ -258,10 +258,7 @@ function watchedController() {
   };
 }
 
-/** The screen's title. On the laptop Home's is on the wall, a film's or the greeting, and the page has its name. */
-const heading = () =>
-  document.querySelector('#app main section[aria-label="Home"]')?.getAttribute('aria-label') ??
-  document.querySelector('#app h1')?.textContent;
+const heading = screenName;
 /** The open category and its count, in Live TV and Movies: under the wall on a laptop (UI-17, UI-15), the page's own heading on the TV. */
 const listHeading = () =>
   (document.querySelector('#app main section > div > h2')?.textContent ?? heading())?.replace(
@@ -274,9 +271,8 @@ const homeRows = (): string[] =>
 /** The favourite channels' row, by the hour, and when no one says what they show (05 §2.17). */
 const EVENING = /^(On now|Tonight|Favourite channels)$/;
 const html = document.documentElement;
-const LOGIN = 'Add your IPTV account';
-/** The TV welcome's heading, the app's name (US-01). */
-const WELCOME = 'Salon';
+/** The account form's title (US-02), a page of its own (UI-19). */
+const FORM = 'Add an account';
 /** Home's heading (US-16): read by screen readers only, under the header (UI-07). */
 const HOME = 'Home';
 
@@ -321,8 +317,12 @@ const CARD = 'Account check';
  * nickname it offers, the language step's defaults (one press, US-63 AC7) when this host has no
  * choice yet, and Home.
  */
-async function logIn(server = 'http://provider.example:8080', title = LOGIN): Promise<void> {
+async function logIn(server = 'http://provider.example:8080', title = WELCOME): Promise<void> {
   await vi.waitFor(() => expect(heading()).toBe(title), FIRST_CHUNK);
+  if (title === WELCOME) {
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
+  }
   type('Server address', server);
   type('Username', 'USER');
   type('Password', 'PASS');
@@ -351,7 +351,7 @@ describe('startApp', () => {
     const page = browser('');
     await start(page);
     expect(page.writes).toEqual(['#/welcome']);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
   });
 
   it('starts at the login even when the address names a screen: nothing survives a reload', async () => {
@@ -359,24 +359,24 @@ describe('startApp', () => {
     page.location.hash = '#/movies/c/9201';
     await start(page);
     expect(page.writes).toEqual(['#/welcome']);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
   });
 
   it('shows the Staging badge on the :8080 origins only (FND-07)', async () => {
     await start(browser('8080'));
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(document.body.textContent).toContain('Staging');
     await app?.stop();
     document.body.replaceChildren();
 
     await start(browser('80'));
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(document.body.textContent).not.toContain('Staging');
   });
 
   it('speaks the device language: French when it starts with fr (US-61 AC2)', async () => {
     await start(browser('8080', { language: 'fr-FR' }));
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
     expect(document.body.textContent).toContain('Préproduction');
     expect(html.getAttribute('lang')).toBe('fr');
     expect(html.getAttribute('dir')).toBe('ltr');
@@ -385,12 +385,14 @@ describe('startApp', () => {
   it('a chosen interface language applies in place and is the next start’s, from the first paint (UI-09)', async () => {
     const memory = createMemoryStorage();
     const started = await start(browser(''), { storage: memory });
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     const title = document.querySelector('#app h1');
     type('Server address', 'http://provider.example:8080');
 
     await started.shell.context.i18n.choose('fr');
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Ajouter un compte'));
     // The same screen with what was typed (US-61 AC2: without losing the current screen).
     expect(document.querySelector('#app h1')).toBe(title);
     const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
@@ -405,7 +407,7 @@ describe('startApp', () => {
     // A reload on the same English browser: French before the library opens.
     await start(browser(''), { storage: memory });
     expect(html.getAttribute('lang')).toBe('fr');
-    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
   });
 
   it('a test-mode build opened with ?lang=pseudo shows the pseudo-locale (US-61 AC1)', async () => {
@@ -453,16 +455,21 @@ describe('startApp', () => {
     };
     const memory = createMemoryStorage();
     const started = await start(browser(''), { storage: memory, createFocusEngine: engine });
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     type('Server address', 'http://provider.example:8080');
     expect(document.querySelector('textarea')).not.toBeNull();
 
     await started.ui.choose('tv');
     expect(html.getAttribute('data-ui')).toBe('tv');
     expect(html.getAttribute('data-effects')).toBe('low');
-    // The same screen, the welcome, in its TV layout: the form waits for Add an account (US-01).
-    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
-    expect(document.querySelector('#app input')).toBeNull();
+    // The same screen, the form, in its TV layout: what was typed stays, the paste box goes (05 §4.2).
+    await vi.waitFor(() => expect(document.querySelector('textarea')).toBeNull());
+    expect(heading()).toBe(FORM);
+    expect(document.querySelector<HTMLInputElement>('#app input')?.value).toBe(
+      'http://provider.example:8080',
+    );
     // The free zones are measured again once the views have rendered (ADR-0006 §2).
     await vi.waitFor(() => expect(relayout).toHaveBeenCalledWith(undefined));
     expect(memory.rows('salon-library', 'settings')).toMatchObject([
@@ -470,7 +477,7 @@ describe('startApp', () => {
     ]);
     // Back on the desktop: the same form, with what was typed.
     await started.ui.choose('desktop');
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(FORM));
     const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
     expect(server?.value).toBe('http://provider.example:8080');
     await started.ui.choose('tv');
@@ -521,7 +528,9 @@ describe('startApp', () => {
 describe('the saved account (WSK-02)', () => {
   it('the login says the account will be saved on this device', async () => {
     await start(browser(''));
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     expect(document.body.textContent).toContain('Salon saves your account in this browser');
     expect(document.body.textContent).not.toContain('this page only');
   });
@@ -533,7 +542,7 @@ describe('the saved account (WSK-02)', () => {
     await start(first, parts);
     await logIn();
     // The host's first login passed the language step, whose choice is stored (US-63 AC1, AC7).
-    expect(first.writes).toEqual(['#/welcome', '#/languages', '#/home']);
+    expect(first.writes).toEqual(['#/welcome', '#/accounts/new', '#/languages', '#/home']);
     expect(JSON.stringify(memory.rows('salon-library', 'accounts'))).not.toMatch(/USER|PASS/);
     await app?.stop();
     document.body.replaceChildren();
@@ -567,7 +576,7 @@ describe('the saved account (WSK-02)', () => {
       'the last account on this device',
     );
     button('Delete').click();
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), FIRST_CHUNK);
     await vi.waitFor(() => expect(memory.rows('salon-library', 'secrets')).toEqual([]));
     expect(memory.rows('salon-library', 'accounts')).toEqual([]);
     await app?.stop();
@@ -617,7 +626,7 @@ describe('the saved account (WSK-02)', () => {
       JSON.stringify({ v: 1, installId: '0123456789abcdef0123456789abcdef', accounts: true }),
     );
     await start(browser(''));
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(document.body.textContent).toContain(
       'This browser deleted what Salon had saved on this device',
     );
@@ -626,8 +635,10 @@ describe('the saved account (WSK-02)', () => {
   it('without IndexedDB the login keeps the account for the page only, and says why (03 §6.4)', async () => {
     const none: StorageFactory = { open: () => Promise.reject(new Error('no IndexedDB')) };
     const started = await start(browser(''), { storage: none });
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(started.session.keeping).toBe('page');
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe(FORM), FIRST_CHUNK);
     expect(document.body.textContent).toContain('your details stay on this page only');
   });
 });
@@ -1475,7 +1486,7 @@ describe('credential masking and Remove all accounts (US-10)', () => {
     );
     expect(document.activeElement?.textContent).toBe('Cancel');
     within('Remove all').click();
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), FIRST_CHUNK);
     expect(started.session.active.get()).toBeNull();
     expect(memory.rows('salon-library', 'accounts')).toEqual([]);
     expect(memory.rows('salon-library', 'secrets')).toEqual([]);
@@ -1553,7 +1564,7 @@ describe('Settings → Data and privacy (US-53)', () => {
     const next = browser('');
     await start(next, { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory });
     expect(next.writes).toEqual(['#/welcome']);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(document.body.textContent).not.toContain('This browser deleted what Salon had saved');
     expect(memory.rows('salon-library', 'accounts')).toEqual([]);
   });
@@ -1916,7 +1927,7 @@ describe('Diagnostics (CORE-14)', () => {
   it('stays in memory without IndexedDB', async () => {
     const none: StorageFactory = { open: () => Promise.reject(new Error('no IndexedDB')) };
     const started = await start(browser(''), { storage: none });
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     await started.diagnostics.ready();
     expect(started.diagnostics.snapshot().storage.state).toBe('memory-only');
   });
@@ -2047,7 +2058,7 @@ describe('the CompanionClient (CORE-12)', () => {
     const started = await start(browser(''), { companionHttp: companion.http });
     // The start is done and nothing was asked yet: the ask waits for the first paint.
     expect(companion.requests).toEqual([]);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     await vi.waitFor(() => expect(companion.requests).toHaveLength(1), ASKED);
     expect(companion.requests[0]).toMatchObject({
       url: '/api/v1/capabilities',
@@ -2132,7 +2143,7 @@ describe('the build order (03 §3.4.10; core/app/playback/DESIGN.md §15)', () =
         { itemKey: FILM.itemKey, textTrack: null },
       ]),
     );
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
 
     // An arrow the focus engine consumes: its default is prevented, and the controller saw it.
     const key = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
@@ -2164,7 +2175,7 @@ describe('the input source (US-11b; 03 §3.4.10 root attributes)', () => {
 
   it('maps keys with the device’s key map: a key it knows is Salon’s, another the browser’s', async () => {
     await start(browser(''));
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(keyDown('ArrowDown', 40).defaultPrevented).toBe(true);
     expect(keyDown('F7', 118).defaultPrevented).toBe(false);
   });
@@ -2182,7 +2193,7 @@ describe('the Back pipeline (US-12; ADR-0006 §4)', () => {
   it('the trap goes in at the first input; the browser’s Back at the login asks "Leave Salon?", and the page stays', async () => {
     const page = browser('');
     await start(page);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     expect(page.tab.entries).toHaveLength(2);
     expect(page.tab.state()).toEqual({ salon: 'base', depth: 1 });
 
@@ -2201,14 +2212,14 @@ describe('the Back pipeline (US-12; ADR-0006 §4)', () => {
     // Back again = Stay.
     page.tab.back();
     await vi.waitFor(() => expect(dialog()).toBeNull());
-    expect(heading()).toBe(LOGIN);
+    expect(heading()).toBe(WELCOME);
     expect(page.tab.left()).toBe(false);
   });
 
   it('Alt+← is the browser’s: the key does nothing, its history step is the Back', async () => {
     const page = browser('');
     await start(page);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     keyDown('Alt');
     const altLeft = keyDown('ArrowLeft', { altKey: true });
     expect(altLeft.defaultPrevented).toBe(false);
@@ -2222,7 +2233,7 @@ describe('the Back pipeline (US-12; ADR-0006 §4)', () => {
   it('Leave steps back past Salon to the page before', async () => {
     const page = browser('');
     await start(page);
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     keyDown('Escape');
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Leave Salon?'));
     button('Leave').click();
@@ -2251,7 +2262,7 @@ describe('the data worker fails (03 §6.4)', () => {
     const worker = fakeWorker();
     const page = browser('');
     await start(page, { worker: () => worker });
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
     worker.fail();
     await vi.waitFor(() => expect(document.body.textContent).toContain('Salon can’t start'));
     const reload = [...document.querySelectorAll('button')].find(
@@ -2321,7 +2332,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
     );
     expect(codeField()).toBeNull();
     button('OK').click();
-    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), FIRST_CHUNK);
   });
 
   it('after a login, Accounts offers it with the companion: the account goes to the TV in one PUT, nothing logged of it', async () => {

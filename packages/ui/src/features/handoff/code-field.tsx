@@ -1,7 +1,7 @@
 // The code field of Send to TV (US-05b; 05 §4.3.2 "six boxes that behave as one field", §8.1
-// PairingCode): one real <input> laid over six boxes, so typing, Backspace, the system's paste
+// PairingCode): one real <input> laid over its six digits' places, so typing, Backspace, the system's paste
 // ("482 913" fills all six), the keyboard's one-time-code suggestion and a screen reader all see
-// one field. The boxes only draw its digits, in two groups of three, the next one marked while it
+// one field. The places only draw its digits, in two groups of three, the next one marked while it
 // is edited.
 // - `inputmode="numeric"`, `autocomplete="one-time-code"`; anything but digits is dropped.
 // - Focus as the kit's TextField (05 §4.2): on TV the box takes the engine's focus and OK starts

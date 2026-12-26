@@ -7,7 +7,6 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import type { Translator } from '../../i18n/types.ts';
 import { qrPath } from './receive-qr.tsx';
 import {
-  clockText,
   codeGroups,
   keepButton,
   noneCanBeKept,
@@ -16,6 +15,7 @@ import {
   rowExpiry,
   rowLine,
   sendAddress,
+  timeLeftOf,
   toastText,
 } from './receive-words.ts';
 import { countsOf, idOf, NOW, outcome, row } from './receive.test-support.tsx';
@@ -30,12 +30,12 @@ describe('the code and the time left', () => {
     expect(codeGroups('482913')).toEqual(['482', '913']);
   });
 
-  it('says minutes and seconds, never below zero', () => {
-    expect(clockText(581)).toBe('9:41');
-    expect(clockText(7)).toBe('0:07');
-    expect(clockText(600)).toBe('10:00');
-    expect(clockText(-3)).toBe('0:00');
-    expect(clockText(59.9)).toBe('0:59');
+  it('says the minutes left, then the seconds, never below zero', async () => {
+    const words = await english();
+    expect(timeLeftOf(581, words)).toBe('9 min left');
+    expect(timeLeftOf(60, words)).toBe('1 min left');
+    expect(timeLeftOf(59.9, words)).toBe('59 s left');
+    expect(timeLeftOf(-3, words)).toBe('0 s left');
   });
 });
 

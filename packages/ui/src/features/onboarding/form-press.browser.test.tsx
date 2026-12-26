@@ -104,14 +104,15 @@ async function hold(h: FormHarness, on: Element): Promise<At> {
 describe('the TV’s form stays under a press and comes down after its click', () => {
   it('Check account: one press is one check', async () => {
     const h = await open();
-    const rest = formTop(h);
     await filled(h);
     const at = await hold(h, h.button('Check account'));
     expect(h.session.check).not.toHaveBeenCalled();
     await mouse('mouseReleased', at);
     await atRest();
     expect(h.session.check).toHaveBeenCalledTimes(1);
-    expect(formTop(h)).toBe(rest);
+    // The card stands at its own place, not where the form had moved.
+    const moved = [...h.host.querySelectorAll<HTMLElement>('main *')].map((e) => e.style.transform);
+    expect(moved.join('')).toBe('');
   });
 
   it('Replace details: the same', async () => {

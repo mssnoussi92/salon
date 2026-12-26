@@ -23,11 +23,12 @@ import {
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
-import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { i18nIn, type Words } from '../../shell/layout.test-support.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
+import type { WallSays } from '../../shell/stage/types.ts';
 import type {
   AccountSwitcher,
   FeatureModule,
@@ -55,6 +56,7 @@ export { settle };
 warmUp(
   () => import('./welcome-screen.tsx'),
   () => import('./account-form-screen.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
 );
 
 /** Runs `fn` and flushes Preact's renders and effects. */
@@ -206,7 +208,7 @@ export function deferred<T>(): Deferred<T> {
 
 /** The stand-in Home's and About's headings. */
 export const HOME_HEADING = 'Home';
-export const ABOUT_HEADING = 'About Salon';
+const ABOUT_HEADING = 'About Salon';
 /** The stand-in Accounts manager (US-06), where a replace of another account goes back to. */
 export const ACCOUNTS_HEADING = 'Accounts';
 
@@ -245,7 +247,10 @@ export interface FormHarness {
   /** Switches the UI mode, as Settings does (US-15 AC4). */
   choose(choice: UiModeChoice): void;
   button(text: string): HTMLButtonElement;
+  /** The step's name: the card's, else the page's title. */
   heading(): string | undefined;
+  /** What the wall says, at the check card (TV, laptop). */
+  wall(): WallSays | null | undefined;
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   /** The screen's text. */
@@ -264,7 +269,7 @@ export function stopForms(): void {
 export interface FormOptions {
   readonly uiMode?: UiMode;
   readonly session?: FakeSession;
-  readonly locale?: 'en-GB' | 'fr-FR';
+  readonly locale?: Words;
   /** The first screen: the form's own page (default), or the welcome that shows it (US-01). */
   readonly root?: string;
   /** The account switcher (US-07) the shell gives screens; none by default. */
@@ -294,7 +299,7 @@ function headerView(account: SignedInAccount | null): HeaderAccountView | null {
  * stand-in Home and About, and the header (UI-07), the root's way.
  */
 export async function startForm(options: FormOptions = {}): Promise<FormHarness> {
-  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const i18n = await i18nIn(options.locale);
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const session = options.session ?? fakeSession(null);
   const writes: string[] = [];
@@ -314,7 +319,7 @@ export async function startForm(options: FormOptions = {}): Promise<FormHarness>
     i18n,
     ui,
     features: [
-      onboardingFeature({ form: form.slot, problem: session.problem }),
+      onboardingFeature({ form: form.path, problem: session.problem }),
       form.feature,
       STAND_INS,
     ],
@@ -368,12 +373,16 @@ export async function startForm(options: FormOptions = {}): Promise<FormHarness>
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
+    heading: () =>
+      host.querySelector('section[aria-label]')?.getAttribute('aria-label') ??
+      host.querySelector('h1')?.textContent ??
+      undefined,
+    wall: () => shell.context.stage?.parts.wall.get(),
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);
     },
-    text: () => host.querySelector('main')?.textContent ?? '',
+    text: () => host.textContent ?? '',
     stop() {
       document.removeEventListener('focusin', follow);
       sync(() => shell.unmount());
@@ -416,6 +425,14 @@ export const SERVER = 'http://provider.example:8080';
 
 /** The fields' labels and the main button. */
 type Labels = Readonly<Record<'server' | 'username' | 'password' | 'submit', string>>;
+
+/** As the French catalogue words them. */
+export const FR_LABELS: Labels = {
+  server: 'Adresse du serveur',
+  username: 'Identifiant',
+  password: 'Mot de passe',
+  submit: 'Vérifier le compte',
+};
 
 /** As the English catalogue words them. */
 const EN_LABELS: Labels = {

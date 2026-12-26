@@ -535,7 +535,7 @@ flowchart TD
 | **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | The same top line at desktop sizes | auto-fill, 160–220 px each (5 at 1366 and at 1440, there 196 wide; 7 at 1920) | The window at the inline-end, the rows on the table, the page scrolls |
 | **Tablet, Fold open** | portrait and landscape | 600–1023 wide, touch | 20 | The table at the foot: tabs at the start, the slot at the end | 4–6 (auto-fill, min 124 px) | Two pages: the window and four cards; then the evening grid |
 | **Phone portrait** | — | < 600 wide (360–430) | 20, or 16 under 400 wide, + safe-area insets | The table at the foot: the slot, then five tabs (four before `US-37`). Under 400 wide the second and the last, "TV en direct" and "Recherche", take half as much again, so every word keeps its size and its one line at 344; the same from 744 to 799 wide, where the five have half the width | **3** (118 px at 412) | The window, "Continue", "On now" |
-| **Phone landscape** | — | touch and height < 500 | 20 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key whole at its foot: five tabs and the key fill 344 px, on a lower screen the tabs scroll; one level down, without tabs, it is 88 wide and the key has its words and its hour under its icon | 5–6 | No window (§2.14): the rows, "Continue" first |
+| **Phone landscape** | — | touch and height < 500 | 20 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key whole at its foot: five tabs and the key fill 344 px, on a lower screen the tabs scroll; one level down, without tabs, it is 96 wide and the key has its words and its hour under its icon | 5–6 | No window (§2.14): the rows, "Continue" first |
 
 The family is still decided by the UI mode and the size, not by the device: the Android app for the phone and tablet uses the touch family, the one for Android TV the TV family (§3.7).
 
@@ -645,7 +645,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 
 | Screen | Wall (TV) | Table (TV) | Slot (phone, Fold) |
 |---|---|---|---|
-| S01 Welcome | *Good evening*, two lines; the mark in the window, its lamp out when the home server doesn't answer | Receive from my phone · Type it here · About | The first two keys, stacked on the phone |
+| S01 Welcome | *Good evening*, two lines; the mark in the window, its lamp out when the home server doesn't answer | Receive from my phone · Type it here · About | Add an account |
 | S02 Add an account | — (plain stage: the title in the table) | The form in one column of 880; its key at the foot | Check account |
 | S03 Check card | The account's name, "Active", its end | Save account · its name | Save account |
 | S04 Receive | The code; the QR code in the window | What is happening, then the accounts received; Keep them | — |
@@ -796,8 +796,9 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 **Purpose:** the content-free first screen (US-01). It must show that the app contains nothing, and get the user to a working account fast.
 
 **The look** (OD-22)
-- **TV:** the wall says *Good evening* (the hour's greeting, §2.12) in `type-wall-1`, then two lines: "Salon has no account yet. Your phone can send it yours." and, smaller, "Salon is a player: it comes with no channels and no films." The window holds the mark. The table (768) holds **Receive from my phone** (focused; only with the companion), **Type it here**, and **About** as a third key. Back leaves as it does from Home (§5.2 row 10). **Without the companion** the lamp of the mark is out, the line is "Your home server doesn't answer. You can type an account here." where a companion is expected, else "Add your provider account to start."; the keys are **Add an account**, **Try again** where one is expected, and **About** last.
-- **Fold and phone:** the window with the mark, the greeting under it, the same lines, the first two keys in the slot, and **About** as a line of text under them.
+- **TV:** the wall says *Good evening* (the hour's greeting, §2.12) in `type-wall-1`, then two lines: "Salon has no account yet. Your phone can send it yours." and, smaller, "Salon is a player: it comes with no channels and no films." The window holds the mark. The table (768) holds **Receive from my phone** (focused; only with the companion), **Type it here**, and **About** as a third key; under them, small, "You are responsible for having the rights to the sources you add." Back leaves as it does from Home (§5.2 row 10). **Without the companion** the lamp of the mark is out, the line is "Your home server doesn't answer. You can type an account here." where a companion is expected, else "Add your provider account to start."; the keys are **Add an account**, **Try again** where one is expected, and **About** last. Expected: the last ask got no answer or an error. A 404 says there is no home server: no Try again.
+- **Laptop:** the same on its own wall, without Receive: **Add an account** first, and "Add your provider account to start."
+- **Fold and phone:** the window with the mark, the greeting under it, the same lines, **Add an account** in the slot, and **About** as a line of text on the page. They don't receive either: the laptop's line.
 
 | English | Français |
 |---|---|
@@ -808,66 +809,20 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | Type it here | Saisir ici |
 
 **Rules**
-- **v0.1: two actions only, Add an account and About** (US-01 AC1). Nothing else, no images except the wordmark. On TV, **Add an account** is focused and opens the typed form (§4.2).
-- **With the companion** (`capabilities.features.handoff`, round 14, OD-16), TV mode adds **Receive from my phone** above it, first and focused, with "The easiest way: no typing with the remote" under it. **Without the companion the button isn't there** and the screen is the two-action one (US-05 AC7). If the companion's answer comes after the screen is drawn, the button is added and the focus stays where it is, unless nobody has pressed a key yet: then it goes to the button.
-- On the phone and desktop, the welcome and the form are one screen (§4.2), because typing is easy there. Receiving on a phone or a laptop is Later: round 14 sends from them only.
+- **Nothing but the actions, the mark and three lines** (US-01 AC1): no other image. Without the companion **Add an account** is focused.
+- **With the companion** (`capabilities.features.handoff`, round 14, OD-16), TV mode has **Receive from my phone**, first and focused. **Without the companion the button isn't there** and the screen is the two-action one (US-05 AC7). If the companion's answer comes after the screen is drawn, the button is added and the focus stays where it is, unless nobody has pressed a key yet: then it goes to the button.
+- **The form is always a page of its own** (`UI-19`), on the phone and the laptop too: until then the welcome held it there. Receiving on a phone or a laptop is Later: round 14 sends from them only.
 - The disclaimer line is the short version of PRD §7 L6. About carries the full text.
 
-```text
-┌─ TV · Welcome (v0.1) ────────────────────────────────────────────────────────────────────────────┐
-│                                                                                       [ About ]  │
-│                                                                                                  │
-│                                                                                                  │
-│                                              Salon                                               │
-│                                                                                                  │
-│                           Add your own IPTV account to start watching.                           │
-│              Salon is a player. It has no channels, films or playlists of its own.               │
-│                                                                                                  │
-│                            ╔════════════════════════════════════╗                                │
-│                            ║  Add an account                    ║                                │
-│                            ╚════════════════════════════════════╝                                │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                You are responsible for having the rights to the sources you add.                 │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Welcome with the companion (round 14) ─────────────────────────────────────────────────────┐
-│                                                                                     [ About ]    │
-│                                                                                                  │
-│                                                                                                  │
-│                                             Salon                                                │
-│                                                                                                  │
-│                          Add your own IPTV account to start watching.                            │
-│             Salon is a player. It has no channels, films or playlists of its own.                │
-│                                                                                                  │
-│                           ╔════════════════════════════════════╗                                 │
-│                           ║  Receive from my phone             ║                                 │
-│                           ╚════════════════════════════════════╝                                 │
-│                           The easiest way: no typing with the remote                             │
-│                           ┌────────────────────────────────────┐                                 │
-│                           │  Add an account                    │                                 │
-│                           └────────────────────────────────────┘                                 │
-│                                                                                                  │
-│                                                                                                  │
-│               You are responsible for having the rights to the sources you add.                  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-| Where | English | Français |
-|---|---|---|
-| The TV's first action, with the companion | Receive from my phone | Recevoir depuis mon téléphone |
-| The line under it | The easiest way: no typing with the remote | Le plus simple : rien à saisir avec la télécommande |
+Pictures: [`tv-welcome`](design/tv-welcome.webp), [`tv-welcome-no-server`](design/tv-welcome-no-server.webp).
 
 ### 4.2 Add or replace an account (S02) and the check card (S03)
 **Purpose:** typed login with forgiving clean-up (US-02), smart paste (US-03), the account check before saving (US-04), and replacing an account in place (US-08).
 
 **The look** (OD-22)
 - **TV:** the plain stage (§3.2): the title "Add an account" is in the table, the fields stand in one column of 880 TV px, 72 high, 24 apart, the label above each; **Check account** closes the column. A side sheet is never opened over a form. The system keyboard covers the lower half: the field being edited scrolls to the upper half first.
-- **The check card** takes the wall: the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows and its keys.
-- **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step.
+- **The check card** takes the wall (376): the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows, the nickname's field, then its keys. A check that failed stays on the plain stage: why, then its next step, focused.
+- **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). ‹ Back on the check card, and the phone's own Back, return to the form. A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step. It stays while a field is corrected, but **Save anyway** goes with the first change: it is for the details that were checked, and **Try again** checks what the fields hold now. A change while a check runs drops that check.
 
 **Fields:** Server address · Username · Password (masked, **Show**/**Hide** button). The nickname comes on the check card, pre-filled with the host and today's date (US-04 AC1).
 
@@ -881,114 +836,14 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - **The page never moves under a press** (`CHORE-FORM-16`, `CHORE-FORM-17`). A press of the mouse, of the LG pointer or of a finger takes the focus from the field. What that changes on the page waits for the release and comes right after the click: the TV's form coming down, the line under the field (what the clean-up changed, or why the address is refused), the paste box's note. Else the release lands beside the button and nothing happens. Only what is shown waits: the address is cleaned at once, so the cleaned one is what gets checked. A press that opens a menu instead of a click, Ctrl+click on a Mac, has no release: the menu ends it (`CHORE-SHELL-17`). With the keys (Enter, the phone's Go, the remote's OK) nothing waits. The new account of Send to TV (§4.3.2) has the same fields and the same rule.
 - **Show password** shows it for 30 s or until the screen is left (US-10 AC2).
 - **Replace mode** (`#/accounts/:id/replace`): the title reads "Replace details for “Trial Monday”" (the nickname in `<bdi>`). The check card's main button becomes **Replace**. A different host shows the warning from US-08 AC3, with **Save as a new account** focused.
-- **In TV mode, with the companion** (round 14), the add form shows **Receive from my phone** under the lead line, above the fields. It's one Up from the server field, which keeps the initial focus. It isn't in replace mode, and it isn't there without the companion.
+- **In TV mode, with the companion** (round 14), the add form shows **Receive from my phone** above the fields. It's one Up from the server field, which keeps the initial focus. It isn't in replace mode, and it isn't there without the companion.
 - **Before the handoff is on the household's server, and as a second way after it:** the server field fills all three fields from a full provider link pasted into it, in TV mode too (OD-16 item 5). A phone's remote-control app with a keyboard can paste that link. UNVERIFIED on the CHiQ.
 - The check runs once per press. **No automatic retry after a refused login** (US-04 AC2).
 - **After Save account,** the language step (S20, §4.17) opens when this provider host has no content-language choice yet; otherwise Home opens (US-04 AC7, US-63 AC1).
 
-```text
-┌─ TV · Add account (form) ────────────────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ Add an account                                                                                   │
-│ Type your provider's details. Press OK on a field to open the keyboard.                          │
-│ [ Receive from my phone ]   (with the companion only; otherwise this line isn't there)           │
-│ Server address                                                                                   │
-│ ╔══════════════════════════════════════════════════════════╗                                     │
-│ ║ http://provider.example:8080                             ║   Press OK to type                  │
-│ ╚══════════════════════════════════════════════════════════╝                                     │
-│ Username                                                                                         │
-│ ┌──────────────────────────────────────────────────────────┐                                     │
-│ │                                                          │                                     │
-│ └──────────────────────────────────────────────────────────┘                                     │
-│ Password                                                                                         │
-│ ┌───────────────────────────────────────────────┐ ┌────────┐                                     │
-│ │                                               │ │  Show  │                                     │
-│ └───────────────────────────────────────────────┘ └────────┘                                     │
-│                                                                                                  │
-│ [ Check account ]                                                                                │
-│ Fill in the username and password to check the account.                                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Account check card (success) ──────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ Account check                                                                                    │
-│ ┌──────────────────────────────────────────────────────────────────────────────┐                 │
-│ │ ✓ Active                                                                     │                 │
-│ │ Expires Tue 8 Dec, 21:40  ·  in 23 h 41 min  ·  Trial                        │                 │
-│ │ 1 stream at a time  ·  Formats: m3u8, ts                                     │                 │
-│ │ Server http://pro•••:8080  ·  User US•••                                     │                 │
-│ └──────────────────────────────────────────────────────────────────────────────┘                 │
-│ Nickname                                                                                         │
-│ ┌──────────────────────────────────────────────┐                                                 │
-│ │ provider.example 7 Dec                       │                                                 │
-│ └──────────────────────────────────────────────┘                                                 │
-│ ╔════════════════╗  [ Edit details ]                                                             │
-│ ║  Save account  ║                                                                               │
-│ ╚════════════════╝                                                                               │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
 Accounts that come from the phone don't use this card: they have their own list, for one account as for several (§4.3.1).
 
 **Check card variants** (same frame, message per US-04): wrong login, expired/banned/disabled, provider not reachable (**Retry** focused, **Save anyway**), not an Xtream server, and "Live TV may not play in this version" when `m3u8` isn't allowed. The words are in §4.14.
-
-```text
-┌─ Phone · Welcome + add account ──────┐
-│ Salon                        About   │
-│                                      │
-│ Add your IPTV account                │
-│ Salon is a player. It has no         │
-│ channels or films of its own.        │
-│                                      │
-│ Paste the link or message from       │
-│ your provider                        │
-│ ┌──────────────────────────────────┐ │
-│ │ Paste here                       │ │
-│ └──────────────────────────────────┘ │
-│ or fill in the fields                │
-│ Server address                       │
-│ ┌──────────────────────────────────┐ │
-│ │ http://provider.example:8080     │ │
-│ └──────────────────────────────────┘ │
-│ Username                             │
-│ ┌──────────────────────────────────┐ │
-│ │                                  │ │
-│ └──────────────────────────────────┘ │
-│ Password                             │
-│ ┌─────────────────────────────┐Show  │
-│ │ ••••••••                    │      │
-│ └─────────────────────────────┘      │
-│ ┌──────────────────────────────────┐ │
-│ │          Check account           │ │
-│ └──────────────────────────────────┘ │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Check card ─────────────────┐
-│ ‹ Back      Account check            │
-│ ┌──────────────────────────────────┐ │
-│ │ ✓ Active                         │ │
-│ │ Expires Tue 8 Dec, 21:40         │ │
-│ │ in 23 h 41 min · Trial           │ │
-│ │ 1 stream at a time               │ │
-│ │ Formats: m3u8, ts                │ │
-│ │ http://pro•••:8080 · US•••       │ │
-│ └──────────────────────────────────┘ │
-│ Nickname                             │
-│ ┌──────────────────────────────────┐ │
-│ │ provider.example 7 Dec           │ │
-│ └──────────────────────────────────┘ │
-│ ┌──────────────────────────────────┐ │
-│ │           Save account           │ │
-│ └──────────────────────────────────┘ │
-│ ┌──────────────────────────────────┐ │
-│ │      Save and send to TV ›       │ │
-│ └──────────────────────────────────┘ │
-└──────────────────────────────────────┘
-```
 
 **Save and send to TV** is there with the companion only (round 14). It saves the account on the phone, then opens S05 (§4.3.2) with that account ticked.
 
@@ -1018,8 +873,9 @@ Accounts that come from the phone don't use this card: they have their own list,
 
 #### 4.3.1 The TV: the code, then the accounts received (S04)
 **The code**
-- The TV shows the **6-digit code in two groups** (`482 913`, `type-numeral-xl`), a **QR code** that opens the send page with the code filled in, and the time left. The QR code is drawn on the device; no external service is used. It points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the phone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address.
-- "Waiting for your phone…" with a quiet animated dot pattern (opacity only, 1 per second). **Type the details instead** is focused and opens the form (§4.2).
+- The TV shows the **6-digit code in two groups** (`482 913`), a **QR code** that opens the send page with the code filled in, and the time left. The QR code is drawn on the device; no external service is used. It points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the phone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address.
+- "Waiting for your phone" and the time left, in minutes, then in seconds in the last one. **Type it with the remote** is focused and opens the form (§4.2); on a laptop or a phone that opened the page by its address, it reads **Type the details instead**.
+- **No address to scan** (the tailnet isn't known): no window; the wall says where Salon asks for the code, the whole sentence, on as many lines as it takes.
 - When the code expires, the code and the QR code go, and "This code has expired" shows with **Get a new code** focused.
 - **One code, one sending.** The accounts replace the code on the same screen within 3 s of **Send** on the phone, and the code is dead.
 
@@ -1041,21 +897,19 @@ Accounts that come from the phone don't use this card: they have their own list,
   - **Never offered:** a saved account that another row updates ("Already on this TV"), whatever that row's result or tick. So one saved account never gets two new logins.
   - **Each saved account is offered on one row,** the first new account of its server that answered Active, and a row has one offer at most. An account that is out, or that didn't answer (even ticked by hand), gets no offer. An offer that is shown doesn't move to another row after **Check again**.
 - **After Keep:** everything ticked is saved in one go, and a toast says what happened ("3 accounts saved, 1 updated."). The account in use doesn't change, unless there was none, or it is **still out after the ticked rows are saved**: then the first account kept as Active is used. An account in use that was just updated or replaced works again, so it stays in use (US-08 AC1). The app goes back to where the person came from: Accounts (the focus on the first account kept), or Home from Welcome and the banner. **The language step (S20) comes once** when the account in use is on a server with no content-language choice yet (US-63 AC1); the other servers keep the defaults, and Settings → Content languages changes them (§4.17).
-- **None can be kept:** the title stays, the rows say why, and the actions are **Get a new code** (focused) and **Type the details instead**.
+- **None can be kept:** the title stays, the rows say why, and the actions are **Get a new code** (focused) and **Type it with the remote**.
 - **Back** asks first, because the accounts would have to be sent again: "Leave without keeping them?" (§4.16). The received accounts live in the page's memory only. A reload loses them, and `#/receive` then shows a new code.
 - **A row never shows a user name or a password** (US-10). The host is partly hidden, as in Accounts.
 
 | Where | English | Français |
 |---|---|---|
 | The button that opens it | Receive from my phone | Recevoir depuis mon téléphone |
-| Title, with the code | Receive accounts from your phone | Recevoir des comptes depuis votre téléphone |
-| Step 1 | On your phone, open Salon, then Accounts → Send to TV. | Sur votre téléphone, ouvrez Salon, puis Comptes → Envoyer vers la TV. |
-| Step 2 | Tick the accounts to send. | Cochez les comptes à envoyer. |
-| Step 3 | Enter this code: | Saisissez ce code : |
-| Beside the QR code | Or scan this code with your phone: Salon opens there with the code filled in. | Ou scannez ce code avec votre téléphone : Salon s’y ouvre avec le code déjà rempli. |
-| The time left | Valid for ‹9:41› | Valable encore ‹9:41› |
-| Waiting | Waiting for your phone… | En attente de votre téléphone… |
-| The other way | Type the details instead | Saisir les informations à la place |
+| The page's name, before the code | Receive accounts from your phone | Recevoir des comptes depuis votre téléphone |
+| The wall, with the code | On your phone, scan this, or type this code in Salon | Sur votre téléphone, scannez, ou tapez ce code dans Salon |
+| … without a QR code | On your phone, open Salon, then Accounts → Send to TV, and type this code | Sur votre téléphone, ouvrez Salon, puis Comptes → Envoyer vers la TV, et tapez ce code |
+| Waiting | Waiting for your phone | On attend votre téléphone |
+| The time left | ‹9› min left · ‹45› s left | encore ‹9› min · encore ‹45› s |
+| The other way | Type it with the remote (off the TV: Type the details instead) | Saisir à la télécommande (Saisir les informations à la place) |
 | No code yet | Getting a code… | Demande d’un code… |
 | The code expired | This code has expired · Codes last 10 minutes. · Get a new code | Ce code a expiré · Les codes sont valables 10 minutes. · Obtenir un nouveau code |
 | The helper stopped answering | The home server's helper isn't responding. You can still type the details. · Try again | L’assistant du serveur de la maison ne répond pas. Vous pouvez toujours saisir les informations. · Réessayer |
@@ -1081,122 +935,27 @@ Accounts that come from the phone don't use this card: they have their own list,
 
 ```mermaid
 flowchart TB
-  CODE["The code<br/>Type the details instead (focused)"] -- "accounts arrive" --> KEEP
+  CODE["The code<br/>Type it with the remote (focused)"] -- "accounts arrive" --> KEEP
   CODE -- "OK" --> FORM["The form (S02)"]
   CODE -- "expired" --> NEWC["Get a new code (focused)"]
   NEWC -- "OK" --> CODE
   KEEP["Bottom actions<br/>Keep n accounts (focused) · Check again"] -- "Up" --> LAST["The last row"]
   LAST -- "Up / Down, row by row<br/>(a Replace box is its own stop)" --> ALL["All, the first row"]
   LAST -- "Down" --> KEEP
-  ALL -- "Up" --> BACK["‹ Back (pointer)"]
+  ALL -- "Up" --> BACK["‹ Back (laptop)"]
   LAST -- "OK" --> LAST
   KEEP -- "OK" --> DONE["Saved: toast, then Accounts, Home or S20"]
   KEEP -- "Back, from anywhere" --> ASK["Leave without keeping them?"]
 ```
 
-- The actions stay at the bottom while the list scrolls under the title. The focus starts on the main button and stays there while the results come in. A row that can't be ticked can still be focused, so its reason is read out.
+- The actions stay at the bottom while the list scrolls under the wall's edge. The focus starts on the main button and stays there while the results come in. A row that can't be ticked can still be focused, so its reason is read out.
 - The usual case is **one OK** on arrival (§5.9). Dropping one account of four is Up to its row, OK, back Down, OK.
 
-```text
-┌─ TV · Receive from my phone: the code ───────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ Receive accounts from your phone                                                                 │
-│                                                                                                  │
-│   ┌──────────────────────┐   1. On your phone, open Salon, then Accounts → Send to TV.           │
-│   │ ▓▓  ▓▓▓▓  ▓▓   ▓▓▓▓  │   2. Tick the accounts to send.                                       │
-│   │ ▓  ▓▓  ▓▓▓  ▓▓  ▓▓   │   3. Enter this code:                                                 │
-│   │ ▓▓▓  ▓▓  ▓▓▓▓  ▓▓ ▓  │                                                                       │
-│   │  ▓▓ ▓▓▓  ▓  ▓▓▓  ▓▓  │              482 913                                                  │
-│   │ ▓▓  ▓  ▓▓▓▓  ▓  ▓▓▓  │                                                                       │
-│   │ ▓▓▓▓  ▓▓  ▓  ▓▓▓  ▓  │         Valid for 9:41                                                │
-│   └──────────────────────┘                                                                       │
-│    Or scan this code with your phone: Salon opens there with the code filled in.                 │
-│                                                                                                  │
-│                                 Waiting for your phone  ·  ·  ·                                  │
-│                                                                                                  │
-│                                 ╔════════════════════════════╗                                   │
-│                                 ║  Type the details instead  ║                                   │
-│                                 ╚════════════════════════════╝                                   │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Accounts received (checking; the main button keeps the focus) ─────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ 4 accounts received                                                                              │
-│ Choose the ones to keep on this TV.                                                              │
-│                                                                                                  │
-│  ☑ All                                                                                           │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
-│  │   New                                                                                  │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│     ☐ Replace “Trial Monday” (expired) with this account                                         │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Backup         http://oth•••:2095     ✓ Active             ◷ 3 d 4 h                 │      │
-│  │   Already on this TV: its details will be updated                                      │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Spare          http://spa•••:8080     Checking…                                      │      │
-│  │   New                                                                                  │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☐ Old trial      http://pro•••:8080     (x) Expired          on 7 Dec, 09:12           │      │
-│  │   Can't be kept: this account has expired                                              │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│  ╔════════════════════╗                                                                          │
-│  ║  Checking… 3 of 4  ║                                                                          │
-│  ╚════════════════════╝                                                                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Accounts received (every answer is in) ────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ 4 accounts received                                                                              │
-│ Choose the ones to keep on this TV.                                                              │
-│                                                                                                  │
-│  ☐ All                                                                                           │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
-│  │   New                                                                                  │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│     ☐ Replace “Trial Monday” (expired) with this account                                         │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Backup         http://oth•••:2095     ✓ Active             ◷ 3 d 4 h                 │      │
-│  │   Already on this TV: its details will be updated                                      │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☐ Spare          http://spa•••:8080     ? Didn't answer                                │      │
-│  │   Tick it to keep it anyway                                                            │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│    (Old trial is one row down)                                                                   │
-│  ╔════════════════════╗                                                                          │
-│  ║  Keep 2 accounts   ║  [ Check again ]                                                         │
-│  ╚════════════════════╝                                                                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · One account received (the same screen) ────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ 1 account received                                                                               │
-│ Keep it on this TV?                                                                              │
-│                                                                                                  │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
-│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
-│  │   New                                                                                  │      │
-│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
-│                                                                                                  │
-│  ╔════════════════════╗                                                                          │
-│  ║  Keep 1 account    ║                                                                          │
-│  ╚════════════════════╝                                                                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](design/tv-accounts-received.webp), [`tv-accounts-received-replace`](design/tv-accounts-received-replace.webp).
 
 #### 4.3.2 The phone, the tablet and the desktop: Send to TV (S05)
 **Rules**
-- **The code first:** six boxes that behave as one field (`inputmode="numeric"`, `autocomplete="one-time-code"`, a paste fills all six). From the QR code it's already filled in. After the sixth digit the keyboard closes, so the list is visible.
+- **The code first:** one field of six places (`inputmode="numeric"`, `autocomplete="one-time-code"`, a paste fills all six). From the QR code it's already filled in. After the sixth digit the keyboard closes, so the list is visible.
 - **Saved accounts with checkboxes,** in Accounts' order, with **All** first when there are two or more: nickname, status chip, countdown, partly hidden host (on the phone the chip shows only when the account isn't Active). Opened from Accounts' **Send to TV**, nothing is ticked yet, and **All** is one tap; a single saved account comes ticked. Opened from an account's menu, that account is ticked.
 - **An account that is out** (expired, disabled, login refused) can't be ticked and says why. All leaves it out: the TV couldn't keep it.
 - The phone doesn't check saved accounts again before it sends them; the TV checks each one. Up to 40 accounts go at once (`HANDOFF_MAX_ACCOUNTS`).
@@ -1231,127 +990,7 @@ flowchart TB
 | … without the companion (§4.3) | Sending to a TV needs the home server · Salon's helper on your home server isn't answering, so this device can't send accounts to a TV. On the TV, you can still type the details. · OK | L’envoi vers une TV passe par le serveur de la maison · L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes vers une TV. Sur la TV, vous pouvez toujours saisir les informations. · OK |
 | The foot line | They go through your home server, which deletes them as soon as the TV has them. | Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus. |
 
-**Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. Rows are 56 px tall and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred.
-
-```text
-┌─ Phone · Send to TV ─────────────────┐
-│ ‹ Back        Send to TV             │
-│                                      │
-│ Code shown on the TV                 │
-│ ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐      │
-│ │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │      │
-│ └───┘└───┘└───┘ └───┘└───┘└───┘      │
-│                                      │
-│ Accounts to send                     │
-│ ┌──────────────────────────────────┐ │
-│ │ ☑ All                            │ │
-│ │ ──────────────────────────────── │ │
-│ │ ☑ Trial Tuesday    ◷ 23 h 41 min │ │
-│ │   http://pro•••:8080             │ │
-│ │ ☑ Backup           ◷ 3 d 4 h     │ │
-│ │   http://oth•••:2095             │ │
-│ │ ☑ Spare            No expiry     │ │
-│ │   http://spa•••:8080             │ │
-│ │ ☐ Old trial        (x) Expired   │ │
-│ │   Expired: it can't be sent      │ │
-│ └──────────────────────────────────┘ │
-│ Send a new account instead ›         │
-│                                      │
-│ ┌──────────────────────────────────┐ │
-│ │         Send 3 accounts          │ │
-│ └──────────────────────────────────┘ │
-│ They go through your home server,    │
-│ which deletes them as soon as the TV │
-│ has them.                            │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Sent ───────────────────────┐
-│               Send to TV             │
-│                                      │
-│                   ✓                  │
-│       Sent. Look at the TV.          │
-│                                      │
-│ 3 accounts sent. Choose on the TV    │
-│ the ones to keep.                    │
-│                                      │
-│ ┌──────────────────────────────────┐ │
-│ │               Done               │ │
-│ └──────────────────────────────────┘ │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Send to TV (the QR page) ───┐
-│ ‹ Back        Send to TV             │
-│                                      │
-│ Code shown on the TV                 │
-│ ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐      │
-│ │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │      │
-│ └───┘└───┘└───┘ └───┘└───┘└───┘      │
-│                                      │
-│ Account to send                      │
-│ Paste the link or message from       │
-│ your provider                        │
-│ ┌──────────────────────────────────┐ │
-│ │ Paste here                       │ │
-│ └──────────────────────────────────┘ │
-│ or fill in the fields                │
-│ Server address                       │
-│ ┌──────────────────────────────────┐ │
-│ │ http://provider.example:8080     │ │
-│ └──────────────────────────────────┘ │
-│ Username                             │
-│ ┌──────────────────────────────────┐ │
-│ │                                  │ │
-│ └──────────────────────────────────┘ │
-│ Password                       Show  │
-│ ┌──────────────────────────────────┐ │
-│ │                                  │ │
-│ └──────────────────────────────────┘ │
-│ ☐ Save it on this phone too          │
-│                                      │
-│ ┌──────────────────────────────────┐ │
-│ │          Check and send          │ │
-│ └──────────────────────────────────┘ │
-│ Your saved accounts are in Salon on  │
-│ your Home Screen: Accounts → Send    │
-│ to TV.                               │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ Tablet · Send to TV (the Fold 4 unfolded) ──────────────────────────┐
-│ ‹ Back                         Send to TV                            │
-│                                                                      │
-│          Code shown on the TV                                        │
-│          ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐                             │
-│          │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │                             │
-│          └───┘└───┘└───┘ └───┘└───┘└───┘                             │
-│                                                                      │
-│          Accounts to send                                            │
-│          ┌──────────────────────────────────────────────┐            │
-│          │ ☑ All                                        │            │
-│          │ ──────────────────────────────────────────── │            │
-│          │ ☑ Trial Tuesday     ✓ Active · ◷ 23 h 41 min │            │
-│          │   http://pro•••:8080                         │            │
-│          │ ☑ Backup                ✓ Active · ◷ 3 d 4 h │            │
-│          │   http://oth•••:2095                         │            │
-│          │ ☑ Spare                 ✓ Active · No expiry │            │
-│          │   http://spa•••:8080                         │            │
-│          │ ☐ Old trial                      (x) Expired │            │
-│          │   Expired: it can't be sent                  │            │
-│          └──────────────────────────────────────────────┘            │
-│          Send a new account instead ›                                │
-│                                                                      │
-│          ┌──────────────────────────────────────────────┐            │
-│          │               Send 3 accounts                │            │
-│          └──────────────────────────────────────────────┘            │
-│          They go through your home server, which deletes             │
-│          them as soon as the TV has them.                            │
-└──────────────────────────────────────────────────────────────────────┘
-```
+**Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. On touch the main button is in the slot, with why it waits under it, and it stands over the keyboard. Rows are 56 px tall, without boxes, and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred. Once sent, Back is **Done**.
 
 ### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
 **Purpose:** see every account's health at a glance, choose between **All accounts** and one account (US-69, OD-15), switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
@@ -1366,7 +1005,8 @@ flowchart TB
   | One saved account only | The icon `account`, alone: there is nothing to narrow | The icon and the account's name |
 
   The focus on another part of the line doesn't bring the words. The accessible name always says the view in full. The warning mark of §2.3 sits on the icon's corner when an account ends in under 6 h; the time left follows the words while the remote is on it, and is in the sheet and in Home's line (§4.5). OK opens the chooser as **a side sheet** (not a popover): group "Show", the rows with their state and end, a tick on the view shown, then "Manage accounts…". **Opened from Live TV, Movies or Series, a second group stands under it, headed by the open category's name: From ‹nickname› · Sort ‹most recent first› · Hide.** It holds what v2's toolbar held (J3), so nothing stands between a grid and the top line. **The accounts scroll and this group doesn't:** it stays at the foot of the sheet, in sight however many accounts there are. Right goes to it from any row, in one press, and Left comes back to the row one left; Down from the last row reaches it too. The list opens scrolled to the account in use, with two rows in sight over it. A group is given only to the sheet opened from the top line: a page's own Switch account opens the accounts alone. The countdown of an account that has time left isn't in the top line any more: it is in this sheet, on its row.
-- **The accounts manager** (S07): the wall names the focused account, its state and its end; the table (376) holds one row per account, 96 high; the row's actions are in its side sheet (Replace, Rename, Remove, Status).
+- **The accounts manager** (S07): the wall names the focused account, its state and its end; the table (376) holds one row per account, 96 high; without boxes; the row's actions are in its side sheet (Replace, Rename, Remove, Status). Away from the rows the wall says "Accounts" and what OK on one does. **Remove all accounts from this device** is under the list, last.
+- **The manager on touch:** the title line, one sentence, **Send to TV** where the companion answers, then the rows; **Add account** is the slot's main key.
 - **Laptop:** the same line, but the control keeps its words, since no remote stands on it. The same sheet, 420 px, with ✕; a popover under the control while it has six lines at most (§2.16).
 - **Fold and phone: one round accounts button** (48 px, 52 on the Fold) **on the four top-level screens,** Home, Live TV, Movies and Series, at the end of the title's line and before ⋯ where the screen has one. So the accounts are one tap away from each of them, as today (US-07 AC1).
 
@@ -1411,7 +1051,7 @@ flowchart TB
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
 - OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. With the companion (round 14), the phone, tablet and desktop menu adds **Send to TV** after Status: S05 opens with that account ticked (§4.3.2). (amended 2026-12-21, OD-16: the TV's menu gets no "Receive replacement from phone"; **Receive from my phone** covers it, with its offer to replace an account that is out.) **Use this account** makes it the account in use and keeps the chooser's view: under All accounts its channels and films then come first (ADR-0020 §9.3).
 - Delete asks for confirmation, with **Cancel** focused: "Delete “Backup” from this device? Favourites and progress for its server are kept." (US-06 AC3).
-- Top action: **Add account**. With the companion (round 14), TV mode adds **Receive from my phone** before it, and the phone, the tablet and the desktop add **Send to TV** after it (on the phone, an icon with that name beside **+ Add**). Without the companion only **Add account** is there.
+- Top action: **Add account**. With the companion (round 14), TV mode adds **Receive from my phone** before it, and the phone, the tablet and the desktop add **Send to TV** after it (on touch it is on the page, over the rows, since Add account is in the slot). Without the companion only **Add account** is there.
 - Statuses refresh on opening, at most once every 30 s per account (US-06 AC4). A row being refreshed keeps its old values and shows "Checking…" in tertiary text.
 
 ```text
@@ -1427,28 +1067,6 @@ flowchart TB
 │                                                               │ ───────────────────────────── │  │
 │                                                               │  Manage accounts…             │  │
 │                                                               └───────────────────────────────┘  │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Accounts manager ──────────────────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                           │
-│ Accounts                                     [ Receive from my phone ]  [ + Add account ]        │
-│                                                                                                  │
-│ ╔══════════════════════════════════════════════════════════════════════════════════════════╗     │
-│ ║ ● Trial Monday    http://pro•••:8080    ✓ Active      ◷ 23 h 41 min              In use  ║     │
-│ ╚══════════════════════════════════════════════════════════════════════════════════════════╝     │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │   Backup          http://pro•••:8080    ✓ Active      ◷ 3 d 4 h                          │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │   Old trial       http://oth•••:2095    (x) Expired   on 7 Dec, 09:12                    │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │   Spare           http://pro•••:8080    ✓ Active      No expiry                          │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-│                                                                                                  │
-│ OK on an account: Use · Replace · Status · Rename · Delete                                       │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1534,30 +1152,6 @@ flowchart TB
 
 **Tablet** (600–1023 wide, the Fold 4 unfolded): the phone's sheet, 480 px wide, from the inline-end edge (§2.16); rows 56 px tall.
 
-
-```text
-┌─ Phone · Accounts manager ───────────┐
-│ ‹ Back       Accounts      ⇪   + Add │
-│ ┌──────────────────────────────────┐ │
-│ │ Trial Monday            In use ⋯ │ │
-│ │ http://pro•••:8080               │ │
-│ │ ✓ Active · ◷ 23 h 41 min         │ │
-│ └──────────────────────────────────┘ │
-│ ┌──────────────────────────────────┐ │
-│ │ Backup                         ⋯ │ │
-│ │ http://pro•••:8080               │ │
-│ │ ✓ Active · ◷ 3 d 4 h             │ │
-│ └──────────────────────────────────┘ │
-│ ┌──────────────────────────────────┐ │
-│ │ Old trial                      ⋯ │ │
-│ │ http://oth•••:2095               │ │
-│ │ (x) Expired on 7 Dec, 09:12      │ │
-│ └──────────────────────────────────┘ │
-│ ⋯ = Use · Replace · Status ·         │
-│     Send to TV · Rename · Delete     │
-│ ⇪ = Send to TV (with the companion)  │
-└──────────────────────────────────────┘
-```
 
 ### 4.5 Home (S09)
 **Purpose:** get back to what you were watching in one press (US-16).
@@ -2887,7 +2481,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 
 **The look** (OD-22): the plain stage. Rows of facts, the name in secondary words at the start and the value at its side in primary ones; the page's keys (Check now, Show report; Test the keys on TV) at the top end. No wall, no window, no ornament: these are the only screens that look like a form.
 
-**Account status rows:** status · expiry date and countdown · trial · connections (active only when the provider sends it, G0-13) · allowed formats · created date · server time zone and time · last checked. **Check now** works at most once every 30 s and says when it's available again. The host and username are partly hidden; the password never appears (US-50 AC2).
+**Account status rows:** status · expiry date and countdown · trial · connections (active only when the provider sends it, G0-13) · allowed formats · created date · server time zone and time · last checked. **Check now** stands at the top end (in the slot on touch, under the rows in a narrow window), has the first focus, works at most once every 30 s and says when it's available again. The host and username are partly hidden; the password never appears (US-50 AC2).
 
 **Diagnostics rows (v0.1, US-52 AC1–AC4):** app version and build date · UI mode (and whether it was automatic) · interface language (and whether it was automatic) · **content-language rules version** (US-63 AC14) · the **performance log** summary (P50, P90 and the app's share per event type, from the last 50 events) · **Show report as text** (a selectable text block; nothing is uploaded, US-52 AC4).
 
@@ -2915,26 +2509,6 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 │ Open a category                       0.4 s     0.9 s     0.2 s                                  │
 │ v0.2 (US-52b), between the facts and the table: What this browser says it plays                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Account status ─────────────┐
-│ ‹ Back     Trial Monday · Status     │
-│ Status        ✓ Active               │
-│ Expires       Tue 8 Dec 2026, 21:40  │
-│               in 23 h 41 min · Trial │
-│ Connections   1 at a time            │
-│ Formats       m3u8, ts               │
-│ Created       6 Dec 2026             │
-│ Server time   Europe/Paris · 21:40   │
-│ Server        http://pro•••:8080     │
-│ User          US•••                  │
-│ Last checked  2 min ago              │
-│ ┌──────────────────────────────────┐ │
-│ │            Check now             │ │
-│ └──────────────────────────────────┘ │
-│ Available again in 24 s              │
-└──────────────────────────────────────┘
 ```
 
 ### 4.14 Error states
@@ -2995,7 +2569,7 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 | Live channel failed after 3 tries | ‹Channel B› doesn't answer | We tried 3 times. The channel may be down at the provider. With two or more accounts tried: Salon tried ‹nicknames› | Try again (the channel keys are there anyway) |
 | Category failed to load | Couldn't load ‹Action› | The provider didn't answer in time. | Try again |
 | Companion API down (v0.2) | (notice) | Search is limited right now. Only categories you've opened are searched. | — |
-| The helper stops answering while S04 is open | (in S04, in place of the code) | The home server's helper isn't responding. You can still type the details. | Try again · Type the details instead. Before that, without a companion, nothing of the handoff is shown (§4.3) |
+| The helper stops answering while S04 is open | (in S04, in place of the code) | The home server's helper isn't responding. You can still type the details. | Try again · Type it with the remote. Before that, without a companion, nothing of the handoff is shown (§4.3) |
 | Live TV may not play (no `m3u8` allowed) | (warning on the check card) | This account doesn't allow the HLS format, so Live TV may not play in this version. | Save anyway · Edit details |
 | Pairing code expired (S04, the TV) | This code has expired | Codes last 10 minutes. | Get a new code. The phone has its own words for a code that doesn't work (§4.3.2) |
 | Category too big for this device (byte guard, US-26 AC5) | This category is too big to open on this TV | It has more titles than this TV can load safely. It opens on the phone and the laptop. | Back |
@@ -3571,12 +3145,12 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Check card | nickname · actions | **Save account** (or **Replace “…”**) | Up from the actions → Nickname | Back to the form, values kept |
 | Language step (S20, first run) | choice pane (switches, main button) · section tabs · review list | **Save and continue** | Toward inline-end → the list (remembered row) · Up from the first row → tabs · toward inline-start → the choice pane (§4.17) | Review pane → choice pane; choice pane → saves and opens Home |
 | Content languages (S20, Settings) | ‹ Back · choice pane (Choices for ▾ with two or more servers, switches, Reset) · section tabs · review list | The first switch (**Français**) | Same as the first run · Up from Français → Choices for ▾ (§4.17) | Review pane → choice pane; choice pane → previous screen |
-| Receive from my phone: the code (§4.3.1) | actions | **Type the details instead** (expired: **Get a new code**) | — | Previous screen; the code is dropped |
+| Receive from my phone: the code (§4.3.1) | actions | **Type it with the remote** (expired: **Get a new code**) | — | Previous screen; the code is dropped |
 | Receive from my phone: the accounts received (§4.3.1) | All · rows (each Replace box a stop of its own) · bottom actions | **Keep ‹n› accounts**, also while it says "Checking…" | Up from the actions → the last row · Down from the last row → the actions · Left/Right between the actions | Asks "Leave without keeping them?" |
 | Account switcher (one saved account) | list · the category's group, when a section gives one | The **most recently used other account** | Right from any row → the group · Left → the row one left · Down from the last row → the group | Closes; focus on the accounts control |
 | Account chooser (two or more saved accounts, §4.4) | list: All accounts · accounts · Add account · Manage accounts… · the category's group, when a section gives one | One account chosen: **All accounts**. All accounts shown: **the account in use** | As above; a held arrow goes down the list as in any list (§5.3) | Closes; focus on the accounts control |
 | Source switch (Movies, Series, §4.7) · Choices for (Content languages, §4.17) | list | The row shown (✓) | — | Closes; focus on the control that opened it |
-| Accounts manager | top actions (Receive from my phone with the companion, Add account) · rows | The **active account** row | Up from the first row → **Add account** · Left/Right between the top actions | Previous screen |
+| Accounts manager | top actions (Receive from my phone with the companion, Add account) · rows · Remove all accounts | The **active account** row | Up from the first row → **Add account** · Left/Right between the top actions · Down from the last row → Remove all accounts | Previous screen |
 | Home | expiry line · rows (the evening grid is one) · tiles when nothing else is there | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → the expiry line → tabs · in the evening grid Right and Left follow the time, and Left from the programme on now → the channel's plate · on the laptop, Down from a card of "Continue" → its ⋯, then the next row; a row of the evening is one control | §5.2 row 10 |
 | Live TV | categories · channels | Remembered channel, else the first channel of the selected category | Left from the channels → the categories, on the selected one · Right or OK from there → the channels (remembered one of that category, else first) · Right on a channel → its side sheet (favourite first, Down → its sources, over the evening) · Up from the first row → tabs | §5.2 rows 7, 9 |
 | Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs; on the laptop → From, Sort and ⋯ on the wall, then the tabs | §5.2 rows 7, 9 |

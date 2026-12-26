@@ -3,9 +3,7 @@
 // depcruise `ui-uses-services-only`), so the root implements the form's session over CORE-04a's
 // clean-up and smart paste and CORE-11a's account services, and hands it in. The UI mode is the
 // context's (US-15: `useUiMode()`).
-// - The welcome takes the account form as a slot: its route, which Add an account opens on TV, and
-//   its screen, which the phone and desktop welcome shows in place ("the welcome and the form are
-//   one screen", 05 §4.1). `accountForm()` fills it (index.ts).
+// - The welcome takes the account form's route, which Add an account opens on every device.
 // - The check card (US-04; 05 §4.2, S03) is a step of the form: the session checks the account,
 //   the card shows what the provider said, and only Save account saves it.
 // - Replace in place (US-08; 05 §4.2 `#/accounts/:id/replace`) is a mode of the same form and card:
@@ -22,32 +20,11 @@ import type {
   LibraryKey,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
-import type { ScreenModel, ScreenModule } from '../../shell/types.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
+import type { SendToTvEntry } from '../handoff/send-entry.ts';
 import type { LoginFields, PasteReader, ServerChange } from './fields.ts';
 
 export type { LoginField, LoginFields, PasteReader, ServerChange } from './fields.ts';
-
-/** The account form (S02) as the welcome uses it. */
-export interface AccountForm {
-  /** Its route (03 §3.6: `/accounts/new`): Add an account opens it on TV. */
-  readonly path: string;
-  /**
-   * The form without its page (no page margins of its own): the phone and desktop welcome shows it
-   * under the app's name and About, and above the disclaimer. Its model lives as long as the
-   * welcome's; what was typed comes back after About as the form keeps it (`KeptFields`).
-   */
-  load(): Promise<ScreenModule<FormSlotModel>>;
-}
-
-/** The account form's model as the welcome holds it. */
-export interface FormSlotModel extends ScreenModel {
-  /**
-   * The check card shows (US-04): it takes the welcome's whole column, without the app's name,
-   * About and the disclaimer (05 §4.2 phone wireframe "Check card"). Absent: never.
-   */
-  readonly card?: ReadableStore<boolean>;
-}
 
 /**
  * Why the welcome opened at start although Salon had an account (WSK-02): the browser deleted what
@@ -57,14 +34,25 @@ export type WelcomeProblem = 'storage-lost' | 'not-opened';
 
 /** What `onboardingFeature` takes. */
 export interface OnboardingDeps {
-  readonly form: AccountForm;
-  /** Said on the TV welcome until an account is signed in or out; the form says it elsewhere. */
+  /** The account form's route (03 §3.6: `/accounts/new`). */
+  readonly form: string;
+  /** Said on the welcome until an account is signed in or out. */
   readonly problem: ReadableStore<WelcomeProblem | null>;
   /**
    * **Receive from my phone** (US-05a; 05 §4.1): the TV welcome's first action while the companion
    * offers the handoff. Absent: never.
    */
   readonly receive?: ReceiveEntry;
+  /** The home server (05 §4.1). Absent: none is expected. */
+  readonly server?: HomeServer;
+}
+
+/** What the welcome knows of the home server. */
+export interface HomeServer {
+  /** It is expected here and doesn't answer. */
+  readonly silent: ReadableStore<boolean>;
+  /** Asks it again; resolves once it has answered, or not. */
+  ask(): Promise<void>;
 }
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
@@ -179,7 +167,7 @@ export type AccountKeeping = 'device' | 'page';
 export interface AccountSession {
   readonly active: ReadableStore<SignedInAccount | null>;
   readonly keeping: AccountKeeping;
-  /** Said above the form in the welcome until an account is signed in or out. */
+  /** Said on the welcome until an account is signed in or out. */
   readonly problem: ReadableStore<WelcomeProblem | null>;
   /**
    * Smart paste's reader (CORE-04a `parseXtreamPaste`), a lazy chunk (CHORE-SIZE-17): the form asks
@@ -207,6 +195,8 @@ export interface AccountFormDeps {
    * the companion offers the handoff; never in replace mode. Absent: never.
    */
   readonly receive?: ReceiveEntry;
+  /** **Save and send to TV** on the check card (US-05b; 05 §4.2), never on TV. Absent: never. */
+  readonly send?: SendToTvEntry;
 }
 
 /**

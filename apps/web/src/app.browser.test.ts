@@ -23,7 +23,7 @@ import type { DbName, StorageFactory } from '@salon/core/ports';
 import { createIdbStorage, createWebClock } from '@salon/platform-web';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { startApp, type App } from './app.ts';
-import { warmUpScreens } from './screens.test-support.ts';
+import { screenName, warmUpScreens, WELCOME } from './screens.test-support.ts';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -70,10 +70,7 @@ const isStream = (request: MockRequest): boolean =>
 /** Home's name (US-16). */
 const HOME = 'Home';
 /** The screen's title. Home's is on the wall, a film's or the greeting, and its page has the name (05 §7.3). */
-const heading = (): string | null | undefined =>
-  document.querySelector(`#app main section[aria-label="${HOME}"]`)?.getAttribute('aria-label') ??
-  // Without the marks that isolate a provider's name on the wall (i18n/bidi.ts).
-  document.querySelector('#app h1')?.textContent?.replace(/[\u2068\u2069]/g, '');
+const heading = screenName;
 /** The open category of Movies or Series and its count: the page's own heading, under the wall (UI-15). */
 const listHeading = (): string | null | undefined =>
   document.querySelector('#app main section > div > h2')?.textContent;
@@ -235,7 +232,9 @@ describe('the walking skeleton against the mock provider', () => {
 
     // The login (US-02): the check and its card (US-04), whose Save account saves; the language
     // step (US-63a) on this host's first login, its defaults kept with one press; Home.
-    await vi.waitFor(() => expect(heading()).toBe('Add your IPTV account'), WAIT);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), WAIT);
+    button('Add an account').click();
+    await vi.waitFor(() => expect(heading()).toBe('Add an account'), WAIT);
     type('Server address', mockUrl());
     type('Username', 'USER');
     type('Password', 'PASS');
@@ -331,7 +330,7 @@ describe('the walking skeleton against the mock provider', () => {
     const later = await mockState();
     expect(later.requests.filter(isStream)).toEqual(released.requests.filter(isStream));
     expect(later.counters.maxActiveStreams).toBeLessThanOrEqual(1);
-    expect(heading()).not.toBe('Add your IPTV account');
+    expect(heading()).not.toBe(WELCOME);
 
     // Series (US-32) opens on its first category: the series categories, then that category's
     // series alone, never the full `get_series` list (AC1).
@@ -438,7 +437,7 @@ describe('the walking skeleton against the mock provider', () => {
       WAIT,
     );
     button('Delete').click();
-    await vi.waitFor(() => expect(heading()).toBe('Add your IPTV account'), WAIT);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), WAIT);
     await vi.waitFor(async () => {
       const rows = await libraryRows();
       expect(rows['accounts']).toEqual([]);
@@ -453,6 +452,6 @@ describe('the walking skeleton against the mock provider', () => {
     await unload();
     await launch();
     expect(address).toBe('#/welcome');
-    await vi.waitFor(() => expect(heading()).toBe('Add your IPTV account'), WAIT);
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME), WAIT);
   });
 });

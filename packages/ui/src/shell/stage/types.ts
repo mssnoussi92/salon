@@ -118,7 +118,7 @@ interface WallWords {
   readonly sentence?: string;
   /**
    * Single lines, each cut at the window with an ellipsis: one everywhere, two on a series' page
-   * (its line, then the episode's). Under a `sentence` they are its small print (Welcome).
+   * (its line, then the episode's). Under a `sentence` they are its small print, which wraps (Welcome).
    */
   readonly facts?: FactLine | readonly FactLine[];
   /**
@@ -202,6 +202,9 @@ export interface NoticeLine {
 /** Touch: the line at the top (05 §3.6). The shell adds ‹ Back one level down, else the accounts button. */
 export interface TitleLine {
   readonly title: string;
+  /** ‹ Back's step inside the page: the check card's to its form (05 §4.2). Without it, the page before;
+   * null: no ‹ Back, for the first page (Welcome). */
+  readonly onBack?: (() => void) | null;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
   /**
@@ -225,6 +228,8 @@ export interface SlotKey {
   /** 0 to 1: the thread along the key's foot. */
   readonly progress?: number;
   readonly icon?: IconName;
+  /** Not now: a form with an empty field, a check that runs. The page says why; a press does nothing. */
+  readonly disabled?: boolean;
   readonly onPress: () => void;
 }
 
@@ -235,6 +240,8 @@ export interface TableSlot {
   readonly others?: ComponentChildren;
   /** On a line under the main key, a phone held upright only: icons over their words (05 §4.8). */
   readonly under?: ComponentChildren;
+  /** A form's key: the table stands on the on-screen keyboard (05 §4.2). Else the keyboard covers it. */
+  readonly overKeyboard?: true;
 }
 
 /** One mounted `use…` call's place among the calls of its kind. */

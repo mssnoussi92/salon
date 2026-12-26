@@ -28,6 +28,7 @@ import type {
   HttpTransport,
   LogFields,
   Logger,
+  ReadableStore,
   ServerCapabilities,
 } from '../../ports/index.ts';
 import type { parseCapabilities } from './capabilities-body.ts';
@@ -47,6 +48,12 @@ export interface CompanionClientDeps {
 
 /** The port's capabilities, without its calls, plus what the composition root drives. */
 export interface CompanionClientLite extends Pick<CompanionClient, 'capabilities'> {
+  /**
+   * The last ask got no answer, or an error: a home server is expected here and doesn't answer
+   * (Welcome's Try again, 05 §4.1). A 404 is an answer: this home has no companion. False until an
+   * ask has ended.
+   */
+  readonly silent: ReadableStore<boolean>;
   /**
    * Asks `/capabilities`, unless they are known; a call while one is asked shares it. It resolves
    * once the answer is in `capabilities` (null for "no companion") and never rejects. The root calls
@@ -68,6 +75,9 @@ function featuresOn(capabilities: ServerCapabilities): string {
 export function createCompanionClient(deps: CompanionClientDeps): CompanionClientLite {
   const { http, baseUrl, log } = deps;
   const capabilities = writable<ServerCapabilities | null>(null);
+  const silent = writable(false);
+  /** The ask that runs, or ran last, got a 404. */
+  let none = false;
   const controller = new AbortController();
   let asking: Promise<void> | null = null;
   let lastLine = '';
@@ -82,6 +92,7 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
 
   /** The body's text, or null (logged) when the answer isn't one: no companion. */
   async function fetchBody(base: string): Promise<string | null> {
+    none = false;
     const request: HttpRequest = {
       url: `${base.replace(/\/+$/, '')}/capabilities`,
       method: 'GET',
@@ -97,6 +108,7 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
       const response = await http.send(request);
       const { status } = response;
       if (status === 404) {
+        none = true;
         note('info', 'companion: none', { status });
         return null;
       }
@@ -153,6 +165,7 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
       get: () => capabilities.get(),
       subscribe: (listener) => capabilities.subscribe(listener),
     },
+    silent: { get: () => silent.get(), subscribe: (listener) => silent.subscribe(listener) },
     start() {
       if (asking !== null) return asking;
       if (baseUrl === null || controller.signal.aborted || capabilities.get() !== null) {
@@ -160,7 +173,9 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
       }
       asking = ask(baseUrl).then((answer) => {
         asking = null;
-        if (!controller.signal.aborted) capabilities.set(answer);
+        if (controller.signal.aborted) return;
+        capabilities.set(answer);
+        silent.set(answer === null && !none);
       });
       return asking;
     },

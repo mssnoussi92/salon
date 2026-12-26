@@ -8,7 +8,7 @@ import type { StatusBadgeProps } from '../../components/badges.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
 import { statusChip, timeLeft } from '../../shell/header/expiry.ts';
-import { expiryWords } from '../accounts/row-words.ts';
+import { expiryWords, wallLine } from '../accounts/row-words.ts';
 import { errorWords } from '../errors/words.ts';
 
 type Words = Pick<Translator, 't' | 'format'>;
@@ -19,12 +19,12 @@ export function codeGroups(code: string): readonly [string, string] {
   return [code.slice(0, half), code.slice(half)];
 }
 
-/** The time left as the TV shows it, minutes and seconds: `9:41`, `0:07`. */
-export function clockText(seconds: number): string {
+/** The time left, in minutes, then in seconds under one: "9 min left", "40 s left". */
+export function timeLeftOf(seconds: number, { t }: Pick<Translator, 't'>): string {
   const whole = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(whole / 60);
-  const rest = whole % 60;
-  return `${String(minutes)}:${rest < 10 ? '0' : ''}${String(rest)}`;
+  return whole < 60
+    ? t('handoff.receive.left.seconds', whole)
+    : t('handoff.receive.left', Math.floor(whole / 60));
 }
 
 /**
@@ -70,6 +70,16 @@ export function rowExpiry(row: ReceivedAccount, words: Words): string | StatusBa
   const { status, countdown } = row;
   if (status === null || countdown === null) return null;
   return expiryWords({ status, countdown }, words) ?? null;
+}
+
+/** What the wall says of the focused row: "Trial Tuesday, active, ends in 23 h 41 min". */
+export function rowSays(row: ReceivedAccount, words: Words): string {
+  const { t } = words;
+  const state = resultChip(row, words)?.text ?? t('handoff.receive.result.checking');
+  const { status, countdown } = row;
+  const line =
+    status === null || countdown === null ? state : wallLine({ status, countdown }, state, words);
+  return `${isolate(row.nickname)}, ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
 }
 
 /** Why a row can't be kept, per result (05 §4.3.1 "Can't be kept"). */

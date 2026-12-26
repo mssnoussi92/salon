@@ -2,26 +2,34 @@
    flexbox gap, no inset-* (04 §1.6). The kit's components keep their own look (05 §8.3): this
    sheet places them. */
 
-/* ---- Its own page (`/accounts/new`). TV (05 §4.2 TV wireframe, §3.2): inside the 96 / 54 TV px
-   safe area, everything at the start edge, the fields about 60 % of the width so "Press OK to
-   type" fits beside the focused one. ---- */
+/* ---- Its own page (`/accounts/new`), on the plain stage: the title and one column at the start edge.
+   ---- */
 .page {
-  min-block-size: calc(var(--screen-block-size, 100vh) - var(--page-margin-block));
   padding-block-start: var(--page-margin-block);
   padding-block-end: var(--page-margin-block);
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
 }
 
-/* The phone and desktop: one centred column, as wide as the welcome's. */
 .pageNarrow {
   padding-block-start: var(--space-4);
+  padding-block-end: var(--space-6);
 }
 
+/* The laptop and the Fold: one centred column. */
 .pageNarrow > div {
   max-inline-size: 40rem;
   margin-inline-start: auto;
   margin-inline-end: auto;
+}
+
+/* The check card stands under the wall, whose words start at the margin: so does it. */
+:root[data-ui='desktop'] .cardPage > div {
+  max-inline-size: none;
+}
+
+:root[data-ui='tv'] .cardPage {
+  padding-block-start: 2.25rem;
 }
 
 /* The shift above the TV keyboard while a field is edited (05 §4.2): one transform, quick. */
@@ -29,46 +37,18 @@
   transition: transform var(--motion-base) var(--ease-out);
 }
 
-/* ‹ Back's words line up with the title: the ghost button's own padding hangs into the margin. */
-.top {
-  display: flex;
-  margin-block-end: var(--space-4);
-}
-
-.back {
-  margin-inline-start: calc(-1 * var(--space-6));
-}
-
-:root[data-ui='touch'] .back {
-  margin-inline-start: calc(-1 * var(--space-4));
-}
-
-.title {
-  margin-block-start: 0;
-  margin-block-end: var(--space-2);
-  font-size: var(--type-title-1-size);
-  font-weight: var(--type-title-1-weight);
-  line-height: var(--type-title-1-line);
-}
-
 .lead {
   max-inline-size: var(--measure-plot);
   margin-block-start: 0;
-  margin-block-end: var(--space-7);
+  margin-block-end: var(--space-5);
   color: var(--color-text-secondary);
 }
 
 /* Receive from my phone (TV, with the companion; US-05a, 05 §4.2): under the lead line, above the
-   fields, with the lead's room under it. */
+   fields. */
 .receive {
   display: flex;
-  margin-block-start: calc(-1 * var(--space-4));
-  margin-block-end: var(--space-7);
-}
-
-.problem {
-  margin-block-start: calc(-1 * var(--space-4));
-  margin-block-end: var(--space-6);
+  margin-block-end: var(--space-5);
 }
 
 /* ---- The form: one column, each child keeping its own space (no flexbox gap). ---- */
@@ -184,11 +164,7 @@
   transition-timing-function: var(--ease-out);
 }
 
-/* Check account: a little apart from the last field; as wide as the column on the phone and
-   desktop (05 §4.2 phone wireframe), its own width on TV (TV wireframe). */
-.check {
-  padding-block-start: var(--space-2);
-}
+/* Check account: as wide as the column on the desktop, its own width on TV. */
 
 .submit {
   inline-size: 100%;
@@ -199,25 +175,23 @@
   min-inline-size: 24rem;
 }
 
-/* About 60 % of the TV's width for the boxes, and "Press OK to type" beside them (its place is
-   kept on every field, so the boxes line up). */
+/* Touch: why the slot's key does nothing yet. */
+.why {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* The TV's column (05 §4.2): boxes of 880, 72 high, 24 apart; "Press OK to type" has its place beside
+   them, kept on every field. */
 :root[data-ui='tv'] .fields {
+  --control-height: 4.5rem;
+
   max-inline-size: 72rem;
 }
 
-/* The TV's page starts under the frame's edge (UI-13b): a little less room between its lines keeps
-   its last words inside the safe area. */
-:root[data-ui='tv'] .lead {
-  margin-block-end: var(--space-5);
-}
-
-:root[data-ui='tv'] .receive {
-  margin-block-start: 0;
-  margin-block-end: var(--space-6);
-}
-
 :root[data-ui='tv'] .fields > * {
-  margin-block-end: var(--space-4);
+  margin-block-end: 1.5rem;
 }
 
 /* Where the account is kept (WSK-02): quiet, under the form. */

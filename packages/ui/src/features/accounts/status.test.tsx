@@ -127,8 +127,6 @@ describe('an account’s Status (US-50 AC1, AC2; 05 §4.13)', () => {
     const s = await startStatus(two(), idOf(2));
     expect(s.path()).toBe(`/accounts/${idOf(2)}`);
     expect(plain(s.heading())).toBe('Backup · Status');
-    // A screen of its own, without the header.
-    expect(s.host.querySelector('header')).toBeNull();
     await settle();
     expect(rows(s.host)).toEqual([
       'Status: Active',
@@ -323,7 +321,8 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
   it('the phone and a narrow desktop window: Check now under the rows; a tap checks', async () => {
     const phone = await startStatus(two(), idOf(2), { uiMode: 'touch', width: 412 });
     expect(phone.host.innerHTML).toMatch(/stacked/);
-    expect(phone.host.innerHTML).toMatch(/touch/);
+    // Check now is in the table's slot, once.
+    expect(phone.shell.context.stage?.parts.slot.get()?.main?.label).toBe('Check now');
     sync(() => checkNow(phone.host).click());
     await settle();
     expect(phone.accounts.refresh).toHaveBeenCalledWith(idOf(2));

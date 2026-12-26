@@ -6,15 +6,13 @@ export const accountsEn = {
   'accounts.back': 'Back',
   /** 05 §4.4: "Top action: Add account". */
   'accounts.add': 'Add account',
-  /** The phone's top line (05 §4.4 phone: "‹ Back   Accounts   + Add"), under the title Accounts. */
-  'accounts.add.short': 'Add',
   /** US-05b: Accounts' top action with the companion, after Add account (05 §4.4). */
   'accounts.send': 'Send to TV',
   'accounts.intro':
-    'The accounts saved on this device. Choose one to use it, replace its details, see its status, rename it or delete it.',
+    'Choose one to use it, replace its details, see its status, rename it or delete it.',
   /** TV: OK on a row opens its menu (05 §4.4 TV wireframe's line under the list). */
   'accounts.intro.tv':
-    'The accounts saved on this device. Press OK on one to use it, replace its details, see its status, rename it or delete it.',
+    'Press OK on one to use it, replace its details, see its status, rename it or delete it.',
   /** The list's accessible name (05 §7.3). */
   'accounts.list': 'Saved accounts',
   /** The browser keeps no data for Salon (03 §6.4): the account lives for the page's life. */
@@ -26,6 +24,13 @@ export const accountsEn = {
 
   /** The status chip after a check the provider refused (05 §4.14.2 "Login refused"). */
   'accounts.status.refused': 'Login refused',
+  /** The wall over an account in hand (UI-19a): its state, then when it ends. */
+  'accounts.wall.never': (state: string) => `${state}, no expiry`,
+  'accounts.wall.at': (state: string, date: string, time: string) =>
+    `${state}, ends ${date}, ${time}`,
+  'accounts.wall.in': (state: string, left: string) => `${state}, ends in ${left}`,
+  'accounts.wall.ended': (state: string, date: string, time: string) =>
+    `${state}, ended ${date}, ${time}`,
   'accounts.expiry.never': 'No expiry',
   /** More than 7 days left (05 §7.6 "Expiry line"): "Expires 8 Jan, 21:40". */
   'accounts.expiry.on': (date: string, time: string) => `Expires ${date}, ${time}`,

@@ -77,11 +77,6 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
     const s = await startAccounts(three());
     expect(s.heading()).toBe('Accounts');
     expect(s.path()).toBe('/accounts');
-    // A screen of its own, without the header (it isn't a section).
-    expect(s.host.querySelector('header')).toBeNull();
-    expect(plain(s.host.textContent)).toContain(
-      'Choose one to use it, replace its details, see its status, rename it or delete it.',
-    );
     const rows = s.rows();
     expect(rows.map((row) => said(row))).toEqual([
       'Main http://pro•••:8080 Active No expiry',
@@ -532,6 +527,11 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
     const labels = [...s.host.querySelectorAll('button')].map((b) => plain(b.textContent));
     expect(labels).not.toContain('Back');
     expect(labels).toContain('Add account');
+    // The wall names the focused account; away from the rows, the screen and what its rows do.
+    expect(plain(s.host.textContent)).not.toContain('Press OK on one to use it');
+    s.press('up');
+    s.press('up');
+    expect(s.focused()).toBe('add');
     expect(plain(s.host.textContent)).toContain('Press OK on one to use it');
     expect(s.rows()[0]?.className).not.toMatch(/stacked/);
     s.press('back');
@@ -543,10 +543,13 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
     const s = await startAccounts(three(), { uiMode: 'touch', width: 412 });
     const row = s.rows()[0];
     expect(row?.className).toMatch(/stacked/);
-    // Add account in one word beside ‹ Back, so neither wraps at 344 in French (UI-06b).
-    const labels = [...s.host.querySelectorAll('main button')].map((b) => plain(b.textContent));
-    expect(labels).toContain('Add');
-    expect(labels).not.toContain('Add account');
+    expect(plain(s.host.textContent)).toContain(
+      'Choose one to use it, replace its details, see its status, rename it or delete it.',
+    );
+    // Add account is what one does most here: in the table's slot, not twice on the page.
+    const page = [...s.host.querySelectorAll('main button')].map((b) => plain(b.textContent));
+    expect(page).not.toContain('Add account');
+    expect(s.shell.context.stage?.parts.slot.get()?.main?.label).toBe('Add account');
     // Remove all accounts (US-10) full width at the foot, as the phone's other actions.
     expect(s.button('Remove all accounts from this device').className).toMatch(/removeAll/);
     sync(() => row?.click());

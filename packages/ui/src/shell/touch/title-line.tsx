@@ -195,14 +195,16 @@ export function TitleLine({
           }}
           class={styles.lineKeys}
         >
-          {!top && (
+          {!top && said?.onBack !== null && (
             <RoundKey
               id="back"
               order={0}
               icon="back"
               name={t('header.back')}
               class={styles.back}
-              onPress={() => void app.navigation.back()}
+              onPress={() =>
+                typeof said?.onBack === 'function' ? said.onBack() : void app.navigation.back()
+              }
             />
           )}
           <Title

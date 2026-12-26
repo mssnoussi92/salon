@@ -1,34 +1,30 @@
-// The account check card (S03; US-04, 05 §4.2 wireframes "Account check card", §4.14.1, §5.4): the
-// account form's second step, on the same screen, in place of the fields.
-// - Success (AC1): ‹ Back, "Account check", the card (the status and Trial chips; when it expires,
-//   with the countdown, or "No expiry"; the screens the account reports, a hint (OD-10); the
-//   formats; the server and user partly hidden, 05 P8), the nickname pre-filled with the host and
-//   today's date, then **Save account** (focused, 05 §5.4) and Edit details. Formats without m3u8
-//   (AC6): the warning, and the main button reads **Save anyway** (05 §4.14.2).
-// - Failure (AC2–AC5): "The check card shows the message and its actions instead of the account
-//   details" (05 §4.14.1): the error table's words (US-51a) with Edit details, Try again (focused
-//   when offered), Save anyway (unanswered, AC4) or Edit address; Details without credentials.
-//   A refused or expired login, when a saved account is Active, also offers Switch account, which
-//   opens the account switcher (US-07) over the card.
-// - Try again runs on the card: "Checking the account…" in it, the focus on ‹ Back meanwhile.
+// The account check card (S03; US-04, 05 §4.2, §4.14.1, §5.4): the account form's second step, on the
+// same screen, in place of the fields.
+// - Success (AC1): the wall names the account and says its state and end (TV, laptop); on the table what
+//   the provider said, as rows (the screens the account reports, a hint (OD-10); the server and user
+//   partly hidden, 05 P8), the name pre-filled with the host and today's date, then **Save account**
+//   (focused, 05 §5.4; in the slot on touch) and Edit details; **Save and send to TV** off the TV, with
+//   the companion (US-05b). Formats without m3u8 (AC6): the warning, and the main key reads **Save
+//   anyway** (05 §4.14.2).
+// - Failure (AC2–AC5): the error table's words (US-51a) with Edit details, Try again (focused when
+//   offered), Save anyway (unanswered, AC4) or Edit address; Details without credentials. A refused or
+//   expired login, when a saved account is Active, also offers Switch account (US-07). On touch the
+//   same message stands over the form, in place of its first line (`CheckProblem`).
+// - Try again runs on the card: "Checking the account…", the focus on Edit details, which stops it.
 // - Back (the key, ‹ Back) and Edit details return to the form, values kept (05 §5.4); while a
-//   save runs, Back waits for it. A failed save shows its message under the buttons.
-// TV, desktop and touch: one column; the actions in a row (TV, desktop) or stacked full width
-// (touch, 05 §4.2 phone wireframe). The nickname is edited like the form's fields (the TV's two
-// states, the lift above the keyboard on the form's page).
-// Replace in place (US-08; 05 §4.2 replace mode, §4.16, §5.4): the main button is **Replace
-// “‹nickname›”** (focused) and there is no nickname field, since the saved account keeps its own
-// (AC1). A line under the card says what stays: the same server's favourites and progress (AC2),
-// or the different-server warning (AC3), whose dialog asks again when Replace is pressed with
-// **Save as a new account** focused and **Replace anyway**. In the add form, details already saved
-// (same server and user) say so and offer that account's Replace instead of a second copy.
+//   save runs, Back waits for it. A failed save shows its message under the keys.
+// Replace in place (US-08; 05 §4.2 replace mode, §4.16, §5.4): the main key is **Replace
+// “‹nickname›”** (focused) and there is no name field, since the saved account keeps its own (AC1). A
+// line says what stays: the same server's favourites and progress (AC2), or the different-server
+// warning (AC3), whose dialog asks again when Replace is pressed with **Save as a new account** focused
+// and **Replace anyway**. In the add form, details already saved (same server and user) say so and
+// offer that account's Replace instead of a second copy.
 import { countdownOf, type ErrorAction } from '@salon/core/app';
 import type { AccountStatus } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { StatusBadge } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
-import { cx } from '../../components/control.ts';
 import { Notice } from '../../components/feedback.tsx';
 import { TextField } from '../../components/field.tsx';
 import { Dialog } from '../../components/overlays.tsx';
@@ -39,10 +35,14 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { expiryChip, statusChip } from '../../shell/header/expiry.ts';
+import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { wallLine } from '../accounts/row-words.ts';
 import { AppErrorPanel } from '../errors/index.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import {
   saving,
   type AccountFormModel,
@@ -156,21 +156,27 @@ function useMinute(): number {
   return now;
 }
 
-/** What the provider said, in the card (US-04 AC1). */
-function Details({ status, host, user }: { status: AccountStatus; host: string; user: string }) {
+/** What the provider said, as rows (US-04 AC1). Off the wall, the chips say the state first. */
+function Details(props: {
+  readonly status: AccountStatus;
+  readonly host: string;
+  readonly user: string;
+  readonly now: number;
+  readonly walled: boolean;
+}) {
+  const { status, host, user, now, walled } = props;
   const translator = useTranslator();
   const { t } = translator;
-  const now = useMinute();
   const countdown = countdownOf(status, now + (status.clockOffsetMs ?? 0));
   const facts = factsOf(status, host, user, now, translator);
   return (
-    <div class={styles.card}>
-      <p class={styles.chips}>
-        <StatusBadge {...statusChip(status, countdown, translator)} />
-        {status.isTrial === true && (
-          <StatusBadge kind="neutral" icon="clock" text={t('onboarding.card.trial')} />
-        )}
-      </p>
+    <>
+      {!walled && (
+        <p class={styles.chips}>
+          <StatusBadge {...statusChip(status, countdown, translator)} />
+          {status.isTrial === true && <Trial />}
+        </p>
+      )}
       <dl class={styles.facts} aria-label={t('onboarding.card.facts')}>
         {facts.map((fact) => (
           <div key={fact.id} class={styles.fact}>
@@ -191,18 +197,25 @@ function Details({ status, host, user }: { status: AccountStatus; host: string; 
           </div>
         ))}
       </dl>
-    </div>
+    </>
   );
+}
+
+function Trial() {
+  const { t } = useTranslator();
+  return <StatusBadge kind="neutral" icon="clock" text={t('onboarding.card.trial')} />;
 }
 
 /** Where the focus goes as the card's content changes (05 §5.4, §4.14.1). */
 function focusTarget(status: FormStatus): string | null {
   switch (status.s) {
     case 'checking':
-      return 'check-back';
+      return 'edit';
     case 'checked':
       return status.save.s === 'failed' ? 'save-error' : 'save';
     case 'failed':
+      // The person is typing in a field under the message.
+      if (status.edited === true) return null;
       // Save anyway runs from the message: the focus stays on it, or comes back from a failed save.
       if (status.save.s === 'failed') return 'save-error';
       return status.save.s === 'saving' ? 'save-anyway' : 'check-error';
@@ -287,19 +300,92 @@ interface CheckCardProps {
   readonly keeping: string;
 }
 
+/** What runs, or what went wrong, under the keys that started it. */
+function SaveSays({
+  model,
+  status,
+  again,
+}: {
+  readonly model: AccountFormModel;
+  readonly status: Extract<FormStatus, { s: 'checked' | 'failed' }>;
+  readonly again: () => void;
+}) {
+  const { t } = useTranslator();
+  const { save } = status;
+  if (save.s === 'idle') return null;
+  if (save.s === 'saving') {
+    const words = save.kind === 'replace' ? 'onboarding.card.replacing' : 'onboarding.card.saving';
+    return <Notice live text={t(words)} />;
+  }
+  return (
+    <div class={styles.saveError}>
+      <AppErrorPanel
+        id="save-error"
+        prefix="save-"
+        error={save.error}
+        on={{
+          retry: save.kind === 'replace' ? () => model.replace() : again,
+          'edit-details': () => model.edit('server'),
+        }}
+      />
+    </div>
+  );
+}
+
+/** The focus follows the step (05 §5.4): the main key, the message's first action, a failed save's. */
+function useStepFocus(status: FormStatus, touch: boolean): void {
+  const { engine, scoped } = useFocusEngine();
+  const target = focusTarget(status);
+  useEffect(() => {
+    if (target === null) return;
+    engine.focus(touch && target === 'save' ? `${TABLE_SCOPE}/save` : scoped(target));
+  }, [target, touch, engine, scoped]);
+}
+
+/**
+ * Touch: the check's message over the form, in place of the page's first line (05 §4.2), the fields
+ * as they were typed under it.
+ */
+export function CheckProblem({
+  model,
+  status,
+}: {
+  readonly model: AccountFormModel;
+  readonly status: Extract<FormStatus, { s: 'failed' }>;
+}) {
+  useStepFocus(status, true);
+  // The key pressed is at the foot, under the thumb; the message is at the page's top.
+  useEffect(() => window.scrollTo(0, 0), [status.error]);
+  return (
+    <div class={styles.problem}>
+      <Message model={model} status={status} />
+      <SaveSays model={model} status={status} again={() => model.save()} />
+    </div>
+  );
+}
+
 /** The check card: what the provider said and Save account, or the check's message. */
 export function CheckCard({ model, keeping }: CheckCardProps) {
-  const { t } = useTranslator();
-  const uiMode = useUiMode();
-  const tv = uiMode === 'tv';
+  const translator = useTranslator();
+  const { t } = translator;
+  const ui = useUiMode();
+  const touch = ui === 'touch';
   const { engine, scoped } = useFocusEngine();
   const { overlays } = useApp();
+  const now = useMinute();
   const { status, nickname, fields } = useStore(model.state);
   const mode = useStore(model.mode);
-  const titleId = scoped('check-title');
+  const sendable = useStore(model.canSend) && ui !== 'tv';
   const busy = saving(status);
-  const target = focusTarget(status);
-  const replace = status.s === 'checked' ? status.replace : undefined;
+  const checked = status.s === 'checked' ? status : null;
+  const replace = checked?.replace;
+  const unnamed = nickname.trim() === '';
+  /** Which key saves: Try again after a failure does the same. */
+  const save = useRef(() => model.save());
+  const press = (how: () => void) => (): void => {
+    save.current = how;
+    how();
+  };
   // Replace (US-08): another server asks first (AC3); the same one replaces at once (AC2).
   const onReplace = (): void => {
     if (busy || replace === undefined) return;
@@ -313,45 +399,95 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
       render: (close) => <HostWarning from={from} close={close} model={model} />,
     });
   };
-  // The step's focus (05 §5.4): Save account on arrival, the message's first action, ‹ Back while
-  // Try again runs, a failed save's message.
-  useEffect(() => {
-    if (target !== null) engine.focus(scoped(target));
-  }, [target, engine, scoped]);
+  useStepFocus(status, touch);
   const back = (): boolean => {
     if (!busy) model.edit();
     return true;
   };
+
+  const main =
+    replace === undefined
+      ? {
+          id: 'save',
+          label: t(
+            checked === null || allowsHls(checked.status)
+              ? 'onboarding.card.save'
+              : 'errors.action.save.anyway',
+          ),
+          onPress: press(() => model.save()),
+        }
+      : {
+          id: 'save',
+          label: t('onboarding.card.replace', isolate(replace.nickname)),
+          onPress: onReplace,
+        };
+  const missing = replace === undefined && unnamed;
+  useTableSlot(
+    touch && checked !== null
+      ? { overKeyboard: true, main: { ...main, icon: 'check', disabled: busy || missing } }
+      : null,
+  );
+  const walled = !touch && checked !== null;
+  useStage(walled ? { tableTop: 376 } : null);
+  const countdown =
+    checked === null
+      ? null
+      : countdownOf(checked.status, now + (checked.status.clockOffsetMs ?? 0));
+  useWall(
+    walled && countdown !== null
+      ? {
+          size: 2,
+          title: isolate(replace?.nickname ?? (unnamed ? checked.account.nickname : nickname)),
+          facts: wallLine(
+            { status: checked.status, countdown },
+            statusChip(checked.status, countdown, translator).text,
+            translator,
+          ),
+          ...(checked.status.isTrial === true ? { chips: <Trial /> } : {}),
+        }
+      : null,
+  );
   return (
-    <section class={styles.step} aria-labelledby={titleId}>
+    <section class={walled ? styles.walled : undefined} aria-label={t('onboarding.card.title')}>
       <FocusZone id="check" layout="column" onBack={back}>
-        <FocusZone id="check-top" layout="row" order={0} class={styles.top}>
-          <Button
-            id="check-back"
-            label={t('onboarding.form.back')}
-            icon="back"
-            variant="ghost"
-            class={styles.back}
-            onPress={back}
-          />
-        </FocusZone>
-        <h1 id={titleId} class={styles.title}>
-          {t('onboarding.card.title')}
-        </h1>
+        {walled ? (
+          ui === 'desktop' && (
+            <div class={styles.back}>
+              <Button
+                id="back"
+                label={t('onboarding.form.back')}
+                icon="back"
+                variant="ghost"
+                onPress={back}
+              />
+            </div>
+          )
+        ) : (
+          <PageTop mode={ui} title={t('onboarding.card.title')} onBack={back} inside />
+        )}
         {status.s === 'checking' && (
-          <div class={cx(styles.card, styles.waiting)}>
-            <LoadingLine text={t('onboarding.form.checking')} />
-          </div>
+          <>
+            <div class={styles.waiting}>
+              <LoadingLine text={t('onboarding.form.checking')} />
+            </div>
+            <Button
+              id="edit"
+              label={t('errors.action.edit.details')}
+              onPress={() => model.edit('server')}
+            />
+          </>
         )}
         {status.s === 'failed' && <Message model={model} status={status} />}
-        {status.s === 'checked' && (
+        {checked !== null && (
           <>
             <Details
-              status={status.status}
-              host={status.account.host}
+              status={checked.status}
+              host={checked.account.host}
               user={maskUser(fields.username)}
+              now={now}
+              walled={walled}
             />
-            {!allowsHls(status.status) && (
+            {!allowsHls(checked.status) && (
               <p class={styles.warning}>
                 <Icon name="warning" />
                 <span class={styles.warningText}>{t('onboarding.card.hls')}</span>
@@ -363,58 +499,52 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
                   id="nickname"
                   label={t('onboarding.card.nickname')}
                   value={nickname}
-                  hint={t('onboarding.card.nickname.hint')}
+                  hint={t(
+                    touch && unnamed
+                      ? 'onboarding.card.nickname.missing'
+                      : 'onboarding.card.nickname.hint',
+                  )}
                   autoComplete="off"
                   onInput={(value) => model.typeNickname(value)}
                   onCommit={() => {
-                    engine.focus(scoped('save'));
+                    engine.focus(touch ? `${TABLE_SCOPE}/save` : scoped('save'));
                     // On the phone and desktop, Enter saves, as a web form does.
-                    if (!tv) model.save();
+                    if (ui !== 'tv') main.onPress();
                   }}
                 />
               </div>
             ) : (
               <ReplaceLine replace={replace} mode={mode} />
             )}
-            <FocusZone
-              id="check-actions"
-              layout={uiMode === 'touch' ? 'column' : 'row'}
-              class={styles.actions}
-            >
-              <div class={styles.slot}>
-                {replace === undefined ? (
+            <FocusZone id="check-actions" layout={touch ? 'column' : 'row'} class={styles.actions}>
+              {!touch && (
+                <div class={styles.slot}>
                   <Button
-                    id="save"
+                    {...main}
                     variant="primary"
-                    label={t(
-                      allowsHls(status.status)
-                        ? 'onboarding.card.save'
-                        : 'errors.action.save.anyway',
-                    )}
-                    class={styles.button}
                     loading={busy}
-                    disabled={nickname.trim() === ''}
-                    {...(nickname.trim() === ''
-                      ? { reason: t('onboarding.card.nickname.missing') }
-                      : {})}
-                    onPress={() => model.save()}
+                    disabled={missing}
+                    {...(missing ? { reason: t('onboarding.card.nickname.missing') } : {})}
                   />
-                ) : (
+                </div>
+              )}
+              {sendable && replace === undefined && (
+                <div class={styles.slot}>
                   <Button
-                    id="save"
-                    variant="primary"
-                    label={t('onboarding.card.replace', isolate(replace.nickname))}
-                    class={styles.button}
-                    loading={busy}
-                    onPress={onReplace}
+                    id="save-send"
+                    icon="live-tv"
+                    label={t('onboarding.card.save.send')}
+                    disabled={missing}
+                    onPress={() => {
+                      if (!busy) press(() => model.saveAndSend())();
+                    }}
                   />
-                )}
-              </div>
+                </div>
+              )}
               <div class={styles.slot}>
                 <Button
                   id="edit"
                   label={t('errors.action.edit.details')}
-                  class={styles.button}
                   onPress={() => {
                     if (!busy) model.edit('server');
                   }}
@@ -423,28 +553,8 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
             </FocusZone>
           </>
         )}
-        {(status.s === 'checked' || status.s === 'failed') && status.save.s === 'saving' && (
-          <Notice
-            live
-            text={t(
-              status.save.kind === 'replace'
-                ? 'onboarding.card.replacing'
-                : 'onboarding.card.saving',
-            )}
-          />
-        )}
-        {(status.s === 'checked' || status.s === 'failed') && status.save.s === 'failed' && (
-          <div class={styles.saveError}>
-            <AppErrorPanel
-              id="save-error"
-              prefix="save-"
-              error={status.save.error}
-              on={{
-                retry: status.save.kind === 'replace' ? () => model.replace() : () => model.save(),
-                'edit-details': () => model.edit('server'),
-              }}
-            />
-          </div>
+        {(status.s === 'checked' || status.s === 'failed') && (
+          <SaveSays model={model} status={status} again={() => save.current()} />
         )}
         <p class={styles.keeping}>{keeping}</p>
       </FocusZone>
@@ -480,7 +590,7 @@ function Message({
   // A failed Save anyway shows its own message under the buttons instead.
   if (save.s === 'failed') return null;
   return (
-    <div class={cx(styles.card, styles.message)}>
+    <div class={styles.message}>
       <AppErrorPanel
         id="check-error"
         error={error}

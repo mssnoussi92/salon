@@ -12,7 +12,6 @@ import type { AppContext } from '../../shell/types.ts';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { createAccountFormModel, missingFields } from './account-form-model.ts';
 import {
-  ABOUT_HEADING,
   blur,
   deferred,
   fakeSession,
@@ -41,11 +40,10 @@ const editing = (h: FormHarness, label: string): boolean =>
   document.activeElement === field(h, label);
 
 describe('the form on its page (05 §4.2 TV wireframe)', () => {
-  it('TV: ‹ Back, "Add an account", how the remote types, three fields and no paste box', async () => {
+  it('TV: "Add an account", how the remote types, three fields and no paste box', async () => {
     const h = await startForm({ uiMode: 'tv' });
     expect(h.heading()).toBe(en['onboarding.form.title']);
     expect(h.text()).toContain(en['onboarding.form.lead.tv']);
-    expect(h.button(en['onboarding.form.back'])).toBeDefined();
     expect(h.host.querySelector('textarea')).toBeNull();
     expect(h.writes).toEqual(['#/accounts/new']);
     // The field rules (05 §4.2): the URL keyboard, nothing corrected, saved passwords offered.
@@ -82,12 +80,8 @@ describe('the form on its page (05 §4.2 TV wireframe)', () => {
     h.press('up');
     h.press('up');
     expect(h.focused()).toBe('server');
-    // Up from the first field: ‹ Back; Down comes back to the field.
+    // The first field is the page's first stop: the remote has its own Back key.
     h.press('up');
-    expect(h.focused()).toBe('back');
-    h.press('up');
-    expect(h.focused()).toBe('back');
-    h.press('down');
     expect(h.focused()).toBe('server');
   });
 
@@ -116,7 +110,7 @@ describe('the form on its page (05 §4.2 TV wireframe)', () => {
     expect(h.session.check).toHaveBeenCalledOnce();
   });
 
-  it('Back closes the keyboard first, then leaves; ‹ Back leaves too (05 §5.2 rows 1, 8)', async () => {
+  it('Back closes the keyboard first, then leaves (05 §5.2 rows 1, 8)', async () => {
     const h = await startForm({ uiMode: 'tv', root: WELCOME_PATH });
     h.ok();
     await settle();
@@ -130,19 +124,18 @@ describe('the form on its page (05 §4.2 TV wireframe)', () => {
     h.press('back');
     await settle();
     expect(h.focused()).toBe('add');
-    h.ok();
-    await settle();
-    sync(() => h.button(en['onboarding.form.back']).click());
-    await settle();
-    expect(h.focused()).toBe('add');
   });
 
   it('TV: the edited field moves to the top third of the screen, above the keyboard, and back after', async () => {
     const h = await startForm({ uiMode: 'tv' });
     const box = field(h, 'Username').parentElement;
-    const lift = h.host.querySelector('main section > div > div');
+    const lift = h.host.querySelector('main [class*="lift"]');
     if (box === null || !(lift instanceof HTMLElement)) throw new Error('no form');
     box.getBoundingClientRect = () => ({ ...new DOMRect(0, 600, 800, 100), bottom: 700 });
+    const block = box.parentElement?.parentElement;
+    if (block instanceof HTMLElement) {
+      block.getBoundingClientRect = () => ({ ...new DOMRect(0, 560, 800, 180), top: 560 });
+    }
     h.press('down');
     expect(lift.style.transform).toBe('');
     h.ok();
@@ -382,24 +375,12 @@ describe('where the account is kept, and why the welcome’s form opened (WSK-02
     const h = await startForm({ session: fakeSession(null, 'page'), locale: 'fr-FR' });
     expect(h.text()).toContain(fr['onboarding.form.page']);
   });
-
-  it('the welcome’s form says why a saved account didn’t open, until a login clears it', async () => {
-    const session = fakeSession(null);
-    session.problem.set('storage-lost');
-    const h = await startForm({ session, root: WELCOME_PATH });
-    expect(h.text()).toContain(en['onboarding.welcome.lost']);
-    sync(() => session.problem.set('not-opened'));
-    expect(h.text()).toContain(en['onboarding.form.notopened']);
-    sync(() => session.problem.set(null));
-    expect(h.text()).not.toContain(en['onboarding.form.notopened']);
-    // A notice, never a focus stop: the form keeps the focus (05 §4.14.1).
-    expect(h.focused()).toBe('paste');
-  });
 });
 
 describe('the check and its card (US-02, US-04; 05 §4.14 words)', () => {
   it('checks, shows the card, saves, then starts again at Home; back at the welcome, nothing typed is kept', async () => {
     const h = await startForm({ root: WELCOME_PATH });
+    await h.open('/accounts/new');
     await fillAndSubmit(h);
     const [fields] = h.session.check.mock.calls[0] ?? [];
     expect(fields).toEqual({ server: SERVER, username: 'USER', password: 'PASS' });
@@ -419,7 +400,7 @@ describe('the check and its card (US-02, US-04; 05 §4.14 words)', () => {
       h.shell.context.navigation.reset(WELCOME_PATH);
     });
     await settle();
-    expect(h.heading()).toBe(en['onboarding.form.title.welcome']);
+    await h.open('/accounts/new');
     // Nothing typed before the login is kept after it.
     expect(field(h, 'Server address').value).toBe('');
     expect(field(h, 'Username').value).toBe('');
@@ -526,35 +507,16 @@ describe('the check and its card (US-02, US-04; 05 §4.14 words)', () => {
 });
 
 describe('the form and the welcome (US-01; 05 §4.1, §5.4)', () => {
-  it('the desktop welcome shows the form in place, and a login there opens Home', async () => {
+  it('laptop: Add an account opens the page, and a login there opens Home on a new stack', async () => {
     const h = await startForm({ root: WELCOME_PATH });
-    expect(h.writes).toEqual(['#/welcome']);
-    expect(h.heading()).toBe(en['onboarding.form.title.welcome']);
-    expect(h.text()).toContain(en['onboarding.form.intro']);
-    expect(h.text()).toContain(en['onboarding.welcome.rights']);
-    expect(h.button(en['onboarding.welcome.about'])).toBeDefined();
-    // The welcome is its page: no ‹ Back of the form's own.
-    expect(() => h.button(en['onboarding.form.back'])).toThrow();
+    expect(h.host.querySelector('input, textarea')).toBeNull();
+    sync(() => h.button(en['onboarding.welcome.add']).click());
+    await settle();
+    expect(h.heading()).toBe(en['onboarding.form.title']);
     expect(h.focused()).toBe('paste');
     await logIn(h);
     expect(h.heading()).toBe(HOME_HEADING);
     expect(h.shell.context.navigation.depth.get()).toBe(1);
-  });
-
-  it('About and Back: the server and username are still there, never the password (05 §5.4)', async () => {
-    const h = await startForm({ root: WELCOME_PATH });
-    type(h, 'Server address', SERVER);
-    type(h, 'Username', 'USER');
-    type(h, 'Password', 'PASS');
-    sync(() => h.button(en['onboarding.welcome.about']).click());
-    await settle();
-    expect(h.heading()).toBe(ABOUT_HEADING);
-    expect(h.text()).not.toMatch(/USER|PASS/);
-    h.press('back');
-    await settle();
-    expect(field(h, 'Server address').value).toBe(SERVER);
-    expect(field(h, 'Username').value).toBe('USER');
-    expect(field(h, 'Password').value).toBe('');
   });
 
   it('TV: Add an account opens the page; what was typed comes back, but the password; the focus on it', async () => {
@@ -578,14 +540,6 @@ describe('the form and the welcome (US-01; 05 §4.1, §5.4)', () => {
     expect(field(h, 'Password').value).toBe('');
     // The first empty field (05 §5.4).
     expect(h.focused()).toBe('password');
-  });
-
-  it('touch: the welcome’s form with the paste box; no field takes the focus at start', async () => {
-    const h = await startForm({ uiMode: 'touch', root: WELCOME_PATH });
-    expect(h.host.querySelector('textarea')).not.toBeNull();
-    expect(h.focused()).toBe('about');
-    expect(document.activeElement?.tagName).not.toBe('INPUT');
-    expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
   });
 });
 

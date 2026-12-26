@@ -25,6 +25,7 @@ export function sendToTvFeature(deps: SendToTvDeps): FeatureModule {
     routes: [
       {
         pattern: SEND_PATH,
+        touchLight: 'section',
         load: () => import('./send-screen.tsx').then((m) => m.sendScreen(deps)),
       },
     ],

@@ -607,3 +607,30 @@ describe('the light (05 §2.2, §2.12)', () => {
     expect([layer(), root()]).toEqual([null, [undefined, undefined]]);
   });
 });
+
+describe('the on-screen keyboard (05 §4.2; §3.6, S14)', () => {
+  /** A phone whose keyboard takes 300 px: the visual viewport alone shrinks. */
+  function keyboard(): void {
+    const seen = Object.assign(new EventTarget(), {
+      height: window.innerHeight - 300,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal('visualViewport', seen);
+  }
+  const table = (): string | undefined =>
+    document.querySelector<HTMLElement>(`.${cls('table')}`)?.style.transform;
+
+  it('a form’s table stands on it; any other stays under it, as Search’s filter does', async () => {
+    keyboard();
+    const says = await start();
+    expect(table()).toBe('');
+    sync(() => says.home.set({ slot: { others: <span>All</span> } }));
+    expect(table()).toBe('');
+    const main = { id: 'go', label: 'Go', onPress: () => undefined };
+    sync(() => says.home.set({ slot: { main, overKeyboard: true } }));
+    expect(table()).toBe('translateY(-300px)');
+    sync(() => says.home.set({ slot: { main } }));
+    expect(table()).toBe('');
+  });
+});

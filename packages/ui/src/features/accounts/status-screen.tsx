@@ -1,13 +1,13 @@
 // An account's Status (S08, `#/accounts/:id`; US-50 AC1–AC2; 05 §4.13, §4.14.1, §4.15.2, §5.4,
-// §5.8): a lazy screen without the header (it isn't a section), opened from the account menu's
+// §5.8): a lazy screen on the plain stage, opened from the account menu's
 // **Status** in the Accounts manager (05 §4.4, §5.1) and from an error about the account in use
 // (Check account, US-51a's table).
-// - Top: ‹ Back (not on TV: the remote has its key), then the title, "‹nickname› · Status".
-// - The rows (05 §4.13) in a card: label and value on one line (TV, desktop), the label above it
+// - Top: the title, "‹nickname› · Status"; ‹ Back on the laptop, the frame's on touch.
+// - The rows (05 §4.13): label and value on one line (TV, desktop), the label above it
 //   on the phone; the status, Trial and the countdown as the header's chips (05 §2.3). The server
 //   and the user partly hidden (`http://pro•••:8080`, `US•••`, AC2); never a password.
-// - **Check now**: beside the card on TV and in a wide desktop window, under it on the phone and in
-//   a narrow window (the phone wireframe). While it waits its hint says when it works again, each
+// - **Check now**: beside the rows on TV and in a wide desktop window, over them in a narrow window; in
+//   the slot on touch, what it says over the rows. While it waits its hint says when it works again, each
 //   second ("Available again in 24 s"); while a check runs, "Checking the account…". Its answer in
 //   place: the rows change, "Checked at 21:40." under the button, or the check's message (the error
 //   table's words, US-51a) with Details, Replace details for a refused login or a wrong address,
@@ -29,12 +29,14 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import { statusFacts, type StatusFact } from './status-facts.ts';
 import { createStatusModel, type StatusModel } from './status-model.ts';
 import styles from './status.module.css';
@@ -119,7 +121,9 @@ function CheckNow(props: { readonly model: StatusModel; readonly account: Manage
   const { model, account } = props;
   const translator = useTranslator();
   const { t, format } = translator;
-  const tv = useUiMode() === 'tv';
+  const mode = useUiMode();
+  const tv = mode === 'tv';
+  const touch = mode === 'touch';
   const { engine, scoped } = useFocusEngine();
   const pressed = useStore(model.pressed);
   const wait = useStore(model.wait);
@@ -136,20 +140,23 @@ function CheckNow(props: { readonly model: StatusModel; readonly account: Manage
     if (pressed === 'failed' && target !== null) engine.focus(target);
   }, [pressed]);
   const replace = t('errors.action.replace');
+  const waiting = !checking && wait > 0;
+  const waits = t('accounts.status.wait', format.duration(wait * 1000));
+  const check = {
+    id: CHECK_ID,
+    label: t('accounts.status.check'),
+    icon: 'refresh',
+    onPress: () => void model.checkNow(),
+  } as const;
+  useTableSlot(touch ? { main: { ...check, disabled: checking || waiting } } : null);
   return (
     <FocusZone id="check" layout="column" defaultChild={CHECK_ID} class={styles.side}>
       <p class={styles.intro}>{t('accounts.status.check.intro')}</p>
-      <Button
-        id={CHECK_ID}
-        label={t('accounts.status.check')}
-        icon="refresh"
-        variant="primary"
-        loading={checking}
-        disabled={!checking && wait > 0}
-        reason={t('accounts.status.wait', format.duration(wait * 1000))}
-        class={styles.checkNow}
-        onPress={() => void model.checkNow()}
-      />
+      {touch ? (
+        waiting && <p class={styles.intro}>{waits}</p>
+      ) : (
+        <Button {...check} variant="primary" loading={checking} disabled={waiting} reason={waits} />
+      )}
       {checking && (
         <div class={styles.line}>
           <LoadingLine text={t('accounts.status.checking')} />
@@ -183,35 +190,18 @@ function StatusView({ model }: ScreenProps<StatusModel>) {
   const mode = useUiMode();
   const narrow = useMediaQuery(mode === 'desktop' ? NARROW_QUERY : null, false);
   const account = useStore(model.account);
-  const titleId = useFocusEngine().scoped('title');
   return (
-    <div
-      class={cx(
-        styles.page,
-        (narrow || mode === 'touch') && styles.stacked,
-        mode === 'touch' && styles.touch,
-      )}
-    >
+    <section class={cx(styles.page, (narrow || mode === 'touch') && styles.stacked)}>
       <FocusZone id="page" layout="column" defaultChild={account === null ? 'missing' : 'check'}>
-        <div class={styles.top}>
-          {/* ‹ Back where there's a pointer or a finger (05 P4); TV has its Back key. */}
-          {mode !== 'tv' && (
-            <FocusZone id="top" layout="row" class={styles.backSlot}>
-              <Button
-                id="back"
-                label={t('accounts.status.back')}
-                icon="back"
-                variant="ghost"
-                onPress={() => model.back()}
-              />
-            </FocusZone>
-          )}
-          <h1 id={titleId} class={styles.title}>
-            {account === null
+        <PageTop
+          mode={mode}
+          title={
+            account === null
               ? t('accounts.status.title.plain')
-              : t('accounts.status.title', isolate(account.nickname))}
-          </h1>
-        </div>
+              : t('accounts.status.title', isolate(account.nickname))
+          }
+          onBack={() => model.back()}
+        />
         {account === null ? (
           <FocusZone id="missing" layout="row">
             <EmptyState
@@ -225,14 +215,12 @@ function StatusView({ model }: ScreenProps<StatusModel>) {
           </FocusZone>
         ) : (
           <div class={styles.body}>
-            <div class={styles.card}>
-              <Facts model={model} account={account} />
-            </div>
             <CheckNow model={model} account={account} />
+            <Facts model={model} account={account} />
           </div>
         )}
       </FocusZone>
-    </div>
+    </section>
   );
 }
 

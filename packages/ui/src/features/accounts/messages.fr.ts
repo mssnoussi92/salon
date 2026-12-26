@@ -6,12 +6,11 @@ export const accountsFr = {
   'accounts.title': 'Comptes',
   'accounts.back': 'Retour',
   'accounts.add': 'Ajouter un compte',
-  'accounts.add.short': 'Ajouter',
   'accounts.send': 'Envoyer vers la TV',
   'accounts.intro':
-    'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
+    'Choisissez un compte pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.intro.tv':
-    'Les comptes enregistrés sur cet appareil. Appuyez sur OK sur l’un d’eux pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
+    'Appuyez sur OK sur un compte pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.list': 'Comptes enregistrés',
   'accounts.page':
     'Ce navigateur ne laisse pas Salon enregistrer de données : ce compte ne reste que jusqu’au rechargement de la page.',
@@ -19,6 +18,12 @@ export const accountsFr = {
   'accounts.empty.secondary': 'Ajoutez-en un pour commencer à regarder.',
 
   'accounts.status.refused': 'Accès refusé',
+  'accounts.wall.never': (state: string) => `${state}, sans expiration`,
+  'accounts.wall.at': (state: string, date: string, time: string) =>
+    `${state}, expire le ${date} à ${time}`,
+  'accounts.wall.in': (state: string, left: string) => `${state}, expire dans ${left}`,
+  'accounts.wall.ended': (state: string, date: string, time: string) =>
+    `${state}, terminé le ${date} à ${time}`,
   'accounts.expiry.never': 'Sans expiration',
   'accounts.expiry.on': (date: string, time: string) => `Expire le ${date} à ${time}`,
   'accounts.expiry.ended': (date: string, time: string) => `le ${date} à ${time}`,

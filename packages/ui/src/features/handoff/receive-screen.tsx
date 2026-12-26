@@ -1,46 +1,50 @@
-// Receive from my phone (S04; US-05a; ADR-0012 §5, §8–§10; 05 §4.3.1, §4.16, §5.4): a lazy screen
-// without the header. ‹ Back, the title, then what the receiver's phase shows:
-// - the code: the steps, the code in two groups, the time left, the QR code beside them (TV and
-//   wider screens; under them on a phone), "Waiting for your phone…" and **Type the details
-//   instead**, focused; "Getting a code…" until there is one;
+// Receive from my phone (S04; US-05a; ADR-0012 §5, §8–§10; 05 §4.3.1, §4.16, §5.4): a lazy screen that
+// only the TV offers. On the wall what to do, on the table what is awaited and the keys, by the receiver's
+// phase:
+// - the code: the wall has the code in two groups and the QR code in its window (no window without an
+//   address); the table says what is awaited, the time left, and **Type it with the remote**, focused;
+//   "Getting a code…" until there is one;
 // - the code expired: "This code has expired" with **Get a new code** focused; the helper not
-//   answering, or what came unreadable: the panel in place (05 §4.14.1) with what can be done;
-// - the accounts received: **All** from two that can be kept, one row per account (a tick box, the
-//   nickname, the host partly hidden, the result, the expiry, and under it what Keep does), each
-//   offer to replace an account that is out a stop of its own, then the bottom actions, **Keep
-//   ‹n› accounts** focused (it waits, focused, while a ticked row is checked) and **Check again**
-//   once one didn't answer. The list scrolls between the title and the actions. None can be kept:
-//   **Get a new code** focused and **Type the details instead**.
-// Keys first (TV): Up from the actions reaches the last row, Down from the last row the actions,
-// Up from All ‹ Back; OK on a row ticks or unticks it. The same controls take a click or a tap.
+//   answering, or what came unreadable: why, on the wall, and what can be done, on the table;
+// - the accounts received: the wall says how many, and names the focused row; on the table **All** from
+//   two that can be kept, one row per account (a tick box, the nickname, the host partly hidden, the
+//   result, the expiry, and under it what Keep does), each offer to replace an account that is out a
+//   stop of its own, then the keys, **Keep ‹n› accounts** focused (it waits, focused, while a ticked row
+//   is checked) and **Check again** once one didn't answer. The rows scroll, the keys stay. None can be
+//   kept: **Get a new code** focused and **Type it with the remote**.
+// Keys first (TV): Up from the keys reaches the last row, Down from the last row the keys; OK on a row
+// ticks or unticks it. The same controls take a click or a tap; off the TV, where only a change of the
+// interface mode leads, there is a ‹ Back and, on touch, the wall's words are on the page.
 // Back asks "Leave without keeping them?" once accounts came and some aren't kept (05 §4.16),
 // **Keep choosing** focused. A row never shows a user name or a password (US-10).
 import { describeError, type ReceivedAccount, type ReceiveState } from '@salon/core/app';
 import type { ReceivedCounts, ReplaceOffer } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import type { FocusSource, FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { StatusBadge } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
-import { ErrorPanel } from '../../components/feedback.tsx';
 import { Dialog } from '../../components/overlays.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { Icon } from '../../icons/index.ts';
+import { Icon, type IconName } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import type { WallSays } from '../../shell/stage/types.ts';
+import { useStage, useWall } from '../../shell/stage/use-stage.ts';
 import type { Overlays, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { errorWords } from '../errors/words.ts';
+import { PageTop } from '../tracks/page-top.tsx';
 import type { ReceiveDeps } from './receive-types.ts';
 import { createReceiveModel, type ReceiveModel } from './receive-model.ts';
 import { QrCode } from './receive-qr.tsx';
 import {
-  clockText,
   codeGroups,
   keepButton,
   noneCanBeKept,
@@ -48,12 +52,14 @@ import {
   resultChip,
   rowExpiry,
   rowLine,
+  rowSays,
   sendAddress,
+  timeLeftOf,
 } from './receive-words.ts';
 import styles from './receive.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
-const { truncate, visuallyHidden, tabularNums } = UTILITY_CLASSES;
+const { truncate, tabularNums } = UTILITY_CLASSES;
 
 /** What the screen shows, by the receiver's phase. */
 type Stage = 'code' | 'expired' | 'problem' | 'list' | 'none';
@@ -73,20 +79,11 @@ function stageOf(state: ReceiveState): Stage {
   }
 }
 
-/** The page's child the focus enters first, per stage (05 §5.4 rows "Receive from my phone"). */
-const ENTRY: Readonly<Record<Stage, string>> = {
-  code: 'actions',
-  expired: 'expired',
-  problem: 'problem',
-  list: 'bottom',
-  none: 'bottom',
-};
-
-/** Where the focus goes when the stage changes under it (05 §4.3.1 "Focus (TV)"). */
+/** Where the focus goes when the stage changes under it (05 §4.3.1 "Focus (TV)"): the main key. */
 const FOCUS: Readonly<Record<Stage, string>> = {
   code: 'type',
-  expired: 'expired',
-  problem: 'problem',
+  expired: 'newcode',
+  problem: 'bottom',
   list: 'keep',
   none: 'newcode',
 };
@@ -168,146 +165,163 @@ function showOpenError(overlays: Overlays, error: AppError): void {
   });
 }
 
-/** Three dots that light in turn, once a second (05 §4.3.1: opacity only); still if motion is reduced. */
-function Dots() {
+/** What the wall says; on touch, which has none, the page says it. */
+function Says({ says, children }: { readonly says: WallSays; children?: ComponentChildren }) {
+  useWall(says);
+  if (useUiMode() !== 'touch') return null;
   return (
-    <span class={styles.dots} aria-hidden="true">
-      <span class={styles.dot} />
-      <span class={styles.dot} />
-      <span class={styles.dot} />
-    </span>
+    <div class={styles.said}>
+      <h2 class={styles.saidTitle}>{says.title}</h2>
+      {says.size === 'code' && <p class={cx(styles.saidCode, tabularNums)}>{says.code}</p>}
+      {says.sentence !== undefined && <p class={styles.saidLine}>{says.sentence}</p>}
+      {typeof says.facts === 'string' && <p class={styles.saidLine}>{says.facts}</p>}
+      {children}
+    </div>
   );
 }
 
-/** The code in two groups, read out digit by digit, and the time left (05 §4.3.1). */
-function CodeDigits(props: { readonly code: string; readonly seconds: number }) {
+/** "9 min left": it alone is drawn each second. */
+function TimeLeft({ model }: { readonly model: ReceiveModel }) {
+  const translator = useTranslator();
+  const text = timeLeftOf(useStore(model.secondsLeft), translator);
+  return <span class={cx(styles.left, tabularNums)}>{text}</span>;
+}
+
+interface Key {
+  readonly id: string;
+  readonly icon: IconName;
+  readonly label: string;
+  readonly onPress: () => void;
+}
+
+/** The keys at the table's foot: the first one is the main one. */
+function Keys({ keys, up }: { readonly keys: readonly Key[]; readonly up?: string }) {
+  return (
+    <FocusZone
+      id="bottom"
+      layout="row"
+      rememberLast={false}
+      {...(keys[0] === undefined ? {} : { defaultChild: keys[0].id })}
+      {...(up === undefined ? {} : { next: { up } })}
+      class={styles.keys}
+    >
+      {keys.map((key, i) => (
+        <Button key={key.id} {...key} variant={i === 0 ? 'primary' : 'secondary'} />
+      ))}
+    </FocusZone>
+  );
+}
+
+/** The keys that ask for another code, or type the details here. */
+function useKeys(model: ReceiveModel): Readonly<Record<'type' | 'newcode' | 'retry', Key>> {
   const { t } = useTranslator();
-  const [first, second] = codeGroups(props.code);
+  const tv = useUiMode() === 'tv';
+  return {
+    type: {
+      id: 'type',
+      icon: 'edit',
+      label: t(tv ? 'handoff.receive.type.tv' : 'handoff.receive.type'),
+      onPress: () => model.typeDetails(),
+    },
+    newcode: {
+      id: 'newcode',
+      icon: 'refresh',
+      label: t('handoff.receive.newcode'),
+      onPress: () => model.newCode(),
+    },
+    retry: {
+      id: 'retry',
+      icon: 'refresh',
+      label: t('handoff.receive.retry'),
+      onPress: () => model.retry(),
+    },
+  };
+}
+
+/** The code, on the wall and in its window, and what is awaited, on the table. */
+function CodeStage(props: { readonly model: ReceiveModel; readonly code: string | null }) {
+  const { t } = useTranslator();
+  const { model, code } = props;
+  const tailnet = useStore(model.tailnet);
+  const { type } = useKeys(model);
+  const address = code === null ? null : sendAddress(tailnet, code);
+  // One object per code: the wall is said again, and its window drawn, only when it changes.
+  const says = useMemo<WallSays>(() => {
+    if (code === null) return { size: 1, title: t('handoff.receive.title') };
+    return {
+      size: 'code',
+      title: t(address === null ? 'handoff.receive.enter' : 'handoff.receive.scan'),
+      code: codeGroups(code).join(' '),
+      ...(address === null
+        ? {}
+        : {
+            window: {
+              kind: 'qr',
+              code: <QrCode text={address} />,
+              label: t('handoff.receive.qr'),
+            },
+          }),
+    };
+  }, [t, code, address]);
   return (
     <>
-      <p class={cx(styles.code, tabularNums)}>
-        {/* Two groups of digits, in that order in a right-to-left interface too. */}
-        <span aria-hidden="true" dir="ltr">
-          {first}
-          <span class={styles.codeGap}> </span>
-          {second}
-        </span>
-        <span class={visuallyHidden}>{props.code.split('').join(' ')}</span>
-      </p>
-      <p class={cx(styles.valid, tabularNums)}>
-        {t('handoff.receive.valid', clockText(props.seconds))}
-      </p>
+      <Says says={says}>
+        {address !== null && (
+          <div class={styles.saidQr} role="img" aria-label={t('handoff.receive.qr')}>
+            <QrCode text={address} />
+          </div>
+        )}
+      </Says>
+      {code === null ? (
+        <div class={styles.await}>
+          <LoadingLine text={t('handoff.receive.opening')} />
+        </div>
+      ) : (
+        <p class={styles.await}>
+          <Icon name="phone" />
+          <span class={styles.awaited}>{t('handoff.receive.waiting')}</span>
+          <TimeLeft model={model} />
+        </p>
+      )}
+      <Keys keys={[type]} />
     </>
   );
 }
 
-/** The code and what to do with it; the code expired; the helper not answering; unreadable. */
-function TheCode(props: { readonly model: ReceiveModel; readonly state: ReceiveState }) {
-  const translator = useTranslator();
-  const { t } = translator;
+/** The code expired; the helper not answering; what came can't be read: why, and what can be done. */
+function NoCode(props: { readonly model: ReceiveModel; readonly state: ReceiveState }) {
+  const { t } = useTranslator();
   const tv = useUiMode() === 'tv';
   const { model, state } = props;
-  const seconds = useStore(model.secondsLeft);
-  const tailnet = useStore(model.tailnet);
-  const scanId = useFocusEngine().scoped('scan');
-  const type = {
-    id: 'type',
-    label: t('handoff.receive.type'),
-    onPress: () => model.typeDetails(),
-  };
-  const title = <h1 class={styles.title}>{t('handoff.receive.title')}</h1>;
-  if (state.phase === 'expired') {
-    return (
-      <>
-        {title}
-        <div class={styles.panel}>
-          <ErrorPanel
-            id="expired"
-            icon="clock"
-            title={t('handoff.receive.expired')}
-            sentence={t('handoff.receive.expired.sentence')}
-            actions={[
-              {
-                id: 'newcode',
-                label: t('handoff.receive.newcode'),
-                onPress: () => model.newCode(),
-              },
-              type,
-            ]}
-          />
-        </div>
-      </>
-    );
+  const { type, newcode, retry } = useKeys(model);
+  let says: WallSays;
+  if (state.phase === 'unavailable') {
+    says = {
+      size: 1,
+      title: t('handoff.receive.unavailable'),
+      sentence: t('handoff.receive.unavailable.sentence'),
+      facts: describeError(state.error, { tv }).details,
+      window: { kind: 'icon', icon: 'server' },
+    };
+  } else if (state.phase === 'expired') {
+    says = {
+      size: 1,
+      title: t('handoff.receive.expired'),
+      sentence: t('handoff.receive.expired.sentence'),
+      window: { kind: 'icon', icon: 'clock' },
+    };
+  } else {
+    says = {
+      size: 1,
+      title: t('handoff.receive.unreadable'),
+      sentence: t('handoff.receive.unreadable.sentence'),
+      window: { kind: 'icon', icon: 'alert' },
+    };
   }
-  if (state.phase === 'unavailable' || state.phase === 'unreadable') {
-    const unavailable = state.phase === 'unavailable';
-    return (
-      <>
-        {title}
-        <div class={styles.panel}>
-          <ErrorPanel
-            id="problem"
-            icon={unavailable ? 'server' : 'alert'}
-            title={t(unavailable ? 'handoff.receive.unavailable' : 'handoff.receive.unreadable')}
-            sentence={t(
-              unavailable
-                ? 'handoff.receive.unavailable.sentence'
-                : 'handoff.receive.unreadable.sentence',
-            )}
-            actions={[
-              unavailable
-                ? { id: 'retry', label: t('handoff.receive.retry'), onPress: () => model.retry() }
-                : {
-                    id: 'newcode',
-                    label: t('handoff.receive.newcode'),
-                    onPress: () => model.newCode(),
-                  },
-              type,
-            ]}
-            {...(unavailable ? { details: describeError(state.error, { tv }).details } : {})}
-          />
-        </div>
-      </>
-    );
-  }
-  const code = state.phase === 'waiting' ? state.code : null;
-  const address = code === null ? null : sendAddress(tailnet, code);
   return (
     <>
-      {title}
-      <div class={cx(styles.codeArea, address === null && styles.noQr)}>
-        <div class={styles.steps}>
-          <ol class={styles.stepList}>
-            <li>{t('handoff.receive.step1')}</li>
-            <li>{t('handoff.receive.step2')}</li>
-            <li>{t('handoff.receive.step3')}</li>
-          </ol>
-          {code === null ? (
-            <div class={styles.opening}>
-              <LoadingLine text={t('handoff.receive.opening')} />
-            </div>
-          ) : (
-            <CodeDigits code={code} seconds={seconds} />
-          )}
-        </div>
-        {address !== null && (
-          <div class={styles.qrColumn}>
-            <QrCode text={address} labelledBy={scanId} />
-            <p id={scanId} class={styles.scan}>
-              {t('handoff.receive.scan')}
-            </p>
-          </div>
-        )}
-      </div>
-      {code !== null && (
-        <p class={styles.waiting}>
-          {t('handoff.receive.waiting')}
-          <Dots />
-        </p>
-      )}
-      <FocusZone id="actions" layout="row" class={styles.actions}>
-        <Button id={type.id} label={type.label} onPress={type.onPress} class={styles.action} />
-      </FocusZone>
+      <Says says={says} />
+      <Keys keys={[state.phase === 'unavailable' ? retry : newcode, type]} />
     </>
   );
 }
@@ -422,7 +436,20 @@ function OfferBox(props: {
   );
 }
 
-/** The accounts received: the title, the rows between it and the bottom actions, which stay. */
+/** What the wall says under the count: the focused account, or what to do while the keys have the focus. */
+function useSaid(accounts: readonly ReceivedAccount[], none: boolean): string | undefined {
+  const translator = useTranslator();
+  const { engine, scoped } = useFocusEngine();
+  const at = useStore(engine.focused)?.id;
+  const on = accounts.find((_, i) => at === scoped(rowId(i)) || at === scoped(offerId(i)));
+  if (on !== undefined) return rowSays(on, translator);
+  if (none) return undefined;
+  return translator.t(
+    accounts.length === 1 ? 'handoff.receive.choose.one' : 'handoff.receive.choose.many',
+  );
+}
+
+/** The accounts received: the rows on the table, the keys at its foot, which stay. */
 function Received(props: {
   readonly model: ReceiveModel;
   readonly state: Extract<ReceiveState, { phase: 'received' }>;
@@ -434,7 +461,8 @@ function Received(props: {
   const { overlays } = useApp();
   const { model, state, none } = props;
   const { accounts, counts } = state;
-  const titleId = useFocusEngine().scoped('title');
+  const keys = useKeys(model);
+  const said = useSaid(accounts, none);
   const box = useRef<HTMLDivElement>(null);
   const button = keepButton(counts, translator);
   const lastIndex = accounts.length - 1;
@@ -458,19 +486,18 @@ function Received(props: {
   };
   return (
     <>
-      <h1 id={titleId} class={styles.title}>
-        {t('handoff.receive.received', counts.total)}
-      </h1>
-      {!none && (
-        <p class={styles.lead}>
-          {t(counts.total === 1 ? 'handoff.receive.choose.one' : 'handoff.receive.choose.many')}
-        </p>
-      )}
+      <Says
+        says={{
+          size: 1,
+          title: t('handoff.receive.received', counts.total),
+          ...(said === undefined ? {} : { facts: said }),
+        }}
+      />
       <div class={styles.listBox} ref={box} role="group" aria-label={t('handoff.receive.list')}>
         <FocusZone id="rows" layout="column" reveal={reveal} class={styles.rows}>
           {!none && counts.canKeep >= 2 && <AllRow model={model} counts={counts} />}
           {accounts.map((row, index) => (
-            <div key={row.key} class={styles.rowSlot}>
+            <div key={row.key}>
               <ReceivedRow model={model} row={row} index={index} />
               {row.offer !== null && !row.kept && (
                 <OfferBox model={model} row={row} offer={row.offer} index={index} />
@@ -479,61 +506,38 @@ function Received(props: {
           ))}
         </FocusZone>
       </div>
-      <FocusZone
-        id="bottom"
-        layout="row"
-        rememberLast={false}
-        defaultChild={none ? 'newcode' : 'keep'}
-        next={{ up: lastStop }}
-        class={styles.bottom}
-      >
-        {none ? (
-          <>
-            <div class={styles.slot}>
-              <Button
-                id="newcode"
-                variant="primary"
-                label={t('handoff.receive.newcode')}
-                class={styles.action}
-                onPress={() => model.newCode()}
-              />
-            </div>
-            <div class={styles.slot}>
-              <Button
-                id="type"
-                label={t('handoff.receive.type')}
-                class={styles.action}
-                onPress={() => model.typeDetails()}
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            <div class={styles.slot}>
-              <Button
-                id="keep"
-                variant="primary"
-                label={button.label}
-                loading={state.saving || button.waiting}
-                disabled={button.reason !== undefined}
-                class={styles.action}
-                onPress={() => void keep()}
-                {...(button.reason === undefined ? {} : { reason: button.reason })}
-              />
-            </div>
-            {counts.noAnswer > 0 && (
-              <div class={styles.slot}>
-                <Button
-                  id="checkagain"
-                  label={t('handoff.receive.checkagain')}
-                  class={styles.action}
-                  onPress={() => model.checkAgain()}
-                />
-              </div>
-            )}
-          </>
-        )}
-      </FocusZone>
+      {none ? (
+        <Keys keys={[keys.newcode, keys.type]} up={lastStop} />
+      ) : (
+        <FocusZone
+          id="bottom"
+          layout="row"
+          rememberLast={false}
+          defaultChild="keep"
+          next={{ up: lastStop }}
+          class={styles.keys}
+        >
+          <div>
+            <Button
+              id="keep"
+              variant="primary"
+              label={button.label}
+              loading={state.saving || button.waiting}
+              disabled={button.reason !== undefined}
+              onPress={() => void keep()}
+              {...(button.reason === undefined ? {} : { reason: button.reason })}
+            />
+          </div>
+          {counts.noAnswer > 0 && (
+            <Button
+              id="checkagain"
+              icon="refresh"
+              label={t('handoff.receive.checkagain')}
+              onPress={() => model.checkAgain()}
+            />
+          )}
+        </FocusZone>
+      )}
     </>
   );
 }
@@ -554,35 +558,38 @@ function ReceiveView({ model }: ScreenProps<ReceiveModel>) {
     });
     return true;
   };
-  const list = state.phase === 'received';
+  const received = state.phase === 'received';
+  useStage({ tableTop: received ? 376 : 768 });
+  const goBack = (): void => {
+    if (!ask()) model.leave();
+  };
   return (
-    <div class={cx(styles.page, list && styles.listPage, mode === 'touch' && styles.touch)}>
-      <FocusZone
-        id="page"
-        layout="column"
-        defaultChild={ENTRY[stage]}
-        onBack={ask}
-        class={styles.zone}
-      >
-        {/* ‹ Back on every device (05 §4.3.1 frames); on TV Up from the first stop reaches it. */}
-        <FocusZone id="top" layout="row" class={styles.top}>
-          <Button
-            id="back"
-            label={t('handoff.receive.back')}
-            icon="back"
-            variant="ghost"
-            onPress={() => {
-              if (!ask()) model.leave();
-            }}
-          />
-        </FocusZone>
-        {state.phase === 'received' ? (
-          <Received model={model} state={state} none={stage === 'none'} />
-        ) : (
-          <TheCode model={model} state={state} />
+    <section
+      class={cx(styles.page, received && styles.listPage)}
+      aria-label={t('handoff.receive.title')}
+    >
+      <FocusZone id="page" layout="column" defaultChild="bottom" onBack={ask} class={styles.zone}>
+        {mode === 'touch' && (
+          <PageTop mode={mode} title={t('handoff.receive.title')} onBack={goBack} inside />
         )}
+        {mode === 'desktop' && (
+          <div class={styles.back}>
+            <Button
+              id="back"
+              label={t('handoff.receive.back')}
+              icon="back"
+              variant="ghost"
+              onPress={goBack}
+            />
+          </div>
+        )}
+        {received && <Received model={model} state={state} none={stage === 'none'} />}
+        {stage === 'code' && (
+          <CodeStage model={model} code={state.phase === 'waiting' ? state.code : null} />
+        )}
+        {(stage === 'expired' || stage === 'problem') && <NoCode model={model} state={state} />}
       </FocusZone>
-    </div>
+    </section>
   );
 }
 
