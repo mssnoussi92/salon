@@ -10,7 +10,7 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
-import styles from './page.module.css';
+import frame from './frame.module.css';
 import {
   cached,
   categories,
@@ -259,7 +259,7 @@ describe('the categories by layout (05 §3.5, §4.6)', () => {
         catalogue.items.mockResolvedValue(cached(channels(5)));
       },
     });
-    const strip = byClass(l.host, styles, 'strip');
+    const strip = byClass(l.host, frame, 'strip');
     // happy-dom lays nothing out: it says where the finger has taken the line.
     sync(() => {
       Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 340 });

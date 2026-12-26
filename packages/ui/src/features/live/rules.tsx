@@ -27,12 +27,15 @@ const NO_SPAN: ReadableStore<number> = writable(1);
 export const entryKey = (entry: LiveEntry): string => entry.id;
 
 /** The selected category's position among `shown`, for the rail's entry (05 §5.4). */
-export function selectedIn<E extends LiveEntry, R>(
-  model: LiveTv<E, R>,
+export function selectedIn<E extends LiveEntry>(
+  model: Pick<LiveTv<E, unknown>, 'selected'>,
   shown: readonly E[],
 ): number {
   const current = model.selected.get();
-  return current === null ? 0 : Math.max(0, shown.indexOf(current));
+  return Math.max(
+    0,
+    shown.findIndex(({ id }) => id === current?.id),
+  );
 }
 
 /** A category's name as shown: the provider's, or "Favourites" in the interface language. */
