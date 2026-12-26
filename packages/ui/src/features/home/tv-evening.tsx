@@ -84,6 +84,10 @@ const placed = ({ start, size, runsOff }: EveningPiece) => ({
   inlineSize: rem(size + (runsOff ? RUNS_OFF : 0)),
 });
 
+/**
+ * Its keys are not the browser's own stops (`tabIndex`), as the cards aren't: a row that isn't on the
+ * table is only out of sight, and Tab would scroll the page to it.
+ */
 function GridRow(props: {
   readonly shown: Shown;
   readonly row: EveningRow;
@@ -116,6 +120,7 @@ function GridRow(props: {
       <button
         ref={plate}
         type="button"
+        tabIndex={-1}
         class={cx(styles.plateKey, FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control)}
         aria-label={spoken(title, props.row, translator) + from}
         onClick={play}
@@ -126,6 +131,7 @@ function GridRow(props: {
         <button
           ref={main}
           type="button"
+          tabIndex={-1}
           class={cx(
             now === null ? styles.bare : styles.piece,
             now?.runsOff === true && styles.runsOff,
@@ -190,6 +196,7 @@ function Next(props: {
     <button
       ref={ref}
       type="button"
+      tabIndex={-1}
       class={cx(
         styles.next,
         FOCUS_RING_CLASSES.ring,

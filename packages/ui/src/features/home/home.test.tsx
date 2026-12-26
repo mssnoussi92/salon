@@ -316,6 +316,42 @@ describe('from row to row (05 §4.5, §5.4)', () => {
   });
 });
 
+describe('a row that is not on the table', () => {
+  /** Rows out of sight with a key that Tab would go to, scrolling the page to it. */
+  const reachable = (s: HomeHarness): (string | null)[] =>
+    [...s.host.querySelectorAll('[data-row-id][aria-hidden="true"]')]
+      .filter((row) =>
+        [...row.querySelectorAll<HTMLElement>('button, a, input, [tabindex]')].some(
+          (el) => el.tabIndex !== -1,
+        ),
+      )
+      .map((row) => row.getAttribute('data-row-id'));
+  const rows = (s: HomeHarness): (string | null)[] =>
+    [...s.host.querySelectorAll('[data-row-id]')].map((row) => row.getAttribute('data-row-id'));
+
+  it.each([
+    { says: 'the evening’s grid', programmes: PROGRAMMES, second: 'evening' },
+    { says: 'the plates', programmes: {}, second: 'channels' },
+  ])('cannot take the browser’s focus, with $says', async ({ programmes, second }) => {
+    const s = await startHome({ ...ALL, programmes });
+    expect(reachable(s)).toEqual([]);
+    s.press('down');
+    await answer(s);
+    await vi.waitFor(() => expect(rows(s)).toEqual(['continue', second, 'movies', 'series']));
+    // Each row in turn on the table, down then up: every other one has been there and is out of sight.
+    const seen = new Set<string | undefined>();
+    for (const way of ['down', 'down', 'down', 'up', 'up', 'up', 'up'] as const) {
+      s.press(way);
+      seen.add(s.onTable());
+      expect(s.host.querySelectorAll('[data-row-id][aria-hidden="true"] button')).not.toHaveLength(
+        0,
+      );
+      expect(reachable(s)).toEqual([]);
+    }
+    expect(seen.size).toBe(4);
+  });
+});
+
 describe('the evening grid (05 §2.17)', () => {
   it('asks for nothing before it is on the table, then for its rows and the last channel', async () => {
     const s = await startHome({ ...ALL, lastChannel: lastChannel('9') });

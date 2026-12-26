@@ -65,7 +65,7 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
     const steps = size === 2 ? SECTION_TITLE : top === 660 ? SERIES_TITLE : ONE_TITLE;
     /** The words' box as the last fit left it: measured again only when something else changed it. */
     let fitted = '';
-    const boxOf = (): string => `${String(column.offsetWidth)} ${String(column.offsetHeight)}`;
+    const sizeOf = (box: DOMRect): string => `${String(box.width)} ${String(box.height)}`;
     const fit = (): void => {
       // Arabic letters go higher and lower, and are joined (05 §7.8). `:dir()` is too new for the floor.
       const tall = getComputedStyle(el).direction === 'rtl' && styles.arabic;
@@ -74,10 +74,12 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
         // By whole lines: a glyph's own box (1.185 em in Rubik) is taller than these line heights.
         const line = parseFloat(getComputedStyle(el).lineHeight);
         const whole = step === styles.display || el.scrollHeight - el.clientHeight < line / 2;
-        const room = wall.getBoundingClientRect().bottom - column.getBoundingClientRect().bottom;
+        const box = column.getBoundingClientRect();
+        // Kept from this read: the box is not read again once the size is chosen.
+        fitted = sizeOf(box);
+        const room = wall.getBoundingClientRect().bottom - box.bottom;
         if (whole && room >= CLEAR) break;
       }
-      fitted = boxOf();
     };
     fit();
     // The font may come after the first paint, and the window changes its size.
@@ -85,7 +87,7 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
     if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(() => {
       // It calls once as it begins, with the size just fitted.
-      if (boxOf() !== fitted) fit();
+      if (sizeOf(column.getBoundingClientRect()) !== fitted) fit();
     });
     observer.observe(column);
     return () => observer.disconnect();
