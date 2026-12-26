@@ -43,6 +43,7 @@ import {
   type ModelProps,
 } from './rules.tsx';
 import { SalonFoot, useSalonLines } from './salon-foot.tsx';
+import { useSwitched, useSwitchedFocus } from './switched.ts';
 
 /** The Fold opened: two pages (05 §3.5). */
 const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
@@ -201,7 +202,10 @@ function useHovered(): readonly [number | null, (index: number | null) => void] 
 }
 
 function Page<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
+  props: ModelProps<E, R> & {
+    readonly from: ReadableStore<string | null>;
+    readonly switched: boolean;
+  },
 ) {
   const { model } = props;
   const { t } = useTranslator();
@@ -231,6 +235,7 @@ function Page<E extends LiveEntry, R>(
   const from = own ?? failing;
   const titleId = scoped('title');
   useFocusFollow(model);
+  useSwitchedFocus(props.switched, entry);
   useChoices(model);
 
   const frame = touch ? (
@@ -328,10 +333,11 @@ function Page<E extends LiveEntry, R>(
 /** Salon's own, the accounts' Live TV together, or the account in use's: another one is another screen. */
 export function PageLive({ host }: { readonly host: LiveHost }) {
   const live = useStore(host.live);
+  const switched = useSwitched(live.key);
   return live.s === 'grouped' ? (
-    <Page key={live.key} model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} switched={switched} />
   ) : (
-    <Page key={live.key} model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} switched={switched} />
   );
 }
 

@@ -158,8 +158,10 @@ describe('the providers’ list', () => {
     l.press('ok', 'up');
     await settle();
     expect(railNames(l)[0]).toBe(liveEn['live.salon.to.salon']);
-    expect(l.focused()).toBeDefined();
-    expect(l.press('down')).toBe(true);
+    // The page is another one: the focus is in its channels, not in the header.
+    expect(l.focused()).toBe('channels-en%20news');
+    l.press('down');
+    expect(l.index()).toBe(1);
   });
 });
 

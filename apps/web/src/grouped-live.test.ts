@@ -162,8 +162,7 @@ describe('the slot in the first download', () => {
     await slot.live.lists();
     expect(loadSalon).not.toHaveBeenCalled();
     expect(await Promise.all([slot.live.salon?.(), slot.live.salon?.()])).toEqual([live, live]);
-    expect(createSalonLive).toHaveBeenCalledOnce();
-    expect(createSalonLive).toHaveBeenCalledWith(expect.anything(), loader.parts);
+    expect(createSalonLive).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts);
     slot.dispose();
     expect(stop).toHaveBeenCalledOnce();
   });
