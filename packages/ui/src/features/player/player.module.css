@@ -329,6 +329,18 @@
   display: none;
 }
 
+/* What stays of a failed film's or episode's row on the TV (US-51c): Next film or episode, then ⋯. */
+.fullEnd {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+}
+
+.fullEnd > * + * {
+  margin-inline-start: var(--space-3);
+}
+
 /* A failure's panel (US-51c; OD-14 item 3): over the controls' bottom row rather than in place of
    the player, in the middle, on the live banner's card (the 05 §4.14.2 wireframe's box). The auto
    margin puts it just above the row, or above the safe area's foot when there is none. On a short

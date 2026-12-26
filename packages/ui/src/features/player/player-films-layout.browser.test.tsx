@@ -4,6 +4,7 @@
 // drop their words when the row is short of room (film-steps.tsx measures), and keep them when it isn't;
 // the card stays on screen with its first button whole. The phone, the Fold and the laptop have their
 // table: film-table.browser.test.tsx. Placeholders only.
+import { appError } from '@salon/core/domain';
 import type { PlaybackTracks, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
@@ -118,6 +119,21 @@ describe('the button row, with both menus', () => {
     expect(part(wide, 'transport').hasAttribute('data-tight')).toBe(true);
     expect(words(wide)).toEqual([]);
     expectApart(part(wide, 'transport'));
+  });
+});
+
+describe('a failed film’s row (US-51c)', () => {
+  it('Previous and Next at the row’s end, on one line', async () => {
+    const p = await playing('tv', 1920, 1080, 'fr-FR');
+    const ctx = p.playback.last();
+    const error = appError('STREAM_FAILED', 'play');
+    p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
+    await atRest();
+    const row = part(p, 'liveRow');
+    const keys = [...row.querySelectorAll('button')].map(box);
+    expect(keys).toHaveLength(2);
+    expect(Math.abs((keys[1]?.right ?? 0) - box(row).right)).toBeLessThanOrEqual(1);
+    expect(keys[0]?.top).toBeCloseTo(keys[1]?.top ?? -1, 0);
   });
 });
 

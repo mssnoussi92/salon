@@ -441,7 +441,6 @@ function Sources({ run, model, lying }: SourcesProps) {
                 icon="play"
                 label={offerWords(run, offer, accounts, t)}
                 word={offerWords(run, offer, accounts, t)}
-                class={styles.offer}
                 onPress={() => sources.choose(offer)}
               />
             ))}
@@ -500,7 +499,7 @@ export function HaltKeys(props: {
     // The keys change with the condition, which comes with the wanted one.
   }, [wanted, failed, engine, scoped, overlays]);
   return (
-    <div ref={props.box} class={styles.actions}>
+    <div ref={props.box}>
       <FocusZone
         id="panel"
         layout="row"

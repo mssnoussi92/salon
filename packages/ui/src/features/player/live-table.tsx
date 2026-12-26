@@ -98,7 +98,7 @@ function ChannelLine({ model }: { readonly model: PlayerModel }) {
         text={channel?.title ?? model.title}
         class={cx(playerStyles.name, styles.name, truncate)}
       />
-      <SourceLine model={model} class={cx(playerStyles.titleSource, styles.source)} />
+      <SourceLine model={model} class={styles.source} />
     </h1>
   );
 }

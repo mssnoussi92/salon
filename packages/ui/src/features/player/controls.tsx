@@ -576,7 +576,7 @@ function Title({ model }: { readonly model: PlayerModel }) {
         text={channel?.title ?? heading}
         class={cx(styles.name, source && styles.nameTight, UTILITY_CLASSES.truncate)}
       />
-      <SourceLine model={model} class={styles.titleSource} />
+      <SourceLine model={model} />
       {model.live && <TagChip text={t('player.live')} />}
     </h1>
   );
