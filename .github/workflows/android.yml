@@ -114,32 +114,10 @@ jobs:
             image: system-images;android-30;android-tv;x86
             device: tv_1080p
             tests: -e notClass household.salon.app.OldWebViewTest
+          # Not Google's image: its emulator dies with this software GPU as soon as Salon is drawn.
           - name: Android 16 phone
-            image: system-images;android-36;google_apis;x86_64
-            device: pixel_6
-            tests: -e notClass household.salon.app.OldWebViewTest
-          - name: try 2048
-            image: system-images;android-36;google_apis;x86_64
-            device: pixel_6
-            memory: 2048
-            tests: -e notClass household.salon.app.OldWebViewTest
-          - name: try swangle
-            image: system-images;android-36;google_apis;x86_64
-            device: pixel_6
-            gpu: swangle_indirect
-            tests: -e notClass household.salon.app.OldWebViewTest
-          - name: try default
             image: system-images;android-36;default;x86_64
             device: pixel_6
-            tests: -e notClass household.salon.app.OldWebViewTest
-          - name: try small
-            image: system-images;android-36;google_apis;x86_64
-            device: Nexus 5
-            tests: -e notClass household.salon.app.OldWebViewTest
-          - name: try TV 16
-            image: system-images;android-36;android-tv;x86_64
-            device: tv_1080p
-            memory: 2048
             tests: -e notClass household.salon.app.OldWebViewTest
           # A WebView of 2018, under the floor of 83.
           - name: Android 9, old WebView
@@ -159,8 +137,6 @@ jobs:
     env:
       IMAGE: ${{ matrix.image }}
       DEVICE: ${{ matrix.device }}
-      GPU: ${{ matrix.gpu || 'swiftshader_indirect' }}
-      MEMORY: ${{ matrix.memory || 3072 }}
       TESTS: ${{ matrix.tests }}
     steps:
       - name: Let the runner use KVM
@@ -186,7 +162,7 @@ jobs:
           echo no | "${tools}/avdmanager" create avd --name salon --package "${IMAGE}" --device "${DEVICE}"
           "${adb}" start-server
           nohup "${ANDROID_HOME}/emulator/emulator" -avd salon -port 5554 -no-window -no-audio -no-boot-anim \
-            -skip-adb-auth -no-snapshot -gpu "${GPU}" -memory "${MEMORY}" > "${log}" 2>&1 &
+            -skip-adb-auth -no-snapshot -gpu swiftshader_indirect -memory 3072 > "${log}" 2>&1 &
           emulator=$!
           for _ in $(seq 1 100); do
             if ! kill -0 "${emulator}" 2> /dev/null; then echo 'the emulator died'; tail -n 40 "${log}"; exit 1; fi
