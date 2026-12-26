@@ -80,7 +80,7 @@
    (UX §4.11.1, §8.1). */
 .time {
   position: absolute;
-  bottom: calc(var(--thread-player-dot) + var(--space-2));
+  bottom: var(--seek-time-bottom, calc(var(--thread-player-dot) + var(--space-2)));
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
   left: 0;
   padding-block-start: var(--space-1);

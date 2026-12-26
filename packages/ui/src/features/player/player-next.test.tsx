@@ -499,6 +499,9 @@ describe('the panel once an episode ended, with autoplay off (US-35 AC2)', () =>
     expect(p.text()).toContain(playerEn['player.ended.sentence']);
     expect(p.focused()).toBe('next');
     expect(has(p, playerEn['player.again'])).toBe(true);
+    // Once: the player's own key gives way to it.
+    const keys = [...p.host.querySelectorAll('button')].map((key) => key.textContent);
+    expect(keys.filter((words) => words === playerEn['player.next'])).toHaveLength(1);
     p.press('ok');
     await settle();
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));

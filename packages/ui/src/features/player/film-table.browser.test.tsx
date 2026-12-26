@@ -33,6 +33,7 @@ import { labelFor } from '../errors/test-support.ts';
 import { episodeItem } from '../series-detail/episodes.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
+import seekBar from '../../components/seek-bar.module.css';
 import styles from './player.module.css';
 import { DIM_AFTER_MS } from './table-layout.ts';
 import {
@@ -487,6 +488,27 @@ describe('the TV: one line of keys at the table’s foot, in French', () => {
           }
         };
         if (what !== 'live') oneLine();
+        // The time over the focused seek bar covers none of the words, on the table's edge (05 §4.11.1).
+        const label = p.slider()?.querySelector(`.${seekBar['time'] ?? 'none'}`);
+        expect(label === null || label === undefined).toBe(what === 'live');
+        for (const at of what === 'live' ? [] : [0, 4000, 8000]) {
+          p.act(() => p.playback.position.set({ current: at, duration: 8000 }));
+          await atRest();
+          const time = box(label as Element);
+          expect(getComputedStyle(label as Element).opacity).toBe('1');
+          expect(time.top).toBeLessThan(playing.top);
+          expect(time.bottom).toBeGreaterThan(playing.top);
+          for (const words of table.querySelectorAll('h1, h1 ~ p')) {
+            expect(time.bottom).toBeLessThanOrEqual(box(words).top + 0.5);
+          }
+          // Nothing around it cuts it.
+          const cuts: Element[] = [];
+          for (let up = label?.parentElement; up && up !== document.body; up = up.parentElement) {
+            if (box(up).top > time.top && getComputedStyle(up).overflow !== 'visible')
+              cuts.push(up);
+          }
+          expect(cuts).toEqual([]);
+        }
         for (const each of [table, ...table.querySelectorAll('*')]) {
           const style = getComputedStyle(each);
           expect(style.filter).toBe('none');
