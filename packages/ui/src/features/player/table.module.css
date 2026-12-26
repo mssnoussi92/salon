@@ -83,14 +83,11 @@
   margin-inline-end: 0;
 }
 
-.source {
-  flex: 0 0 auto;
-  margin-inline-end: 0;
-}
-
 /* The account is cut only when it is longer than most of its line (UX §4.11.4). */
-.low .source {
+.channel > .source {
+  flex: 0 0 auto;
   max-inline-size: 70%;
+  margin-inline-end: 0;
 }
 
 .ends {

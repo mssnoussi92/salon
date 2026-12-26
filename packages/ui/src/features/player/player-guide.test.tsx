@@ -489,13 +489,18 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
 
 describe('French', () => {
   it('names the title’s action and the unknown programme in French', async () => {
-    const l = await watching({ locale: 'fr-FR' });
+    const l = await watching({
+      locale: 'fr-FR',
+      setup: (catalogue) => {
+        provider()(catalogue);
+        // Channels that the provider's guide doesn't have.
+        catalogue.items.mockImplementation((_kind, id) =>
+          Promise.resolve(cached(listOf(id).map(({ epgChannelId: _none, ...item }) => item))),
+        );
+      },
+    });
     await openList(l);
     expect(byId(l, 'guide-title').textContent).toContain('Afficher les catégories');
-    // Once the provider's guide has answered with nothing.
-    l.clock.advance(EPG_DELAY_MS);
-    await settle();
-    sync(() => dom.frames());
     expect(rowText(l, 'guide-list', 0)).toContain('Programme inconnu');
   });
 });

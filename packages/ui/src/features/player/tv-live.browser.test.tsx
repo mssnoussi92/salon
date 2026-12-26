@@ -28,6 +28,7 @@ beforeAll(async () => {
 afterEach(() => {
   stopPlayers();
   document.documentElement.removeAttribute('data-ui');
+  document.documentElement.removeAttribute('data-effects');
 });
 
 const SIZES = [
@@ -37,8 +38,11 @@ const SIZES = [
 ] as const;
 const TWO = ['Example A', 'Backup'] as const;
 
-const tv = (scene: Partial<LiveScene> = {}): Promise<Player> =>
-  playingLive({ mode: 'tv', size: [1920, 1080], ...scene });
+const tv = (scene: Partial<LiveScene> = {}): Promise<Player> => {
+  // As the TV has it (05 §2.7): no shadow is cast.
+  document.documentElement.setAttribute('data-effects', 'low');
+  return playingLive({ mode: 'tv', size: [1920, 1080], ...scene });
+};
 
 const find = (selector: string): HTMLElement => {
   const found = document.querySelector<HTMLElement>(selector);
