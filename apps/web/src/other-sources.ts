@@ -5,7 +5,6 @@
 // PLY-28's policy) are a lazy chunk (./other-sources-parts.ts, 04 B7: the first download is near
 // its budget), made the first time the player opens with two or more saved accounts. With one, or
 // with no saved account (the page's session), nothing loads and the player is as before.
-import type { PlayerSources } from '@salon/ui';
 import type { OtherSourcesHandle, PlaybackResolver, RefuseStart } from '@salon/core/app';
 import type { SourcesParts, SourcesPartsDeps } from './other-sources-parts.ts';
 
@@ -19,10 +18,10 @@ export interface SourcesSlot {
   /** Step 7, with saved accounts: what the parts are made from. */
   connect(deps: SourcesPartsDeps): void;
   /**
-   * The player's `sources` dep: the parts with two or more saved accounts, made once and kept;
+   * The player's `sources` dep, and the pages' (US-71): the parts with two or more saved accounts, made once and kept;
    * null otherwise, or when they couldn't load. Never rejects.
    */
-  load(): Promise<PlayerSources | null>;
+  load(): Promise<SourcesParts['player'] | null>;
   /** The root's stop: the policy and the holds let go. */
   dispose(): void;
 }
@@ -40,7 +39,7 @@ export function createSourcesSlot(
 ): SourcesSlot {
   let deps: SourcesPartsDeps | null = null;
   let parts: SourcesParts | null = null;
-  let making: Promise<PlayerSources | null> | null = null;
+  let making: Promise<SourcesParts['player'] | null> | null = null;
   let disposed = false;
   return {
     resolver: {

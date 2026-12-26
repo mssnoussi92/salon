@@ -215,7 +215,6 @@ export function createSettingsModel(
   if (opened !== undefined) shared.section = opened;
   const selected = writable<SectionId>(opened ?? sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
-  const announce = (text: string): void => void ctx.overlays.showToast({ text });
   const { adult, autoplay, liveTogether, salon } = shared;
   const sources = shared.otherSources?.setting;
   const working: Working = (shared.working ??= writable(null));
@@ -232,8 +231,8 @@ export function createSettingsModel(
   const backup =
     data?.backup === undefined ? null : createBackupModel(ctx, data.backup, data.accounts, working);
   /**
-   * The last toast of a switch or a group (the two switches, When a stream fails): a new one
-   * replaces it, so quick presses leave one line.
+   * The last toast of a row: a new one replaces it, so that quick presses (OK steps through the
+   * values on the TV) leave one line.
    */
   let lastToast: (() => void) | undefined;
   const say = (text: string): void => {
@@ -270,7 +269,7 @@ export function createSettingsModel(
         const { t } = words();
         const locale = choice === 'auto' ? ctx.i18n.deviceLocale : choice;
         const name = t(LANGUAGE_NAME[locale]);
-        announce(
+        say(
           t(
             'settings.language.changed',
             choice === 'auto' ? t('settings.language.auto', name) : name,
@@ -281,8 +280,8 @@ export function createSettingsModel(
       ctx.i18n.choose(choice).then(changed, (caught: unknown) => {
         // Applied, but this device didn't keep it (UI-09): it lasts until the page is reloaded.
         if (caught instanceof AppFailure && caught.error.op === 'save-settings') {
-          if (changed()) announce(words().t('settings.language.unsaved'));
-        } else announce(words().t('settings.language.failed'));
+          if (changed()) say(words().t('settings.language.unsaved'));
+        } else say(words().t('settings.language.failed'));
       });
     },
     chooseMode(choice) {
@@ -292,10 +291,8 @@ export function createSettingsModel(
       const { t } = words();
       const state = ctx.ui.state.get();
       const name = t(MODE_NAME[state.mode]);
-      announce(
-        t('settings.mode.changed', choice === 'auto' ? t('settings.mode.auto', name) : name),
-      );
-      saved.catch(() => announce(words().t('settings.mode.unsaved')));
+      say(t('settings.mode.changed', choice === 'auto' ? t('settings.mode.auto', name) : name));
+      saved.catch(() => say(words().t('settings.mode.unsaved')));
     },
     showAdult: adult?.showAdult ?? OFF,
     setShowAdult(on) {

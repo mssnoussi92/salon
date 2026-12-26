@@ -4,6 +4,7 @@
 export { createSalonChoices, salonChoicesOf, type SalonChoicesSetting } from './choices.ts';
 export { entryIn } from './entries.ts';
 export { createSalonEntryTitles, type SalonEntryTitlesDeps } from './entry-titles.ts';
+export { createIndexEntries, type IndexEntriesDeps } from './index-entries.ts';
 export { createSalonChannels, type SalonChannelsDeps } from './live-reading.ts';
 export { maxChannelsOf, SALON_READING } from './limits.ts';
 export { createSalonRails, type SalonRailsDeps } from './rails.ts';

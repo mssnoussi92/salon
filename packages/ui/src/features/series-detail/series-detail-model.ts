@@ -41,12 +41,14 @@ import {
   type Unsubscribe,
   type WritableStore,
 } from '@salon/core/ports';
+import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { itemLanguages, readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
 import { completed, takeHandoff } from '../movie-detail/handoff.ts';
 import { playabilityReader, type Playable } from '../movie-detail/playability.ts';
 import { removeFromContinue, sayRemoved } from '../movie-detail/resume.ts';
+import { pageSources, type PageSources } from '../movie-detail/page-sources.ts';
 import { pageTitle } from '../movie-detail/title.ts';
 import {
   continueSeries,
@@ -98,6 +100,8 @@ export interface SeriesDetailModel extends ScreenModel {
   play(episode: Episode): boolean;
   /** The main button. */
   playMain(): boolean;
+  /** The title's copies in the household's accounts (US-71 AC6); null with one account. */
+  readonly sources: PageSources | null;
   /** From the start (US-40 AC2): `episode`, else the main button's; false with nothing to play. */
   startOver(episode?: Episode): boolean;
   /** ⋯ More → "Remove from Continue watching" (AC4): resolves with whether the records went. */
@@ -309,8 +313,19 @@ export function createSeriesDetailModel(
     });
   }
 
+  /** One chosen in Sources: its page in this one's place, with its own account's seasons (05 §4.9). */
+  const sources = pageSources(title, deps.sources, ({ accountId, item: series }) => {
+    handoff.item = series;
+    handoff.account = accountId;
+    const own = accountId === deps.session.active.get()?.id;
+    const acc = own ? params[ACCOUNT_PARAM] : accountId;
+    const path = accountPath(`/show/${encodeURIComponent(series.id)}`, acc, '');
+    ctx.navigation.navigate(path, { replace: true });
+  });
+
   return {
     id,
+    sources,
     item,
     detail,
     seasons,
@@ -402,6 +417,7 @@ export function createSeriesDetailModel(
       disposed = true;
       running?.abort();
       read.stop();
+      sources?.dispose();
       title?.dispose();
       for (const stop of stops.splice(0)) stop();
     },
