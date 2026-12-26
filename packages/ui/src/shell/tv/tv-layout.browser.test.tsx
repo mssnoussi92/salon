@@ -32,6 +32,7 @@ import {
   type TouchShell,
 } from '../touch/test-support.tsx';
 import type { RouteDef } from '../types.ts';
+import shellStyles from '../shell.module.css';
 import styles from './frame.module.css';
 
 warmUp(() => import('../stage/window.tsx'));
@@ -384,6 +385,32 @@ describe('the plain stage', () => {
   });
 
   const TITLE: WallSays = { title: 'Un titre', size: 1 };
+
+  for (const [width, height] of SIZES) {
+    it(`${String(width)} px: a toast is 24 under the line, over Home's table, inside the safe area (05 §2.16)`, async () => {
+      await page.viewport(width, height);
+      const t = await start([
+        route('/home', writable<Said>({ stage: { tableTop: 678 }, wall: TITLE }), {
+          topLevel: true,
+          section: 'home',
+        }),
+      ]);
+      sync(() => void t.shell.context.overlays.showToast({ text: 'Ajouté aux favoris' }));
+      const short = box(one('toast', shellStyles));
+      expect(Math.round(short.top)).toBe(112 + 24);
+      expect(short.right).toBeCloseTo(1920 - 96, 0);
+      const long = `« ${Array(3).fill(LONG_NAME).join(' », « ')} »`;
+      sync(() => void t.shell.context.overlays.showToast({ text: long }));
+      sync(() => void t.shell.context.overlays.showToast({ text: long }));
+      const toasts = all('toast', shellStyles).map(box);
+      expect(toasts).toHaveLength(3);
+      for (const at of toasts) {
+        expect(at.left).toBeGreaterThanOrEqual(96 - 0.5);
+        expect(at.right).toBeLessThanOrEqual(1920 - 96 + 0.5);
+        expect(at.bottom).toBeLessThanOrEqual(678);
+      }
+    });
+  }
 
   /** Home on a stage of this table's edge, with a line about an account that ends. */
   const withNotice = (tableTop: 134 | 376 | 678, wall = TITLE): Promise<TouchShell> => {
