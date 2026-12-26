@@ -225,8 +225,6 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     catalogue.items.mockResolvedValue(cached(films(8)));
     catalogue.movieDetail.mockResolvedValue(cached(detail('3')));
     const d = await startDetail({ uiMode: 'desktop', catalogue });
-    d.press('ok');
-    await settle();
     d.press('right');
     d.press('right');
     expect(d.index()).toBe(2);
