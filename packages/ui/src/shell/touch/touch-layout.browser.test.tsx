@@ -290,6 +290,68 @@ describe('the table (05 §2.13, §3.1)', () => {
   }
 });
 
+describe('the five tabs, whichever is open, each on one line (05 §3.1, §7.6)', () => {
+  // No Arabic interface yet: a draft of its words, laid out right to left.
+  const ARABIC = ['الرئيسية', 'البث المباشر', 'أفلام', 'مسلسلات', 'بحث'];
+  const SECTIONS = ['home', 'live', 'movies', 'series', 'search'] as const;
+  const root = document.documentElement;
+  afterEach(() => {
+    root.style.fontSize = '';
+    root.dir = 'ltr';
+  });
+
+  // The Fold closed and three phones, a small tablet, the Fold opened; then a larger text.
+  for (const [width, height, text] of [
+    [344, 882, 1],
+    [360, 780, 1],
+    [390, 844, 1],
+    [412, 915, 1],
+    [744, 1104, 1],
+    [884, 1104, 1],
+    [344, 882, 1.2],
+    [412, 915, 1.4],
+  ] as const) {
+    it.each(['fr', 'en', 'ar'])(`${String(width)} px, text × ${String(text)}: %s`, async (lang) => {
+      await page.viewport(width, height);
+      root.style.fontSize = `${String(16 * text)}px`;
+      const t = await start(
+        SECTIONS.map((section) => route(`/${section}`, writable({}), { topLevel: true, section })),
+        { i18n: lang === 'fr' ? fr : en },
+      );
+      if (lang === 'ar') root.dir = 'rtl';
+      for (const [open, section] of SECTIONS.entries()) {
+        t.go(`/${section}`);
+        await settle();
+        const tabs = t.tabs();
+        expect(tabs).toHaveLength(5);
+        const words = tabs.map((tab) => tab.querySelector('span:last-of-type') ?? tab);
+        if (lang === 'ar') {
+          for (const [i, word] of words.entries()) word.textContent = ARABIC[i] ?? '';
+          await document.fonts.ready;
+        }
+        await frames();
+        const at = words.map((word) => {
+          const range = document.createRange();
+          range.selectNodeContents(word);
+          return range.getBoundingClientRect();
+        });
+        const where = `${section} open`;
+        expect(getComputedStyle(words[open] ?? root).fontWeight, where).toBe('600');
+        // One line each, none in its neighbour, all on the screen.
+        for (const one of at) expect(one.height, where).toBeLessThan(26 * text);
+        const inOrder = lang === 'ar' ? [...at].reverse() : at;
+        for (const [i, one] of inOrder.entries()) {
+          expect(one.left, where).toBeGreaterThanOrEqual(
+            i === 0 ? 0 : (inOrder[i - 1]?.right ?? 0) + 4,
+          );
+        }
+        expect(inOrder[4]?.right, where).toBeLessThanOrEqual(width);
+        for (const tab of tabs) expect(box(tab).width, where).toBeGreaterThanOrEqual(48);
+      }
+    });
+  }
+});
+
 describe('the table on its side, with the five tabs and a key (US-37, UI-17)', () => {
   // The Fold closed, then with the browser's own bar over the page.
   for (const height of [344, 280]) {
