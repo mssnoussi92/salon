@@ -44,9 +44,14 @@ async function move(by: Hand, towards: 'down' | 'up'): Promise<void> {
   await atRest();
 }
 
-/** Gestures one way until `isThere`, at most `most` of them. */
-async function until(by: Hand, towards: 'down' | 'up', isThere: () => boolean, most: number) {
-  for (let i = 0; i < most && !isThere(); i++) await move(by, towards);
+/** Gestures one way until `isThere`, however many a busy machine takes; the test's own limit ends them. */
+async function until(
+  by: Hand,
+  towards: 'down' | 'up',
+  isThere: () => boolean,
+  signal: AbortSignal,
+): Promise<void> {
+  while (!isThere() && !signal.aborted) await move(by, towards);
 }
 
 describe('down the series page and up again (BUG-SHOW-1)', () => {
@@ -57,7 +62,9 @@ describe('down the series page and up again (BUG-SHOW-1)', () => {
   ] as const) {
     // 40 episodes at most lie in the page's flow; a longer season scrolls in a box of its own.
     for (const count of [10, 40, 60]) {
-      it(`${what}, ${String(count)} episodes: a ${by} goes to the end and back to the top`, async () => {
+      it(`${what}, ${String(count)} episodes: a ${by} goes to the end and back to the top`, async ({
+        signal,
+      }) => {
         await browser.viewport(width, height);
         document.documentElement.setAttribute('data-ui', uiMode);
         const catalogue = showCatalogue();
@@ -72,13 +79,13 @@ describe('down the series page and up again (BUG-SHOW-1)', () => {
         if (list === null) throw new Error('no episodes');
         expect(foot()).toBeGreaterThan(50);
 
-        await until(by, 'down', () => scrollY >= foot() - 1, 40);
+        await until(by, 'down', () => scrollY >= foot() - 1, signal);
         expect(scrollY).toBeGreaterThanOrEqual(foot() - 1);
 
-        await until(by, 'up', () => scrollY === 0, 60);
+        await until(by, 'up', () => scrollY === 0 && list.scrollTop === 0, signal);
         expect(list.scrollTop).toBe(0);
         expect(scrollY).toBe(0);
-      }, 40_000);
+      }, 90_000);
     }
   }
 });

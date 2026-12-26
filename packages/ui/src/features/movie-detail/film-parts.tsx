@@ -28,7 +28,6 @@ import type { ResumePoint } from './resume.ts';
 import {
   genresOf,
   knownFacts,
-  lineOf,
   pictureOf,
   shortLength,
   WallChips,
@@ -61,7 +60,7 @@ export function useFilmWall(props: {
   const kind = genre === undefined ? undefined : isolate(genresOf(genre, account === null ? 2 : 1));
   const facts = yieldingLine(
     [year, durationMs === undefined ? undefined : shortLength(durationMs, translator)],
-    kind === undefined && rating === undefined ? undefined : lineOf(kind, rating),
+    [kind, rating],
     [account === null ? undefined : isolate(account), props.ends],
   );
   return {
