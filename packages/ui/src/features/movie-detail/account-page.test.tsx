@@ -4,6 +4,7 @@
 // account's server's (US-69b), read and written in its own library; a removed account's route opens
 // Home's place; one saved account: as before. Placeholders only.
 import { appError, AppFailure, itemKeyOf, type Favourite, type Progress } from '@salon/core/domain';
+import type { OtherSourcesMode } from '@salon/core/app';
 import { writable } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountPages, PageAccount } from '../../shell/types.ts';
@@ -22,6 +23,7 @@ import {
   OTHER,
   listOf,
   phone,
+  routeSelector,
   settle,
   sourceLists,
   startDetail,
@@ -464,5 +466,140 @@ describe('a film that two accounts have (US-71 AC7, AC8)', () => {
     sync(() => star(d).click());
     await settle();
     expect([mine.stored.size, theirs.stored.size]).toEqual([1, 0]);
+  });
+});
+
+describe('a version that this device is known not to play (OD-26; 05 §4.8)', () => {
+  const copy = (id: string, title: string, container: string) => ({
+    accountId: ACCOUNT.id,
+    libraryKey: ACCOUNT.libraryKey,
+    item: chosenFilm(id, { title: 'Film 42', name: title, container }),
+    itemKey: itemKeyOf(ACCOUNT.libraryKey, 'movie', id),
+    langHint: [],
+  });
+  const UHD = copy('42', 'Film 42 4K', 'mkv');
+  const HD = copy('44', 'Film 42', 'mp4');
+
+  /** The account in use has both; the details of the 4K one say a codec that a rule rules out. */
+  async function known(mode: OtherSourcesMode, options: Partial<DetailOptions> = {}, next = true) {
+    const progress: Progress = {
+      itemKey: HD.itemKey,
+      libraryKey: ACCOUNT.libraryKey,
+      kind: 'movie',
+      positionSec: 2530,
+      durationSec: 6120,
+      snapshot: { title: 'Film 42', year: 2021 },
+      watched: false,
+      updatedAt: 1,
+    };
+    const mine = testLibrary({ progress: [progress] });
+    const theirs = testLibrary({ libraryKey: OTHER.libraryKey });
+    await Promise.all([mine.service.ready(), theirs.service.ready()]);
+    const lists = listsByTitle([
+      { ...ACCOUNT, service: mine.service },
+      { ...OTHER, service: theirs.service },
+    ]);
+    lists.cardMemory.note({ key: 'shared', sources: [UHD, HD] });
+    const sources = sourceLists(
+      [
+        { ...ACCOUNT, nickname: 'Main', catalogue: detailCatalogue() },
+        { ...OTHER, nickname: 'Backup', catalogue: detailCatalogue() },
+      ],
+      {
+        mode,
+        versionInstead: (_card, open, codecs) =>
+          next && open.itemKey === UHD.itemKey && codecs?.video === 'av1' ? HD : null,
+      },
+    );
+    const pair = await start({
+      library: mine.service,
+      across: fakeAcross(theirs.service, { byTitle: lists }).across,
+      sources: sources.load,
+      playability: routeSelector('ios-safari'),
+      ...options,
+    });
+    pair.mine.movieDetail.mockResolvedValue(cached(detail('42', { codecs: { video: 'av1' } })));
+    await pair.d.choose(UHD.item);
+    return { ...pair, sources, library: mine };
+  }
+  const playedKey = (d: Detail) => d.playback.play.mock.lastCall?.[0].itemKey;
+  const keys = (d: Detail): string[] =>
+    [...d.host.querySelectorAll('[data-focus-id$="/actions"] button')].map(
+      (key) => key.textContent?.trim() ?? '',
+    );
+
+  it('Switch automatically: Resume starts the other version at the title’s minute; no badge for the one left out', async () => {
+    const { d, library } = await known('auto', { uiMode: 'tv' });
+    expect(d.wall()).not.toContain('MKV');
+    sync(() => d.button('Resume from 42:10').click());
+    await settle();
+    expect(d.playback.play).toHaveBeenCalledOnce();
+    expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
+      itemKey: HD.itemKey,
+      startAtSec: 2530,
+    });
+    expect(d.playback.play.mock.lastCall?.[0].origin).toBeUndefined();
+    // It has been begun: Back shows its page.
+    library.service.recordProgress({
+      itemKey: HD.itemKey,
+      libraryKey: ACCOUNT.libraryKey,
+      kind: 'movie',
+      positionSec: 3000,
+      durationSec: 6120,
+      snapshot: { title: 'Film 42', year: 2021 },
+    });
+    d.press('back');
+    await settle();
+    expect(d.shell.context.navigation.path.get()).toBe('/movie/44');
+  });
+
+  it('Switch automatically: From the start starts it from its start', async () => {
+    const { d } = await known('auto', { uiMode: 'tv' });
+    sync(() => d.button(movieEn['movie.fromstart']).click());
+    await settle();
+    expect(playedKey(d)).toBe(HD.itemKey);
+    expect(d.playback.play.mock.lastCall?.[0].startAtSec).toBeUndefined();
+  });
+
+  it('Ask me: Play another version comes first and has the focus, then the other app and Try here anyway', async () => {
+    const { d } = await known('ask', { uiMode: 'tv' });
+    expect(d.focused()).toBe('another');
+    expect(keys(d)[0]).toBe('Play another version');
+    expect(keys(d)).toContain(movieEn['movie.try']);
+    d.press('ok');
+    await settle();
+    expect(playedKey(d)).toBe(HD.itemKey);
+  });
+
+  it('Ask me: Try here anyway tries the page’s own', async () => {
+    const { d } = await known('ask', { uiMode: 'tv' });
+    sync(() => d.button(movieEn['movie.try']).click());
+    await settle();
+    expect(playedKey(d)).toBe(UHD.itemKey);
+  });
+
+  it('Ask me on the phone: it is the main key, and Try here anyway a small one', async () => {
+    phone();
+    const { d } = await known('ask', { uiMode: 'touch' });
+    sync(() => d.button('Play another version').click());
+    await settle();
+    expect(playedKey(d)).toBe(HD.itemKey);
+  });
+
+  it.each([
+    ['Do nothing', 'off', true],
+    ['no other version', 'auto', false],
+  ] as const)('%s: Try here anyway, as today', async (_name, mode, next) => {
+    const { d } = await known(mode, { uiMode: 'tv' }, next);
+    expect(keys(d)).not.toContain('Play another version');
+    sync(() => d.button(movieEn['movie.try']).click());
+    await settle();
+    expect(playedKey(d)).toBe(UHD.itemKey);
+  });
+
+  it('the setting changes while the page is open: the keys follow it', async () => {
+    const { d, sources } = await known('off', { uiMode: 'tv' });
+    sync(() => sources.mode.set('ask'));
+    expect(keys(d)[0]).toBe('Play another version');
   });
 });

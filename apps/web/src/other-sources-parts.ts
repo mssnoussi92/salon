@@ -41,7 +41,7 @@ import {
   type TitleCard,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
-import type { AccountId, LangTag } from '@salon/core/domain';
+import type { AccountId, ItemKey, LangTag } from '@salon/core/domain';
 import {
   writable,
   type CapabilityProfile,
@@ -52,7 +52,7 @@ import {
   type ReadableStore,
 } from '@salon/core/ports';
 import type { PlayerSources, SourceLists } from '@salon/ui';
-import { copyChoice } from './copy-choice.ts';
+import { copyChoice, versionInstead } from './copy-choice.ts';
 import type { GroupedParts } from './grouped-live-parts.ts';
 
 const NOBODY = writable<readonly AccountId[]>([]);
@@ -142,6 +142,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     }
     hosts = now;
   });
+  /** The copies that a page's details have ruled out here: nothing starts or offers them either. */
+  const known = new Set<ItemKey>();
   const choice = (card: TitleCard): CopyChoice =>
     copyChoice(
       {
@@ -149,6 +151,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
         languages: household?.languages ?? (() => []),
         profile: deps.profile,
         engineMajor: deps.engineMajor,
+        known,
       },
       household?.loaded()?.cards,
       card,
@@ -194,6 +197,12 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       lineOf,
       listWith,
       copies: (card, open) => createCardCopies({ accounts, finder }, card, open, choice(card)),
+      versionInstead(card, open, codecs) {
+        const next = versionInstead(deps, choice(card), card, open, codecs);
+        if (next !== null) known.add(open.itemKey);
+        return next;
+      },
+      mode,
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),

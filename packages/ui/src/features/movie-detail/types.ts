@@ -1,8 +1,8 @@
 // What the film detail feature takes and keeps (US-27). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
 // FE-3's own, not CORE-01 contracts.
-import type { CardCopies, TitleCard } from '@salon/core/app';
-import type { AccountId, ItemSummary } from '@salon/core/domain';
+import type { AccountItem, CardCopies, OtherSourcesMode, TitleCard } from '@salon/core/app';
+import type { AccountId, Codecs, ItemSummary } from '@salon/core/domain';
 import type { PlayOrigin, ReadableStore } from '@salon/core/ports';
 import type { PageAccount } from '../../shell/types.ts';
 import type { FilmList, LastShown } from '../browse/types.ts';
@@ -16,6 +16,18 @@ export type DetailAccount = PageAccount;
 export interface SourceLists extends Pick<PlayerSources, 'listWith'> {
   /** The copies of `card` beside `open`, and the accounts that have none (`createCardCopies`). */
   copies(card: TitleCard, open: PlayOrigin): CardCopies;
+  /**
+   * The version that follows `open` in its own account when a rule says that this device can't play it
+   * (OD-26; core's sources/cards/DESIGN.md §7); null when none says so, or when there is no other. A rule
+   * alone: a failure learned here is about a container. The player's other sources know it from then on.
+   */
+  versionInstead(
+    card: TitleCard,
+    open: AccountItem,
+    codecs: Codecs | undefined,
+  ): AccountItem | null;
+  /** Settings' "When a stream fails" (US-66). */
+  readonly mode: ReadableStore<OtherSourcesMode>;
 }
 
 /** What `movieDetailFeature` takes from the composition root. The catalogue comes through AppServices. */

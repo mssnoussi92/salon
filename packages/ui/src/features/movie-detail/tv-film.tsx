@@ -34,10 +34,11 @@ import {
   detailOf,
   filmKey,
   Gone,
-  leadOf,
+  LeadKey,
   neighboursOf,
   useAbout,
   useFilmWall,
+  useLeads,
   useMoreRows,
   usePlayWords,
   type Neighbours,
@@ -106,7 +107,7 @@ function Keys(props: {
   const playable = useStore(model.playable);
   const external = useExternal(model, item, playable);
   const rows = useMoreRows({ model, external, playable, point, about });
-  const lead = leadOf(playable, external);
+  const [lead, ...others] = useLeads(model, playable, external);
   const waits = item === null;
   const play = (
     <Button
@@ -123,22 +124,15 @@ function Keys(props: {
       id="actions"
       layout="row"
       order={0}
-      defaultChild={lead === null ? 'play' : 'external'}
+      defaultChild={lead?.id ?? 'play'}
       class={styles.keys}
     >
-      {lead === null ? (
-        play
-      ) : (
-        <Button
-          id="external"
-          label={t(lead.label)}
-          icon={lead.icon}
-          haspopup="dialog"
-          onPress={lead.press}
-        />
-      )}
+      {lead === undefined ? play : <LeadKey lead={lead} />}
       <FavouriteButton favourite={model.favourite} />
-      {lead !== null && play}
+      {others.map((other) => (
+        <LeadKey key={other.id} lead={other} />
+      ))}
+      {lead !== undefined && play}
       {point !== null && (
         <Button
           id="startover"

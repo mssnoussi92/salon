@@ -14,6 +14,7 @@ import {
   type CatalogueService,
   type LibraryService,
   type OneLibrary,
+  type OtherSourcesMode,
   type PlayabilityService,
   type RouteSelectorHandle,
   type TrackService,
@@ -177,7 +178,13 @@ export function fakeAcross(
 }
 
 /** The other sources' parts for the pages (US-71): the core's own list, over a finder a test answers. */
-export function sourceLists(accounts: readonly SavedPage[]) {
+export function sourceLists(
+  accounts: readonly SavedPage[],
+  o: {
+    readonly mode?: OtherSourcesMode;
+    readonly versionInstead?: SourceLists['versionInstead'];
+  } = {},
+) {
   const results = writable<readonly AccountSearch[]>([]);
   const find = vi.fn<SourceFinder['find']>(() => ({ results, done: new Promise(() => undefined) }));
   const views = writable(
@@ -189,7 +196,10 @@ export function sourceLists(accounts: readonly SavedPage[]) {
       countdown: { band: 'none' },
     })) as unknown as readonly AccountView[], // only what the list reads
   );
+  const mode = writable<OtherSourcesMode>(o.mode ?? 'auto');
   const lists: SourceLists = {
+    mode,
+    versionInstead: o.versionInstead ?? (() => null),
     listWith,
     copies: (card, open) =>
       createCardCopies({ accounts: views, finder: { find } }, card, open, {
@@ -197,7 +207,7 @@ export function sourceLists(accounts: readonly SavedPage[]) {
         languages: [],
       }),
   };
-  return { results, find, load: () => Promise.resolve(lists) };
+  return { results, find, mode, load: () => Promise.resolve(lists) };
 }
 
 /** A film's detail as `get_vod_info` gives it, with made-up words. */

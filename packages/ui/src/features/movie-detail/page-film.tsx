@@ -34,12 +34,14 @@ import {
   detailOf,
   filmKey,
   Gone,
-  leadOf,
+  LeadKey,
   neighboursOf,
   useAbout,
   useFilmWall,
+  useLeads,
   useMoreRows,
   usePlayWords,
+  type Lead,
   type Neighbours,
 } from './film-parts.tsx';
 import { creditsOf, metaOf } from './meta.ts';
@@ -73,7 +75,7 @@ function useFilm({ model, item }: FilmProps) {
   const external = useExternal(model, item, playable);
   const about = useAbout(model);
   const rows = useMoreRows({ model, external, playable, point, about });
-  return { point, playable, about, rows, lead: leadOf(playable, external) };
+  return { point, playable, about, rows, leads: useLeads(model, playable, external) };
 }
 
 /** The hour it ends, from the clock and what is left of it (05 §2.15); none for an unknown length. */
@@ -119,7 +121,8 @@ function useSmallKeys(props: {
   readonly model: MovieDetailModel;
   readonly playable: Playable | null;
   readonly point: ResumePoint | null;
-  readonly led: boolean;
+  /** What stands before Play: the first is the main key, Play and the others are small ones. */
+  readonly leads: readonly Lead[];
   /** Opens Sources, where they are a key. */
   readonly onSources?: () => void;
 }) {
@@ -154,7 +157,10 @@ function useSmallKeys(props: {
       onPress: props.onSources,
     });
   }
-  if (props.led) {
+  for (const { id, icon, label, press } of props.leads.slice(1)) {
+    keys.push({ id, icon, label: t(label), onPress: press });
+  }
+  if (props.leads.length > 0) {
     keys.push({
       id: 'play',
       icon: 'play' as const,
@@ -190,7 +196,8 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
   const { t, format } = useTranslator();
   const { model, item, state, touch, pages } = props;
   const heading = useRef<HTMLHeadingElement>(null);
-  const { point, playable, about, rows, lead } = useFilm(props);
+  const { point, playable, about, rows, leads } = useFilm(props);
+  const [lead] = leads;
   const chips = useStore(model.chips);
   const end = useEnd(state, point);
   // The phone has Sources as a key of the table, the Fold in ⋯ More (05 §4.8).
@@ -209,13 +216,13 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
     model,
     playable,
     point,
-    led: lead !== null,
+    leads,
     ...(keyed && several ? { onSources: copies.onOpen } : {}),
   });
   const words = usePlayWords(playable, point);
   const share = shareOf(point);
   const main: SlotKey =
-    lead === null
+    lead === undefined
       ? {
           id: 'play',
           icon: 'play',
@@ -227,7 +234,7 @@ function TouchFilm(props: FilmProps & { readonly touch: TouchLayout; readonly pa
             if (item !== null) void model.play();
           },
         }
-      : { id: 'external', icon: lead.icon, label: t(lead.label), onPress: lead.press };
+      : { id: lead.id, icon: lead.icon, label: t(lead.label), onPress: lead.press };
   const onPage = pages || touch === 'landscape';
   const alone = keys.length === 1;
   usePageLine({ title: item?.title, touch, heading, onMore: onOpen });
@@ -339,7 +346,8 @@ const NARROW_WALL_QUERY = '(max-width: 1365.98px)';
 /** The wall's keys, the first one focused (05 §4.8's table of situations), then ‹ Back for the mouse. */
 function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
   const { t } = useTranslator();
-  const { model, item, point, playable, lead, rows } = props;
+  const { model, item, point, playable, leads, rows } = props;
+  const [lead, ...others] = leads;
   const waits = item === null;
   const narrow = useMediaQuery(NARROW_WALL_QUERY, false);
   const play = (
@@ -347,27 +355,19 @@ function WallKeys(props: FilmProps & ReturnType<typeof useFilm>) {
       id="play"
       {...usePlayWords(playable, point)}
       icon="play"
-      variant={lead === null ? 'primary' : 'secondary'}
+      variant={lead === undefined ? 'primary' : 'secondary'}
       loading={waits}
       onPress={() => void model.play()}
     />
   );
   return (
     <>
-      {lead === null ? (
-        play
-      ) : (
-        <Button
-          id="external"
-          label={t(lead.label)}
-          icon={lead.icon}
-          variant="primary"
-          haspopup="dialog"
-          onPress={lead.press}
-        />
-      )}
+      {lead === undefined ? play : <LeadKey lead={lead} variant="primary" />}
       <FavouriteButton favourite={model.favourite} />
-      {lead !== null && play}
+      {others.map((other) => (
+        <LeadKey key={other.id} lead={other} />
+      ))}
+      {lead !== undefined && play}
       {point !== null && (
         <Button
           id="startover"

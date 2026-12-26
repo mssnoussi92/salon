@@ -3,6 +3,7 @@
 // the phone's, the Fold's and the laptop's ./page-film.tsx.
 import type { ItemSummary } from '@salon/core/domain';
 import { derived, type ZapEntry } from '@salon/core/ports';
+import { Button } from '../../components/button.tsx';
 import { ErrorPanel } from '../../components/feedback.tsx';
 import type { SideSheetRow } from '../../components/side-sheet.tsx';
 import { isolate } from '../../i18n/bidi.ts';
@@ -103,21 +104,63 @@ export function useAbout(model: MovieDetailModel): () => void {
   };
 }
 
-/** What leads the row where the route puts another app before Play (05 §4.8's table of situations). */
+/** A key that stands before Play (05 §4.8's table of situations). */
 export interface Lead {
-  readonly label: 'link.app' | 'link.copy';
+  readonly id: 'another' | 'external';
+  readonly label: 'player.sources.version' | 'link.app' | 'link.copy';
   readonly icon: IconName;
+  /** It opens a dialog first. */
+  readonly haspopup?: 'dialog';
   readonly press: () => void;
 }
 
-export function leadOf(playable: Playable | null, external: ExternalActions): Lead | null {
+/**
+ * What leads the row, the first one in Play's place: another version of a copy that is known not to play
+ * here (Ask me, OD-26), then the other app, where the route puts it before Play.
+ */
+export function useLeads(
+  model: MovieDetailModel,
+  playable: Playable | null,
+  external: ExternalActions,
+): readonly Lead[] {
+  const instead = useStore(model.instead);
   const kind = leadKind(playable);
   const app = opensApp(kind);
   const press = kind === 'copy-link' ? external.copyLink : app ? external.openApp : undefined;
-  if (press === undefined) return null;
-  return app
-    ? { label: 'link.app', icon: 'external-app', press }
-    : { label: 'link.copy', icon: 'copy', press };
+  const leads: Lead[] = [];
+  if (instead?.byItself === false) {
+    leads.push({
+      id: 'another',
+      label: 'player.sources.version',
+      icon: 'play',
+      press: () => void model.playAnother(),
+    });
+  }
+  if (press !== undefined) {
+    leads.push({
+      id: 'external',
+      ...(app ? { label: 'link.app', icon: 'external-app' } : { label: 'link.copy', icon: 'copy' }),
+      haspopup: 'dialog',
+      press,
+    });
+  }
+  return leads;
+}
+
+/** A lead as a key of the row. */
+export function LeadKey(props: { readonly lead: Lead; readonly variant?: 'primary' }) {
+  const { t } = useTranslator();
+  const { id, label, icon, haspopup, press } = props.lead;
+  return (
+    <Button
+      id={id}
+      label={t(label)}
+      icon={icon}
+      {...(haspopup === undefined ? {} : { haspopup })}
+      {...(props.variant === undefined ? {} : { variant: props.variant })}
+      onPress={press}
+    />
+  );
 }
 
 /** Play's words: on the key, and what a reader hears where it says more. */

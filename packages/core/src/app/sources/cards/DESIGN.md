@@ -257,7 +257,7 @@ The account check comes on top. The second try stays for a copy that fails befor
 - **Another account's copies on the card** are tried and offered in §6's order too (`inCardOrder`), after the finder has found them; the ones that aren't on the card come last.
 - **On screen,** a next copy that fails by itself, after one that hadn't played, becomes the film on screen, as one that plays does: Try again, Next film, Back's page and the account that the words name are its own. A copy that a person chose, and that showed no picture, leaves the film on screen as it was; the words name the account of the copy that failed.
 - **`cards.choice`** (`apps/web/src/other-sources-parts.ts`) has `cannotPlay`, from the profile's rules. It has no `out`: within one account nothing changes with it. The page needs it, to choose between accounts (`US-71` b).
-- **P1 to P3 are the page's** (the key Play, before any stream): `US-71` b, with `nextCopies` and `ruledOut`.
+- **P1 to P3 are the page's** (the key Play, before any stream): `US-71` b3, with `nextCopies` and `ruledOut` (`versionInstead`, `apps/web/src/copy-choice.ts`). A list doesn't say what the details said, so `cards.choice` keeps the copies ruled out by their codecs, for as long as the app runs: when the version that Play started fails, the policy doesn't go to one of them.
 
 ## 8. Progress, seen, favourites
 
@@ -396,8 +396,8 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 | **5. Series in two accounts.** **Done** (#138) | `episodes.ts`: `sameEpisode` and `nextElsewhere` in use: the minute (`card-library.ts`), the next copy of an episode that fails, in another series of its account (§7; `core/app/playback/other-sources.ts`, L7's), and the end screen's offer (`ui/features/player`, L6's). What the code added: §9, "As built" | L3, L7, L6 | M |
 | **`US-71` a. The grids.** In review ([brief](../../../../../../docs/briefs/US-71.md)) | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart; accounts that join an open entry (§3) | L6, L3 | M |
 | **`US-71` b1. One star, one minute.** In review | After 3 and `UI-16`: the shared star and minute on the pages, Continue watching, Up next and favourites once; the card of one copy that a page makes when one account is left (§11); "Clear watch progress" by title | L6, L3 | M |
-| **`US-71` b2. Sources on the pages.** In review | After 4 and b1: Sources (§7) | L6 | M |
-| **`US-71` b3. A copy known not to play** | After b2: the page's Play (§7, P1 to P3) | L6 | S |
+| **`US-71` b2. Sources on the pages.** Done (#222) | After 4 and b1: Sources (§7) | L6 | M |
+| **`US-71` b3. A copy known not to play.** In review | After b2: the page's Play (§7, P1 to P3) | L6 | S |
 | **`US-71` c. The next episode elsewhere** | After 5, which has built the offer on today's end screen: what is left is its place on the new one (`UI-16`; 05 §4.11.2) | L6 | S |
 
 0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
