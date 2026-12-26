@@ -116,7 +116,8 @@ describe('the series’ page (05 §4.9)', () => {
       await picture(`page-series-${String(width)}-line`);
       const { text, whole } = yielding();
       expect(text).toMatch(/^Épisode 1, .*, fin à \d\d:\d\d$/);
-      expect(whole).toEqual([true, false, true]);
+      // A wall of 1,920 px has room for the whole of it.
+      expect(whole).toEqual([true, width >= 1920, true]);
     });
   }
 
