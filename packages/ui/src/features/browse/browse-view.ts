@@ -70,12 +70,14 @@ export interface TitleNote extends GroupNote {
 
 /** What Movies and Series say of the accounts under All accounts (US-69; 05 §4.7). */
 export interface AcrossTitles {
-  /** Null while every account that has the entry is in the grid, or still coming (US-71 AC3). */
+  /** Null while every account that has the entry is in the grid, or still coming and not `late` (US-71 AC3). */
   readonly source: ReadableStore<SourceShown | null>;
   /** The accounts the rail or the grid is without, one each: the quiet lines at the foot. */
   readonly notes: ReadableStore<readonly TitleNote[]>;
   /** Other accounts' categories, or their films of the entry, are still being read. */
   readonly awaiting: ReadableStore<boolean>;
+  /** Those of them awaited for long: the foot names them, and From has them. */
+  readonly late: ReadableStore<readonly AccountId[]>;
   /** The account a failure on screen is about (its login, its expiry); null when none shows. */
   readonly failing: ReadableStore<AccountId | null>;
   /** The switch: the accounts together, or the one category of an account that isn't with them. */

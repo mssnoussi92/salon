@@ -40,6 +40,7 @@ import {
   type FakeTitles,
   type SavedAccount,
   type Together,
+  note,
 } from './grouped.test-support.ts';
 import { MOVIES } from './index.ts';
 import { createSortMemory } from './sort-memory.ts';
@@ -344,6 +345,51 @@ describe('accounts answer at their own pace (AC3)', () => {
     s.all.overtake();
     await flush();
     expect(shownFilms(s)).toEqual([...THEIRS, 'Shared 90', ...SPARES]);
+  });
+
+  it('a list that never answers: after ten seconds it is named and in From; it still joins', async () => {
+    const titles = answering(fakeTitles());
+    const silent = deferred<readonly ItemSummary[]>();
+    answers(titles, new Map([[BACKUP, () => silent.promise]]));
+    const s = await setup({ titles });
+    s.all.overtake();
+    await flush();
+    expect(shownFilms(s)).toEqual([...OWN, ...SPARES]);
+    s.clock.advance(9_999);
+    expect(s.across.late.get()).toEqual([]);
+    expect(s.across.source.get()).toBeNull();
+    s.clock.advance(1);
+    expect(s.across.late.get()).toEqual([BACKUP.id]);
+    expect(choices(s)).toEqual(['> together: Trial Monday, Spare', 'Backup']);
+    // Its own list, tried by hand, and back: ten seconds again.
+    chooseSource(s, BACKUP);
+    await flush();
+    expect(source(s)).toBe('Backup');
+    expect(choices(s)).toEqual(['together: Trial Monday, Spare', '> Backup']);
+    chooseSource(s, 'together');
+    await flush();
+    expect(s.across.late.get()).toEqual([]);
+    s.clock.advance(10_000);
+    expect(s.across.late.get()).toEqual([BACKUP.id]);
+    silent.resolve(listOf(BACKUP));
+    await flush();
+    expect(shownFilms(s)).toEqual(expect.arrayContaining(THEIRS));
+    expect(s.across.late.get()).toEqual([]);
+    expect(s.across.source.get()).toBeNull();
+  });
+
+  it('categories that never answer: the account is named too, with nothing in From', async () => {
+    const titles = answering(fakeTitles());
+    titles.rail.mockReturnValue(new Promise(() => undefined));
+    const s = await setup({ titles });
+    railSoFar(titles, {
+      groups: [group('Action', { n: 1, in: [MONDAY] }), DRAMA],
+      notes: [note(SPARE)],
+    });
+    await flush();
+    s.clock.advance(10_000);
+    expect(s.across.late.get()).toEqual([BACKUP.id]);
+    expect(s.across.source.get()).toBeNull();
   });
 
   it('no account answered the rail: the failure is the first one’s; Try again reads again', async () => {
