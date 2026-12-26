@@ -129,6 +129,11 @@ export interface Shelf<Row> {
   rows(): readonly Row[];
   /** False: another shelf would join them by another rule now. Absent: there is one rule. */
   readonly isCurrent?: () => boolean;
+  /**
+   * False: a list was added while its account was alone in the entry (`ReadList.isOnly`), or wasn't, and
+   * that is otherwise now. Asked at each opening only, so that no row changes under the person.
+   */
+  readonly isAsRead?: (isOnly: (id: AccountId) => boolean) => boolean;
 }
 
 /** What a kind makes of its lists. */
@@ -286,6 +291,9 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
     };
     const isLeft = ({ s }: Part): boolean => s === 'todo' || s === 'asked' || s === 'here';
     const hasCome = ({ s }: Part): boolean => s === 'here' || s === 'in';
+    /** The account has one list in the entry. */
+    const isOnly = (id: AccountId): boolean =>
+      parts.filter(({ member }) => member.accountId === id).length === 1;
     /** Beside a picture: the first list of each server, and no more. */
     const mayAsk = ({ server }: Part): boolean =>
       !isPlaying() || !parts.some((part) => part.server === server && hasCome(part));
@@ -432,7 +440,7 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
         given: items,
         shown: itemsShown(choices, category, items),
         twinOf: part.twinOf?.member.accountId,
-        isOnly: parts.filter(({ member }) => member.accountId === accountId).length === 1,
+        isOnly: isOnly(accountId),
       };
       return into.add(list, inSlices, drawIt);
     }
@@ -779,6 +787,7 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
         current = visit;
         held = 0;
         take(lists);
+        if (rows.isAsRead?.(isOnly) === false) isOutdated = true;
         if (!isAgain) {
           askFailedAgain();
           follow();

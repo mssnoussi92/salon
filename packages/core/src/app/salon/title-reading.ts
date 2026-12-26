@@ -9,12 +9,13 @@
 // - **Without a year** a copy joins another account's only when each of the two has one of that title
 //   (US-71 AC2). Of an account with several lists in the entry nobody knows it before the last one is
 //   read, and a card that shows can't be taken apart: its copies without a year have cards of their
-//   own, as in the smart categories (US-64 AC5). The same stream is on one card all the same.
+//   own, as in the smart categories (US-64 AC5). The same stream is on one card all the same. When an
+//   account gets a second list, or has one left, the cards are made again at the next opening.
 // - **One account alone, or one chosen:** nothing is joined (US-71 AC12). A stream that two of its lists
 //   have is one card. When that changes, the cards are made again.
 // - A list read anew, or one that leaves, makes the cards again. While the person is among them they keep
 //   their order, and what is new goes to the end (`placeCards`).
-import { itemKeyOf, type CardMatch } from '../../domain/index.ts';
+import { itemKeyOf, type AccountId, type CardMatch } from '../../domain/index.ts';
 import { createCardJoin, keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
 import { placeCards } from '../sources/cards/place.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
@@ -59,12 +60,17 @@ export function createSalonTitles(deps: SalonTitlesDeps): SalonTitles {
     let cards: readonly TitleCard[] | null = null;
     /** The first list, while its cards show and more of them come. */
     let growing: string | null = null;
+    /** By list: whether its account was alone in the entry when it was added. */
+    const wasOnly = new Map<string, readonly [AccountId, boolean]>();
     const rows = (): readonly TitleCard[] => (cards ??= join.cards());
     return {
       rows,
       isCurrent: () => joins === together.get(),
+      isAsRead: (isOnlyNow) =>
+        !joins || [...wasOnly.values()].every(([id, was]) => was === isOnlyNow(id)),
       async add({ key, member, server, given, shown, isOnly }, inSlices, draw) {
         const { accountId, libraryKey, category } = member;
+        wasOnly.set(key, [accountId, isOnly]);
         const known = matches.get(given) ?? new Map<string, CardMatch | null>();
         matches.set(given, known);
         const grows = growing === key || rows().length === 0;

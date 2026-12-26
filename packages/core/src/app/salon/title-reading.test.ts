@@ -368,6 +368,41 @@ describe('one card for each title', () => {
     expect(cardsNow(two.t, other)).toEqual(['1:1001', '2:1001', '1:2001']);
   });
 
+  it.each([
+    ['gets a second list', 1, 2],
+    ['has one left', 2, 1],
+  ])(
+    'without a year, an account %s: the cards are made again at the next opening',
+    async (_, first, then) => {
+      const { t, titles, lists } = await setup({
+        1: { 'FR | ACTION': ['Larkhollow'], 'FR | ACTION HD': ['Larkhollow'] },
+        2: { 'FR | ACTION': ['Larkhollow HD'] },
+      });
+      const group = await lists();
+      const of = (n: number) => group.members.filter(({ accountId }) => accountId === t.id(n));
+      const having = (count: number): CategoryGroup => ({
+        ...group,
+        members: [...of(1).slice(0, count), ...of(2)],
+      });
+      const cards = { 1: ['1:1001 2:1001'], 2: ['1:1001', '2:1001', '1:2001'] } as const;
+      // The second list isn't read before it leaves: nothing else makes the cards again.
+      t.transport.pace = (n) => (n === 1 && first === 2 ? 1_000 : 0);
+      const visit = titles.open('movie', having(first));
+      await passing(t, first === 2 ? 1_500 : 1_000);
+      visit.hold(1);
+      const seen = watch(visit);
+      visit.update(having(then));
+      t.transport.pace = () => 0;
+      await passing(t, 1_000);
+      // Under the person's eyes no card changes its place.
+      expect(moved(seen)).toBeUndefined();
+      visit.close();
+      const again = titles.open('movie', having(then));
+      await passing(t, 1_000);
+      expect(cardsNow(t, again)).toEqual(cards[then as 1 | 2]);
+    },
+  );
+
   it('a later list shows once all of it is read: no card that goes on another one is seen alone', async () => {
     const some = Array.from({ length: 60 }, (_, at) => `Example ${String(at)}`);
     const more = Array.from({ length: 200 }, (_, at) => `Another ${String(at)}`);
@@ -811,6 +846,73 @@ describe('what changes meanwhile', () => {
     }
     expect(wrong).toEqual([]);
   }, 120_000);
+
+  it('lists that come and go on the way give the same cards as when they are read from the start', async () => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      const upTo = (n: number): number => Math.floor(random() * n);
+      // Few names, so many are in several lists; two in three have no year.
+      const titlesOf = (): Title[] =>
+        Array.from(
+          { length: 1 + upTo(30) },
+          () => `Example ${String(upTo(40))}${upTo(3) === 0 ? ' (2021)' : ''}`,
+        );
+      const s = await setup(
+        Object.fromEntries(
+          [1, 2, 3].map((n) => [n, { 'FR | ACTION': titlesOf(), 'FR | ACTION HD': titlesOf() }]),
+        ),
+      );
+      const { t, titles } = s;
+      const group = await s.lists();
+      const some = (): CategoryGroup => ({
+        ...group,
+        members: group.members.filter(() => upTo(3) > 0),
+      });
+      /** Which copies are together, whatever the order the lists came in. */
+      const together = (visit: SalonTitlesVisit): string => {
+        const state = visit.state.get();
+        if (state.s !== 'ready') return state.s;
+        return state.rows
+          .map(({ sources }) =>
+            sources
+              .map(({ itemKey }) => itemKey)
+              .sort()
+              .join(' '),
+          )
+          .sort()
+          .join('\n');
+      };
+      const read = async (lists: CategoryGroup): Promise<SalonTitlesVisit> => {
+        const visit = titles.open('movie', lists);
+        visit.hold(10_000);
+        await passing(t, 3_000);
+        return visit;
+      };
+      t.transport.pace = () => upTo(3) * 300;
+      let visit = titles.open('movie', some());
+      let last = some();
+      for (let step = 0; step < 8; step += 1) {
+        last = some();
+        if (upTo(3) === 0) {
+          visit.close();
+          await passing(t, upTo(3) * 100);
+          visit = titles.open('movie', last);
+        } else visit.update(last);
+        visit.hold(upTo(100));
+        await passing(t, upTo(10) * 100);
+      }
+      visit.close();
+      t.transport.pace = () => 0;
+      const updated = together(await read(last));
+      titles.forget();
+      const fromStart = together(await read(last));
+      if (updated !== fromStart) wrong.push(`seed ${String(seed)}`);
+      current?.close();
+      current = undefined;
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
 
   it('logs counts and codes, and no name', async () => {
     const { t, titles, lists } = await setup({ 1: { 'FR | ACTION': ['Larkhollow (2021)'] } });
