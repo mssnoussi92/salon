@@ -1102,20 +1102,20 @@
   --key-size: 5.5rem;
 }
 
-.film.tv .key,
-.tv[data-halt] .key {
+.film.tv .foot .key,
+.tv[data-halt] .foot .key {
   flex: none;
   padding-inline-start: 2rem;
   padding-inline-end: 2.25rem;
 }
 
-.film.tv .key.ahead {
+.film.tv .foot .key.ahead {
   padding-inline-start: 2.25rem;
   padding-inline-end: 2rem;
 }
 
-.film.tv .key.round,
-.tv[data-halt] .key.round {
+.film.tv .foot .key.round,
+.tv[data-halt] .foot .key.round {
   padding-inline-start: 0;
   padding-inline-end: 0;
 }
@@ -1132,8 +1132,8 @@
   padding-inline-end: 0;
 }
 
-.film.tv [data-tight] .keys > .ahead > .word,
-.tv[data-halt] [data-tight] .keys .word {
+.tv[data-halt] [data-tight] .keys .word,
+.film.tv [data-tight] .keys > .ahead > .word {
   display: none;
 }
 
@@ -1168,13 +1168,13 @@
   justify-content: space-between;
 }
 
-.tv[data-halt] .keys {
+.tv[data-halt] .foot .keys {
   display: flex;
   flex: none;
   align-items: center;
 }
 
-.tv[data-halt] .keys > * + * {
+.tv[data-halt] .foot .keys > * + * {
   margin-inline-start: 1.25rem;
 }
 
@@ -1206,7 +1206,7 @@
 }
 
 /* Its plate says which channel it is. */
-.tv[data-halt] .key.last {
+.tv[data-halt] .foot .key.last {
   --last-plate: 6.5rem;
 
   padding-inline-start: 2rem;

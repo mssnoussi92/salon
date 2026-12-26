@@ -104,11 +104,6 @@
   block-size: 100%;
 }
 
-/* Only the controls themselves take a tap: a tap between them reaches the picture and hides them. */
-.button {
-  pointer-events: auto;
-}
-
 .top {
   display: flex;
   align-items: center;
@@ -164,6 +159,9 @@
   background-color: var(--color-scrim);
   color: var(--color-text-primary);
   cursor: pointer;
+
+  /* A tap between them reaches the picture and hides them. */
+  pointer-events: auto;
 }
 
 /* A panel longer than its room says so: a fade over its last lines and a chevron, until its end. */

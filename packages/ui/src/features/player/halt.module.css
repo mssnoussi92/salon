@@ -201,6 +201,11 @@
   margin-inline-start: var(--space-2);
 }
 
+.tv .line {
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
 /* Under the offers, whose end says nothing more: its room stays, so that none of them moves. */
 .places + .line {
   min-block-size: 3.5rem;
@@ -225,6 +230,22 @@
   flex: 1 1 auto;
   margin-block-start: var(--space-2);
   margin-inline-start: var(--space-3);
+}
+
+.row.tvRow {
+  flex-wrap: nowrap;
+  margin-block-start: 0;
+  margin-inline-start: 0;
+}
+
+.tvRow > * {
+  flex: none;
+  margin-block-start: 0;
+  margin-inline-start: 0;
+}
+
+.tvRow > * + * {
+  margin-inline-start: 1.25rem;
 }
 
 /* The offers' room is theirs from the start, one place an account. */
@@ -316,27 +337,6 @@
 
 .tv .starting > .dot {
   padding: 0.75rem;
-}
-
-.tv .line {
-  font-size: var(--type-body-lg-size);
-  line-height: var(--type-body-lg-line);
-}
-
-.row.tvRow {
-  flex-wrap: nowrap;
-  margin-block-start: 0;
-  margin-inline-start: 0;
-}
-
-.tvRow > * {
-  flex: none;
-  margin-block-start: 0;
-  margin-inline-start: 0;
-}
-
-.tvRow > * + * {
-  margin-inline-start: 1.25rem;
 }
 
 /* The closed Fold: two words on one line need the icons' room. */
