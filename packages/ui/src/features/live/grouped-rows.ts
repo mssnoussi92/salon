@@ -25,7 +25,7 @@ import { entryOfList, groupListIdOf, zapEntriesWith } from './zap-rows.ts';
 
 export const NO_ROWS: readonly GroupedChannel[] = [];
 
-export const keyOfRow = (row: GroupedChannel): ItemKey => row.sources[0].itemKey;
+const keyOfRow = (row: GroupedChannel): ItemKey => row.sources[0].itemKey;
 
 /** A channel the provider gives an EPG ID: the others have no programme to ask for. */
 const hasEpg = ({ sources: [first] }: GroupedChannel): boolean =>

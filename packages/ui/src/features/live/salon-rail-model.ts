@@ -53,9 +53,7 @@ export type SalonAsked =
   { readonly id: string } | { readonly member: NonNullable<SalonPlace['member']> };
 
 /** An entry of its own, not a row under one. */
-export const isEntry = (
-  row: RailEntry | null,
-): row is SalonRailEntry & { readonly entry: SalonEntry } =>
+const isEntry = (row: RailEntry | null): row is SalonRailEntry & { readonly entry: SalonEntry } =>
   row !== null && 'entry' in row && row.entry !== null && row.salon?.isUnder !== true;
 
 const isSameRows = (a: readonly SalonRailEntry[], b: readonly SalonRailEntry[]): boolean =>
