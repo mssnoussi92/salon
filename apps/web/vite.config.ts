@@ -29,6 +29,12 @@ function productVersion(): string {
   return manifest.version;
 }
 
+/**
+ * Rolldown's advice about slow plugins (PLUGIN_TIMINGS) is about the machine, not the code: a loaded one
+ * gets it, and G8 would fail the build. Only this check is off. The data worker is a bundle of its own.
+ */
+const checks = { bundlerTimings: false };
+
 export default defineConfig(({ command }) => {
   // The buildId names the asset folder; the dev server needs none. The plugin adds the mode.
   const stamp =
@@ -92,6 +98,7 @@ export default defineConfig(({ command }) => {
       // already takes whole: a module that only lazy chunks use would join it.
       // The last four of the shell are 0.3 KB there: each frame and each first screen has them (UI-13b).
       rolldownOptions: {
+        checks,
         output: {
           codeSplitting: {
             // Only the parts themselves: what they import stays where it is.
@@ -119,6 +126,10 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 650,
     },
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
-    worker: { format: 'iife', plugins: () => (stamp === undefined ? [] : [listed.worker()]) },
+    worker: {
+      format: 'iife',
+      plugins: () => (stamp === undefined ? [] : [listed.worker()]),
+      rolldownOptions: { checks },
+    },
   };
 });
