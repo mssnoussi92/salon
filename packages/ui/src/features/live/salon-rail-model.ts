@@ -10,6 +10,7 @@
 // - Rows that would only be added wait while a finger, the mouse or the focus is on the rail.
 // - The genres under a year come once the home server has counted them, a moment after the year opens:
 //   under a finger or the mouse too within a second, since only the rows under the one pressed move.
+//   Never while the focus is on another row: the next one that opens has its own.
 // - The providers' categories are the last row: it opens on OK or a tap, never by the focus.
 import type {
   GroupNote,
@@ -212,6 +213,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   /** `isOpening`: another row is opened, whose countries come and go anyway. */
   function publish(now: SalonRail, isOpening = false): void {
     isBehind = false;
+    isUnderBehind = false;
     let shown = salonRows(now, selected.get()?.id ?? null, host.hasFavourites() === true, genres);
     const before = rail.get();
     if (before.s === 'ready') {
@@ -235,16 +237,24 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
   /** Entries came that wait for the finger, the mouse or the focus to leave the rail. */
   let isBehind = false;
   let isTouched = false;
-  let hasFocus = false;
+  /** The row that has the focus. */
+  let focused: string | null = null;
+  /** Genres came while the focus was on another row than the open one: they would push it down. */
+  let isUnderBehind = false;
   /**
    * The focus holds them until the rail has settled, 20 s at most: a tap or a click leaves it here. And a
    * list that isn't there yet holds nothing: the others' entries are a way on.
    */
   const isHeld = (): boolean =>
-    isTouched || (hasFocus && said?.settled === false && host.isThere());
+    isTouched || (focused !== null && said?.settled === false && host.isThere());
   function letGo(): void {
     if (!isBehind || said === null || isHeld()) return;
     publish(said);
+  }
+
+  function showUnder(): void {
+    if (!isUnderBehind || !isOpen || said === null) return;
+    if (focused === null || focused === selected.get()?.id) publish(said);
   }
 
   /** Nothing is open: the rail says why. */
@@ -361,8 +371,10 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       show();
     },
     under(id, rows) {
+      if (genres.get(id) === rows) return;
       genres.set(id, rows);
-      if (isOpen && said !== null) publish(said);
+      isUnderBehind = true;
+      showUnder();
     },
     askedId: () => (asked !== null && 'id' in asked ? asked.id : null),
     show,
@@ -370,8 +382,9 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
 
     focus(id, waitMs) {
       pause.focus(id === TO_PROVIDER.id ? null : id, waitMs);
-      hasFocus = id !== null;
+      focused = id;
       letGo();
+      showUnder();
     },
     touch(isOn) {
       isTouched = isOn;

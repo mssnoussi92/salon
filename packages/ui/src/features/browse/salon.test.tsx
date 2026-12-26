@@ -31,8 +31,10 @@ import { browseEn } from './messages.en.ts';
 import {
   cardFor,
   fakeSalonTitles,
+  genres,
   titlesEntry,
   titlesOf,
+  yearOf,
   type FakeSalonTitles,
 } from './salon.test-support.ts';
 import {
@@ -305,6 +307,73 @@ describe('an entry that still gets cards', () => {
     await click(row(b, 'French · Comedy'));
     expect(b.select('Sort').textContent).toContain(browseEn['browse.salon.order']);
     expect(titles()[0]).toContain('Shared 90');
+  });
+});
+
+describe('the genres under a year', () => {
+  const FIRST = ['Films 2026', 'Action', 'Comedy', 'Top rated'];
+  const counted = (): FakeSalonTitles => {
+    const salon = answered();
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    salon.setTitles('movie/all/2026/action', titlesOf(FILMS.slice(0, 4)));
+    salon.setTitles('movie/all/2026/comedy', titlesOf([]));
+    return salon;
+  };
+
+  it('they come once counted; one opens its own films, whole by its name, and the year is a step back', async () => {
+    const salon = answered();
+    const b = await start(salon, { uiMode: 'desktop' });
+    expect(railNames(b).slice(0, 2)).toEqual(['Films 2026', 'Top rated']);
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    await settle();
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+    salon.setTitles('movie/all/2026/action', titlesOf(FILMS.slice(0, 4)));
+    await click(row(b, 'Action'));
+    expect(salon.asked.slice(-1)).toEqual(['movie/all/2026/action']);
+    expect(b.heading()).toBe('Films 2026 · Action · 4 films');
+    // Its own answer names no genre: the others stay beside it.
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+    await click(row(b, 'Films 2026'));
+    expect(b.heading()).toBe('Films 2026 · 30 films');
+    // Another entry has none of them, and the year finds them again at once.
+    await click(row(b, 'Top rated'));
+    expect(railNames(b).slice(0, 2)).toEqual(['Films 2026', 'Top rated']);
+    await click(row(b, 'Films 2026'));
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+  });
+
+  it('the TV, keys alone: Down to a genre, and one without a film says so', async () => {
+    const b = await start(counted(), { uiMode: 'tv' });
+    await press(b, 'down');
+    await rested(b);
+    expect(b.heading()).toBe('Films 2026 · Action · 4 films');
+    await press(b, 'down');
+    await rested(b);
+    expect(b.heading()).toBe('Films 2026 · Comedy · 0 films');
+    expect(main(b)).toContain(browseEn['browse.salon.empty']);
+    expect(main(b)).not.toContain('No films from 2026 yet.');
+  });
+
+  it('the TV: those that come late don’t push down the row that one is on', async () => {
+    const salon = answered();
+    const b = await start(salon, { uiMode: 'tv' });
+    await press(b, 'down');
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    await settle();
+    expect(railNames(b).slice(0, 2)).toEqual(['Films 2026', 'Top rated']);
+    // Back on the year before the other one opens: they come.
+    await press(b, 'up');
+    expect(railNames(b).slice(0, 4)).toEqual(FIRST);
+  });
+
+  it('a genre when the home server is away says what is missing', async () => {
+    const salon = counted();
+    const error = appError('COMPANION_UNAVAILABLE', 'search');
+    salon.setTitles('movie/all/2026/action', { s: 'failed', accountId: MONDAY.id, error });
+    const b = await start(salon, { uiMode: 'desktop' });
+    await click(row(b, 'Action'));
+    expect(main(b)).toContain('Couldn’t load Films 2026 · Action');
+    expect(main(b)).toContain(browseEn['browse.salon.away']);
   });
 });
 
