@@ -816,9 +816,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...(groupedLive === undefined ? {} : { grouped: { zap, lists: groupedLive.loaded } }),
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
-  const movieDetail = movieDetailFeature({ session, player, links, sources: sources.load });
+  const movieDetail = movieDetailFeature({ session, player, links, sources: () => sources.load() });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
-  const seriesDetail = seriesDetailFeature({ session, player, sources: sources.load });
+  const seriesDetail = seriesDetailFeature({ session, player, sources: () => sources.load() });
   // Receive from my phone (US-05a, TV) and Send to TV (US-05b, the other modes) show while the
   // companion offers the handoff and accounts can be saved here; their calls go through its transport.
   const handoff = handoffParts({
