@@ -1,6 +1,6 @@
 # ADR-0012: Phone-to-TV account handoff
 
-- **Status:** Accepted (2026-12-07), amended 2026-12-21 for several accounts in one handoff (OD-16). Built in **round 14**, before the rest of the companion.
+- **Status:** Accepted (2026-12-07), amended 2026-12-21 for several accounts in one handoff (OD-16) and 2026-12-26 for a TV that has no account yet (§8.1, OD-22). Built in **round 14**, before the rest of the companion.
 - **Related:** PRD D2, US-05 (AC1–AC11), `ONB-05`, `SRV-19`, J2; architecture §4.7, §7.2; UX §4.3; ADR-0010, ADR-0013, ADR-0020; CTO M-4
 
 ## Context
@@ -42,10 +42,17 @@
    - **Saved accounts:** Accounts → **Send to TV** lists them with checkboxes, and **All** ticks every one that can be sent. An expired, disabled or refused account can't be ticked: the TV couldn't keep it (US-04 AC3). The phone sends no check of its own; the TV checks each account.
    - **New details:** one account typed or pasted (a full provider link fills the three fields), checked on the phone first (`ONB-06`), then sent. Saving it on the phone too is a choice.
    - `#/send?code=…` opens the same screen with the code filled in.
-8. **The TV checks, then asks, then saves** (UX §4.3.1). Until the person presses **Keep**, the received accounts are in the page's memory only, and Back drops them.
+8. **The TV checks, then asks, then saves** (UX §4.3.1); a TV that has no account yet doesn't ask (§8.1). Until the person presses **Keep**, the received accounts are in the page's memory only, and Back drops them.
    - One row per account, ticked when it answers as Active. Each is checked with its provider by the usual check (`ONB-06`: 10 s, never retried), up to 4 at once and one at a time per server, in the phone's order.
    - An expired, disabled or refused account can't be kept, and its row says why. A new one whose provider didn't answer comes unticked; the person can tick it ("save anyway", US-04 AC4), or check it again.
    - **Keep** saves the ticked rows, all or some, in one go. The account in use stays the same, unless there is none, or it is **still out (expired, disabled, refused) after the ticked rows are saved**. Then the first kept Active account becomes the one in use. An account in use that a ticked row has just updated or replaced isn't out any more, so it stays in use (US-08 AC1).
+   **8.1. A TV that has no account yet keeps what it receives without asking** (AM-75; OD-22, J11). Everything else of §8 holds: the same rows, the same checks.
+   - **Only on a TV with no saved account,** when the accounts arrive and again at the moment of keeping. With one or more, or after the browser deleted Salon's data (keeping then removes what is left of the old accounts), the list and **Keep** are as above. If an account was saved meanwhile, nothing is kept without asking: the list shows, matched again with what is saved (§9).
+   - **Only when every account received answered Active,** the ones ticked by default. One that is expired, disabled or refused, isn't an Xtream server, got no answer or says a word Salon doesn't know needs a decision: nothing is kept, and the list waits for **Keep**.
+   - **Only while nobody chose.** Ticking or unticking a row makes the list wait for **Keep**. So does Back, which asks its question; leaving before the end of the checks keeps nothing.
+   - **The TV says what it did:** how many accounts were kept, their names (the first three, then how many others), and that Settings → Accounts removes them. An account that couldn't be written stays on the list with why, as after **Keep**.
+   - **Why this is acceptable.** The code is read on that TV's own screen, lives 10 minutes and is used once, and the person has just chosen the accounts on the phone: asking again on the TV is the same question twice. Someone who guesses the code can only add their own accounts to an empty TV. That shows them nothing of the household, replaces nothing, and is undone in Settings → Accounts.
+   - **What doesn't change:** the encryption (§4), the code, its life and its single use (§1, §6), the limits (§6), memory only until the accounts are kept, and nothing logged but counts and error codes.
 9. **The match rule: the same server and the same user name is the same account.** "Same server" is the same `SourceKey` (scheme, host and port), and the user name is compared exactly, after trimming. The secrets stay in memory during the comparison, and nothing says which user name matched.
    - **A match updates** the saved account in place (`AccountService.replace`): the password and the status change; the id, the TV's nickname, the order, the library and the content-language choices stay. It never becomes a second copy. A match whose check fails changes nothing (US-08 AC4), even for "provider didn't answer".
    - **No match is a new account,** added after the others with the phone's nickname, also on a server the TV already knows. The two accounts then share the library of that server (LIB-05).
@@ -73,7 +80,7 @@
   - Credentials sit in server memory for ≤ 10 min, and cross the home LAN in plain HTTP between the server and a TV. This is accepted for the household; the tailnet encrypts the phone's leg when it's away.
   - The TV sends one small request every 2 s while the handoff screen is open (at most 300 in 10 minutes). Negligible.
   - One code now carries every account the person ticked. The exposure is the same in kind (memory only, 10 min, read once) and larger in amount.
-  - Someone at home who guesses a live code can fill the TV's list with accounts, and nothing else: the person sees each row before Keep, and an update whose check fails changes nothing.
+  - Someone at home who guesses a live code can fill the TV's list with accounts, and nothing else: the person sees each row before Keep, and an update whose check fails changes nothing. On a TV that has no account yet, those accounts are kept if they all work, and the TV says so (§8.1).
   - US-05 AC8 is deferred (PRD refinement A3, accepted by the owner).
 - **The contract is made** (`CORE-01c`, 2026-12-22): `HandoffEnvelope` in `core/ports/companion.ts` and `HandoffEnvelopeSchema` in `core/schemas/companion.ts` are version 2, and the phone, the TV and the companion all use them. It was planned before `CMP-02` and `CORE-17` and came after: each carried its own copy of the shape below until then, word for word the same, so nothing changed on the wire.
   ```ts
@@ -103,7 +110,7 @@
 - **Storing accounts on the server and syncing them** (`SYNC-02`): Later, and only with the vault (Q5).
 - **One account per code, sent one after the other** (OD-16): rejected. The TV would poll again after each one, and the person would press through one screen per account.
 - **Reading both v1 and v2:** rejected. No v1 sender exists, so the code would never run.
-- **Keeping everything without asking:** rejected. It is one press less, but a wrong or dead account would be saved, and the owner asked for the choice.
+- **Keeping everything without asking:** rejected. It is one press less, but a wrong or dead account would be saved, and the owner asked for the choice. §8.1 does it for a TV that has no account yet, and only when every account works.
 - **Matching by server only,** as the first design did: rejected. Two accounts on one server are common (two trials, or one per screen), and one would overwrite the other.
 
 ## Amendments
@@ -114,3 +121,4 @@
 | 2026-12-22 | §11: a 502 counts as no companion too (production until its first promote), and the page behind `#/send` says that sending needs the home server instead of not appearing, as `US-05b` built it. No decision is reversed. | #51, #61 |
 | 2026-12-24 | §3, §6: 1 to 40 accounts in one handoff instead of 20, and a body of 64 KB instead of 32: the owner's household has 22 saved accounts. The codes, their life, read-once and memory-only are unchanged; 16 open codes hold 1 MB at most. | The owner's test of 2026-12-24; `CHORE-SEND-19`; AM-46 |
 | 2026-12-22 | The contract is made (Consequences): `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2, the two temporary copies are gone, and `HttpRequest.method` takes `PUT`. The wire doesn't change. No decision is reversed. | `CORE-01c`; #46, #49 |
+| 2026-12-26 | §8.1: a TV that has no account yet keeps the accounts it receives without asking, when every one of them answered Active and nobody changed a tick; checked again at the moment of keeping. A TV that has an account asks as before. Encryption, code, expiry, limits and logs unchanged. | OD-22 (J11); `UI-19`; AM-75 |
