@@ -1,5 +1,6 @@
 package household.salon.app
 
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
@@ -59,7 +60,10 @@ class ShellRulesTest {
                 PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS,
         )
         val open = listOfNotNull(all.activities, all.services, all.receivers, all.providers)
-            .flatMap { it.toList() }.filter { it.exported }.map { it.name }
+            .flatMap { it.toList() }.filter { it.exported }
+            // androidx's profile installer answers Android's own shell only.
+            .filterNot { it is ActivityInfo && it.permission == "android.permission.DUMP" }
+            .map { it.name }
         assertEquals(listOf(MainActivity::class.java.name), open)
         val asked = all.requestedPermissions.orEmpty().filter { it.startsWith("android.") }
         assertEquals(listOf("android.permission.INTERNET"), asked)

@@ -1,7 +1,9 @@
 package household.salon.app
 
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -16,18 +18,24 @@ internal class Ear : AutoCloseable {
             while (!door.isClosed) {
                 val call = runCatching { door.accept() }.getOrNull() ?: break
                 thread(isDaemon = true) {
-                    runCatching {
-                        call.use {
-                            val lines = it.getInputStream().bufferedReader()
-                            val path = lines.readLine()?.split(' ')?.getOrNull(1) ?: return@use
-                            while (!lines.readLine().isNullOrEmpty()) Unit
-                            heard += path
-                            it.getOutputStream().write(answer(path).toByteArray())
-                        }
+                    try {
+                        call.use(::serve)
+                    } catch (_: IOException) {
+                        // The caller has gone.
                     }
                 }
             }
         }
+    }
+
+    private fun serve(call: Socket) {
+        val lines = call.getInputStream().bufferedReader()
+        val path = lines.readLine()?.split(' ')?.getOrNull(1) ?: return
+        do {
+            val header = lines.readLine()
+        } while (!header.isNullOrEmpty())
+        heard += path
+        call.getOutputStream().write(answer(path).toByteArray())
     }
 
     private fun answer(path: String): String {
