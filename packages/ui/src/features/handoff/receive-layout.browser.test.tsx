@@ -93,6 +93,56 @@ describe('the code page', () => {
   }
 });
 
+/** 05 §4.3.1: in Arabic too, though the interface has no Arabic words yet. */
+const ARABIC =
+  'على هاتفك، افتح Salon، ثم الحسابات ← الإرسال إلى التلفاز، واكتب هذا الرمز كما يظهر على الشاشة';
+
+/** The wall's instruction shows all its lines, over the code, and the code over the table. */
+function expectInstructionWhole(words: string): void {
+  const title = [...document.querySelectorAll<HTMLElement>('h1, h2')].find(
+    (each) => each.textContent === words,
+  );
+  if (title === undefined) throw new Error('no instruction');
+  expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight + 1);
+  const box = boxOf(title);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(boxOf(code()).top).toBeGreaterThanOrEqual(box.bottom - 0.5);
+  const awaited = document.querySelector('[data-focus-id$="/type"]')?.closest('main') ?? null;
+  expect(boxOf(code()).bottom).toBeLessThanOrEqual(boxOf(awaited).top + 0.5);
+}
+
+describe('without an address, so without a QR code: the whole instruction', () => {
+  for (const [mode, width, height] of [
+    ...SCREENS.filter(([each]) => each !== 'touch'),
+    ['tv', 960, 540],
+  ] as const) {
+    for (const words of ['fr-FR', 'en-GB', 'pseudo'] as const) {
+      it(`${mode} ${words} ${String(width)}×${String(height)}`, async () => {
+        await browser.viewport(width, height);
+        const page = await startReceive({ uiMode: mode, locale: words, tailnet: null });
+        await atRest();
+        expect(qr()).toBeNull();
+        expectInstructionWhole(page.heading() ?? '');
+        expectNothingSideways();
+      });
+    }
+
+    it(`${mode} Arabic ${String(width)}×${String(height)}`, async () => {
+      await browser.viewport(width, height);
+      const page = await startReceive({ uiMode: mode, tailnet: null });
+      const title = [...document.querySelectorAll('h1')].find(
+        (each) => each.textContent === page.heading(),
+      );
+      if (title === undefined) throw new Error('no instruction');
+      title.dir = 'rtl';
+      title.textContent = ARABIC;
+      await document.fonts.ready;
+      await atRest();
+      expectInstructionWhole(ARABIC);
+    });
+  }
+});
+
 /** Six accounts, two of them with an offer to replace an account that is out. */
 function sixAccounts(page: ReceiveHarness): void {
   const offer = (n: number) => ({

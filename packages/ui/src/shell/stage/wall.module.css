@@ -63,6 +63,9 @@
   font-weight: var(--font-weight-regular);
   letter-spacing: 0;
   line-height: var(--type-title-1-line);
+
+  /* An instruction: whole, on as many lines as it takes (05 §4.3.1). */
+  -webkit-line-clamp: none;
 }
 
 .code {

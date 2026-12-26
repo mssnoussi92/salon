@@ -160,14 +160,15 @@ function Tabs(props: {
 const KEYBOARD_PX = 120;
 
 /**
- * The table stands on the on-screen keyboard, never under it (05 §4.2): what is fixed to the foot of the
+ * A form's table stands on the on-screen keyboard, never under it (05 §4.2); Search's stays covered, so
+ * that the results keep the room (05 §3.6, S14). What is fixed to the foot of the
  * page stays behind the keyboard on the phones, which shrink the visual viewport alone. By a transform:
  * the room the frame keeps for the table stays the same, so nothing moves under the field.
  */
-function useOverKeyboard(ref: RefObject<HTMLDivElement>): void {
+function useOverKeyboard(ref: RefObject<HTMLDivElement>, on: boolean): void {
   useLayoutEffect(() => {
     const seen = window.visualViewport;
-    if (seen === null || seen === undefined) return undefined;
+    if (!on || seen === null || seen === undefined) return undefined;
     const follow = (): void => {
       const table = ref.current;
       if (table === null) return;
@@ -182,8 +183,9 @@ function useOverKeyboard(ref: RefObject<HTMLDivElement>): void {
     return () => {
       seen.removeEventListener('resize', follow);
       seen.removeEventListener('scroll', follow);
+      if (ref.current !== null) ref.current.style.transform = '';
     };
-  }, [ref]);
+  }, [ref, on]);
 }
 
 /** The table with what lies on it now; nothing when there is neither a tab nor a key. */
@@ -210,7 +212,7 @@ function Table(props: {
   const covered = useStore(useApp().overlays.dialogOpen);
   const ref = useRef<HTMLDivElement>(null);
   const side = layout === 'side';
-  useOverKeyboard(ref);
+  useOverKeyboard(ref, slot?.overKeyboard === true);
   // The room it takes, kept by the frame around it: measured, because the slot's height is what the
   // screen puts in it. Written through the CSSOM on the frame, before the paint.
   useLayoutEffect(() => {

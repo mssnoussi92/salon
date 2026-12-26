@@ -243,6 +243,7 @@ function FormBody({ model, keeping }: BodyProps) {
   useTableSlot(
     touch
       ? {
+          overKeyboard: true,
           main: {
             id: 'submit',
             icon: 'check',

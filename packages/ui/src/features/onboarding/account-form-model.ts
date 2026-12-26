@@ -145,8 +145,26 @@ export type FormStatus =
       readonly status?: AccountStatus;
       /** Unanswered: what Save anyway saves, unchecked (AC4). */
       readonly account?: AccountToSave;
+      /** A field changed under the message (touch): it stands, `account` went, the focus stays put. */
+      readonly edited?: true;
       readonly save: SaveState;
     };
+
+/**
+ * The status once a field's value changed under it: what was asked about is not what the fields hold
+ * any more. A check that runs is dropped, and Save anyway goes: it would save the details as they were.
+ */
+function afterEdit(status: FormStatus): FormStatus {
+  if (status.s === 'checking') return { s: 'editing' };
+  if (status.s !== 'failed') return status;
+  return {
+    s: 'failed',
+    error: status.error,
+    ...(status.status === undefined ? {} : { status: status.status }),
+    edited: true,
+    save: status.save.s === 'saving' ? status.save : IDLE,
+  };
+}
 
 /** The card shows: what the check found or its message, or Try again running from it. */
 function onCard(status: FormStatus): boolean {
@@ -307,7 +325,13 @@ export function createAccountFormModel(
   let sending = false;
   const update = (change: (now: AccountFormState) => Partial<AccountFormState>): void => {
     const now = state.get();
-    state.set({ ...now, ...change(now) });
+    const next = { ...now, ...change(now) };
+    const edited = LOGIN_FIELDS.some((field) => next.fields[field] !== now.fields[field]);
+    if (edited && next.status.s === 'checking') {
+      check?.abort();
+      check = undefined;
+    }
+    state.set(edited ? { ...next, status: afterEdit(next.status) } : next);
   };
 
   const reading = createPasteReading(
@@ -548,7 +572,10 @@ export function createAccountFormModel(
     }
     const now = state.get().status;
     if (now.s !== 'checked' && now.s !== 'failed') return;
-    update(() => ({ status: { ...now, save: { s: 'failed', error: result.error, kind } } }));
+    // Edited while it ran: nothing to try again, the check's message says what is next.
+    const save: SaveState =
+      now.s === 'failed' && now.edited === true ? IDLE : { s: 'failed', error: result.error, kind };
+    update(() => ({ status: { ...now, save } }));
   }
 
   /** A save or a replace that rejected all the same is a failed one, with its op. */

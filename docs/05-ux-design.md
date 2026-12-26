@@ -822,7 +822,7 @@ Pictures: [`tv-welcome`](design/tv-welcome.webp), [`tv-welcome-no-server`](desig
 **The look** (OD-22)
 - **TV:** the plain stage (§3.2): the title "Add an account" is in the table, the fields stand in one column of 880 TV px, 72 high, 24 apart, the label above each; **Check account** closes the column. A side sheet is never opened over a form. The system keyboard covers the lower half: the field being edited scrolls to the upper half first.
 - **The check card** takes the wall (376): the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows, the nickname's field, then its keys. A check that failed stays on the plain stage: why, then its next step, focused.
-- **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). ‹ Back on the check card, and the phone's own Back, return to the form. A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step.
+- **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). ‹ Back on the check card, and the phone's own Back, return to the form. A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step. It stays while a field is corrected, but **Save anyway** goes with the first change: it is for the details that were checked, and **Try again** checks what the fields hold now. A change while a check runs drops that check.
 
 **Fields:** Server address · Username · Password (masked, **Show**/**Hide** button). The nickname comes on the check card, pre-filled with the host and today's date (US-04 AC1).
 
@@ -875,7 +875,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 **The code**
 - The TV shows the **6-digit code in two groups** (`482 913`), a **QR code** that opens the send page with the code filled in, and the time left. The QR code is drawn on the device; no external service is used. It points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the phone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address.
 - "Waiting for your phone" and the time left, in minutes, then in seconds in the last one. **Type it with the remote** is focused and opens the form (§4.2); on a laptop or a phone that opened the page by its address, it reads **Type the details instead**.
-- **No address to scan** (the tailnet isn't known): no window; the wall says where Salon asks for the code.
+- **No address to scan** (the tailnet isn't known): no window; the wall says where Salon asks for the code, the whole sentence, on as many lines as it takes.
 - When the code expires, the code and the QR code go, and "This code has expired" shows with **Get a new code** focused.
 - **One code, one sending.** The accounts replace the code on the same screen within 3 s of **Send** on the phone, and the code is dead.
 

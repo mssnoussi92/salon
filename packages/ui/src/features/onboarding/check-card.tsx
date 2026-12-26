@@ -214,6 +214,8 @@ function focusTarget(status: FormStatus): string | null {
     case 'checked':
       return status.save.s === 'failed' ? 'save-error' : 'save';
     case 'failed':
+      // The person is typing in a field under the message.
+      if (status.edited === true) return null;
       // Save anyway runs from the message: the focus stays on it, or comes back from a failed save.
       if (status.save.s === 'failed') return 'save-error';
       return status.save.s === 'saving' ? 'save-anyway' : 'check-error';
@@ -422,7 +424,7 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
   const missing = replace === undefined && unnamed;
   useTableSlot(
     touch && checked !== null
-      ? { main: { ...main, icon: 'check', disabled: busy || missing } }
+      ? { overKeyboard: true, main: { ...main, icon: 'check', disabled: busy || missing } }
       : null,
   );
   const walled = !touch && checked !== null;

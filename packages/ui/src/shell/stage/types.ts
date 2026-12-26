@@ -240,6 +240,8 @@ export interface TableSlot {
   readonly others?: ComponentChildren;
   /** On a line under the main key, a phone held upright only: icons over their words (05 §4.8). */
   readonly under?: ComponentChildren;
+  /** A form's key: the table stands on the on-screen keyboard (05 §4.2). Else the keyboard covers it. */
+  readonly overKeyboard?: true;
 }
 
 /** One mounted `use…` call's place among the calls of its kind. */

@@ -314,6 +314,46 @@ describe('the check’s message on the card (US-04 AC2–AC5; 05 §4.14.1)', () 
     expect(h.heading()).toBe(HOME_HEADING);
   });
 
+  it('touch: a field corrected under the message takes Save anyway away; Try again checks what the fields hold', async () => {
+    const error = appError('PROVIDER_UNREACHABLE', 'check-account');
+    const h = await card({ uiMode: 'touch', answer: (s) => s.failed(error, { unchecked: true }) });
+    const labels = (): (string | null)[] =>
+      Array.from(h.host.querySelectorAll('[role="alert"] button'), (b) => b.textContent);
+    expect(labels()).toContain(labelFor('save-anyway'));
+    h.engine.focus(`${h.engine.focused.get()?.id.split('/')[0] ?? ''}/server`);
+    type(h, 'Server address', 'http://other.example:9090');
+    await settle();
+    // The message stands, without the way to save the details as they were, and the focus stays.
+    expect(labels()).toContain(labelFor('retry'));
+    expect(labels()).not.toContain(labelFor('save-anyway'));
+    expect(h.focused()).toBe('server');
+    expect(h.session.save).not.toHaveBeenCalled();
+    sync(() => h.button(labelFor('retry')).click());
+    await settle();
+    expect(h.session.check.mock.calls[1]?.[0]).toMatchObject({
+      server: 'http://other.example:9090',
+    });
+    // Its own Save anyway, for the details just checked.
+    expect(labels()).toContain(labelFor('save-anyway'));
+  });
+
+  it('a field changed while the check runs drops that check: its answer changes nothing', async () => {
+    const answer = deferred<CheckResult>();
+    const session = fakeSession(null);
+    session.check.mockReturnValueOnce(answer.promise);
+    const h = await startForm({ session, uiMode: 'touch' });
+    await fillAndSubmit(h);
+    type(h, 'Password', 'PASS2');
+    await settle();
+    expect(session.check.mock.calls[0]?.[1].aborted).toBe(true);
+    const error = appError('PROVIDER_UNREACHABLE', 'check-account');
+    answer.resolve(session.failed(error, { unchecked: true }));
+    await settle();
+    expect(h.host.querySelector('[role="alert"]')).toBeNull();
+    expect(h.heading()).toBe(en['onboarding.form.title']);
+    expect(field(h, 'Password').value).toBe('PASS2');
+  });
+
   it('AC3: an expired account says when it expired, and isn’t saved', async () => {
     const expiresAt = -2 * DAY;
     const error = appError('ACCOUNT_EXPIRED', 'check-account');

@@ -500,6 +500,7 @@ function SendForm({ model }: { readonly model: SendModel }) {
   useTableSlot(
     touch
       ? {
+          overKeyboard: true,
           main: {
             id: SEND_ID,
             icon: 'live-tv',
