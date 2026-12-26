@@ -96,7 +96,7 @@ export interface ReadingDeps
 export type Items = readonly ItemSummary[];
 
 /** A list that goes among the rows. */
-export interface ReadList {
+interface ReadList {
   /** The same as long as it is this list of this account on this server. */
   readonly key: string;
   readonly member: CategoryGroupMember;
@@ -115,7 +115,7 @@ export interface ReadList {
  * Runs `each` over all of them in short tasks. False: the entry was closed, or was let go. What isn't
  * whole then is given again, from its beginning.
  */
-export type InSlices = <T>(
+type InSlices = <T>(
   all: readonly T[],
   each: (one: T) => void,
   afterSlice?: () => void,
