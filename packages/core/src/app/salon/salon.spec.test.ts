@@ -48,10 +48,8 @@ describe('the bounds', () => {
   });
 });
 
-// R1 to R10 and R12 are tests since PR 3a, in ./live-reading.test.ts.
-describe('PR 3b, the reading of films and series (ADR-0024 §5)', () => {
-  it.todo('R11 films without an index: the next list is asked 40 cards before the end, not before');
-});
+// R1 to R10 and R12 are tests since PR 3a, in ./live-reading.test.ts; R11 since PR 3b, in
+// ./title-reading.test.ts.
 
 describe('PR 6, the films and series of the indexes (ADR-0024 §6)', () => {
   it.todo('X1 one index is asked for accounts that have the same lists (R1), else one for each');

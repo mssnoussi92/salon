@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from '../movie-detail/messages.en.ts';
-import { movieFr } from '../movie-detail/messages.fr.ts';
 import {
   ACCOUNT,
   cached,
@@ -26,6 +25,8 @@ import {
   sync,
   type Detail,
 } from '../movie-detail/test-support.tsx';
+import { headerEn } from '../../shell/header/messages.en.ts';
+import { headerFr } from '../../shell/header/messages.fr.ts';
 import { streamLinkEn } from './messages.en.ts';
 import { streamLinkFr } from './messages.fr.ts';
 
@@ -80,8 +81,8 @@ async function appPage(
   return d;
 }
 
-/** ⋯ More, then its Open in another app, by the mouse or a finger. */
-async function fromMore(d: Detail, more = movieEn['movie.actions'], app = APP): Promise<void> {
+/** The title line's ⋯ on touch, then its Open in another app; `more` is the TV's last key. */
+async function fromMore(d: Detail, more = headerEn['header.more'], app = APP): Promise<void> {
   sync(() => d.button(more).click());
   await settle();
   sync(() => d.button(app).click());
@@ -113,15 +114,15 @@ describe('where it shows on an Android phone or tablet (05 §4.8)', () => {
     expect(has(movieEn['movie.actions'])).toBe(false);
   });
 
-  it('MP4: Play first; ⋯ More holds Open in another app (the Sheet on the phone)', async () => {
+  it('MP4: Play first; ⋯ holds Open in another app', async () => {
     const d = await appPage('mp4');
-    expect(row(d)).toContain(movieEn['movie.play']);
+    expect(row(d).some((name) => name.startsWith(movieEn['movie.play']))).toBe(true);
     expect(has(APP)).toBe(false);
-    sync(() => d.button(movieEn['movie.actions']).click());
+    sync(() => d.button(headerEn['header.more']).click());
     await settle();
-    const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent);
-    expect(items).toEqual([APP]);
-    expect(d.focused()).toBe('movie-more.app');
+    // The sheet's rows: About this film, then this one.
+    const rows = [...(dialog()?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+    expect(rows.indexOf(APP)).toBeGreaterThan(rows.indexOf(movieEn['movie.about']));
     expect(has(streamLinkEn['link.copy'])).toBe(false);
   });
 });
@@ -209,7 +210,7 @@ describe('the warning, then the other app (SEC-04; US-45 AC1, AC4)', () => {
       uiMode: 'tv',
       answer: () => Promise.resolve<ExternalOutcome>({ result: fail ? 'failed' : 'opened' }),
     });
-    await fromMore(d);
+    await fromMore(d, movieEn['movie.actions']);
     await proceed(d);
     expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(
       streamLinkEn['link.app.failed'],
@@ -287,7 +288,7 @@ describe('the warning, then the other app (SEC-04; US-45 AC1, AC4)', () => {
 describe('in French', () => {
   it('the action, the warning, the wait and the hint', async () => {
     const d = await appPage('mp4', { locale: 'fr-FR' });
-    await fromMore(d, movieFr['movie.actions'], streamLinkFr['link.app']);
+    await fromMore(d, headerFr['header.more'], streamLinkFr['link.app']);
     expect(document.getElementById('link-warning-title')?.textContent).toBe(
       streamLinkFr['link.warning.title'],
     );

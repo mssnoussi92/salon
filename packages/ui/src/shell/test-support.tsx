@@ -86,3 +86,12 @@ export function warmUp(...chunks: readonly (() => Promise<unknown>)[]): void {
     ]);
   }, WARM_UP_MS);
 }
+
+/** An upright phone: no width that a query asks for (happy-dom's window is a tablet's). */
+export function phone(): void {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}

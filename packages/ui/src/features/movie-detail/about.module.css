@@ -12,6 +12,11 @@
   outline: none;
 }
 
+/* Under the sheet's title, whose line starts further in on the TV. */
+:root[data-ui='tv'] .text {
+  padding-inline-start: 1.75rem;
+}
+
 .plot {
   overflow-wrap: break-word;
 }

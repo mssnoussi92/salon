@@ -12,13 +12,13 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from './messages.en.ts';
 import { movieFr } from './messages.fr.ts';
-import styles from './movie-detail.module.css';
 import {
   ACCOUNT,
   cached,
   chosenFilm,
   detail,
   detailCatalogue,
+  phone,
   routeSelector,
   settle,
   startDetail,
@@ -42,7 +42,7 @@ const TRY = movieEn['movie.try'];
 
 /** The badge on the page: its words, or undefined when there is none. */
 const badge = (d: Detail): HTMLElement | null =>
-  d.host.querySelector(`.${styles['badge'] ?? 'none'}`);
+  d.host.querySelector(`.${badgeStyles['playability'] ?? 'none'}`);
 const has = (d: Detail, text: string): boolean =>
   [...d.host.querySelectorAll('button')].some((b) => b.textContent?.trim() === text);
 
@@ -87,19 +87,15 @@ async function filmPage(
 }
 
 describe('a film the table says won’t play here (AVI on desktop Chromium)', () => {
-  it('the badge after the tags, an icon and words; Try here anyway first, focused, and it plays', async () => {
+  it('the badge on the wall, an icon and words; Try here anyway first, focused, and it plays', async () => {
     const { d } = await filmPage('avi');
     const shown = badge(d);
     expect(shown?.textContent).toBe(`AVI · ${movieEn['movie.badge.unsupported']}`);
     // Never colour alone: a shape and words (05 §2.3); never a focus stop (05 §4.18).
     expect(shown?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(shown?.querySelector(`.${badgeStyles['warn'] ?? 'none'}`)).not.toBeNull();
+    expect(shown?.classList.contains(badgeStyles['warn'] ?? 'none')).toBe(true);
     expect(shown?.querySelector('button, [tabindex]')).toBeNull();
-    // It ends the tags line, after MULTI.
-    expect(shown?.parentElement?.textContent).toBe(
-      `MULTIAVI · ${movieEn['movie.badge.unsupported']}`,
-    );
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     expect(has(d, TRY)).toBe(true);
     expect(has(d, movieEn['movie.play'])).toBe(false);
     // AC4: never blocking. OK plays the film in the app, as Play does.
@@ -129,9 +125,9 @@ describe('a film the table says won’t play here (AVI on desktop Chromium)', ()
         },
       ],
     });
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     expect(has(d, TRY)).toBe(true);
-    expect(has(d, movieEn['movie.startover'])).toBe(true);
+    expect(has(d, movieEn['movie.fromstart'])).toBe(true);
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -144,18 +140,13 @@ describe('a film the table says won’t play here (AVI on desktop Chromium)', ()
     expect(has(d, movieFr['movie.try'])).toBe(true);
   });
 
-  it('a phone: the badge in the tags line, Try here anyway across the page; a tap plays', async () => {
-    // A narrow window: the compact layout (05 §4.8 phone).
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+  it('a phone: the badge on the page, Try here anyway in the slot; a tap plays', async () => {
+    phone();
     const { d } = await filmPage('avi', { uiMode: 'touch' });
     expect(badge(d)?.textContent).toContain('AVI');
-    const first = d.button(TRY);
-    expect(first.classList.contains(styles['actionWide'] ?? 'none')).toBe(true);
-    sync(() => first.click());
+    const first = d.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
+    expect(first?.textContent).toMatch(new RegExp(`^${TRY}`));
+    sync(() => first?.click());
     await settle();
     expect(d.playback.play).toHaveBeenCalledTimes(1);
   });
@@ -202,6 +193,6 @@ describe('a format failure learned (AC3)', () => {
     await selector.rememberFailure(source('mkv'), 'html5');
     await settle();
     expect(badge(d)?.textContent).toBe(`MKV · ${movieEn['movie.badge.failed']}`);
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
   });
 });
