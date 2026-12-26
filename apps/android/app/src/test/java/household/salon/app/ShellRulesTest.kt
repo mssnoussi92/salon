@@ -66,6 +66,6 @@ class ShellRulesTest {
             .map { it.name }
         assertEquals(listOf(MainActivity::class.java.name), open)
         val asked = all.requestedPermissions.orEmpty().filter { it.startsWith("android.") }
-        assertEquals(listOf("android.permission.INTERNET"), asked)
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"), asked.toSet())
     }
 }

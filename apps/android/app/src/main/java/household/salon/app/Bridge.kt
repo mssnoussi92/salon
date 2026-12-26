@@ -20,6 +20,12 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
         val edges: Edges
         val hidden: Boolean
 
+        /** Every call of the page goes through it. */
+        val network: Network
+
+        /** Runs it on the main thread, later. */
+        fun later(action: () -> Unit)
+
         /** The page has said that the person leaves. */
         fun leave()
     }
@@ -33,6 +39,9 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
 
     /** The protocol both sides speak; null when they have none in common. */
     private var common: Long? = null
+
+    /** One more for each page: an answer on its way to the one before is dropped. */
+    private var visit = 0
 
     fun hear(text: String, reply: (String) -> Unit) {
         page = reply
@@ -52,9 +61,51 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
             !greeted -> refuse(message, "not-ready")
             message.type == "app.exit" -> shell.leave()
             common == null -> refuse(message, "unsupported")
-            message.type == "session.meta" || message.type == "http.abort" -> Unit // Nothing plays, nothing is asked.
+            message.type == "http.send" -> send(message)
+            message.type == "http.abort" -> shell.network.abort(message.text("request").orEmpty())
+            message.type == "session.meta" -> Unit // Nothing plays.
             message.type == "session.mode" && message.text("onLeave") == "stop" -> Unit
             else -> refuse(message, "unsupported")
+        }
+    }
+
+    /** One answer for each, even when it is aborted. */
+    private fun send(message: Read.Message) {
+        val from = visit
+        val headers = (message.fields["headers"] as? Map<*, *>).orEmpty().entries
+            .associate { it.key.toString() to it.value.toString() }
+        val ask = Ask(
+            name = message.text("request"),
+            method = message.text("method").orEmpty(),
+            url = message.text("url").orEmpty(),
+            headers = headers,
+            body = message.text("body").orEmpty().toByteArray(),
+            timeoutMs = message.count("timeoutMs") ?: 0,
+            // What a message can carry, whatever the page says.
+            maxBytes = min(message.count("maxBytes") ?: MOST_BYTES, MOST_BYTES),
+        )
+        shell.network.send(ask).thenAccept { sent ->
+            shell.later {
+                if (from == visit) say("http.answer", JSONObject().put("to", message.id).put("result", resultOf(sent)))
+            }
+        }
+    }
+
+    private fun resultOf(sent: Sent): JSONObject = when (sent) {
+        is Sent.Failed -> JSONObject().put("ok", false).put("failure", sent.failure).putOpt("approxBytes", sent.approxBytes)
+        is Sent.Answered -> {
+            val answer = JSONObject().put("ok", true)
+                .put("status", sent.head.status)
+                .put("finalUrl", sent.head.finalUrl)
+                .putOpt("contentType", sent.head.contentType)
+                .putOpt("retryAfter", sent.head.retryAfter)
+                .put("body", sent.text)
+            // Quotes take two characters inside a message.
+            if (answer.toString().length < MAX_CHARS_LONG - 1024) {
+                answer
+            } else {
+                JSONObject().put("ok", false).put("failure", "too-large")
+            }
         }
     }
 
@@ -73,6 +124,8 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
     /** The page is loaded again, or its renderer is lost: everything starts again at its `hello`. */
     fun gone() {
         page = null
+        visit += 1
+        shell.network.abortAll()
         greeted = false
         common = null
     }
@@ -119,5 +172,6 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
     companion object {
         const val OLDEST = 1L
         const val NEWEST = 1L
+        private const val MOST_BYTES = 10L * 1024 * 1024
     }
 }

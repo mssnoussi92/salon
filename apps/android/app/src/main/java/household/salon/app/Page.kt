@@ -15,6 +15,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
+import java.io.InputStream
 
 /**
  * Salon's page in a WebView that shows nothing else (ADR-0021 §2, §10, §11). One [Page] is one
@@ -27,6 +28,7 @@ internal class Page(
     /** The part after `#`, with it: the screen to open on. Empty for the start. */
     var place: String,
     private val bridge: Bridge,
+    private val network: Network,
     private val onLost: (Page) -> Unit,
 ) {
     val web = WebView(context)
@@ -75,7 +77,7 @@ internal class Page(
 
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = when {
-            isPage(request.url) && request.url.path == "/native/" -> notYet(request)
+            isPage(request.url) && request.url.path == "/native/" -> native(request)
             PageFiles.isOurs(request.url) -> files.answer(request.url)
             // The lock below comes first; this one is for what it isn't asked about.
             request.isForMainFrame -> PageFiles.empty(403, "Forbidden")
@@ -99,12 +101,50 @@ internal class Page(
         }
     }
 
-    /** The app's network comes with AND-02c. A request without the address is refused, then and now. */
-    private fun notYet(request: WebResourceRequest): WebResourceResponse =
-        if (request.requestHeaders.keys.none { it.equals("X-Salon-Url", ignoreCase = true) }) {
-            PageFiles.empty(403, "Forbidden")
-        } else {
-            PageFiles.empty(200, "OK").apply { responseHeaders = responseHeaders + ("X-Salon-Failure" to "refused") }
+    /**
+     * A `GET` of the page or of its worker (NATIVE_GET, core/ports/native.ts): the real address is in a
+     * header, so that Chromium has none to log, and only our own page can send one. On a thread of
+     * Chromium's, held until the headers are there; the body follows as it comes.
+     */
+    private fun native(request: WebResourceRequest): WebResourceResponse {
+        fun header(name: String) = request.requestHeaders.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        val url = header("X-Salon-Url")
+        if (url == null || request.method != "GET") return PageFiles.empty(403, "Forbidden")
+        if (!isAddress(url)) return answer(mapOf("X-Salon-Failure" to "refused"))
+        val ask = Ask(
+            name = header("X-Salon-Request"),
+            method = "GET",
+            url = url,
+            headers = REQUEST_HEADERS.mapNotNull { name -> header(name)?.let { name to it } }.toMap(),
+            body = null,
+            timeoutMs = header("X-Salon-Timeout")?.toLongOrNull()?.coerceIn(1, LONGEST_MS) ?: LONGEST_MS,
+            maxBytes = header("X-Salon-Max-Bytes")?.toLongOrNull() ?: Long.MAX_VALUE,
+        )
+        return when (val head = network.start(ask).get()) {
+            is Head.Failed -> answer(
+                mapOf("X-Salon-Failure" to head.failure, "X-Salon-Approx-Bytes" to head.approxBytes?.toString()),
+            )
+            is Head.Answered -> answer(
+                mapOf(
+                    "X-Salon-Status" to head.status.toString(),
+                    "X-Salon-Final-Url" to head.finalUrl,
+                    "X-Salon-Retry-After" to head.retryAfter,
+                ),
+                head.contentType,
+                head.body,
+            )
+        }
+    }
+
+    /** Always a 200: a WebResourceResponse can't carry every status. */
+    private fun answer(more: Map<String, String?>, contentType: String? = null, body: InputStream? = null) =
+        PageFiles.empty(200, "OK").apply {
+            val type = contentType?.split(';')?.map { it.trim() }.orEmpty()
+            mimeType = type.firstOrNull()?.ifEmpty { null } ?: "application/octet-stream"
+            encoding = type.firstOrNull { it.startsWith("charset=", ignoreCase = true) }?.substring("charset=".length)
+            responseHeaders = responseHeaders + ("Cache-Control" to "no-store") +
+                more.mapNotNull { (name, value) -> value?.let { name to it } }
+            if (body != null) data = body
         }
 
     private object Chrome : WebChromeClient() {
@@ -118,6 +158,10 @@ internal class Page(
     }
 
     companion object {
+        /** NATIVE_REQUEST_HEADERS: the only ones that go on. */
+        private val REQUEST_HEADERS = listOf("Accept", "Content-Type", "X-Poll-Token")
+        private const val LONGEST_MS = 600_000L
+
         fun isPage(url: Uri): Boolean = "${url.scheme}://${url.encodedAuthority}" == PAGE_ORIGIN
 
         fun placeOf(url: String): String = url.indexOf('#').let { if (it < 0) "" else url.substring(it) }

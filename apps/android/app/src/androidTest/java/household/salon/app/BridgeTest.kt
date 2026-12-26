@@ -174,14 +174,6 @@ class BridgeTest : InTheApp() {
     }
 
     @Test
-    fun nativeAnswersThePageOnlyWhenItGivesAnAddress() {
-        openCheckPage()
-        assertEquals(403, jsLater("fetch('/native/').then(r => r.status)"))
-        val asked = "fetch('/native/', { headers: { 'X-Salon-Url': 'http://provider.example/' } })"
-        assertEquals("200 refused", jsLater("$asked.then(r => r.status + ' ' + r.headers.get('X-Salon-Failure'))"))
-    }
-
-    @Test
     fun aMessageLeavesItsTypeAndNumbersInTheLogAndNothingElse() {
         openAndGreet()
         shell("logcat -c")

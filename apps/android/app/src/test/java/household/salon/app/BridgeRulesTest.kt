@@ -1,5 +1,7 @@
 package household.salon.app
 
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -22,6 +24,12 @@ class BridgeRulesTest {
         override fun facts(): JSONObject = Facts.of(RuntimeEnvironment.getApplication())
         override val edges = Edges(top = 96)
         override var hidden = false
+        val ear = Ear()
+        override val network = Network({ "UA" }, { true })
+        override fun later(action: () -> Unit) {
+            waiting += action
+        }
+        val waiting = LinkedBlockingQueue<() -> Unit>()
         override fun leave() {
             left = true
         }
@@ -124,7 +132,7 @@ class BridgeRulesTest {
     @Test
     fun `what later items bring is unsupported, an error is never answered`() {
         hello()
-        val quiet = setOf("hello", "error", "app.exit", "session.meta", "http.abort")
+        val quiet = setOf("hello", "error", "app.exit", "session.meta", "http.abort", "http.send")
         for (sample in samples.getJSONObject("page").getJSONArray("valid").objects()) {
             if (sample.getString("type") in quiet) continue
             val error = say(sample.toString()).single()
@@ -133,6 +141,46 @@ class BridgeRulesTest {
         }
         assertEquals(0, say("""{"type":"error","id":9,"code":"malformed"}""").size)
         assertEquals(0, say("""{"type":"session.mode","id":10,"onLeave":"stop"}""").size)
+    }
+
+    private fun post(id: Int, path: String, more: String = "") = say(
+        """{"type":"http.send","id":$id,"request":"w-$id","method":"POST","url":"${shell.ear.address}$path","body":"{}","timeoutMs":5000$more}""",
+    )
+
+    private fun answer(): JSONObject {
+        said.clear()
+        requireNotNull(shell.waiting.poll(5, TimeUnit.SECONDS)).invoke()
+        return said.single()
+    }
+
+    @Test
+    fun `http-send gets one answer, with the contract's fields`() {
+        hello()
+        assertEquals(0, post(5, "/status/429").size)
+        val answer = answer()
+        assertEquals("http.answer 5", "${answer.getString("type")} ${answer.getInt("to")}")
+        val sample = samples.getJSONObject("app").getJSONArray("valid").objects().first { it.optString("type") == "http.answer" }
+        val result = answer.getJSONObject("result")
+        assertEquals(sample.getJSONObject("result").keys().asSequence().toSet(), result.keys().asSequence().toSet())
+        assertEquals("429 3 {\"said\":true}", "${result.getInt("status")} ${result.getString("retryAfter")} ${result.getString("body")}")
+        assertEquals("POST {}", shell.ear.asked.single().let { "${it.method} ${it.body}" })
+
+        post(6, "/x", ""","maxBytes":3""")
+        assertEquals("too-large", answer().getJSONObject("result").getString("failure"))
+        post(7, "/never")
+        say("""{"type":"http.abort","id":8,"request":"w-7"}""")
+        assertEquals("aborted", answer().getJSONObject("result").getString("failure"))
+    }
+
+    @Test
+    fun `an answer for a page that is gone goes nowhere`() {
+        hello()
+        post(5, "/never")
+        bridge.gone()
+        hello()
+        said.clear()
+        requireNotNull(shell.waiting.poll(5, TimeUnit.SECONDS)).invoke()
+        assertEquals(0, said.size)
     }
 
     @Test

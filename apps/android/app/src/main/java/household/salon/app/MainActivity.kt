@@ -3,6 +3,7 @@ package household.salon.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -11,6 +12,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -34,11 +36,17 @@ class MainActivity : ComponentActivity() {
     private var place = ""
     private var covered = Edges()
     private val facts by lazy { Facts.of(this).toString() }
+    private val calls = Network({ userAgent }, ::isOnline)
+
+    /** What the page's own requests would say: a provider sees the same device as in a browser. */
+    private val userAgent by lazy { WebSettings.getDefaultUserAgent(this) }
     private val bridge = Bridge(
         object : Bridge.Shell {
             override fun facts() = JSONObject(facts)
             override val edges get() = covered
             override val hidden get() = shown.hidden
+            override val network get() = calls
+            override fun later(action: () -> Unit) = runOnUiThread(action)
             override fun leave() = finish()
         },
     ) { Log.i("Salon", it) }
@@ -82,6 +90,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         shown.end()
+        bridge.gone()
         page?.close()
         page = null
         super.onDestroy()
@@ -107,6 +116,8 @@ class MainActivity : ComponentActivity() {
         return WindowInsetsCompat.Builder(all).setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE).build()
     }
 
+    private fun isOnline(): Boolean = getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
     private fun open() {
         val webView = WebView.getCurrentWebViewPackage()
         if (!isWebViewEnough(webView?.versionName) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -117,7 +128,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         WebView.setWebContentsDebuggingEnabled(false)
-        val next = Page(this, files, place, bridge, ::lost)
+        val next = Page(this, files, place, bridge, calls, ::lost)
         page = next
         show(next.web)
         notice = null

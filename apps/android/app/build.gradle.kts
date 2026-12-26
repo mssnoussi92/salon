@@ -74,7 +74,12 @@ android {
     sourceSets {
         // The contract's samples (AND-01): the same file as the TypeScript tests.
         getByName("test") {
+            kotlin.directories.add("src/ear/java")
             resources.directories.add(rootDir.resolve("../../packages/test-fixtures/salon-native").path)
+        }
+        // The tests' "network", for both kinds.
+        getByName("androidTest") {
+            kotlin.directories.add("src/ear/java")
         }
     }
     lint {
