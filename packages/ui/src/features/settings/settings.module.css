@@ -3,23 +3,31 @@
    Logical longhands only, no flexbox gap (04 §1.6): spacing is margins between siblings. TV sizes
    are TV px ÷ 16 (UX-2). */
 
-/* ---- The page: inside the safe area (TV: 96 / 54 TV px, 05 §3.2); under the header (UI-07),
-   at least the screen's box (`--screen-block-size`), without it the viewport. The room over the first
-   line is also what a row keeps under it when the page scrolls to it (usePageReveal): on the laptop's
-   table twice the table's own, from higher up, so that it holds the row's hint, on two lines too ---- */
-.page {
+/* ---- A page one level down (About, the licences, a section's own page) and the phone's list: inside the
+   safe area, at least the screen's box. The room over the first line is also what a row keeps under it when
+   the page scrolls to it (usePageReveal) ---- */
+.page,
+.settings {
   min-block-size: var(--screen-block-size, 100vh);
-  margin-block-start: calc(-2 * var(--table-lead, 0rem));
-  padding-block-start: calc(var(--page-margin-block) + var(--space-6) + var(--table-lead, 0rem));
   padding-block-end: calc(var(--page-margin-block) + var(--space-8));
   padding-inline-start: var(--page-margin-inline);
   padding-inline-end: var(--page-margin-inline);
 }
 
-/* Desktop in a window too narrow for two panes shows the grouped list (settings-screen.tsx,
-   PANES_QUERY) with the phone's margins, so its rows keep their width (05 §3.1: 16 px); from
-   720 px, the desktop margins again. Written as a min-width: Lightning CSS would lower a
-   `width < 720px` to `not (min-width: …)`, which Chromium 79 reads as never matching. */
+.page {
+  margin-block-start: calc(-2 * var(--table-lead, 0rem));
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6) + var(--table-lead, 0rem));
+}
+
+:root[data-ui='touch'] .page {
+  margin-block-start: 0;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-6);
+}
+
+/* A laptop's window too narrow for two panes (settings-screen.tsx, PANES_QUERY) has the phone's margins.
+   Written as a min-width: Lightning CSS would lower a `width < 720px` to `not (min-width: …)`, which
+   Chromium 79 reads as never matching. */
 :root[data-ui='desktop'] .page {
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
@@ -33,97 +41,147 @@
   }
 }
 
-/* The first line: ‹ Back (pointer and touch), then the title (05 §4.12 wireframes). */
-.top {
-  display: flex;
-  align-items: center;
-  margin-block-end: var(--space-6);
+/* ---- Two panes on the table (05 §4.12): the wall over them says the words. On the table the wall's soft
+   words turn to the table's: the TV's frame leaves that to the page at this edge ---- */
+.settings {
+  padding-block-start: var(--space-4);
 }
 
-.backSlot {
-  flex: none;
-  margin-inline-end: var(--space-3);
+:root[data-ui='tv'] .settings {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
+  min-block-size: 100%;
+  padding-block-start: 3.25rem;
+  padding-block-end: 3.375rem;
 }
 
-.title {
-  margin-block-start: 0;
-  margin-block-end: 0;
-  font-size: var(--type-title-1-size);
-  font-weight: var(--type-title-1-weight);
-  line-height: var(--type-title-1-line);
-}
-
-/* ---- TV and desktop: two panes (05 §4.12 "TV: two panes"; §3.2 TV columns) ---- */
 .panes {
   display: flex;
   align-items: flex-start;
 }
 
-/* The section list: a rail of category rows, 320 TV px on TV (05 §3.2), 240 px on desktop. */
+/* The words line up with the page's margin; the lamp's dot is on it. */
 .sections {
   flex: none;
   inline-size: 15rem;
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+/* The Fold opened: the sections on its first page, their rows on the second. */
+.pages .sections {
+  inline-size: calc(50% - var(--space-2));
 }
 
 :root[data-ui='tv'] .sections {
-  inline-size: 20rem;
+  inline-size: 21.5rem;
+  margin-inline-start: -1.5rem;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
 }
 
 .sectionSlot + .sectionSlot {
   margin-block-start: var(--space-1);
 }
 
-/* The pane: its rows stay readable on a wide screen, the value close to its label. */
+/* Seven of them fill the table, and nothing slides. */
+:root[data-ui='tv'] .sectionSlot + .sectionSlot {
+  margin-block-start: 1.375rem;
+}
+
 .pane {
   flex: 1 1 auto;
   min-inline-size: 0;
-  max-inline-size: 46rem;
+  max-inline-size: 52rem;
   margin-inline-start: var(--space-7);
 }
 
-:root[data-ui='tv'] .pane {
-  max-inline-size: 75rem;
+.pages .pane {
+  max-inline-size: none;
 }
 
-/* The pane's title sits on the first section's line, so both panes start together. */
+:root[data-ui='tv'] .pane {
+  max-inline-size: none;
+  margin-block-start: -1rem;
+  margin-inline-start: 0.875rem;
+}
+
+/* ---- The rows: words on the table, without boxes; the name semibold, the value soft at the end ---- */
+.rows {
+  --color-bg-surface-1: transparent;
+
+  font-weight: var(--font-weight-semibold);
+}
+
+.rows bdi,
+.rows [role='switch'] > [aria-hidden='true'] {
+  font-weight: var(--font-weight-regular);
+}
+
+.page .rows,
+.pages .pane .rows {
+  max-inline-size: 40rem;
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--space-4));
+}
+
+.rowSlot + .rowSlot {
+  margin-block-start: var(--space-3);
+}
+
+.settings:not(.pages) .rowSlot + .rowSlot {
+  margin-block-start: var(--space-1);
+}
+
+:root[data-ui='tv'] .rows {
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+:root[data-ui='tv'] .rows bdi {
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+:root[data-ui='tv'] .rowSlot > button {
+  min-block-size: 6rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
+}
+
+:root[data-ui='tv'] .settings .rowSlot + .rowSlot {
+  margin-block-start: 0.875rem;
+}
+
 .paneTitle {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--control-height);
-  margin-block-start: 0;
+  margin-block-start: var(--space-3);
   margin-block-end: var(--space-3);
   font-size: var(--type-title-2-size);
   font-weight: var(--type-title-2-weight);
   line-height: var(--type-title-2-line);
 }
 
-.rowSlot + .rowSlot {
-  margin-block-start: var(--space-5);
+/* What a row leaves or keeps, under its name: soft, as a value. */
+.rows button > span > span + span {
+  font-weight: var(--font-weight-regular);
 }
 
-/* A switch row (Show adult categories, US-49) on the same surface as the rows that open something,
-   as 05 §4.12's wireframes box every row; the kit's switch is transparent on its own. The TV focus
-   fill and the hover and press fills still win: their selectors are more specific. */
-.switchRow > [role='switch'] {
-  background-color: var(--color-bg-surface-1);
-}
-
-/* A row's hint: under it, lined up with the row's words (the rows' inline padding is space-4). */
+/* A row's explanation, where no wall says it: under it, lined up with its words. */
 .hint {
-  margin-block-start: var(--space-2);
+  margin-block-start: 0;
   margin-block-end: 0;
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
   color: var(--color-text-secondary);
   font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-regular);
   line-height: var(--type-secondary-line);
 }
 
-/* ---- Playback → When a stream fails (US-66; 05 §4.12.4): the title, then three radio rows, each
-   with its help line under its name. TV and desktop: three boxes; touch: one card (the frames) ---- */
+/* ---- Playback → When a stream fails, on touch (US-66; 05 §4.12.4): the title, then its three choices ---- */
 .sourcesTitle {
   margin-block-start: 0;
-  margin-block-end: var(--space-2);
+  margin-block-end: var(--space-1);
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
   font-size: var(--type-body-size);
@@ -136,20 +194,17 @@
   display: block;
   inline-size: 100%;
   min-block-size: var(--control-height);
-  padding-block-start: var(--space-3);
-  padding-block-end: var(--space-3);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
   border: 0;
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-surface-1);
+  background-color: transparent;
   color: var(--color-text-primary);
+  font-weight: var(--font-weight-regular);
   text-align: start;
   cursor: pointer;
-}
-
-.choice + .choice {
-  margin-block-start: var(--space-2);
 }
 
 .choiceLine {
@@ -157,91 +212,23 @@
   align-items: center;
 }
 
-/* The circle: an outline, filled at its middle when chosen (the state's carrier); the accent
-   colours the chosen one too, never alone. */
-.radio {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--icon-size-control);
-  block-size: var(--icon-size-control);
-  margin-inline-end: var(--space-4);
-  border: calc(var(--icon-size-control) / 10) solid var(--color-line-strong);
-  border-radius: var(--radius-pill);
-}
-
-.dot {
-  visibility: hidden;
-  inline-size: 50%;
-  block-size: 50%;
-  border-radius: var(--radius-pill);
-  background-color: currentcolor;
-}
-
-.chosen .radio {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.chosen .dot {
-  visibility: visible;
-}
-
 .choiceName {
   flex: 1 1 auto;
   min-inline-size: 0;
 }
 
-/* Under the name, lined up with it past the circle. */
 .choiceHelp {
   display: block;
-  margin-block-start: var(--space-1);
-  margin-inline-start: calc(var(--icon-size-control) + var(--space-4));
   color: var(--color-text-secondary);
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
 }
 
-/* On the TV's white focus fill the circle, its dot and the help line take the inverse colour, like
-   the name (05 §2.8): the accent and the secondary grey are unreadable on white. */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .choice:global(.is-focused) .radio {
-  border-color: currentcolor;
-  color: inherit;
-}
-
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .choice:global(.is-focused) .choiceHelp {
-  color: inherit;
-}
-
-/* Touch: one card, a line between the rows (05 §4.12.4 phone frame); the outer corners rounded. */
-:root[data-ui='touch'] .choice {
-  border-radius: 0;
-}
-
-:root[data-ui='touch'] .choice + .choice {
-  margin-block-start: 0;
-  border-block-start: 1px solid var(--color-line-subtle);
-}
-
-:root[data-ui='touch'] .choice:first-child {
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-}
-
-:root[data-ui='touch'] .choice:last-child {
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-}
-
-/* ---- Data and privacy → Export and Import library (US-41): the box on the choices' surface, its tick
-   at the start; what is told under a row, after its shape ---- */
+/* ---- Data and privacy → Export and Import library (US-41): the box, its tick at the start; what is told
+   under a row, after its shape ---- */
 .box {
   display: flex;
   align-items: center;
-  margin-block-start: var(--space-3);
-  padding-block-start: var(--space-2);
-  padding-block-end: var(--space-2);
 }
 
 .told {
@@ -255,32 +242,9 @@
   margin-inline-end: var(--space-3);
 }
 
-/* ---- Touch: a grouped list (05 §4.12 phone wireframe) ---- */
-.groups {
-  max-inline-size: 40rem;
-}
-
-.group + .group {
-  margin-block-start: var(--space-7);
-}
-
-.groupTitle {
-  margin-block-start: 0;
-  margin-block-end: var(--space-2);
-  padding-inline-start: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  line-height: var(--type-label-line);
-}
-
 /* ---- About (S19; US-54 AC1) and its Open-source licences page (US-54) ---- */
 .about {
   max-inline-size: var(--measure-plot);
-}
-
-.aboutPage {
-  padding-inline-start: var(--space-4);
 }
 
 .wordmark {
@@ -356,8 +320,44 @@
   color: var(--color-text-secondary);
 }
 
+/* A row like the others: its words line up with the text over it. */
 .licencesRow {
+  --color-bg-surface-1: transparent;
+
   margin-block-start: var(--space-6);
+  margin-inline-start: calc(-1 * var(--space-4));
+  margin-inline-end: calc(-1 * var(--space-4));
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings:not(.pages) .about {
+  padding-block-start: var(--space-3);
+  padding-inline-start: var(--space-4);
+}
+
+/* In the TV's pane: the text lines up with the other panes' names, the row is as they are. */
+:root[data-ui='tv'] .pane .about {
+  max-inline-size: none;
+  padding-block-start: 1.75rem;
+  padding-inline-start: 1.5rem;
+}
+
+:root[data-ui='tv'] .pane .paragraph {
+  max-inline-size: var(--measure-plot);
+}
+
+:root[data-ui='tv'] .pane .licencesRow {
+  margin-block-start: var(--space-4);
+  margin-inline-start: -1.5rem;
+  margin-inline-end: 0;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+:root[data-ui='tv'] .pane .licencesRow > button {
+  min-block-size: 6rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
 }
 
 /* Film database (CMP-06): a card, last. TMDB's logo is at the end of its title's line. */
@@ -408,9 +408,10 @@
   color: var(--color-text-secondary);
 }
 
-/* One card per package: name and version, licence, copyright lines (the cards don't act on OK). */
+/* One block of words per package: name and version, licence, copyright lines (they don't act on OK). */
 .licences {
   margin-block-start: 0;
+  margin-inline-start: calc(-1 * var(--space-4));
   margin-block-end: 0;
   padding-inline-start: 0;
   list-style: none;
@@ -422,7 +423,6 @@
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg-surface-1);
 }
 
 .licence + .licence,
@@ -470,19 +470,4 @@
 
 .dialogText + .dialogText {
   margin-block-start: var(--space-3);
-}
-
-/* The phone (touch, under 600 wide; UI-06b): ‹ Back has the first line and the title the next, as
-   on the check card and in Accounts, so a long French title ("Audio et sous-titres") never wraps
-   word by word beside Back. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .top {
-    flex-wrap: wrap;
-  }
-
-  :root[data-ui='touch'] .top .title {
-    flex-basis: 100%;
-    margin-block-start: var(--space-3);
-  }
 }

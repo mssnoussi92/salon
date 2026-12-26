@@ -8,13 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLEAN_EVERY_MS, createIndexBuilds } from './builds.ts';
 import { RULES } from './rows.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
+import { DAY_MS } from './server-days.ts';
 import type {
   BuildEnd,
   BuildInput,
   BuildRequest,
   BuildStep,
+  IndexAnswer,
+  IndexBuilds,
   IndexFile,
   IndexFiles,
+  ServerDays,
 } from './types.ts';
 
 const NOW = 1_798_000_000_000;
@@ -35,6 +39,10 @@ const bad = (code: AppError['code'], more: Partial<AppError> = {}): BuildEnd => 
   ok: false,
   error: { ...appError(code, 'load-category'), ...more },
 });
+
+/** The index's own answer: a person's request gets no other. */
+const answered = (one: ReturnType<IndexBuilds['ask']>): IndexAnswer | undefined =>
+  one === undefined || 'dayLeftMs' in one ? undefined : one;
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -77,6 +85,12 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
     fill: () => Promise.resolve(),
     forgetFilled: () => Promise.resolve(),
   };
+  const usedAt = new Map<string, number>();
+  const days: ServerDays = {
+    open: () => undefined,
+    leftOf: (server) => Math.max(0, (usedAt.get(server) ?? -Infinity) + DAY_MS - Date.now()),
+    use: (server) => void usedAt.set(server, Date.now()),
+  };
   const started: Started[] = [];
   const lines: { message: string; fields: LogFields | undefined }[] = [];
   const line = (message: string, fields?: LogFields) => void lines.push({ message, fields });
@@ -84,6 +98,7 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
     key: Buffer.alloc(32, 7),
     rule,
     files,
+    days,
     startBuild(input, step) {
       const { promise: ended, resolve } = Promise.withResolvers<BuildEnd | 'stopped'>();
       const one: Started = {
@@ -112,7 +127,7 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
   await builds.open();
   /** Asks, and gives the build that it started. */
   const start = (given = request()): Started => {
-    expect(builds.ask(given)?.state).toBe('building');
+    expect(answered(builds.ask(given))?.state).toBe('building');
     return started.at(-1) as Started;
   };
   return { builds, files, start, started, lines, used, sweeps };
@@ -138,7 +153,7 @@ describe('a failure', () => {
     const { builds, start } = await setup();
     await start().end(bad('AUTH_REFUSED', { httpStatus: 401 }));
     const refused = { state: 'failed', error: 'AUTH_REFUSED' };
-    const id = builds.ask(request())?.indexId as IndexId;
+    const id = answered(builds.ask(request()))?.indexId as IndexId;
     expect(builds.ask(request())).toMatchObject(refused);
 
     const corrected = start(request({ password: 'PASSWORD-TWO' }));
@@ -170,11 +185,63 @@ describe('a failure', () => {
   });
 });
 
+describe('a build that nobody asked for (US-72)', () => {
+  const byItself = { onceADay: true };
+  const two = request({ username: 'USERNAME-TWO' });
+  const elsewhere: BuildRequest = {
+    ...request(),
+    config: { baseUrl: 'http://other.example:8080' },
+  };
+
+  it('is one a day for all the accounts of a server, however it ended', async () => {
+    const { builds, started } = await setup();
+    expect(builds.ask(request(), byItself)).toMatchObject({ state: 'building' });
+    await started[0]?.end(bad('PROVIDER_DOWN'));
+    expect(builds.ask(two, byItself)).toEqual({ dayLeftMs: DAY_MS });
+    expect(builds.ask(elsewhere, byItself)).toMatchObject({ state: 'building' });
+    // Not "later" while another one runs: it would be waited for in vain.
+    vi.setSystemTime(NOW + DAY_MS - 1);
+    expect(builds.ask(two, byItself)).toEqual({ dayLeftMs: 1 });
+    vi.setSystemTime(NOW + DAY_MS);
+    expect(builds.ask(two, byItself)).toBeUndefined();
+    await started[1]?.end(good());
+    expect(builds.ask(two, byItself)).toMatchObject({ state: 'building' });
+  });
+
+  it('comes after an index that a person asked for, not after a build that gave none', async () => {
+    const { builds, start } = await setup();
+    await start().end(bad('PROVIDER_DOWN'));
+    const own = start(two);
+    // One that runs may still fail: "later".
+    expect(builds.ask(request({ username: 'USERNAME-THREE' }), byItself)).toBeUndefined();
+    vi.setSystemTime(NOW + 90_000);
+    await own.end(good());
+    expect(builds.ask(request({ username: 'USERNAME-THREE' }), byItself)).toEqual({
+      dayLeftMs: DAY_MS,
+    });
+  });
+
+  it('is answered as ever when nothing would be started', async () => {
+    const { builds, started } = await setup();
+    builds.ask(request(), byItself);
+    expect(builds.ask(request(), byItself)).toMatchObject({ state: 'building' });
+    await started[0]?.end(good());
+    expect(builds.ask(request(), byItself)).toMatchObject({ state: 'ready' });
+  });
+
+  it('a person’s own is never refused', async () => {
+    const { builds, started, start } = await setup();
+    builds.ask(request(), byItself);
+    await started[0]?.end(good());
+    expect(start(two).input.secrets.username).toBe('USERNAME-TWO');
+  });
+});
+
 describe('what a build is given', () => {
   it('is the account, the rule for addresses and a part of its own', async () => {
     const { builds, start } = await setup();
     const { input } = start();
-    const { indexId = '' } = builds.ask(request()) ?? {};
+    const { indexId = '' } = answered(builds.ask(request())) ?? {};
     const index = indexId.slice(0, 8);
     expect(input).toEqual({ ...request(), ...rule, index, partFile: `${indexId}.part` });
   });
@@ -198,7 +265,7 @@ describe('stop', () => {
   it('M7 leaves a build alone while it is being saved', async () => {
     const { builds, start } = await setup();
     const one = start();
-    const id = builds.ask(request())?.indexId as IndexId;
+    const id = answered(builds.ask(request()))?.indexId as IndexId;
     one.step('saving');
     await builds.stop(id);
     expect(one.stops).toBe(0);
@@ -215,7 +282,7 @@ describe('the folder', () => {
     const { builds, start, sweeps } = await setup();
     expect(sweeps).toEqual([undefined]);
     const one = start();
-    const id = builds.ask(request())?.indexId;
+    const id = answered(builds.ask(request()))?.indexId;
     vi.advanceTimersByTime(CLEAN_EVERY_MS);
     expect(sweeps).toHaveLength(1);
     await one.end(good());
@@ -234,7 +301,7 @@ describe('the folder', () => {
     const { builds, start, used } = await setup();
     await start().end(good());
     vi.setSystemTime(NOW + REUSE_MS - 1);
-    const id = builds.ask(request())?.indexId;
+    const id = answered(builds.ask(request()))?.indexId;
     start(request({ username: 'USERNAME-TWO' }));
     vi.setSystemTime(NOW + REUSE_MS);
     expect(builds.ask(request())).toBeUndefined();
@@ -245,7 +312,7 @@ describe('the folder', () => {
 it('writes one line when a build starts and one when it ends, whatever its end', async () => {
   const { builds, start, lines } = await setup();
   const one = start();
-  const index = builds.ask(request())?.indexId.slice(0, 8);
+  const index = answered(builds.ask(request()))?.indexId.slice(0, 8);
   one.step('movie');
   vi.setSystemTime(NOW + 90_112);
   await one.end(bad('PROVIDER_UNREACHABLE', { httpStatus: 504, details: 'timeout' }));

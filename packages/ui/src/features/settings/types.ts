@@ -268,6 +268,8 @@ export interface SettingsShared extends Omit<SettingsParts, 'data' | 'salon'> {
   knownLicences: readonly LicenceEntry[] | null;
   /** The home server's last answer: it has a film database's key, so About shows it at once. */
   knownFilms: boolean;
+  /** The section open last: Settings opens on it again (05 §4.12). */
+  section?: SectionId;
   /** Kept between two openings of Settings: a long import left behind still runs (US-41). */
   working?: Working;
 }

@@ -19,6 +19,7 @@ export function languagesFeature(): FeatureModule {
     routes: [
       {
         pattern: LANGUAGES_PATH,
+        touchLight: 'section',
         load: () => import('./languages-screen.tsx').then((m) => m.languagesScreen),
       },
     ],

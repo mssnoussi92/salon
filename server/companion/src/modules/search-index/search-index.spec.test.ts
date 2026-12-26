@@ -13,6 +13,7 @@ import {
   type BuildEnd,
   type BuildInput,
   type BuildRequest,
+  type DayUsed,
   type IndexAnswer,
   type IndexBuilds,
   type IndexFiles,
@@ -25,7 +26,9 @@ import {
 describe('the types (DESIGN.md §2, §5, §6)', () => {
   it('answer what the contract says, and take the account it sends', () => {
     expectTypeOf<IndexAnswer>().toExtend<IndexStatus>();
-    expectTypeOf<ReturnType<IndexBuilds['ask']>>().toEqualTypeOf<IndexAnswer | undefined>();
+    expectTypeOf<ReturnType<IndexBuilds['ask']>>().toEqualTypeOf<
+      IndexAnswer | DayUsed | undefined
+    >();
     expectTypeOf<BuildRequest>().toExtend<Parameters<CompanionClient['index']['ensure']>[0]>();
     expectTypeOf<TitleCounts>().toEqualTypeOf<Readonly<Record<CatalogueKind, number>>>();
   });

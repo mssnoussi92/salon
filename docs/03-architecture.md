@@ -1177,7 +1177,8 @@ interface CompanionClient {
     send(code: string, env: HandoffEnvelope): Promise<void>;
   };
   index: {
-    ensure(src: { type: SourceType; config: unknown; secrets: SourceSecrets }): Promise<IndexStatus>;
+    /** onceADay: a section that opened asks, not a person (US-72): 409 when the provider's server had its day. */
+    ensure(src: { type: SourceType; config: unknown; secrets: SourceSecrets; onceADay?: true }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
     /** Stops the build, for a film that starts; resolves when nothing runs too (CORE-01e). */
     cancel(indexId: IndexId): Promise<void>;
@@ -1206,7 +1207,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search` and `titles` (`US-64`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search` and `titles` (`US-64`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1294,7 +1295,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/series`, `#/series/c/:catId`, `#/show/:id` | Series (the same) |
 | `#/search` | Search (v0.2; `US-37`): where accounts are saved. The text is never in it |
 | `#/play/:kind/:id` | Player. **After a reload this opens the detail page instead**, because playback never restarts by itself (PRD §5.5). May carry `?acc=` |
-| `#/settings/...` (including `#/settings/languages`), `#/diagnostics` | Settings (with Content languages and "Reset to automatic") and Diagnostics |
+| `#/settings/...` (including `#/settings/languages`), `#/diagnostics` | Settings (with Content languages and "Reset to automatic") and Diagnostics; `#/settings/:section` is one section on its own page (the phone; `UI-19`) |
 
 - **Another account in a route** ([ADR-0020](adr/0020-several-accounts-together.md) §12.2): `?acc=‹AccountId›` on `#/movie/:id`, `#/show/:id`, `#/play/:kind/:id` and the category routes `#/live/c/:catId`, `#/movies/c/:catId`, `#/series/c/:catId` names the account the screen reads when it isn't the account in use. An `AccountId` is a random ID, not a credential; a route never names a nickname or a host. Absent: the account in use. An account no longer saved opens Home. A grouped rail entry is named by one member (`catId` and `acc`); the screen selects the entry holding it, else its first. Under the view `one`, a detail, series or player route of another saved account still reads it, and a category route drops `acc` (ADR-0020 §12.2). The chooser's view is a setting, never in a route.
 - **One Back pipeline.** Key 461, Android Back, Escape, Backspace outside text fields, the browser's back button and the `popstate` caused by the TV browser all end up as **one** `back` action:

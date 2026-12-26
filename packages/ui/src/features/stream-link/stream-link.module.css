@@ -11,10 +11,24 @@
 }
 
 /* The link dialog keeps one width while its words change (loading, the link, "Selected"): the
-   measure, or on a phone the screen's width less the kit dialog's margins, paddings and edges. */
+   measure, or the screen's width less the kit dialog's margins and paddings. */
 .linkContent {
   inline-size: var(--measure-plot);
-  max-inline-size: calc(100vw - 2 * var(--space-4) - 2 * var(--space-6) - 2 * var(--edge-width));
+  max-inline-size: calc(100vw - 2 * var(--space-4) - 2 * var(--space-6));
+}
+
+/* On a phone the dialog is as wide as the screen, and the box as its keys (#96). */
+/* stylelint-disable-next-line media-feature-range-notation -- the kit dialog's own query (overlays.module.css) */
+@media not all and (min-width: 600px) and (min-height: 500px) {
+  :root[data-ui='touch'] .linkContent {
+    inline-size: auto;
+    max-inline-size: none;
+  }
+
+  /* Its words start where the kit's title does. */
+  :root[data-ui='touch'] .content {
+    align-items: flex-start;
+  }
 }
 
 .sentence {

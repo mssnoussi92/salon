@@ -39,7 +39,6 @@ export const tracksFr = {
   'tracks.same': (name: string, n: string) => `${name} · Piste ${n}`,
 
   'tracks.settings.title': 'Audio et sous-titres',
-  'tracks.settings.back': 'Retour',
   'tracks.settings.intro':
     'Salon choisit seul le son et les sous-titres quand une lecture commence.',
   'tracks.settings.audio': 'Son, par ordre de préférence',
