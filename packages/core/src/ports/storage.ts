@@ -96,9 +96,10 @@ export type UpgradeFn = (
 /**
  * A `version` above the database's runs `upgrade`. One **below** it is an older build after a rollback
  * (ADR-0021 §7.4): `salon-library` and `salon-diag` open at the version they have and `upgrade` isn't
- * run, because databases only gain things; `salon-cache` rejects (details `IndexedDB VersionError`),
- * and its owner builds it again. The newer build that comes back runs no step either, so it accepts
- * the records that the older one wrote meanwhile.
+ * run. `salon-library` only gains stores and indexes (library-db.ts); in `salon-diag` a store that is
+ * missing costs diagnostics only. `salon-cache` rejects (details `IndexedDB VersionError`), and its
+ * owner builds it again. The newer build that comes back runs no step either, so it accepts the
+ * records that the older one wrote meanwhile, without the fields that build doesn't know.
  */
 export interface StorageFactory {
   open(name: DbName, version: number, upgrade: UpgradeFn): Promise<Db>;

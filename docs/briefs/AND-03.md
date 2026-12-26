@@ -8,7 +8,7 @@
 | Reviewer | A different agent; for the first pull request, one that starts from "how could this lose the accounts?" |
 | Design PR first? | No: the contract is `AND-01`'s |
 | Brief written by, date | PLT, 2026-12-26 |
-| Status | In progress |
+| Status | In progress (PR #249: the databases) |
 
 ## 1. Goal
 The web app's screens run inside the Android app: they say hello to it, reach the provider and the home server through it, and take Back, keys and lifecycle from it. Before that, and for the web too: going back to an older build keeps the household's accounts. **The web version doesn't change:** same first download, same behaviour, but for that one database rule.
@@ -29,7 +29,8 @@ The web app's screens run inside the Android app: they say hello to it, reach th
 | `salon-diag` | The same | The same |
 | `salon-cache` | Deletes it and builds its own, as today: it can always be read again from the provider | Dropped and rebuilt, as at every version change |
 
-- **The rule for a step of `salon-library`:** it adds stores, indexes (never a unique one) and optional fields; it deletes and renames nothing. A new index lacks the records that an older build writes without its field, so no reader takes it for the whole list. A test holds every step to it.
+- **The rule for a step of `salon-library`:** it adds stores and indexes (never a unique one); it deletes, renames and changes nothing. A test runs every step on a filled database and compares each record before and after.
+- **What can't be lost goes in a new store.** An older build writes a record with the fields it knows, so a field that a newer build added to an existing record may be erased, for good (tech lead's decision in the review of #249: said, not prevented, because keeping unknown fields costs bytes of the first download). A new field is only for what can be worked out again; an index on it is never the whole list. `AND-03b` follows this: nothing it must keep goes in a new field of an account's or a login's record.
 - **The order of releases:** builds from before this pull request still refuse a newer version. So no version goes up before a build with the rule is the one a rollback returns to, on each channel.
 - A database that disappears between the refusal and the second open ("Reset app" in another tab) is never made empty: that open is given up, and the usual retry builds it whole.
 

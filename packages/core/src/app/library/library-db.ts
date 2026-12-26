@@ -9,10 +9,17 @@
 //
 // A rollback and the way forward (AND-03; ADR-0021 §7.4): an older build opens the newer database it
 // finds, runs no step, and writes its own records in it; the newer build that comes back runs none
-// either. So a step only adds: stores, indexes that aren't unique, optional fields (the test "a step
-// only adds" holds each one to it). And its readers take a record that no step has touched: a new
-// index lacks those without its field, so it is never the whole list. Raise the version only once
-// the build a rollback returns to has this rule: those before it refuse a newer database.
+// either. So a step only adds, stores and indexes that aren't unique, and leaves every record as it
+// was (the test "a step only adds" holds each one to it, on a filled database).
+//
+// WHAT CAN'T BE LOST GOES IN A NEW STORE, never in a new field of an existing record. An older build
+// writes a record with the fields it knows, so it erases a field that a newer one added: at a start
+// alone for the active account, during playback for progress. It never comes back, as no step runs
+// again. A new field is only for what can be worked out again, and its readers do without it: an
+// index on it lacks the records without it, so it is never the whole list.
+//
+// Raise the version only once the build a rollback returns to has this rule: those before it refuse
+// a newer database.
 //
 // CORE-07a §11: an upgrade that outlived its transaction would leave the database at the new
 // version with part of its schema. The cache rebuilds itself then; the library can't, because that

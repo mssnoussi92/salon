@@ -3,7 +3,7 @@
 // - The databases are the ones that the builds of December 2026 left on the household's devices:
 //   `salon-library` 1, written out below by hand and never edited, `salon-diag` 2, `salon-cache` 1.
 // - "Older" is this build's own code. "Newer" is an invented next version, under the rules of
-//   library-db.ts: it adds a store, an index and a field.
+//   library-db.ts: it adds a store, an index and a field that can be worked out again.
 import {
   LIBRARY_MIGRATIONS,
   LIBRARY_STORES,
@@ -199,6 +199,31 @@ describe('salon-library', () => {
     expect(await newer.query('profiles')).toHaveLength(2);
     expect(await newer.query(LIBRARY_STORES.favourites)).toHaveLength(3);
     expect(await newer.query(LIBRARY_STORES.progress)).toHaveLength(1);
+    newer.close();
+  });
+
+  it('an older build erases a field it does not know, and leaves a new store alone', async () => {
+    await releasedLibrary();
+    const { secrets, favourites } = LIBRARY_STORES;
+    const added = async (tx: Parameters<UpgradeStep>[0]): Promise<void> => {
+      tx.createStore('loginNotes', { keyPath: 'accountId' });
+      for (const store of [secrets, favourites]) {
+        for (const row of await tx.query<object>(store)) await tx.put(store, { ...row, note: 1 });
+      }
+      await tx.put('loginNotes', { accountId: idOf(1), note: 1 });
+    };
+    (await idb.open('salon-library', 2, upgradeInSteps([...LIBRARY_MIGRATIONS, added]))).close();
+    // Through the older build's own code: a new password, a favourite taken out and put back.
+    const older = await startOlder();
+    await older.secrets.set(idOf(1), { username: 'USER1', password: 'PASS2' });
+    for (const on of [false, true]) await older.library.setFavourite(film('1'), on);
+    older.db.close();
+    const newer = await openNewer();
+    expect(await newer.get(secrets, idOf(1))).not.toHaveProperty('note');
+    expect(await newer.get(secrets, idOf(2))).toHaveProperty('note', 1);
+    expect(await newer.get(favourites, film('1').itemKey)).not.toHaveProperty('note');
+    // The rule of library-db.ts: what can't be lost goes in a store of its own.
+    expect(await newer.get('loginNotes', idOf(1))).toEqual({ accountId: idOf(1), note: 1 });
     newer.close();
   });
 

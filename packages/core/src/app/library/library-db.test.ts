@@ -2,7 +2,7 @@
 // after the browser aborted an open (CORE-07a §11, PR #41).
 import { describe, expect, it } from 'vitest';
 import { failureOf, flush } from '../../data/catalogue.test-support.ts';
-import { upgradeInSteps } from '../../data/index.ts';
+import { upgradeInSteps, type UpgradeStep } from '../../data/index.ts';
 import { createMemoryStorage } from '../../data/memory-storage.test-support.ts';
 import { fail, itemKeyOf } from '../../domain/index.ts';
 import type { StorageFactory } from '../../ports/index.ts';
@@ -39,6 +39,75 @@ function failingOpens(failures: Error[]) {
     },
   };
   return { storage, factory, opens: () => opens };
+}
+
+/** Every store of version 1 with records, and three accounts with their logins. */
+const FILLED: Readonly<Record<string, readonly unknown[]>> = {
+  ...VERSION_1_ROWS,
+  ...Object.fromEntries(
+    [LIBRARY_STORES.accounts, LIBRARY_STORES.secrets].map((store) => [
+      store,
+      (VERSION_1_ROWS[store] ?? []).flatMap((row) =>
+        ['1', '2', '3'].map((n) => ({
+          ...(row as object),
+          ...(store === LIBRARY_STORES.accounts
+            ? { id: n.repeat(32), nickname: `Example ${n}`, order: Number(n) }
+            : { accountId: n.repeat(32), secrets: { username: `USER${n}`, password: 'PASS' } }),
+        })),
+      ),
+    ]),
+  ),
+};
+
+/**
+ * Runs `steps` one after the other on a database whose every store has records before each step, and
+ * says what a rollback couldn't live with: a record that is gone or has lost or changed one of its
+ * fields, a unique index, a dropped one. A step that adds a store gives {@link FILLED} its records.
+ */
+async function wrongsOf(steps: readonly UpgradeStep[]): Promise<string[]> {
+  const wrongs: string[] = [];
+  await createMemoryStorage().open('salon-library', steps.length, async (tx) => {
+    const watched: typeof tx = {
+      ...tx,
+      get storeNames() {
+        return tx.storeNames;
+      },
+      createIndex(store, name, spec) {
+        if (spec.unique === true) wrongs.push(`${store}.${name} is unique`);
+        tx.createIndex(store, name, spec);
+      },
+      deleteIndex(store, name) {
+        wrongs.push(`${store}.${name} is dropped`);
+        tx.deleteIndex(store, name);
+      },
+    };
+    for (const step of steps) {
+      const before = new Map<string, readonly object[]>();
+      for (const store of [...tx.storeNames]) {
+        for (const row of FILLED[store] ?? []) await tx.put(store, row);
+        const rows = await tx.query<object>(store);
+        if (rows.length === 0) wrongs.push(`FILLED has no record for ${store}`);
+        before.set(store, JSON.parse(JSON.stringify(rows)) as object[]);
+      }
+      await step(watched);
+      for (const [store, rows] of before) {
+        const after = [...tx.storeNames].includes(store) ? await tx.query<object>(store) : [];
+        const same = (old: object): boolean =>
+          after.some((row) =>
+            Object.entries(old).every(
+              ([field, value]) => JSON.stringify(Reflect.get(row, field)) === JSON.stringify(value),
+            ),
+          );
+        const lost = rows.filter((row) => !same(row)).length;
+        if (lost > 0) {
+          wrongs.push(
+            `${store}: ${String(lost)} of ${String(rows.length)} records lost or changed`,
+          );
+        }
+      }
+    }
+  });
+  return wrongs;
 }
 
 describe('the salon-library schema', () => {
@@ -157,27 +226,79 @@ describe('a rollback, and the way forward (ADR-0021 §7.4)', () => {
     expect(log.lines).toEqual([]);
   });
 
-  it('a step only adds: nothing deleted, no unique index', async () => {
-    const storage = createMemoryStorage();
-    const wrong: string[] = [];
-    await storage.open('salon-library', LIBRARY_MIGRATIONS.length, async (tx) => {
-      const watched: typeof tx = {
-        ...tx,
-        get storeNames() {
-          return tx.storeNames;
-        },
-        deleteStore: (name) => wrong.push(`deletes ${name}`),
-        deleteIndex: (store, name) => wrong.push(`deletes ${store}.${name}`),
-        delete: (store) => Promise.resolve(void wrong.push(`deletes in ${store}`)),
-        clear: (store) => Promise.resolve(void wrong.push(`clears ${store}`)),
-        createIndex(store, name, spec) {
-          if (spec.unique === true) wrong.push(`${store}.${name} is unique`);
-          tx.createIndex(store, name, spec);
-        },
-      };
-      for (const step of LIBRARY_MIGRATIONS) await step(watched);
+  describe('a step only adds', () => {
+    it('is so for every step of this build', async () => {
+      expect(await wrongsOf(LIBRARY_MIGRATIONS)).toEqual([]);
     });
-    expect(wrong).toEqual([]);
+
+    const [first] = LIBRARY_MIGRATIONS;
+    const then = (step: UpgradeStep) => wrongsOf([...(first === undefined ? [] : [first]), step]);
+    const accounts = LIBRARY_STORES.accounts;
+    /** Reads each account, as a step that means well does, and writes what `change` makes of it. */
+    const rewrite =
+      (change: (row: Record<string, unknown>) => object): UpgradeStep =>
+      async (tx) => {
+        for (const row of await tx.query<Record<string, unknown>>(accounts)) {
+          await tx.put(accounts, change(row));
+        }
+      };
+
+    it('takes a step that adds a store, an index and what can be worked out again', async () => {
+      const wrongs = await then(async (tx) => {
+        tx.createStore('later', { keyPath: 'key' });
+        await tx.put('later', { key: 'a' });
+        tx.createIndex(accounts, 'by_colour', { keyPath: 'colour' });
+        await rewrite((row) => ({ ...row, colour: 'plum' }))(tx);
+      });
+      expect(wrongs).toEqual([]);
+    });
+
+    it.each<[string, UpgradeStep, string]>([
+      [
+        'deletes the accounts it reads',
+        async (tx) => {
+          for (const { id } of await tx.query<{ id: string }>(accounts)) {
+            await tx.delete(accounts, id);
+          }
+        },
+        'accounts: 3 of 3 records lost or changed',
+      ],
+      [
+        'empties the logins',
+        (tx) => tx.clear(LIBRARY_STORES.secrets),
+        'secrets: 3 of 3 records lost or changed',
+      ],
+      [
+        'drops a store',
+        (tx) => Promise.resolve(tx.deleteStore(LIBRARY_STORES.progress)),
+        'progress: 1 of 1 records lost or changed',
+      ],
+      [
+        'changes a field',
+        rewrite((row) => ({ ...row, nickname: '' })),
+        'accounts: 3 of 3 records lost or changed',
+      ],
+      [
+        'renames a field',
+        rewrite(({ order, ...row }) => ({ ...row, rank: order })),
+        'accounts: 3 of 3 records lost or changed',
+      ],
+      [
+        'makes a unique index',
+        (tx) => {
+          tx.createIndex(accounts, 'one', { keyPath: 'id', unique: true });
+          return Promise.resolve();
+        },
+        'accounts.one is unique',
+      ],
+      [
+        'drops an index',
+        (tx) => Promise.resolve(tx.deleteIndex(accounts, LIBRARY_INDEXES.byOrder)),
+        'accounts.by_order is dropped',
+      ],
+    ])('refuses one that %s', async (_what, step, wrong) => {
+      expect(await then(step)).toEqual([wrong]);
+    });
   });
 });
 
