@@ -305,7 +305,7 @@ export function createMovieDetailModel(
     const across = ctx.services.across?.loaded() ?? null;
     const card = across?.cardMemory.of(itemKey);
     if (across === null || card === undefined) return false;
-    if (across.cards.begun(card)?.copy.itemKey !== itemKey) return false;
+    if (across.cards.begun(card)?.copy?.itemKey !== itemKey) return false;
     handoff.item = film;
     handoff.account = accountId;
     handoff.list = list;
