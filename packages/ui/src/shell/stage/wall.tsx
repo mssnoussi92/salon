@@ -63,6 +63,9 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
     const wall = column?.parentElement?.parentElement;
     if (!el || !column || !wall || size === 'code') return undefined;
     const steps = size === 2 ? SECTION_TITLE : top === 660 ? SERIES_TITLE : ONE_TITLE;
+    /** The words' box as the last fit left it: measured again only when something else changed it. */
+    let fitted = '';
+    const boxOf = (): string => `${String(column.offsetWidth)} ${String(column.offsetHeight)}`;
     const fit = (): void => {
       // Arabic letters go higher and lower, and are joined (05 §7.8). `:dir()` is too new for the floor.
       const tall = getComputedStyle(el).direction === 'rtl' && styles.arabic;
@@ -74,12 +77,16 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
         const room = wall.getBoundingClientRect().bottom - column.getBoundingClientRect().bottom;
         if (whole && room >= CLEAR) break;
       }
+      fitted = boxOf();
     };
     fit();
     // The font may come after the first paint, and the window changes its size.
-    void document.fonts?.ready.then(fit);
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(fit);
     if (typeof ResizeObserver !== 'function') return undefined;
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      // It calls once as it begins, with the size just fitted.
+      if (boxOf() !== fitted) fit();
+    });
     observer.observe(column);
     return () => observer.disconnect();
   }, [says, size, top]);
