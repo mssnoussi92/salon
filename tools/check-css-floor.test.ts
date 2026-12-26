@@ -149,7 +149,7 @@ describe('checkCssFloor', () => {
     expect(main([dir])).toBe(1);
     expect(err).toHaveBeenLastCalledWith(
       expect.stringMatching(
-        /^css floor: 1 selector\(s\) that Chromium 79 drops with their rule\n {2}assets\/index-a\.css: :is\(\)/,
+        /^css floor: 1 selector\(s\) or media queries that Chromium 79 drops with their rules\n {2}assets\/index-a\.css: :is\(\)/,
       ),
     );
 
