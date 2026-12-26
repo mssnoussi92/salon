@@ -808,6 +808,7 @@ infra/
 │   ├── 01-preflight.sh … 12b-finish.sh   one script per step (§8.2)
 │   ├── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
 │   ├── v0.2/E3a-tmdb-backup.sh, E3b-tmdb.sh   the place of the film database's key (§8.5)
+│   ├── v0.2/M1-tmdb-share.sh     a read-only measure, sent by bin/tmdb-share.sh (CMP-06)
 │   └── build/B1-build-ct.sh       CT 112 (§8.4)
 ├── proxmox/
 │   ├── lxc-110.conf.reference     expected `pct config 110` (§1.2)
