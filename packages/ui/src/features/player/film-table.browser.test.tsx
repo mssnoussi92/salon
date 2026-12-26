@@ -497,6 +497,11 @@ describe('the TV: one line of keys at the table’s foot, in French', () => {
         expect(playing.top).toBeGreaterThan(height * 0.6);
         await fail(scene, [1, 2, 3]);
         oneLine();
+        if (what !== 'live') {
+          // There is room: ⋯ says its word too (the last key's waiting ring isn't too long a line).
+          const more = keysNow().pop();
+          expect(more?.width).toBeGreaterThan((more?.height ?? 0) * 1.3);
+        }
         // What happened stands over the keys, whole, every account by its name.
         const top = Math.min(...keysNow().map((key) => key.top));
         const stops = [...table.querySelectorAll('li')];

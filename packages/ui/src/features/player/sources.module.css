@@ -241,8 +241,8 @@
 /* In the TV's own sheet, whose rows and rhythm are the kit's (side-sheet.tsx). */
 :root[data-ui='tv'] .subtitle,
 :root[data-ui='tv'] .foot {
-  padding-inline-start: 0;
-  padding-inline-end: 0;
+  padding-inline-start: 1.75rem;
+  padding-inline-end: 1.75rem;
 }
 
 :root[data-ui='tv'] .subtitle {

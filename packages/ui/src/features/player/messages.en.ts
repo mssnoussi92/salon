@@ -47,7 +47,6 @@ export const playerEn = {
    * The channel watched before this one (US-22; 05 §4.11.3 "Previous channel", §4.11.4 "◄ Previous"):
    * named apart from ▼, the previous channel in the list. Its accessible name names the channel.
    */
-  'player.channel.last.to': (name: string) => `Last channel: ${isolate(name)}`,
   /**
    * The live table on the phone, the Fold and the laptop (UI-18; 05 §4.11.4): the last channel's key
    * ("Back to" over the name), the short words of its keys, and the rocker.

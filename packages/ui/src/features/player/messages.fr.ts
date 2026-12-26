@@ -28,7 +28,6 @@ export const playerFr = {
   'player.more': 'Plus d’actions',
   'player.channel.up': 'Chaîne suivante',
   'player.channel.down': 'Chaîne précédente',
-  'player.channel.last.to': (name: string) => `Dernière chaîne : ${isolate(name)}`,
   'player.table.back': 'Revenir à',
   'player.table.back.to': (name: string) => `Revenir à ${isolate(name)}`,
   'player.table.list': 'Liste',

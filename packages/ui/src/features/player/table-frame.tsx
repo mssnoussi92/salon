@@ -54,7 +54,11 @@ function useOneLine(model: PlayerModel, on: boolean): RefObject<HTMLDivElement> 
     const fit = (): void => {
       if (gone) return;
       row.removeAttribute('data-tight');
-      if (row.scrollWidth > row.clientWidth + 1) row.setAttribute('data-tight', '');
+      // Not `scrollWidth`: it counts the ring that waits around the last key.
+      const last = [...row.querySelectorAll('button')].pop();
+      if (!last) return;
+      const end = last.getBoundingClientRect().right;
+      if (end > row.getBoundingClientRect().right + 1) row.setAttribute('data-tight', '');
     };
     fit();
     if (document.fonts?.status === 'loading') void document.fonts.ready.then(fit);
