@@ -210,17 +210,6 @@ describe('chips and badges (05 §2.3, §4.18)', () => {
       ),
     ).toBeNull();
   });
-
-  it('watched with its word (US-31, 05 §4.9 "✓ Watched"): the tick a shape, the word said once', () => {
-    k = kit('fr');
-    k.show(<WatchedBadge word class="extra" />);
-    const mark = byClass(k.host, badgeStyles, 'watchedMark');
-    expect(mark?.classList.contains('extra')).toBe(true);
-    expect(byClass(mark ?? k.host, badgeStyles, 'watched')?.querySelector('svg')).not.toBeNull();
-    expect(mark?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(byClass(mark ?? k.host, badgeStyles, 'watchedWord')?.textContent).toBe('Vu');
-    expect(spokenText(k.host)).toBe('Vu');
-  });
 });
 
 describe('PosterCard and ContinueCard', () => {

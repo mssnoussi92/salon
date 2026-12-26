@@ -1,5 +1,5 @@
 // List rows (UI-02b; 05 §3.3, §4.4, §4.6, §4.9, §4.12, §4.12.2, §4.17, §7.3, §8.1): ChannelRow
-// (+ star), EpisodeRow, CategoryRow, AccountRow, CheckRow (tiles of a VirtualList, which hands
+// (+ star), CategoryRow, AccountRow, CheckRow (tiles of a VirtualList, which hands
 // them their `control`), SettingsRow and OrderRow (standalone), and RowSkeleton. Focused: the ring
 // and the linen fill (TV); open: the lamp's dot and semibold words; provider text in `<bdi>`
 // inside a line that follows the interface direction, so the rows line up (05 §7.6).
@@ -9,22 +9,13 @@ import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FocusZone } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import { Artwork } from './artwork.tsx';
-import {
-  LanguageChips,
-  PlayabilityBadge,
-  StatusBadge,
-  WatchedBadge,
-  type PlayabilityBadgeProps,
-  type StatusBadgeProps,
-} from './badges.tsx';
+import { LanguageChips, StatusBadge, type StatusBadgeProps } from './badges.tsx';
 import { Button, useReason } from './button.tsx';
 import { Switch } from './choice.tsx';
 import { cx, useControl, type ControlBinding, type FocusableProps } from './control.ts';
 import { Plate } from './plate.tsx';
 import styles from './rows.module.css';
 import { Skeleton } from './spinner.tsx';
-import { Thread } from './thread.tsx';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 const { truncate, visuallyHidden, tabularNums } = UTILITY_CLASSES;
@@ -105,97 +96,6 @@ export function ChannelRow(props: ChannelRowProps) {
         </button>
       )}
     </span>
-  );
-}
-
-export interface EpisodeRowProps {
-  readonly control: ControlBinding;
-  /** "4. The Episode Title" (provider text). */
-  readonly title: string;
-  /** "48 min". */
-  readonly duration?: string;
-  /** Two lines, then an ellipsis (05 §3.3). */
-  readonly plot?: string;
-  /** The still (16:9); omitted or failed: the ornament. */
-  readonly still?: string;
-  /** Watch progress from 0 to 1: the thread under the words (05 §4.9). Ignored once watched. */
-  readonly progress?: number;
-  /**
-   * What the thread says: "12:30 of 44:00", or "In progress" when the duration isn't known. At the end
-   * of the title line; on the phone, after it (05 §4.9 wireframes). Ignored once watched.
-   */
-  readonly progressText?: string;
-  /** "✓ Watched" at the end of the title line; the tick alone on the phone (05 §4.9). */
-  readonly watched?: boolean;
-  /**
-   * The playability badge (US-28: "MKV · May not play on this device"), after the duration; on the
-   * phone `brief`, between the duration and the plot.
-   */
-  readonly badge?: PlayabilityBadgeProps;
-  readonly onSelect?: () => void;
-}
-
-/**
- * An episode: still, title, duration, two lines of plot, and its marker (05 §3.3, §4.9): "✓ Watched"
- * at the end of the title line, or "12:30 of 44:00" there and the thread under the words.
- * The phone keeps the title line for the title (one line while started) and the tick, and puts the
- * words after the thread: "▓▓▓▓▓░░░░░ 12:30 of 44:00". Each status is a shape and a word (05 §2.3).
- * The playability badge (US-28) follows the duration on its line.
- */
-export function EpisodeRow(props: EpisodeRowProps) {
-  const watched = props.watched === true;
-  const progress = watched ? undefined : props.progress;
-  const text = watched ? undefined : props.progressText;
-  const started = progress !== undefined || text !== undefined;
-  const { badge } = props;
-  return (
-    <button
-      {...props.control}
-      type="button"
-      class={cx(styles.row, styles.episode, started && styles.started, ...CONTROL)}
-      onClick={() => props.onSelect?.()}
-    >
-      <span class={styles.words}>
-        <span class={styles.titleRow}>
-          <ProviderText text={props.title} as="span" class={cx(styles.line, truncate)} />
-          {watched && <WatchedBadge word class={styles.mark} />}
-          {text !== undefined && (
-            <span class={cx(styles.mark, styles.markText, tabularNums)}>{text}</span>
-          )}
-        </span>
-        {(props.duration !== undefined || badge !== undefined) && (
-          <span class={styles.facts}>
-            {props.duration !== undefined && (
-              <span
-                class={cx(
-                  styles.secondary,
-                  (props.plot !== undefined || badge !== undefined) && styles.beforePlot,
-                )}
-              >
-                {props.duration}
-              </span>
-            )}
-            {badge !== undefined && (
-              <span class={styles.flag}>
-                <PlayabilityBadge {...badge} />
-              </span>
-            )}
-          </span>
-        )}
-        {props.plot !== undefined && (
-          <ProviderText text={props.plot} as="span" class={cx(styles.secondary, styles.plot)} />
-        )}
-        {started && (
-          <span class={cx(styles.barLine, progress === undefined && styles.noBar)}>
-            {progress !== undefined && <Thread at={progress} size="small" class={styles.thread} />}
-            {text !== undefined && <span class={cx(styles.barText, tabularNums)}>{text}</span>}
-          </span>
-        )}
-      </span>
-      <span class={styles.still}>
-        <Artwork name={props.title} shape="wide" width={300} height={169} src={props.still} />
-      </span>
-    </button>
   );
 }
 
@@ -530,8 +430,8 @@ function OrderLine(props: { id: string; position: string; label: string; lang?: 
 }
 
 export interface RowSkeletonProps {
-  /** The art at the row's start: a logo (channels), a still (episodes), a tick box (S20), none. */
-  readonly art?: 'logo' | 'still' | 'tick';
+  /** The art at the row's start: a logo (channels), a tick box (S20), none. */
+  readonly art?: 'logo' | 'tick';
 }
 
 /** A row's skeleton in its final shape, never focusable (05 §4.15.1, §8.1 "skeleton row"). */

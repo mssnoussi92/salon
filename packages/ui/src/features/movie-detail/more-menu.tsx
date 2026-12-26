@@ -1,19 +1,12 @@
-// ⋯ More (05 §4.5, §4.8, §4.9, §5.8, §8.2 "Select / OptionsMenu: ⋯ menus"): the rare actions of a
-// film, a series or a Continue watching card, in a menu of actions (`role="menu"`, each an icon and
-// a label, as a menu's option looks). A panel the shell centres on TV and desktop, the kit's Sheet
-// on touch; the focus starts on the first action and stays inside (US-11 AC3); Back and ✕ close
-// it, and the focus goes back to its opener. An action closes it first, then acts.
-// US-40 puts "Remove from Continue watching" in it, US-45a "Copy stream link" before it on the
-// desktop, US-45d "Open in another app" first on an Android phone or tablet; the player's ⋯ More
-// (US-45d) opens the same menu (`openActionMenu`).
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button } from '../../components/button.tsx';
+// A menu of actions (05 §4.5, §5.8, §8.2 "Select / OptionsMenu: ⋯ menus"): the rare actions of a Continue
+// watching card, of an account, of the player (`role="menu"`, each an icon and a label, as a menu's option
+// looks). A panel the shell centres on TV and desktop, the kit's Sheet on touch; the focus starts on the
+// first action and stays inside (US-11 AC3); Back and ✕ close it, and the focus goes back to its opener. An
+// action closes it first, then acts. The film's and the series' pages have a side sheet (./more-sheet.tsx).
 import { cx, useControl } from '../../components/control.ts';
 import { Sheet } from '../../components/overlays.tsx';
 import { Icon, type IconName } from '../../icons/index.ts';
-import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp, useUiMode } from '../../shell/context.ts';
-import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { FocusZone } from '../../shell/focus/index.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
 import styles from './more-menu.module.css';
@@ -107,115 +100,4 @@ export function openActionMenu(overlays: Overlays, spec: ActionMenuSpec): () => 
       />
     ),
   });
-}
-
-/** What a detail page's ⋯ More needs (05 §4.8, §4.9). At least one of its entries is given. */
-interface MoreProps {
-  /** The menu's focus ID. */
-  readonly menu: string;
-  /** The film's or the series' name. */
-  readonly title: string;
-  /** The first action's ID (Resume, then Play): where the focus goes once the record is gone. */
-  readonly first: string;
-  /**
-   * "Open in another app" (US-45d, an Android phone or tablet) and "Copy stream link" (US-45a, the
-   * desktop), first in the menu (05 §4.8: "Open in another app (CHiQ) or Copy stream link
-   * (desktop), Remove from Continue watching"), where the device offers them.
-   */
-  readonly openApp?: () => void;
-  readonly copyLink?: () => void;
-  /** Takes the item out of Continue watching (US-40 AC4); resolves with whether it went. */
-  readonly remove?: () => Promise<boolean>;
-  /** At the end of ‹ Back's line (the phone, 05 §4.8 and §4.9 phone wireframes): no fill. */
-  readonly ghost: boolean;
-}
-
-/** ⋯'s focus ID on both pages. */
-const MORE_ID = 'options';
-
-/**
- * A detail page's ⋯ More (05 §4.8, §4.9 `[ ⋯ ]`), named "More actions": "Open in another app"
- * (US-45d), "Copy stream link" (US-45a) and "Remove from Continue watching" (US-40 AC4), a panel on
- * TV and desktop, the Sheet on
- * touch (05 §8.2). Once the record is gone, ↺ Start over leaves with it, and ⋯ too when it held
- * nothing else; then the focus goes to the first action if it was still on ⋯ or the engine had
- * rescued it to ☆ Favourite (anywhere else, the user moved it). Not sooner: the menu's trap holds
- * the focus until it goes.
- */
-export function MoreButton(props: MoreProps) {
-  const { t } = useTranslator();
-  const { overlays } = useApp();
-  const { engine, scoped } = useFocusEngine();
-  const mode = useUiMode();
-  const [expanded, setExpanded] = useState(false);
-  const { openApp, copyLink, remove } = props;
-  // Open in another app and Copy stream link open their dialogs once the menu has gone (within the
-  // press: the other app opens from the user's tap only), so ⋯ is the dialog's opener and takes the
-  // focus back when it closes (the menu's item would be gone by then).
-  const afterMenu = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (expanded) return;
-    const act = afterMenu.current;
-    afterMenu.current = null;
-    act?.();
-  }, [expanded]);
-  const stays = openApp !== undefined || copyLink !== undefined;
-  const refocus = (gone: boolean): void => {
-    const at = engine.focused.get()?.id;
-    // ⋯ stays while it still holds another app or the link: the focus stays on it.
-    if (gone && !stays && (at === scoped(MORE_ID) || at === scoped('favourite'))) {
-      engine.focus(scoped(props.first));
-    }
-  };
-  const actions: MenuAction[] = [];
-  if (openApp !== undefined) {
-    actions.push({
-      key: 'app',
-      label: t('link.app'),
-      icon: 'external-app',
-      onPress: () => {
-        afterMenu.current = openApp;
-      },
-    });
-  }
-  if (copyLink !== undefined) {
-    actions.push({
-      key: 'link',
-      label: t('link.copy'),
-      icon: 'copy',
-      onPress: () => {
-        afterMenu.current = copyLink;
-      },
-    });
-  }
-  if (remove !== undefined) {
-    actions.push({
-      key: 'remove',
-      label: t('movie.continue.remove'),
-      icon: 'close',
-      onPress: () => void remove().then(refocus),
-    });
-  }
-  const open = (): void => {
-    setExpanded(true);
-    openActionMenu(overlays, {
-      id: props.menu,
-      title: props.title,
-      sheet: mode === 'touch',
-      onClose: () => setExpanded(false),
-      actions,
-    });
-  };
-  return (
-    <Button
-      id={MORE_ID}
-      label={t('movie.actions')}
-      icon="more"
-      iconOnly
-      haspopup="menu"
-      expanded={expanded}
-      variant={props.ghost ? 'ghost' : 'secondary'}
-      onPress={open}
-    />
-  );
 }
