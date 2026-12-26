@@ -21,7 +21,7 @@ import tvStyles from '../../shell/tv/tv.module.css';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
-import { isFavourites } from './lists.ts';
+import { isWhole, useCategoryName } from './entries.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import { nowNextAt } from './programmes.ts';
 
@@ -223,6 +223,7 @@ export function LiveWall<E extends LiveEntry, R>(props: {
   const { clock } = useApp();
   const { engine, scoped } = useFocusEngine();
   const { t, format } = useTranslator();
+  const nameOf = useCategoryName();
   const host = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<R | undefined>(undefined);
   const wall = useMemo(() => {
@@ -233,20 +234,29 @@ export function LiveWall<E extends LiveEntry, R>(props: {
       const on = at?.id === scoped(list) ? at.index : undefined;
       return model.channels.get()[on ?? model.entryIndex()];
     };
+    /** The row to the other list, with the remote on it: too long for the rail, and OK alone opens it. */
+    const way = (): E | undefined => {
+      const at = engine.focused.get();
+      const rail = model.rail.get();
+      if (at?.id !== scoped('rail') || at.index === undefined || rail.s !== 'ready')
+        return undefined;
+      const entry = rail.shown[at.index];
+      return entry?.salon?.isWay === true ? entry : undefined;
+    };
     /** What the wall says of the channels; `late`: they have been loading for a while. */
     const what = (late: boolean): WallWords => {
+      const other = way();
+      if (other !== undefined) return { title: nameOf(other), facts: t('live.salon.way') };
       const entry = model.selected.get();
-      const category =
-        entry === null
-          ? t('header.tab.live')
-          : isFavourites(entry)
-            ? t('live.favourites')
-            : entry.name;
+      const category = entry === null ? t('header.tab.live') : nameOf(entry);
       const list = model.list.get();
       const now = row();
       if (now === undefined || engine.focused.get()?.id === scoped('rail')) {
         if (list.s === 'ready') {
-          const count = t('live.count', list.channels.length);
+          const here = t('live.count', list.channels.length);
+          const count = isWhole(model.across?.salon?.reading.get())
+            ? here
+            : t('live.salon.count.more', here);
           const spans = model.across?.spans.get() ?? 1;
           return {
             title: category,
@@ -277,7 +287,7 @@ export function LiveWall<E extends LiveEntry, R>(props: {
       return { title, facts: [facts, whose].filter((words) => words !== '').join(' · ') };
     };
     return { row, say, loading };
-  }, [model, from, engine, scoped, t, format]);
+  }, [model, from, engine, scoped, t, format, nameOf]);
 
   useLayoutEffect(() => {
     const board = new WallBoard(clock, 1024, false);
@@ -315,6 +325,7 @@ export function LiveWall<E extends LiveEntry, R>(props: {
       model.channels,
       model.programmes,
       model.now,
+      ...(model.across?.salon === undefined ? [] : [model.across.salon.reading]),
     ].map((store: ReadableStore<unknown>) => store.subscribe(follow));
     return () => {
       stops.forEach((stop) => stop());

@@ -61,7 +61,7 @@ export interface LiveAccounts {
   readonly lists: () => Promise<GroupedLists | null>;
   /**
    * Salon's own categories, a chunk of their own; null with one saved account, or when it didn't
-   * load: the rail is then the providers'. Asked for by the looks that draw them. Never rejects.
+   * load: the rail is then the providers'. Never rejects.
    */
   readonly salon?: () => Promise<SalonLive | null>;
   /** Two or more accounts are saved: a screen loaded without the lists loads again. */

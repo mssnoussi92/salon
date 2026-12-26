@@ -107,6 +107,8 @@ export interface CategoryRowProps {
   readonly icon?: IconName;
   /** The open category: the lamp's dot and `aria-current` (05 §2.8). */
   readonly selected?: boolean;
+  /** A row under another one, set in: a country of the entry above (US-72). */
+  readonly under?: boolean;
   /** Its list is refreshing: a dot, "Refreshing" for screen readers (05 §8.1). */
   readonly refreshing?: boolean;
   readonly onSelect?: () => void;
@@ -120,7 +122,7 @@ export function CategoryRow(props: CategoryRowProps) {
     <button
       {...props.control}
       type="button"
-      class={cx(styles.row, styles.category, ...CONTROL)}
+      class={cx(styles.row, styles.category, props.under === true && styles.under, ...CONTROL)}
       aria-current={selected ? 'true' : undefined}
       onClick={() => props.onSelect?.()}
     >
