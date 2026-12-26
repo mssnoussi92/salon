@@ -1,7 +1,7 @@
 // Movies and Series browse (US-26; 05 §4.7, screen S11: "Movies and Series share one template"):
 // one FeatureModule per section, with the section's own screen (`/movies`, top-level, the header's
 // tab, UI-07) and the same screen opened on a category (`/movies/c/:catId`, 03 §3.6). The screen is
-// a lazy chunk (04 B7): this entry stays in the first download, so it holds the route table and the
+// a lazy chunk (04 B7), the look its device draws (./views.ts): this entry stays in the first download, so it holds the route table and the
 // sort memory. Series (US-32) is the same template on `/series`, with its own words and kind: its
 // categories and one category's series (`get_series_categories`, `get_series&category_id`), its
 // own sort order and its own place; a chosen series opens US-33's page through `details`. With two
@@ -9,8 +9,8 @@
 import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createSortMemory } from './sort-memory.ts';
-import { tvHalf } from './tv-half.ts';
 import type { BrowseDeps, BrowseSection, BrowseShared, SortMemory } from './types.ts';
+import { viewOf } from './views.ts';
 
 export type {
   BrowseAccount,
@@ -37,21 +37,28 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       (memory ??= createSortMemory({ active: deps.session.active, prefs: deps.prefs, clock })),
     visits: {},
   };
-  const screen = acrossAccounts((ctx) =>
-    Promise.all([
-      import('./browse-screen.tsx'),
-      ctx.ui.mode.get() === 'tv' ? tvHalf.load() : undefined,
-    ]).then(([m]) => m.browseScreen(shared, section)),
-  );
+  const screen = acrossAccounts(async (ctx) => {
+    const look = viewOf(ctx.ui.mode.get());
+    await look.load();
+    const parts = look.views.get();
+    if (parts === null) throw new Error('Movies and Series have no look');
+    return parts.browseScreen(shared, section, viewOf);
+  });
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {
     delete shared.visits[section.kind];
   };
+  const route = {
+    section: section.section,
+    stage: { tableTop: 270 },
+    touchLight: 'section',
+    ...screen,
+  } as const;
   return {
     id: section.section,
     routes: [
-      { pattern: section.path, topLevel: true, section: section.section, ...screen, forget },
-      { pattern: `${section.path}/c/:catId`, section: section.section, ...screen },
+      { pattern: section.path, topLevel: true, ...route, forget },
+      { pattern: `${section.path}/c/:catId`, ...route },
     ],
   };
 }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../i18n/en.ts';
 import { installDom, pageElements, type Dom } from '../../virtual/test-support.tsx';
 import { wordsFor } from '../errors/test-support.ts';
+import { liveFr } from '../live/messages.fr.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
@@ -61,21 +62,11 @@ function lists(
 const titles = (b: Browse): string[] =>
   b.posters().map((poster) => poster.querySelector('[dir="auto"]')?.textContent ?? '');
 
-const heading = (b: Browse): string | null | undefined =>
-  b.host.querySelector('main h1')?.textContent;
-
-/** The toolbar's Select by its label (Sort, or the phone's Category). */
-function select(b: Browse, label: string): HTMLButtonElement {
-  const found = [...b.host.querySelectorAll('main button[aria-haspopup="menu"]')].find(
-    (button) => button.textContent?.includes(label) === true,
-  );
-  if (!(found instanceof HTMLButtonElement)) throw new Error(`no ${label} ▾`);
-  return found;
-}
+const heading = (b: Browse): string => b.heading();
 
 /** Opens Sort ▾ and chooses `name`. */
 async function sortBy(b: Browse, name: string): Promise<void> {
-  sync(() => select(b, browseEn['browse.sort']).click());
+  sync(() => b.select(browseEn['browse.sort']).click());
   const option = [...document.querySelectorAll('[role="menu"] button')].find(
     (button) => button.textContent?.includes(name) === true,
   );
@@ -85,7 +76,7 @@ async function sortBy(b: Browse, name: string): Promise<void> {
 }
 
 describe('the Series tab (US-32 AC1)', () => {
-  it('lists the series categories, then only the first category’s series, the rail in focus', async () => {
+  it('lists the series categories, then only the first category’s series, the focus on the first', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue, sections: [SERIES] });
     expect(catalogue.categories).toHaveBeenCalledExactlyOnceWith('series', {
@@ -99,14 +90,15 @@ describe('the Series tab (US-32 AC1)', () => {
     expect(b.rows()[0]?.getAttribute('aria-current')).toBe('true');
     expect(titles(b)).toEqual(['Series 1', 'Series 2', 'Series 3', 'Series 4']);
     expect(heading(b)).toBe('Category 1 · 4 series');
-    expect(b.focused()).toBe('rail');
+    expect(b.focused()).toBe('grid-100-provider');
     // The header's Series tab is the selected one (UI-07).
     expect(b.button('Series').getAttribute('aria-current')).toBe('page');
   });
 
-  it('the rail selects on focus after 350 ms; OK moves into the grid, Up reaches Sort', async () => {
+  it('the rail selects on focus after 350 ms; OK moves into the grid, Up reaches the wall’s Sort', async () => {
     const catalogue = lists();
     const b = await startBrowse({ catalogue, sections: [SERIES] });
+    b.press('left');
     b.press('down');
     b.clock.advance(350);
     await settle();
@@ -115,7 +107,7 @@ describe('the Series tab (US-32 AC1)', () => {
     await settle();
     expect(b.focused()).toBe('grid-101-provider');
     b.press('up');
-    expect(b.focused()).toBe('sort');
+    expect(b.focused()).toBe('wall/sort');
     expect(catalogue.items).toHaveBeenCalledTimes(2);
   });
 
@@ -199,8 +191,8 @@ describe('the words of series', () => {
       locale: 'fr-FR',
       uiMode: 'touch',
     });
-    expect(c.text()).toContain('3 séries');
-    sync(() => select(c, browseFr['browse.category']).click());
+    expect(c.heading()).toBe('Category 1 · 3 séries');
+    sync(() => c.button(liveFr['live.category.all']).click());
     await settle();
     expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
       browseFr['browse.series.categories'],
@@ -275,6 +267,7 @@ describe('Movies and Series side by side', () => {
     const catalogue = lists(categories(3, 'series'), seriesList(8));
     const b = await startBrowse({ catalogue, sections: [MOVIES, SERIES] });
     // Movies: the second category, its third film.
+    b.press('left');
     b.press('down');
     b.press('ok');
     await settle();
@@ -282,6 +275,7 @@ describe('Movies and Series side by side', () => {
     b.press('right');
     // Series: the third category, its second series.
     await b.open('/series');
+    b.press('left');
     b.press('down');
     b.press('down');
     b.press('ok');
@@ -326,7 +320,7 @@ describe('Movies and Series side by side', () => {
     await sortBy(b, browseEn['browse.sort.az']);
     expect(titles(b)).toEqual(['Alpha', 'Bravo']);
     await b.open('/movies');
-    expect(select(b, browseEn['browse.sort']).textContent).toContain(
+    expect(b.select(browseEn['browse.sort']).textContent).toContain(
       browseEn['browse.sort.provider'],
     );
     await sortBy(b, browseEn['browse.sort.rating']);
@@ -337,7 +331,7 @@ describe('Movies and Series side by side', () => {
       updatedAt: expect.any(Number) as number,
     });
     await b.open('/series');
-    expect(select(b, browseEn['browse.sort']).textContent).toContain(browseEn['browse.sort.az']);
+    expect(b.select(browseEn['browse.sort']).textContent).toContain(browseEn['browse.sort.az']);
     expect(titles(b)).toEqual(['Alpha', 'Bravo']);
   });
 });

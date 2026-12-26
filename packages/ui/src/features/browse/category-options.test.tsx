@@ -1,9 +1,9 @@
 // Movies' and Series' category options (US-63b; US-48 AC1–AC3; 05 §4.7, §4.16, §5.8): ⋯ after
-// Sort ▾ in the toolbar (keys, the mouse) and at the end of the phone's Category ▾ line, a right
-// click on a rail category, a long press in the phone's category sheet; Hide this category writes
+// Sort ▾ (keys, the mouse), the Hide row of the title line's ⋯ on touch, a right click on a rail
+// category, a long press in the phone's whole list; Hide this category writes
 // the override through CORE-18b's ContentLanguageService and selects the next category; with every
 // category hidden, Content languages leads to Settings (05 §4.15.2). The real shell, focus engine
-// and virtualiser; placeholders only. The phone header's boxes: browse-layout.browser.test.tsx.
+// and virtualiser; placeholders only.
 import { createContentLanguageService, type ContentLanguageService } from '@salon/core/app';
 import type { Category } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
@@ -13,6 +13,7 @@ import { LONG_PRESS_MS } from '../home/long-press.ts';
 import { languagesEn } from '../languages/messages.en.ts';
 import { LIBRARY, memoryLibrary, type MemoryLibrary } from '../languages/test-support.tsx';
 import { manualClock } from '../player/test-support.tsx';
+import { liveEn } from '../live/messages.en.ts';
 import { SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
@@ -71,7 +72,7 @@ const menuItem = (text: string): HTMLElement => {
 };
 const options = (b: Browse): HTMLButtonElement | null =>
   b.host.querySelector<HTMLButtonElement>(
-    `main button[aria-label="${languagesEn['languages.options']}"]`,
+    `button[aria-label="${languagesEn['languages.options']}"]`,
   );
 
 /** A finger on `target` (touch), as the browser sends it. */
@@ -173,6 +174,7 @@ describe('the mouse (05 §4.16)', () => {
     const { b } = await start({ catalogue: lists(categories(2)) });
     sync(() => b.rows()[1]?.click());
     await settle();
+    expect(selected(b)).toBe('Category 2');
     sync(() => options(b)?.click());
     await settle();
     sync(() => menuItem(languagesEn['languages.options.hide']).click());
@@ -183,15 +185,18 @@ describe('the mouse (05 §4.16)', () => {
 });
 
 describe('touch (05 §5.8)', () => {
-  it('⋯ at the end of the Category ▾ line; a long press in the sheet opens a category’s options', async () => {
+  it('⋯ hides the open category; the next one opens', async () => {
     const { b, prefs } = await start({ uiMode: 'touch' });
-    expect(options(b)).not.toBeNull();
-    // On Category ▾'s line, not the count's (US-63b review: there it cut the count and Sort ▾).
-    const line = options(b)?.parentElement?.parentElement;
-    expect(line?.textContent).toContain(browseEn['browse.category']);
-    expect(line?.textContent).not.toContain(browseEn['browse.sort']);
-    const category = [...b.host.querySelectorAll('main button[aria-haspopup="menu"]')][0];
-    sync(() => (category as HTMLButtonElement).click());
+    await b.more(languagesEn['languages.options.hide']);
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(prefs.overrides().get('movie:100')).toBe('hide');
+    expect(b.heading()).toContain('Category 2');
+  });
+
+  it('a long press in the whole list opens a category’s options', async () => {
+    const { b, prefs } = await start({ uiMode: 'touch' });
+    sync(() => b.button(liveEn['live.category.all']).click());
     await settle();
     const row = b.rows()[1];
     if (row === undefined) throw new Error('no second category in the sheet');
@@ -208,21 +213,6 @@ describe('touch (05 §5.8)', () => {
     sync(() => hide.click());
     await settle();
     expect(prefs.overrides().get('movie:101')).toBe('hide');
-  });
-
-  it('keys on the two-line header (a narrow window): Right from Category ▾ to ⋯, Down to Sort ▾', async () => {
-    const { b } = await start({ uiMode: 'touch' });
-    // The screen's scope, from what has the focus on arrival.
-    const scope = b.engine.focused.get()?.id.split('/')[0] ?? '';
-    sync(() => b.engine.focus(`${scope}/category`));
-    expect(b.focused()).toBe('category');
-    b.press('right');
-    expect(b.focused()).toBe('options');
-    b.press('down');
-    expect(b.focused()).toBe('sort');
-    // Up comes back to the line's last focus.
-    b.press('up');
-    expect(b.focused()).toBe('options');
   });
 });
 
