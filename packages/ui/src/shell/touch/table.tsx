@@ -44,23 +44,34 @@ function useTableLayout(): TableLayout {
 
 /**
  * The slot's main key, painted with the lamp's three stops (05 §2.16): its icon and word, the hour it
- * ends at its end, the thread along its foot. At the side it is its icon, named in full.
+ * ends at its end, the thread along its foot. At the side it is its icon, named in full, its words small
+ * under it where no tabs need the room.
  */
-function MainKey({ slotKey, alone }: { readonly slotKey: SlotKey; readonly alone: boolean }) {
-  const { id, label, note, progress, icon = 'check' } = slotKey;
+function MainKey(props: {
+  readonly slotKey: SlotKey;
+  readonly words: 'beside' | 'under' | 'none';
+}) {
+  const { slotKey, words } = props;
+  const alone = words !== 'beside';
+  const { id, label, name = label, note, progress, icon = 'check' } = slotKey;
   const ref = useControl(id, { order: 0 });
-  const full = note === undefined ? label : `${label}, ${note}`;
+  const full = note === undefined ? name : `${name}, ${note}`;
   const part = Math.min(1, Math.max(0, progress ?? 0));
   return (
     <button
       ref={ref}
       type="button"
-      class={cx(styles.key, alone && styles.keyAlone, ...CONTROL)}
-      aria-label={alone ? full : undefined}
+      class={cx(
+        styles.key,
+        alone && styles.keyAlone,
+        words === 'under' && styles.keyTall,
+        ...CONTROL,
+      )}
+      aria-label={alone || name !== label ? full : undefined}
       onClick={() => slotKey.onPress()}
     >
       {(alone || slotKey.icon !== undefined) && <Icon name={icon} />}
-      {!alone && (
+      {words !== 'none' && (
         <span class={cx(styles.keyWords, note !== undefined && styles.withNote)}>
           <span dir={lineDir(label)}>{label}</span>
           {note !== undefined && <span class={styles.keyNote}>{note}</span>}
@@ -79,15 +90,24 @@ function Slot(props: {
   readonly slot: TableSlot;
   readonly layout: TableLayout;
   readonly order: number;
+  readonly withTabs: boolean;
 }) {
-  const { main, others } = props.slot;
+  const { main, others, under } = props.slot;
   const side = props.layout === 'side';
+  const words = !side ? 'beside' : props.withTabs ? 'none' : 'under';
   return (
-    <FocusZone id="slot" layout="row" order={props.order} class={styles.slot}>
-      {main !== undefined && <MainKey key={main.id} slotKey={main} alone={side} />}
-      {/* Everything in the slot is on the page too, or a shortcut to it: 72 px hold the one key. */}
-      {!side && others}
-    </FocusZone>
+    <>
+      <FocusZone id="slot" layout="row" order={props.order} class={styles.slot}>
+        {main !== undefined && <MainKey key={main.id} slotKey={main} words={words} />}
+        {/* Everything in the slot is on the page too, or a shortcut to it: 72 px hold the one key. */}
+        {!side && others}
+      </FocusZone>
+      {props.layout === 'stacked' && under !== undefined && (
+        <FocusZone id="under" layout="row" order={props.order + 0.5} class={styles.under}>
+          {under}
+        </FocusZone>
+      )}
+    </>
   );
 }
 
@@ -188,7 +208,14 @@ function Table(props: {
           {...(slotFirst || section === null ? {} : { defaultChild: 'tabs' })}
           class={styles.lay}
         >
-          {slot !== null && <Slot slot={slot} layout={layout} order={slotFirst ? 0 : 1} />}
+          {slot !== null && (
+            <Slot
+              slot={slot}
+              layout={layout}
+              order={slotFirst ? 0 : 1}
+              withTabs={section !== null}
+            />
+          )}
           {section !== null && (
             <Tabs model={model} section={section} layout={layout} order={slotFirst ? 1 : 0} />
           )}

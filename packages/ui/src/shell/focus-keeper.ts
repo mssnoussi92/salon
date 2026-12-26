@@ -22,6 +22,13 @@ const FOCUSABLE = [
 export const SCOPE_ATTRIBUTE = 'data-focus-scope';
 
 /**
+ * In a screen, on any element of its own: where its first focus goes instead of its entry rule, a focus ID
+ * without the scope. A laptop's film page says `wall/keys`: they stand on the wall, which the frame draws
+ * after the screen.
+ */
+export const ENTER_ATTRIBUTE = 'data-focus-enter';
+
+/**
  * `save()` is the focused element. `restore()` works while that element is still in the document
  * (a dialog's opener). The focus never scrolls the page: the engine scrolls.
  */
@@ -72,7 +79,7 @@ function scopeOf(id: string): string | undefined {
  * focuses the saved item, by key, once its node registers (the memory alone with `memoryOnly`);
  * `enter()` focuses a screen's scope by its entry rule, and while nothing in it can take the focus
  * yet (a list still loading) the container or its first plain control holds the DOM focus (05 §5.3
- * rule 1); `forget()` drops a closed entry's memory.
+ * rule 1), or what the screen names with `data-focus-enter`; `forget()` drops a closed entry's memory.
  */
 export function engineFocusKeeper(engine: FocusEngine, doc: Document): FocusKeeper {
   const dom = domFocusKeeper(doc);
@@ -101,6 +108,15 @@ export function engineFocusKeeper(engine: FocusEngine, doc: Document): FocusKeep
     enter(container) {
       const scope = container.getAttribute(SCOPE_ATTRIBUTE);
       if (scope !== null) {
+        const first = container
+          .querySelector(`[${ENTER_ATTRIBUTE}]`)
+          ?.getAttribute(ENTER_ATTRIBUTE);
+        if (first !== null && first !== undefined) {
+          // It may not be there yet: the engine's focus waits for it, the DOM focus in the container.
+          engine.focus(`${scope}/${first}`);
+          if (!inScope(scope)) container.focus({ preventScroll: true });
+          return;
+        }
         engine.focus(scope);
         if (inScope(scope)) return;
         // Nothing the engine can focus yet: its focus waits, the DOM focus stays in the container.

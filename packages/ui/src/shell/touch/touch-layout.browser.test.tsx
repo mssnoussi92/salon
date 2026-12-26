@@ -256,7 +256,8 @@ describe('the table (05 §2.13, §3.1)', () => {
       await settle();
       await frames();
       expect(t.tabs()).toHaveLength(0);
-      expect(size()).toBe(side ? 72 : 84);
+      // On its side it is wider there: the key has its words under its icon.
+      expect(size()).toBe(side ? 88 : 84);
       await clear();
       sync(() => said.set({}));
       await frames();

@@ -175,7 +175,10 @@ export function TitleLine({
   const more = said?.onMore ?? (choices === null ? undefined : () => openChoices(app));
   return (
     <FocusScope scope={HEADER_SCOPE} order={-1}>
-      <header class={cx(styles.line, light)} aria-hidden={covered ? true : undefined}>
+      <header
+        class={cx(styles.line, light, said?.over === true && styles.over)}
+        aria-hidden={covered ? true : undefined}
+      >
         <FocusZone
           id="line"
           layout="row"

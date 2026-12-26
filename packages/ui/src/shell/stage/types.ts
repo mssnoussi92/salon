@@ -95,13 +95,14 @@ interface WallProgress {
 }
 
 /**
- * A single line whose middle gives way: `gives` shortens with an ellipsis, down to nothing, and what stands
- * around it stays: an episode's hour, an account's name. The three make the line as they are; the commas are
- * at the start of the last two.
+ * A single line whose middle gives way: the parts of `gives` go whole, the last one first; the first one
+ * shortens with an ellipsis, and goes too when only a letter or two would be left. What stands around them
+ * stays: an episode's hour, an account's name. All make the line as they are; each has its own comma, at
+ * its start.
  */
 export interface YieldingLine {
   readonly before: string;
-  readonly gives: string;
+  readonly gives: readonly string[];
   readonly after: string;
 }
 
@@ -203,6 +204,11 @@ export interface TitleLine {
   readonly title: string;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
+  /**
+   * The page's window rises under the line, on a phone (05 §4.8, §4.9): only its round keys stand over it.
+   * The page takes it away once its own title has gone up under the line.
+   */
+  readonly over?: boolean;
 }
 
 /**
@@ -212,6 +218,8 @@ export interface TitleLine {
 export interface SlotKey {
   readonly id: string;
   readonly label: string;
+  /** What a reader hears where it says more than the label: "Resume from 42:10" (05 §4.8). */
+  readonly name?: string;
   /** At the key's end: "ends at 22:06". */
   readonly note?: string;
   /** 0 to 1: the thread along the key's foot. */
@@ -225,6 +233,8 @@ export interface TableSlot {
   readonly main?: SlotKey;
   /** The rest: chips, the last channel's plate, icons over their words. */
   readonly others?: ComponentChildren;
+  /** On a line under the main key, a phone held upright only: icons over their words (05 §4.8). */
+  readonly under?: ComponentChildren;
 }
 
 /** One mounted `use…` call's place among the calls of its kind. */

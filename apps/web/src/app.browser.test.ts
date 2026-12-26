@@ -72,7 +72,8 @@ const HOME = 'Home';
 /** The screen's title. Home's is on the wall, a film's or the greeting, and its page has the name (05 §7.3). */
 const heading = (): string | null | undefined =>
   document.querySelector(`#app main section[aria-label="${HOME}"]`)?.getAttribute('aria-label') ??
-  document.querySelector('#app h1')?.textContent;
+  // Without the marks that isolate a provider's name on the wall (i18n/bidi.ts).
+  document.querySelector('#app h1')?.textContent?.replace(/[\u2068\u2069]/g, '');
 /** The open category of Movies or Series and its count: the page's own heading, under the wall (UI-15). */
 const listHeading = (): string | null | undefined =>
   document.querySelector('#app main section > div > h2')?.textContent;

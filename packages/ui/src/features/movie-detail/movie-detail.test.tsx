@@ -7,7 +7,6 @@ import { appError, AppFailure, itemKeyOf, type MovieDetail } from '@salon/core/d
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { movieEn } from './messages.en.ts';
-import styles from './movie-detail.module.css';
 import {
   ACCOUNT,
   cached,
@@ -33,18 +32,8 @@ afterEach(() => {
   dom.restore();
 });
 
-/** The plot's paragraph is cut by its clamp: it is taller than its box. */
-function cutPlots(): void {
-  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
-    configurable: true,
-    get(this: HTMLElement): number {
-      return this.classList.contains(styles['plot'] ?? 'none') ? 5000 : 0;
-    },
-  });
-}
-
-/** The page's title, its first heading. */
-const title = (d: Detail): string | null => d.host.querySelector('h1')?.textContent ?? null;
+const title = (d: Detail): string | null => d.title();
+const dialog = (): Element | null => document.querySelector('[role="dialog"]');
 
 describe('what the list knew, then the details (AC1, AC3)', () => {
   it('shows the poster, title, year and rating at once, and asks for this film once', async () => {
@@ -52,17 +41,19 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     await d.choose(chosenFilm('42'));
     expect(d.writes[d.writes.length - 1]).toBe('#/movie/42');
     expect(title(d)).toBe('Film 42');
-    expect(d.text()).toContain('2021');
-    expect(d.text()).toContain('★ 7.2');
-    expect(d.text()).toContain('Rated 7.2 out of 10');
-    expect(d.host.querySelectorAll('img')).toHaveLength(1);
+    expect(d.facts()).toBe('2021, rated 7.2');
+    // The picture's turn comes from the image queue, a moment after the words.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(d.host.querySelectorAll('img')).toHaveLength(1);
+    });
     expect(d.catalogue.movieDetail).toHaveBeenCalledTimes(1);
     expect(d.catalogue.movieDetail).toHaveBeenCalledWith(
       '42',
       expect.objectContaining({ priority: 'user' }),
     );
     // The plot's place holds a skeleton; Play is ready.
-    expect(d.text()).toContain(movieEn['movie.loading']);
+    expect(d.host.querySelector('[data-focus-id$="/plot"]')).toBeNull();
     expect(d.button(movieEn['movie.play']).hasAttribute('aria-busy')).toBe(false);
   });
 
@@ -74,18 +65,12 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     await d.choose(chosenFilm('42'));
     pending.resolve(cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })));
     await settle();
-    const text = d.text();
-    expect(text).not.toContain(movieEn['movie.loading']);
-    expect(text).toContain('A made-up plot about an example family.');
-    expect(text).toContain('Drama, Comedy');
-    expect(text).toContain('1 h 42 min');
-    expect(text).toContain('Example Director');
-    expect(text).toContain('Example Person, Other Example Person');
-    expect(d.host.querySelectorAll('img')).toHaveLength(1);
-    // The meta line in 05 §4.8's order.
-    expect(d.host.querySelector('h1 + p')?.textContent).toBe(
-      '2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Drama, Comedy',
-    );
+    expect(d.text()).toContain('A made-up plot about an example family.');
+    // The wall's line in 05 §4.8's order.
+    expect(d.facts()).toMatch(/^2021, 1 h 42, Drama, Comedy, rated 7\.2/);
+    const about = await d.about();
+    expect(about).toContain('Example Director');
+    expect(about).toContain('Example Person, Other Example Person');
   });
 
   it('never shows "undefined", "null" or a rating of 0; a missing field is left out', async () => {
@@ -99,9 +84,11 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     expect(text).not.toContain('undefined');
     expect(text).not.toContain('null');
     expect(text).not.toContain('★');
-    expect(text).not.toContain(movieEn['movie.director'].toLowerCase());
-    expect(text).not.toContain(movieEn['movie.cast'].toLowerCase());
-    expect(d.host.querySelector('h1 + p')).toBeNull();
+    expect(d.facts()).toBe('');
+    const about = (await d.about()).toLowerCase();
+    expect(about).not.toMatch(/undefined|null/);
+    expect(about).not.toContain(movieEn['movie.director'].toLowerCase());
+    expect(about).not.toContain(movieEn['movie.cast'].toLowerCase());
   });
 
   it('shows the provider’s raw name when it differs from the clean title (AC4)', async () => {
@@ -109,12 +96,13 @@ describe('what the list knew, then the details (AC1, AC3)', () => {
     catalogue.movieDetail.mockResolvedValue(cached(detail('8', { tags: ['MULTI', '4K'] })));
     const d = await startDetail({ catalogue });
     await d.choose(chosenFilm('8', { name: 'FR - Film 8 (2021) [MULTI] 4K' }));
-    expect(d.text()).toContain(`${movieEn['movie.raw.name']}FR - Film 8 (2021) [MULTI] 4K`);
-    expect(d.text()).toContain('MULTI4K');
+    const about = await d.about();
+    expect(about).toContain(`${movieEn['movie.raw.name']}FR - Film 8 (2021) [MULTI] 4K`);
+    expect(about).toMatch(/MULTI.*4K/);
     stopDetails();
     const same = await startDetail({ catalogue });
     await same.choose(chosenFilm('9'));
-    expect(same.text()).not.toContain(movieEn['movie.raw.name']);
+    expect(await same.about()).not.toContain(movieEn['movie.raw.name']);
   });
 
   it('swaps in a revalidated detail; another film’s does nothing', async () => {
@@ -157,7 +145,7 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     const d = await startDetail({ uiMode: 'desktop' });
     const film = chosenFilm('42');
     await d.choose(film);
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
@@ -172,43 +160,27 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     await settle();
     expect(d.writes[d.writes.length - 1]).toBe('#/movie/42');
     expect(title(d)).toBe('Film 42');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
   });
 
-  it('Up reaches ‹ Back; Down goes to More only when the plot is cut', async () => {
+  it('Up reaches the plot, which opens the whole of it; Back closes it, the focus back on it', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached(detail('42')));
     const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.choose(chosenFilm('42'));
     d.press('up');
-    expect(d.focused()).toBe('back');
-    d.press('down');
-    expect(d.focused()).toBe('play');
-    d.press('down');
-    expect(d.focused()).toBe('play');
-    expect(() => d.button(movieEn['movie.more'])).toThrow();
-  });
-
-  it('More opens the whole plot; Back closes it, the focus back on More', async () => {
-    cutPlots();
-    const catalogue = detailCatalogue();
-    catalogue.movieDetail.mockResolvedValue(cached(detail('42')));
-    const d = await startDetail({ uiMode: 'desktop', catalogue });
-    await d.choose(chosenFilm('42'));
-    d.press('down');
-    expect(d.focused()).toBe('more');
+    expect(d.focused()).toBe('wall/plot');
     d.press('ok');
     d.press('ok', 'up');
     await settle();
-    const dialog = document.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Film 42');
-    expect(dialog?.textContent).toContain('A made-up plot about an example family.');
+    expect(dialog()?.textContent).toContain('Film 42');
+    expect(dialog()?.textContent).toContain('A made-up plot about an example family.');
     d.press('back');
     await settle();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(d.focused()).toBe('more');
-    d.press('up');
-    expect(d.focused()).toBe('play');
+    expect(dialog()).toBeNull();
+    expect(d.focused()).toBe('wall/plot');
+    d.press('down');
+    expect(d.focused()).toBe('wall/play');
   });
 
   it('‹ Back, by a click, returns to the grid', async () => {
@@ -233,7 +205,7 @@ describe('Play and the focus map (AC2; 05 §5.4)', () => {
     await settle();
     expect(d.writes[d.writes.length - 1]).toBe('#/movie/3');
     expect(title(d)).toBe('Film 3');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('back');
     await settle();
     expect(d.writes[d.writes.length - 1]).toBe('#/movies');
@@ -249,10 +221,10 @@ describe('opened by its path alone (Home’s favourites, a reload)', () => {
     catalogue.movieDetail.mockReturnValue(pending.promise as never);
     const d = await startDetail({ uiMode: 'desktop', catalogue });
     await d.open('/movie/92001');
-    expect(title(d)).toBeNull();
+    expect(title(d)).toBe(movieEn['movie.loading']);
     const play = d.button(movieEn['movie.play']);
     expect(play.getAttribute('aria-busy')).toBe('true');
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('ok');
     expect(d.playback.play).not.toHaveBeenCalled();
     const summary = chosenFilm('92001', { title: 'Example Film One', rating: undefined as never });
@@ -281,10 +253,10 @@ describe('opened by its path alone (Home’s favourites, a reload)', () => {
       }),
     );
     expect(title(d)).toBe('Umbrella Court');
-    // Once in the facts, once in the provider's own name at the end.
-    expect(d.text().split('2021')).toHaveLength(3);
-    expect(d.text()).toContain(`${movieEn['movie.raw.name']}${listed}`);
-    expect(d.text()).toContain('★ 7.2');
+    // Once in the facts, once in the provider's own name of About.
+    expect(d.text().split('2021')).toHaveLength(2);
+    expect(d.facts()).toMatch(/rated 7\.2/);
+    expect(await d.about()).toContain(`${movieEn['movie.raw.name']}${listed}`);
   });
 
   it('a later visit by its path starts from the detail, not from an older hand-over', async () => {
@@ -296,7 +268,7 @@ describe('opened by its path alone (Home’s favourites, a reload)', () => {
     d.press('back');
     await settle();
     await d.open('/movie/7');
-    expect(title(d)).toBeNull();
+    expect(title(d)).toBe(movieEn['movie.loading']);
     expect(d.button(movieEn['movie.play']).getAttribute('aria-busy')).toBe('true');
   });
 
@@ -324,7 +296,7 @@ describe('failures (05 §4.14)', () => {
     expect(d.text()).toContain(movieEn['movie.failed']);
     expect(title(d)).toBe('Film 42');
     // The focus stays on Play (05 §5.3 rule 8); Down reaches the panel.
-    expect(d.focused()).toBe('play');
+    expect(d.focused()).toBe('wall/play');
     d.press('down');
     expect(d.focused()).toBe('retry');
     sync(() => d.button('Details').click());
@@ -376,92 +348,14 @@ describe('failures (05 §4.14)', () => {
   });
 });
 
-describe('the layouts (05 §4.8)', () => {
-  /** The class's elements under `root`. */
-  const all = (root: ParentNode | null | undefined, name: string): Element[] => [
-    ...(root?.querySelectorAll(`.${styles[name] ?? 'none'}`) ?? []),
-  ];
-  /** The backdrop's layer on wide layouts, and whether its image has loaded (`.shown`). */
-  const backdrop = (d: Detail): Element | undefined => all(d.host, 'backdrop')[0];
-  const shown = (layer: Element | undefined): boolean =>
-    layer?.classList.contains(styles['shown'] ?? 'none') === true;
-  /** The `<img>` fires `load` or `error`, as the browser would (happy-dom loads no image). */
-  const fire = (layer: Element | undefined, type: 'load' | 'error'): void =>
-    sync(() => layer?.querySelector('img')?.dispatchEvent(new Event(type)));
-  /** A narrow window: the compact layout. */
-  const narrow = (): void => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-  };
-
-  it('the laptop: no backdrop behind the page, which is the table there (UI-13b)', async () => {
-    const catalogue = detailCatalogue();
-    catalogue.movieDetail.mockResolvedValue(
-      cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })),
-    );
-    const d = await startDetail({ uiMode: 'desktop', catalogue });
-    await d.choose(chosenFilm('42'));
-    expect(all(d.host, 'columns')).toHaveLength(1);
-    expect(backdrop(d)).toBeUndefined();
-  });
-
-  it('the phone: ‹ Back, the poster centred at the top, the backdrop over it once loaded', async () => {
-    narrow();
-    const catalogue = detailCatalogue();
-    const pending = deferred<{ data: MovieDetail }>();
-    catalogue.movieDetail.mockReturnValue(pending.promise as never);
-    const d = await startDetail({ uiMode: 'touch', catalogue });
-    await d.choose(chosenFilm('42'));
-    const hero = all(d.host, 'hero')[0];
-    expect(hero).toBeDefined();
-    expect(all(hero, 'heroPoster')).toHaveLength(1);
-    expect(backdrop(d)).toBeUndefined();
-    expect(d.button(movieEn['movie.play']).classList.contains(styles['actionWide'] ?? 'none')).toBe(
-      true,
-    );
-    pending.resolve(cached(detail('42', { backdrop: 'http://images.example/backdrop/42.jpg' })));
-    await settle();
-    // The backdrop is known but its image hasn't loaded: the poster stays, the layer hidden.
-    const layer = all(hero, 'heroBackdrop')[0];
-    expect(all(hero, 'heroPoster')).toHaveLength(1);
-    expect(layer?.querySelector('img')).not.toBeNull();
-    expect(shown(layer)).toBe(false);
-    expect(backdrop(d)).toBeUndefined();
-    fire(layer, 'load');
-    await settle();
-    expect(shown(all(hero, 'heroBackdrop')[0])).toBe(true);
-  });
-
-  it('the phone: a backdrop that fails keeps the poster, with no initials tile of its own', async () => {
-    narrow();
-    const catalogue = detailCatalogue();
-    catalogue.movieDetail.mockResolvedValue(
-      cached(detail('42', { backdrop: 'http://images.example/backdrop/42-broken.jpg' })),
-    );
-    const d = await startDetail({ uiMode: 'touch', catalogue });
-    await d.choose(chosenFilm('42'));
-    const hero = all(d.host, 'hero')[0];
-    const layer = all(hero, 'heroBackdrop')[0];
-    expect(shown(layer)).toBe(false);
-    fire(layer, 'error');
-    await settle();
-    expect(all(hero, 'heroBackdrop')).toHaveLength(0);
-    expect(all(hero, 'heroPoster')).toHaveLength(1);
-    // What is left in the hero is the poster's art alone: one image, one tile under it.
-    expect(hero?.querySelectorAll('img')).toHaveLength(1);
-    expect(all(hero, 'backdropArt')).toHaveLength(0);
-  });
-
-  it('French words', async () => {
+describe('in French', () => {
+  it('the wall and About', async () => {
     const catalogue = detailCatalogue();
     catalogue.movieDetail.mockResolvedValue(cached(detail('42')));
     const d = await startDetail({ catalogue, locale: 'fr-FR' });
     await d.choose(chosenFilm('42'));
-    expect(d.text()).toContain('Réalisation');
-    expect(d.text()).toContain('Note de 7,2 sur 10');
+    expect(d.facts()).toMatch(/note 7,2/);
+    expect(await d.about()).toContain('Réalisation');
     expect(d.button('Lecture')).toBeDefined();
   });
 });

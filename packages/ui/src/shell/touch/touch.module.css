@@ -123,6 +123,16 @@
   background-image: var(--matter-wall);
 }
 
+/* Over a page's own window (05 §4.8): no ground, and what lies between the keys takes no tap. */
+.over {
+  pointer-events: none;
+}
+
+.over::before,
+.over::after {
+  display: none;
+}
+
 .lineKeys {
   display: flex;
   align-items: center;
@@ -168,6 +178,10 @@
   font-weight: var(--font-weight-semibold);
   line-height: var(--type-secondary-line);
   cursor: pointer;
+}
+
+.over .round {
+  pointer-events: auto;
 }
 
 .round:last-child {
@@ -316,6 +330,14 @@
 .withTabs .slot {
   margin-block-start: 0.625rem;
   margin-block-end: var(--space-1);
+}
+
+/* A second line of small keys, an equal part each (05 §4.8). */
+.under {
+  display: flex;
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
 }
 
 /* The main key: the lamp's three stops and ink words, one per screen (05 §2.16). */
@@ -595,4 +617,45 @@
 
 .choices > * + * {
   margin-block-start: var(--space-2);
+}
+
+/* One level down there are no tabs over it: its words stand under its icon, in a table 16 px wider. */
+.side:not(.withTabs) {
+  inline-size: calc(5.5rem + var(--safe-area-start));
+}
+
+.keyTall {
+  --focus-ring-radius: var(--radius-md);
+
+  flex-direction: column;
+  inline-size: 5rem;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  text-align: center;
+}
+
+.keyTall > svg + .keyWords {
+  display: block;
+  margin-block-start: var(--space-1);
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+}
+
+.keyTall .keyWords > * {
+  display: block;
+  margin-inline-end: 0;
+}
+
+.keyTall .keyNote {
+  margin-block-start: var(--space-1);
+  font-size: var(--type-label-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-label-line);
+}
+
+.keyTall .keyFoot {
+  border-radius: var(--radius-md);
 }

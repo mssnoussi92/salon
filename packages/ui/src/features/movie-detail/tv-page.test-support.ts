@@ -1,7 +1,8 @@
-// Test support for the layout tests of the TV's film and series pages (UI-16), in a real Chromium: the
-// app's stylesheets and font, the boxes in the 1920 × 1080 canvas of docs/05, a drawn picture for the
+// Test support for the layout tests of the film's and the series' pages (UI-16), in a real Chromium: the
+// app's stylesheets and font, the TV's boxes in the 1920 × 1080 canvas of docs/05, a drawn picture for the
 // window, and pictures of the page for the eye, never committed (OD-12): `VITE_DETAIL_SHOTS=1 pnpm exec
 // vitest run --project ui-layout tv-film` writes them into the git-ignored out/ui-16/.
+import type { UiMode } from '@salon/core/ports';
 import { act } from 'preact/test-utils';
 import { page } from 'vitest/browser';
 import { addGlobalStyles } from '../../components/press.test-support.ts';
@@ -17,13 +18,24 @@ export const TV_SIZES = [
   [960, 540],
 ] as const;
 
-export async function styled(): Promise<void> {
+/** The phone folded and at its narrowest, on its side, the Fold opened, the laptops (05 §3.1, §3.3). */
+export const PAGE_SIZES = [
+  ['touch', 412, 915],
+  ['touch', 344, 882],
+  ['touch', 882, 344],
+  ['touch', 884, 1104],
+  ['desktop', 1280, 720],
+  ['desktop', 1366, 768],
+  ['desktop', 1920, 1080],
+] as const;
+
+export async function styled(mode: UiMode = 'tv'): Promise<void> {
   addGlobalStyles();
   const more = document.createElement('style');
   more.textContent = `${appFontCss()}
     *, *::before, *::after { transition: none !important; animation: none !important; }`;
   document.head.append(more);
-  document.documentElement.dataset['ui'] = 'tv';
+  document.documentElement.dataset['ui'] = mode;
   await latinFontLoaded();
 }
 
@@ -48,6 +60,28 @@ export function box(element: Element | null | undefined): Box {
   return { left: left * k, top: top * k, right: right * k, bottom: bottom * k };
 }
 
+/** In the page's own px. */
+export const rect = (element: Element | null | undefined): DOMRect => {
+  if (element == null) throw new Error('not there');
+  return element.getBoundingClientRect();
+};
+
+/** What is cut or goes out of the screen at the sides, by its words; none is what a page wants. */
+export function cut(): string[] {
+  const out = [...document.querySelectorAll<HTMLElement>('button, h1, p')].filter((each) => {
+    const { left, right, width } = each.getBoundingClientRect();
+    if (width === 0 || each.closest('[role="tablist"], [role="list"]') !== null) return false;
+    return left < -1 || right > innerWidth + 1;
+  });
+  const page = document.documentElement;
+  return [
+    ...(page.scrollWidth > page.clientWidth
+      ? [`the page is ${String(page.scrollWidth)} wide`]
+      : []),
+    ...out.map((each) => each.textContent ?? ''),
+  ];
+}
+
 /** A control by the end of its focus ID. */
 export const control = (id: string): HTMLElement => {
   const found = document.querySelector<HTMLElement>(`[data-focus-id$="/${id}"]`);
@@ -55,11 +89,30 @@ export const control = (id: string): HTMLElement => {
   return found;
 };
 
+/** The words of `key` that stick out of it at a side. */
+export function tooWide(key: HTMLElement): string[] {
+  const box = key.getBoundingClientRect();
+  return [...key.querySelectorAll('span')]
+    .filter((each) => {
+      const range = document.createRange();
+      range.selectNodeContents(each);
+      const words = range.getBoundingClientRect();
+      return each.innerText !== '' && (words.left < box.left || words.right > box.right);
+    })
+    .map((each) => each.innerText);
+}
+
 /** The wall's line whose middle gives way: its three parts, and whether each is whole on the screen. */
 export function yielding(): { readonly text: string; readonly whole: readonly boolean[] } {
   const line = [...document.querySelectorAll('h1 ~ p')].find((p) => p.children.length === 3);
   if (line === undefined) throw new Error('no line whose middle gives way');
   const end = line.getBoundingClientRect().right;
+  // The parts that went whole are hidden: not among the words one reads.
+  const seen = [...line.children].map((part) =>
+    part.children.length === 0
+      ? part.textContent
+      : [...part.querySelectorAll('span:not([hidden])')].map((each) => each.textContent).join(''),
+  );
   // A range has the words' own width, to a fraction of a pixel: a part that misses one is cut, and
   // `scrollWidth`, in whole pixels, doesn't see it.
   const words = (part: Element): number => {
@@ -68,7 +121,10 @@ export function yielding(): { readonly text: string; readonly whole: readonly bo
     return range.getBoundingClientRect().width;
   };
   return {
-    text: line.textContent.replace(/[\u2068\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' '),
+    text: seen
+      .join('')
+      .replace(/[\u2068\u2069]/g, '')
+      .replace(/[\u00a0\u202f]/g, ' '),
     whole: [...line.children].map(
       (part) =>
         words(part) <= part.getBoundingClientRect().width + 0.02 &&

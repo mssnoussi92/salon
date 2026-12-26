@@ -113,14 +113,3 @@
   background-color: var(--color-bg-surface-3);
   color: var(--color-accent);
 }
-
-/* "✓ Watched": the round tick and its word, on one line (UX §4.9). */
-.watchedMark {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.watchedWord {
-  margin-inline-start: var(--space-2);
-}

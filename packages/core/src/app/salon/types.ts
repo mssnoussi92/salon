@@ -1,7 +1,7 @@
 // Salon's own categories over every account (US-72; ADR-0024): the shapes that the services and the
 // screens share. L3's own (core/app, not contracts). ./entries.ts makes the entries of a rail, ./rails.ts
-// the rail while the accounts answer (PR 2b); ./live-reading.ts
-// reads an entry of Live TV (PR 3a); films and series come with PR 3b. What an
+// the rail while the accounts answer (PR 2b); ./reading.ts reads an
+// entry, of Live TV (PR 3a, ./live-reading.ts) or of films and series (PR 3b, ./title-reading.ts). What an
 // index is asked for an entry is the contract's `TitlesRequest` (core/ports, US-72 PR 4).
 //
 // Privacy: an entry holds providers' names of categories, as the rails do today. Logs carry counts,
@@ -21,12 +21,14 @@ import type {
   ThemeId,
 } from '../../domain/index.ts';
 import type { ReadableStore } from '../../ports/index.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
 import type { MemberRef } from '../sources/grouping.ts';
 import type {
   CategoryGroup,
   CategoryGroupMember,
   GroupedChannel,
   GroupNote,
+  TitleKind,
 } from '../sources/types.ts';
 
 /** The rows under the entry that is open: the filter of OD-29 item 3, in the rail. */
@@ -210,8 +212,9 @@ export interface ReadingState {
   readonly read: number;
   readonly lists: number;
   /**
-   * - `coming`: the rest is read by itself, while the entry stays open (channels);
-   * - `paused`: something plays, so no more is read by itself until it ends (channels);
+   * - `coming`: the rest is read by itself, while the entry stays open (channels), or the next list is
+   *   on its way (films and series);
+   * - `paused`: something plays, so no more is read until it ends;
    * - `below`: it is read when the person nears the end (films and series, without an index);
    * - `over`: the bound is reached, the rest is in the provider's categories;
    * - `none`: nothing more comes. Only then can it be sorted. The count is a total when `read` is
@@ -220,18 +223,18 @@ export interface ReadingState {
   readonly rest: 'coming' | 'paused' | 'below' | 'over' | 'none';
 }
 
-/** Live TV: an entry that is read (./live-reading.ts). */
-export type SalonChannelsState =
-  /** No channel is here yet. */
+/** An entry that is read (./reading.ts): `Row` is a channel, or the card of a film or a series. */
+export type SalonReadState<Row> =
+  /** Nothing is here yet, or nobody knows yet whether it may show. */
   | { readonly s: 'loading' }
   | {
       readonly s: 'ready';
       /**
-       * One for each channel, in the order of the plan. **A list that comes adds rows at the end, or a
-       * source to a row that is there: none moves.** Each state has an array of its own, so the one
-       * there was when a channel was chosen is what CH+ goes through.
+       * One for each channel or title, in the order of the plan. **A list that comes adds rows at the end, or a
+       * source to a row that is there: none moves.** No array changes once it is given, so
+       * the one there was when a channel was chosen is what CH+ goes through.
        */
-      readonly rows: readonly GroupedChannel[];
+      readonly rows: readonly Row[];
       readonly reading: ReadingState;
       /** The accounts of which a list didn't come, each with its first reason. */
       readonly notes: readonly GroupNote[];
@@ -239,19 +242,33 @@ export type SalonChannelsState =
   /** No list came: the first account that was asked, and why. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
 
-/** An entry of Live TV that is open. Once another is opened, it does nothing any more. */
-export interface SalonChannelsVisit {
-  readonly state: ReadableStore<SalonChannelsState>;
+export type SalonChannelsState = SalonReadState<GroupedChannel>;
+export type SalonTitlesState = SalonReadState<TitleCard>;
+
+/** An entry that is open. Once another is opened, it does nothing any more. */
+export interface SalonReadVisit<Row> {
+  readonly state: ReadableStore<SalonReadState<Row>>;
   /**
    * The same entry, as the rail has it now: an account that answered late has brought lists, or the
-   * household has hidden some. What was read stays; the channels of a list that is gone leave.
+   * household has hidden some. What was read stays; what only a list that is gone had leaves.
    */
   update(lists: CategoryGroup): void;
+  /**
+   * Films and series: the person is among the cards, the first `count` of them, up to the last one on
+   * screen (`TitleCardsVisit.hold`); 0 when nobody is, and after each `open`. The next list is asked
+   * `aheadCards` before the end of the cards, and while `count` isn't 0 they keep their order even when a
+   * list is read anew. To call at each move: it costs nothing until a list has to be asked.
+   */
+  hold(count: number): void;
   /** Asks again for the lists that didn't come. */
   retry(): void;
   /** The entry is left: nothing more is asked. Opened again, it goes on where it was. */
   close(): void;
 }
+
+/** Live TV has no `hold`: its rest is read by itself. */
+export type SalonChannelsVisit = Omit<SalonReadVisit<GroupedChannel>, 'hold'>;
+export type SalonTitlesVisit = SalonReadVisit<TitleCard>;
 
 /** The channels of Salon's entries (./live-reading.ts). */
 export interface SalonChannels {
@@ -262,6 +279,18 @@ export interface SalonChannels {
    */
   open(lists: CategoryGroup): SalonChannelsVisit;
   dispose(): void;
+}
+
+/** The films and the series of Salon's entries, without an index (./title-reading.ts). */
+export interface SalonTitles {
+  /**
+   * The entry stayed open (`SalonEntry.lists`), or a row under it: its first list is asked now, the
+   * others as the person nears the end of the cards (`hold`). One entry in all, of films or of series:
+   * opening one lets the other go. Asked again, the one that was open last is there as it was left.
+   */
+  open(kind: TitleKind, lists: CategoryGroup): SalonTitlesVisit;
+  /** Lets the cards go, kept for a Back or open (`TitleCards.forget`). */
+  forget(): void;
 }
 
 export interface ReadingLimits {
