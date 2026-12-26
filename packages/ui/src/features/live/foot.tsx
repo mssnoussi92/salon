@@ -4,9 +4,11 @@
 // loads nothing else of Live TV's screen. The nicknames are the shell's (`AppContext.accounts`,
 // US-69): an account removed meanwhile has none, and no line.
 import type { GroupNote } from '@salon/core/app';
+import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { cx } from '../../components/control.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -16,6 +18,20 @@ import type { AcrossAccounts } from './live-view.ts';
 
 const NO_NOTES: ReadableStore<readonly never[]> = writable([]);
 const NOT_AWAITING = writable(false);
+const NOBODY: ReadableStore<readonly AccountId[]> = writable([]);
+
+/** Accounts named in a line, before "and 4 others": a household can have twenty. */
+const NAMED = 2;
+
+/** The accounts of one line, by their nicknames: two at most, and how many others. */
+export function namesInLine(
+  t: ReturnType<typeof useTranslator>['t'],
+  nicknames: readonly string[],
+): string {
+  const said = nicknames.slice(0, NAMED).map(isolate).join(', ');
+  const others = nicknames.length - NAMED;
+  return others <= 0 ? said : t('live.salon.names.more', said, others);
+}
 
 /**
  * The list's foot (05 §4.6): other accounts still being read (the kit's line shows itself after
@@ -25,7 +41,11 @@ const NOT_AWAITING = writable(false);
  */
 export function Foot<N extends GroupNote>(props: {
   readonly across:
-    | (Pick<AcrossAccounts<never>, 'awaiting'> & { readonly notes: ReadableStore<readonly N[]> })
+    | (Pick<AcrossAccounts<never>, 'awaiting'> & {
+        readonly notes: ReadableStore<readonly N[]>;
+        /** Those awaited for long: the line names them (Movies and Series, US-71). */
+        readonly late?: ReadableStore<readonly AccountId[]>;
+      })
     | undefined;
   readonly ready: boolean;
   /** Other words for a note than Live TV's, where the screen has some (Movies and Series, US-71). */
@@ -35,6 +55,11 @@ export function Foot<N extends GroupNote>(props: {
   const nickname = useNicknames();
   const notes = useStore<readonly N[]>(props.across?.notes ?? NO_NOTES);
   const awaiting = useStore(props.across?.awaiting ?? NOT_AWAITING);
+  const slow = useStore(props.across?.late ?? NOBODY);
+  const late = namesInLine(
+    t,
+    slow.flatMap((id) => nickname(id) ?? []),
+  );
   if (props.across === undefined) return null;
   const lines = props.ready
     ? notes.flatMap((note) => {
@@ -54,7 +79,9 @@ export function Foot<N extends GroupNote>(props: {
   const waits = props.ready && awaiting;
   return (
     <div class={cx((waits || lines.length > 0) && styles.foot)}>
-      {waits && <LoadingLine text={t('live.awaiting')} />}
+      {waits && (
+        <LoadingLine text={late === '' ? t('live.awaiting') : t('live.awaiting.late', late)} />
+      )}
       <div role="status">
         {lines.map(({ key, text }) => (
           <p key={key} class={styles.line}>
