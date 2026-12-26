@@ -13,6 +13,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
 
 /**
  * Salon's page in a WebView that shows nothing else (ADR-0021 §2, §10, §11). One [Page] is one
@@ -24,6 +26,7 @@ internal class Page(
     private val files: PageFiles,
     /** The part after `#`, with it: the screen to open on. Empty for the start. */
     var place: String,
+    private val bridge: Bridge,
     private val onLost: (Page) -> Unit,
 ) {
     val web = WebView(context)
@@ -52,6 +55,12 @@ internal class Page(
         }
         web.webViewClient = Client()
         web.webChromeClient = Chrome
+        // §2's origin only, and the main frame only: Android checks the first, we check both.
+        WebViewCompat.addWebMessageListener(web, "SalonNative", setOf(PAGE_ORIGIN)) { _, message, from, mainFrame, reply ->
+            if (mainFrame && from.toString() == PAGE_ORIGIN && message.type == WebMessageCompat.TYPE_STRING) {
+                message.data?.let { text -> bridge.hear(text) { reply.postMessage(it) } }
+            }
+        }
     }
 
     /** The address this WebView started on. */
@@ -66,6 +75,7 @@ internal class Page(
 
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = when {
+            isPage(request.url) && request.url.path == "/native/" -> notYet(request)
             PageFiles.isOurs(request.url) -> files.answer(request.url)
             // The lock below comes first; this one is for what it isn't asked about.
             request.isForMainFrame -> PageFiles.empty(403, "Forbidden")
@@ -76,6 +86,9 @@ internal class Page(
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             !(request.isForMainFrame && isPage(request.url))
 
+        /** Another document: nothing the page before it said counts any more. */
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = bridge.gone()
+
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             if (isPage(Uri.parse(url))) place = placeOf(url)
         }
@@ -85,6 +98,14 @@ internal class Page(
             return true
         }
     }
+
+    /** The app's network comes with AND-02c. A request without the address is refused, then and now. */
+    private fun notYet(request: WebResourceRequest): WebResourceResponse =
+        if (request.requestHeaders.keys.none { it.equals("X-Salon-Url", ignoreCase = true) }) {
+            PageFiles.empty(403, "Forbidden")
+        } else {
+            PageFiles.empty(200, "OK").apply { responseHeaders = responseHeaders + ("X-Salon-Failure" to "refused") }
+        }
 
     private object Chrome : WebChromeClient() {
         /** Swallowed, or it goes to Logcat: Chromium writes whole addresses in its messages. */
