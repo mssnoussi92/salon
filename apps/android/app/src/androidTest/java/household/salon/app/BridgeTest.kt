@@ -153,6 +153,10 @@ class BridgeTest : InTheApp() {
             KeyEvent.KEYCODE_MENU to "key menu down,key menu up",
             KeyEvent.KEYCODE_HEADSETHOOK to "key playPause down,key playPause up",
         )
+        // WebView 133 on a phone often loses the first key after a start, though the page has the focus;
+        // WebView 90 on a TV never did. Not explained yet (AND-05a): this key isn't looked at.
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        Thread.sleep(400)
         val got = ways.mapValues { (key, _) ->
             js("heard.length = 0; keys.length = 0; 0")
             press(key)
