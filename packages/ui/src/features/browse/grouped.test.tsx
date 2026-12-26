@@ -5,7 +5,7 @@
 import type { GroupedRail } from '@salon/core/app';
 import { fail, type ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, viewport, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { languagesEn } from '../languages/messages.en.ts';
 import { liveEn } from '../live/messages.en.ts';
@@ -316,7 +316,11 @@ describe('films that join a grid somebody looks at (AC3)', () => {
   };
   const evens = Array.from({ length: 24 }, (_, i) => named(MONDAY, 2 * i + 2));
   const odds = Array.from({ length: 24 }, (_, i) => named(BACKUP, 2 * i + 1));
-  async function late(uiMode: 'tv' | 'desktop' | 'touch') {
+  /** Backup's all before the other's. */
+  const first = Array.from({ length: 24 }, (_, i) =>
+    filmOf(BACKUP, i, { name: `Act ${String(i + 10)}`, title: `Act ${String(i + 10)}` }),
+  );
+  async function late(uiMode: 'tv' | 'desktop' | 'touch', theirs = odds) {
     if (uiMode === 'touch') phone();
     const all = answering({ groups: [group('Action', { n: 1, in: [MONDAY, BACKUP] })], notes: [] });
     const slow = deferred<readonly ItemSummary[]>();
@@ -331,7 +335,7 @@ describe('films that join a grid somebody looks at (AC3)', () => {
     return {
       b,
       join: async () => {
-        slow.resolve(odds);
+        slow.resolve(theirs);
         await settle();
       },
     };
@@ -380,10 +384,39 @@ describe('films that join a grid somebody looks at (AC3)', () => {
     const before = posters(b).slice(0, 6);
     await join();
     expect(posters(b).slice(0, 6)).toEqual(before);
+    // Down and back up: all in order once the finger is up, not before.
+    const list = viewport(b.host.querySelector<HTMLElement>('main') ?? b.host);
+    for (const top of [400, 0]) {
+      list.scrollTop = top;
+      sync(() => void list.dispatchEvent(new Event('scroll')));
+      sync(() => dom.frames());
+    }
+    expect(posters(b).slice(0, 6)).toEqual(before);
+    sync(() => void b.posters()[0]?.dispatchEvent(new Event('touchend', { bubbles: true })));
+    await settle();
+    expect(posters(b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+    expect(list.scrollTop).toBe(0);
     stopBrowses();
     const free = await late('touch');
     await free.join();
     expect(posters(free.b).slice(0, 3)).toEqual(['Film 01', 'Film 02', 'Film 03']);
+  });
+
+  it('a whole screen of films comes above a grid at its top: they are what it shows', async () => {
+    const top = (b: Browse): number =>
+      viewport(b.host.querySelector<HTMLElement>('main section') ?? b.host).scrollTop;
+    const phone = await late('touch', first);
+    await phone.join();
+    expect(posters(phone.b)[0]).toBe('Act 10');
+    expect(top(phone.b)).toBe(0);
+    stopBrowses();
+    const { b, join } = await late('desktop', first);
+    await join();
+    expect(posters(b)[0]).toBe('Film 02');
+    b.press('up');
+    await settle();
+    expect(posters(b)[0]).toBe('Act 10');
+    expect(top(b)).toBe(0);
   });
 });
 

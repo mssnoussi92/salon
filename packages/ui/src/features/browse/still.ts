@@ -11,6 +11,8 @@ import type { BrowseModel } from './browse-view.ts';
 /** What the grid of a look is given, and what stands around it. */
 export interface Still {
   readonly grid: {
+    /** What joins above a grid at its top shows there: what must not move is held by the model. */
+    readonly topStays: boolean;
     readonly onVisible: (range: IndexRange) => void;
     readonly onScrolled: (scrolled: boolean) => void;
     readonly onBack: (at: FocusTarget) => boolean;
@@ -37,6 +39,8 @@ export function useStill(
     let among = false;
     let scrolled = false;
     let finger = false;
+    /** Back at the top with the finger still down: what waits takes its place once it is up. */
+    let owed = false;
     let back = false;
     const focusedIn = (): number | undefined => {
       const at = engine.focused.get();
@@ -61,16 +65,19 @@ export function useStill(
     };
     const lifted = (): void => {
       finger = false;
-      if (among && !scrolled) hold();
+      if (owed) atTop();
+      owed = false;
     };
     return {
       grid: {
+        topStays: model.hold !== undefined,
         onVisible(range: IndexRange) {
           ({ end } = range);
           hold();
         },
         onScrolled(now: boolean) {
           scrolled = now;
+          owed = !now && finger;
           if (now) enter();
           else if (!finger) atTop();
         },
