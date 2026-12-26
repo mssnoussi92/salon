@@ -24,6 +24,7 @@
    table's edge, the window's width, how far words go in the first colour and in the second (UX §2.12,
    §3.6), the lamp. */
 .tvFrame {
+  --table-top: 8.375rem;
   --window-inline: 54rem;
   --title-w: 41.5rem;
   --line-w: 37rem;
@@ -57,38 +58,44 @@
   inline-size: 100%;
 }
 
-/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
-   slides, where a rounded cut costs a TV its frames. */
-.deep ~ main {
-  border-radius: var(--radius-table) var(--radius-table) 0 0;
-}
-
-.tvFrame {
-  --table-top: 8.375rem;
-}
-
-.tvFrame[data-top='270'] {
-  --table-top: 16.875rem;
-}
-
 .tvFrame[data-top='270'] ~ main {
   top: 17rem;
-}
-
-.tvFrame[data-top='270'] {
-  --title-w: 67.375rem;
-  --line-w: 67.375rem;
-}
-
-.tvFrame[data-top='376'] {
-  --table-top: 23.5rem;
 }
 
 .tvFrame[data-top='376'] ~ main {
   top: 23.625rem;
 }
 
+.tvFrame[data-top='658'] ~ main {
+  top: 41.25rem;
+}
+
+.tvFrame[data-top='660'] ~ main {
+  top: 41.375rem;
+}
+
+.tvFrame[data-top='678'] ~ main {
+  top: 42.5rem;
+}
+
+.tvFrame[data-top='768'] ~ main {
+  top: 48.125rem;
+}
+
+/* One level down a page has a picture as wide as itself: cut to the table's corners. Not under a list that
+   slides, where a rounded cut costs a TV its frames. */
+.deep ~ main {
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+}
+
+.tvFrame[data-top='270'] {
+  --table-top: 16.875rem;
+  --title-w: 67.375rem;
+  --line-w: 67.375rem;
+}
+
 .tvFrame[data-top='376'] {
+  --table-top: 23.5rem;
   --window-inline: 26.25rem;
   --title-w: 64rem;
   --line-w: 59.5rem;
@@ -98,13 +105,6 @@
 
 .tvFrame[data-top='658'] {
   --table-top: 41.125rem;
-}
-
-.tvFrame[data-top='658'] ~ main {
-  top: 41.25rem;
-}
-
-.tvFrame[data-top='658'] {
   --window-inline: 38.625rem;
   --title-w: 64rem;
   --line-w: 58rem;
@@ -113,13 +113,6 @@
 
 .tvFrame[data-top='660'] {
   --table-top: 41.25rem;
-}
-
-.tvFrame[data-top='660'] ~ main {
-  top: 41.375rem;
-}
-
-.tvFrame[data-top='660'] {
   --window-inline: 50.75rem;
   --title-w: 52.125rem;
   --line-w: 43.5rem;
@@ -130,16 +123,8 @@
   --table-top: 42.375rem;
 }
 
-.tvFrame[data-top='678'] ~ main {
-  top: 42.5rem;
-}
-
 .tvFrame[data-top='768'] {
   --table-top: 48rem;
-}
-
-.tvFrame[data-top='768'] ~ main {
-  top: 48.125rem;
 }
 
 .tvFrame[data-top='678'],
