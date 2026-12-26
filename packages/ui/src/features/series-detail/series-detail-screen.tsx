@@ -29,7 +29,7 @@ import type { Episode, ItemSummary, LanguageChip } from '@salon/core/domain';
 import type { InputEvent, UiMode } from '@salon/core/ports';
 import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
 import type { VNode } from 'preact';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LanguageChips, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { Select } from '../../components/choice.tsx';
@@ -73,6 +73,7 @@ import {
   type SeriesDetailModel,
 } from './series-detail-model.ts';
 import styles from './series-detail.module.css';
+import { tvSeries } from './tv-half.ts';
 import type { Handoff, SeriesDetailDeps } from './types.ts';
 
 const { visuallyHidden } = UTILITY_CLASSES;
@@ -895,7 +896,18 @@ function PagePanel(props: {
   );
 }
 
+/** The TV's page is a chunk of its own (./tv-series.tsx), as the film's is. */
 function SeriesDetailView({ model }: ScreenProps<SeriesDetailModel>) {
+  const tv = useUiMode() === 'tv';
+  const half = useStore(tvSeries.views);
+  useEffect(() => {
+    if (tv && half === null) tvSeries.load().catch(() => undefined);
+  }, [tv, half]);
+  if (!tv) return <PageView model={model} />;
+  return half === null ? null : <half.TvSeries model={model} />;
+}
+
+function PageView({ model }: ScreenProps<SeriesDetailModel>) {
   // A switch (US-15) or a resize renders the other layout on the same model.
   const mode = useUiMode();
   const wideFits = useWideFits();

@@ -14,6 +14,7 @@ import {
   LanguageChipNames,
   LanguageChips,
   PlayabilityBadge,
+  type PlayabilityBadgeProps,
   WatchedBadge,
   CARD_CHIPS,
 } from './badges.tsx';
@@ -64,6 +65,8 @@ export interface PosterCardProps extends CardAccountProps {
   readonly progress?: number;
   /** The ornament's arrangement after its own (`Ornament`): the card before it draws the same. */
   readonly next?: boolean;
+  /** No words under the picture: they are for screen readers, and the wall says them (05 §2.16). */
+  readonly bare?: boolean;
   /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
   readonly menuRoom?: boolean;
   readonly onSelect?: () => void;
@@ -93,7 +96,7 @@ export function PosterCard(props: PosterCardProps) {
       class={cx(styles.card, styles.posterCard, ...TILE)}
       onClick={() => props.onSelect?.()}
     >
-      <span class={styles.words}>
+      <span class={props.bare === true ? UTILITY_CLASSES.visuallyHidden : styles.words}>
         {/* Without a picture the title stands on the ornament's plate: here for screen readers only. */}
         <span class={picture.missing ? UTILITY_CLASSES.visuallyHidden : styles.titleLine}>
           <ProviderText text={title} as="span" class={styles.title} />
@@ -133,6 +136,64 @@ export function PosterCard(props: PosterCardProps) {
           </span>
         </span>
         <From from={props.from} />
+      </span>
+    </button>
+  );
+}
+
+export interface EpisodeCardProps {
+  readonly control: ControlBinding;
+  /** What a screen reader hears of it: "Episode 4, The Fourth Episode, 44 min". */
+  readonly name: string;
+  /** On the picture: "E4". */
+  readonly code: string;
+  /** The series' title and the code: the ornament's arrangement. */
+  readonly seed: string;
+  /** The still, else the series' backdrop; none, or it failed: the ornament (05 §4.9). */
+  readonly art?: string | undefined;
+  readonly watched?: boolean;
+  /** Watch progress from 0 to 1: the thread at the picture's foot. */
+  readonly progress?: number | undefined;
+  /** Its playability badge, at the top end (US-28). */
+  readonly badge?: PlayabilityBadgeProps | null;
+  readonly onSelect: () => void;
+}
+
+/** An episode in the TV's row (05 §4.9): the picture in 16:9 with its number on it, no words under it. */
+export function EpisodeCard(props: EpisodeCardProps) {
+  const { t } = useTranslator();
+  const { progress, badge, watched = false } = props;
+  const picture = usePicture(props.art, 'still');
+  return (
+    <button
+      {...props.control}
+      type="button"
+      class={cx(styles.card, styles.plateCard, ...TILE)}
+      onClick={() => props.onSelect()}
+    >
+      <span class={UTILITY_CLASSES.visuallyHidden}>
+        {props.name}
+        {progress !== undefined && `, ${t('components.inprogress')}`}
+      </span>
+      <span class={styles.artBox}>
+        <Slot name={props.seed} shape="wide" width={400} height={225} picture={picture}>
+          <span class={styles.episode}>
+            <span class={styles.episodeCode}>{props.code}</span>
+          </span>
+          {progress !== undefined && (
+            <span class={styles.episodeThread}>
+              <Thread at={progress} size="card" />
+            </span>
+          )}
+        </Slot>
+        <span class={styles.overlay}>
+          <span class={styles.overlayTop}>
+            <span class={styles.overlayEnd}>
+              {badge != null && <PlayabilityBadge {...badge} brief />}
+            </span>
+          </span>
+          {watched && <WatchedBadge class={styles.episodeWatched} />}
+        </span>
       </span>
     </button>
   );

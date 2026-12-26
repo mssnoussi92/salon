@@ -84,7 +84,7 @@ export interface SlotProps extends Pick<ArtworkProps, 'name' | 'width' | 'height
   readonly titled?: boolean;
   readonly year?: string | undefined;
   readonly next?: boolean | undefined;
-  /** At the picture's foot, over a veil; just above the plate of an ornament. */
+  /** At the picture's foot, over a veil; just above the plate of a titled ornament. */
   readonly children?: ComponentChildren;
 }
 
@@ -99,17 +99,16 @@ export function Slot(props: SlotProps) {
           {children}
         </Ornament>
       ) : (
-        <>
-          <QueuedImage
-            key={picture.url}
-            picture={picture}
-            width={props.width}
-            height={props.height}
-          />
-          {children !== undefined && children !== false && (
-            <span class={styles.foot}>{children}</span>
-          )}
-        </>
+        <QueuedImage
+          key={picture.url}
+          picture={picture}
+          width={props.width}
+          height={props.height}
+        />
+      )}
+      {/* On an ornament's plate they are the plate's; without one, over the veil as on a picture. */}
+      {!(picture.missing && titled) && children !== undefined && children !== false && (
+        <span class={styles.foot}>{children}</span>
       )}
     </span>
   );

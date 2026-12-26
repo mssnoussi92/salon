@@ -24,6 +24,7 @@
    table's edge, the window's width, how far words go in the first colour and in the second (UX §2.12,
    §3.6), the lamp. */
 .tvFrame {
+  --table-top: 8.375rem;
   --window-inline: 54rem;
   --title-w: 41.5rem;
   --line-w: 37rem;
@@ -42,15 +43,16 @@
      it starts that much higher. */
   --tv-lead: 1.25rem;
 
-  /* What scrolls passes under the lit edge, not over it: two pixels of the table are the frame's. */
-  --tv-top: calc(var(--table-top) + 0.125rem + var(--notice-room, 0rem));
-  --screen-block-size: calc(
-    var(--viewport-block-size) - var(--tv-top) - var(--tv-lead) + var(--page-margin-block)
-  );
+  /* What a screen fills: this box, of which each screen's page is the child. A share of it and not a
+     length: a length would change with the edge, and all that is on the table inherits it. */
+  --screen-block-size: calc(100% - var(--tv-lead) + var(--page-margin-block));
   --page-block-size: var(--screen-block-size);
 
   position: absolute;
-  top: var(--tv-top);
+
+  /* The table's edge, 134, and two pixels: what scrolls passes under the lit edge, not over it. Each edge
+     below says its own: an edge that moves within a screen restyles this box, and nothing in it. */
+  top: 8.5rem;
   bottom: 0;
   overflow: hidden;
   inline-size: 100%;
@@ -62,27 +64,38 @@
   border-radius: var(--radius-table) var(--radius-table) 0 0;
 }
 
-.tvFrame,
-.tvFrame ~ main {
-  --table-top: 8.375rem;
+.tvFrame[data-top='270'] ~ main {
+  top: 17rem;
 }
 
-.tvFrame[data-top='270'],
-.tvFrame[data-top='270'] ~ main {
-  --table-top: 16.875rem;
+.tvFrame[data-top='376'] ~ main {
+  top: 23.625rem;
+}
+
+.tvFrame[data-top='658'] ~ main {
+  top: 41.25rem;
+}
+
+.tvFrame[data-top='660'] ~ main {
+  top: 41.375rem;
+}
+
+.tvFrame[data-top='678'] ~ main {
+  top: 42.5rem;
+}
+
+.tvFrame[data-top='768'] ~ main {
+  top: 48.125rem;
 }
 
 .tvFrame[data-top='270'] {
+  --table-top: 16.875rem;
   --title-w: 67.375rem;
   --line-w: 67.375rem;
 }
 
-.tvFrame[data-top='376'],
-.tvFrame[data-top='376'] ~ main {
-  --table-top: 23.5rem;
-}
-
 .tvFrame[data-top='376'] {
+  --table-top: 23.5rem;
   --window-inline: 26.25rem;
   --title-w: 64rem;
   --line-w: 59.5rem;
@@ -90,37 +103,27 @@
   --lamp-size: 56.25rem 28.75rem;
 }
 
-.tvFrame[data-top='658'],
-.tvFrame[data-top='658'] ~ main {
-  --table-top: 41.125rem;
-}
-
 .tvFrame[data-top='658'] {
+  --table-top: 41.125rem;
   --window-inline: 38.625rem;
   --title-w: 64rem;
   --line-w: 58rem;
   --lamp-at: 81.625rem 21.25rem;
 }
 
-.tvFrame[data-top='660'],
-.tvFrame[data-top='660'] ~ main {
-  --table-top: 41.25rem;
-}
-
 .tvFrame[data-top='660'] {
+  --table-top: 41.25rem;
   --window-inline: 50.75rem;
   --title-w: 52.125rem;
   --line-w: 43.5rem;
   --lamp-at: 69.5rem 21.25rem;
 }
 
-.tvFrame[data-top='678'],
-.tvFrame[data-top='678'] ~ main {
+.tvFrame[data-top='678'] {
   --table-top: 42.375rem;
 }
 
-.tvFrame[data-top='768'],
-.tvFrame[data-top='768'] ~ main {
+.tvFrame[data-top='768'] {
   --table-top: 48rem;
 }
 
@@ -152,11 +155,10 @@
 
 /* On the table the wall's soft words and its pieces turn to the table's. Not in all of a screen with a
    list (270, 376): it writes the wall's words itself, in the wall's colour, and its rail turns by itself
-   (tv.module.css). */
+   (tv.module.css). Nor in Home (376, 678), whose edge moves: its page turns them, once for both. */
 .tvFrame[data-top='134'] ~ main,
 .tvFrame[data-top='658'] ~ main,
 .tvFrame[data-top='660'] ~ main,
-.tvFrame[data-top='678'] ~ main,
 .tvFrame[data-top='768'] ~ main {
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
@@ -165,10 +167,12 @@
 
 /* The plain stage has no wall under its line: the notice stands on the table, and the screen under it. */
 .tvFrame[data-top='134'][data-notice] ~ main {
-  --notice-room: 5.375rem;
+  top: 13.875rem;
 }
 
-.tvFrame[data-top='134'] ~ main > :first-child {
+/* By a class and not by `data-top`: a rule for whatever the first child is has all of `main` styled again
+   when what it hangs on changes, and `data-top` changes within a screen. */
+.plain ~ main > :first-child {
   margin-block-start: calc(var(--tv-lead) - var(--page-margin-block));
 }
 
@@ -201,15 +205,26 @@
 
 .table {
   position: absolute;
-  top: var(--table-top);
-  bottom: 0;
+  top: 0;
   inline-size: 100%;
+  block-size: 100%;
   border-radius: var(--radius-table) var(--radius-table) 0 0;
   background-image: var(--table-edge), var(--matter-table);
   background-repeat: no-repeat;
   background-size:
     100% 2px,
-    100% 100%;
+    100% calc(100% - var(--table-top));
+
+  /* What it shows below itself while it slides down. */
+  background-color: var(--color-table-low);
+  transform: translateY(var(--table-top));
+  will-change: transform;
+}
+
+/* Within one screen the table goes to its new edge in one translation (UX §4.5); at once under a held key
+   and with reduced motion, where the duration is 0. */
+.slides .table {
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 /* ---- The words a screen gives (../stage/wall.module.css): between the line and the table ---- */

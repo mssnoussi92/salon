@@ -96,6 +96,13 @@ export interface MovieDetailModel extends ScreenModel {
   startOver(): boolean;
   /** ⋯ More → "Remove from Continue watching" (AC4): resolves with whether the record went. */
   removeFromContinue(): Promise<boolean>;
+  /**
+   * "In the same category" (05 §4.8): the grid the film was chosen in, as it stood; null from
+   * anywhere else. It asks the provider for nothing.
+   */
+  readonly category: ReadableStore<FilmList | null>;
+  /** Opens the page of another film of that grid, over this one. */
+  openFilm(entry: FilmList['entries'][number]): void;
   /** The app's stream-link warning (US-45a): shown before the link until "Don't show this again". */
   readonly linkWarning: LinkWarning;
   /**
@@ -148,7 +155,7 @@ export function createMovieDetailModel(
   const chosen = takeHandoff(handoff, 'movie', id, page);
   const given = writable<ItemSummary | null>(chosen ?? here?.item ?? null);
   /** The grid the film was chosen in; null from anywhere else. */
-  let list: FilmList | null = here?.zapList ?? (chosen === null ? null : chosenIn);
+  const category = writable<FilmList | null>(here?.zapList ?? (chosen === null ? null : chosenIn));
   const detail = writable<DetailState>({ s: 'loading' });
   const item = derived([given, detail], ([list, state]) =>
     completed(list, state.s === 'ready' ? state.detail.summary : undefined),
@@ -202,6 +209,7 @@ export function createMovieDetailModel(
     const active = deps.session.active.get();
     if (film === null || active === null) return null;
     const itemKey = itemKeyOf(active.libraryKey, film.kind, film.id);
+    const list = category.get();
     // Its place in the grid it came from, with that category's language hint, as Live TV's.
     const index = list?.entries.findIndex((entry) => entry.itemKey === itemKey) ?? -1;
     const hint = list?.entries[index]?.langHint;
@@ -245,8 +253,13 @@ export function createMovieDetailModel(
     categories: read.categories,
     extras: () => {
       const state = detail.get();
-      const seconds = state.s === 'ready' ? state.detail.durationSec : undefined;
-      return seconds !== undefined && seconds > 0 ? { durationSec: seconds } : {};
+      if (state.s !== 'ready') return {};
+      const { durationSec: seconds, backdrop } = state.detail;
+      return {
+        ...(seconds !== undefined && seconds > 0 ? { durationSec: seconds } : {}),
+        // Home's window and wide cards (UI-14, CORE-11e).
+        ...(backdrop === undefined ? {} : { backdrop }),
+      };
     },
   });
 
@@ -273,6 +286,19 @@ export function createMovieDetailModel(
       return removeFromContinue(ctx, key === null || resume.get() === null ? [] : [key]);
     },
 
+    category,
+
+    openFilm(entry) {
+      const from = category.get();
+      const its = entry.accountId ?? page?.id;
+      handoff.item = entry.item;
+      handoff.account = its;
+      handoff.list = from;
+      handoff.shown = null;
+      const acc = its === page?.id ? params[ACCOUNT_PARAM] : its;
+      ctx.navigation.navigate(accountPath(moviePath(entry.item.id), acc, ''));
+    },
+
     linkWarning: deps.links ?? createLinkWarning(),
 
     resolveLink() {
@@ -292,7 +318,7 @@ export function createMovieDetailModel(
     },
 
     snapshot(): Saved {
-      return { item: given.get(), list };
+      return { item: given.get(), list: category.get() };
     },
 
     restore(saved) {
@@ -310,7 +336,7 @@ export function createMovieDetailModel(
       if (!isSaved(saved) || saved.item === null || given.get() !== null) return;
       if (saved.item.id !== id) return;
       given.set(saved.item);
-      list = saved.list ?? null;
+      category.set(saved.list ?? null);
     },
 
     dispose() {

@@ -7,6 +7,7 @@
 import type { ItemOpener } from '../browse/types.ts';
 import { accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
+import { tvSeries } from './tv-half.ts';
 import type { Handoff, SeriesDetailDeps } from './types.ts';
 
 export type { SeriesDetailDeps } from './types.ts';
@@ -25,8 +26,11 @@ export function seriesDetailFeature(deps: SeriesDetailDeps): SeriesDetailFeature
       {
         pattern: '/show/:id',
         stage: { tableTop: 134, light: 'series' },
-        ...acrossAccounts(() =>
-          import('./series-detail-screen.tsx').then((m) => m.seriesDetailScreen(deps, handoff)),
+        ...acrossAccounts((ctx) =>
+          Promise.all([
+            import('./series-detail-screen.tsx'),
+            ctx.ui.mode.get() === 'tv' ? tvSeries.load() : undefined,
+          ]).then(([screen]) => screen.seriesDetailScreen(deps, handoff)),
         ),
       },
     ],

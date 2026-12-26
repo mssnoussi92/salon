@@ -2,7 +2,7 @@
 // engine, series page and player route, over US-43's real RouteSelector for desktop Chromium: each
 // row's badge after its duration (an icon and words, inside the row, never a focus stop), none for
 // an episode that plays; the row still plays it; a format failure learned while the page shows
-// redraws the rows; the phone's brief badge ("AVI", the words for screen readers); French; TV.
+// redraws the rows; the phone's brief badge ("AVI", the words for screen readers); French; keys.
 // Placeholders only.
 import type { PlaybackSource } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,7 +59,7 @@ const source = (container: string): PlaybackSource => ({
 });
 
 async function showPage(
-  options: { readonly uiMode?: 'tv' | 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
+  options: { readonly uiMode?: 'desktop' | 'touch'; readonly locale?: 'fr-FR' } = {},
 ) {
   const selector = routeSelector();
   const catalogue = showCatalogue();
@@ -114,9 +114,9 @@ describe('episode rows (desktop Chromium)', () => {
   });
 });
 
-describe('TV', () => {
+describe('with the keys', () => {
   it('the rows carry their badge; the focus moves over rows, OK plays the AVI one', async () => {
-    const { s } = await showPage({ uiMode: 'tv' });
+    const { s } = await showPage({ uiMode: 'desktop' });
     s.press('down');
     expect(s.focused()).toBe('episodes-1');
     expect(s.index()).toBe(0);

@@ -23,9 +23,9 @@
 // (US-45b) take the same places.
 // Focus (05 §5.4): ‹ Back · actions · More (or the panel); Play, Resume or Try here anyway first.
 import type { ItemSummary, LanguageChip } from '@salon/core/domain';
-import type { ExternalKind, UiMode } from '@salon/core/ports';
+import type { UiMode } from '@salon/core/ports';
 import type { VNode } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
 import { LanguageChips, PlayabilityBadge, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
@@ -45,10 +45,9 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { takenOff } from '../browse/raw-name.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { clockOf } from '../player/time.ts';
-import { appKindOf, opensApp } from '../stream-link/kinds.ts';
-import { openInApp } from '../stream-link/open-in-app.tsx';
-import { openStreamLink } from '../stream-link/stream-link.tsx';
+import { opensApp } from '../stream-link/kinds.ts';
 import { SubtitleNotice } from '../tracks/notice.tsx';
+import { leadKind, useExternal } from './external.ts';
 import { FavouriteButton } from './favourite-button.tsx';
 import { creditsOf, metaOf, rawNameOf, tagsOf, type Credits } from './meta.ts';
 import {
@@ -60,6 +59,7 @@ import styles from './movie-detail.module.css';
 import { MoreButton } from './more-menu.tsx';
 import { badgeProps, type Playable } from './playability.ts';
 import type { ResumePoint } from './resume.ts';
+import { tvFilm } from './tv-half.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
 
 const { visuallyHidden } = UTILITY_CLASSES;
@@ -96,45 +96,6 @@ function TopLine(props: { readonly model: MovieDetailModel; readonly end?: VNode
       {props.end}
     </FocusZone>
   );
-}
-
-/**
- * What this device offers for the film besides playing it here, each opened at the press with
- * the warning while it is due: "Copy stream link" (US-45a, the desktop: the link, asked for then)
- * and "Open in another app" (US-45d, an Android phone or tablet: the film handed over then).
- */
-interface ExternalActions {
-  readonly copyLink?: () => void;
-  readonly openApp?: () => void;
-}
-
-function useExternal(
-  model: MovieDetailModel,
-  item: ItemSummary | null,
-  playable: Playable | null,
-): ExternalActions {
-  const { overlays, clock } = useApp();
-  if (item === null || playable === null) return {};
-  const warned = { title: item.title, warning: model.linkWarning, now: () => clock.now() };
-  const app = appKindOf(playable.external);
-  const copy = playable.external.includes('copy-link');
-  return {
-    ...(copy
-      ? {
-          copyLink: () =>
-            openStreamLink(overlays, { ...warned, resolve: () => model.resolveLink() }),
-        }
-      : {}),
-    ...(app === undefined
-      ? {}
-      : { openApp: () => openInApp(overlays, { ...warned, open: () => model.openApp(app) }) }),
-  };
-}
-
-/** The other app the route puts first, where a screen draws it (US-45a, US-45d); else null. */
-function leadKind(playable: Playable | null): ExternalKind | null {
-  const lead = playable?.lead ?? null;
-  return lead === 'copy-link' || opensApp(lead) ? lead : null;
 }
 
 /** The first action's focus ID: the other app the route puts first (US-45a, US-45d), else Play. */
@@ -765,7 +726,18 @@ function Info(props: {
   );
 }
 
+/** The TV's page is a chunk of its own (./tv-film.tsx): with the route's, or when Settings chooses it. */
 function MovieDetailView({ model }: ScreenProps<MovieDetailModel>) {
+  const tv = useUiMode() === 'tv';
+  const half = useStore(tvFilm.views);
+  useEffect(() => {
+    if (tv && half === null) tvFilm.load().catch(() => undefined);
+  }, [tv, half]);
+  if (!tv) return <PageView model={model} />;
+  return half === null ? null : <half.TvFilm model={model} />;
+}
+
+function PageView({ model }: ScreenProps<MovieDetailModel>) {
   // A switch (US-15) or a resize renders the other layout on the same model.
   const mode = useUiMode();
   const wideFits = useWideFits();

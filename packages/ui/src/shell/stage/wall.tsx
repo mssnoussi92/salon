@@ -5,11 +5,12 @@
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
+import { Skeleton } from '../../components/spinner.tsx';
 import { Thread } from '../../components/thread.tsx';
 import { lineDir } from '../../i18n/bidi.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
 import { FocusScope, FocusZone } from '../focus/index.ts';
-import type { Stage, WallSays } from './types.ts';
+import type { Stage, WallSays, YieldingLine } from './types.ts';
 import styles from './wall.module.css';
 
 /** Between the notice (-0.5) and the screen (0) in the engine's root column (DESIGN.md §5). */
@@ -63,6 +64,9 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
     const wall = column?.parentElement?.parentElement;
     if (!el || !column || !wall || size === 'code') return undefined;
     const steps = size === 2 ? SECTION_TITLE : top === 660 ? SERIES_TITLE : ONE_TITLE;
+    /** The words' box as the last fit left it: measured again only when something else changed it. */
+    let fitted = '';
+    const boxOf = (): string => `${String(column.offsetWidth)} ${String(column.offsetHeight)}`;
     const fit = (): void => {
       // Arabic letters go higher and lower, and are joined (05 §7.8). `:dir()` is too new for the floor.
       const tall = getComputedStyle(el).direction === 'rtl' && styles.arabic;
@@ -74,12 +78,16 @@ function Title({ says, top }: { readonly says: WallSays; readonly top: Stage['ta
         const room = wall.getBoundingClientRect().bottom - column.getBoundingClientRect().bottom;
         if (whole && room >= CLEAR) break;
       }
+      fitted = boxOf();
     };
     fit();
     // The font may come after the first paint, and the window changes its size.
-    void document.fonts?.ready.then(fit);
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(fit);
     if (typeof ResizeObserver !== 'function') return undefined;
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      // It calls once as it begins, with the size just fitted.
+      if (boxOf() !== fitted) fit();
+    });
     observer.observe(column);
     return () => observer.disconnect();
   }, [says, size, top]);
@@ -97,7 +105,12 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
     <button
       ref={ref}
       type="button"
-      class={cx(styles.plot, FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control)}
+      class={cx(
+        styles.plot,
+        FOCUS_RING_CLASSES.ring,
+        FOCUS_RING_CLASSES.fill,
+        INTERACTION_CLASSES.control,
+      )}
       onClick={plot.onOpen}
     >
       {/* `dir` on the box that cuts it: its ellipsis falls at the text's own end. */}
@@ -105,6 +118,17 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
         {plot.text}
       </span>
     </button>
+  );
+}
+
+/** The plot's lines while the details load (05 §4.8): the room they will take. */
+function PlotWaiting({ lines }: { readonly lines: 2 | 3 }) {
+  return (
+    <div class={cx(styles.plot, styles.waiting)} aria-hidden="true">
+      {lines === 3 && <Skeleton shape="text" class={styles.waitingLine} />}
+      <Skeleton shape="text" class={styles.waitingLine} />
+      <Skeleton shape="text" short class={styles.waitingLine} />
+    </div>
   );
 }
 
@@ -123,6 +147,17 @@ function Progress({ progress }: { readonly progress: NonNullable<WallSays['progr
   );
 }
 
+/** A line whose middle gives way (types.ts). */
+function Yielding({ line }: { readonly line: YieldingLine }) {
+  return (
+    <>
+      <span class={styles.before}>{line.before}</span>
+      <span class={styles.gives}>{line.gives}</span>
+      <span class={styles.after}>{line.after}</span>
+    </>
+  );
+}
+
 export interface WallProps {
   readonly says: WallSays;
   readonly top: Stage['tableTop'];
@@ -136,7 +171,7 @@ export function Wall({ says, top, scope, covered }: WallProps) {
   const { facts, sentence, chips, plot, progress, keys } = says;
   // Over a poster grid everything stands on the title's line (05 §4.7).
   const inline = top === 270;
-  const lines = typeof facts === 'string' ? [facts] : (facts ?? []);
+  const lines = facts === undefined ? [] : [facts].flat();
   // Over a series' two lines of facts, under a film's one (05 §4.8, §4.9).
   const first = inline || lines.length > 1;
   const chipLine = chips !== undefined && <div class={styles.chips}>{chips}</div>;
@@ -165,14 +200,19 @@ export function Wall({ says, top, scope, covered }: WallProps) {
           {lines.map((line, i) => (
             <p
               key={i}
-              class={cx(styles.facts, sentence !== undefined && styles.smallPrint)}
-              dir={lineDir(line)}
+              class={cx(
+                styles.facts,
+                sentence !== undefined && styles.smallPrint,
+                typeof line !== 'string' && styles.yields,
+              )}
+              {...(typeof line === 'string' ? { dir: lineDir(line) } : {})}
             >
-              {line}
+              {typeof line === 'string' ? line : <Yielding line={line} />}
             </p>
           ))}
           {!first && chipLine}
-          {plot !== undefined && <Plot plot={plot} />}
+          {plot?.waiting === true && <PlotWaiting lines={plot.lines} />}
+          {plot !== undefined && plot.waiting !== true && <Plot plot={plot} />}
           {progress !== undefined && <Progress progress={progress} />}
           {keys !== undefined && (
             <FocusZone id="keys" layout="row" order={1} class={styles.keys}>

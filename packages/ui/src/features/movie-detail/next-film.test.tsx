@@ -71,11 +71,10 @@ async function pageOf(index: number, progress: readonly Progress[] = []): Promis
     return Promise.resolve(cached(detail(id, summary === undefined ? {} : { summary })));
   });
   const d = await startDetail({
-    uiMode: 'tv',
+    uiMode: 'desktop',
     catalogue,
     library: testLibrary({ progress }).service,
   });
-  d.press('right');
   for (let at = 0; at < index; at += 1) d.press('right');
   expect(d.index()).toBe(index);
   await ok(d);
@@ -162,7 +161,7 @@ describe('Back from another film (AC10)', () => {
       { ...ACCOUNT, nickname: 'Main', catalogue: mine },
       { ...OTHER, nickname: 'Backup', catalogue: theirs },
     ]);
-    const d = await startDetail({ uiMode: 'tv', catalogue: mine, accounts });
+    const d = await startDetail({ uiMode: 'desktop', catalogue: mine, accounts });
     mine.items.mockClear();
     const pathOf = (index: number): string => `#/movie/${FILMS[index]?.id ?? ''}?acc=${OTHER.id}`;
     await d.open(pathOf(1).slice(1));
