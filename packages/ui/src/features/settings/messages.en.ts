@@ -46,8 +46,7 @@ export const settingsEn = {
 
   /** Playback → When Salon opens (PERS-05, J14; 05 §4.12). Its first choice is Home's tab's name. */
   'settings.start': 'When Salon opens',
-  'settings.start.hint':
-    'Home, or the channel watched last: it plays at once, and Back goes to Home.',
+  'settings.start.hint': 'The last channel plays at once, and Back goes to Home.',
   'settings.start.channel': 'The last channel',
   'settings.start.changed': (choice: string) => `When Salon opens: ${choice}`,
 

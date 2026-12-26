@@ -654,9 +654,7 @@ describe('When Salon opens (PERS-05, J14; 05 §4.12 Playback)', () => {
     s.press('right');
     expect(s.focused()).toBe('row.start');
     expect(row()?.textContent).toBe('When Salon opensHome');
-    expect(s.wall()).toBe(
-      'Home, or the channel watched last: it plays at once, and Back goes to Home.',
-    );
+    expect(s.wall()).toBe('The last channel plays at once, and Back goes to Home.');
     s.press('ok');
     await settle();
     expect(row()?.textContent).toBe('When Salon opensThe last channel');
