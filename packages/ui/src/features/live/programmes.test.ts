@@ -1,8 +1,8 @@
-// Now and next (US-19 AC2; 05 §4.6): which programme is on, which comes after it, how far through
-// it is and how long is left. Placeholder titles only.
+// Now and next (US-19 AC2; 05 §4.6): which programme is on, which comes after it, how far
+// through it is. Placeholder titles only.
 import type { Programme } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { leftAt, nowNextAt, progressAt } from './programmes.ts';
+import { nowNextAt, progressAt } from './programmes.ts';
 
 const MINUTE = 60_000;
 const at = (minutes: number): number => minutes * MINUTE;
@@ -42,7 +42,7 @@ describe('nowNextAt', () => {
   });
 });
 
-describe('progressAt and leftAt', () => {
+describe('progressAt', () => {
   const a = show('A', 0, 40);
 
   it('progress runs from 0 to 1 and stays inside', () => {
@@ -50,11 +50,5 @@ describe('progressAt and leftAt', () => {
     expect(progressAt(a, at(-5))).toBe(0);
     expect(progressAt(a, at(50))).toBe(1);
     expect(progressAt(show('Empty', 10, 10), at(10))).toBe(0);
-  });
-
-  it('time left is rounded up to the minute, never below 0', () => {
-    expect(leftAt(a, at(10))).toBe(at(30));
-    expect(leftAt(a, at(39) + 1)).toBe(at(1));
-    expect(leftAt(a, at(41))).toBe(0);
   });
 });

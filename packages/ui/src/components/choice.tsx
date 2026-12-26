@@ -202,8 +202,6 @@ export interface SelectProps extends FocusableProps {
   readonly onOpen: () => void;
   /** While its menu is open. */
   readonly expanded?: boolean;
-  readonly disabled?: boolean;
-  readonly reason?: string;
   /**
    * The value is outside text that can run long, never an interface label (a track's name, a
    * subtitle file's name: PLY-07a): one line, cut with an ellipsis at a reading width and when its
@@ -211,11 +209,6 @@ export interface SelectProps extends FocusableProps {
    * stays in the button's accessible name, and the menu shows it whole.
    */
   readonly truncate?: boolean;
-  /**
-   * The value alone to the eye ("Action ▾", the phone's Category ▾ in 05 §4.6, §4.7, UI-06b); the
-   * label stays in the button's name for screen readers ("Category: Action"), as `Tab`'s.
-   */
-  readonly labelHidden?: boolean;
   /**
    * As wide as its column, the chevron at its end (05 §4.17's Choices for, US-68): `line`, the
    * label then the value; `stacked`, the label over the value, the touch frame's. The value is
@@ -232,46 +225,29 @@ export interface SelectProps extends FocusableProps {
 /** A select's trigger: "Sort: Provider order ▾", the current value always shown (05 §8.2). */
 export function Select(props: SelectProps) {
   const { t } = useTranslator();
-  const { id, disabled = false } = props;
-  const ref = useControl(id, props.focus);
-  const { describedBy, hint } = useReason(id, disabled, props.reason);
+  const ref = useControl(props.id, props.focus);
   return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        class={cx(
-          buttonStyles.button,
-          styles.select,
-          props.truncate === true && styles.cut,
-          props.labelHidden === true && styles.labelHidden,
-          props.wide !== undefined && styles.wide,
-          props.wide === 'stacked' && styles.stackedSelect,
-          ...CONTROL,
-        )}
-        aria-haspopup="menu"
-        aria-expanded={props.expanded === true ? 'true' : 'false'}
-        aria-label={props.name}
-        aria-disabled={disabled ? 'true' : undefined}
-        aria-describedby={describedBy}
-        onClick={() => {
-          if (!disabled) props.onOpen();
-        }}
-      >
-        <span
-          class={cx(
-            styles.selectLabel,
-            props.labelHidden === true && UTILITY_CLASSES.visuallyHidden,
-          )}
-        >
-          {t('components.select.label', props.label)}
-        </span>
-        <bdi dir="auto" class={styles.selectValue}>
-          {props.value}
-        </bdi>
-        <Icon name="chevron-down" />
-      </button>
-      {hint}
-    </>
+    <button
+      ref={ref}
+      type="button"
+      class={cx(
+        buttonStyles.button,
+        styles.select,
+        props.truncate === true && styles.cut,
+        props.wide !== undefined && styles.wide,
+        props.wide === 'stacked' && styles.stackedSelect,
+        ...CONTROL,
+      )}
+      aria-haspopup="menu"
+      aria-expanded={props.expanded === true ? 'true' : 'false'}
+      aria-label={props.name}
+      onClick={() => props.onOpen()}
+    >
+      <span class={styles.selectLabel}>{t('components.select.label', props.label)}</span>
+      <bdi dir="auto" class={styles.selectValue}>
+        {props.value}
+      </bdi>
+      <Icon name="chevron-down" />
+    </button>
   );
 }

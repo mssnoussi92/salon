@@ -9,6 +9,9 @@
 //   :is()    Chromium 88       :where()  Chromium 88
 //   :has()   Chromium 105      :dir()    Chromium 120 (Lightning CSS's way of lowering logical
 //                                                       properties, 04 §1.6 CSS 3)
+//   @media not (…), @media (width < …)   Chromium 104: an older one takes the whole query for false.
+//            Lightning CSS writes the first for a strict `<` in the sources (`(width < 380px)` becomes
+//            `not (min-width:380px)`), so they say `(width <= 379px)`. `not all and (…)` is read.
 // es-check does the same for the JS (04 §1.6 layer 4).
 //
 //   node tools/check-css-floor.ts [dir]      dir defaults to dist/web
@@ -31,6 +34,9 @@ export interface CssFloorReport {
 }
 
 const PSEUDO = new RegExp(`:(${Object.keys(TOO_NEW).join('|')})\\(`, 'gi');
+const MEDIA = /@media([^{;]*)/gi;
+/** A `not` before a parenthesis (`not all and (…)` is old), or a comparison sign. */
+const NEW_QUERY = /\bnot\s*\(|[<>]/i;
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 const STRING = /"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'/g;
 /** How much of the rule's selector a finding shows. */
@@ -60,13 +66,17 @@ function selectorAround(css: string, at: number): string {
   return selector.length > EXCERPT ? `${selector.slice(0, EXCERPT)}…` : selector;
 }
 
-/** The findings in one stylesheet's text, each naming the pseudo-class and its selector. */
+/** The findings in one stylesheet's text: a pseudo-class with its selector, then the media queries. */
 export function findTooNew(css: string): string[] {
   const text = stripCss(css);
-  return [...text.matchAll(PSEUDO)].map((match) => {
+  const selectors = [...text.matchAll(PSEUDO)].map((match) => {
     const name = (match[1] ?? '').toLowerCase();
     return `:${name}() needs Chromium ${TOO_NEW[name] ?? '?'}, in "${selectorAround(text, match.index)}"`;
   });
+  const queries = [...text.matchAll(MEDIA)].flatMap(([, query = '']) =>
+    NEW_QUERY.test(query) ? [`"@media ${query.trim()}" needs Chromium 104`] : [],
+  );
+  return [...selectors, ...queries];
 }
 
 export function checkCssFloor(dir: string): CssFloorReport {
@@ -89,12 +99,12 @@ export function main(args: readonly string[]): number {
   const { files, problems } = checkCssFloor(args[0] ?? DEFAULT_DIR);
   if (problems.length === 0) {
     process.stdout.write(
-      `css floor: ${files.length} file(s), no selector newer than Chromium 79 (:is, :where, :has, :dir)\n`,
+      `css floor: ${files.length} file(s), no selector or media query newer than Chromium 79 (:is, :where, :has, :dir, @media not (…))\n`,
     );
     return 0;
   }
   process.stderr.write(
-    `css floor: ${problems.length} selector(s) that Chromium 79 drops with their rule\n  ${problems.join('\n  ')}\n`,
+    `css floor: ${problems.length} selector(s) or media queries that Chromium 79 drops with their rules\n  ${problems.join('\n  ')}\n`,
   );
   return 1;
 }

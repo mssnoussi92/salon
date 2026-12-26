@@ -1,7 +1,7 @@
 /* Design tokens (UI-02a; the new look: UI-13a, OD-22): every value of UX §2 as a custom property with
    a semantic name (UX §2.1). The only file with raw colours (04 §3.2), written as plain literals so
-   that something else than a web page can read them. The names of v2 stay, as roles: a screen that
-   nobody has redrawn is repainted by this file alone. Values are in rem of the root font size:
+   that something else than a web page can read them. The names are roles. Values are in rem
+   of the root font size:
    - `:root` holds the desktop values and everything the modes share;
    - `[data-ui='touch']` (phone, tablet) and `[data-ui='tv']` override only what differs. The UI
      mode (US-15) sets `data-ui` on the root element; without it the page is in the desktop family.
@@ -22,8 +22,6 @@
   --color-wall-top: #230a30;
   --color-wall-mid: #140720;
   --color-wall-low: #090411;
-
-  /* The wall under the TV's header (156 of its 1,080), where the header fades into it. */
 
   /* A piece on the wall; the table, top and foot; a key on the table, top and foot (UX §2.7). */
   --color-bg-surface-1: #2a0f3a;
@@ -72,13 +70,12 @@
   --color-danger: #ff8e86;
   --color-info: #86c8ff;
 
-  /* The veil: behind words on a picture and behind a sheet. The three scrims are v2's names for it,
-     at the strengths v2's screens ask for, until UI-20. */
+  /* The veil: behind words on a picture and behind a sheet, and its strengths over a picture. */
   --color-veil: #12051c;
   --color-veil-sheet: rgb(18 5 28 / 62%);
-  --color-scrim: rgb(18 5 28 / 72%);
-  --color-scrim-clear: rgb(18 5 28 / 0%);
-  --color-scrim-strong: rgb(18 5 28 / 85%);
+  --color-veil-mid: rgb(18 5 28 / 72%);
+  --color-veil-clear: rgb(18 5 28 / 0%);
+  --color-veil-strong: rgb(18 5 28 / 85%);
 
   /* The ornament for a missing picture (UX §2.11), four ways: its ground, the arch's three rings from
      outside in, the bowl's three, the dot. */
@@ -118,8 +115,7 @@
   /* The lamp's light on the wall (UX §2.2, §2.12): the stops of one ellipse, from the lamp's heart to
      the wall, one set per section, for `radial-gradient(ellipse … at …, var(--wall-light))`; and how
      strongly the lamp burns, the opacity of the layer that holds it. The heart is a token of its own:
-     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. The
-     phone and the Fold paint them behind a screen that is redrawn (UI-13c); the TV will (UI-13b). */
+     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. */
   --wall-light-heart: rgb(255 154 102 / 96%);
   --wall-light-hot: rgb(255 79 120 / 96%);
   --wall-light:
@@ -206,14 +202,12 @@
   --type-title-2-weight: var(--font-weight-semibold);
   --type-body-lg-size: 1.125rem;
   --type-body-lg-line: 1.75rem;
-  --type-body-lg-weight: var(--font-weight-regular);
   --type-body-size: 1rem;
   --type-body-line: 1.5rem;
   --type-body-weight: var(--font-weight-regular);
   --type-button-weight: var(--font-weight-semibold);
   --type-secondary-size: 0.875rem;
   --type-secondary-line: 1.25rem;
-  --type-secondary-weight: var(--font-weight-regular);
   --type-label-size: 0.8125rem;
   --type-label-line: 1rem;
   --type-label-weight: var(--font-weight-semibold);
@@ -231,7 +225,6 @@
   --space-6: 1.5rem;
   --space-7: 2rem;
   --space-8: 3rem;
-  --space-9: 4rem;
 
   /* Radii (UX §2.6). The focus frame adds its offset to the element's radius (focus-ring.css). */
   --radius-sm: 0.375rem;
@@ -240,7 +233,6 @@
   --radius-picture: 1.125rem;
   --radius-lg: 1.75rem;
   --radius-table: 2rem;
-  --radius-sheet: 1.75rem;
   --radius-window-foot: 1.625rem;
   --radius-pill: 999px;
 
@@ -278,7 +270,6 @@
 
   /* Motion (UX §2.9), touch and desktop. Only transform and opacity animate. `--motion-fade` is for
      opacity-only fades of 100 ms or less, the one thing reduced motion keeps. */
-  --motion-instant: 0ms;
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 300ms;
@@ -287,9 +278,8 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.3, 0, 1, 1);
 
-  /* Stacking layers: the page, a focused poster above its neighbours (UX §2.8), the header, then
+  /* Stacking layers over the page: a focused poster above its neighbours (UX §2.8), the header, then
      the shell's overlay layer (dialogs and sheets on their scrim), toasts and the Staging badge. */
-  --z-base: 0;
   --z-raised: 1;
   --z-header: 5;
   --z-overlay: 10;
@@ -483,14 +473,12 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
-  --space-9: 6rem;
   --radius-sm: 0.5rem;
   --radius-md: 1.5rem;
   --radius-poster: 1.25rem;
   --radius-picture: 1.5rem;
   --radius-lg: 2.5rem;
   --radius-table: 3.5rem;
-  --radius-sheet: 3.5rem;
   --radius-window-foot: 0rem;
   --focus-frame-width: 0.4375rem;
   --focus-frame-gap: 0.4375rem;

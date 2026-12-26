@@ -6,7 +6,6 @@ import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FocusZone } from '../shell/focus/index.ts';
 import { Button, type ButtonVariant } from './button.tsx';
-import { cx } from './control.ts';
 import styles from './feedback.module.css';
 
 /** One button of a panel or an empty state. */
@@ -89,12 +88,6 @@ export interface ErrorPanelProps {
   readonly icon?: IconName;
   /** `role="alert"`: the player and the check card (05 §7.3). Default true. */
   readonly alert?: boolean;
-  /**
-   * Over another view rather than in place of it (US-51c: a failure's words above the player's
-   * bottom row): less room around the words, and no icon on a short screen (a phone held
-   * sideways), so the words and the actions keep to the room left.
-   */
-  readonly compact?: boolean;
 }
 
 /**
@@ -112,10 +105,7 @@ export function ErrorPanel(props: ErrorPanelProps) {
   }, [open]);
   const [first] = actions;
   return (
-    <div
-      class={cx(styles.panel, props.compact === true && styles.compact)}
-      role={props.alert === false ? undefined : 'alert'}
-    >
+    <div class={styles.panel} role={props.alert === false ? undefined : 'alert'}>
       <span class={styles.panelIcon}>
         <Icon name={props.icon ?? 'alert'} size="feature" />
       </span>

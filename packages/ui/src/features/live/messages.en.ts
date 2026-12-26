@@ -115,11 +115,6 @@ export const liveEn = {
   /** The position pill (05 §7.6): numbers grouped by the interface language. */
   'live.position': (position: string, total: string) => `${position} of ${total}`,
 
-  /** The live banner's now/next and the time left (the player's; US-23b). */
-  'live.now': 'Now',
-  'live.next': 'Next',
-  'live.span': (from: string, to: string) => `${from}–${to}`,
-  'live.left': (time: string) => `${time} left`,
   /** The TV (UI-21; 05 §3.2, §4.6): a row's end, and the wall's line under what is on. */
   'live.ends': (time: string) => `ends ${time}`,
   /** The same at the end of a row of the page (05 §2.15, §2.16). */

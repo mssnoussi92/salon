@@ -90,10 +90,6 @@ export const liveFr = {
 
   'live.position': (position: string, total: string) => `${position} sur ${total}`,
 
-  'live.now': 'En ce moment',
-  'live.next': 'À suivre',
-  'live.span': (from: string, to: string) => `${from}–${to}`,
-  'live.left': (time: string) => `Il reste ${time}`,
   'live.ends': (time: string) => `fin à ${time}`,
   'live.ends.at': (time: string) => `fin à ${time}`,
   'live.wall': (channel: string, time: string) => `${channel}, fin à ${time}.`,

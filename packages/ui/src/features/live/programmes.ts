@@ -43,9 +43,3 @@ export function progressAt(programme: Programme, at: number): number {
   if (length <= 0) return 0;
   return Math.min(1, Math.max(0, (at - programme.start) / length));
 }
-
-/** What is left of `programme` at `at`, in ms, rounded up to the minute so it never reads 0 while on. */
-export function leftAt(programme: Programme, at: number): number {
-  const left = Math.max(0, programme.end - at);
-  return Math.ceil(left / 60_000) * 60_000;
-}

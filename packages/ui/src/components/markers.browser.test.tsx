@@ -13,7 +13,6 @@ import { appFontCss, latinFontLoaded } from '../styles/test-support.ts';
 import tokensCss from '../styles/tokens.css?raw';
 import artworkStyles from './artwork.module.css';
 import badgeStyles from './badges.module.css';
-import cardStyles from './cards.module.css';
 import { PosterCard } from './cards.tsx';
 import type { ControlBinding } from './control.ts';
 import { kit, unmountKits } from './test-support.tsx';
@@ -81,53 +80,5 @@ describe('a poster’s tick (05 §4.7, §4.18: at the top end)', () => {
     expect(tick.left).toBeGreaterThan(art.left + art.width / 2);
     expect(art.right - tick.right).toBeLessThanOrEqual(12);
     expect(tick.top - art.top).toBeLessThanOrEqual(12);
-  });
-});
-
-describe('a Continue watching card’s sub-label (05 §4.5; CHORE-UI-9)', () => {
-  /** A TV card in its rail's slot, 176 TV px wide (Home's layouts.ts), focused or not. */
-  async function card(subLabel: string, focused: boolean): Promise<HTMLElement> {
-    await page.viewport(1920, 1080);
-    document.documentElement.setAttribute('data-ui', 'tv');
-    const k = kit();
-    k.show(
-      <div style={{ inlineSize: '11rem' }}>
-        <Bound
-          id="card"
-          tile={(control) => (
-            <PosterCard control={control} title="Zorvane" subLabel={subLabel} progress={0.4} />
-          )}
-        />
-      </div>,
-    );
-    if (focused) k.focus('card');
-    await frames();
-    return k.item('card');
-  }
-
-  // Longer than "S01E04 · il reste 1 h 52 min", so it needs a third line whatever the face's
-  // metrics (the owner's TV wrapped that one). Heights are the layout's (`offsetHeight`): the
-  // focused card's 1.08 scale doesn't count.
-  const LONG = 'S12E104 · il reste 11 h 52 min · S12E104 · il reste 11 h 52 min';
-
-  for (const focused of [false, true]) {
-    it(`${focused ? 'focused' : 'not focused'}: at most the two lines its rail keeps, cut, its name whole`, async () => {
-      const element = await card(LONG, focused);
-      const sub = part(element, cardStyles, 'subLabel') as HTMLElement;
-      const line = parseFloat(getComputedStyle(sub).lineHeight);
-      expect(sub.offsetHeight).toBeLessThanOrEqual(2 * line + 0.5);
-      // It needed more, so it is cut; the card's name still says it all.
-      expect(sub.scrollHeight).toBeGreaterThan(sub.clientHeight);
-      expect(element.textContent).toContain(LONG);
-    });
-  }
-
-  it('"S01E04 · il reste 1 h 52 min" and "32 min left" stay whole', async () => {
-    for (const label of ['S01E04 · il reste 1 h 52 min', '32 min left']) {
-      const element = await card(label, false);
-      const sub = part(element, cardStyles, 'subLabel') as HTMLElement;
-      expect(sub.scrollHeight, label).toBeLessThanOrEqual(sub.clientHeight);
-      unmountKits();
-    }
   });
 });

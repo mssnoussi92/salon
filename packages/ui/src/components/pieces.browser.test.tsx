@@ -119,7 +119,6 @@ const PIECES: readonly (readonly [
         control={control}
         title={title}
         year="2021"
-        subLabel="S12E104 · il reste 1 h 52 min"
         progress={0.4}
         chips={['FR', 'SUB']}
         watched

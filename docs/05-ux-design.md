@@ -170,7 +170,7 @@ Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md))
 | `color-thread-track` (new) | The part of the thread not yet watched | 3:1 against the thread, on the table and on a shaded picture | `text-primary` at 20 % |
 | `color-plate-1` · `-2` · `-3` (new) | The plate behind a channel's logo | A middle tone: a white logo and a black logo both read on it | `#C3B2F2` `#8D78CC` `#6A54AE` |
 | `color-orn-1` to `-4` (new) | The four colour ways of the missing-picture ornament (§2.11): ground, arches, bowls, dot | Replace `color-tile-1` to `-8` | below |
-| `color-veil` (new) | Behind words on a picture; behind a sheet (62 % of the wall's low colour) | Replaces `color-scrim`, which stays as its alias until `UI-20` | `#12051C` |
+| `color-veil` (new) | Behind words on a picture; behind a sheet (62 % of the wall's low colour) | Its strengths over a picture: `color-veil-clear` 0 %, `-mid` 72 %, `-strong` 85 % | `#12051C` |
 | `color-danger` | Failed, expired (§2.3) | Told apart from the lamp by its hue **and** by its icon and word, as the next three | `#FF8E86` |
 | `color-success` · `-warning` · `-info` | Status (§2.3) | The same. The warning is a sharp yellow, so that it is never taken for the lamp's gold | `#76DCA8` `#FFDE4D` `#86C8FF` |
 
@@ -308,7 +308,6 @@ A 4-step base on phone and desktop, 8-step on TV.
 | `space-6` | 32 | 24 | Gap between posters; padding inside dialogs |
 | `space-7` | 48 | 32 | Gap between cards of a row on TV (44 in the drawings); between rows |
 | `space-8` | 64 | 48 | Large section separation |
-| `space-9` | 96 | 64 | TV horizontal safe area |
 
 ### 2.6 Radii
 Everything one can touch or choose is round; the wall's window is an arch; nothing has a square corner except the screen.
@@ -320,8 +319,7 @@ Everything one can touch or choose is round; the wall's window is an arch; nothi
 | `radius-poster` (new) | 20 | 16 | 2:3 posters |
 | `radius-picture` (new) | 24 | 18 | 16:9 cards, plates (a plate takes 60 % of its row's radius) |
 | `radius-lg` | 40 | 28 | Dialogs, popovers |
-| `radius-table` (new) | 56 | 32 | The table's top corners; a side sheet's two inner corners |
-| `radius-sheet` | 56 | 28 (top corners) | Bottom sheets on touch |
+| `radius-table` (new) | 56 | 32 | The table's top corners; the top corners of a sheet on touch; a side sheet's two inner corners |
 | `radius-window-foot` (new) | 0 (the window stands on the table) | 26 | The two lower corners of the arch |
 | `radius-pill` | 999 | 999 | Keys, chips, tabs, the thread |
 
@@ -371,7 +369,6 @@ There are three depths, and the eye reads them from their colour and one lit edg
 
 | Token | TV | Touch / desktop | Used for |
 |---|---|---|---|
-| `motion-instant` | 0 ms | 0 ms | Focus and scrolling **while a key is held** (repeat), page swaps on TV |
 | `motion-fast` | 100 ms | 120 ms | The focus frame's opacity, the pressed state, chip changes. On TV a focused picture (poster, plate) has its frame, scale and halo at once, with no fade: a fade made a slow processor draw the whole grid again, twice per key (CHORE-GRID-16) |
 | `motion-base` | 150 ms | 200 ms | Rows, grids and lists scrolling; the table rising; a sheet sliding in; the window's picture changing |
 | `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Bottom sheets and drill-in transitions |
@@ -383,7 +380,7 @@ Rules:
 - **TV:** screens swap instantly (no page transitions). Rows, grids and lists scroll by translating one container. `will-change: transform` goes on scroll containers and the table only (at most about 5 per screen), never on each card.
 - **Two moves carry the look, and only two:** the table rises when Home goes from "continue" to "tonight" (one translation of the table), and the window's picture changes with a fade (two stacked pictures at most, the old one is removed).
 - **An edge answers:** when a key can't move the focus any further, the frame goes 6 TV px that way and comes back, in 150 ms in all, so one knows that the press arrived (not during a repeat).
-- **Key repeat:** while a key is held, scrolling and focus moves use `motion-instant`, so the focus never lags behind the content. The normal timing returns 100 ms after the key is released. No new picture comes into the window during a repeat; the old one may leave (§2.14).
+- **Key repeat:** while a key is held, scrolling and focus moves take no time (every duration is 0), so the focus never lags behind the content. The normal timing returns 100 ms after the key is released. No new picture comes into the window during a repeat; the old one may leave (§2.14).
 - **Nothing flashes** more than 3 times per second. Countdown cards count with text, not a spinning ring.
 - **Reduced motion** (`prefers-reduced-motion: reduce`; a Settings switch is Later, `A11Y-04`): every duration becomes 0, except opacity fades of 100 ms or less. TV mode is already close to this.
 
@@ -3520,18 +3517,17 @@ Components are named as the design system names them in code. Each lists its sta
 | `Switch` | ✓ off / on, with the word | ✓ | ✓ | — | ✓ | — | — |
 | `Tab` (TopNav, BottomTabBar, SideRail item) | ✓ | ✓ | ✓ | ✓ current section | — | — | — |
 | `PosterCard` | ✓ art + title line | ✓ ring + scale 1.08 | ✓ | — | — | ✓ skeleton | ✓ initials tile |
-| `ContinueCard` (poster + progress + sub-label) | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `ChannelTile` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `SectionTile` (Home browse tiles) | ✓ | ✓ white fill | ✓ | — | — | — | — |
 | `ChannelRow` (+ star button on touch and desktop; on the TV a mark, J6) | ✓ | ✓ row; the star on desktop | ✓ | ✓ playing (▶) | — | ✓ skeleton row | ✓ initials logo |
 | `EpisodeRow` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
-| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | ✓ refreshing dot | — |
+| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | — | — |
 | `AccountRow` | ✓ | ✓ | ✓ | ✓ in use | — | ✓ "Checking…" | ✓ status chip |
 | `SettingsRow` (value, chevron or switch) | ✓ | ✓ | ✓ | — | ✓ | — | — |
 | `TextField` (text, URL, password) | ✓ | ✓ (TV: not editing) | — | — | ✓ | — | ✓ message under the field |
 | `TextField` editing (TV) | — | ✓ caret, keyboard open, ring stays | — | — | — | — | — |
 | `CodeInput` (6 digits, phone) | ✓ | ✓ per digit | — | — | — | ✓ sending | ✓ "Code expired" |
-| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | ✓ | — | — |
+| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | — | — | — |
 | `SeekBar` | ✓ | ✓ thumb enlarged, time label | — | — | ✓ live (hidden) | ✓ buffering marker | — |
 | `CheckRow` (S20 review list) | ✓ ticked / not ticked (shape), "Changed by you" | ✓ | ✓ | (ticked) | — | ✓ skeleton row | — |
 | `SegmentedTabs` (S20 section counts) | ✓ label + count | ✓ | ✓ | ✓ accent bar | — | ✓ "–" count | ✓ "–" count, panel in the pane |

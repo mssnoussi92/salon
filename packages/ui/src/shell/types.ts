@@ -87,9 +87,8 @@ export interface RouteDef {
   /**
    * The stage this screen stands on (UI-13b; 05 §3.2, §3.6), here so that the table's edge and the
    * lamp are right from the navigation on, before the chunk is there. Absent: the plain stage
-   * (134), for a screen nobody has redrawn. A screen changes it while it is open with `useStage`.
-   * A film, a series and the player name their light in `touchLight`, once for every device; until they
-   * are redrawn on touch, here. The laptop's frame reads it all; the TV's its light and its lamp, and the
+   * (134), a page of words or a form. A screen changes it while it is open with `useStage`.
+   * A film, a series and the player name their light in `touchLight`, once for every device. The laptop's frame reads it all; the TV's its light and its lamp, and the
    * table's edge from the screen alone (shell/stage/DESIGN.md §3).
    */
   readonly stage?: StageSpec;
@@ -105,7 +104,7 @@ export interface RouteDef {
   readonly stale?: (ctx: AppContext) => boolean;
   /**
    * Touch: which line of 05 §2.12's table the screen stands on (UI-13c), apart from the TV's stage, so
-   * that it freezes nothing of it. Absent: not redrawn on touch yet, no light.
+   * that it freezes nothing of it. Every route of the app names one; absent (a test's), no light.
    */
   readonly touchLight?: TouchLight;
 }

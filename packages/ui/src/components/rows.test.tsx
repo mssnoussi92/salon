@@ -135,7 +135,7 @@ describe('ChannelRow', () => {
 });
 
 describe('CategoryRow', () => {
-  it('selected: the lamp’s dot and aria-current; refreshing: the dot with its word', () => {
+  it('selected: the lamp’s dot and aria-current', () => {
     k = kit();
     k.show(
       <>
@@ -145,7 +145,7 @@ describe('CategoryRow', () => {
         />
         <Bound
           id="news"
-          tile={(control) => <CategoryRow control={control} name="FR | News" selected refreshing />}
+          tile={(control) => <CategoryRow control={control} name="FR | News" selected />}
         />
       </>,
     );
@@ -156,13 +156,13 @@ describe('CategoryRow', () => {
     expect(news.getAttribute('aria-current')).toBe('true');
     expect(news.className).toBe(k.item('fav').className);
     expect(byClass(news, styles, 'lamp')?.getAttribute('aria-hidden')).toBe('true');
-    expect(spokenText(news)).toBe('FR | News Refreshing');
+    expect(spokenText(news)).toBe('FR | News');
     expect(news.querySelector('bdi, [dir="auto"]')?.textContent).toBe('FR | News');
   });
 });
 
 describe('AccountRow', () => {
-  it('nickname over the hidden host, status chip, expiry; in use; checking (05 §4.4)', () => {
+  it('nickname over the hidden host, status chip, expiry; in use; a note (05 §4.4)', () => {
     k = kit();
     k.show(
       <Bound
@@ -175,7 +175,7 @@ describe('AccountRow', () => {
             status={{ kind: 'success', icon: 'check', text: 'Active' }}
             expiry="Expires 8 Jan, 21:40"
             inUse
-            checking
+            note="Checking…"
           />
         )}
       />,
@@ -215,7 +215,7 @@ describe('AccountRow', () => {
     expect(spokenText(k.item('acc'))).toContain('Utilisé');
   });
 
-  it('the Accounts manager’s row: a menu behind OK, a click or a tap, ⋯ shown; the countdown’s chip; a note in Checking…’s place', () => {
+  it('the Accounts manager’s row: a menu behind OK, a click or a tap, ⋯ shown; the countdown’s chip', () => {
     k = kit();
     const onSelect = vi.fn();
     k.show(
@@ -229,7 +229,6 @@ describe('AccountRow', () => {
             status={{ kind: 'success', icon: 'check', text: 'Active' }}
             expiry={{ kind: 'warning', icon: 'clock', text: '5 h 10 min' }}
             note="Switching…"
-            checking
             menu
             stacked
             onSelect={onSelect}

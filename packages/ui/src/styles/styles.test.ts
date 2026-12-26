@@ -142,14 +142,12 @@ describe('tokens.css holds UX §2 value for value', () => {
     ['space-6', 32, 24, 24],
     ['space-7', 48, 32, 32],
     ['space-8', 64, 48, 48],
-    ['space-9', 96, 64, 64],
     ['radius-sm', 8, 6, 6],
     ['radius-md', 24, 16, 16],
     ['radius-poster', 20, 16, 16],
     ['radius-picture', 24, 18, 18],
     ['radius-lg', 40, 28, 28],
     ['radius-table', 56, 32, 32],
-    ['radius-sheet', 56, 28, 28],
     ['radius-window-foot', 0, 26, 26],
     ['focus-frame-width', 7, 3, 3],
     ['focus-frame-gap', 7, 3, 3],
@@ -190,7 +188,7 @@ describe('tokens.css holds UX §2 value for value', () => {
     const weight = (style: string) => resolve(all, `--type-${style}-weight`);
     const semibold = ['wall-1', 'wall-2', 'display', 'title-1', 'title-2', 'label', 'numeral-xl'];
     expect([...semibold, 'button'].map(weight)).toEqual(Array(8).fill('600'));
-    expect(['body-lg', 'body', 'secondary'].map(weight)).toEqual(['400', '400', '400']);
+    expect(weight('body')).toBe('400');
   });
 
   it('the radius of pills, and the font: Salon, then the system’s (UX §2.4, §2.6)', () => {
@@ -317,18 +315,13 @@ describe('tokens.css holds UX §2 value for value', () => {
     );
   });
 
-  it('motion: TV 0 / 100 / 150 ms, touch and desktop 0 / 120 / 200 / 300 ms, two curves (UX §2.9)', () => {
+  it('motion: TV 100 / 150 ms, touch and desktop 120 / 200 / 300 ms, two curves (UX §2.9)', () => {
     const tv = tokens('tv');
     const desktop = tokens('desktop');
-    expect(['instant', 'fast', 'base'].map((m) => tv.get(`--motion-${m}`))).toEqual([
-      '0ms',
-      '100ms',
-      '150ms',
-    ]);
+    expect(['fast', 'base'].map((m) => tv.get(`--motion-${m}`))).toEqual(['100ms', '150ms']);
     // TV caps every motion at 150 ms, so the slow one is capped too.
     expect(tv.get('--motion-slow')).toBe('150ms');
-    expect(['instant', 'fast', 'base', 'slow'].map((m) => desktop.get(`--motion-${m}`))).toEqual([
-      '0ms',
+    expect(['fast', 'base', 'slow'].map((m) => desktop.get(`--motion-${m}`))).toEqual([
       '120ms',
       '200ms',
       '300ms',
@@ -382,7 +375,7 @@ describe('tokens.css holds UX §2 value for value', () => {
     for (const mode of ['desktop', 'touch', 'tv'] as const) {
       const values = tokens(mode);
       for (const [name, value] of low) values.set(name, value);
-      for (const motion of ['instant', 'fast', 'base', 'slow', 'fade', 'nudge']) {
+      for (const motion of ['fast', 'base', 'slow', 'fade', 'nudge']) {
         expect(
           parseFloat(values.get(`--motion-${motion}`) ?? ''),
           `${mode} ${motion}`,
@@ -433,7 +426,7 @@ describe('tokens.css holds UX §2 value for value', () => {
 
   it('a zero length keeps its unit: calc(0 + 2rem) is invalid and drops the declaration', () => {
     const zeros = TOKENS.flatMap((r) => [...r.declarations].filter(([, value]) => value === '0'));
-    expect(zeros.map(([name]) => name)).toEqual(['--z-base']);
+    expect(zeros.map(([name]) => name)).toEqual([]);
   });
 });
 
