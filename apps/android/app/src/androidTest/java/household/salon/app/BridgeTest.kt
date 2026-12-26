@@ -2,6 +2,7 @@ package household.salon.app
 
 import android.view.KeyEvent
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import android.webkit.WebViewClient
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -23,6 +24,7 @@ class BridgeTest : InTheApp() {
     private fun say(message: String) = js("SalonNative.postMessage(JSON.stringify($message)); 0")
     private fun heard(): String = js("heard.join()") as String
     private fun hello() {
+        js("heard.length = 0; 0")
         say("{ type: 'hello', id: 1, protocol: { oldest: 1, newest: 1 }, buildId: 'b' }")
         eventually("hello is answered") { heard().startsWith("hello.ok,insets") }
         js("heard.length = 0; 0")
@@ -41,10 +43,16 @@ class BridgeTest : InTheApp() {
     fun anotherPageHasNoBridge() {
         openCheckPage()
         assertEquals("object", js("typeof SalonNative"))
-        val web = page().web
-        web.post { web.loadDataWithBaseURL("http://provider.example/", "<title>other</title>", "text/html", "utf-8", null) }
-        eventually("the other page") { js("document.title") == "other" }
-        assertEquals("http://provider.example undefined", js("location.origin + ' ' + typeof SalonNative"))
+        Ear().use { ear ->
+            val web = page().web
+            web.post {
+                // Without the shell's locks, which would never let it come: the bridge's own is looked at.
+                web.webViewClient = WebViewClient()
+                web.loadUrl("${ear.address}/other")
+            }
+            eventually("the other page") { js("location.origin") == ear.address }
+            assertEquals("undefined", js("typeof SalonNative"))
+        }
     }
 
     @Test
