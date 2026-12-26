@@ -23,6 +23,7 @@ import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './rules.module.css';
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
+const NOT_LATE: ReadableStore<boolean> = writable(false);
 const NO_SPAN: ReadableStore<number> = writable(1);
 const NO_READING: ReadableStore<ReadingState | null> = writable(null);
 
@@ -232,6 +233,24 @@ function PanelWords<E extends LiveEntry, R>(props: PanelProps<E, R>) {
 /** The panel in place of the whole screen: the categories didn't load, or none is shown. */
 export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t } = useTranslator();
+  const { other } = model;
+  const panel = <RailWords model={model} />;
+  if (other === undefined) return panel;
+  return (
+    <FocusZone id="rail-panel" layout="column" class={styles.stuck}>
+      {panel}
+      <Button
+        id="other-list"
+        variant="secondary"
+        label={other.name(t, false)}
+        onPress={() => other.open()}
+      />
+    </FocusZone>
+  );
+}
+
+function RailWords<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
+  const { t } = useTranslator();
   const rail = useStore(model.rail);
   if (rail.s === 'failed') {
     return (
@@ -245,6 +264,21 @@ export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
             on={{ retry: () => model.retry() }}
           />
         </AboutFailing>
+      </div>
+    );
+  }
+  if (rail.s === 'loading') {
+    return (
+      <div class={styles.panelArea}>
+        <EmptyState
+          text={t('live.late')}
+          action={{
+            id: 'again',
+            label: t('live.late.again'),
+            icon: 'refresh',
+            onPress: () => model.other?.again(),
+          }}
+        />
       </div>
     );
   }
@@ -271,10 +305,11 @@ export function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   return null;
 }
 
-/** Whether the rail can't be shown: it failed, or no category is left to show. */
+/** Whether the rail can't be shown: it failed, it is silent, or no category is left to show. */
 export function useRailGone<E extends LiveEntry, R>(model: LiveTv<E, R>): boolean {
   const rail = useStore(model.rail);
-  return rail.s === 'failed' || (rail.s === 'ready' && rail.shown.length === 0);
+  const isLate = useStore(model.other?.late ?? NOT_LATE);
+  return isLate || rail.s === 'failed' || (rail.s === 'ready' && rail.shown.length === 0);
 }
 
 /** Where the focus enters the list's column: the list, the panel, else nothing yet. */

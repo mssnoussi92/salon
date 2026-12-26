@@ -24,7 +24,7 @@ import type {
   SalonRailState,
 } from '@salon/core/app';
 import { parseAccountId, salonCategoryOf, type AccountId } from '@salon/core/domain';
-import { derived, writable, type Unsubscribe } from '@salon/core/ports';
+import { derived, writable, type Clock, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams } from '../../shell/types.ts';
 import type { GroupedModel } from './grouped-model.ts';
@@ -35,6 +35,7 @@ import {
   createSelectOnFocus,
   isLivePlace,
   SLOW_MS,
+  type OtherList,
   type ListState,
   type LiveEntry,
   type LivePlace,
@@ -302,11 +303,38 @@ export function createSalonModel(
     return left[Math.min(Math.max(0, at), left.length - 1)] ?? null;
   }
 
-  function publish(now: SalonRail): void {
-    const shown = salonRows(now, selected.get()?.id ?? null, withFavourites());
+  /** `isOpening`: another row is opened, whose countries come and go anyway. */
+  function publish(now: SalonRail, isOpening = false): void {
+    isBehind = false;
+    let shown = salonRows(now, selected.get()?.id ?? null, withFavourites());
     const before = rail.get();
-    if (before.s === 'ready' && isSameRows(before.shown, shown)) return;
+    if (before.s === 'ready') {
+      if (!isOpening && isHeld()) {
+        // The same rows with their lists of now, when it would only add some.
+        const kept = before.shown.flatMap((row) => shown.find(({ id }) => id === row.id) ?? []);
+        if (kept.length === before.shown.length && kept.length < shown.length) {
+          shown = kept;
+          isBehind = true;
+        }
+      }
+      if (isSameRows(before.shown, shown)) return;
+    }
     rail.set({ s: 'ready', shown, total: Math.max(1, shown.length) });
+  }
+
+  /** Entries came that wait for the finger, the mouse or the focus to leave the rail. */
+  let isBehind = false;
+  let isTouched = false;
+  let hasFocus = false;
+  /**
+   * The focus holds them until the rail has settled, 20 s at most: a tap or a click leaves it here. And a
+   * list that isn't there yet holds nothing: the others' entries are a way on.
+   */
+  const isHeld = (): boolean =>
+    isTouched || (hasFocus && said?.settled === false && list.get().s === 'ready');
+  function letGo(): void {
+    if (!isBehind || said === null || isHeld()) return;
+    publish(said);
   }
 
   /** Nothing is open: the rail says why. */
@@ -360,7 +388,7 @@ export function createSalonModel(
     pause.cancel();
     rows.opened();
     selected.set(row);
-    if (said !== null) publish(said);
+    if (said !== null) publish(said, true);
     if (row.group === null) openFavourites();
     else {
       favouriteRows = NO_ROWS;
@@ -460,6 +488,13 @@ export function createSalonModel(
 
     focusCategory(id, waitMs) {
       pause.focus(id === TO_PROVIDER.id ? null : id, waitMs);
+      hasFocus = id !== null;
+      letGo();
+    },
+
+    hold(isOn) {
+      isTouched = isOn;
+      letGo();
     },
 
     retry,
@@ -496,6 +531,36 @@ export function createSalonModel(
       closeChannels();
       railVisit.close();
       rows.dispose();
+    },
+  };
+}
+
+/** With the way to the other list, for as long as the rail has no row that is it. */
+export function withOther<E extends LiveEntry, R>(
+  model: LiveTv<E, R>,
+  way: Omit<OtherList, 'late'>,
+  clock: Pick<Clock, 'after'>,
+): LiveTv<E, R> {
+  const late = writable(false);
+  let timer: Unsubscribe | undefined;
+  const follow = (): void => {
+    if (model.rail.get().s === 'loading') {
+      timer ??= clock.after(SLOW_MS, () => late.set(true));
+      return;
+    }
+    timer?.();
+    timer = undefined;
+    late.set(false);
+  };
+  const stop = model.rail.subscribe(follow);
+  follow();
+  return {
+    ...model,
+    other: { ...way, late },
+    dispose() {
+      stop();
+      timer?.();
+      model.dispose();
     },
   };
 }

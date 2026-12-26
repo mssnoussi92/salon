@@ -32,6 +32,24 @@
 }
 
 /* A panel in place of the list, or of the whole screen (05 §4.14). */
+.stuck {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  min-block-size: 0;
+}
+
+.stuck > .panelArea {
+  flex: 0 1 auto;
+}
+
+.stuck > button {
+  flex-shrink: 0;
+  margin-block-start: var(--space-4);
+  margin-inline-start: var(--ring-room);
+}
+
 .panelArea {
   flex: 1 1 auto;
   min-block-size: 0;
