@@ -3,14 +3,11 @@
 // names and placeholders only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
-import type { SalonCategoryId } from '../../domain/index.ts';
 import { HOUR } from '../accounts/accounts.test-support.ts';
-import type { TitleCard } from '../sources/cards/types.ts';
 import { notesIn } from '../sources/grouped-live.test-support.ts';
-import type { CategoryGroup, TitleKind } from '../sources/types.ts';
+import type { CategoryGroup } from '../sources/types.ts';
 import { SALON_READING } from './limits.ts';
 import {
-  ACTION,
   asked,
   cardsNow,
   closeTitles,

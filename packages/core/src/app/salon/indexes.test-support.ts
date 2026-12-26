@@ -50,9 +50,9 @@ export async function setupIndexed(
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
   const questions: Question[] = [];
   /** How long each answer takes, and what it is instead of titles. */
-  const answer = {
-    ms: (_n: number): number => 20,
-    status: (_n: number): number | undefined => undefined,
+  const answer: { ms: (n: number) => number; status: (n: number) => number | undefined } = {
+    ms: () => 20,
+    status: () => undefined,
   };
   const said = writable(capabilities);
   const indexOf = (n: number): IndexId => `index-${String(n)}` as IndexId;
@@ -156,7 +156,7 @@ export async function setupIndexed(
     /** Whose index was asked since the last time, and from where: `1 0`. */
     askedIndexes: (): string[] =>
       questions.splice(0).map(({ n, request }) => `${String(n)} ${String(request.offset)}`),
-    async open(id: SalonCategoryId) {
+    open: async (id: SalonCategoryId) => {
       const entry = await s.entry(id);
       return { entry, visit: cards.open(entry) };
     },

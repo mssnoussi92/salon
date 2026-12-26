@@ -39,7 +39,13 @@ import { SMART_PAGES } from '../smart/limits.ts';
 import { createSmartList, type SmartList } from '../smart/smart-list.ts';
 import type { SmartCards, SmartPages, SmartVisit } from '../smart/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
-import type { AccountItem, CategoryGroup, TitleKind } from '../sources/types.ts';
+import { categoriesShown } from '../sources/shown.ts';
+import type {
+  AccountItem,
+  CategoryGroup,
+  CategoryGroupMember,
+  TitleKind,
+} from '../sources/types.ts';
 import {
   createEntryAnswers,
   type AskedTogether,
@@ -134,6 +140,9 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     /** Each card with the copies of the accounts that weren't asked. */
     let withOthers = new WeakMap<TitleCard, TitleCard>();
 
+    /** Libraries whose choices are being read, for `mayShow`. */
+    const awaited = new Set<LibraryKey>();
+
     // --- By the lists ---------------------------------------------------------------------------
     let tail: SalonTitlesVisit | undefined;
     let stopTail: Unsubscribe | undefined;
@@ -153,7 +162,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         },
         pages,
         titles: {
-          isThere: answers.isThere,
+          isThere: () => answers.isThere(),
           refOf: (one) => answers.refOf(togetherOf(one)),
           lacksFilters: () => false,
         },
@@ -192,6 +201,20 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return loaded ? showAdult : null;
     }
 
+    /** By the choices of now: the rail says it anew a moment after they change. */
+    function isListShown({
+      visible,
+      accountId,
+      libraryKey,
+      category,
+    }: CategoryGroupMember): boolean {
+      const choices = languages.of(libraryKey).state.get();
+      if (!visible) return false;
+      if (!choices.loaded) return !isAdult;
+      const all = rails[kind].categories(accountId);
+      return all.length === 0 || categoriesShown(choices, kind, all)(category);
+    }
+
     /** The entry's lists of the accounts for which no index has answered, or all of them. */
     function listsLeft(all = false): CategoryGroup | null {
       const { lists } = what;
@@ -200,38 +223,40 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       const given = new Set(
         all ? [] : together.get().flatMap((one) => (lacking.includes(one.first) ? [] : one.all)),
       );
-      const members = lists.members.filter(
-        ({ visible, accountId, libraryKey }) =>
-          visible && !given.has(accountId) && (!isAdult || showsAdult(libraryKey)),
-      );
+      const members = lists.members.filter((one) => !given.has(one.accountId) && isListShown(one));
       return members.length === 0 ? null : { ...lists, members };
     }
 
     // --- What the screen draws ------------------------------------------------------------------
-    /** Titles marked adult show while each library that gives them shows them, and nobody guesses. */
+    /**
+     * Titles marked adult show while each library that gives them shows them, and nobody guesses. The
+     * lists have this rule themselves (`mayShow`, ./reading.ts), once they are asked.
+     */
     function mayShow(): boolean {
       if (!isAdult) return true;
-      const libraries = new Set([
-        ...together
-          .get()
-          .flatMap(({ all }) => all.flatMap((one) => account(one)?.libraryKey ?? [])),
-        ...(what.lists?.members ?? []).map(({ libraryKey }) => libraryKey),
-      ]);
-      let may = true;
-      for (const libraryKey of libraries) {
-        const shows = showsAdult(libraryKey);
-        if (shows === null) {
-          const visit = current;
-          void languages
-            .of(libraryKey)
-            .ready()
-            .then(() => {
-              if (current === visit && current !== null) changed();
+      const libraryOf = (id: AccountId): readonly LibraryKey[] => {
+        const known = account(id)?.libraryKey;
+        return known === undefined ? [] : [known];
+      };
+      const giving =
+        phase === 'lists' ? [] : together.get().flatMap(({ all }) => all.flatMap(libraryOf));
+      const listed = (what.lists?.members ?? []).map(({ libraryKey }) => libraryKey);
+      const unread = [...giving, ...listed].filter((one) => showsAdult(one) === null);
+      for (const libraryKey of unread) {
+        if (awaited.has(libraryKey)) continue;
+        awaited.add(libraryKey);
+        void languages
+          .of(libraryKey)
+          .ready()
+          .then(() => {
+            // A task later: a switch may have moved the library meanwhile, and it is then asked again.
+            clock.after(0, () => {
+              awaited.delete(libraryKey);
+              if (current !== null) changed();
             });
-        }
-        if (shows !== true) may = false;
+          });
       }
-      return may;
+      return unread.length === 0 && giving.every((one) => showsAdult(one) === true);
     }
 
     function indexState(now: SmartCards): SalonTitlesState {

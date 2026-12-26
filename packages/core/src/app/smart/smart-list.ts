@@ -388,6 +388,8 @@ export function createSmartList({
     shown = onlyWith(shown, isLeft);
     above = onlyWith(above, isLeft);
 
+    // Nobody has said yet that these are all.
+    if (parts.length > 0) end = 'more';
     askedAt = undefined;
     isLate = false;
     const mine = round;

@@ -424,6 +424,94 @@ describe('nothing moves', () => {
     expect(readyIn(visit).waiting).toBeUndefined();
   });
 
+  it('a list that the household hides leaves at once, and the others stay in their places', async () => {
+    const { t, entry, open } = await setupIndexed({
+      1: { 'FR | ACTION': dated(100, 2, 9), 'FR | ACTION HD': dated(200, 2, 8.5) },
+      2: { 'FR | ACTION': films(500, 2) },
+    });
+    const { visit } = await open(ACTION);
+    await passing(t, 1_000);
+    expect(cardsNow(t, visit)).toHaveLength(6);
+    const choices = choicesOf(t, 1);
+    const hidden = (await entry(ACTION)).lists?.members.find(
+      ({ category }) => category.name === 'FR | ACTION HD',
+    );
+    if (hidden === undefined) throw new Error('no list');
+    const seen = watch(visit);
+    await choices.setOverride('movie', hidden.category, 'hide');
+    visit.update(await entry(ACTION));
+    await passing(t, 1_000);
+    expect(cardsNow(t, visit)).toEqual(['1:100', '1:101', '2:500', '2:501']);
+    for (const state of seen.slice(1)) {
+      if (state.s !== 'ready') continue;
+      const ids = state.rows.map(({ sources: [{ item }] }) => item.id);
+      expect(ids).not.toContain('200');
+    }
+  });
+
+  it('the lists of an account that the rail brings later come after what is there', async () => {
+    const { t, entry, cards } = await setupIndexed(
+      { 1: { 'FR | ACTION': dated(100, 2, 9) }, 2: { 'FR | ACTION': films(500, 2) } },
+      { indexed: [1] },
+    );
+    const whole = await entry(ACTION);
+    const [first] = whole.lists?.members ?? [];
+    if (whole.lists === null || first === undefined) throw new Error('no list');
+    const visit = cards.open({ ...whole, lists: { ...whole.lists, members: [first] } });
+    const seen = watch(visit);
+    await passing(t, 1_000);
+    expect(cardsNow(t, visit)).toEqual(['1:100', '1:101']);
+    expect(readyIn(visit).reading).toEqual({ read: 0, lists: 0, rest: 'none' });
+    visit.update(whole);
+    await passing(t, 1_000);
+    expect(cardsNow(t, visit)).toEqual(['1:100', '1:101', '2:500', '2:501']);
+    expect(moved(seen)).toBeUndefined();
+  });
+
+  it('left and opened again, it is there at once with nothing asked; another entry lets it go', async () => {
+    const { t, open, cards, askedIndexes } = await setupIndexed(
+      {
+        1: { 'FR | ACTION': dated(100, 2, 9), 'FR | COMEDY': films(300, 1) },
+        2: { 'FR | ACTION': films(500, 2) },
+      },
+      { indexed: [1] },
+    );
+    const { entry, visit } = await open(ACTION);
+    await passing(t, 1_000);
+    const before = readyIn(visit).rows;
+    askedIndexes();
+    visit.close();
+    t.clear();
+    const again = cards.open(entry);
+    expect(readyIn(again).rows).toEqual(before);
+    await passing(t, 1_000);
+    expect(askedIndexes()).toEqual([]);
+    expect(asked(t)).toEqual([]);
+    await open('movie/fr/comedy');
+    await passing(t, 1_000);
+    again.hold(2);
+    const next = cards.open(entry);
+    expect(next.state.get()).toEqual({ s: 'loading' });
+    cards.forget();
+  });
+
+  it('a row under an entry asks for its lists alone', async () => {
+    const { t, entry, cards, questions } = await setupIndexed({
+      1: {
+        'AR | ACTION EGYPT': films(100, 2),
+        'AR | ACTION SYRIA': films(200, 2),
+        'AR | ACTION': films(300, 2),
+      },
+    });
+    const whole = await entry('movie/ar/action');
+    const row = whole.narrowBy.find(({ by }) => by.by === 'country' && by.id === 'eg');
+    if (row === undefined) throw new Error('no row');
+    const visit = cards.open(whole, row);
+    await passing(t, 1_000);
+    expect(questions[0]?.request).toMatchObject({ where: null, alsoIn: ['1'] });
+    expect(cardsNow(t, visit)).toEqual(['1:100', '1:101']);
+  });
+
   it('for any accounts, times and refusals: no card moves, none is lost, and it ends', async () => {
     for (let seed = 1; seed <= 60; seed += 1) {
       const random = randomOf(seed);
@@ -479,5 +567,110 @@ describe('nothing moves', () => {
       s.cards.forget();
       closeTitles();
     }
+  }, 60_000);
+
+  it('whatever the household does meanwhile: nothing hidden shows, and it always ends', async () => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const random = randomOf(seed);
+      const upTo = (count: number): number => Math.floor(random() * count);
+      const isAdultEntry = seed % 3 === 0;
+      const list = (n: number, at: number, adult: boolean): Title[] =>
+        Array.from({ length: 1 + upTo(50) }, (_, film) => ({
+          id: String(n * 10_000 + at * 1_000 + film),
+          name: `Example ${String(film * at)} (2021)`,
+          added: upTo(60),
+          adult: adult || random() < 0.2,
+        }));
+      const panels = Object.fromEntries(
+        [1, 2].map((n) => [
+          n,
+          {
+            'FR | ACTION': list(n, 1, false),
+            'FR | ACTION HD': list(n, 2, false),
+            'FR | ADULT 18+': list(n, 3, true),
+          },
+        ]),
+      );
+      const s = await setupIndexed(panels, { indexed: [1, 2].filter(() => random() < 0.7) });
+      const { t } = s;
+      for (const n of [1, 2]) await choicesOf(t, n).setShowAdult(true);
+      const id = isAdultEntry ? 'movie/all/adult' : ACTION;
+      const events: string[] = [];
+      const hidden = new Set<string>();
+      let isSettled = true;
+      const look = (state: SalonTitlesState): void => {
+        if (state.s !== 'ready') return;
+        for (const { accountId, item } of state.rows.flatMap(({ sources }) => sources)) {
+          const n = t.number(accountId);
+          const { showAdult } = choicesOf(t, n).state.get();
+          const isMarked = item.adult === true;
+          // A list that is read leaves once the others are joined again (./reading.ts).
+          const isOut = isSettled && hidden.has(`${String(n)} ${item.categoryIds.join()}`);
+          if ((isMarked && !showAdult) || isOut) {
+            wrong.push(`seed ${String(seed)}: ${item.id} after ${events.join(', ')}`);
+            return;
+          }
+        }
+      };
+      let entry = await s.entry(id);
+      s.answer.ms = () => upTo(4) * 600;
+      s.answer.status = () => (random() < 0.2 ? 503 : undefined);
+      let visit = s.cards.open(entry);
+      let stop = visit.state.subscribe(look);
+      for (let step = 0; step < 10; step += 1) {
+        const n = 1 + upTo(2);
+        const event = ['hold', 'adult', 'hide', 'reopen', 'settle', 'play', 'wait'][upTo(7)] ?? '';
+        events.push(`${event} ${String(n)}`);
+        if (event === 'hold') visit.hold(upTo(80));
+        if (event === 'settle') visit.settle();
+        if (event === 'play') s.playback.set({ s: random() < 0.5 ? 'playing' : 'idle' });
+        if (event === 'adult') {
+          const { showAdult } = choicesOf(t, n).state.get();
+          await choicesOf(t, n).setShowAdult(!showAdult);
+        }
+        if (event === 'hide') {
+          const [category] = s.rails.movie.categories(t.id(n));
+          const key = `${String(n)} 1`;
+          if (category === undefined) throw new Error('no list');
+          if (!hidden.delete(key)) hidden.add(key);
+          isSettled = false;
+          await choicesOf(t, n).setOverride('movie', category, hidden.has(key) ? 'hide' : null);
+        }
+        if (event === 'adult' || event === 'hide') {
+          // As the rail does: the entry anew, or none.
+          const next = await s.entry(id).catch(() => null);
+          if (next === null) break;
+          entry = next;
+          visit.update(entry);
+        }
+        if (event === 'reopen') {
+          stop();
+          visit.close();
+          await passing(t, 300);
+          visit = s.cards.open(entry);
+          stop = visit.state.subscribe(look);
+        }
+        await passing(t, event === 'hide' ? 500 : 0);
+        isSettled = true;
+        look(visit.state.get());
+        await passing(t, upTo(3) * 500);
+      }
+      // Nothing plays, and everybody has had the time to answer: it is there, or it says why not.
+      s.playback.set({ s: 'idle' });
+      visit.hold(1_000);
+      await passing(t, 12_000);
+      const last = visit.state.get();
+      const isShown = isAdultEntry
+        ? [1, 2].some((n) => choicesOf(t, n).state.get().showAdult)
+        : true;
+      if (isShown && (last.s === 'loading' || (last.s === 'ready' && last.reading.rest !== 'none')))
+        wrong.push(
+          `seed ${String(seed)}: ends ${JSON.stringify({ ...last, rows: 0 })} after ${events.join(', ')}`,
+        );
+      s.cards.forget();
+      closeTitles();
+    }
+    expect(wrong).toEqual([]);
   }, 60_000);
 });
