@@ -5,36 +5,45 @@
 //
 // - **Nothing on the screen waits for it:** the section opens as if it weren't there, and an index that is
 //   ready is found at the next opening of an entry or of the rail.
-// - The section has to stay for 2 s. Passed over or left before, nothing is asked.
+// - **An opening only notes that an index is wanted,** once the section has stayed for 2 s. The usual way
+//   in is to open Movies and start a film: a build begun at once would be stopped, and the day gone.
+// - **It begins after two quiet minutes in a row:** the app visible, nothing playing, no other screen that
+//   follows builds. On any screen, and after the film too. What is wanted is kept until then.
+// - One server after another. A film that starts, or an app that is hidden, keeps the next ones for the
+//   next two quiet minutes; the one that runs is stopped by the film, and goes on when the app is hidden.
 // - **Once a day at most for each provider's server.** A server whose account has an index of less than
 //   24 h, whoever made it, has had its day. So has one for which this device started a build or was
-//   refused one, also when a film stopped it: a visit doesn't take up again what another one began.
+//   refused one, also when a film stopped it. What is only wanted has cost nothing.
 // - The other devices: before it asks for a build, it asks how the known indexes are. One that another
 //   device has built since counts, and a server whose build runs is left alone. The companion runs one
 //   build at a time, and gives two devices with one login the same one.
 // - **One account of a server:** one without an index first, then the oldest index, and the account in use
 //   when they are equal. Accounts known to have the same lists count as one, by their newest index.
-// - What this device has asked for is known in memory only: a new start forgets it, but not the date of
-//   an index.
+// - What is wanted, and what this device has asked for, is known in memory only: a new start forgets it,
+//   but not the date of an index.
 // - Logs carry counts: no account, no server (rule 12).
 import { toAppError, type Account, type AccountId, type SourceKey } from '../../domain/index.ts';
 import type {
   Clock,
   CompanionClient,
+  Lifecycle,
   Logger,
   PlaybackState,
   ReadableStore,
+  Unsubscribe,
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
 import { isPlaying } from '../search/builds.ts';
 import { SEARCH_LIMITS } from '../search/limits.ts';
-import type { AccountIndexes } from '../search/types.ts';
+import type { AccountIndexes, BuildPhase } from '../search/types.ts';
 import { askedAccounts } from '../smart/household.ts';
 import { SMART_PAGES } from '../smart/limits.ts';
 import type { AccountsView } from '../sources/types.ts';
 
 /** The owner's answer (OD-30 item 2). False: the indexes that Search made are used, and no visit asks. */
 const SECTIONS_MAY_PREPARE = true;
+/** Long enough to choose a film and start it (the coordinator's figure, UNVERIFIED in the household). */
+const QUIET_MS = 2 * 60_000;
 
 export interface SectionBuildsDeps {
   readonly accounts: ReadableStore<readonly AccountView[]>;
@@ -43,6 +52,7 @@ export interface SectionBuildsDeps {
   readonly indexes: Pick<AccountIndexes, 'refOf' | 'plan' | 'follow' | 'leave' | 'look'>;
   readonly capabilities: CompanionClient['capabilities'];
   readonly playback: ReadableStore<PlaybackState>;
+  readonly lifecycle: Pick<Lifecycle, 'on'>;
   /** Known to have the same lists (`IndexEntries.haveSameLists`), of films or of series. */
   readonly haveSameLists: (a: AccountId, b: AccountId) => boolean;
   readonly clock: Clock;
@@ -51,10 +61,18 @@ export interface SectionBuildsDeps {
 
 export interface SectionBuilds {
   /**
-   * Movies or Series is on screen with Salon's categories. Gives what to call when it is left: nothing
-   * more is asked then, and a build that runs goes on.
+   * Movies or Series is on screen with Salon's categories. Gives what to call when it is left. What was
+   * noted by then stays wanted, whatever screen comes next.
    */
   open(): () => void;
+  dispose(): void;
+}
+
+/** The one build that is followed, and what was last heard of it. */
+interface Step {
+  readonly accountId: AccountId;
+  readonly server: SourceKey;
+  phase: BuildPhase;
 }
 
 export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
@@ -63,10 +81,17 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
   /** When this device started a build on the server, or was refused one (`Clock.monotonic`). */
   const begun = new Map<SourceKey, number>();
   const day = SEARCH_LIMITS.indexMaxAgeMs;
-  let current: object | null = null;
+  let isWanted = false;
+  /** The servers that had their turn since the last opening, whatever came of it. */
+  const tried = new Set<SourceKey>();
+  let isVisible = true;
+  let isLooking = false;
+  let step: Step | null = null;
+  let quiet: Unsubscribe | undefined;
 
-  const mayAsk = (): boolean =>
-    deps.capabilities.get()?.features.salonTitles === true && !isPlaying(playback.get());
+  /** Search or a smart category that is open asks by its own rule, and isn't put out of its place. */
+  const isQuiet = (): boolean =>
+    isVisible && !isPlaying(playback.get()) && step === null && indexes.plan.get().length === 0;
 
   /** The servers in the accounts' order, the one in use first, each with its accounts. */
   function servers(): ReadonlyMap<SourceKey, readonly AccountId[]> {
@@ -98,7 +123,9 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
     return at !== undefined && clock.monotonic() - at < day;
   };
   const isDue = (server: SourceKey): boolean =>
-    !isBegunToday(server) && !accountsOn(server).some((id) => isFresh(builtAt(id)));
+    !tried.has(server) &&
+    !isBegunToday(server) &&
+    !accountsOn(server).some((id) => isFresh(builtAt(id)));
 
   /** The one to prepare, of accounts in the order that decides between equals. */
   function chosen(ids: readonly AccountId[]): AccountId | undefined {
@@ -111,64 +138,128 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
     return [...ids].sort((a, b) => newest(a) - newest(b))[0];
   }
 
-  async function prepare(visit: object): Promise<void> {
+  /** The next server's account, null when none is due. */
+  async function nextOne(): Promise<Pick<Step, 'accountId' | 'server'> | null> {
     const due = [...servers()].filter(([server]) => isDue(server));
-    if (due.length === 0) return;
+    if (due.length === 0) return null;
     const building = await indexes.look(due.flatMap(([server]) => accountsOn(server)));
-    // A smart category or Search that is open asks by its own rule, and isn't put out of its place.
-    if (current !== visit || !mayAsk() || indexes.plan.get().length > 0) return;
-    const isBusy = (server: SourceKey): boolean =>
-      accountsOn(server).some((id) => building.has(id));
-    const now = due.filter(([server]) => isDue(server) && !isBusy(server));
-    const ids = now.flatMap(([, those]) => chosen(those) ?? []);
-    if (ids.length === 0) return;
-    log.info('Salon’s titles: indexes are asked for', { accounts: ids.length });
-    indexes.follow(ids, { by: 'section' });
+    for (const [server, ids] of due) {
+      if (!isDue(server) || accountsOn(server).some((id) => building.has(id))) continue;
+      const accountId = chosen(ids);
+      if (accountId !== undefined) return { accountId, server };
+    }
+    return null;
   }
+
+  async function prepare(): Promise<void> {
+    if (isLooking) return;
+    isLooking = true;
+    try {
+      const canAnswer = deps.capabilities.get()?.features.salonTitles === true;
+      const next = SECTIONS_MAY_PREPARE && canAnswer ? await nextOne() : null;
+      if (next === null) isWanted = false;
+      else if (isQuiet()) begin(next);
+    } catch (caught) {
+      // The companion is away: the lists are there, and the next opening asks.
+      isWanted = false;
+      log.info('Salon’s titles: no index is asked for', {
+        code: toAppError(caught, 'search').code,
+      });
+    } finally {
+      isLooking = false;
+    }
+    check();
+  }
+
+  function begin({ accountId, server }: Pick<Step, 'accountId' | 'server'>): void {
+    log.info('Salon’s titles: an index is asked for', { accounts: 1 });
+    indexes.follow([accountId], { by: 'section' });
+    step = { accountId, server, phase: { at: 'rest' } };
+    heard();
+  }
+
+  /** Follows no more. `ensure` may be on its way: it can have started the build, so the day is used. */
+  function interrupt({ server, phase }: Step): void {
+    if (phase.at === 'waiting' && phase.from <= clock.now()) begun.set(server, clock.monotonic());
+    step = null;
+    indexes.leave('section');
+  }
+
+  /** The plan has changed. */
+  function heard(): void {
+    if (step === null) {
+      check();
+      return;
+    }
+    const { accountId, server } = step;
+    const phase = indexes.plan.get().find((one) => one.accountId === accountId)?.phase;
+    if (phase === undefined) {
+      // Another screen follows builds now.
+      interrupt(step);
+      check();
+      return;
+    }
+    step.phase = phase;
+    const isAway = phase.at === 'gave-up' && phase.error === 'COMPANION_UNAVAILABLE';
+    if ((phase.at === 'running' || (phase.at === 'gave-up' && !isAway)) && !isBegunToday(server)) {
+      begun.set(server, clock.monotonic());
+    }
+    if (phase.at === 'waiting' || phase.at === 'running') return;
+    tried.add(server);
+    if (isAway) isWanted = false;
+    step = null;
+    indexes.leave('section');
+    // The quiet has lasted: the next server has its turn at once.
+    if (isWanted && isQuiet()) void prepare();
+    else check();
+  }
+
+  /** The two minutes run while all is quiet, and start again from nothing. */
+  function check(): void {
+    if (!isWanted || isLooking || !isQuiet()) {
+      quiet?.();
+      quiet = undefined;
+      return;
+    }
+    quiet ??= clock.after(QUIET_MS, () => {
+      quiet = undefined;
+      void prepare();
+    });
+  }
+
+  const stops = [
+    indexes.plan.subscribe(heard),
+    // What runs is stopped by the search's service, and isn't taken up again.
+    playback.subscribe((state) => {
+      if (step !== null && isPlaying(state)) interrupt(step);
+      check();
+    }),
+    deps.lifecycle.on('hidden', () => {
+      isVisible = false;
+      // A build that runs goes on. One that waits for its turn isn't begun by an app nobody sees.
+      if (step?.phase.at === 'waiting') interrupt(step);
+      check();
+    }),
+    deps.lifecycle.on('visible', () => {
+      isVisible = true;
+      check();
+    }),
+  ];
 
   return {
     open() {
-      const visit = {};
-      current = visit;
-      let isFollowing = false;
-      const leave = (): void => {
-        if (isFollowing) indexes.leave('section');
-        isFollowing = false;
-      };
-      const stops = [
-        clock.after(SMART_PAGES.stayMs, () => {
-          if (!SECTIONS_MAY_PREPARE || !mayAsk()) return;
-          isFollowing = true;
-          prepare(visit).catch((caught: unknown) => {
-            // The companion is away: the lists are there, and the next visit asks.
-            log.info('Salon’s titles: no index is asked for', {
-              code: toAppError(caught, 'search').code,
-            });
-          });
-        }),
-        indexes.plan.subscribe(() => {
-          if (!isFollowing) return;
-          for (const { accountId, phase } of indexes.plan.get()) {
-            const server = account(accountId)?.sourceKey;
-            const isBegun =
-              phase.at === 'running' ||
-              (phase.at === 'gave-up' && phase.error !== 'COMPANION_UNAVAILABLE');
-            if (server !== undefined && isBegun && !isBegunToday(server)) {
-              begun.set(server, clock.monotonic());
-            }
-          }
-        }),
-        // What runs is stopped by the search's service. This visit asks for nothing more.
-        playback.subscribe((state) => {
-          if (isPlaying(state)) leave();
-        }),
-      ];
-      return () => {
-        if (current !== visit) return;
-        current = null;
-        for (const stop of stops) stop();
-        leave();
-      };
+      return clock.after(SMART_PAGES.stayMs, () => {
+        isWanted = true;
+        tried.clear();
+        check();
+      });
+    },
+    dispose() {
+      for (const stop of stops) stop();
+      quiet?.();
+      isWanted = false;
+      step = null;
+      indexes.leave('section');
     },
   };
 }
