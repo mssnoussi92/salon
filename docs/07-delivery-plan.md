@@ -734,7 +734,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's second pull request, whose failure screen says what happens |
 | 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c, `CORE-20`'s design |
 | 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3, `CORE-20`'s design |
-| 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
+| 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (three PRs: accounts and handoff; the rest; J14's start on the last channel, `UI-19c`) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
 | 11 | UI-20 | **The look measured on a TV** and the clean-up: Chromium 79 with a slowed processor on every screen, what is left of the old styles and names deleted; the owner checks it on the CHiQ and the LG at their turn | M | L5 FE-1 | 5 to 10 |
 
 **What runs in parallel**

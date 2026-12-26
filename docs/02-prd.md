@@ -500,7 +500,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PERS-02 | Reorder categories | C | Later (was R2) | |
 | PERS-03 | Hide by keyword | C | Later (was R2) | |
 | PERS-04 | Rename | C | Later (was R3) | |
-| PERS-05 | Start screen | C | v0.1, with `UI-19` (OD-22, J14; was Later) | "When Salon opens": Home (the default) or the last channel |
+| PERS-05 | Start screen | C | v0.1, with `UI-19` (OD-22, J14; was Later) | "When Salon opens": Home (the default) or the last channel, at a fresh start only (`UI-19c`; UX §4.12) |
 | PERS-06 | Themes | W | Later | One dark theme only |
 | PERS-07 | Layout density | C | Later (was R3) | |
 | PERS-08 | Custom logos | W | Later | |
