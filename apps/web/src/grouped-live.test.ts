@@ -4,6 +4,7 @@
 // is tried again. Then the parts over stand-ins (over real ones: ./across-accounts.test.ts).
 // Placeholders only (AGENTS.md rule 2).
 import type { AccountItem, AccountView, TitleCard } from '@salon/core/app';
+import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
   itemKeyOf,
@@ -88,11 +89,20 @@ function deps(count: number) {
       favourites: { live: writable([]), movie: writable([]), series: writable([]) },
       lastChannel: writable(null),
       isFavourite: () => false,
+      progressOf: () => undefined,
       showAdult: writable(false),
     },
     records: {},
     lastChannel: writable(null),
     playback: writable({ s: 'idle' }),
+    device: {
+      languages: () => [],
+      profile: capabilityProfileFor({
+        family: 'desktop-chromium',
+        engine: { name: 'chromium', major: 120 },
+      }),
+      engineMajor: 120,
+    },
     clock,
     log,
   } as unknown as GroupedLiveDeps;
@@ -202,6 +212,28 @@ describe('the parts', () => {
     expect([parts.titles.movie.kind, parts.titles.series.kind]).toEqual(['movie', 'series']);
     expect(parts.library.of(KEY)).toBe(given.library);
     expect(given.pool.hold).not.toHaveBeenCalled();
+    parts.dispose();
+  });
+
+  it('Movies’ and Series’ cards: the copy of the first account that takes part; let go with All accounts (US-71)', () => {
+    const { given } = deps(2);
+    const film = (accountId: AccountId, id: string): AccountItem => ({
+      accountId,
+      libraryKey: KEY,
+      item: { kind: 'movie', id, name: 'Harrowmere', title: 'Harrowmere', categoryIds: [] },
+      itemKey: itemKeyOf(KEY, 'movie', id),
+      langHint: [],
+    });
+    const parts = createGroupedParts(given);
+    const card: TitleCard = { key: 'film', sources: [film(B, '80'), film(A, '70')] };
+    expect(parts.copyOf(card).accountId).toBe(A);
+    (given.view.takingPart as WritableStore<readonly AccountId[]>).set([B, A]);
+    expect(parts.copyOf(card).accountId).toBe(B);
+
+    const forget = vi.spyOn(parts.titleCards, 'forget');
+    expect(forget).not.toHaveBeenCalled();
+    (given.view.together as WritableStore<boolean>).set(false);
+    expect(forget).toHaveBeenCalledOnce();
     parts.dispose();
   });
 

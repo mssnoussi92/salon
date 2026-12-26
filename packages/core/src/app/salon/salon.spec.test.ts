@@ -51,20 +51,13 @@ describe('the bounds', () => {
 // R1 to R10 and R12 are tests since PR 3a, in ./live-reading.test.ts; R11 since PR 3b, in
 // ./title-reading.test.ts.
 
-describe('PR 6, the films and series of the indexes (ADR-0024 §6)', () => {
-  it.todo('X1 one index is asked for accounts that have the same lists (R1), else one for each');
-  it.todo('X2 an account without an index gives its lists after the others’ titles');
-  it.todo('X3 a year asks for that year only, whatever a list’s name says of it');
+// X1 to X3, X5, X6a to X6c, X7 and X7a are tests since PR 6a, in ./entry-titles.test.ts.
+
+describe('PR 6b, the films and series of the indexes (ADR-0024 §6)', () => {
   it.todo('X4 the genres of a year are those that every index asked has counted');
   it.todo('X4a a year in French: the language and the year together, with its own genres');
-  it.todo('X5 until an index answers, the lists read by name are there: never an empty grid');
   it.todo('X6 the presets of US-64 are entries of this list, and nowhere else');
-  it.todo('X6a no request but the adult entry’s own asks for adult items');
-  it.todo('X6b a companion without `features.salonTitles` is asked nothing: the lists are read');
-  it.todo('X6c a title marked adult in an ordinary list is in the adult entry, and in no other');
   it.todo(
     'X6d an index knows of titles marked adult and no list is adult: the adult entry is there',
   );
-  it.todo('X7 a title of a list with an unknown name is under its own genre, language not said');
-  it.todo('X7a a title marked in a language that is off stays with its list, language not said');
 });

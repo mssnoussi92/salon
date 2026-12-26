@@ -1156,8 +1156,8 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
   );
 });
 
-describe('Movies across the accounts (US-69c)', () => {
-  it('one account: its own Movies; two: one rail, one account’s films, the switch and the address', async () => {
+describe('Movies across the accounts (US-69c, US-71)', () => {
+  it('one account: its own Movies; two: one rail, a film that both have once, and its page', async () => {
     const cached = (data: unknown): unknown => ({
       data,
       fetchedAt: 0,
@@ -1180,10 +1180,11 @@ describe('Movies across the accounts (US-69c)', () => {
       return array;
     };
     const page = { ...browser(''), crypto: { getRandomValues } };
-    const started = await start(page, {
-      worker: () => fakeWorker(answers),
-      storage: createMemoryStorage(),
-    });
+    const worker = fakeWorker(answers);
+    const reads = (): number =>
+      worker.posted.filter((one) => (one as { method?: unknown }).method === 'catalogue.items')
+        .length;
+    const started = await start(page, { worker: () => worker, storage: createMemoryStorage() });
     const openMovies = async (): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
       await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
@@ -1201,19 +1202,20 @@ describe('Movies across the accounts (US-69c)', () => {
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
     await openMovies();
-    // The account in use's films first: the address names no account.
-    await vi.waitFor(() => expect(from()?.textContent).toMatch(/sec•••/));
+    // Both lists are read, and the film is there once: nothing to choose, no account named.
+    await vi.waitFor(() => expect(reads()).toBe(3));
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app main')?.textContent).not.toContain('Loading the other'),
+    );
+    expect(listHeading()).toBe('Example Films · 1 film');
+    expect(from()).toBeUndefined();
     expect(page.location.hash).toBe('#/movies/c/9');
-    from()?.click();
-    const other = await vi.waitFor(() => {
-      const rows = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
-      expect(rows).toHaveLength(2);
-      return rows.find((each) => /pro•••/.test(each.textContent ?? ''));
-    });
-    other?.click();
-    await vi.waitFor(() => expect(from()?.textContent).toMatch(/pro•••/));
-    expect(page.location.hash).toMatch(/^#\/movies\/c\/9\?acc=[0-9a-f]{32}$/);
-    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'));
+    const poster = [...document.querySelectorAll<HTMLElement>('#app main [data-focus-index]')].find(
+      (each) => each.closest('nav') === null,
+    );
+    poster?.click();
+    // The copy of the account in use: its page names no account.
+    await vi.waitFor(() => expect(page.location.hash).toBe('#/movie/1'), FIRST_CHUNK);
   }, 20_000);
 });
 

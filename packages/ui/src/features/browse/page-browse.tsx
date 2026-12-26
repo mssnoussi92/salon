@@ -50,6 +50,7 @@ import {
   type Restore,
 } from './rules.tsx';
 import { Source, sourceName, useSource } from './source.tsx';
+import { useStill } from './still.ts';
 
 /** Two columns on the laptop's table: 240 for the categories, and two posters at least. */
 const COLUMNS_QUERY = '(min-width: 800px)';
@@ -74,10 +75,10 @@ function useChoices(model: BrowseModel, touch: boolean): void {
     rows.push({
       id: 'from',
       label: t('browse.source'),
-      value: sourceName(source),
+      value: sourceName(t, source),
       options: source.choices.map((each, i) => ({
         id: String(i),
-        label: sourceName(each),
+        label: sourceName(t, each),
         chosen: each.shown,
       })),
       onChoose: (id) => {
@@ -122,7 +123,7 @@ function useWhose(model: BrowseModel, from: string | null): string | null {
   if (list.s !== 'loading' && list.s !== 'none') {
     said.current =
       source !== null && (source.other || list.s === 'failed')
-        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(source))}`
+        ? `${t('components.select.label', t('browse.source'))} ${isolate(sourceName(t, source))}`
         : null;
   }
   return from === null ? said.current : t('live.from', from);
@@ -143,7 +144,7 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
     () =>
       category === null ? null : (
         <>
-          {source?.named === true && <Source model={model} source={source} />}
+          {source !== null && <Source model={model} source={source} />}
           <SortSelect model={model} />
           {model.canHide(category) && (
             <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
@@ -201,11 +202,12 @@ function Posters(
   const Tile = useMemo(() => posterTile(model), [model]);
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  const still = useStill(model, items, gridId, !touch);
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
   return (
     <div class={cx(frame.list, styles.posters, !props.footed && frame.toFoot)}>
-      <div class={frame.fill}>
+      <div class={frame.fill} {...(touch ? still.finger : {})}>
         <VirtualGrid
           key={gridId}
           id={gridId}
@@ -219,6 +221,7 @@ function Posters(
           layout={layout === null ? LAPTOP_GRID : TOUCH_GRIDS[layout]}
           class={frame.scroller ?? ''}
           entryIndex={() => model.entryIndex()}
+          {...still.grid}
         />
       </div>
       {loading && <Loading model={model} touch={touch} />}

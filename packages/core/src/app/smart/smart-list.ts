@@ -1,4 +1,5 @@
-// The smart category that is open (US-64; DESIGN.md §5, §6): each account's pages, asked for as far as
+// The smart category that is open (US-64; DESIGN.md §5, §6), and what the indexes give for an entry of
+// Salon's own list (US-72; ../salon/entry-titles.ts): each account's pages, asked for as far as
 // the grid needs, as one list of cards that keeps still, and kept for a Back. ./merge.ts has the order,
 // ./account-titles.ts asks one account, the search's AccountIndexes asks for builds. Main thread.
 //
@@ -13,7 +14,7 @@ import {
   type AppError,
   type ItemKey,
 } from '../../domain/index.ts';
-import { writable, type Unsubscribe } from '../../ports/index.ts';
+import { writable, type ReadableStore, type Unsubscribe } from '../../ports/index.ts';
 import { onlyWith } from '../search/cards.ts';
 import { coverageOf, scopeLineOf } from '../search/coverage.ts';
 import { SEARCH_LIMITS } from '../search/limits.ts';
@@ -27,22 +28,44 @@ import {
   type AccountTitles,
   type AskedAccount,
 } from './account-titles.ts';
-import { askedAccounts } from './household.ts';
-import { mergePages } from './merge.ts';
-import type { SmartRails } from './rails.ts';
-import type { SmartCards, SmartEntry, SmartPages, SmartTitlesDeps, SmartVisit } from './types.ts';
+import { mergePages, type MergeOptions } from './merge.ts';
+import type { AccountCount, SmartCards, SmartPages, SmartTitlesDeps, SmartVisit } from './types.ts';
 
 export interface SmartListDeps {
-  readonly deps: SmartTitlesDeps;
+  readonly deps: Pick<
+    SmartTitlesDeps,
+    'view' | 'accounts' | 'account' | 'languages' | 'indexes' | 'clock' | 'log'
+  >;
   readonly pages: SmartPages;
-  readonly titles: AccountTitles;
-  /** The rails hear the totals of the first pages. */
-  readonly answered: SmartRails['answered'];
+  readonly titles: Pick<AccountTitles, 'isThere' | 'refOf' | 'lacksFilters'>;
+  /** Whose titles, in the accounts' order. */
+  readonly asked: ReadableStore<readonly AccountId[]>;
+  /** One of them, asked what the list is about. */
+  readonly of: (account: Account) => AskedAccount;
+  /** The totals of the first pages, for who draws the rail. */
+  readonly answered?: (totals: readonly AccountCount[]) => void;
+  readonly serverOf?: MergeOptions['serverOf'];
+  /**
+   * The first cards that keep their places even while nobody is among them, so that an account that
+   * comes late moves none on the first screen (US-72). Absent: none.
+   */
+  readonly keep?: number;
+  /**
+   * Once there are cards, the accounts that answer within this are put in together: to join the pages of
+   * 22 accounts takes 20 ms and more, at each answer. Absent: each at once.
+   */
+  readonly drawEveryMs?: number;
 }
 
 export interface SmartList {
   /** Opens it, or opens it again as it was left. The visit before does nothing any more. */
   open(): SmartVisit;
+  /** What the accounts are asked has changed: each is asked again, as when what a library shows does. */
+  askAgain(): void;
+  /** The accounts that haven't given all that the list needs: they failed, or have no index. */
+  lacking(): readonly AccountId[];
+  /** The films that wait (`MergedCards.above`). */
+  above(): readonly TitleCard[];
   /** Lets everything go. */
   drop(): void;
 }
@@ -92,12 +115,18 @@ const isBeginning = ({ isAsking, at }: Part): boolean => isAsking && at === 0;
 const hasLeft = ({ error, ref, at, total = 0 }: Part): boolean =>
   error === undefined && ref !== null && at < total;
 
-export function createSmartList(
-  { deps, pages, titles, answered }: SmartListDeps,
-  entry: SmartEntry,
-): SmartList {
+export function createSmartList({
+  deps,
+  pages,
+  titles,
+  asked: inOrder,
+  of,
+  answered,
+  serverOf,
+  keep = 0,
+  drawEveryMs,
+}: SmartListDeps): SmartList {
   const { view, accounts, indexes, clock, log } = deps;
-  const inOrder = askedAccounts(deps);
   const state = writable(LOADING, sameState);
   const line = writable<ScopeLine | null>(null, sameLine);
 
@@ -110,6 +139,7 @@ export function createSmartList(
 
   let shown: readonly TitleCard[] = [];
   let waiting = 0;
+  let above: readonly TitleCard[] = [];
   let end: Ready['end'] = 'more';
   let held = 0;
   /** The most cards that the grid has shown: scrolling back takes none away. */
@@ -123,6 +153,8 @@ export function createSmartList(
   let hasStayed = false;
   /** The questions that are open. */
   let round = new AbortController();
+  /** Answers wait to be put in (`drawEveryMs`). */
+  let stopPutting: Unsubscribe | undefined;
   /** `togetherMs` is over since the accounts were asked together. */
   let isLate = true;
   /** When a first page was asked; undefined once the log has said how long they took. */
@@ -182,7 +214,7 @@ export function createSmartList(
   }
 
   /** The accounts' pages as one list, and the pages it still needs asked for. */
-  function update(): void {
+  function update(kept = keep): void {
     // At first the accounts are shown together (DESIGN.md §6).
     if (!isLate && parts.some(isBeginning)) {
       show();
@@ -202,7 +234,8 @@ export function createSmartList(
         together,
         wanted: isEnd ? wanted : wanted + 1,
         maxCards: pages.maxCards,
-        held: shown.slice(0, held),
+        held: shown.slice(0, Math.max(held, kept)),
+        serverOf,
       },
     );
     const { awaited } = merged;
@@ -213,6 +246,7 @@ export function createSmartList(
     if (awaited.length === 0 || cards.length >= shown.length) {
       shown = sameCards(cards);
       waiting = merged.waiting;
+      above = merged.above;
     }
     if (isComing) end = 'more';
     else if (merged.cards.length > wanted) end = wanted < pages.maxCards ? 'more' : 'cut';
@@ -242,7 +276,7 @@ export function createSmartList(
         ? []
         : [{ accountId, total }],
     );
-    answered(entry, totals);
+    answered?.(totals);
   }
 
   /** Its next page, or its first one again. */
@@ -289,6 +323,14 @@ export function createSmartList(
   }
 
   function endOfAsking(): void {
+    const isLast = !parts.some(({ isAsking }) => isAsking);
+    if (drawEveryMs === undefined || shown.length === 0 || isLast) putIn();
+    else stopPutting ??= clock.after(drawEveryMs, putIn);
+  }
+
+  function putIn(): void {
+    stopPutting?.();
+    stopPutting = undefined;
     update();
     if (askedAt === undefined || parts.some(isBeginning)) return;
     log.info('smart: the accounts have answered', {
@@ -318,6 +360,8 @@ export function createSmartList(
 
   function endRound(): void {
     for (const part of parts) part.isCut ||= part.isAsking;
+    stopPutting?.();
+    stopPutting = undefined;
     round.abort();
     round = new AbortController();
   }
@@ -341,14 +385,14 @@ export function createSmartList(
     together = view.together.get();
     isOld = false;
     const known = [
-      ...shown.flatMap(({ sources }) => sources),
+      ...[...shown, ...above].flatMap(({ sources }) => sources),
       ...parts.flatMap(({ copies }) => copies.map(({ copy }) => copy)),
     ];
     const left = new Set<AccountItem>();
     const before = new Map(parts.map((part) => [part.account.id, part.copies]));
     parts = now.map((account): Part => {
       const { id, libraryKey } = account;
-      const asked = titles.of(account, entry.filter);
+      const asked = of(account);
       const own = known.filter((one) => one.accountId === id && one.libraryKey === libraryKey);
       for (const copy of asked.stillShown(own)) left.add(copy);
       return {
@@ -360,7 +404,10 @@ export function createSmartList(
     const isLeft = (copy: AccountItem): boolean => left.has(copy);
     held = onlyWith(shown.slice(0, held), isLeft).length;
     shown = onlyWith(shown, isLeft);
+    above = onlyWith(above, isLeft);
 
+    // Nobody has said yet that these are all.
+    if (parts.length > 0) end = 'more';
     askedAt = undefined;
     isLate = false;
     const mine = round;
@@ -389,10 +436,11 @@ export function createSmartList(
     if (hasStayed) followBuilds();
   }
 
-  const unfollow = deps.languages.onChanged(() => {
+  function askAgain(): void {
     isOld = true;
     if (current !== null) startOver();
-  });
+  }
+  const unfollow = deps.languages.onChanged(askAgain);
 
   // --- The builds -------------------------------------------------------------------------------
 
@@ -416,6 +464,7 @@ export function createSmartList(
     stops = [
       stopStay,
       accounts.subscribe(followAccounts),
+      inOrder.subscribe(followAccounts),
       view.together.subscribe(followAccounts),
       indexes.plan.subscribe(() => {
         askIndexed();
@@ -431,6 +480,8 @@ export function createSmartList(
   }
 
   function close(): void {
+    // What has come is in the list when it is opened again.
+    if (stopPutting !== undefined) putIn();
     current = null;
     held = 0;
     for (const stop of [...stops, stopLine]) stop();
@@ -467,7 +518,7 @@ export function createSmartList(
         }),
         settle: whileOpen(() => {
           held = 0;
-          update();
+          update(0);
         }),
         retry: whileOpen(() => {
           for (const part of parts) if (part.error !== undefined) ask(part);
@@ -477,11 +528,21 @@ export function createSmartList(
       };
     },
 
+    askAgain,
+    lacking: () =>
+      parts
+        .filter(
+          ({ error, ref, total }) => error !== undefined || ref === null || total === undefined,
+        )
+        .map(({ account }) => account.id),
+    above: () => above,
+
     drop() {
       if (current !== null) close();
       unfollow();
       parts = [];
       shown = [];
+      above = [];
       state.set(LOADING);
       line.set(null);
     },

@@ -80,8 +80,8 @@ export interface SalonEntry {
    */
   readonly lists: CategoryGroup | null;
   /**
-   * Films and series: what an index is asked, besides those lists. Null: only names can say it, as
-   * everywhere until PR 6.
+   * Films and series: what an index is asked, besides those lists (`whereOfEntry`, ./questions.ts).
+   * Null: only names can say it, as of 4K, collections and sport.
    */
   readonly where: SmartWhere | null;
   /** Its rows: countries, then platforms, then lists by their names. */
@@ -170,6 +170,11 @@ export interface SalonRails {
    * its server is another one: what tells two accounts with the same lists (./same-lists.ts).
    */
   categories(id: AccountId): readonly Category[];
+  /**
+   * Of these, the IDs of those whose names say no language and which a signal has placed with one
+   * (ADR-0024 §4): an index says no language of their titles either.
+   */
+  placed(id: AccountId): readonly string[];
   dispose(): void;
 }
 
@@ -238,6 +243,12 @@ export type SalonReadState<Row> =
       readonly reading: ReadingState;
       /** The accounts of which a list didn't come, each with its first reason. */
       readonly notes: readonly GroupNote[];
+      /**
+       * Films and series that an index gives: how many newer ones came after the first cards were drawn,
+       * and wait for `SalonEntryVisit.settle` so that no card moves. No screen says the number
+       * (`SmartCards.waiting`). Absent: none.
+       */
+      readonly waiting?: number;
     }
   /** No list came: the first account that was asked, and why. */
   | { readonly s: 'failed'; readonly accountId: AccountId; readonly error: AppError };
@@ -281,14 +292,45 @@ export interface SalonChannels {
   dispose(): void;
 }
 
-/** The films and the series of Salon's entries, without an index (./title-reading.ts). */
+/** Films and series, by the home server's indexes and by the lists (./entry-titles.ts). */
+export interface SalonEntryVisit extends Omit<SalonTitlesVisit, 'update'> {
+  /** The same entry, or the same row, as the rail has it now. */
+  update(entry: SalonEntry, row?: SalonRow | null): void;
+  /**
+   * What waits takes its place, newest first: the grid is about to show its first row, or the focus has
+   * left it (`TitleCardsVisit.settle`).
+   */
+  settle(): void;
+}
+
+/**
+ * The films and the series of Salon's entries: what a screen opens. Each account's index answers, and the
+ * lists of those without one come after; all of it by the lists while no index answers.
+ */
+export interface SalonEntryTitles {
+  /**
+   * The entry stayed open, or a row under it. One in all, of films or of series: opening one lets the
+   * other go. The one that was open last is there as it was left.
+   */
+  open(entry: SalonEntry, row?: SalonRow | null): SalonEntryVisit;
+  /**
+   * Lets the cards go, kept for a Back or open. **The root calls it when `TitleCards` opens an entry of a
+   * provider's, and `TitleCards.forget` when this opens one:** else the device holds twice its bound.
+   */
+  forget(): void;
+}
+
+/** The films and the series of Salon's entries, by the lists alone (./title-reading.ts). */
 export interface SalonTitles {
   /**
    * The entry stayed open (`SalonEntry.lists`), or a row under it: its first list is asked now, the
    * others as the person nears the end of the cards (`hold`). One entry in all, of films or of series:
    * opening one lets the other go. Asked again, the one that was open last is there as it was left.
+   *
+   * `after`: cards that are there already, from the indexes. They stay first and in their order, and
+   * a list adds cards after them or copies to them. The same array, or what was read is let go.
    */
-  open(kind: TitleKind, lists: CategoryGroup): SalonTitlesVisit;
+  open(kind: TitleKind, lists: CategoryGroup, after?: readonly TitleCard[]): SalonTitlesVisit;
   /** Lets the cards go, kept for a Back or open (`TitleCards.forget`). */
   forget(): void;
 }
@@ -317,6 +359,8 @@ export interface ReadingLimits {
   readonly aheadCards: number;
   /** Cards of an entry that indexes answer. */
   readonly maxCards: number;
+  /** While no index has given a card after this, the entry's lists are read too: the first to come shows. */
+  readonly indexAloneMs: number;
   /**
    * From the rail's first entry: it waits so long for accounts it knows nothing of, then only for
    * those that haven't had `secondAnswerMs` yet. Before there is one, nothing can move.

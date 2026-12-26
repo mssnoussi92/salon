@@ -4,6 +4,7 @@
 import type { AccountsView } from '@salon/core/app';
 import type {
   AccountId,
+  ItemKey,
   ItemSummary,
   LibraryKey,
   SortOrder,
@@ -36,6 +37,14 @@ export interface BrowseAccount {
  */
 export type FilmList = NonNullable<PlayContext['zapList']>;
 
+/** The film whose page is left, after Previous film or Next film. */
+export interface LastShown {
+  readonly id: string;
+  readonly listId: string;
+  /** Which account's: two of them can number two films the same (US-71). */
+  readonly itemKey?: ItemKey;
+}
+
 /**
  * What choosing a poster does when it isn't playing it: US-27's film detail and US-33's series
  * detail open their page with the item the list already knows (US-27 AC1). `account`: the account
@@ -49,7 +58,7 @@ export interface ItemOpener {
    * The film whose page is left, when Previous film or Next film had moved the player to it: the
    * grid lands the focus on it (US-70 AC10; 05 §4.11.8). Read once; null otherwise.
    */
-  lastShown?(): { readonly id: string; readonly listId: string } | null;
+  lastShown?(): LastShown | null;
 }
 
 /**
@@ -124,8 +133,8 @@ interface Visit {
   readonly categoryId: string;
   /** The poster the focus was last on in the list shown, if it was in the grid. */
   readonly place: Place | null;
-  /** Under All accounts, the account the entry shows: the next visit waits for its answer. */
-  readonly source?: AccountId | undefined;
+  /** Under All accounts, the account whose own grid the entry shows, one that isn't with the others. */
+  readonly source?: { readonly accountId: AccountId; readonly categoryId: string } | undefined;
 }
 
 /** Shared by the screens of one feature instance. */

@@ -14,6 +14,9 @@
 // - A chosen film takes the grid with it (US-70 AC2): its category and its films as shown, so the
 //   player's Previous film and Next film walk them. Back from a film they reached lands on its
 //   poster (AC10, 05 §4.11.8), as Live TV lands on the channel zapped to.
+// - Several accounts' films as one card each (US-71, CORE-20): `follow` draws the cards of a visit, in
+//   their order already, as the accounts give them. Whoever opens the visit decides what is on it.
+import type { EntryCards, ItemOrder, TitleCard, TitleCardsVisit } from '@salon/core/app';
 import {
   itemKeyOf,
   type AccountId,
@@ -27,7 +30,7 @@ import type { AppContext } from '../../shell/types.ts';
 import { categoryEntriesOf, categoryOfList, zapListIdOf } from '../live/lists.ts';
 import { runLatest, SLOW_MS } from '../live/live-view.ts';
 import type { BrowseEntry, ListState } from './browse-view.ts';
-import { createSorter, titleCollator } from './sort.ts';
+import { createSorter, orderIn, titleCollator } from './sort.ts';
 import type { BrowseAccount, BrowseSection, BrowseShared, FilmList, Place } from './types.ts';
 
 /** What Back gives back (05 §5.5): the category, the item remembered in each list, the list shown. */
@@ -56,6 +59,14 @@ export interface GridHost<E extends BrowseEntry> {
   /** The key of the list an entry shows: its grid, and the place kept in it. */
   listOf(entry: E): string;
   keyOf(item: ItemSummary): string;
+  /**
+   * With several accounts (US-71): where a place is kept, by a copy's ItemKey, and whether an item is
+   * that place. Any copy of a card finds it. Absent: by the item's key.
+   */
+  readonly places?: {
+    of(item: ItemSummary): string;
+    is(item: ItemSummary, place: string): boolean;
+  };
   /** What the household's choices leave of a list as loaded, asked again when `choices` moves. */
   readonly kept?: {
     readonly choices: ReadableStore<unknown> | undefined;
@@ -72,6 +83,19 @@ export interface PosterGrid {
   readonly gridId: ReadableStore<string>;
   /** Loads the list: the one on screen goes first, unless `quiet`, which leaves it if it fails. */
   load(call: (signal: AbortSignal) => Promise<readonly ItemSummary[]>, quiet: boolean): void;
+  /**
+   * Shows the cards of a visit as they come (US-71): `open` is given the order chosen. `again`: the
+   * entry on screen, opened again because its accounts changed. Nothing of it goes.
+   */
+  follow(open: (order: ItemOrder) => TitleCardsVisit, again: boolean): void;
+  /** What the visit on screen says; null when the list isn't one. */
+  readonly cards: ReadableStore<EntryCards | null>;
+  /** The card that shows an item. */
+  readonly cardOf: (item: ItemSummary) => TitleCard | undefined;
+  /** Asks the accounts of the visit that failed again. */
+  readonly retry: () => void;
+  readonly hold: (count: number) => void;
+  readonly settle: () => void;
   /** Items there at once, with no request (Favourites). */
   give(items: readonly ItemSummary[]): void;
   /** No list: no category is left. */
@@ -103,6 +127,14 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
   let running: AbortController | undefined;
   let slow: Unsubscribe | undefined;
 
+  const cards = writable<EntryCards | null>(null);
+  /** By the item that a card shows, which stays its own for as long as the card is there. */
+  const cardBy = new WeakMap<ItemSummary, TitleCard>();
+  let visit: TitleCardsVisit | null = null;
+  let unfollow: Unsubscribe | undefined;
+  let drawn: readonly TitleCard[] | null = null;
+  let orderedBy: ItemOrder = null;
+
   const stopSlow = (): void => {
     slow?.();
     slow = undefined;
@@ -111,6 +143,60 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
     const entry = selected.get();
     return entry === null ? null : host.listOf(entry);
   };
+
+  function startLoading(): void {
+    list.set({ s: 'loading', slow: false });
+    stopSlow();
+    slow = ctx.clock.after(SLOW_MS, () => {
+      if (list.get().s === 'loading') list.set({ s: 'loading', slow: true });
+    });
+  }
+
+  function leaveVisit(): void {
+    unfollow?.();
+    unfollow = undefined;
+    visit?.close();
+    visit = null;
+    drawn = null;
+    cards.set(null);
+  }
+
+  const orderNow = (): ItemOrder => orderIn(order.get(), ctx.i18n.translator.get().locale);
+
+  function draw(state: EntryCards): void {
+    cards.set(state);
+    if (state.s === 'failed') {
+      stopSlow();
+      drawn = null;
+      list.set({ s: 'failed', error: state.error });
+      return;
+    }
+    // An account with nothing here says nothing of those to come.
+    if (state.s === 'loading' || (state.cards.length === 0 && state.coming.length > 0)) {
+      drawn = null;
+      if (list.get().s !== 'loading') startLoading();
+      return;
+    }
+    if (state.cards === drawn) return;
+    stopSlow();
+    drawn = state.cards;
+    const shown = state.cards.map((card) => {
+      const { item } = card.sources[0];
+      cardBy.set(item, card);
+      return item;
+    });
+    list.set({ s: 'ready', items: shown, sorted: true });
+  }
+
+  /** Another order, or another language for A–Z. */
+  function reorder(): void {
+    if (visit === null) return;
+    const next = orderNow();
+    if (next === orderedBy) return;
+    orderedBy = next;
+    visit.sort(next);
+  }
+  const stopOrder = [order.subscribe(reorder), ctx.i18n.translator.subscribe(reorder)];
 
   // Sorted once per list, order and interface language.
   const sorter = createSorter();
@@ -126,19 +212,22 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
   const items = derived(
     [list, order, ctx.i18n.translator, selected, host.kept?.choices ?? NO_CHOICES],
     ([state, chosen, translator, entry]) =>
-      state.s === 'ready'
-        ? sorter(
-            host.kept?.of(state.items, entry) ?? state.items,
-            chosen,
-            collatorFor(translator.locale),
-          )
-        : NONE,
+      state.s !== 'ready'
+        ? NONE
+        : state.sorted === true
+          ? state.items
+          : sorter(
+              host.kept?.of(state.items, entry) ?? state.items,
+              chosen,
+              collatorFor(translator.locale),
+            ),
   );
   const gridId = derived([selected, order], ([entry, chosen]) =>
     entry === null ? 'grid' : `grid-${encodeURIComponent(host.listOf(entry))}-${chosen}`,
   );
-  const indexOf = (key: string): number =>
-    items.get().findIndex((item) => host.keyOf(item) === key);
+  const placeOf = (item: ItemSummary): string => host.places?.of(item) ?? host.keyOf(item);
+  const indexOf = (place: string): number =>
+    items.get().findIndex((item) => host.places?.is(item, place) ?? host.keyOf(item) === place);
 
   return {
     list,
@@ -146,14 +235,28 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
     order,
     gridId,
 
+    cards,
+    cardOf: (item) => cardBy.get(item),
+
+    follow(open, again) {
+      running?.abort();
+      if (!again) startLoading();
+      // The visit before is let go by the one that opens: closed first, it would stop its reading.
+      unfollow?.();
+      orderedBy = orderNow();
+      visit = open(orderedBy);
+      unfollow = visit.state.subscribe(draw);
+      draw(visit.state.get());
+    },
+
+    retry: () => visit?.retry(),
+    hold: (count) => visit?.hold(count),
+    settle: () => visit?.settle(),
+
     load(call, quiet) {
+      leaveVisit();
       stopSlow();
-      if (!quiet) {
-        list.set({ s: 'loading', slow: false });
-        slow = ctx.clock.after(SLOW_MS, () => {
-          if (list.get().s === 'loading') list.set({ s: 'loading', slow: true });
-        });
-      }
+      if (!quiet) startLoading();
       running = runLatest(running, 'load-category', call, (result) => {
         stopSlow();
         if (result.ok) list.set({ s: 'ready', items: result.data });
@@ -162,12 +265,14 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
     },
 
     give(given) {
+      leaveVisit();
       running?.abort();
       stopSlow();
       list.set({ s: 'ready', items: given });
     },
 
     clear() {
+      leaveVisit();
       running?.abort();
       stopSlow();
       list.set({ s: 'none' });
@@ -175,6 +280,7 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
 
     cancel() {
       if (list.get().s !== 'loading') return;
+      leaveVisit();
       running?.abort();
       stopSlow();
       list.set({ s: 'cancelled' });
@@ -191,7 +297,7 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
       const now = listNow();
       if (now === null) return;
       if (item === null) positions.delete(now);
-      else positions.set(now, host.keyOf(item));
+      else positions.set(now, placeOf(item));
     },
 
     entryIndex() {
@@ -223,9 +329,10 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
       const shown = shared.details?.lastShown?.() ?? null;
       const at = shown === null ? null : categoryOfList(shown.listId);
       if (shown === null || at === null || at !== saved.list) return;
-      if (positions.get(at) === shown.id) return;
-      positions.set(at, shown.id);
-      landOn = [at, shown.id];
+      const place = (host.places === undefined ? undefined : shown.itemKey) ?? shown.id;
+      if (positions.get(at) === place) return;
+      positions.set(at, place);
+      landOn = [at, place];
     },
 
     filmsAt(item, libraryKey, category) {
@@ -238,6 +345,8 @@ export function createPosterGrid<E extends BrowseEntry>(host: GridHost<E>): Post
     },
 
     dispose() {
+      for (const stop of stopOrder) stop();
+      leaveVisit();
       stopSlow();
       running?.abort();
     },

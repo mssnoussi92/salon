@@ -190,7 +190,7 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
     arabic: 'اشتراك الغرفة الثانية في آخر البيت',
   } as const;
 
-  /** Movies in French, these films; `nickname`: under All accounts, "Depuis : …" too. */
+  /** Movies in French, these films; `nickname`: under All accounts, "Depuis : Ensemble : …" too (US-71 AC11). */
   async function open(
     shown: readonly ItemSummary[],
     dir: 'ltr' | 'rtl',
@@ -211,7 +211,8 @@ describe("the choices at the wall's end (CHORE-TV-21)", () => {
       titles.rail.mockResolvedValue({ groups: [entry], notes: [] });
       titles.items.mockResolvedValue([...shown]);
       titles.categories.mockReturnValue(list);
-      accounts = together({ accounts: saved, titles });
+      // The others' films are too many to be shown with its own.
+      accounts = together({ accounts: saved, titles, maxCopies: shown.length });
     }
     const b = await startBrowse({
       uiMode: 'tv',

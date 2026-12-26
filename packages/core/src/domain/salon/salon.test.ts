@@ -13,6 +13,7 @@ import {
   COUNTRY_IDS,
   DEFAULT_SALON_CHOICES,
   FOLDS_FIRST,
+  GENRES_OF,
   MAX_ENTRIES_PER_LANGUAGE,
   measureReading,
   PLATFORM_IDS,
@@ -73,6 +74,15 @@ describe.each(CATALOGUE_KINDS)('the themes of %s', (kind) => {
   it('give every genre one theme', () => {
     const genres = rulesOf(kind).flatMap(([, rule]) => rule.genres ?? []);
     expect([...genres].sort()).toEqual([...GENRE_IDS].sort());
+  });
+});
+
+describe('the genres of the themes', () => {
+  it.each(['movie', 'series'] as const)('of %s are those of the table of words', (kind) => {
+    const inTable = rulesOf(kind).flatMap(([theme, { genres }]) =>
+      genres ? [[theme, genres]] : [],
+    );
+    expect(Object.fromEntries(inTable)).toEqual(GENRES_OF[kind]);
   });
 });
 
