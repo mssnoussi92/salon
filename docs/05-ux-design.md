@@ -1724,7 +1724,7 @@ flowchart TB
 | The channel's sheet | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
 | The channel's evening, its heading: from 18:00 · before | Tonight · Today | Ce soir · Aujourd’hui |
 | List foot, while an account is awaited | Loading the other accounts… | Chargement des autres comptes… |
-| The same after ten seconds, in Movies and Series (`US-71`, §4.7) | Still waiting for: ‹nickname› | Toujours en attente : ‹nickname› |
+| The same after ten seconds, in Movies and Series (`US-71`, §4.7) | Still waiting for: ‹nickname› (two named at most, then “and 3 others”) | Toujours en attente : ‹nickname› (deux au plus, puis « et 3 autres ») |
 | List foot, an account that failed | “‹nickname›” didn't answer. | « ‹nickname› » n'a pas répondu. |
 | List foot, a category too big | “‹nickname›”: this category is too big for this device. | « ‹nickname› » : cette catégorie est trop volumineuse pour cet appareil. |
 | Not grouped (All accounts, the setting off) | From “‹nickname›” | Depuis « ‹nickname› » |

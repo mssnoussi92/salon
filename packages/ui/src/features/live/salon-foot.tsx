@@ -4,15 +4,12 @@
 // have twenty, half of them down. Never focusable. ./foot.tsx is the grouped lists'.
 import type { AccountId } from '@salon/core/domain';
 import { cx } from '../../components/control.ts';
-import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
 import styles from './foot.module.css';
+import { namesInLine } from './foot.tsx';
 import type { AcrossAccounts } from './live-view.ts';
-
-/** Accounts named in a line, before "and 4 others". */
-const NAMED = 2;
 
 type Across = Pick<AcrossAccounts<never>, 'notes'> & {
   readonly salon: NonNullable<AcrossAccounts<never>['salon']>;
@@ -25,12 +22,12 @@ export function useSalonLines(across: Across, channels: number): readonly string
   const reading = useStore(across.salon.reading);
   const waiting = useStore(across.salon.waiting);
   const notes = useStore(across.notes);
-  const names = (ids: readonly AccountId[]): string => {
-    // An account removed meanwhile has no name, and is in no line.
-    const all = ids.flatMap((id) => nickname(id) ?? []).map(isolate);
-    const said = all.slice(0, NAMED).join(', ');
-    return all.length <= NAMED ? said : t('live.salon.names.more', said, all.length - NAMED);
-  };
+  // An account removed meanwhile has no name, and is in no line.
+  const names = (ids: readonly AccountId[]): string =>
+    namesInLine(
+      t,
+      ids.flatMap((id) => nickname(id) ?? []),
+    );
   const isLarge = (code: string): boolean => code === 'CATEGORY_TOO_LARGE';
   const out = names(notes.flatMap((note) => (isLarge(note.error.code) ? [] : note.accountId)));
   const large = names(notes.flatMap((note) => (isLarge(note.error.code) ? note.accountId : [])));

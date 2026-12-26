@@ -20,6 +20,19 @@ const NO_NOTES: ReadableStore<readonly never[]> = writable([]);
 const NOT_AWAITING = writable(false);
 const NOBODY: ReadableStore<readonly AccountId[]> = writable([]);
 
+/** Accounts named in a line, before "and 4 others": a household can have twenty. */
+const NAMED = 2;
+
+/** The accounts of one line, by their nicknames: two at most, and how many others. */
+export function namesInLine(
+  t: ReturnType<typeof useTranslator>['t'],
+  nicknames: readonly string[],
+): string {
+  const said = nicknames.slice(0, NAMED).map(isolate).join(', ');
+  const others = nicknames.length - NAMED;
+  return others <= 0 ? said : t('live.salon.names.more', said, others);
+}
+
 /**
  * The list's foot (05 §4.6): other accounts still being read (the kit's line shows itself after
  * 500 ms), then one quiet line for each account left out. Never focusable; screen readers hear the
@@ -42,10 +55,11 @@ export function Foot<N extends GroupNote>(props: {
   const nickname = useNicknames();
   const notes = useStore<readonly N[]>(props.across?.notes ?? NO_NOTES);
   const awaiting = useStore(props.across?.awaiting ?? NOT_AWAITING);
-  const late = useStore(props.across?.late ?? NOBODY)
-    .flatMap((id) => nickname(id) ?? [])
-    .map(isolate)
-    .join(', ');
+  const slow = useStore(props.across?.late ?? NOBODY);
+  const late = namesInLine(
+    t,
+    slow.flatMap((id) => nickname(id) ?? []),
+  );
   if (props.across === undefined) return null;
   const lines = props.ready
     ? notes.flatMap((note) => {

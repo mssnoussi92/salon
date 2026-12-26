@@ -44,7 +44,8 @@ export interface SavedAccount extends BrowseAccount {
   readonly from: number;
 }
 
-const other = (byte: number, host: string): BrowseAccount => ({
+/** What an account more is made of: its ID's byte, and its host. */
+export const other = (byte: number, host: string): BrowseAccount => ({
   id: accountIdFromBytes(new Array<number>(16).fill(byte)),
   libraryKey: libraryKeyOf(sourceKeyOf('xtream', { scheme: 'http', host, port: 8080 })),
 });

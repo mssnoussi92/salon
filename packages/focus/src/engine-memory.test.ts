@@ -28,6 +28,24 @@ describe('pending focus, snapshots and restore (DESIGN.md §8; US-11 AC2; 05 §5
     expect(at()).toEqual({ id: 'dialog-zone/ok' });
   });
 
+  it('a menu’s opener that goes while the menu closes isn’t waited for: back later, it takes no focus', () => {
+    const { engine, at } = harness();
+    engine.register({ id: 's', type: 'zone', layout: 'column' });
+    const opener = engine.register({ id: 's/from', type: 'item', parent: 's' });
+    engine.register({ id: 's/film', type: 'item', parent: 's' });
+    engine.focus('s/from');
+    const before = engine.snapshot('s');
+    const menu = engine.register({ id: 'menu', type: 'trap', layout: 'column' });
+    engine.register({ id: 'menu/all', type: 'item', parent: 'menu' });
+    engine.restore(before); // the menu's choice closes it; it is still registered
+    expect(at()).toEqual({ id: 'menu/all' });
+    opener.unregister();
+    menu.unregister();
+    expect(at()).toEqual({ id: 's/film' });
+    engine.register({ id: 's/from', type: 'item', parent: 's' });
+    expect(at()).toEqual({ id: 's/film' });
+  });
+
   it('focus(id, { index }) on an index node waits until count is above index', () => {
     const { engine, at } = harness();
     engine.register({ id: 'rail', type: 'row', count: 5 });
