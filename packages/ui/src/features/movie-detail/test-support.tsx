@@ -4,6 +4,11 @@
 // US-43's real RouteSelector over the capability table for a made-up device (US-28's badge).
 // Placeholders only: the films have made-up IDs, names and people. Imported by tests only.
 import {
+  createCardCopies,
+  listWith,
+  type AccountSearch,
+  type AccountView,
+  type SourceFinder,
   createRouteSelector,
   createTrackService,
   type CatalogueService,
@@ -68,7 +73,8 @@ import {
   type ManualClock,
 } from '../player/test-support.tsx';
 import { movieDetailFeature, type MovieDetailFeature } from './index.ts';
-import type { DetailAccount } from './types.ts';
+import type { SourceLists } from './types.ts';
+import type { DetailAccount, MovieDetailDeps } from './types.ts';
 
 export { ACCOUNT, cached, categories, deferred, films } from '../browse/test-support.tsx';
 export { phone } from '../../shell/test-support.tsx';
@@ -168,6 +174,30 @@ export function fakeAcross(
     missing: () => loaded === null,
   };
   return { across, of };
+}
+
+/** The other sources' parts for the pages (US-71): the core's own list, over a finder a test answers. */
+export function sourceLists(accounts: readonly SavedPage[]) {
+  const results = writable<readonly AccountSearch[]>([]);
+  const find = vi.fn<SourceFinder['find']>(() => ({ results, done: new Promise(() => undefined) }));
+  const views = writable(
+    accounts.map(({ id, nickname }, order) => ({
+      id,
+      nickname,
+      order,
+      status: { state: 'active' },
+      countdown: { band: 'none' },
+    })) as unknown as readonly AccountView[], // only what the list reads
+  );
+  const lists: SourceLists = {
+    listWith,
+    copies: (card, open) =>
+      createCardCopies({ accounts: views, finder: { find } }, card, open, {
+        accounts: accounts.map(({ id }) => id),
+        languages: [],
+      }),
+  };
+  return { results, find, load: () => Promise.resolve(lists) };
 }
 
 /** A film's detail as `get_vod_info` gives it, with made-up words. */
@@ -330,6 +360,8 @@ export interface DetailOptions {
   readonly accounts?: AccountPages;
   /** What they have together (US-69b): another server's library; none by default. */
   readonly across?: AcrossAccounts;
+  /** `MovieDetailDeps.sources` (US-71): none by default. */
+  readonly sources?: MovieDetailDeps['sources'];
 }
 
 /** The shell with Movies at `/movies`, the film detail it opens, and the player. No header. */
@@ -345,7 +377,11 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
   const player = playerFeature({ uiMode, session: { active } });
-  const feature = movieDetailFeature({ session: { active }, player });
+  const feature = movieDetailFeature({
+    session: { active },
+    player,
+    ...(options.sources === undefined ? {} : { sources: options.sources }),
+  });
   const shell = createShell({
     env: { staging: false },
     clock,

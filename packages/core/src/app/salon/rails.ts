@@ -22,6 +22,7 @@
 // - Logs carry codes and kinds: never an AccountId, a nickname, a host or a name.
 import {
   DEFAULT_CONTENT_LANGUAGES,
+  salonCategory,
   type AccountId,
   type AppError,
   type CatalogueKind,
@@ -44,6 +45,7 @@ import type { SalonChoicesSetting } from './choices.ts';
 import { arrangeRail, entriesOf, placedBySignal, type SalonAccount } from './entries.ts';
 import { SALON_READING } from './limits.ts';
 import type {
+  IndexEntries,
   ReadingLimits,
   SalonRail,
   SalonRails,
@@ -61,6 +63,8 @@ export interface SalonRailsDeps extends Pick<
   /** This year: the home server's clock when it is known, because a TV's can be years off. */
   readonly year: () => FilmYear;
   readonly limits?: Partial<ReadingLimits>;
+  /** Films and series, with a home server: `createIndexEntries` over the rail that is given. */
+  readonly byIndex?: (rail: Pick<SalonRails, 'categories' | 'placed'>) => IndexEntries;
 }
 
 /** What an account that was only given a short time is asked again after. */
@@ -261,6 +265,16 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     follow();
   }
 
+  const own: Pick<SalonRails, 'categories' | 'placed'> = {
+    categories: (id) =>
+      readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
+    placed(id) {
+      const account = known(id);
+      return account === undefined ? [] : placedBySignal(account);
+    },
+  };
+  const byIndex = deps.byIndex?.(own);
+
   // --- One visit --------------------------------------------------------------------------------
   function visitOf(opened: SalonCategoryId | null): Visit {
     const state = writable<SalonRailState>({ s: 'loading' });
@@ -277,6 +291,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     const unheard = new Set<AccountId>();
     /** `railSettlesAfterMs` have gone by: it settles once nobody is unheard. */
     let isDue = false;
+    /** The indexes were asked for what the rail lacks. */
+    let hasAsked = false;
     let stopSettling: readonly Unsubscribe[] = [];
     let stopDrawing: Unsubscribe | undefined;
 
@@ -314,6 +330,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         open,
         before: rail && { ...rail, adult: rail.adult ?? adult },
         isSettled,
+        ...(byIndex === undefined ? {} : { byIndex: byIndex.now() }),
       });
       adult = entries.adult ?? adult;
       if (!isSettled) {
@@ -343,6 +360,26 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       if (rail !== undefined && isSameRail(rail, next)) return;
       rail = next;
       state.set({ s: 'ready', rail });
+      if (isSettled && !hasAsked) askIndexes(rail);
+    }
+
+    /** Once the rail is settled: what they find is there at the next opening. */
+    function askIndexes(settled: SalonRail): void {
+      hasAsked = true;
+      const byName = new Set(
+        entriesOf(settled).flatMap(({ category: { id, group }, lists: own, folded }) =>
+          own === null ? [] : [id, ...folded.map((theme) => salonCategory(kind, group, theme).id)],
+        ),
+      );
+      const { signal } = controller;
+      void byIndex?.ask(
+        (id) => byName.has(id),
+        year,
+        signal,
+        () => {
+          if (!signal.aborted) tellAll('redraw');
+        },
+      );
     }
 
     function forgetTimers(): void {
@@ -426,6 +463,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       failed.clear();
       forgetTimers();
       isSettled = false;
+      hasAsked = false;
       adult = null;
       draw();
       askAll();
@@ -463,12 +501,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
   return {
     kind,
     open: (open = null) => visitOf(open),
-    categories: (id) =>
-      readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
-    placed(id) {
-      const account = known(id);
-      return account === undefined ? [] : placedBySignal(account);
-    },
+    ...own,
     dispose() {
       for (const visit of [...visits]) visit.close();
     },

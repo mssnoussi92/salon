@@ -21,6 +21,8 @@ export const SALON_READING: ReadingLimits = {
   firstAnswerMs: 1_500,
   secondAnswerMs: 5_000,
   drawEveryMs: 100,
+  railQuestionEveryMs: 250,
+  railQuestions: 120,
 };
 
 /**
