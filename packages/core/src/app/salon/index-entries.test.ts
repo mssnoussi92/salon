@@ -2,6 +2,7 @@
 // ADR-0024 §6, §7), over ./indexes.test-support.ts. Invented names and placeholders only.
 import { afterEach, describe, expect, it } from 'vitest';
 import { setupIndexed, type IndexedOptions } from './indexes.test-support.ts';
+import { SALON_READING } from './limits.ts';
 import { idsOn } from './salon.test-support.ts';
 import { cardsNow, closeTitles, passing, type Panel } from './titles.test-support.ts';
 import type { SalonRail, SalonRailVisit } from './types.ts';
@@ -13,7 +14,7 @@ const YEARS: readonly string[] = ['movie/all/2026', 'movie/all/2025', 'movie/all
 async function setup(panels: Readonly<Record<number, Panel>>, o: IndexedOptions = {}) {
   const s = await setupIndexed(panels, { ...o, railAsks: true });
   /** The section is opened, stays open for `ms`, and is left. */
-  async function visit(ms = 6_000): Promise<readonly string[]> {
+  async function visit(ms = 15_000): Promise<readonly string[]> {
     const rail = s.rails.movie.open();
     await passing(s.t, ms);
     const ids = idsOn(railOf(rail));
@@ -70,7 +71,7 @@ describe('the presets', () => {
     await passing(t, 200);
     expect(idsOn(railOf(rail)).slice(0, 3)).toEqual(YEARS);
     // None leaves while the rail is there, whatever the indexes say.
-    await passing(t, 6_000);
+    await passing(t, 15_000);
     expect(idsOn(railOf(rail)).slice(0, 3)).toEqual(YEARS);
     rail.close();
     expect((await visit()).filter((id) => YEARS.includes(id))).toEqual(['movie/all/2025']);
@@ -174,7 +175,104 @@ describe('what no list names', () => {
   });
 });
 
+describe('what one account has new', () => {
+  const panels: Readonly<Record<number, Panel>> = {
+    1: { 'FR | ACTION': [{ id: '1', name: 'Larkhollow (2025)', genre: 'comedy' }] },
+    2: { 'FR | ACTION': [{ id: '2', name: 'Mossgate (2019)', genre: 'horror' }], 'EN | KIDS': [] },
+    3: { 'FR | ACTION': [{ id: '3', name: 'Wickerdale (2018)', genre: 'drama' }] },
+  };
+
+  it('an index that is built again, or a first one, takes nothing off the next opening', async () => {
+    const { visit, built, have, askedIndexes } = await setup(panels, { indexed: [1, 2] });
+    await visit(20_000);
+    const before = await visit(20_000);
+    expect(before).toEqual(expect.arrayContaining(['movie/fr/comedy', 'movie/fr/horror']));
+    askedIndexes();
+    for (const n of [1, 2]) {
+      built.set(n, 2);
+      expect(await visit(20_000)).toEqual(before);
+      // That one alone is asked again.
+      expect(new Set(askedIndexes())).toEqual(new Set([`${String(n)} 0`]));
+      expect(await visit(20_000)).toEqual(before);
+    }
+    have.add(3);
+    expect(await visit(20_000)).toEqual(before);
+    expect(new Set(askedIndexes())).toEqual(new Set(['3 0']));
+    // The three have an index now: what none of them has leaves, and the drama comes.
+    const after = await visit(20_000);
+    expect(after).toContain('movie/fr/drama');
+    expect(after).not.toContain('movie/all/top');
+    expect(after).not.toContain('movie/all/2026');
+  });
+
+  it('a list that one of them hides takes nothing of the others', async () => {
+    const { t, visit, rails } = await setup(panels);
+    await visit(20_000);
+    const before = await visit(20_000);
+    expect(before).not.toContain('movie/all/2024');
+    const kids = rails.movie.categories(t.id(2))[1];
+    if (kids === undefined) throw new Error('no list');
+    await t.choices.of(t.key(2)).setOverride('movie', kids, 'hide');
+    const now = await visit(20_000);
+    expect(now).toEqual(before.filter((id) => id !== 'movie/en/kids'));
+    expect(await visit(20_000)).toEqual(now);
+  });
+});
+
+describe('a year that nobody has', () => {
+  it('opens empty, and says so: never `loading` for ever', async () => {
+    const { t, entry, cards, answer } = await setup({ 1: { 'FR | ACTION': ['Mossgate (2019)'] } });
+    const year = await entry('movie/all/2026');
+    const visit = cards.open(year);
+    await passing(t, 1_000);
+    expect(visit.state.get()).toMatchObject({ s: 'ready', rows: [], reading: { rest: 'none' } });
+    visit.close();
+    cards.forget();
+    answer.ms = () => 1_000_000;
+    const silent = cards.open(year);
+    await passing(t, 5_000);
+    expect(silent.state.get().s).toBe('failed');
+  });
+});
+
 describe('few questions', () => {
+  const many = (nameOf: (n: number) => string): Record<number, Panel> =>
+    Object.fromEntries(
+      Array.from({ length: 22 }, (_, at) => [
+        at + 1,
+        { 'FR | ACTION': [{ id: String(at + 1), name: nameOf(at + 1), genre: 'action' }] },
+      ]),
+    );
+
+  it.each([
+    ['films of the three years', (n: number) => `Example ${String(n)} (${String(2024 + (n % 3))})`],
+    ['old films only', (n: number) => `Example ${String(n)} (2010)`],
+  ])(
+    '22 accounts with %s: 120 in an opening, 240 a minute, and all is known in the end',
+    async (_, nameOf) => {
+      const { t, visit, questions } = await setup(many(nameOf));
+      const at: number[] = [];
+      const first = questions.push.bind(questions);
+      questions.push = (...those) => {
+        at.push(t.clock.monotonic());
+        return first(...those);
+      };
+      const counts: number[] = [];
+      for (let opening = 0; opening < 4; opening += 1) {
+        const before = at.length;
+        await visit(60_000);
+        counts.push(at.length - before);
+      }
+      expect(Math.max(...counts)).toBeLessThanOrEqual(SALON_READING.railQuestions);
+      expect(counts[3]).toBe(0);
+      for (const start of at) {
+        expect(at.filter((one) => one >= start && one < start + 60_000).length).toBeLessThan(241);
+      }
+      // At most ten for each account, but for the first.
+      expect(at.length).toBeLessThanOrEqual(20 + 21 * 10);
+    },
+  );
+
   it('an account is asked what nobody has found, one question at a time, and nothing twice', async () => {
     const film = {
       id: '1',
@@ -227,7 +325,7 @@ describe('few questions', () => {
       2: panelOfYear(2),
     });
     answer.ms = (n) => (n === 1 ? 1_000_000 : 20);
-    await visit(8_000);
+    await visit(20_000);
     const those = askedIndexes().map((one) => one.split(' ')[0]);
     expect(those.filter((n) => n === '1')).toHaveLength(1);
     expect(those.filter((n) => n === '2').length).toBeGreaterThan(3);
@@ -240,9 +338,9 @@ describe('few questions', () => {
 
   it('left, the rail asks nothing more', async () => {
     const { t, visit, askedIndexes } = await setup({ 1: { 'FR | ACTION': ['Larkhollow (2025)'] } });
-    await visit(100);
-    askedIndexes();
+    await visit(500);
+    expect(askedIndexes().length).toBeGreaterThan(0);
     await passing(t, 5_000);
-    expect(askedIndexes().length).toBeLessThan(2);
+    expect(askedIndexes()).toEqual([]);
   });
 });

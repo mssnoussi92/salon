@@ -364,6 +364,9 @@ export interface SalonTitles {
 }
 
 export interface ReadingLimits {
+  /** Between two questions of a rail to the indexes, and how many in one opening (./index-entries.ts). */
+  readonly railQuestionEveryMs: number;
+  readonly railQuestions: number;
   /** One list at a time a server, and this many servers. */
   readonly serversAtOnce: number;
   /**

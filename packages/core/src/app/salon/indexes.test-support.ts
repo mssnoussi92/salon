@@ -56,10 +56,12 @@ export async function setupIndexed(
 ) {
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
   const said = writable(capabilities);
+  /** When an account's index was built: another one than 1. */
+  const built = new Map<number, number>();
   const indexesOf = (t: TestGrouped) => ({
     refOf: (id: AccountId) => {
       const n = t.number(id);
-      return have.has(n) ? { indexId: indexOf(n), builtAt: 1 } : null;
+      return have.has(n) ? { indexId: indexOf(n), builtAt: built.get(n) ?? 1 } : null;
     },
   });
   const s = await setupTitles(panels, {
@@ -181,6 +183,7 @@ export async function setupIndexed(
     ...s,
     cards,
     have,
+    built,
     questions,
     answer,
     said,
