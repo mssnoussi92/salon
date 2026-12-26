@@ -34,7 +34,7 @@ export type GroupedLists = Pick<
 
 /** Salon's own categories of Live TV (US-72; ADR-0024), as the screen uses them. */
 export interface SalonLive {
-  readonly rails: Pick<SalonRails, 'open'>;
+  readonly rails: Pick<SalonRails, 'open' | 'categories'>;
   readonly channels: Pick<SalonChannels, 'open'>;
   /** The entry of a rail for a list, or for an entry's ID (core/app/salon). */
   readonly entryIn: (rail: SalonRail, place: SalonPlace) => SalonEntry | undefined;

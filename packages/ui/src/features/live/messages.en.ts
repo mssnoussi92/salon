@@ -9,6 +9,8 @@ export const liveEn = {
   'live.count': (n: number) => plural('en', n, { one: '# channel', other: '# channels' }),
   /** The provider lists no live category at all. */
   'live.none': 'This provider has no live TV channels.',
+  /** The same of several accounts. */
+  'live.none.all': 'There are no live TV channels here.',
   /** The category list didn't load: the panel in place of the screen (05 §4.14.1). */
   'live.failed.categories': 'Couldn’t load the channel categories',
 
@@ -49,6 +51,8 @@ export const liveEn = {
   'live.salon.group.en': 'English',
   'live.salon.group.sub': 'Subtitled',
   'live.salon.group.unsaid': 'Language not said',
+  /** In the rail, which cuts a long name at its end. */
+  'live.salon.group.unsaid.short': 'No language',
   'live.salon.group.other': 'Other languages',
   'live.salon.theme.general': 'General',
   'live.salon.theme.news': 'News',

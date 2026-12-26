@@ -350,6 +350,14 @@ export function createSalonModel(
     if (state.s !== 'loading' || rail.get().s !== 'loading') rail.set(state);
   }
 
+  /** All have answered, with no category at all: there is nothing that the household hides. */
+  function hasNone(): boolean {
+    const own = shared.session.active.get()?.id;
+    const isOne = shared.accounts?.view.view.get() === 'one' && own !== undefined;
+    const ids = isOne ? [own] : (shared.accounts?.view.takingPart.get() ?? []);
+    return ids.every((id) => salon.rails.categories(id).length === 0);
+  }
+
   /** The rail of now, and what is open in it. */
   function show(): void {
     if (disposed || said === null || !hasFavourites) return;
@@ -357,7 +365,7 @@ export function createSalonModel(
     if (salonRows(now, null, withFavourites()).length === 0) {
       const [failed] = now.notes;
       if (!now.settled || now.waiting.length > 0) showNone({ s: 'loading' });
-      else if (failed === undefined) showNone({ s: 'ready', shown: [], total: 1 });
+      else if (failed === undefined) showNone({ s: 'ready', shown: [], total: hasNone() ? 0 : 1 });
       else {
         showNone({ s: 'failed', error: failed.error });
         failing.set(failed.accountId);

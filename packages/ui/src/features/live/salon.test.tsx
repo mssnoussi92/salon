@@ -420,6 +420,36 @@ describe('nobody is stuck in a rail without rows', () => {
   );
 });
 
+describe('the words of a rail without rows', () => {
+  it('silence that becomes a failure: the focus stays on Try again, not on the other list', async () => {
+    const salon = fakeSalon(railOf([], { settled: false, waiting: [MONDAY, BACKUP] }));
+    const l = await start(salon, { uiMode: 'tv' });
+    sync(() => l.clock.advance(SLOW_MS));
+    await settle();
+    expect(l.focused()).toBe('again');
+    const { error } = fail('PROVIDER_DOWN', 'load-categories');
+    salon.setRail({ s: 'failed', accountId: MONDAY.id, error });
+    await settle();
+    expect(l.focused()).toBe('retry');
+  });
+
+  it('no account has a channel: said so, in both lists, without Content languages', async () => {
+    const salon = fakeSalon(railOf([]));
+    salon.setEmpty();
+    const accounts = salonAccounts(salon);
+    accounts.lists.rail.mockResolvedValue({ groups: [], notes: [] });
+    const l = await start(salon, {}, accounts);
+    const isSaid = (): void => {
+      expect(main(l)).toContain(liveEn['live.none.all']);
+      expect(main(l)).not.toContain(liveEn['live.hidden.action']);
+    };
+    isSaid();
+    await click(l.button(liveEn['live.salon.to.provider']));
+    expect(l.button(liveEn['live.salon.to.salon'])).toBeDefined();
+    isSaid();
+  });
+});
+
 describe('a rail that somebody is on (05 §4.6)', () => {
   const late = async (): Promise<{
     readonly l: Live;

@@ -8,6 +8,7 @@ export const liveFr = {
   'live.categories': 'Catégories de chaînes',
   'live.count': (n: number) => plural('fr', n, { one: '# chaîne', other: '# chaînes' }),
   'live.none': 'Ce fournisseur n’a aucune chaîne en direct.',
+  'live.none.all': 'Il n’y a aucune chaîne en direct ici.',
   'live.failed.categories': 'Impossible de charger les catégories de chaînes',
 
   'live.category': 'Catégorie',
@@ -32,6 +33,7 @@ export const liveFr = {
   'live.salon.group.en': 'Anglais',
   'live.salon.group.sub': 'Sous-titré',
   'live.salon.group.unsaid': 'Langue non indiquée',
+  'live.salon.group.unsaid.short': 'Sans langue',
   'live.salon.group.other': 'Autres langues',
   'live.salon.theme.general': 'Généralistes',
   'live.salon.theme.news': 'Infos',
