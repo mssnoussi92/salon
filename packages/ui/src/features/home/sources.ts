@@ -3,6 +3,8 @@
 // way and changes from one to the other in place, under the focus (home-model.ts).
 // - One account saved, or one chosen: today's Home. Its LibraryService's lists, its catalogue for Up
 //   next and its live categories in the background; nothing of the other accounts is read (§10.7).
+// - Under All accounts the films and series are read by title (US-71; by-title.ts), also when the other
+//   accounts have ended and one alone is left.
 // - Together: CORE-11c's AccountsLibrary, each record with the account its card opens or plays from,
 //   and grouped Live TV's favourite channels, a tile per channel whatever the accounts that have it.
 //   Library reads only (US-16 AC4): an account that is slow or down is missing nothing here.
@@ -11,6 +13,7 @@ import type { AccountId, LibraryKey, Programme } from '@salon/core/domain';
 import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AccountPages, AppContext, TogetherLists } from '../../shell/types.ts';
 import { createHomeCatalogues, warmLiveTv } from './accounts.ts';
+import { rowsByTitle, type TitleRows } from './by-title.ts';
 import type { EveningChannel } from './evening-programmes.ts';
 import { homeRows, sameRows } from './rows.ts';
 import type { HomeAccounts, HomeDeps, HomeLastChannel, HomeRow, UpNextMemory } from './types.ts';
@@ -37,6 +40,8 @@ export interface HomeSource {
   nowNext(channel: EveningChannel, signal: AbortSignal): Promise<readonly Programme[] | undefined>;
   /** The library a record is in: its resume point and its removal (ADR-0020 §10.5). */
   libraryOf(libraryKey: LibraryKey): OneLibrary | undefined;
+  /** Films and series by title, whichever accounts have them (US-71); null: the account in use's own. */
+  readonly titles: Pick<TitleRows, 'open' | 'remove'> | null;
   dispose(): void;
 }
 
@@ -54,7 +59,7 @@ const always = <T>(value: T): ReadableStore<T> => writable(value);
 
 /** Home's rows from a library's lists, Up next's cards and the favourite channels. */
 function rowsOf(
-  library: Pick<TogetherLists['library'], 'continueWatching' | 'favourites'> | OneLibrary,
+  library: Pick<TitleRows, 'continueWatching' | 'favourites'> | OneLibrary,
   upNext: UpNext,
   channels: ReadableStore<Extract<HomeRow, { id: 'channels' }>['items']>,
 ): ReadableStore<readonly HomeRow[]> {
@@ -72,8 +77,14 @@ function rowsOf(
   );
 }
 
-/** The account in use's Home. */
-function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
+/**
+ * The account in use's Home. `lists`: the view is All accounts and the others have ended, so its films
+ * and its series go by title (DESIGN.md §11 of core's cards).
+ */
+function ownSource(
+  { ctx, deps, memory, warmed }: SourceDeps,
+  lists: TogetherLists | null,
+): HomeSource {
   const { library, catalogue } = ctx.services;
   const inUse = deps.account.get()?.id;
   if (inUse === undefined || !warmed.has(inUse)) {
@@ -94,25 +105,31 @@ function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
       lastChannel: always(null),
       nowNext,
       libraryOf: () => undefined,
+      titles: null,
       dispose: () => undefined,
     };
   }
+  const titles = lists === null ? null : rowsByTitle(lists, false);
   const upNext = createUpNext({
-    library,
+    library: titles?.upNext ?? library,
     catalogueOf: () => catalogue,
     listenTo: catalogue,
     clock: ctx.clock,
     memory,
   });
   return {
-    rows: rowsOf(library, upNext, library.favourites.live),
-    badges: library.badges,
-    read: derived([library.state], ([state]) => state.loaded),
+    rows: rowsOf(titles ?? library, upNext, library.favourites.live),
+    badges: titles?.badges ?? library.badges,
+    read: derived(
+      [library.state, titles?.state ?? library.state],
+      ([own, all]) => own.loaded && all.loaded,
+    ),
     settled: upNext.settled,
     keepsRows: false,
     lastChannel: library.lastChannel,
     nowNext,
     libraryOf: () => library,
+    titles,
     dispose: () => upNext.dispose(),
   };
 }
@@ -175,13 +192,15 @@ function favouriteChannels(live: TogetherLists['live']): {
 /** Every taking-part account's Home. */
 function togetherSource(
   { ctx, deps, memory, drawn, warmed }: SourceDeps,
-  { library, live }: TogetherLists,
+  lists: TogetherLists,
   accounts: AccountPages,
   { takingPart }: HomeAccounts,
 ): HomeSource {
+  const { library, live } = lists;
+  const titles = rowsByTitle(lists, true);
   const catalogues = createHomeCatalogues(accounts);
   const upNext = createUpNext({
-    library,
+    library: titles.upNext,
     catalogueOf: ({ accountId }) =>
       accountId === undefined ? undefined : catalogues.of(accountId),
     clock: ctx.clock,
@@ -197,12 +216,12 @@ function togetherSource(
   });
   return {
     rows: rowsOf(
-      library,
+      titles,
       upNext,
       derived([channels], ([rows]) => rows ?? []),
     ),
-    badges: library.badges,
-    read: derived([library.state, channels], ([state, rows]) => state.loaded && rows !== null),
+    badges: titles.badges,
+    read: derived([titles.state, channels], ([state, rows]) => state.loaded && rows !== null),
     settled: upNext.settled,
     keepsRows: true,
     lastChannel: library.lastChannel,
@@ -212,6 +231,7 @@ function togetherSource(
         ? undefined
         : (await live.nowNext(accountId, [item], { signal })).get(item.id),
     libraryOf: (libraryKey) => library.of(libraryKey),
+    titles,
     dispose() {
       stopWarming();
       stop();
@@ -221,17 +241,25 @@ function togetherSource(
   };
 }
 
-/** What Home shows now: the lists together, or null for the account in use's alone. */
-export function listsShown(ctx: AppContext, deps: HomeDeps): TogetherLists | null {
-  if (deps.accounts === undefined || ctx.accounts?.together.get() !== true) return null;
-  return ctx.services.across?.loaded() ?? null;
+/** What Home shows: several accounts' rows, or the account in use's by title when it alone is left. */
+export interface ListsShown {
+  readonly lists: TogetherLists;
+  readonly together: boolean;
 }
 
-/** Home's source for `lists` ({@link listsShown}). */
-export function sourceFor(from: SourceDeps, lists: TogetherLists | null): HomeSource {
+/** What Home shows now; null for the account in use's own library alone. */
+export function listsShown(ctx: AppContext, deps: HomeDeps): ListsShown | null {
+  const lists = ctx.services.across?.loaded() ?? null;
+  if (lists === null) return null;
+  const together = deps.accounts !== undefined && ctx.accounts?.together.get() === true;
+  return together || lists.byTitle.get() ? { lists, together } : null;
+}
+
+/** Home's source for `shown` ({@link listsShown}). */
+export function sourceFor(from: SourceDeps, shown: ListsShown | null): HomeSource {
   const { accounts } = from.ctx;
-  const together = from.deps.accounts;
-  return lists === null || accounts === undefined || together === undefined
-    ? ownSource(from)
-    : togetherSource(from, lists, accounts, together);
+  const several = from.deps.accounts;
+  return shown?.together === true && accounts !== undefined && several !== undefined
+    ? togetherSource(from, shown.lists, accounts, several)
+    : ownSource(from, shown?.lists ?? null);
 }

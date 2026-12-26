@@ -1,8 +1,8 @@
 // Previous film and Next film (US-70; 05 §4.11.8): the buttons beside the film on screen, each only
-// while there is a film that way, so none leads nowhere. On TV and the desktop "|‹ Previous" and
+// while there is a film that way, so none leads nowhere. On TV "|‹ Previous" and
 // "Next ›|", after the track menus and before ⋯; where the row has no room for their words (French,
-// with both menus) they keep their icons (`useWordsFit`). On the phone and the tablet, round buttons
-// just before Full screen, as the swipe does. Each names the film it opens for screen readers.
+// with both menus) they keep their icons (`useWordsFit`). Each names the film it opens for screen
+// readers. The phone, the Fold and the laptop have them on their table (./film-table.tsx).
 import { writable, type PlaybackTracks, type ReadableStore } from '@salon/core/ports';
 import { useLayoutEffect } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
@@ -47,16 +47,15 @@ function StepButton({ model, way, title, order }: StepButtonProps) {
   const { t } = useTranslator();
   const ref = useFocusItem(STEP_IDS[way], { order });
   const { step, icon, word, name } = WAYS[way];
-  const words = model.uiMode !== 'touch';
   return (
     <button
       ref={ref}
       type="button"
       class={cx(
         styles.button,
-        words && styles.pill,
-        words && styles.step,
-        words && way === 'next' && styles.stepNext,
+        styles.pill,
+        styles.step,
+        way === 'next' && styles.stepNext,
         FOCUS_RING_CLASSES.ring,
         FOCUS_RING_CLASSES.fill,
         INTERACTION_CLASSES.control,
@@ -65,7 +64,7 @@ function StepButton({ model, way, title, order }: StepButtonProps) {
       onClick={() => model.stepFilm(step)}
     >
       <Icon name={icon} size="feature" />
-      {words && <span class={styles.pillWord}>{t(word)}</span>}
+      <span class={styles.pillWord}>{t(word)}</span>
     </button>
   );
 }

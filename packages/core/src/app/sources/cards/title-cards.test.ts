@@ -1190,6 +1190,19 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
   }, 30_000);
 });
 
+it('T20 the cards held are those shown, until they are let go', async () => {
+  const t = await setup();
+  const films = await entry(t);
+  expect(t.cards.held()).toEqual([]);
+  const visit = t.cards.open('movie', films, null);
+  await rest(t);
+  const { cards } = ready(visit);
+  visit.close();
+  expect(t.cards.held()).toBe(cards);
+  t.cards.forget();
+  expect(t.cards.held()).toEqual([]);
+});
+
 it('T18 no log line holds a title, a category, an account or a host', async () => {
   const t = await setup({ limits: { maxCopies: 6 } });
   const films = await entry(t);

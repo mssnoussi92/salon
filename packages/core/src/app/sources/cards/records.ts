@@ -9,6 +9,7 @@ import {
   cardMatchOf,
   itemKeyOf,
   itemTitleOf,
+  splitItemKey,
   type CardMatch,
   type ItemKey,
   type ItemSnapshot,
@@ -18,6 +19,7 @@ import {
   type Progress,
 } from '../../../domain/index.ts';
 import type { OnAccount } from '../../library/accounts-library.ts';
+import { stateOf } from '../../library/library-service.ts';
 import { itemOfRecord } from '../../library/snapshot.ts';
 import type { AccountItem } from '../types.ts';
 import { isMarkedAdult } from './adult-marks.ts';
@@ -406,4 +408,79 @@ export function resumeAcross(
   const difference = Math.abs(to - from) / from;
   if (difference <= SAME_CUT) return Math.min(positionSec, to);
   return difference <= OTHER_SPEED ? Math.round((positionSec * to) / from) : null;
+}
+
+/**
+ * The film or the series of a library record, as its list would give it: an episode's record names its
+ * series. Null for a damaged one, and for an episode that doesn't say which series it is of.
+ */
+function titleItemOf(record: Joinable): ItemSummary | null {
+  const item = itemOfRecord(record);
+  if (item === null) return null;
+  if (record.kind !== 'episode') {
+    return item.name === item.title ? { ...item, ...itemTitleOf(item.name, item.year) } : item;
+  }
+  const key = seriesKeyOf(record);
+  const id = key === null ? undefined : splitItemKey(key)?.providerId;
+  const said = episodeSaidBy(record);
+  if (id === undefined || said === null) return null;
+  const { categoryIds, year, image, adult } = item;
+  return {
+    kind: 'series',
+    id,
+    name: said.series,
+    title: said.series,
+    categoryIds,
+    ...(year === undefined ? {} : { year }),
+    ...(image === undefined ? {} : { image }),
+    ...(adult === true ? { adult } : {}),
+  };
+}
+
+/**
+ * The card of a row of Home, made of its records (`joinRecords`, `joinLastEpisodes`): a copy for each,
+ * an episode's its series. What is opened or played from there is known by it, as from a grid. Null
+ * when no record says its title.
+ */
+export function cardOfRecords(records: readonly OnAccount<Joinable>[]): TitleCard | null {
+  const copies = new Map<ItemKey, AccountItem>();
+  for (const record of records) {
+    const item = titleItemOf(record);
+    if (item === null) continue;
+    const { accountId, libraryKey, snapshot } = record;
+    const itemKey = itemKeyOf(libraryKey, item.kind, item.id);
+    if (copies.has(itemKey)) continue;
+    copies.set(itemKey, {
+      accountId,
+      libraryKey,
+      item,
+      itemKey,
+      langHint: snapshot.langTags ?? [],
+    });
+  }
+  const [first, ...others] = copies.values();
+  return first === undefined ? null : { key: first.itemKey, sources: [first, ...others] };
+}
+
+/**
+ * A title's newest minute as `itemKey` goes on from it, a film `durationSec` long: its own as it is,
+ * another copy's by {@link resumeAcross}. Null when nothing goes on: watched, hardly begun, or
+ * another cut.
+ */
+export function minuteFor(
+  record: Progress | undefined,
+  itemKey: ItemKey,
+  durationSec: number | undefined,
+): Progress | null {
+  if (record === undefined || stateOf(record) !== 'inProgress') return null;
+  if (record.itemKey === itemKey) return record;
+  const { positionSec, durationSec: own, snapshot } = record;
+  const from = own ?? snapshot.durationSec;
+  const at = resumeAcross(
+    { positionSec, ...(from === undefined ? {} : { durationSec: from }) },
+    durationSec,
+  );
+  if (at === null) return null;
+  const length = durationSec ?? from;
+  return { ...record, positionSec: at, ...(length === undefined ? {} : { durationSec: length }) };
 }

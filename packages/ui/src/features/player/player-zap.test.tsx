@@ -15,6 +15,7 @@ import {
   HOME_TITLE,
   liveChannels,
   settle,
+  haltOf,
   startPlayer,
   stopPlayers,
   zapContextOf,
@@ -251,10 +252,9 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     const ctx = await p.openContext(zapContextOf(LIST, 5));
     p.act(() => p.playback.playing());
     reconnectsThenFails(p, ctx);
-    expect(panelButtons(p).slice(0, 3)).toEqual(
-      (['retry', 'next-channel', 'back'] as const).map((action) => labelFor(action, 'fr')),
-    );
-    p.act(() => p.button(labelFor('next-channel', 'fr')).click());
+    // The channel key keeps its place under the failure (UI-18).
+    expect(haltOf(p)?.keys).toEqual([labelFor('retry', 'fr')]);
+    p.act(() => p.button(playerFr['player.channel.up']).click());
     expect(p.banner()).toContain('Channel 11');
     p.clock.advance(400);
     expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 11']);
@@ -265,7 +265,7 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     const alone = await lone.open(only);
     lone.act(() => lone.playback.playing());
     reconnectsThenFails(lone, alone);
-    expect(panelButtons(lone)).toEqual([labelFor('retry'), labelFor('back'), 'Details']);
+    expect(haltOf(lone)?.keys).toEqual([labelFor('retry'), labelFor('back')]);
   });
 
   it('in French', async () => {

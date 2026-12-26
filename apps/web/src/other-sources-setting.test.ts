@@ -42,13 +42,13 @@ function logger() {
 const clock = { now: () => NOW };
 
 describe('createOtherSourcesSetting', () => {
-  it('is Ask me until the stored choice is read, then that choice', async () => {
+  it('is Switch automatically until the stored choice is read, then that choice, kept (J9)', async () => {
     const memory = memoryDb();
-    memory.rows.set(KEY, { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 });
+    memory.rows.set(KEY, { key: OTHER_SOURCES_SETTING, value: 'ask', updatedAt: 0 });
     const setting = createOtherSourcesSetting({ db: memory.db, clock, log: logger() });
-    expect(setting.mode.get()).toBe('ask');
-    await setting.load();
     expect(setting.mode.get()).toBe('auto');
+    await setting.load();
+    expect(setting.mode.get()).toBe('ask');
   });
 
   it('ignores a stored value that isn’t a choice, and a read that fails logs its code only', async () => {
@@ -57,7 +57,7 @@ describe('createOtherSourcesSetting', () => {
     const log = logger();
     const setting = createOtherSourcesSetting({ db: memory.db, clock, log });
     await setting.load();
-    expect(setting.mode.get()).toBe('ask');
+    expect(setting.mode.get()).toBe('auto');
     memory.failReads = true;
     await expect(setting.load()).resolves.toBeUndefined();
     expect(log.warn).toHaveBeenCalledWith('other sources: the setting was not read', {
@@ -86,12 +86,12 @@ describe('createOtherSourcesSetting', () => {
     memory.failWrites = true;
     const log = logger();
     const setting = createOtherSourcesSetting({ db: memory.db, clock, log });
-    const saved = setting.setMode('auto');
-    expect(setting.mode.get()).toBe('auto');
+    const saved = setting.setMode('ask');
+    expect(setting.mode.get()).toBe('ask');
     await expect(saved).rejects.toMatchObject({
       error: { code: 'STORAGE_FULL', op: 'save-settings' },
     });
-    expect(setting.mode.get()).toBe('ask');
+    expect(setting.mode.get()).toBe('auto');
     expect(log.warn).toHaveBeenCalledWith('other sources: the setting was not saved', {
       code: 'STORAGE_FULL',
     });

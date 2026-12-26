@@ -50,7 +50,7 @@ export interface SettingsAutoplay {
 
 /**
  * Playback → When a stream fails (US-66; ADR-0020 §3.1, 05 §4.12.4): the other-sources policy's
- * device setting (PLY-28, `playback.otherSources`): Switch automatically, Ask me (the default) or
+ * device setting (PLY-28, `playback.otherSources`): Switch automatically (the default), Ask me or
  * Do nothing. The group shows with two or more saved accounts (US-66 AC1, AC3).
  */
 export interface SettingsOtherSources {
@@ -95,6 +95,11 @@ export interface SettingsData {
   /** Welcome (S01): where Remove all accounts lands (05 §4.15.2). */
   readonly welcome: string;
   /**
+   * Clear watch progress goes by title (US-71 AC9): under All accounts, every saved account's, or one
+   * would give its minutes back. Else the account in use's.
+   */
+  readonly progressOfAll: ReadableStore<boolean>;
+  /**
    * Clear catalogue cache: the lists every saved account keeps on this device (salon-cache) go;
    * accounts, library and settings stay (ADR-0007; 05 §4.12: the content languages and the track
    * preferences are settings, not cache). Op `clear-cache`.
@@ -102,7 +107,8 @@ export interface SettingsData {
   clearCache(): Promise<AppError | null>;
   /**
    * Clear watch progress: the resume points and Watched marks of the account in use's server (the
-   * library belongs to the server, LIB-05); favourites and other servers' progress stay. Op
+   * library belongs to the server, LIB-05), or of every saved account's (`progressOfAll`); favourites
+   * and other servers' progress stay. Op
    * `clear-progress`.
    */
   clearProgress(): Promise<AppError | null>;

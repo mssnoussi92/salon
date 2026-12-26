@@ -1,0 +1,294 @@
+// The table of a film and an episode on the phone, the Fold and the laptop (UI-18; 05 §4.11.1, §4.11.4): the
+// title, its line (the season and the episode, or the year, then the account), the seek bar with the time
+// reached and the hour it ends, −10 s, play and +10 s, and the keys. Its box is the same in every state.
+// - Upright, and on the Fold's first page: one under another, the keys sharing the last line.
+// - Sideways: one line of words, the seek bar, one line of keys; −10 s, play and +10 s on the middle of
+//   the picture (./table-controls.tsx).
+// - A tablet wider than tall and the laptop: the TV's drawing, the transport before the keys. The first
+//   key is what Down from the picture lands on (J7).
+import { writable, type ReadableStore } from '@salon/core/ports';
+import type { ComponentChildren, RefObject } from 'preact';
+import { cx } from '../../components/control.ts';
+import { EndsAt, minuteOf } from '../../components/ends-at.tsx';
+import { ProviderText } from '../../i18n/provider-text.tsx';
+import { useTranslator } from '../../i18n/use-translator.ts';
+import { useApp } from '../../shell/context.ts';
+import { FocusZone } from '../../shell/focus/index.ts';
+import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { useTrackMenu, type FileRows, type TrackKind } from '../tracks/track-menu.tsx';
+import { Transport, type FullscreenControl, type MoreMenuControl } from './controls.tsx';
+import { FilmSeek } from './film-seek.tsx';
+import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
+import styles from './film-table.module.css';
+import { filmWordsOf } from './film-words.ts';
+import type { Halt } from './halt.tsx';
+import type { KeyHost } from './keys.ts';
+import type { PlayerModel, PlayerView } from './player-model.ts';
+import { useSheets } from './sheets.ts';
+import { SourceLine } from './sources.tsx';
+import { TableFrame } from './table-frame.tsx';
+import { FullKey, Key, MoreKey } from './table-keys.tsx';
+import { isTall, type TableLayout } from './table-layout.ts';
+import { clockOf } from './time.ts';
+
+const { tabularNums, truncate } = UTILITY_CLASSES;
+const NO_FILE: ReadableStore<null> = writable(null);
+
+export interface FilmTableProps {
+  readonly model: PlayerModel;
+  readonly view: PlayerView;
+  readonly layout: TableLayout;
+  readonly on: boolean;
+  readonly fullscreen: FullscreenControl;
+  readonly host: KeyHost;
+  readonly files: FileRows | undefined;
+  /** The options sheet: the laptop's key is here, the phone's at the top. */
+  readonly more: MoreMenuControl | null;
+  readonly halt: Halt | null;
+  readonly box: RefObject<HTMLDivElement>;
+  /** The Fold's second page. */
+  readonly children?: ComponentChildren;
+}
+
+/** It can be sought and paused now: it plays, or a film stepped to starts (US-70). */
+function useRuns(model: PlayerModel, view: PlayerView) {
+  const starting = useStore(model.stepped) && view.s === 'starting';
+  const playing = view.s === 'playing' ? view : null;
+  return {
+    runs: playing !== null || starting,
+    paused: playing?.paused === true,
+    buffering: starting || playing?.buffering === true,
+  };
+}
+
+/** The title, and its line: each cut at its own end, never the account. */
+function Words({ model }: { readonly model: PlayerModel }) {
+  const { t } = useTranslator();
+  const heading = useStore(model.heading);
+  const { item } = useStore(model.onScreen);
+  const { title, code } = filmWordsOf(heading, model.episode, t);
+  const year = item.year === undefined || heading.includes(String(item.year)) ? null : item.year;
+  const line = model.episode ? code : year;
+  return (
+    <>
+      <h1 class={styles.title}>
+        <ProviderText text={title} class={truncate} />
+      </h1>
+      <p class={styles.line}>
+        {line !== null && <span class={truncate}>{line}</span>}
+        <SourceLine model={model} class={cx(styles.source, line === null && styles.alone)} />
+      </p>
+    </>
+  );
+}
+
+function Hours({ model, paused }: { readonly model: PlayerModel; readonly paused: boolean }) {
+  const { position, duration } = useStore(model.time);
+  return duration > 0 ? <EndsAt leftMs={(duration - position) * 1000} paused={paused} /> : null;
+}
+
+/** The hour, where the window has no clock of its own: the laptop in full screen. */
+function Clock() {
+  const { clock } = useApp();
+  const { format } = useTranslator();
+  const now = useStore(minuteOf(clock));
+  return (
+    <span class={cx(styles.now, tabularNums)} aria-hidden="true">
+      {format.time(now)}
+    </span>
+  );
+}
+
+function FilmWordsView(props: FilmTableProps) {
+  const { model, view, layout, host } = props;
+  const { runs, paused, buffering } = useRuns(model, view);
+  const { position, duration } = useStore(model.time);
+  const reached = (
+    <span class={cx(styles.time, tabularNums)} aria-hidden="true">
+      {runs && clockOf(position)}
+    </span>
+  );
+  const seek = (
+    <div class={styles.seek}>{runs && <FilmSeek host={host} buffering={buffering} />}</div>
+  );
+  const ends = <p class={styles.ends}>{runs && <Hours model={model} paused={paused} />}</p>;
+  if (isTall(layout)) {
+    return (
+      <div class={styles.words}>
+        <Words model={model} />
+        {seek}
+        <div class={styles.hours}>
+          {reached}
+          {ends}
+        </div>
+        <FocusZone
+          id="transport"
+          layout="row"
+          class={styles.transport}
+          order={1}
+          defaultChild="toggle"
+        >
+          {runs && <Transport model={model} paused={paused} />}
+        </FocusZone>
+      </div>
+    );
+  }
+  return (
+    <div class={cx(styles.lines, layout === 'side' && styles.low)}>
+      <div class={cx(styles.head, layout === 'laptop' && styles.wide)}>
+        <Words model={model} />
+        {ends}
+        {layout === 'laptop' && <Clock />}
+      </div>
+      <div class={styles.bar}>
+        {reached}
+        {seek}
+        <span class={cx(styles.time, styles.left, tabularNums)} aria-hidden="true">
+          {runs && duration > 0 && `−${clockOf(duration - position)}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Audio and Subtitles as keys with what is on (05 §4.11.1): the laptop's; on touch they are round, at the top. */
+function TrackKey(props: {
+  readonly model: PlayerModel;
+  readonly kind: TrackKind;
+  readonly files: FileRows | undefined;
+  readonly order: number;
+}) {
+  const { model, kind, files, order } = props;
+  const { t } = useTranslator();
+  const app = useApp();
+  const sheets = useSheets();
+  const text = kind === 'text';
+  const rows = text ? files : undefined;
+  const { shown, value } = useTrackMenu({ kind, tracks: model.tracks, files: rows });
+  useStore(files?.outside ?? NO_FILE);
+  if (!shown) return null;
+  return (
+    <Key
+      id={text ? 'subtitles' : 'audio'}
+      icon={text ? 'subtitles' : 'audio'}
+      label={t(text ? 'tracks.subtitles.now' : 'tracks.audio.now', value.text)}
+      word={t(text ? 'tracks.subtitles' : 'tracks.audio')}
+      value={value.text}
+      order={order}
+      sheet={{}}
+      onPress={() => sheets.open((part) => part.openTracks(app, model, kind, files))}
+    />
+  );
+}
+
+/** What goes on from here: the next episode, or the films beside this one in its list. */
+function Onward(props: {
+  readonly model: PlayerModel;
+  readonly order: number;
+  /** The phone's line, which three keys share. */
+  readonly short?: boolean;
+}) {
+  const { model, order, short = false } = props;
+  const { t } = useTranslator();
+  const nextEpisode = useStore(model.next);
+  const { previous, next } = useFilmsBeside(model);
+  const both = short && previous !== null && next !== null;
+  return (
+    <>
+      {nextEpisode !== null && (
+        <Key
+          id="next-episode"
+          icon="next-episode"
+          label={t('player.next')}
+          word={t('player.next')}
+          ahead
+          order={order}
+          onPress={() => model.playNext()}
+        />
+      )}
+      {previous !== null && (
+        <Key
+          id={STEP_IDS.previous}
+          icon="previous-film"
+          label={t('player.film.previous.to', previous.item.title)}
+          word={t(both ? 'player.table.film.previous.short' : 'player.table.film.previous')}
+          class={styles.step}
+          order={order}
+          onPress={() => void model.stepFilm(-1)}
+        />
+      )}
+      {next !== null && (
+        <Key
+          id={STEP_IDS.next}
+          icon="next-episode"
+          label={t('player.film.next.to', next.item.title)}
+          word={t(both ? 'player.table.film.next.short' : 'player.table.film.next')}
+          ahead
+          class={styles.step}
+          order={order + 1}
+          onPress={() => void model.stepFilm(1)}
+        />
+      )}
+    </>
+  );
+}
+
+export function FilmTable(props: FilmTableProps) {
+  const { model, view, layout, fullscreen, files, more, halt } = props;
+  const { runs, paused } = useRuns(model, view);
+  const laptop = layout === 'laptop';
+  const tall = isTall(layout);
+  const beside = useFilmsBeside(model);
+  /** Previous film and Next film leave no room for a third word. */
+  const both = beside.previous !== null && beside.next !== null;
+  const tracks = laptop && halt === null && view.s !== 'stopped';
+  return (
+    <TableFrame
+      id="film-row"
+      model={model}
+      view={view}
+      layout={layout}
+      on={props.on}
+      halt={halt}
+      box={props.box}
+      words={<FilmWordsView {...props} />}
+      keysClass={tall ? styles.share : cx(styles.film, layout === 'side' && styles.late)}
+      entry={useFirstKey(model, files, laptop)}
+      keys={
+        <>
+          {!tall && layout !== 'side' && halt === null && (
+            <span class={styles.buttons}>
+              {runs && <Transport model={model} paused={paused} />}
+            </span>
+          )}
+          {model.episode && <Onward model={model} order={1} />}
+          {tracks && <TrackKey model={model} kind="audio" files={files} order={2} />}
+          {tracks && <TrackKey model={model} kind="text" files={files} order={3} />}
+          {!model.episode && <Onward model={model} order={4} short={tall} />}
+          {laptop && more !== null && <MoreKey more={more} order={6} />}
+          {fullscreen.enabled && (
+            <span class={styles.full}>
+              <FullKey fullscreen={fullscreen} words={tall && !both} order={7} />
+            </span>
+          )}
+        </>
+      }
+    >
+      {props.children}
+    </TableFrame>
+  );
+}
+
+/** The first key after the transport (J7): Down from the bare picture lands there. */
+function useFirstKey(model: PlayerModel, files: FileRows | undefined, laptop: boolean): string {
+  const nextEpisode = useStore(model.next);
+  const { previous, next } = useFilmsBeside(model);
+  const audio = useTrackMenu({ kind: 'audio', tracks: model.tracks });
+  const text = useTrackMenu({ kind: 'text', tracks: model.tracks, files });
+  if (nextEpisode !== null) return 'next-episode';
+  if (laptop && audio.shown) return 'audio';
+  if (laptop && text.shown) return 'subtitles';
+  if (next !== null) return STEP_IDS.next;
+  return previous !== null ? STEP_IDS.previous : 'toggle';
+}

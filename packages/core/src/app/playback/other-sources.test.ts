@@ -306,7 +306,8 @@ interface Setup {
 }
 
 interface SetupOptions {
-  readonly mode?: OtherSourcesMode;
+  /** Ask me unless the test says another; null leaves the app's default, as nothing chosen does. */
+  readonly mode?: OtherSourcesMode | null;
   readonly accounts?: readonly AccountView[];
   readonly deps?: Partial<OtherSourcesDeps>;
   readonly spec?: SpecOptions;
@@ -348,7 +349,8 @@ async function setup(o: SetupOptions = {}): Promise<Setup> {
   late.policy = policy;
   const seen: string[] = [policy.state.get().s];
   policy.state.subscribe((st) => seen.push(st.s));
-  if (o.mode !== undefined && o.mode !== policy.mode.get()) await policy.setMode(o.mode);
+  const mode = o.mode === undefined ? 'ask' : o.mode;
+  if (mode !== null && mode !== policy.mode.get()) await policy.setMode(mode);
   return {
     spec,
     pc: spec.pc,
@@ -476,9 +478,9 @@ async function heldPool(): Promise<{
 // ---------------------------------------------------------------------------------------------
 
 describe('the setting (ADR-0020 §3.1)', () => {
-  it('offers Switch automatically, Ask me and Do nothing; Ask me by default', () => {
+  it('offers Switch automatically, Ask me and Do nothing; Switch automatically by default (J9)', () => {
     expect(OTHER_SOURCES_MODES).toEqual(['auto', 'ask', 'off']);
-    expect(DEFAULT_OTHER_SOURCES_MODE).toBe('ask');
+    expect(DEFAULT_OTHER_SOURCES_MODE).toBe('auto');
   });
 
   it('is the device setting playback.otherSources', () => {
@@ -1416,10 +1418,14 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
     expect(t.policy.mode.get()).toBe('auto');
   });
 
-  it("B6: a stored value that isn't a mode is ignored: Ask me", async () => {
+  it("B6: a stored value that isn't a mode is ignored: Switch automatically; a stored choice is kept", async () => {
     const key = `${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`;
-    const t = await setup();
+    const t = await setup({ mode: null });
     t.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'sometimes', updatedAt: 0 });
+    await t.policy.load();
+    expect(t.policy.mode.get()).toBe('auto');
+    // Chosen before J9 made the default "Switch automatically": this device keeps it.
+    t.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'ask', updatedAt: 0 });
     await t.policy.load();
     expect(t.policy.mode.get()).toBe('ask');
     t.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 });
@@ -1427,12 +1433,12 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
     expect(t.policy.mode.get()).toBe('off');
 
     // A choice made before the read ends wins over it.
-    const u = await setup();
+    const u = await setup({ mode: null });
     u.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 });
     const reading = u.policy.load();
-    await u.policy.setMode('auto');
+    await u.policy.setMode('ask');
     await reading;
-    expect(u.policy.mode.get()).toBe('auto');
+    expect(u.policy.mode.get()).toBe('ask');
   });
 
   it("B7: ask: a chosen offer that fails brings state offers back without it, with the run's `failure` unchanged; no new find starts", async () => {

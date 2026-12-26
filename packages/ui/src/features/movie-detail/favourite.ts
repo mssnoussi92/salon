@@ -1,6 +1,8 @@
 // The ☆ Favourite switch of the film and series pages (US-39 AC1; 05 §4.8, §4.9; LIB-01): its
 // state and what a press does, over CORE-11b's LibraryService. Framework-free, so its rules are
 // tested without a view; US-33's series page uses it as US-27's film page does.
+// - Across the accounts (US-71 AC8) the star is the title's: any copy's shows, and a press reaches every
+//   library that has the title (title.ts).
 // - On: CORE-11b's O(1) badge index for the item's key on the active host; a new value only when
 //   the star changed, so a position saved elsewhere redraws nothing.
 // - A press adds or removes the item at once (the library applies it in memory, then stores it per
@@ -24,6 +26,7 @@ import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { takenOff } from '../browse/raw-name.ts';
+import type { PageTitle } from './title.ts';
 import type { DetailAccount } from './types.ts';
 
 /** The default adult rule (CORE-18b, US-49 AC1), the root's too until the household's list exists. */
@@ -51,6 +54,8 @@ export interface FavouriteDeps {
   readonly item: ReadableStore<ItemSummary | null>;
   /** The section's categories as the page read them (categories.ts); null until then. */
   readonly categories: ReadableStore<readonly Category[] | null>;
+  /** The title across the accounts (US-71); absent or null: the item in its own library. */
+  readonly title?: PageTitle | null;
   /** What the page knows beyond the summary (a film's duration, for Continue watching). */
   readonly extras?: () => SnapshotExtras;
 }
@@ -91,7 +96,15 @@ function starOf(library: OneLibrary, deps: FavouriteDeps): ReadableStore<boolean
 
 export function createFavourite(ctx: AppContext, deps: FavouriteDeps): FavouriteToggle {
   const { library } = ctx.services;
-  const on = library === undefined ? writable(false) : starOf(library, deps);
+  const title = deps.title ?? null;
+  const on =
+    title !== null
+      ? title.starred
+      : library === undefined
+        ? writable(false)
+        : starOf(library, deps);
+  /** What the last press asked for, until it is saved: a second one asks for the other. */
+  let asked: boolean | null = null;
 
   /** One toast at a time: a second press replaces the first one's words. */
   let dismiss: (() => void) | undefined;
@@ -108,15 +121,21 @@ export function createFavourite(ctx: AppContext, deps: FavouriteDeps): Favourite
       const item = deps.item.get();
       const active = deps.active.get();
       if (library === undefined || item === null || active === null) return false;
-      const next = !on.get();
+      const next = !(asked ?? on.get());
       // Without the categories the record keeps their IDs, and the rule judges it by those.
-      const record = librarySnapshotOf(active.libraryKey, item, {
-        ...categoryExtras(deps.categories.get(), item),
-        ...deps.extras?.(),
-      });
-      library.setFavourite(record, next).then(
-        () => toast(next ? 'movie.favourite.added' : 'movie.favourite.removed'),
-        () => toast('movie.favourite.failed'),
+      const extras = { ...categoryExtras(deps.categories.get(), item), ...deps.extras?.() };
+      const saved =
+        title === null
+          ? library.setFavourite(librarySnapshotOf(active.libraryKey, item, extras), next)
+          : title.star(next, extras);
+      asked = next;
+      const done = (key: Parameters<typeof toast>[0]) => (): void => {
+        if (asked === next) asked = null;
+        toast(key);
+      };
+      saved.then(
+        done(next ? 'movie.favourite.added' : 'movie.favourite.removed'),
+        done('movie.favourite.failed'),
       );
       return true;
     },

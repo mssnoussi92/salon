@@ -621,6 +621,8 @@ describe('the copy a card opens (AC5)', () => {
     const [, opened, account, list] = s.details.mock.lastCall ?? [];
     expect(account).toBe(BACKUP.id);
     expect(opened?.id).toBe(sharedFilm(BACKUP, 90).id);
+    // The page, the player and the libraries know the title by its card.
+    expect(s.all.noted.mock.lastCall?.[0].sources).toHaveLength(3);
     // The player's place in the list is that copy's.
     expect(list?.entries[list.index]?.itemKey).toBe(keyIn(BACKUP, sharedFilm(BACKUP, 90)));
   });
