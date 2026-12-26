@@ -114,6 +114,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
         val newest = min(NEWEST, (theirs["newest"] as Double).toLong())
         common = newest.takeIf { it >= max(OLDEST, (theirs["oldest"] as Double).toLong()) }
         greeted = true
+        visit += 1
         ids = 0
         val protocol = JSONObject().put("oldest", OLDEST).put("newest", NEWEST)
         say("hello.ok", shell.facts().put("to", hello.id).put("protocol", protocol))
