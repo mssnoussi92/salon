@@ -24,6 +24,11 @@
     inline-size: auto;
     max-inline-size: none;
   }
+
+  /* Its words start where the kit's title does. */
+  :root[data-ui='touch'] .content {
+    align-items: flex-start;
+  }
 }
 
 .sentence {
