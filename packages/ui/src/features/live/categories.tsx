@@ -6,7 +6,8 @@
 // the laptop its ⋯, a right click or the keyboard's menu key.
 // It reads a `CategoryModel` and nothing else of a screen, and an entry is drawn from its name alone.
 // Of Salon's own categories (US-72) each says its language, "Arabic · Sport", and the countries are rows
-// under the open entry, set in. A heading over each language, and a count, come with PR 7.
+// under the open entry, set in. A language is said over its first entry, and Left on the laptop's rail of Live TV
+// opens the languages (./languages.tsx).
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -25,10 +26,11 @@ import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
+import { useLanguages, type LanguageRow } from './languages.tsx';
 import { isFavourites } from './lists.ts';
 import styles from './frame.module.css';
 import type { LiveEntry, RailState } from './live-view.ts';
-import { entryKey, selectedIn, useCategoryName } from './entries.ts';
+import { entryKey, selectedIn, useCategoryName, useRowWords, type RowWords } from './entries.ts';
 import { useSteadyRail } from './steady-rail.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
@@ -60,6 +62,8 @@ export interface CategoryModel<E extends LiveEntry> {
   /** Whether it has options: Favourites has none. */
   canHide(entry: E | null): boolean;
   hide(entry: E): void;
+  /** How many it holds, when that is known (`LiveTv.countOf`). */
+  readonly countOf?: ReadableStore<(entry: LiveEntry) => number | undefined>;
   /** A finger or the mouse is on the list: rows that would only be added wait. */
   holdRail?(isOn: boolean): void;
 }
@@ -75,23 +79,50 @@ interface TileActs<E> {
   readonly then?: () => void;
   /** The laptop's ⋯. */
   readonly options?: (entry: E) => void;
+  /** The matches of a filter: no language stands over them, so each says its own. */
+  readonly isFound?: boolean;
+}
+
+/** The words of a row: the language over its first entry, the name, and how many. */
+function Words({ name, head, count }: RowWords) {
+  return (
+    <>
+      <span class={styles.entryWords}>
+        {head !== undefined && head !== '' && <span class={styles.entryHead}>{head}</span>}
+        <ProviderText
+          as="span"
+          text={name}
+          class={cx(styles.entryName, UTILITY_CLASSES.truncate)}
+        />
+      </span>
+      {count !== undefined && (
+        <span class={cx(styles.entryCount, UTILITY_CLASSES.tabularNums)}>{count}</span>
+      )}
+    </>
+  );
 }
 
 function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileActs<E> = {}) {
-  const { then, options } = acts;
+  const { then, options, isFound = false } = acts;
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
-    const nameOf = useCategoryName(true);
+    const words = useRowWords(item, model.countOf, isFound);
     return (
       <div
-        class={cx(styles.entry, open && styles.entryOpen, item.salon?.isUnder && styles.entryUnder)}
+        class={cx(
+          styles.entry,
+          open && styles.entryOpen,
+          item.salon?.isUnder && styles.entryUnder,
+          words.head === '' && styles.entryRuled,
+        )}
       >
         <button
           {...control}
           type="button"
           class={cx(styles.entryKey, ...KEY)}
           aria-current={open ? 'true' : undefined}
+          aria-label={words.label}
           onClick={() => {
             model.select(item.id);
             then?.();
@@ -99,11 +130,7 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
         >
           <span class={styles.dot} aria-hidden="true" />
           {isFavourites(item) && <Icon name="star-filled" />}
-          <ProviderText
-            as="span"
-            text={nameOf(item)}
-            class={cx(styles.entryName, UTILITY_CLASSES.truncate)}
-          />
+          <Words {...words} />
         </button>
         {options !== undefined && model.canHide(item) && (
           <button
@@ -120,6 +147,24 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
       </div>
     );
   };
+}
+
+/** One of the languages, in the rail's place. */
+function Language({ control, name, open, onSelect }: LanguageRow) {
+  return (
+    <div class={cx(styles.entry, open && styles.entryOpen)}>
+      <button
+        {...control}
+        type="button"
+        class={cx(styles.entryKey, ...KEY)}
+        aria-current={open ? 'true' : undefined}
+        onClick={onSelect}
+      >
+        <span class={styles.dot} aria-hidden="true" />
+        <Words name={name} />
+      </button>
+    </div>
+  );
 }
 
 function CategoryWaiting() {
@@ -168,6 +213,8 @@ export function CategoryRail<E extends LiveEntry>(
     readonly touch: boolean;
     /** OK on a category: into what it holds, once that is drawn. */
     readonly onEnter: () => void;
+    /** Left opens the languages: Live TV's. */
+    readonly withLanguages?: boolean;
   },
 ) {
   const { model, label, touch, onEnter } = props;
@@ -187,7 +234,10 @@ export function CategoryRail<E extends LiveEntry>(
     },
     (category) => options(category),
   );
+  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
+  const languages = useLanguages({ model, shown, layout, Row: Language });
   const onAction = (event: InputEvent, at: { readonly index?: number }): ActionResult => {
+    if (props.withLanguages === true && languages.onKey(event, at.index)) return true;
     if (event.action !== 'ok') return undefined;
     const category = at.index === undefined ? undefined : shown[at.index];
     if (event.phase === 'down' && category !== undefined) {
@@ -196,7 +246,6 @@ export function CategoryRail<E extends LiveEntry>(
     }
     return true;
   };
-  const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
   const nav = useOpenInView(model, shown, layout);
   const ids = useMemo(() => shown.map(entryKey), [shown]);
   const scroller = useMemo(
@@ -220,7 +269,7 @@ export function CategoryRail<E extends LiveEntry>(
       onTouchEnd={(event) => hold(event.touches.length > 0)}
       onTouchCancel={() => hold(false)}
     >
-      <div class={styles.fill}>
+      <div class={cx(styles.fill, languages.list !== null && styles.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -236,6 +285,7 @@ export function CategoryRail<E extends LiveEntry>(
           onAction={onAction}
         />
       </div>
+      {languages.list !== null && <div class={styles.fill}>{languages.list}</div>}
     </nav>
   );
 }
@@ -313,7 +363,11 @@ function CategorySheet<E extends LiveEntry>(
   const rail = useStore(model.rail);
   const nameOf = useCategoryName();
   const [typed, setTyped] = useState('');
-  const Tile = useMemo(() => categoryTile(model, { then: close }), [model, close]);
+  const isFound = typed !== '';
+  const Tile = useMemo(
+    () => categoryTile(model, { then: close, isFound }),
+    [model, close, isFound],
+  );
   const all: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const shown = useMemo(
     () => (typed === '' ? all : all.filter(matcher(typed, nameOf))),

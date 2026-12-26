@@ -18,7 +18,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { isWhole, selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
-import { starIdOf } from './lists.ts';
+import { LANGUAGES, starIdOf } from './lists.ts';
 import { OtherWay, SilentRail } from './rail-panel.tsx';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './rules.module.css';
@@ -334,6 +334,7 @@ export function useListEntry<E extends LiveEntry, R>(model: LiveTv<E, R>, shown:
     const at = engine.focused.get();
     if (listId !== first.current) return;
     if (at !== null && (!at.id.startsWith(`${scope}/`) || at.id === scoped(listId))) return;
+    if (at?.id === scoped(LANGUAGES)) return;
     const rail = model.rail.get();
     if (
       at?.id === scoped('rail') &&

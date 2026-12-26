@@ -1,4 +1,4 @@
-/* PosterCard, ContinueCard, ChannelTile, SectionTile and their skeletons (UI-02b; UI-13a; UX §2.8,
+/* PosterCard, ChannelTile, SectionTile and their skeletons (UI-02b; UI-13a; UX §2.8,
    §2.11, §2.16, §3.3, §4.7, §4.18). A card fills its slot (the virtualiser sizes the slot, UI-04). Its
    words come first in the document, for the screen reader's name; `order` draws the art above them. */
 

@@ -29,6 +29,7 @@ export const liveFr = {
     `«\u00a0${isolate(nickname)}\u00a0»\u00a0: cette catégorie est trop volumineuse pour cet appareil.`,
   'live.from': (nickname: string) => `Depuis «\u00a0${isolate(nickname)}\u00a0»`,
 
+  'live.salon.languages': 'Langues',
   'live.salon.group.ar': 'Arabe',
   'live.salon.group.fr': 'Français',
   'live.salon.group.en': 'Anglais',
@@ -98,6 +99,7 @@ export const liveFr = {
   'live.favourite.added': 'Chaîne ajoutée aux favoris',
   'live.favourite.removed': 'Chaîne retirée des favoris',
   'live.favourite.unsaved': 'Impossible d’enregistrer le favori. Réessayez.',
+  'live.sheet.watch': 'Regarder la chaîne maintenant',
   'live.sheet.add': 'Ajouter aux favoris',
   'live.sheet.remove': 'Retirer des favoris',
   'live.sheet.open': (channel: string) => `Options de ${isolate(channel)}`,

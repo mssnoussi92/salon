@@ -37,6 +37,9 @@ export const isFavourites = (category: Pick<Category, 'id'> | null | undefined):
 /** The zap list's ID of the favourite channels: Home's too (US-25 AC2, ports `PlayContext`). */
 export const FAVOURITES_LIST = 'favourites';
 
+/** The focus ID of the languages, in the rail's place (./languages.tsx). */
+export const LANGUAGES = 'languages-list';
+
 /** A category's zap list ID (US-20 AC1): what Back reads to land on the channel zapped to. */
 export const zapListIdOf = (categoryId: string): string => `category:${categoryId}`;
 

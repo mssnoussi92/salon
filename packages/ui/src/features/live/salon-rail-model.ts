@@ -31,9 +31,9 @@ import { FAVOURITES_ID } from './lists.ts';
 import { createSelectOnFocus, type RailState } from './live-view.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
-  countriesOf,
   entryIdOf,
   FAVOURITES_ROW,
+  filtersOf,
   genreNamed,
   genresOf,
   rowOf,
@@ -167,7 +167,7 @@ export function createSalonRailModel(host: SalonRailHost): SalonRailModel {
       genres.set(category.id, [genre]);
     }
     return (
-      [...countriesOf(entry), ...genresOf(entry, genres.get(category.id) ?? [])].find(
+      [...filtersOf(entry), ...genresOf(entry, genres.get(category.id) ?? [])].find(
         (row) => row.id === id,
       ) ?? rowOf(entry)
     );

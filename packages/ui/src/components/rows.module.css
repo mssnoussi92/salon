@@ -229,6 +229,55 @@
   padding-inline-start: var(--space-7);
 }
 
+/* The first of a language (US-72): the language over its name, in the row's own height, so that nothing
+   stands between two rows. The lamp and the number are on the name's line. */
+.category.headed {
+  align-items: flex-end;
+  padding-block-start: 0;
+  padding-block-end: 0;
+}
+
+.headed .lamp {
+  margin-block-end: calc((var(--type-body-lg-line) - var(--lamp-dot-size)) / 2);
+}
+
+.head {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  align-self: stretch;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-label-line);
+}
+
+/* A line after it, to the end of the row: a heading, not one more name. */
+.head::after {
+  content: '';
+  flex: 1 1 0;
+  block-size: 1px;
+  margin-inline-start: var(--space-3);
+  background-color: currentcolor;
+  opacity: 0.4;
+}
+
+/* Where the languages end: a line over the row. */
+.category.ruled {
+  background-image: linear-gradient(var(--color-line-subtle), var(--color-line-subtle));
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+}
+
+.count {
+  flex: none;
+  margin-inline-start: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-body-lg-line);
+}
+
 /* The selected one is drawn from aria-current, not a class: a row that re-renders on its own (a
    rail whose selection follows the focus) keeps the focus engine's class (US-19). */
 .category[aria-current='true'] {

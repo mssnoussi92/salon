@@ -14,6 +14,11 @@
   right: 0;
 }
 
+/* The rail while the languages stand in its place (US-72). */
+.behind {
+  visibility: hidden;
+}
+
 .mainZone {
   --ring-room: 1rem;
 

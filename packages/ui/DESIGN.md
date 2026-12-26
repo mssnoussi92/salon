@@ -59,9 +59,8 @@ chunk of its own, loaded with the first screen's (`src/shell/around.ts`).
   - Touch: the title's line and the table instead, §5.
   - A screen picks its own touch layout with `useTouchLayout(mode)` (`'phone' | 'landscape' |
     'tablet'`, `null` off touch; the header's queries), UI-06b: browse's grid has 3 columns on
-    the phone, at least 140 px each on a tablet, 112 on its side; the category Select shows its
-    value alone on the phone (`labelHidden`, its name still "Category: …"); Accounts' Add is one
-    word. Page tops wrap a long title under ‹ Back under 600 px; ‹ Back (a ghost with the back
+    the phone, at least 140 px each on a tablet, 112 on its side; Accounts' Add is
+    one word. Page tops wrap a long title under ‹ Back under 600 px; ‹ Back (a ghost with the back
     arrow) puts its arrow on the content edge on touch.
 - **Where it shows:** above any screen whose route names a `section`. Welcome, detail pages, the
   player and the forms name none: the clock alone on the TV and the laptop.

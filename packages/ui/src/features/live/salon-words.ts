@@ -35,6 +35,14 @@ function themeName(t: Translator['t'], kind: SalonCategory['kind'], about: Theme
   return t(ofTitles ?? (`live.salon.theme.${about}` as ThemeKey));
 }
 
+/** An entry's name in a list that says its language over the first of them. */
+export const shortName =
+  (category: SalonCategory) =>
+  (t: Translator['t']): string =>
+    category.kind !== 'live' && category.about === 'general'
+      ? t('browse.salon.theme.general.short')
+      : aboutName(t, category);
+
 const aboutName = (t: Translator['t'], { kind, about }: SalonCategory): string =>
   typeof about === 'number' ? t('browse.salon.year', String(about)) : themeName(t, kind, about);
 

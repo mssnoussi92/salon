@@ -15,8 +15,15 @@ import type { AccountPages, AppContext, TogetherLists } from '../../shell/types.
 import { createHomeCatalogues, warmLiveTv } from './accounts.ts';
 import { rowsByTitle, type TitleRows } from './by-title.ts';
 import type { EveningChannel } from './evening-programmes.ts';
-import { homeRows, sameRows } from './rows.ts';
-import type { HomeAccounts, HomeDeps, HomeLastChannel, HomeRow, UpNextMemory } from './types.ts';
+import { homeRows, isGrouped, sameRows } from './rows.ts';
+import type {
+  HomeAccounts,
+  HomeChannel,
+  HomeDeps,
+  HomeLastChannel,
+  HomeRow,
+  UpNextMemory,
+} from './types.ts';
 import { createUpNext, type UpNext } from './up-next.ts';
 
 export interface HomeSource {
@@ -40,6 +47,8 @@ export interface HomeSource {
   nowNext(channel: EveningChannel, signal: AbortSignal): Promise<readonly Programme[] | undefined>;
   /** The library a record is in: its resume point and its removal (ADR-0020 §10.5). */
   libraryOf(libraryKey: LibraryKey): OneLibrary | undefined;
+  /** Takes a channel out of the favourites, in every account that has it there (US-25, US-67b). */
+  unstar(channel: HomeChannel): Promise<unknown>;
   /** Films and series by title, whichever accounts have them (US-71); null: the account in use's own. */
   readonly titles: Pick<TitleRows, 'open' | 'remove'> | null;
   dispose(): void;
@@ -105,6 +114,7 @@ function ownSource(
       lastChannel: always(null),
       nowNext,
       libraryOf: () => undefined,
+      unstar: () => Promise.resolve(),
       titles: null,
       dispose: () => undefined,
     };
@@ -129,6 +139,9 @@ function ownSource(
     lastChannel: library.lastChannel,
     nowNext,
     libraryOf: () => library,
+    unstar: async (channel) => {
+      if (!isGrouped(channel)) await library.setFavourite(channel, false);
+    },
     titles,
     dispose: () => upNext.dispose(),
   };
@@ -231,6 +244,9 @@ function togetherSource(
         ? undefined
         : (await live.nowNext(accountId, [item], { signal })).get(item.id),
     libraryOf: (libraryKey) => library.of(libraryKey),
+    unstar: async (channel) => {
+      if (isGrouped(channel)) await live.setFavourite(channel, false);
+    },
     titles,
     dispose() {
       stopWarming();
