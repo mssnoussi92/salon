@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         val clear = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(clear, clear)
         place = savedInstanceState?.getString(PLACE).orEmpty()
-        root = FrameLayout(this)
+        root = Root()
         root.setBackgroundColor(getColor(R.color.night))
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, all -> edges(all) }
@@ -85,12 +85,6 @@ class MainActivity : ComponentActivity() {
         page?.close()
         page = null
         super.onDestroy()
-    }
-
-    /** A key that Chromium keeps for itself goes by the bridge; every other one is the WebView's. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val action = Keys.actionOf(event) ?: return super.dispatchKeyEvent(event)
-        return bridge.key(action, Keys.phaseOf(event)) || super.dispatchKeyEvent(event)
     }
 
     /** For AND-04, while the picture moves (ADR-0021 §6). */
@@ -168,6 +162,15 @@ class MainActivity : ComponentActivity() {
     private fun show(view: View) {
         root.removeAllViews()
         root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    /** A key that Chromium keeps for itself goes by the bridge; every other one is the WebView's. */
+    private inner class Root : FrameLayout(this@MainActivity) {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            val action = Keys.actionOf(event)
+            if (action != null && bridge.key(action, Keys.phaseOf(event))) return true
+            return super.dispatchKeyEvent(event)
+        }
     }
 
     private companion object {
