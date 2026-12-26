@@ -1,7 +1,11 @@
 // An episode of the page (UI-16 b; US-33 AC2, US-31 AC2; 05 §4.9): its picture, with the tick of one
 // watched or the thread of one begun on it, then its number and title, one line with its length or the hour
 // it ends and its badge, and two lines of plot. On the TV an episode is a card (`EpisodeCard`).
-import { PlayabilityBadge, WatchedBadge, type PlayabilityBadgeProps } from '../../components/badges.tsx';
+import {
+  PlayabilityBadge,
+  WatchedBadge,
+  type PlayabilityBadgeProps,
+} from '../../components/badges.tsx';
 import { Slot } from '../../components/artwork.tsx';
 import { cx, type ControlBinding } from '../../components/control.ts';
 import { usePicture } from '../../components/picture.tsx';

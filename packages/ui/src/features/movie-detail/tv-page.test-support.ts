@@ -75,7 +75,9 @@ export function cut(): string[] {
   });
   const page = document.documentElement;
   return [
-    ...(page.scrollWidth > page.clientWidth ? [`the page is ${String(page.scrollWidth)} wide`] : []),
+    ...(page.scrollWidth > page.clientWidth
+      ? [`the page is ${String(page.scrollWidth)} wide`]
+      : []),
     ...out.map((each) => each.textContent ?? ''),
   ];
 }

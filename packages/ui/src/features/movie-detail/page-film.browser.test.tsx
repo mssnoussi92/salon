@@ -1,7 +1,6 @@
 // The film's page on the phone, the Fold and the laptop, laid out in a real Chromium with the real
 // stylesheets (UI-16; 05 §2.14, §3.3, §3.5, §4.8, §7.8): the boxes of 05, nothing cut, nothing over another,
-// with long, Arabic and French words; the title's line once the title has gone up. What the page does is
-// movie-detail.test.tsx's. Placeholders only.
+// with long, Arabic and French words. What the page does is movie-detail.test.tsx's. Placeholders only.
 import { itemKeyOf, type ItemSummary, type MovieDetail } from '@salon/core/domain';
 import { writable, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -135,19 +134,6 @@ describe('the film’s page (05 §4.8)', () => {
       expect(key.height).toBeGreaterThanOrEqual(48);
       expect(key.bottom).toBeLessThanOrEqual(915);
     }
-  });
-
-  it('the phone: the line takes the title once the page’s own has gone up', async () => {
-    await open({ film: { title: LONG }, size: [412, 600] });
-    const line = (): string => document.querySelector('header p')?.textContent ?? '';
-    expect(line()).toBe('');
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    await frames(8);
-    expect(rect(heading()).bottom).toBeLessThan(76);
-    expect(line()).toContain('An example film');
-    window.scrollTo(0, 0);
-    await frames(8);
-    expect(line()).toBe('');
   });
 
   it('the Fold opened: the window of 402 × 600 on page one, the words and small keys on page two', async () => {

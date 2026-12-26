@@ -164,9 +164,7 @@ describe('on the film page (05 §4.8)', () => {
     // What the library saved: the clean title only, as Favourites hands it over.
     await d.choose(chosenFilm('42', { name: 'Film 42', rating: undefined as never }));
     expect(d.title()).toBe('Film 42');
-    expect(await d.about()).toContain(
-      `${movieEn['movie.raw.name']}FR - Film 42 (2021) [MULTI]`,
-    );
+    expect(await d.about()).toContain(`${movieEn['movie.raw.name']}FR - Film 42 (2021) [MULTI]`);
   });
 
   it('saves the list’s name when the details’ says less, so Favourites shows its chips (US-29b)', async () => {

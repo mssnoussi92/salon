@@ -528,7 +528,8 @@ describe('a long season (AC4)', () => {
 });
 
 describe('the phone (05 §4.9)', () => {
-  const slot = (s: Show) => s.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
+  const slot = (s: Show) =>
+    s.host.querySelector<HTMLButtonElement>('[data-focus-id$="/slot"] button');
 
   it('the title, its facts, the seasons as chips, the rows; the main key in the slot', async () => {
     phone();

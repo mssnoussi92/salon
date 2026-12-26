@@ -13,14 +13,7 @@ import statesCss from '../styles/states.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
 import { Button, ToggleButton } from './button.tsx';
 import { OptionsMenu, SegmentedTabs, Select, Switch, Tab } from './choice.tsx';
-import {
-  AccountRow,
-  CategoryRow,
-  ChannelRow,
-  CheckRow,
-  OrderRow,
-  SettingsRow,
-} from './rows.tsx';
+import { AccountRow, CategoryRow, ChannelRow, CheckRow, OrderRow, SettingsRow } from './rows.tsx';
 import { pictureOf, type Rgb } from './picture.test-support.ts';
 import rowStyles from './rows.module.css';
 import { kit, unmountKits, type Kit } from './test-support.tsx';

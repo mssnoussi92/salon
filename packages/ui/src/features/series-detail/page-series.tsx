@@ -75,13 +75,19 @@ interface SeriesProps {
 // ---- The main key (05 §4.9; US-34 AC1) ----
 
 /** "Resume S2 E4", and what a reader hears of it: "Resume S2 E4 at 12:30". */
-function useMainWords(action: MainAction | null): { readonly label: string; readonly name?: string } {
+function useMainWords(action: MainAction | null): {
+  readonly label: string;
+  readonly name?: string;
+} {
   const { t, format } = useTranslator();
   if (action === null) return { label: t('show.play') };
   const { season, number } = action.episode;
   const code = t('show.code', format.number(season), format.number(number));
   if (action.kind === 'resume') {
-    return { label: t('show.resume', code), name: t('show.resume.at', code, clockOf(action.atSec)) };
+    return {
+      label: t('show.resume', code),
+      name: t('show.resume.at', code, clockOf(action.atSec)),
+    };
   }
   return { label: t(action.kind === 'again' ? 'show.again' : 'show.play.episode', code) };
 }
@@ -292,7 +298,13 @@ function episodeTile(model: SeriesDetailModel) {
   };
 }
 
-function Episodes({ model, waits }: { readonly model: SeriesDetailModel; readonly waits: boolean }) {
+function Episodes({
+  model,
+  waits,
+}: {
+  readonly model: SeriesDetailModel;
+  readonly waits: boolean;
+}) {
   const { t, format } = useTranslator();
   const nameOf = useSeasonName();
   const season = useStore(model.season);
@@ -416,7 +428,9 @@ function Notice({ model }: { readonly model: SeriesDetailModel }) {
 
 // ---- Touch ----
 
-function TouchSeries(props: SeriesProps & { readonly touch: TouchLayout; readonly pages: boolean }) {
+function TouchSeries(
+  props: SeriesProps & { readonly touch: TouchLayout; readonly pages: boolean },
+) {
   const { t, format } = useTranslator();
   const { model, item, state, touch, pages } = props;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -558,7 +572,7 @@ function LaptopSeries(props: SeriesProps) {
     ...(item === null ? {} : { window: pictureOf(item, detail?.backdrop) }),
   });
   return (
-    <div {...{ [ENTER_ATTRIBUTE]: 'wall/keys' }}>
+    <div {...{ [ENTER_ATTRIBUTE]: playable(state, main) ? 'wall/keys' : 'extra' }}>
       <FocusZone id="page" layout="column" reveal={rowReveal} class={cx(parts.page, styles.table)}>
         <Notice model={model} />
         <Lists model={model} state={state} />

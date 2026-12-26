@@ -156,7 +156,13 @@ function useSmallKeys(props: {
 }
 
 /** The small keys as the page's own, or the one that stands beside the main key. */
-function PageKeys({ model, keys }: { model: MovieDetailModel; keys: ReturnType<typeof useSmallKeys> }) {
+function PageKeys({
+  model,
+  keys,
+}: {
+  model: MovieDetailModel;
+  keys: ReturnType<typeof useSmallKeys>;
+}) {
   return (
     <>
       {keys.map(({ id, icon, label, onPress }) =>

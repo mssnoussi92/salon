@@ -104,8 +104,11 @@
 
 .rating svg {
   margin-inline-end: var(--space-1);
-  color: var(--color-accent);
   vertical-align: -0.125em;
+}
+
+.starred svg {
+  color: var(--color-accent);
 }
 
 .plot {

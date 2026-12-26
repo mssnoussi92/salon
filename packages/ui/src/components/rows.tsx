@@ -9,11 +9,7 @@ import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
 import { FocusZone } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import {
-  LanguageChips,
-  StatusBadge,
-  type StatusBadgeProps,
-} from './badges.tsx';
+import { LanguageChips, StatusBadge, type StatusBadgeProps } from './badges.tsx';
 import { Button, useReason } from './button.tsx';
 import { Switch } from './choice.tsx';
 import { cx, useControl, type ControlBinding, type FocusableProps } from './control.ts';

@@ -135,7 +135,8 @@ describe('☆ and Resume on another server’s page (US-69b; ADR-0020 §10.5)', 
     updatedAt: 1,
   });
   const has = (d: Detail, text: string): boolean =>
-    [...d.host.querySelectorAll('button')].some((each) => each.textContent?.trim() === text || each.getAttribute('aria-label') === text,
+    [...d.host.querySelectorAll('button')].some(
+      (each) => each.textContent?.trim() === text || each.getAttribute('aria-label') === text,
     );
   const star = (d: Detail): HTMLButtonElement => d.button(movieEn['movie.favourite']);
   const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');

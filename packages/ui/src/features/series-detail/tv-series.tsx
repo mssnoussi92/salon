@@ -294,6 +294,7 @@ function Series({ model }: { readonly model: SeriesDetailModel }) {
 export function TvSeries({ model }: { readonly model: SeriesDetailModel }) {
   const item = useStore(model.item);
   const state = useStore(model.detail);
-  if (item === null && state.s !== 'loading') return <Gone model={model} state={state} class={styles.gone} />;
+  if (item === null && state.s !== 'loading')
+    return <Gone model={model} state={state} class={styles.gone} />;
   return <Series model={model} />;
 }

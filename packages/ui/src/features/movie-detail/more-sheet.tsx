@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { SideSheet, type SideSheetRow } from '../../components/side-sheet.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp } from '../../shell/context.ts';
+import { useApp, useUiMode } from '../../shell/context.ts';
 
 export interface MoreProps {
   /** The sheet's focus ID, and the prefix of its rows'. */
@@ -60,12 +60,15 @@ export function useMore({ sheet, title, rows }: MoreProps) {
 export function MoreKey(props: MoreProps) {
   const { t } = useTranslator();
   const { open, onOpen } = useMore(props);
+  // On the laptop's wall the keys have the room beside the window, and no more.
+  const laptop = useUiMode() === 'desktop';
   return (
     <Button
       id="options"
       label={t('movie.more.key')}
       name={t('movie.actions')}
       icon="more"
+      iconOnly={laptop}
       haspopup="dialog"
       expanded={open}
       onPress={onOpen}

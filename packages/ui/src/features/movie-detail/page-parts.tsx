@@ -104,7 +104,7 @@ export function PageTitle(props: {
 
 /**
  * One line of facts, apart from each other: the year, the length, two genres, the rating with its star, then
- * the account when there are several. The chips go before them (a series) or under them (a film).
+ * the account when there are several. The chips go before them (a series, its star not lit) or under them (a film).
  */
 export function Facts(props: {
   readonly meta: MetaParts;
@@ -129,7 +129,7 @@ export function Facts(props: {
           {durationMs !== undefined && <span>{shortLength(durationMs, translator)}</span>}
           {genre !== undefined && <bdi dir="auto">{genresOf(genre, 2)}</bdi>}
           {rating !== undefined && (
-            <span class={styles.rating}>
+            <span class={cx(styles.rating, !chipsFirst && styles.starred)}>
               <span aria-hidden="true">
                 <Icon name="star-filled" size="inline" />
                 {format.number(rating)}

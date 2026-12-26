@@ -28,9 +28,10 @@ export function seriesDetailFeature(deps: SeriesDetailDeps): SeriesDetailFeature
         stage: { tableTop: 660 },
         touchLight: 'series',
         ...acrossAccounts((ctx) =>
-          Promise.all([import('./series-detail-screen.tsx'), viewOf(ctx.ui.mode.get()).load()]).then(
-            ([screen]) => screen.seriesDetailScreen(deps, handoff),
-          ),
+          Promise.all([
+            import('./series-detail-screen.tsx'),
+            viewOf(ctx.ui.mode.get()).load(),
+          ]).then(([screen]) => screen.seriesDetailScreen(deps, handoff)),
         ),
       },
     ],

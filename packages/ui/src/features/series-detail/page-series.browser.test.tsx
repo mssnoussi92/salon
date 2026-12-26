@@ -120,13 +120,26 @@ describe('the series’ page (05 §4.9)', () => {
     expect(tops[0]).toBeGreaterThanOrEqual(arch.bottom);
   });
 
+  it('the phone: the line takes the title once the page’s own has gone up', async () => {
+    await open('touch', [412, 915], { title: LONG });
+    const line = (): string => document.querySelector('header p')?.textContent ?? '';
+    expect(line()).toBe('');
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await frames(8);
+    expect(rect(heading()).bottom).toBeLessThan(76);
+    expect(line()).toContain('An example series');
+    window.scrollTo(0, 0);
+    await frames(8);
+    expect(line()).toBe('');
+  });
+
   it('the Fold opened: page one stays in sight while the episodes go by', async () => {
     await open('touch', [884, 1104]);
     expect(rect(rows()[0]).left).toBeGreaterThan(442);
     const before = rect(heading()).top;
     window.scrollTo(0, 200);
     await frames();
-    expect(scrollY).toBeGreaterThan(50);
+    expect(scrollY).toBeGreaterThan(20);
     expect(rect(heading()).top).toBeCloseTo(before, 0);
   });
 

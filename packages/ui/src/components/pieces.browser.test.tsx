@@ -17,14 +17,7 @@ import { ChannelTile, PosterCard, SectionTile } from './cards.tsx';
 import { OptionsMenu, Select, Switch, Tab } from './choice.tsx';
 import { EndsAt } from './ends-at.tsx';
 import { ErrorPanel } from './feedback.tsx';
-import {
-  AccountRow,
-  CategoryRow,
-  ChannelRow,
-  CheckRow,
-  OrderRow,
-  SettingsRow,
-} from './rows.tsx';
+import { AccountRow, CategoryRow, ChannelRow, CheckRow, OrderRow, SettingsRow } from './rows.tsx';
 import { kit, unmountKits } from './test-support.tsx';
 import { Thread } from './thread.tsx';
 

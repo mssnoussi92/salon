@@ -272,6 +272,7 @@ function shortWall({ title, facts, window }: WallSays): WallSays {
 export function TvFilm({ model }: { readonly model: MovieDetailModel }) {
   const item = useStore(model.item);
   const state = useStore(model.detail);
-  if (item === null && state.s !== 'loading') return <Gone model={model} state={state} class={styles.gone} />;
+  if (item === null && state.s !== 'loading')
+    return <Gone model={model} state={state} class={styles.gone} />;
   return <Film model={model} />;
 }
