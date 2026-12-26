@@ -8,6 +8,8 @@
 // - `POST` and `PUT` go through the bridge, on the page only: the worker sends none, and one that it
 //   sent would fail.
 // - The app keeps the time and the size too. Both do, because the one that is wrong may be the other.
+//   For a `GET` its limits are a little above the page's: past one, with the 200 already sent, it can
+//   only cut the body, and the page would see an unreachable provider, which the scheduler tries again.
 // - Giving up is told to the app by the request's name (`http.abort`).
 //
 // The address is a secret (`HttpRequest.url`): it is in that header, in that message, and nowhere else;
@@ -46,9 +48,15 @@ export interface NativeTransportDeps {
 const LONGEST_MS = 10 * 60_000;
 /** After the page's own time-out, so that the exchange's timer is the one that speaks. */
 const GRACE_MS = 2_000;
+/** Above the page's own byte guard, so that its count speaks first: many reads of the app's pipe. */
+const GRACE_BYTES = 1024 * 1024;
 
 const timeOf = ({ timeoutMs }: HttpRequest): number =>
   Math.min(LONGEST_MS, Math.max(1, Math.ceil(timeoutMs)));
+const appTimeOf = (request: HttpRequest): number =>
+  Math.min(LONGEST_MS, timeOf(request) + GRACE_MS);
+const appBytesOf = (maxBytes: number): number =>
+  Math.min(Number.MAX_SAFE_INTEGER, Math.floor(maxBytes) + GRACE_BYTES);
 
 /** The address as `fetch` would send it, in ASCII: a header takes nothing else. Throws on no address. */
 function addressOf(request: HttpRequest): string {
@@ -116,10 +124,10 @@ export function createNativeTransport(deps: NativeTransportDeps): HttpTransport 
           ...headersOf(request),
           [ask.url]: addressOf(request),
           [ask.request]: name,
-          [ask.timeoutMs]: String(timeOf(request)),
+          [ask.timeoutMs]: String(appTimeOf(request)),
           ...(request.maxBytes === undefined
             ? {}
-            : { [ask.maxBytes]: String(Math.floor(request.maxBytes)) }),
+            : { [ask.maxBytes]: String(appBytesOf(request.maxBytes)) }),
         },
       });
     } catch {
