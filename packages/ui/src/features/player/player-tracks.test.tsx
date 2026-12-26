@@ -57,13 +57,11 @@ async function playing(
 }
 
 /** The "Subtitles: … ▾" trigger, if it shows. */
-const select = (p: Player): HTMLButtonElement | null =>
-  trackKeys(p)[0] ?? null;
+const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
 
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
 
-const options = (): string[] =>
-  (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
+const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 
 function option(name: string): HTMLButtonElement {
   const found = trackOptions('text')?.find((o) => o.textContent?.startsWith(name) === true);

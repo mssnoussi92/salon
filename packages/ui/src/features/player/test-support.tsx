@@ -675,3 +675,13 @@ export function haltOf(p: { readonly host: HTMLElement }): {
     ),
   };
 }
+
+/** What ⋯ More holds, open: the TV's menu, or elsewhere the options sheet's rows (UI-18), by their labels. */
+export function moreRows(): string[] {
+  const rows = [
+    ...document.querySelectorAll(
+      '[role="menuitem"], [data-focus-id*="player-options."]:not([data-focus-id$=".close"])',
+    ),
+  ];
+  return rows.map((row) => (row.querySelector('[dir="auto"]') ?? row).textContent ?? '');
+}

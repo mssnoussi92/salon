@@ -211,7 +211,7 @@ describe('the card near an episode’s end (AC1)', () => {
   it('in French, on touch', async () => {
     const p = await watching(1, { uiMode: 'touch', locale: 'fr-FR' });
     nearEnd(p);
-    expect(card(p)).toContain(playerFr['player.next.title']('S01E02', 'Part 2'));
+    expect(card(p)).toContain(playerFr['player.next.title']('S1 É2', 'Part 2'));
     expect(card(p)).toContain(playerFr['player.card.starts']('10'));
     p.act(() => p.button(playerFr['player.card.cancel']).click());
     expect(card(p)).toBeNull();

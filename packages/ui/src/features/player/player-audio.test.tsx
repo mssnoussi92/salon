@@ -81,8 +81,7 @@ async function playing(
 }
 
 /** The menus' triggers (TV, desktop), in the page's order, as their text. */
-const triggers = (p: Player): string[] =>
-  trackKeys(p).map(wordsOf);
+const triggers = (p: Player): string[] => trackKeys(p).map(wordsOf);
 
 function trigger(p: Player, label: string): HTMLButtonElement {
   const found = trackKeys(p).find((b) => wordsOf(b).startsWith(label));

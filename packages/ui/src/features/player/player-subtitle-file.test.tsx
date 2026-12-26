@@ -83,11 +83,9 @@ function file(name: string, text: string | Uint8Array, size?: number): PickedFil
   };
 }
 
-const select = (p: Player): HTMLButtonElement | null =>
-  trackKeys(p)[0] ?? null;
+const select = (p: Player): HTMLButtonElement | null => trackKeys(p)[0] ?? null;
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]');
-const options = (): string[] =>
-  (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
+const options = (): string[] => (trackOptions('text') ?? []).map((o) => o.textContent ?? '');
 const fileInput = (p: Player): HTMLInputElement | null =>
   p.host.querySelector<HTMLInputElement>('input[type="file"]');
 
@@ -174,9 +172,9 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     // The sheet the file was asked for in is open still, and has its timing now.
     const timing = (): string =>
       document.querySelector('[role="group"] [role="status"]')?.textContent ?? '';
-    expect(button(tracksEn['tracks.timing.later']).closest('[role="group"]')?.textContent).toContain(
-      tracksEn['tracks.timing'],
-    );
+    expect(
+      button(tracksEn['tracks.timing.later']).closest('[role="group"]')?.textContent,
+    ).toContain(tracksEn['tracks.timing']);
     expect(timing()).toBe('0 s');
     p.act(() => button(tracksEn['tracks.timing.later']).click());
     expect(p.playback.shiftSubtitles).toHaveBeenLastCalledWith(0.5);

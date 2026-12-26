@@ -43,7 +43,11 @@ export function TableFrame(props: TableFrameProps) {
   const tall = isTall(layout);
   /** The laptop's channel still zaps with Up and Down, whichever key is lit (05 §4.14). */
   const zaps = (event: InputEvent): ActionResult => {
-    if (halt === null || !laptop || !model.canZap) return undefined;
+    if (halt === null) return undefined;
+    if (!laptop || !model.canZap) {
+      // Nothing is under one line of keys, or a film's end: not the picture, which has gone.
+      return event.action === 'down' && (!tall || halt.alone === true) ? true : undefined;
+    }
     const { action, phase } = event;
     if (action !== 'up' && action !== 'down') return undefined;
     // Offers stand over the keys: Up goes to them.

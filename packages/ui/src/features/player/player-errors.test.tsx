@@ -21,6 +21,7 @@ import {
   HOME_TITLE,
   ROUTE,
   settle,
+  haltOf,
   startPlayer,
   stopPlayers,
   type Player,
@@ -104,6 +105,9 @@ function refuse(h: Harness, ctx: PlayContext): void {
 
 const statusLine = (p: Player): string =>
   p.host.querySelector('[role="status"]')?.textContent ?? '';
+
+/** What the table says and offers, off the TV (UI-18): the words in one, a key by its label. */
+const halt = (p: Player): string => (haltOf(p)?.words ?? '').replace(/[\u2066-\u2069]/g, '');
 
 /** The panel's title, sentence and buttons. */
 function panel(p: Player): { title: string; sentence: string; buttons: string[] } {
@@ -196,11 +200,10 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     const { p, ctx } = h;
     fail(h, ctx, appError('FORMAT_UNSUPPORTED', 'play'), ['copy-link']);
     await settle();
-    expect(panel(p)).toEqual({
-      title: 'Can’t play this format here',
-      sentence: 'This video is MKV, which this device can’t play.',
-      buttons: [streamLinkEn['link.copy'], 'Try here anyway', 'Back', 'Details'],
-    });
+    expect(halt(p)).toBe(
+      'Can’t play this format here. This video is MKV, which this device can’t play.',
+    );
+    expect(haltOf(p)?.keys).toEqual([streamLinkEn['link.copy'], 'Try here anyway', 'Back']);
     expect(p.focused()).toBe('open-external');
     // Try here anyway plays it in the app again (US-28 AC4: the user can always try).
     p.playback.play.mockClear();
@@ -214,11 +217,10 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     const error = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
     fail(h, h.ctx, error, ['copy-link']);
     await settle();
-    expect(panel(h.p)).toEqual({
-      title: 'Sound, but no picture',
-      sentence: 'This device plays the sound of this video, but can’t show its picture in Salon.',
-      buttons: [streamLinkEn['link.copy'], 'Try here anyway', 'Back', 'Details'],
-    });
+    expect(halt(h.p)).toBe(
+      'Sound, but no picture. This device plays the sound of this video, but can’t show its picture in Salon.',
+    );
+    expect(haltOf(h.p)?.keys).toEqual([streamLinkEn['link.copy'], 'Try here anyway', 'Back']);
   });
 
   it('on the TV, with no other app: "this TV", Try here anyway first; in French', async () => {
@@ -237,21 +239,18 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     const h = await open(FILM, { status: EXPIRED });
     fail(h, h.ctx, appError('ACCOUNT_EXPIRED', 'play'));
     await settle();
-    const shown = panel(h.p);
-    expect(shown.title).toBe('Account expired');
-    expect(shown.sentence).toMatch(/^This account expired on \w{3} \d{1,2} \w{3}, \d{2}:\d{2}\.$/);
-    expect(shown.buttons).toEqual([labelFor('retry'), labelFor('back'), 'Details']);
+    expect(halt(h.p)).toMatch(
+      /^Account expired\. This account expired on \w{3} \d{1,2} \w{3}, \d{2}:\d{2}\./,
+    );
+    expect(haltOf(h.p)?.keys).toEqual([labelFor('retry'), labelFor('back')]);
   });
 
   it('a channel removed: "No longer available", Back only and focused; OK leaves', async () => {
     const h = await open(CHANNEL, { uiMode: 'touch' });
     fail(h, h.ctx, appError('TITLE_REMOVED', 'play', { httpStatus: 404 }));
     await settle();
-    expect(panel(h.p)).toEqual({
-      title: 'No longer available',
-      sentence: 'The provider has removed this channel.',
-      buttons: ['Back', 'Details'],
-    });
+    expect(halt(h.p)).toBe('No longer available. The provider has removed this channel.');
+    expect(haltOf(h.p)?.keys).toEqual(['Back']);
     expect(h.p.focused()).toBe('back');
     h.p.press('ok');
     await settle();
@@ -262,16 +261,15 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     const h = await open(FILM, { online: false });
     fail(h, h.ctx, appError('DEVICE_OFFLINE', 'play'));
     await settle();
-    expect(panel(h.p)).toMatchObject({
-      title: 'This device is offline',
-      sentence: 'Reconnect to the internet. You can still browse what was already loaded.',
-      buttons: ['Try again', 'Back', 'Details'],
-    });
+    expect(halt(h.p)).toBe(
+      'This device is offline. Reconnect to the internet. You can still browse what was already loaded.',
+    );
+    expect(haltOf(h.p)?.keys).toEqual(['Try again', 'Back']);
     h.p.playback.play.mockClear();
     h.p.act(() => h.online.set(true));
     expect(h.p.playback.play).toHaveBeenCalledTimes(1);
     // It starts again: the panel goes, so a later return doesn't press it twice.
-    expect(h.p.host.querySelector('h2')).toBeNull();
+    expect(haltOf(h.p)).toBeNull();
     h.p.act(() => h.online.set(false));
     h.p.act(() => h.online.set(true));
     expect(h.p.playback.play).toHaveBeenCalledTimes(1);
