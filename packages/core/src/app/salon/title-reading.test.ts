@@ -201,9 +201,9 @@ describe('the next list, near the end of what is shown', () => {
     await passing(t, 5_000);
     expect(asked(t)).toEqual(['1:1']);
     visit.hold(100 - aheadCards + 1);
-    expect(readyIn(visit).reading.rest).toBe('coming');
-    await passing(t, 5_000);
+    await flush();
     expect(asked(t)).toEqual(['1:1', '1:2']);
+    await passing(t, 5_000);
     expect(readyIn(visit).reading).toEqual({ read: 2, lists: 3, rest: 'below' });
 
     // A long way at once, as a grid that finds its place again.
@@ -420,10 +420,11 @@ describe('servers that are slow, or gone', () => {
     await passing(t, 1_000);
     expect(readyIn(visit).rows).toHaveLength(60);
     await passing(t, lastAnswerMs);
-    // There was enough without it: it isn't asked again before the person needs more.
+    // It had its two chances: its other list is looked for in the cache once the person needs more.
+    expect(asked(t)).toEqual(['1:1', '2:1', '1:1', '2:2']);
     expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'below' });
     visit.hold(60);
-    await passing(t, lastAnswerMs + 1_000);
+    await passing(t, 1_000);
     expect(notesIn(t, readyIn(visit))).toEqual(['1:PROVIDER_UNREACHABLE']);
     expect(readyIn(visit).reading).toEqual({ read: 2, lists: 4, rest: 'none' });
 
@@ -600,7 +601,7 @@ describe('what changes meanwhile', () => {
     expect(cardsNow(t, visit)).toEqual(['1:1001']);
   });
 
-  it('whatever happens in whatever order: no adult title while they are off or unknown, no card moves by itself, and it always shows in the end', async () => {
+  it('whatever happens in whatever order: no adult title while they are off or unknown, and it always shows in the end', async () => {
     const wrong: string[] = [];
     for (let seed = 1; seed <= 60; seed += 1) {
       const random = randomOf(seed);
@@ -630,8 +631,6 @@ describe('what changes meanwhile', () => {
       const say = (what: string): void => {
         wrong.push(`seed ${String(seed)}: ${what} after ${events.join(' ')}`);
       };
-      /** The cards drawn last, and since when nothing but time, `hold` and the player changed. */
-      let before: SalonTitlesState | null = null;
       const look = (state: SalonTitlesState): void => {
         if (state.s !== 'ready') return;
         for (const n of [1, 2]) {
@@ -641,8 +640,6 @@ describe('what changes meanwhile', () => {
           );
           if (isIn && !(loaded && showAdult)) say(`adult titles of ${String(n)}`);
         }
-        if (before !== null && moved([before, state]) !== undefined) say('a card moved');
-        before = state;
       };
       let members = group.members;
       let visit: SalonTitlesVisit | undefined;
@@ -679,10 +676,7 @@ describe('what changes meanwhile', () => {
       for (let step = 0; step < 40; step += 1) {
         const what = Object.keys(does)[upTo(Object.keys(does).length)] ?? '';
         events.push(what);
-        // What the household itself changes makes the cards again.
-        if (!['near', 'near2', 'play', 'idle', 'leave'].includes(what)) before = null;
         does[what]?.();
-        if (!['near', 'near2', 'play', 'idle', 'leave'].includes(what)) before = null;
         const wait = upTo(5);
         if (wait === 1) await Promise.resolve();
         if (wait === 2) await flush();
@@ -691,13 +685,10 @@ describe('what changes meanwhile', () => {
           await flush();
         }
         if (wait === 4) await passing(t, upTo(20) * 100);
-        if (!['near', 'near2', 'play', 'idle', 'leave'].includes(what)) before = null;
       }
       s.playback.set({ s: 'idle' });
-      before = null;
       open();
       visit?.hold(10_000);
-      before = null;
       await passing(t, 20_000);
       const state = visit?.state.get();
       const expected = members.flatMap(({ accountId, category }) => {
@@ -715,6 +706,77 @@ describe('what changes meanwhile', () => {
         say(`${state?.s ?? ''}, ${String(shown.length)} of ${String(expected.length)}`);
       }
       stop?.();
+      current?.close();
+      current = undefined;
+    }
+    expect(wrong).toEqual([]);
+  }, 120_000);
+
+  it('whichever server is slow, silent or refuses, and however the person comes and goes: no card moves', async () => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const random = randomOf(seed);
+      const upTo = (n: number): number => Math.floor(random() * n);
+      const titlesOf = (n: number, list: number): Title[] =>
+        Array.from({ length: upTo(120) }, (_, at) => ({
+          id: String(n * 100_000 + list * 1_000 + at),
+          // Every third film is everywhere, every fourth has no year.
+          name: `Example ${String(at % 3 === 0 ? at : n * 100_000 + list * 1_000 + at)}${at % 4 === 0 ? '' : ' (2021)'}`,
+        }));
+      const s = await setup(
+        Object.fromEntries(
+          [1, 2, 3, 4].map((n) => [
+            n,
+            Object.fromEntries(
+              Array.from({ length: n === 4 ? 1 : 3 }, (_, at) => [
+                `FR | ACTION ${String(at + 1)}`,
+                titlesOf(n, at + 1),
+              ]),
+            ),
+          ]),
+        ),
+      );
+      const { t, titles } = s;
+      const group = await s.lists();
+      t.transport.pace = () => (['never', 'refused', 0, 300, 2_000, 4_000] as const)[upTo(6)] ?? 0;
+      let visit = titles.open('movie', group);
+      const seen: SalonTitlesState[] = [];
+      const follow = (): (() => void) => {
+        seen.push(visit.state.get());
+        return visit.state.subscribe((state) => seen.push(state));
+      };
+      let stop = follow();
+      for (let step = 0; step < 30; step += 1) {
+        const what = upTo(6);
+        if (what === 0) visit.close();
+        if (what === 1) {
+          stop();
+          visit = titles.open('movie', group);
+          stop = follow();
+        }
+        if (what === 2) visit.hold(upTo(500));
+        if (what === 3) s.playback.set({ s: upTo(2) === 0 ? 'playing' : 'idle' });
+        if (what === 4) visit.retry();
+        for (let i = upTo(4); i > 0; i -= 1) {
+          t.clock.advance(1);
+          await flush();
+        }
+        if (upTo(2) === 0) await passing(t, upTo(40) * 100);
+      }
+      const at = moved(seen);
+      if (at !== undefined) wrong.push(`seed ${String(seed)}: ${at}`);
+      // Once everybody answers, all of it is there.
+      t.transport.pace = () => 0;
+      s.playback.set({ s: 'idle' });
+      stop();
+      visit = titles.open('movie', group);
+      visit.hold(10_000);
+      await passing(t, 30_000);
+      const state = visit.state.get();
+      const copies =
+        state.s === 'ready' ? state.rows.reduce((sum, { sources }) => sum + sources.length, 0) : 0;
+      const all = Object.values(s.panels).flatMap((panel) => Object.values(panel).flat()).length;
+      if (copies !== all) wrong.push(`seed ${String(seed)}: ${String(copies)} of ${String(all)}`);
       current?.close();
       current = undefined;
     }

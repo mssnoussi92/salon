@@ -669,7 +669,8 @@ export function createEntryReader<Row>(deps: ReadingDeps, reading: Reading<Row>)
         !serverOf(part.server).busy &&
         mayAsk(part);
       const busy = (): number => [...servers.values()].filter((how) => how.busy).length;
-      const isLate = isMissing || [...servers.values()].some((how) => how.busy && how.isSlow);
+      const isLate =
+        isMissing || [...servers.values()].some((how) => how.busy && (how.isSlow || how.isLast));
       const atOnce = ahead === null || isLate ? limits.serversAtOnce : 1;
       while (busy() < atOnce) {
         const free = parts.filter(isFree);
