@@ -14,7 +14,6 @@ import {
   createServerYear,
   entryIn,
   maxCopiesOf,
-  type IndexEntries,
   type IndexEntriesDeps,
   type SalonChoicesSetting,
   type SalonEntryTitlesDeps,
@@ -56,7 +55,7 @@ export function createSalonTitlesParts(
   const shared = { ...deps, ...home, languages, turns };
   const year = createServerYear({ capabilities, clock });
   /** What the indexes know, of films and of series. */
-  const known: IndexEntries[] = [];
+  const known: ReturnType<typeof createIndexEntries>[] = [];
   const railsOf = (kind: TitleKind): SalonRails =>
     createSalonRails(kind, {
       ...shared,

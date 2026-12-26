@@ -114,6 +114,7 @@ async function setup(...servers: readonly string[]) {
       replacedSince: () => false,
       db: stored.db,
       maxCategoryBytes: 20_000_000,
+      lifecycle: { on: () => () => undefined },
       home: () => Promise.reject(new Error('no search')),
     },
     clock: on.clock,
