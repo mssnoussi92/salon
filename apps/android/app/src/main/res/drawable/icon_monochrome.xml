@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/design/icons/ic_launcher_monochrome.svg, as Android draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000"
+        android:pathData="M30.5 73V53.5a23.5 23.5 0 0 1 47 0V73a5 5 0 0 1 -10 0V53.5a13.5 13.5 0 0 0 -27 0V73a5 5 0 0 1 -10 0zM44.2 67.8a9.8 9.8 0 1 0 19.6 0a9.8 9.8 0 1 0 -19.6 0z" />
+</vector>
