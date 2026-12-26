@@ -12,7 +12,7 @@ import {
   type ReadableStore,
   type Unsubscribe,
 } from '@salon/core/ports';
-import type { AccountId } from '@salon/core/domain';
+import type { AccountId, Episode } from '@salon/core/domain';
 import type { AppServices } from '../../shell/types.ts';
 import type { PlayerSources } from './types.ts';
 
@@ -20,9 +20,8 @@ import type { PlayerSources } from './types.ts';
 const SOON_MS = 1_000;
 
 export interface NextElsewhere {
-  /** "S02E05". */
-  readonly season: number;
-  readonly number: number;
+  /** Its place, which the words name. */
+  readonly episode: Pick<Episode, 'season' | 'number'>;
   /** Its account's, as screens show it (US-10). */
   readonly nickname: string;
   readonly ctx: PlayContext;
@@ -73,8 +72,7 @@ export function watchNextElsewhere(deps: {
       const at = servicesOf(accountId).library?.resumeAt(itemKey);
       const start = at === undefined ? {} : { startAtSec: at };
       offer.set({
-        season: found.episode.season,
-        number: found.episode.number,
+        episode: found.episode,
         nickname,
         ctx: { accountId, item, itemKey, langHint, seriesId, ...start },
         soon: clock.monotonic() - since <= SOON_MS,

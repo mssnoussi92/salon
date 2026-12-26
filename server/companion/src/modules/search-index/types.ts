@@ -163,12 +163,30 @@ export interface IndexFiles {
   count(): number;
 }
 
+/** Which providers' servers had their build of the day (server-days.ts). A server is its HMAC. */
+export interface ServerDays {
+  /** Reads what is kept. Before any other call. */
+  open(): void;
+  /** How long its day still lasts, in ms; 0: it can have a build. */
+  leftOf(server: string): number;
+  /** Its day begins now, and is on the disk when this returns. */
+  use(server: string): void;
+}
+
+/** Nothing was started: the server had its build of the day (`onceADay`). */
+export interface DayUsed {
+  readonly dayLeftMs: number;
+}
+
 /** The module's middle: one build at a time, and the answers (builds.ts, with rules.ts). */
 export interface IndexBuilds {
   /** Reads the folder, and cleans it once a day from then on. Before any other call. */
   open(): Promise<void>;
-  /** undefined: another account's build runs, and nothing of this request is kept. */
-  ask(request: BuildRequest): IndexAnswer | undefined;
+  /**
+   * undefined: another account's build runs. Nothing of this request is kept then, nor with
+   * {@link DayUsed}, the answer in place of a start when nobody asked for the build (`onceADay`).
+   */
+  ask(request: BuildRequest, o?: { readonly onceADay: boolean }): IndexAnswer | DayUsed | undefined;
   answerFor(indexId: IndexId): IndexAnswer | undefined;
   /** Resolves once the build is gone. One that is being saved, or isn't there, is left alone. */
   stop(indexId: IndexId): Promise<void>;

@@ -232,6 +232,20 @@ describe('the last episode of the account that plays, and another has the next',
     expect(hidden.asked).toEqual([]);
   });
 
+  it.each([
+    [undefined, playerEn['player.next.elsewhere']('S2 E5', 'Attic')],
+    ['fr-FR', playerFr['player.next.elsewhere']('S2 É5', 'Attic')],
+  ] as const)('on touch it has the short name too (05 §7.6): %s', async (locale, words) => {
+    const { p, asked, watch } = await lastEpisode({
+      uiMode: 'touch',
+      ...(locale === undefined ? {} : { locale }),
+    });
+    await watch(4);
+    await ends(p);
+    await asked[0]?.answer(foundThere());
+    expect(p.text()).toContain(words);
+  });
+
   it('in French', async () => {
     const { p, asked, watch } = await lastEpisode({ locale: 'fr-FR', nickname: 'Grenier' });
     await watch(4);

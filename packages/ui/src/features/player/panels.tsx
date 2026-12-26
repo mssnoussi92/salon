@@ -9,6 +9,7 @@ import { useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { AppErrorPanelProps } from '../errors/index.ts';
 import { appKindOf } from '../stream-link/kinds.ts';
+import { useEpisodeName } from './episode-name.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
 import { useNextTitle } from './next-title.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
@@ -38,9 +39,10 @@ export interface StopSays {
  * what nobody has read.
  */
 export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean): StopSays {
-  const { t, format } = useTranslator();
+  const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const { dialogOpen } = useApp().overlays;
+  const nameOf = useEpisodeName();
   const next = useStore(model.next);
   const nextTitle = useNextTitle(model);
   const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
@@ -68,11 +70,7 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
     const onwardThere = { ...onward, onPress: () => model.sources?.playNext() };
     return {
       soon,
-      title: t(
-        'player.next.elsewhere',
-        t('player.next.code', format.number(there.season), format.number(there.number)),
-        there.nickname,
-      ),
+      title: t('player.next.elsewhere', nameOf(there.episode), there.nickname),
       sentence: t('player.ended.sentence'),
       actions: soon ? [onwardThere, again, back] : [back, again, onwardThere],
     };

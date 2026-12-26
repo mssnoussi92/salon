@@ -15,6 +15,9 @@
 //   24 h, whoever made it, has had its day. So has one for which a section of this device started a
 //   build or was refused one, also when a film stopped it or its answer was lost. What is only wanted has
 //   cost nothing, and neither has a build of Search's that a film stopped.
+// - **For the whole house the companion holds that limit** (`onceADay`): it refuses when another device
+//   used the server's day, and says for how long still. One from before it starts the build, and then
+//   each device keeps the limit for itself.
 // - The other devices: before it asks for a build, it asks how the known indexes are. One that another
 //   device has built since counts, and a server whose build runs is left alone. The companion runs one
 //   build at a time, and gives two devices with one login the same one.
@@ -79,8 +82,8 @@ interface Step {
 export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
   const { account, indexes, playback, clock, log } = deps;
   const asked = askedAccounts(deps);
-  /** When this device started a build on the server, or was refused one (`Clock.monotonic`). */
-  const begun = new Map<SourceKey, number>();
+  /** Until when the server has had its day, by what this device was told (`Clock.monotonic`). */
+  const usedUntil = new Map<SourceKey, number>();
   const day = SEARCH_LIMITS.indexMaxAgeMs;
   let isWanted = false;
   /** The servers that had their turn since the last opening, whatever came of it. */
@@ -120,14 +123,13 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
   const accountsOn = (server: SourceKey): readonly AccountId[] =>
     deps.accounts.get().flatMap(({ id }) => (account(id)?.sourceKey === server ? [id] : []));
 
-  const isBegunToday = (server: SourceKey): boolean => {
-    const at = begun.get(server);
-    return at !== undefined && clock.monotonic() - at < day;
+  const isUsed = (server: SourceKey): boolean =>
+    clock.monotonic() < (usedUntil.get(server) ?? -Infinity);
+  const use = (server: SourceKey, forMs = day): void => {
+    usedUntil.set(server, clock.monotonic() + forMs);
   };
   const isDue = (server: SourceKey): boolean =>
-    !tried.has(server) &&
-    !isBegunToday(server) &&
-    !accountsOn(server).some((id) => isFresh(builtAt(id)));
+    !tried.has(server) && !isUsed(server) && !accountsOn(server).some((id) => isFresh(builtAt(id)));
 
   /** The one to prepare, of accounts in the order that decides between equals. */
   function chosen(ids: readonly AccountId[]): AccountId | undefined {
@@ -182,7 +184,7 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
 
   /** Follows no more. `ensure` may be on its way: it can have started the build, so the day is used. */
   function interrupt({ server, phase }: Step): void {
-    if (phase.at === 'waiting' && phase.from <= clock.now()) begun.set(server, clock.monotonic());
+    if (phase.at === 'waiting' && phase.from <= clock.now()) use(server);
     step = null;
     indexes.leave('section');
   }
@@ -202,13 +204,15 @@ export function createSectionBuilds(deps: SectionBuildsDeps): SectionBuilds {
       return;
     }
     step.phase = phase;
+    const dayLeftMs = phase.at === 'gave-up' ? phase.dayLeftMs : undefined;
     const isAway =
       phase.at === 'gave-up' &&
+      dayLeftMs === undefined &&
       (phase.error === 'COMPANION_UNAVAILABLE' || phase.error === 'DEVICE_OFFLINE');
     const isBegun =
       phase.at === 'running' ||
       (phase.at === 'gave-up' && (!isAway || phase.mayHaveStarted === true));
-    if (isBegun && !isBegunToday(server)) begun.set(server, clock.monotonic());
+    if (isBegun && !isUsed(server)) use(server, dayLeftMs);
     if (phase.at === 'waiting' || phase.at === 'running') return;
     tried.add(server);
     if (isAway) isWanted = false;

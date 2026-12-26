@@ -9,7 +9,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
 | `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
 | `GET /api/v1/handoff/sessions/:code` | The TV, with `X-Poll-Token`: 204 while nothing has come, then 200 with the envelope, once; 404 otherwise |
-| `POST /api/v1/index/builds` | An account's `{ type, config, secrets }`: 202 a build runs, 200 `ready` or `failed`; 503 while another account's build runs |
+| `POST /api/v1/index/builds` | An account's `{ type, config, secrets }`: 202 a build runs, 200 `ready` or `failed`; 503 while another account's build runs. With `onceADay: true`, when nobody asked for it (`US-72`): 409 with `Retry-After` when the provider's server had its build of the day |
 | `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
 | `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 | `POST /api/v1/index/:indexId/search` | A `SearchRequest`: 200 with `SearchResults`; 404 when there is no index |

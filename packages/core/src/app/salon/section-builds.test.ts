@@ -2,7 +2,7 @@
 // ADR-0024 §6), over the search's real service and its fake companion
 // (../search/account-indexes.test-support.ts). Invented accounts only.
 import { describe, expect, it } from 'vitest';
-import type { AccountId, SourceKey } from '../../domain/index.ts';
+import { appError, type AccountId, type SourceKey } from '../../domain/index.ts';
 import {
   derived,
   writable,
@@ -45,24 +45,26 @@ function setup(
   };
   move();
   const listeners: { readonly event: LifecycleEvent; readonly run: () => void }[] = [];
-  const builds = createSectionBuilds({
-    accounts: t.accounts,
-    account: t.account,
-    view: { together, takingPart: derived([t.accounts], ([all]) => all.map((one) => one.id)) },
-    indexes: t.indexes,
-    capabilities: t.capabilities,
-    playback: t.playback,
-    lifecycle: {
-      on(event, run) {
-        listeners.push({ event, run });
-        return () => undefined;
+  const again = () =>
+    createSectionBuilds({
+      accounts: t.accounts,
+      account: t.account,
+      view: { together, takingPart: derived([t.accounts], ([all]) => all.map((one) => one.id)) },
+      indexes: t.indexes,
+      capabilities: t.capabilities,
+      playback: t.playback,
+      lifecycle: {
+        on(event, run) {
+          listeners.push({ event, run });
+          return () => undefined;
+        },
       },
-    },
-    haveSameLists: (a: AccountId, b: AccountId) =>
-      same.some(([one, other]) => [a, b].includes(id(one)) && [a, b].includes(id(other))),
-    clock: t.time.clock,
-    log: t.log,
-  });
+      haveSameLists: (a: AccountId, b: AccountId) =>
+        same.some(([one, other]) => [a, b].includes(id(one)) && [a, b].includes(id(other))),
+      clock: t.time.clock,
+      log: t.log,
+    });
+  const builds = again();
   /** The section is opened for `ms` (3 s: long enough to be noted) and left; then `quietMs` go by. */
   async function visit(ms = 3 * SECOND, quietMs = 0): Promise<void> {
     const leave = builds.open();
@@ -73,6 +75,8 @@ function setup(
   return {
     ...t,
     builds,
+    /** As after a new start of the app: it knows nothing of what was begun. */
+    again,
     together,
     visit,
     fire(event: LifecycleEvent): void {
@@ -205,6 +209,19 @@ describe('once it is disposed of', () => {
 });
 
 describe('once a day a server', () => {
+  it.each([
+    ['a 502', appError('COMPANION_UNAVAILABLE', 'search', { httpStatus: 502 })],
+    ['a device that is offline', appError('DEVICE_OFFLINE', 'search')],
+  ])('%s began nothing, and the next opening asks', async (_, error) => {
+    const t = setup([1, 2]);
+    t.companion.notReached = error;
+    await t.visit(3 * SECOND, 10 * MINUTE);
+    expect(t.companion.asked).toEqual(['ensure 1']);
+    t.companion.notReached = undefined;
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([1, 2]);
+  });
+
   it('a build whose answer is lost is the day’s', async () => {
     const t = setup([1]);
     t.companion.losesAnswers = true;
@@ -276,6 +293,49 @@ describe('the other devices', () => {
     expect(t.indexes.refOf(id(1))?.builtAt).toBe(
       t.time.clock.now() - 10 * HOUR - 3 * MINUTE - 3 * SECOND,
     );
+  });
+
+  it('a server that one of them used has had its day here too, for as long as is left of it', async () => {
+    const t = setup([1, 2, 3], { 2: 1 });
+    t.companion.serverOf = (n) => (n === 3 ? 3 : 1);
+    // Another device's section, for the second account; a film stopped it there.
+    void t.companion.ensure({
+      ...{ type: 'xtream', config: {}, secrets: { username: 'USER2', password: 'PASS2' } },
+      onceADay: true,
+    });
+    await t.time.run(SECOND);
+    void t.companion.cancel(indexOf(2));
+    await t.time.run(HOUR);
+    // The next server has its turn at once.
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([2, 3]);
+    expect(t.companion.asked.filter((what) => what === 'ensure 1')).toHaveLength(1);
+    // Not asked again while it lasts, and at once after it.
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.asked.filter((what) => what === 'ensure 1')).toHaveLength(1);
+    await t.time.run(23 * HOUR - 5 * MINUTE);
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([2, 3, 1]);
+  });
+
+  it('after a new start of the app too; what a person asks for in Search is never refused', async () => {
+    const t = setup([1]);
+    t.companion.serverOf = () => 1;
+    await t.visit(3 * SECOND, 2 * MINUTE + 10 * SECOND);
+    t.playback.set(PLAYING);
+    await t.time.run(HOUR);
+    expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1']);
+    t.playback.set(IDLE);
+    t.builds.dispose();
+    const next = t.again();
+    next.open();
+    await t.time.run(10 * MINUTE);
+    expect(t.companion.started).toEqual([1]);
+    expect(t.companion.onceADay).toEqual([1, 1]);
+    t.indexes.follow([id(1)]);
+    await t.time.run(2 * MINUTE);
+    expect(t.companion.started).toEqual([1, 1]);
+    expect(t.companion.onceADay).toEqual([1, 1]);
   });
 
   it('a server whose build runs for one of them is left alone, and another one isn’t', async () => {
