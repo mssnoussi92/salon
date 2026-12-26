@@ -62,7 +62,7 @@ import { hasMenu, TrackSelect, type FileRows, type TrackKind } from '../tracks/t
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { FilmSeek } from './film-seek.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
-import type { MoreMenu } from './more.ts';
+import type { MoreMenu, MoreOptions } from './more.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
@@ -681,13 +681,6 @@ function MoreButton({
 }) {
   const more = useMore(model, useSheets());
   return more === null ? null : <MoreKey more={more} order={order} />;
-}
-
-/** The options sheet (J6; UI-18) in the menu's place, on touch and the laptop. */
-export interface MoreOptions {
-  /** A failure's technical line (05 §4.14.1 Details); null while something plays. */
-  readonly details: string | null;
-  readonly files: FileRows | undefined;
 }
 
 /** ⋯ More's menu on the TV, or the options sheet: null when it would hold nothing. */

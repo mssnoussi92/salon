@@ -22,10 +22,9 @@ import { useTrackMenu, type FileRows, type TrackKind } from '../tracks/track-men
 import { openTrackSheet } from '../tracks/track-sheet.tsx';
 import { readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
-import type { MoreOptions } from './controls.tsx';
 import { openExternal } from './external.ts';
 import styles from './options-sheet.module.css';
-import type { MoreMenu } from './more.ts';
+import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
