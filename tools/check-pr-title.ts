@@ -23,6 +23,7 @@ export const SCOPES: readonly string[] = [
   'core',
   'focus',
   'ui',
+  'platform-android',
   'platform-web',
   'web',
   'launcher',

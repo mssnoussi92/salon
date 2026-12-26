@@ -12,7 +12,7 @@ import { salonPlugin } from './tools/eslint-rules/index.ts';
 
 /** Code that runs on the TVs, the iPhone and desktop browsers (ADR-0013). */
 const DEVICE_CODE = [
-  'packages/{core,focus,ui,platform-web}/src/**/*.{ts,tsx}',
+  'packages/{core,focus,ui,platform-web,platform-android}/src/**/*.{ts,tsx}',
   'apps/web/src/**/*.{ts,tsx}',
 ];
 const TESTS = ['**/*.test.{ts,tsx}', '**/*.spec.ts'];

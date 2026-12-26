@@ -400,6 +400,19 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/platform-android:
+    dependencies:
+      '@salon/core':
+        specifier: workspace:*
+        version: link:../core
+      '@salon/platform-web':
+        specifier: workspace:*
+        version: link:../platform-web
+    devDependencies:
+      '@salon/test-fixtures':
+        specifier: workspace:*
+        version: link:../test-fixtures
+
   packages/platform-web:
     dependencies:
       '@salon/core':

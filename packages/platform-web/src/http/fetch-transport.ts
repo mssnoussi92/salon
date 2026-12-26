@@ -61,8 +61,11 @@ function tooLarge(request: HttpRequest, approxBytes: number): AppFailure {
   return fail('CATEGORY_TOO_LARGE', request.op, { approxBytes });
 }
 
-/** One request from `send()` until its body is read or it fails: the timer and the aborts. */
-class Exchange {
+/**
+ * One request from `send()` until its body is read or it fails: the timer and the aborts. Shared with
+ * the Android app's transport (AND-03), as `readBody` is: one behaviour, one code.
+ */
+export class Exchange {
   readonly signal: AbortSignal;
   private readonly request: HttpRequest;
   private readonly isOnline: () => boolean;
@@ -138,7 +141,7 @@ async function readWhole(response: Response, request: HttpRequest): Promise<stri
   return new TextDecoder().decode(bytes);
 }
 
-async function readBody(
+export async function readBody(
   response: Response,
   request: HttpRequest,
   exchange: Exchange,
