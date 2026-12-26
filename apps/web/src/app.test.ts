@@ -262,8 +262,8 @@ function watchedController() {
 const heading = () =>
   document.querySelector('#app main section[aria-label="Home"]')?.getAttribute('aria-label') ??
   document.querySelector('#app h1')?.textContent;
-/** Live TV's list and its count: under the wall on a laptop (UI-17), the page's own heading on the TV. */
-const liveHeading = () =>
+/** The open category and its count, in Live TV and Movies: under the wall on a laptop (UI-17, UI-15), the page's own heading on the TV. */
+const listHeading = () =>
   (document.querySelector('#app main section > div > h2')?.textContent ?? heading())?.replace(
     /[\u2068\u2069]/g,
     '',
@@ -601,7 +601,7 @@ describe('the saved account (WSK-02)', () => {
     stored.close();
     const started = await start(browser(''), parts);
     started.shell.context.navigation.navigate('/movies');
-    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
     const methods = worker.posted.map((sent) => (sent as { readonly method?: string }).method);
     expect(worker.posted[methods.lastIndexOf('catalogue.items') - 1]).toEqual({
       salonIndexPlace: 1,
@@ -1009,7 +1009,7 @@ describe('Live TV across the accounts (US-67)', () => {
   };
   const openLive = async (started: App, title: string): Promise<void> => {
     started.shell.context.navigation.navigate('/live');
-    await vi.waitFor(() => expect(liveHeading()).toBe(title), FIRST_CHUNK);
+    await vi.waitFor(() => expect(listHeading()).toBe(title), FIRST_CHUNK);
   };
   /** Pages whose AccountIds differ from one account to the next, across reloads too. */
   function pages(): () => Browser {
@@ -1147,7 +1147,7 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
         { worker: () => fakeWorker(answers), storage },
       );
       started.shell.context.navigation.navigate('/live');
-      await vi.waitFor(() => expect(liveHeading()).toMatch(/^Example News/), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toMatch(/^Example News/), FIRST_CHUNK);
       expect(document.querySelector("[data-stage='words']") !== null).toBe(tv);
     },
     15_000,
@@ -1184,10 +1184,10 @@ describe('Movies across the accounts (US-69c)', () => {
     });
     const openMovies = async (): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
-      await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+      await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
     };
     const from = (): HTMLButtonElement | undefined =>
-      [...document.querySelectorAll<HTMLButtonElement>('#app main [aria-haspopup="menu"]')].find(
+      [...document.querySelectorAll<HTMLButtonElement>('#app [aria-haspopup="menu"]')].find(
         (each) => each.textContent?.startsWith('From'),
       );
     await logIn();
@@ -1211,7 +1211,7 @@ describe('Movies across the accounts (US-69c)', () => {
     other?.click();
     await vi.waitFor(() => expect(from()?.textContent).toMatch(/pro•••/));
     expect(page.location.hash).toMatch(/^#\/movies\/c\/9\?acc=[0-9a-f]{32}$/);
-    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'));
+    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'));
   }, 20_000);
 });
 

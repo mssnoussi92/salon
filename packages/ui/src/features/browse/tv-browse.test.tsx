@@ -27,7 +27,7 @@ import {
   type BrowseOptions,
   type FakeCatalogue,
 } from './test-support.tsx';
-import { tvHalf } from './tv-half.ts';
+import { viewOf } from './views.ts';
 
 const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
 
@@ -54,8 +54,7 @@ const stage = (b: Browse, part: string): HTMLElement | null =>
   b.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
 const wall = (b: Browse): string[] =>
   [...(stage(b, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
-const heading = (b: Browse): string | null | undefined =>
-  b.host.querySelector('main h1')?.textContent;
+const heading = (b: Browse): string | undefined => b.heading();
 const name = (b: Browse, index: number): string | null | undefined =>
   b
     .posters()
@@ -64,9 +63,10 @@ const name = (b: Browse, index: number): string | null | undefined =>
 
 describe('who gets it', () => {
   it('the TV’s layout chosen in Settings, and the desktop’s again: the category stays (US-15)', async () => {
-    // The first test of the file: nothing has loaded the TV's half, so it is the screen that asks for it.
-    expect(tvHalf.views.get()).toBeNull();
+    // The first test of the file: nothing has loaded the TV's look, so it is the screen that asks for it.
+    expect(viewOf('tv').views.get()).toBeNull();
     const b = await startBrowse({ catalogue: lists(), uiMode: 'desktop' });
+    b.press('left');
     b.press('down');
     b.press('ok');
     b.press('ok', 'up');
@@ -80,7 +80,7 @@ describe('who gets it', () => {
       await settle();
     };
     await choose('tv');
-    await vi.waitFor(() => expect(tvHalf.views.get()).not.toBeNull());
+    await vi.waitFor(() => expect(viewOf('tv').views.get()).not.toBeNull());
     await settle();
     expect(stage(b, 'words')).not.toBeNull();
     expect([heading(b), b.focused()]).toEqual(['Category 2 · 40 films', 'grid-101-provider']);

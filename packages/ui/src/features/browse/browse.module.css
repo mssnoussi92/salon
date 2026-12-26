@@ -1,17 +1,10 @@
-/* Movies and Series browse (S11; US-26; 05 §3.1–§3.3, §4.7) on the design tokens (UI-02a). Logical
-   longhands only, no flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top, bottom,
-   left and right, the same in both writing directions. The kit's components keep their own look
-   (05 §8.3). The virtualiser's viewport takes its parent's size, so each list sits in an absolutely
-   placed box (.fill) inside a box of a set size.
+/* Movies and Series on the TV (S11; US-26; 05 §3.2, §4.7): what stands in and over the lists. Where its
+   rail and its wall are is shell/tv's (UI-21). Logical longhands only, no flexbox gap, no inset-* (04 §1.6):
+   an absolutely placed box uses top, bottom, left and right, the same in both writing directions. */
 
-   Each list's box adds its ring room (05 §2.8; UI-04's layouts: 8 on the desktop, 0 on touch) on both
-   sides; the toolbar takes the same room back, so its text lines up with the tiles. Where the TV has
-   its rail and its wall is shell/tv's (UI-21); of this file it has what stands in and over them. */
-
+/* A panel in place of the whole screen (05 §4.14). */
 .page {
-  --ring-room: 0.5rem;
-  --rail-inline-size: 15rem;
-  --pane-gap: var(--space-6);
+  --ring-room: 1rem;
 
   display: flex;
   flex-direction: column;
@@ -22,31 +15,7 @@
   padding-inline-end: var(--page-margin-inline);
 }
 
-:root[data-ui='tv'] .page {
-  --ring-room: 1rem;
-}
-
-:root[data-ui='touch'] .page {
-  --ring-room: 0rem;
-}
-
-/* The rail beside the main column (TV, desktop). The screen's height changes as the header slides, and
-   an inherited value that changes restyles everything under it, each card included: it ends here. */
-.panes {
-  --screen-block-size: initial;
-
-  display: flex;
-  flex: 1 1 auto;
-  min-block-size: 0;
-}
-
-.rail {
-  position: relative;
-  flex: none;
-  inline-size: calc(var(--rail-inline-size) + 2 * var(--ring-room));
-  margin-inline-start: calc(-1 * var(--ring-room));
-}
-
+/* The virtualiser's viewport takes its parent's size: a box inside one of a set size. */
 .fill {
   position: absolute;
   top: 0;
@@ -57,16 +26,6 @@
   right: 0;
 }
 
-/* The gap counts both boxes' ring room; the grid's box runs into the end margin by its own. */
-.main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-inline-size: 0;
-  margin-inline-start: calc(var(--pane-gap) - 2 * var(--ring-room));
-  margin-inline-end: calc(-1 * var(--ring-room));
-}
-
 .mainZone {
   display: flex;
   flex: 1 1 auto;
@@ -74,39 +33,14 @@
   min-block-size: 0;
 }
 
-/* "Action · 1,240 films" and Sort ▾ (05 §4.7); room after Sort for ⋯ and, later, Filter ▾. */
-.toolbar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-block-size: var(--control-height);
-  margin-block-end: var(--space-3);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.title {
+/* The grid fills what is left of the column. */
+.gridArea {
+  position: relative;
   flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  margin-block-start: 0;
-  margin-block-end: 0;
-  font-size: var(--type-title-2-size);
-  font-weight: var(--type-title-2-weight);
-  line-height: var(--type-title-2-line);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-block-size: 0;
 }
 
-.name {
-  color: var(--color-text-primary);
-}
-
-.count {
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-regular);
-}
-
+/* From, Sort ▾ and ⋯ at the end of the wall's line. */
 .tools {
   display: flex;
   flex: none;
@@ -121,275 +55,4 @@
 
 .tools > * + * {
   margin-inline-start: var(--space-3);
-}
-
-/* "From: Backup" where there is nothing to choose (US-69; 05 §4.7): as tall as the switch it stands in
-   for, its words on Sort ▾'s line. */
-.source {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-  min-block-size: var(--control-height);
-  margin-block-start: 0;
-  margin-block-end: 0;
-  color: var(--color-text-secondary);
-  white-space: pre;
-}
-
-.sourceName {
-  overflow: hidden;
-  max-inline-size: 14em;
-  color: var(--color-text-primary);
-  text-overflow: ellipsis;
-}
-
-/* Under All accounts the source shares the toolbar with the title (US-69; 05 §4.7). Only the
-   category's and the account's names give way; the count, Sort ▾ and ⋯ stay whole. Each side starts
-   as wide as what can't be cut, and both grow by as much until the name is whole: a short name leaves
-   its room to the other. */
-.shared {
-  display: grid;
-  grid-template-columns: minmax(min-content, auto) minmax(min-content, auto);
-  justify-content: space-between;
-}
-
-.shared .title {
-  display: grid;
-  grid-template-columns: minmax(0, auto) auto;
-  justify-content: start;
-}
-
-.shared .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.shared .count {
-  white-space: pre;
-}
-
-/* The switch, or its plain words. Its least width keeps the label, the chevron and the padding whole; it
-   is a set one because a flex button counts its whole name, and a button can't be a grid at the
-   engine floor (from Chromium 83). */
-.sourceCell {
-  display: grid;
-  grid-template-columns: minmax(calc(10.5 * var(--type-body-size)), auto);
-  justify-items: end;
-}
-
-.sourceCell > * {
-  max-inline-size: 100%;
-}
-
-.tools > .sourceCell {
-  flex: 0 1 auto;
-}
-
-/* Desktop windows under 1,280 wide: the title and ⋯, then the source and Sort ▾. A font too wide for
-   the second line puts Sort ▾ on a third rather than cut the name to a letter or two. */
-.twoLines {
-  flex: none;
-  margin-block-end: var(--space-3);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.titleLine {
-  align-items: center;
-  min-block-size: var(--control-height);
-}
-
-.choicesLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-block-size: calc(var(--control-height) + var(--space-2));
-}
-
-.choicesLine > * {
-  margin-block-start: var(--space-2);
-}
-
-/* As tall as the switch (a desktop button: a line, its padding, its edges) while it is plain words, so
-   the grid doesn't move when it becomes one on a line of its own. */
-.choicesLine > .sourceCell {
-  flex: 1 1 15rem;
-  justify-items: start;
-  min-block-size: calc(var(--type-body-line) + 2 * var(--space-2) + 2 * var(--edge-width));
-  margin-inline-end: var(--space-3);
-}
-
-/* One line above the grid while it loads (05 §4.15.1). */
-.status {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-block-size: var(--type-body-line);
-  margin-block-start: 0;
-  margin-block-end: var(--space-2);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.status > * {
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-
-/* "The provider is slow to answer." and Cancel (05 §4.15.1). */
-.slow {
-  min-block-size: var(--control-height);
-}
-
-.slowText {
-  flex: 0 1 auto;
-  margin-inline-end: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-/* The grid fills what is left of the column. */
-.gridArea {
-  position: relative;
-  flex: 1 1 auto;
-  min-block-size: 0;
-}
-
-/* A panel in place of the grid, or of the whole screen (05 §4.14). */
-.panelArea {
-  flex: 1 1 auto;
-  min-block-size: 0;
-  overflow-y: auto;
-  padding-block-start: var(--space-5);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-/* The category sheet's list (touch, narrow desktop windows): its height is set from its rows, at
-   most 60vh (the virtualiser needs a set size). */
-.sheetList {
-  position: relative;
-}
-
-/* Touch and narrow desktop windows (05 §4.7 phone): Category ▾ with ⋯ at its line's end, then the
-   count and Sort ▾ on the next line, over the grid. ⋯ never shares the count's line: there it took
-   the count's and Sort ▾'s room (US-63b review). Every control stays on one line: the provider's
-   category name is cut with an ellipsis when its line runs short (05 §3 truncation: the sheet and
-   the button's name keep it whole); the count and Sort ▾ are never cut, and when a wide font leaves
-   them no room side by side, Sort ▾ takes the next line (05 UX-18: a row that doesn't fit wraps). */
-.compactBar {
-  flex: none;
-  margin-block-end: var(--space-3);
-}
-
-.categorySlot {
-  display: flex;
-  align-items: center;
-  margin-block-end: var(--space-2);
-}
-
-.categorySlot > * {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-/* ⋯ (category options, US-63b): its padding keeps it clear of the category's name. */
-.moreSlot {
-  display: flex;
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-2);
-}
-
-.countRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.countLine {
-  flex: 1 0 auto;
-  margin-block-start: 0;
-  margin-block-end: 0;
-  margin-inline-end: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-  white-space: nowrap;
-}
-
-/* "From: Backup ▾" on a line of its own, over the count's (US-69; 05 §4.7), so a long name has the
-   line's room, and one that becomes a switch when another account answers moves nothing. */
-.sourceSlot {
-  display: flex;
-  flex: 1 0 100%;
-  min-inline-size: 0;
-  margin-block-end: var(--space-2);
-}
-
-.sourceSlot > * {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-/* Sort ▾ at the line's end, alone on its line too. */
-.sortSlot {
-  display: flex;
-  margin-inline-start: auto;
-}
-
-/* Touch, 600 wide or more (a tablet, the Fold opened, a phone on its side; UI-06a): one line,
-   Category ▾ and ⋯, the count, then Sort ▾ at the end, so a short landscape screen keeps its room
-   for the grid. When they don't all fit whole (French, a long name), the count and Sort ▾ take a
-   second line rather than be cut. A narrow desktop window keeps its two lines: its keys go down
-   from Category to Sort. Lines with a top margin inside a bar pulled up by as much: the gap between
-   two lines (no flexbox gap at the engine floor, 03 §1.3). */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
-@media (width >= 600px) {
-  :root[data-ui='touch'] .compactBar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-block-start: calc(-1 * var(--space-2));
-  }
-
-  :root[data-ui='touch'] .categorySlot {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    margin-block-start: var(--space-2);
-    margin-block-end: 0;
-    margin-inline-end: var(--space-4);
-  }
-
-  :root[data-ui='touch'] .countRow {
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    margin-block-start: var(--space-2);
-  }
-
-  /* Under All accounts, always under the Category ▾ line. */
-  :root[data-ui='touch'] .countRow.withSource {
-    flex-basis: 100%;
-  }
-}
-
-/* From ▾ beside the count and Sort ▾ from the width that leaves its name some room (a small phone on
-   its side keeps the three lines). One line whatever the name and the font: only the account's name
-   gives way, so the grid doesn't move when it becomes a switch. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
-@media (width >= 800px) {
-  :root[data-ui='touch'] .countRow.withSource {
-    flex-wrap: nowrap;
-  }
-
-  :root[data-ui='touch'] .sourceSlot {
-    flex: 0 1 auto;
-    margin-block-end: 0;
-    margin-inline-end: var(--space-4);
-  }
-
-  :root[data-ui='touch'] .withSource .sortSlot {
-    flex: none;
-  }
 }

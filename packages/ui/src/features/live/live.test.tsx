@@ -23,7 +23,7 @@ import { SLOW_MS } from './live-view.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
-import styles from './page.module.css';
+import frame from './frame.module.css';
 import {
   ACCOUNT,
   cached,
@@ -568,7 +568,7 @@ describe('mouse and touch', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
       configurable: true,
       get(this: HTMLElement): number {
-        return this.getAttribute('data-focus-id')?.endsWith('live-categories') === true ? 200 : 0;
+        return this.getAttribute('data-focus-id')?.endsWith('categories-sheet') === true ? 200 : 0;
       },
     });
     vi.stubGlobal('innerHeight', 915);
@@ -581,7 +581,7 @@ describe('mouse and touch', () => {
     });
     openAll(l);
     await settle();
-    const box = (): HTMLElement | null => byClass(dialog() ?? document, styles, 'sheetList');
+    const box = (): HTMLElement | null => byClass(dialog() ?? document, frame, 'sheetList');
     // 90% of the window, less the handle, the header and the filter field.
     expect(box()?.style.blockSize).toBe('623px');
     type('1');
@@ -621,7 +621,7 @@ describe('mouse and touch', () => {
     };
     // The sheet opens on the selected category (Category 1); Category 90 is chosen by keys.
     await open();
-    expect(l.focused()).toBe('live-categories.list');
+    expect(l.focused()).toBe('categories-sheet.list');
     expect(l.index()).toBe(0);
     for (let i = 0; i < 89; i += 1) l.press('down');
     l.press('ok');
@@ -646,7 +646,7 @@ describe('mouse and touch', () => {
     // The matches of a new filter start at the top, wherever the last filter's focus was.
     type('ategory');
     expect(rendered()).toContain(0);
-    sync(() => l.engine.focus('live-categories.found'));
+    sync(() => l.engine.focus('categories-sheet.found'));
     expect(l.index()).toBe(89);
     expect(rendered()).not.toContain(0);
     type('');
@@ -664,7 +664,7 @@ describe('mouse and touch', () => {
     expect(dialog()).toBeNull();
     expect(l.heading()).toContain('Category 145');
     await open();
-    expect(l.focused()).toBe('live-categories.list');
+    expect(l.focused()).toBe('categories-sheet.list');
     expect(l.index()).toBe(144);
     expect(rendered()).toContain(144);
   }, 30_000);
