@@ -4,7 +4,7 @@
 |---|---|
 | Milestone, size, lane | The new look (07 §6.1), third wave; S; L6 (`features/{settings,home}`) and the root (`apps/web`) |
 | Reviewer | A different agent, for L6 and L5 (the root) |
-| Status | In progress (PR #241) |
+| Status | Merged (PR #241); the review's points in a pull request of their own |
 | Depends on | `CORE-11e` (the last channel), `UI-19b` (Settings), both on `main` |
 
 **Goal.** A household that watches one channel most evenings turns the TV on and it plays: J14 (OD-22), `PERS-05`.
