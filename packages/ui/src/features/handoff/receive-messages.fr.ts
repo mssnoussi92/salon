@@ -32,6 +32,12 @@ export const receiveFr = {
     plural('fr', n, { one: '# compte reçu', other: '# comptes reçus' }),
   'handoff.receive.choose.one': 'Le garder sur cette TV ?',
   'handoff.receive.choose.many': 'Choisissez ceux à garder sur cette TV.',
+  'handoff.receive.itself.one': 'Cette TV le garde dès qu’il est vérifié.',
+  'handoff.receive.itself.many': 'Cette TV les garde dès qu’ils sont vérifiés.',
+  'handoff.receive.itself.kept': (n: number, names: string) =>
+    `${plural('fr', n, { one: '# compte gardé sur cette TV', other: '# comptes gardés sur cette TV' })} : ${names}. Pour en retirer un : Réglages → Comptes.`,
+  'handoff.receive.itself.others': (names: string, n: number) =>
+    `${names} et ${plural('fr', n, { one: '# autre', other: '# autres' })}`,
   'handoff.receive.list': 'Comptes reçus',
   'handoff.receive.all': 'Tous',
   'handoff.receive.result.checking': 'Vérification…',

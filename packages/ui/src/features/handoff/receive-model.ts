@@ -8,6 +8,8 @@
 //   the language step once when the account in use changed to a server with no choice yet (US-63
 //   AC1), else the screen below (Accounts, Home), past the account form if S04 came from it, and
 //   Home rather than Welcome.
+// - A TV without any account keeps them without a press (J11; ADR-0012 §8.1): the notice says how many
+//   and which, long enough to read it over Home, and the language step is skipped.
 // - Back asks first once accounts came and some aren't kept (05 §4.3.1, §4.16): the view asks.
 // No I/O of its own, and nothing here holds a credential: CORE-17's rows hold none.
 import type { HandoffReceiver, KeepOutcome, ReceiveState } from '@salon/core/app';
@@ -16,7 +18,10 @@ import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/port
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { HOME_ROUTE, pathAfterAccountSaved } from '../languages/first-run.ts';
 import type { ReceiveDeps } from './receive-types.ts';
-import { toastText } from './receive-words.ts';
+import { keptByItselfText, toastText } from './receive-words.ts';
+
+/** The notice of what was kept without a press: it has names to read. */
+const KEPT_NOTICE_MS = 10_000;
 
 export interface ReceiveModel extends ScreenModel {
   /** The receiver's state; `opening` while its chunk loads. */
@@ -40,6 +45,10 @@ export interface ReceiveModel extends ScreenModel {
    * whole; null otherwise.
    */
   keep(): Promise<AppError | null>;
+  /** Keep without a press, once every check is over (`byItself`); resolves as `keep`. */
+  keepByItself(): Promise<AppError | null>;
+  /** Back asks its question: from now on nothing is kept without a press. */
+  waitForKeep(): void;
   /** Accounts came and some aren't kept: Back asks "Leave without keeping them?" first. */
   asksBeforeLeaving(): boolean;
   /** Back without asking (the question's Leave, ‹ Back before anything came). */
@@ -96,17 +105,29 @@ export function createReceiveModel(
     if (!popped || nav.path.get() === deps.welcome) nav.reset(HOME_ROUTE);
   }
 
-  async function after(outcome: KeepOutcome): Promise<AppError | null> {
-    const text = toastText(outcome, ctx.i18n.translator.get());
-    if (text !== null) ctx.overlays.showToast({ text });
+  /** The names of what was kept, as the rows show them. */
+  function keptNames(): readonly string[] {
+    const now = state.get();
+    return now.phase === 'received'
+      ? now.accounts.filter((row) => row.kept).map((row) => row.nickname)
+      : [];
+  }
+
+  async function after(outcome: KeepOutcome, byItself: boolean): Promise<AppError | null> {
+    const words = ctx.i18n.translator.get();
+    const text = byItself ? keptByItselfText(keptNames(), words) : toastText(outcome, words);
+    if (text !== null) {
+      ctx.overlays.showToast(byItself ? { text, durationMs: KEPT_NOTICE_MS } : { text });
+    }
     // A row that couldn't be saved stays, with why; the rest are kept (03 §4.7).
     if (outcome.failed > 0) return null;
     if (outcome.openError !== null) {
       ctx.navigation.navigate(deps.accounts, { replace: true });
       return outcome.openError;
     }
-    // The account in use changed: its server may need the language step, once (US-63 AC1).
-    if (outcome.opened !== null) {
+    // The account in use changed: its server may need the language step, once (US-63 AC1). Not at
+    // a first start that asked nothing: the defaults hold (J11).
+    if (outcome.opened !== null && !byItself) {
       const path = await pathAfterAccountSaved(ctx.services.languages);
       if (disposed) return null;
       if (path !== HOME_ROUTE) {
@@ -116,6 +137,18 @@ export function createReceiveModel(
     }
     goBack();
     return null;
+  }
+
+  async function save(byItself: boolean): Promise<AppError | null> {
+    if (receiver === null) return null;
+    let outcome: KeepOutcome | null;
+    try {
+      outcome = await (byItself ? receiver.keepByItself() : receiver.keep());
+    } catch (caught) {
+      // keepAll answers per account; a rejection is the store's whole write: said in a dialog.
+      return disposed ? null : toAppError(caught, 'save-account');
+    }
+    return outcome === null || disposed ? null : after(outcome, byItself);
   }
 
   load();
@@ -139,17 +172,9 @@ export function createReceiveModel(
     tickAll: (on) => receiver?.tickAll(on),
     tickOffer: (key, on) => receiver?.tickOffer(key, on),
     checkAgain: () => receiver?.checkAgain(),
-    async keep() {
-      if (receiver === null) return null;
-      let outcome: KeepOutcome | null;
-      try {
-        outcome = await receiver.keep();
-      } catch (caught) {
-        // keepAll answers per account; a rejection is the store's whole write: said in a dialog.
-        return disposed ? null : toAppError(caught, 'save-account');
-      }
-      return outcome === null || disposed ? null : after(outcome);
-    },
+    keep: () => save(false),
+    keepByItself: () => save(true),
+    waitForKeep: () => receiver?.waitForKeep(),
     asksBeforeLeaving() {
       const now = state.get();
       return now.phase === 'received' && now.accounts.some((row) => !row.kept);

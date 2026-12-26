@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import { fail, type AccountId, type AccountStatus } from '../../domain/index.ts';
+import { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
 import {
   ACTIVE,
   HOUR,
@@ -693,6 +694,104 @@ describe('Keep (US-05 AC11; ADR-0012 §8)', () => {
     receiver.dispose();
     await expect(keeping).resolves.toMatchObject({ saved: 1 });
     expect(h.t.session.accounts.get()).toHaveLength(1);
+  });
+});
+
+describe('a TV without any account keeps them without a press (US-05 AC9; ADR-0012 §8.1)', () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      sentAccount(`USER${String(i)}`, i % 2 === 0 ? SERVER : OTHER_SERVER, `Phone ${String(i)}`),
+    );
+
+  for (const n of [1, 3, HANDOFF_MAX_ACCOUNTS]) {
+    it(`${String(n)}: once each has answered Active, all are kept and the first is in use`, async () => {
+      const h = await setupHandoff();
+      const receiver = await received(h, ...many(n));
+      await h.pass(1_000);
+      expect(listOf(receiver)).toMatchObject({ byItself: true, counts: { answered: n } });
+      expect(h.t.session.accounts.get()).toEqual([]);
+      const done = await receiver.keepByItself();
+      expect(done).toMatchObject({ saved: n, updated: 0, failed: 0, openError: null });
+      expect(h.t.session.accounts.get()).toHaveLength(n);
+      expect(h.t.session.active.get()?.id).toBe(done?.first);
+      await expect(receiver.keepByItself()).resolves.toBeNull();
+      receiver.dispose();
+    });
+  }
+
+  it('keeps nothing before the last answer, nor once the screen has closed', async () => {
+    const h = await setupHandoff();
+    h.answers = { USER1: null };
+    const receiver = await received(h, ...many(2));
+    expect(listOf(receiver).byItself).toBe(true);
+    await expect(receiver.keepByItself()).resolves.toBeNull();
+    receiver.dispose();
+    h.checks.get('USER1')?.resolve(ACTIVE);
+    await flush();
+    await expect(receiver.keepByItself()).resolves.toBeNull();
+    expect(h.t.session.accounts.get()).toEqual([]);
+  });
+
+  it('waits for Keep when one needs a decision, also after Check again', async () => {
+    const odd: AccountStatus = { ...ACTIVE, state: 'unknown', rawState: 'Paused' };
+    for (const answer of [EXPIRED, REFUSED, NO_ANSWER, odd]) {
+      const h = await setupHandoff();
+      h.answers = { USER1: answer };
+      const receiver = await received(h, ...many(3));
+      await h.pass(1_000);
+      expect(listOf(receiver)).toMatchObject({ byItself: false, counts: { answered: 3 } });
+      h.answers = {};
+      receiver.checkAgain();
+      await h.pass(1_000);
+      expect(listOf(receiver).byItself).toBe(false);
+      await expect(receiver.keepByItself()).resolves.toBeNull();
+      expect(h.t.session.accounts.get()).toEqual([]);
+      receiver.dispose();
+    }
+  });
+
+  it('waits for Keep once a tick was changed, or Back asked its question', async () => {
+    for (const decide of ['tick', 'back'] as const) {
+      const h = await setupHandoff();
+      h.answers = { USER1: null };
+      const receiver = await received(h, ...many(2));
+      if (decide === 'back') receiver.waitForKeep();
+      else {
+        receiver.tick('0', false);
+        receiver.tick('0', true);
+      }
+      h.checks.get('USER1')?.resolve(ACTIVE);
+      await flush();
+      expect(listOf(receiver)).toMatchObject({ byItself: false, counts: { ticked: 2 } });
+      await expect(receiver.keepByItself()).resolves.toBeNull();
+      await expect(receiver.keep()).resolves.toMatchObject({ saved: 2 });
+      receiver.dispose();
+    }
+  });
+
+  it('a TV that has an account asks, as before', async () => {
+    const h = await setupHandoff();
+    await h.save('Trial Monday', 'OLD');
+    const receiver = await received(h, ...many(1));
+    expect(listOf(receiver).byItself).toBe(false);
+    await expect(receiver.keepByItself()).resolves.toBeNull();
+    expect(h.t.session.accounts.get()).toHaveLength(1);
+    receiver.dispose();
+  });
+
+  it('an account saved meanwhile: nothing is kept, and the list says which one it is', async () => {
+    const h = await setupHandoff();
+    const receiver = await received(h, ...many(2));
+    await h.pass(1_000);
+    expect(listOf(receiver).byItself).toBe(true);
+    const id = await h.save('Typed here', 'USER0');
+    await expect(receiver.keepByItself()).resolves.toBeNull();
+    expect(h.t.session.accounts.get()).toHaveLength(1);
+    expect(listOf(receiver)).toMatchObject({ byItself: false, saving: false });
+    expect(rowOf(receiver, 0).updates).toBe(id);
+    expect(rowOf(receiver, 1).updates).toBeNull();
+    await expect(receiver.keep()).resolves.toMatchObject({ saved: 1, updated: 1 });
+    receiver.dispose();
   });
 });
 
