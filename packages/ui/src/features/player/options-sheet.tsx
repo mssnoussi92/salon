@@ -1,23 +1,23 @@
 // The options sheet of what is on screen (J6, J7; UI-18; 05 §4.11.1, §4.11.3): ⋯ More, and Right on a channel on
 // the laptop. The favourite first, with the focus (an episode's is its series); a channel's sound and
-// subtitles on the laptop (elsewhere they are keys of their own); Sources, a row that opens the list of the
-// accounts, so that none is asked before it is opened; another app or the stream's link; then the
-// channel's evening, or a failure's details, which take no focus. It closes with Back, and by itself 10 s
-// after the last press.
+// subtitles on the laptop and, in one row, on the TV (elsewhere they are keys of their own); Sources, a row
+// that opens the list of the accounts, so that none is asked before it is opened, or on the TV a heading over
+// a row for each (./options-sources.tsx); another app or the stream's link; then the channel's evening, or a
+// failure's details, which take no focus. It closes with Back, and by itself 10 s after the last press.
+// On the TV CH± zap on while it is open: it is then the next channel's.
 import { chosenOf } from '@salon/core/app';
-import { splitItemKey, type Programme } from '@salon/core/domain';
+import { splitItemKey } from '@salon/core/domain';
 import { writable, type Unsubscribe } from '@salon/core/ports';
 import { useEffect, useMemo } from 'preact/hooks';
-import { cx } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
-import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { Evening, TV_LINES } from '../live/channel-sheet.tsx';
+import { eveningOf, isTonight } from '../live/evening.ts';
 import { useTrackMenu, type FileRows, type TrackKind } from '../tracks/track-menu.tsx';
 import { openTrackSheet } from '../tracks/track-sheet.tsx';
 import { readCategories } from '../movie-detail/categories.ts';
@@ -26,45 +26,33 @@ import { openExternal } from './external.ts';
 import styles from './options-sheet.module.css';
 import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
+import { zapKey } from './keys.ts';
+import { useSourceRows } from './options-sources.tsx';
 import { openSourcesSheet } from './sources-sheet.tsx';
 
 const SHEET_ID = 'player-options';
 const TITLE_ID = `${SHEET_ID}-title`;
 /** As the channel list (US-21 AC4). */
 const IDLE_MS = 10_000;
-/** The evening's lines at most (05 §4.6). */
-const LINES = 8;
-/** "Tonight" from this hour, "Today" before (05 §2.17). */
-const TONIGHT_HOUR = 18;
+/**
+ * The TV's sheet in design px (05 §2.16, §2.17): the height under its title, a row with the space after it, the
+ * space and the heading over a group, the space over one without, the evening's first line and the others.
+ */
+const TV = { room: 870, row: 104, heading: 74, space: 32, first: 74, line: 42 };
+
+/** How many lines of the evening stand whole under `groups`: it takes no focus, so nothing scrolls to one. */
+function linesUnder(groups: readonly SideSheetGroup[]): number {
+  const taken = groups.reduce(
+    (sum, { rows = [], heading }) =>
+      sum + rows.length * TV.row - 12 + (heading === undefined ? TV.space : TV.heading),
+    -TV.space,
+  );
+  const left = TV.room - taken - TV.heading - TV.first;
+  return left < 0 ? 0 : Math.min(TV_LINES, 1 + Math.floor(left / TV.line));
+}
 
 const NEVER = writable(false);
 const NO_NAME = writable<string | null>(null);
-
-/** What is on now and after, in order. */
-const eveningOf = (
-  programmes: readonly Programme[] | undefined,
-  now: number,
-): readonly Programme[] =>
-  (programmes ?? [])
-    .filter(({ start, end }) => end > start && end > now)
-    .sort((a, b) => a.start - b.start)
-    .slice(0, LINES);
-
-function Evening(props: { readonly lines: readonly Programme[]; readonly now: number }) {
-  const { t, format } = useTranslator();
-  return (
-    <ul class={styles.evening}>
-      {props.lines.map(({ title, start, end }) => (
-        <li key={start} class={cx(styles.line, start <= props.now && styles.now)}>
-          <span class={cx(styles.hours, UTILITY_CLASSES.tabularNums)}>
-            {t('live.span', format.time(start), format.time(end))}
-          </span>
-          <ProviderText as="span" text={title} class={styles.programme} />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Closes the sheet 10 s after the last press, finger or move of the mouse. */
 function useIdleClose(close: () => void): void {
@@ -140,12 +128,15 @@ function OptionsSheet(props: {
   const favourite = useStore(own?.on ?? NEVER);
   useIdleClose(close);
   const now = app.clock.now();
-  const evening = eveningOf(channel?.nowNext, now);
   /** The sheet goes, then `act` opens what the row leads to. */
   const then = (act: () => void) => () => {
     menu.chosen(act);
     close();
   };
+
+  const tv = model.uiMode === 'tv';
+  const listed = several && sources?.listable() === true;
+  const accounts = useSourceRows(SHEET_ID, model, listed && tv ? sources : null, then);
 
   const rows: SideSheetRow[] = [];
   if (guide?.stars === true) {
@@ -164,9 +155,24 @@ function OptionsSheet(props: {
       onPress: then(() => void own.toggle()),
     });
   }
+  if (tv && model.live && (audio.shown || text.shown)) {
+    rows.push({
+      id: 'tracks',
+      icon: 'audio',
+      label: t('tracks.settings.title'),
+      value: (audio.shown ? audio : text).value.text,
+      onPress: then(() =>
+        openTrackSheet(app.overlays, {
+          kind: audio.shown ? 'audio' : 'text',
+          tracks: model.tracks,
+          onChoose: (chosen) => model.chooseTrack(chosen),
+        }),
+      ),
+    });
+  }
   const track = (kind: TrackKind, icon: 'audio' | 'subtitles', on: typeof audio): void => {
     // On touch they are keys at the top; a film has them among its own on the laptop.
-    if (model.uiMode === 'touch' || !model.live || details !== null || !on.shown) return;
+    if (model.uiMode !== 'desktop' || !model.live || details !== null || !on.shown) return;
     rows.push({
       id: icon,
       icon,
@@ -183,7 +189,7 @@ function OptionsSheet(props: {
   };
   track('audio', 'audio', audio);
   track('text', 'subtitles', text);
-  if (several && sources?.listable() === true) {
+  if (listed && !tv) {
     rows.push({
       id: 'sources',
       icon: 'sources',
@@ -192,27 +198,32 @@ function OptionsSheet(props: {
       onPress: then(() => openSourcesSheet(app.overlays, model)),
     });
   }
+  const ways: SideSheetRow[] = [];
   for (const kind of kinds) {
     const link = kind === 'copy-link';
-    rows.push({
+    ways.push({
       id: link ? 'link' : 'app',
       icon: link ? 'copy' : 'external-app',
       label: t(link ? 'link.copy' : 'link.app'),
       onPress: then(() => openExternal(model, app, kind)),
     });
   }
-  const tonight = new Date(now).getHours() >= TONIGHT_HOUR;
-  const groups: SideSheetGroup[] = [
-    { id: 'rows', rows },
+  const groups: SideSheetGroup[] = [{ id: 'rows', rows: listed && tv ? rows : [...rows, ...ways] }];
+  if (listed && tv) {
+    groups.push({ id: 'sources', heading: t('player.options.sources'), rows: accounts });
+    if (ways.length > 0) groups.push({ id: 'ways', rows: ways });
+  }
+  const evening = eveningOf(channel?.nowNext, now, tv ? linesUnder(groups) : undefined);
+  groups.push(
     // With words in it, the kit makes it a side sheet, never a popover over the picture.
     evening.length === 0
       ? { id: 'evening', body: null }
       : {
           id: 'evening',
-          heading: t(tonight ? 'player.options.tonight' : 'player.options.today'),
-          body: <Evening lines={evening} now={now} />,
+          heading: t(isTonight(now) ? 'player.options.tonight' : 'player.options.today'),
+          body: <Evening lines={evening} tv={tv} />,
         },
-  ];
+  );
   if (details !== null) {
     groups.push({
       id: 'details',
@@ -236,6 +247,7 @@ function OptionsSheet(props: {
           }
         : {})}
       groups={groups}
+      onAction={(event) => (tv ? zapKey(model, event, false) : undefined)}
       onClose={close}
     />
   );

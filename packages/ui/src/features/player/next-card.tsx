@@ -17,6 +17,7 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { codeOf } from '../series-detail/episodes.ts';
+import { useEpisodeName } from './episode-name.ts';
 import { useFilmsBeside } from './film-steps.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
@@ -113,21 +114,19 @@ function Card(
 function EpisodeCard(props: CardProps) {
   const { model } = props;
   const { t, format } = useTranslator();
+  const nameOf = useEpisodeName(model);
   const next = useStore(model.next);
   const seconds = useStore(model.autoplay?.card ?? NO_CARD);
   if (next === null || seconds === null) return null;
-  const spoken = codeOf(next.episode);
-  const { season, number } = next.episode;
-  // "S2 E5", in French "S2 É5": on the TV with its own pull request (UI-18).
-  const code =
-    model.uiMode === 'tv'
-      ? spoken
-      : t('player.next.code', format.number(season), format.number(number));
   const { name } = next.ctx.item;
   return (
     <Card
       {...props}
-      title={t('player.next.title', code, name === spoken ? '' : name)}
+      title={t(
+        'player.next.title',
+        nameOf(next.episode),
+        name === codeOf(next.episode) ? '' : name,
+      )}
       text={t('player.card.starts', format.number(seconds))}
       actions={[
         {

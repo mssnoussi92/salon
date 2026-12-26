@@ -273,8 +273,8 @@ export type SalonReadState<Row> =
       readonly waiting?: number;
       /**
        * The rows under a year (`SalonEntryTitles`), beside the entry's own `narrowBy`: the themes whose
-       * genres its indexes have counted. They come once, all together, after the first cards. Absent:
-       * none, or not known yet, or no index says it.
+       * genres its indexes have counted. They come once, all together, with the first cards or later in
+       * the same visit, also when the lists were first. Absent: none, or not known yet, or no index says it.
        */
       readonly narrowBy?: readonly SalonRow[];
     }

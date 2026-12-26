@@ -76,7 +76,7 @@ export const liveFr = {
     `${isolate(name)} n’est plus dans la liste. Ses chaînes restent dans la recherche et dans les catégories du fournisseur. Réglages → Contenu la fait revenir.`,
   'live.salon.hidden.unsaved': (name: string) =>
     `Cet appareil n’a pas pu enregistrer le choix\u202F: ${isolate(name)} reviendra à la prochaine ouverture de la TV en direct.`,
-  'live.salon.read': (read: string, lists: string) => `${read} listes lues sur ${lists}`,
+  'live.salon.read': (read: string, lists: string) => `Listes lues : ${read} sur ${lists}`,
   'live.salon.over': (channels: string) =>
     `${channels} chaînes sont ici. Les autres sont dans les catégories du fournisseur.`,
   'live.salon.count.more': (count: string) => `${count} et plus`,

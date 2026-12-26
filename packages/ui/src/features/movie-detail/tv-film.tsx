@@ -34,10 +34,12 @@ import {
   detailOf,
   filmKey,
   Gone,
-  leadOf,
+  LeadKey,
   neighboursOf,
   useAbout,
   useFilmWall,
+  useFirstKeyFocus,
+  useLead,
   useMoreRows,
   usePlayWords,
   type Neighbours,
@@ -105,8 +107,16 @@ function Keys(props: {
   const { model, item, point, about } = props;
   const playable = useStore(model.playable);
   const external = useExternal(model, item, playable);
-  const rows = useMoreRows({ model, external, playable, point, about });
-  const lead = leadOf(playable, external);
+  const lead = useLead(model, playable, external);
+  const rows = useMoreRows({
+    model,
+    external,
+    lead,
+    point,
+    about,
+    fromStart: lead !== undefined,
+  });
+  useFirstKeyFocus(lead?.id ?? 'play');
   const waits = item === null;
   const play = (
     <Button
@@ -123,23 +133,13 @@ function Keys(props: {
       id="actions"
       layout="row"
       order={0}
-      defaultChild={lead === null ? 'play' : 'external'}
+      defaultChild={lead?.id ?? 'play'}
       class={styles.keys}
     >
-      {lead === null ? (
-        play
-      ) : (
-        <Button
-          id="external"
-          label={t(lead.label)}
-          icon={lead.icon}
-          haspopup="dialog"
-          onPress={lead.press}
-        />
-      )}
+      {lead === undefined ? play : <LeadKey lead={lead} />}
       <FavouriteButton favourite={model.favourite} />
-      {lead !== null && play}
-      {point !== null && (
+      {lead !== undefined && play}
+      {point !== null && lead === undefined && (
         <Button
           id="startover"
           label={t('movie.fromstart')}

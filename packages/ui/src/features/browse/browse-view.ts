@@ -3,7 +3,7 @@
 // and one card for each title (./grouped-model.ts; ADR-0020 §11, §13). The view (./browse-screen.tsx) reads this
 // shape only: a rail of entries, the entry selected, its items. The rail's states are Live TV's
 // (../live/live-view.ts); what is under the rail is ./browse-grid.ts's for both models.
-import type { BadgeIndex, CategoryGroupMember, GroupNote } from '@salon/core/app';
+import type { BadgeIndex, CategoryGroupMember, GroupNote, ReadingState } from '@salon/core/app';
 import type {
   AccountId,
   AppError,
@@ -14,7 +14,7 @@ import type {
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModel } from '../../shell/types.ts';
-import type { LiveEntry, RailState } from '../live/live-view.ts';
+import type { LiveEntry, OtherList, RailState } from '../live/live-view.ts';
 import type { ListChips } from './chips.ts';
 import type { BrowseSection } from './types.ts';
 
@@ -80,11 +80,21 @@ export interface AcrossTitles {
   readonly late: ReadableStore<readonly AccountId[]>;
   /** The account a failure on screen is about (its login, its expiry); null when none shows. */
   readonly failing: ReadableStore<AccountId | null>;
+  /**
+   * Salon's own categories (US-72): how much of the open entry is here, null for Favourites and while
+   * nothing is, and the accounts whose lists aren't all in the rail. The notes are then said in one line.
+   */
+  readonly salon?: {
+    readonly reading: ReadableStore<ReadingState | null>;
+    readonly waiting: ReadableStore<readonly AccountId[]>;
+  };
   /** The switch: the accounts together, or the one category of an account that isn't with them. */
   show(source: SourceChoice): void;
 }
 
 export interface BrowseModel extends ScreenModel {
+  /** Which list it is, and which round of it: another one is another screen (./browse-host.ts). */
+  readonly screen?: string;
   readonly section: BrowseSection;
   readonly rail: ReadableStore<RailState<BrowseEntry>>;
   readonly selected: ReadableStore<BrowseEntry | null>;
@@ -92,6 +102,11 @@ export interface BrowseModel extends ScreenModel {
   /** The selected category's items in the chosen order; empty until they are ready. */
   readonly items: ReadableStore<readonly ItemSummary[]>;
   readonly order: ReadableStore<SortOrder>;
+  /**
+   * Whether the list can be sorted: Salon's own once nothing more comes to it (US-72), and in its own
+   * order first. Absent: always, and first in the provider's.
+   */
+  readonly canSort?: ReadableStore<boolean>;
   /** The grid's focus ID: one per list and order, so each keeps its own place. */
   readonly gridId: ReadableStore<string>;
   /** The library's badges (CORE-11b), null without a library: no markers. */
@@ -106,6 +121,10 @@ export interface BrowseModel extends ScreenModel {
    * category is already chosen (the route's, or the one this section was left on).
    */
   readonly start: 'rail' | 'grid';
+  /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
+  readonly other?: OtherList;
+  /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
+  holdRail?(isOn: boolean): void;
   /** Under All accounts, two or more taking part (US-69); absent: one account's screen. */
   readonly across?: AcrossTitles;
   /** The item's key in its list: focus memory and anchoring follow it. */

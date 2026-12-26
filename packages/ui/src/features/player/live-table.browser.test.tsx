@@ -1,8 +1,9 @@
-// The live player of the phone, the Fold and the laptop in a real Chromium with the real stylesheets
+// The live player in a real Chromium with the real stylesheets
 // (UI-18; 05 §4.11.3, §4.11.4): the table keeps its box, its words' places and the picture's through
 // 20 zaps on slow data; the upright Fold's list and table dim, and the touch that lights them does
-// nothing else; Right opens the options sheet on the favourite; the channel list comes from its edge
-// and never moves the picture; a finger zaps with the rocker. Placeholders only.
+// nothing else; on the laptop Right opens the options sheet on the favourite; the channel list comes from its edge
+// and never moves the picture; a finger zaps with the rocker. The TV's own: tv-live.browser.test.tsx.
+// Placeholders only.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
@@ -16,6 +17,7 @@ import { answer, openLive, playingLive, TRACKS } from './live-table.test-support
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
+import table from './table.module.css';
 import { liveChannels, stopPlayers, trackOptions, type Player } from './test-support.tsx';
 
 beforeAll(async () => {
@@ -38,6 +40,9 @@ const SCREENS = [
   ['touch', 1104, 884],
   ['desktop', 1366, 768],
   ['desktop', 860, 640],
+  ['tv', 1920, 1080],
+  ['tv', 1280, 720],
+  ['tv', 960, 540],
 ] as const;
 
 const find = (p: Player, selector: string): HTMLElement => {
@@ -58,6 +63,8 @@ const box = (element: Element): readonly number[] => {
   const { left, top, right, bottom } = element.getBoundingClientRect();
   return [left, top, right, bottom].map(Math.round);
 };
+
+const LINES = ['times', 'ends', 'clock', 'threadBox', 'next'] as const;
 
 /** Every second channel has a name too long for any line. */
 const NAMES = liveChannels(20).map((channel, i) =>
@@ -81,6 +88,11 @@ describe('one height, always (UI-18): 20 zaps on slow data', () => {
         title: box(part(p, 'title')).filter((_, i) => i % 2 === 1),
         keys: box(part(p, 'liveRow')),
         picture: box(find(p, 'video')),
+        // The end's lines, by their heights: when it ends, the clock on that line, the thread, what is next.
+        lines: LINES.map((name) => {
+          const line = p.host.querySelector(`.${table[name] ?? 'none'}`);
+          return line && box(line).filter((_, i) => i % 2 === 1);
+        }),
       });
       const first = places();
       const seen = new Set<string>();

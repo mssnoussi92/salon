@@ -55,7 +55,8 @@ describe('the slot in the first download', () => {
     const search = {} as SearchService;
     const service = vi.fn<(across: SearchAcross | null) => SearchService>(() => search);
     const dispose = vi.fn<() => void>();
-    const parts: SearchParts = { service, dispose };
+    const home = {} as SearchParts['home'];
+    const parts: SearchParts = { service, home, dispose };
     const create = vi.fn(() => parts);
     const load = vi.fn<LoadSearchParts>(() => Promise.resolve({ createSearchParts: create }));
     if (options.fails === true) {
@@ -65,7 +66,7 @@ describe('the slot in the first download', () => {
     const given: SearchSlotDeps = { ...deps(), across: () => Promise.resolve(shared) };
     return {
       slot: createSearchSlot(given, load),
-      ...{ search, service, dispose, create, load },
+      ...{ search, home, service, dispose, create, load },
       save: () => void (shared = across),
     };
   }
@@ -81,6 +82,15 @@ describe('the slot in the first download', () => {
     expect(s.service.mock.calls).toEqual([[null], [across]]);
     s.slot.dispose();
     expect(s.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('Salon’s own films and series have the accounts’ indexes of the same parts (US-72)', async () => {
+    const s = slot();
+    expect(await s.slot.home()).toBe(s.home);
+    await s.slot.service();
+    expect(s.create).toHaveBeenCalledOnce();
+    s.slot.dispose();
+    await expect(s.slot.home()).rejects.toThrow('stopped');
   });
 
   it('a chunk that did not load rejects, and the next opening tries again', async () => {

@@ -3,6 +3,8 @@
 import type { PlayerParts } from './parts.ts';
 
 export interface ScreenParts extends PlayerParts {
-  /** The controls of the phone, the Fold and the laptop. */
+  /** The controls on their table: a channel's everywhere, a film's but on the TV. */
   table?: typeof import('./table-part.ts');
+  /** The TV's channel list paints its rows. */
+  rows?: typeof import('../live/tv-rows.tsx');
 }

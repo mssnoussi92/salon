@@ -3,12 +3,21 @@
 // a library's choices are read. The same list then comes back with the same row at its start, and the
 // focus on the row it was on, unless the person has gone elsewhere meanwhile. Used by every look: the
 // focus is enough where the view follows it (the TV).
+import type { ReadableStore } from '@salon/core/ports';
 import type { FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { IndexRange } from '../../virtual/window.ts';
-import type { LiveEntry, LiveTv } from './live-view.ts';
+
+/** The list, whatever its rows are: Live TV's channels, Movies' posters. */
+interface KeptList<R> {
+  readonly list: ReadableStore<{ readonly s: string }>;
+  readonly listId: ReadableStore<string>;
+  readonly channels: ReadableStore<readonly R[]>;
+  readonly keyOf: (row: R) => string;
+  readonly entryIndex: () => number;
+}
 
 interface Place {
   readonly listId: string;
@@ -32,8 +41,8 @@ export interface KeptPlace {
  * `shown`: the rows are there. `toTop`: puts the row of this index first on screen, at once; absent where
  * the view follows the focus.
  */
-export function useKeptPlace<E extends LiveEntry, R>(
-  model: LiveTv<E, R>,
+export function useKeptPlace<R>(
+  model: KeptList<R>,
   shown: boolean,
   toTop?: (index: number) => void,
 ): KeptPlace {

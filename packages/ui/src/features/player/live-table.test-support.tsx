@@ -89,6 +89,8 @@ export interface LiveScene {
   readonly channels?: readonly ItemSummary[];
   /** Another app or the stream's link, as the device offers them. */
   readonly externals?: readonly ('copy-link' | 'android-intent')[];
+  /** Told each time the accounts are asked for the channel (Sources). */
+  readonly asked?: () => void;
 }
 
 /** Channel 14 of 11 to 30, handed over by Live TV; it starts. */
@@ -133,7 +135,10 @@ export async function openLive(scene: LiveScene): Promise<Player> {
       accounts: writable(views),
       lineOf,
       listWith,
-      list: () => null,
+      list: () => {
+        scene.asked?.();
+        return null;
+      },
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
       leave: () => undefined,

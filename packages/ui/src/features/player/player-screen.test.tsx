@@ -433,14 +433,15 @@ describe('the finger (touch)', () => {
 });
 
 describe('live (S16)', () => {
-  it('the channel’s number, name and Live; no seek bar and no pause; Back leaves at once', async () => {
+  it('the channel’s number and name; no seek bar and no pause; Back leaves at once', async () => {
     const p = await startPlayer({ uiMode: 'tv' });
     await p.open(CHANNEL);
     p.act(() => p.playback.playing());
     const title = p.host.querySelector('h1')?.textContent ?? '';
     expect(title).toContain('7');
     expect(title).toContain('Channel 501');
-    expect(title).toContain(playerEn['player.live']);
+    // Nothing is said of a programme that nobody knows (05 §4.11.3).
+    expect(p.text()).not.toContain(playerEn['player.live']);
     expect(p.slider()).toBeNull();
     expect(() => p.button(playerEn['player.pause'])).toThrow();
     // The overlay never takes the focus: the picture keeps every key.

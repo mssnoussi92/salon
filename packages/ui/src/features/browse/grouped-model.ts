@@ -21,7 +21,6 @@
 // - The card opened is noted (`CardMemory`): the page has one star and one minute for the title, and a
 //   film left keeps its minute in each account that has it (AC8, AC9).
 import {
-  zapEntryOf,
   type AccountItem,
   type CategoryGroup,
   type CategoryGroupMember,
@@ -31,18 +30,14 @@ import {
   appError,
   itemKeyOf,
   parseAccountId,
-  type Favourite,
-  type ItemKey,
   type ItemSummary,
   type LangTag,
-  type Progress,
 } from '@salon/core/domain';
 import { derived, writable, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, TogetherLists } from '../../shell/types.ts';
-import { summaryOf } from '../home/rows.ts';
 import { createGroupedRail, type AskedEntry, type RailEntry } from '../live/grouped-rail.ts';
-import { FAVOURITES_ID, isFavourites, zapListIdOf } from '../live/lists.ts';
+import { FAVOURITES_ID, isFavourites } from '../live/lists.ts';
 import { createSelectOnFocus, openLanguages } from '../live/live-view.ts';
 import { createPosterGrid, isSaved, openPoster, type Saved } from './browse-grid.ts';
 import type {
@@ -52,8 +47,9 @@ import type {
   SourceShown,
   TitleNote,
 } from './browse-view.ts';
+import { createCardParts, favouriteCards } from './card-parts.ts';
 import { cardChips, itemTags, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
-import type { BrowseSection, BrowseShared, FilmList } from './types.ts';
+import type { BrowseSection, BrowseShared } from './types.ts';
 
 /** An entry as it is open. `member`: the account whose own grid is shown; null: the cards, or Favourites. */
 interface OpenEntry extends RailEntry {
@@ -69,12 +65,6 @@ interface GroupedSaved extends Saved {
 }
 
 const NO_CARDS: readonly TitleCard[] = [];
-
-/**
- * How far from the film that is opened the player's Next and Previous film know the copy to play
- * (US-71 AC5): choosing one reads the names of a card's copies. Further, it is the one the card shows.
- */
-const NEIGHBOURS = 50;
 
 /** An account still awaited after this is named at the foot, and From has it (05 §4.7). */
 const LATE_MS = 10_000;
@@ -96,18 +86,6 @@ const memberIn = (group: CategoryGroup, { accountId, categoryId }: MemberRef) =>
   );
 
 const visibleIn = ({ members }: CategoryGroup) => members.filter(({ visible }) => visible);
-
-/** A title's stars as a card: the first one was added first. Null when its records are damaged. */
-function favouriteCard(records: readonly (Favourite & Pick<AccountItem, 'accountId'>)[]) {
-  const sources = records.flatMap((record): AccountItem[] => {
-    const item = summaryOf(record);
-    if (item === null) return [];
-    const { accountId, libraryKey, itemKey, snapshot } = record;
-    return [{ accountId, libraryKey, item, itemKey, langHint: snapshot.langTags ?? [] }];
-  });
-  const [first, ...others] = sources;
-  return first === undefined ? null : { key: first.itemKey, sources: [first, ...others] as const };
-}
 
 export function createGroupedModel(
   ctx: AppContext,
@@ -224,7 +202,7 @@ export function createGroupedModel(
 
   /** The libraries' stars by title, once they are read: the rail waits for them the first time. */
   function readFavourites(): Promise<readonly TitleCard[]> {
-    const read = () => byTitle.favourites[kind].get().flatMap((one) => favouriteCard(one) ?? []);
+    const read = () => favouriteCards(byTitle, kind);
     if (byTitle.state.get().loaded) return Promise.resolve(read());
     return new Promise((resolve) => {
       const stop = byTitle.state.subscribe(({ loaded }) => {
@@ -472,30 +450,7 @@ export function createGroupedModel(
     return cardChips(cardOf, (copy) => [...copy.langHint, ...ofCategories(copy)], shared);
   });
 
-  /** The newest record of a title, of any of its copies (AC4). */
-  function newestOf(item: ItemSummary): Progress | undefined {
-    let newest: Progress | undefined;
-    for (const { itemKey } of copiesOf(item)) {
-      const record = library.progressOf(itemKey);
-      if (record !== undefined && record.updatedAt > (newest?.updatedAt ?? -1)) newest = record;
-    }
-    return newest;
-  }
-  const badgeKey = (item: ItemSummary): ItemKey | null =>
-    newestOf(item)?.itemKey ?? copiesOf(item)[0]?.itemKey ?? null;
-
-  /** The cards as they stand, for Previous film and Next film (US-70 AC2), `copy` being opened. */
-  function filmsAt(item: ItemSummary, copy: AccountItem, entryId: string): FilmList {
-    const shown = grid.items.get();
-    const index = shown.indexOf(item);
-    const entries = shown.flatMap((one, at) => {
-      const card = cardOf(one);
-      if (card === undefined) return [];
-      const chosen = card.sources.length > 1 && Math.abs(at - index) <= NEIGHBOURS;
-      return [zapEntryOf(at === index ? copy : chosen ? copyOf(card) : card.sources[0])];
-    });
-    return { listId: zapListIdOf(`all ${entryId}`), entries, index };
-  }
+  const parts = createCardParts({ library, copyOf, copiesOf, cardOf, items: grid.items });
 
   stops.push(
     count.subscribe((entryId) => {
@@ -558,14 +513,14 @@ export function createGroupedModel(
           : {
               list:
                 member === null
-                  ? filmsAt(item, copy, entry.id)
+                  ? parts.filmsAt(item, copy, `all ${entry.id}`)
                   : grid.filmsAt(item, libraryKey, member.category),
             }),
       });
     },
 
-    badgeKey,
-    progressOf: newestOf,
+    badgeKey: parts.badgeKey,
+    progressOf: parts.newestOf,
 
     remember: grid.remember,
     entryIndex: grid.entryIndex,

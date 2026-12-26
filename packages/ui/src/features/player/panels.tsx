@@ -11,6 +11,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { AboutAccount, AppErrorPanel, type AppErrorPanelProps } from '../errors/index.ts';
 import { codeOf } from '../series-detail/episodes.ts';
 import { appKindOf } from '../stream-link/kinds.ts';
+import { useEpisodeName } from './episode-name.ts';
 import type { NextElsewhere } from './next-elsewhere.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import { useSheets } from './sheets.ts';
@@ -42,6 +43,7 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const { dialogOpen } = useApp().overlays;
+  const nameOf = useEpisodeName(model);
   const next = useStore(model.next);
   const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
   const soon = stopped && next === null && there?.soon === true;
@@ -57,10 +59,14 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
   const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
   const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
   if (ended && next !== null) {
-    const code = codeOf(next.episode);
+    const { name } = next.ctx.item;
     return {
       soon,
-      title: t('player.next.title', code, next.ctx.item.name === code ? '' : next.ctx.item.name),
+      title: t(
+        'player.next.title',
+        nameOf(next.episode),
+        name === codeOf(next.episode) ? '' : name,
+      ),
       sentence: t('player.ended.sentence'),
       actions: [onward, again, back],
     };
@@ -69,7 +75,7 @@ export function useStopSays(model: PlayerModel, stopped: boolean, ended: boolean
     const onwardThere = { ...onward, onPress: () => model.sources?.playNext() };
     return {
       soon,
-      title: t('player.next.elsewhere', there.code, there.nickname),
+      title: t('player.next.elsewhere', nameOf(there.episode), there.nickname),
       sentence: t('player.ended.sentence'),
       actions: soon ? [onwardThere, again, back] : [back, again, onwardThere],
     };

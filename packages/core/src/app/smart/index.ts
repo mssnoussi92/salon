@@ -2,6 +2,7 @@
 // one list of cards, the service, the setting and what the household chose already. The backup reads
 // the setting (US-41); nothing makes the rest before the rails have them, and then in a lazy chunk of
 // their own (DESIGN.md §12).
+export { createServerYear } from './account-titles.ts';
 export {
   openPresetHousehold,
   type PresetHouseholdDeps,

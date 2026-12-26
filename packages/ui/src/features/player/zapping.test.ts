@@ -48,7 +48,6 @@ function setUp() {
     clock,
     item: first,
     handoff: { ctx: null },
-    hints: null,
   });
   open.push(zapping);
   return { playback, zapping, first };
