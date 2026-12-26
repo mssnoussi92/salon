@@ -13,15 +13,7 @@ import statesCss from '../styles/states.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
 import { Button, ToggleButton } from './button.tsx';
 import { OptionsMenu, SegmentedTabs, Select, Switch, Tab } from './choice.tsx';
-import {
-  AccountRow,
-  CategoryRow,
-  ChannelRow,
-  CheckRow,
-  EpisodeRow,
-  OrderRow,
-  SettingsRow,
-} from './rows.tsx';
+import { AccountRow, CategoryRow, ChannelRow, CheckRow, OrderRow, SettingsRow } from './rows.tsx';
 import { pictureOf, type Rgb } from './picture.test-support.ts';
 import rowStyles from './rows.module.css';
 import { kit, unmountKits, type Kit } from './test-support.tsx';
@@ -83,8 +75,8 @@ function contrasts(control: Element): (readonly [string, number])[] {
     const words = node.textContent?.trim() ?? '';
     const drawn = node.parentElement;
     if (words === '' || drawn === null || drawn.getBoundingClientRect().width <= 1) continue;
-    // A plate and a still are pictures with grounds of their own.
-    if (drawn.closest(`.${rowStyles.logo ?? ''}, .${rowStyles.still ?? ''}`) !== null) continue;
+    // A plate is a picture with a ground of its own.
+    if (drawn.closest(`.${rowStyles.logo ?? 'none'}`) !== null) continue;
     const behind = ground(drawn);
     found.push([words, contrast(over(getComputedStyle(drawn).color, behind), behind)]);
   }
@@ -152,14 +144,6 @@ function everyControl(): Kit {
         favourite={false}
       />
       <ChannelRow control={control} star={control} number="102" name="Example Two" favourite />
-      <EpisodeRow
-        control={control}
-        title="1. Example"
-        duration="48 min"
-        plot="An example plot."
-        progress={0.5}
-        progressText="24:00 of 48:00"
-      />
       <CategoryRow control={control} name="Favourites" icon="star-filled" selected />
       <AccountRow
         control={control}
@@ -247,11 +231,9 @@ it('every mark on the fill is ink, 3:1 at the least; nothing in the control is p
   for (const each of fill) {
     const name = each.getAttribute('aria-label') ?? each.textContent;
     const box = inside(each);
-    // Nothing but linen and ink, a picture (a plate, a still) aside. Inside the round ends, and clear
+    // Nothing but linen and ink, a picture (a plate) aside. Inside the round ends, and clear
     // of the 11 px that a neighbour's ring takes, only.
-    const pictures = [
-      ...each.querySelectorAll(`.${rowStyles.logo ?? ''}, .${rowStyles.still ?? ''}`),
-    ].map(inside);
+    const pictures = [...each.querySelectorAll(`.${rowStyles.logo ?? 'none'}`)].map(inside);
     const foreign = new Set<string>();
     const edge = Math.max(12, (box.bottom - box.top) * 0.2);
     for (let y = box.top + edge; y < box.bottom - edge; y += 1) {

@@ -463,6 +463,30 @@ describe('the table (05 §2.13, §3.1, §3.5)', () => {
     expect(own?.classList.contains(cls('withTabs'))).toBe(false);
   });
 
+  it('a film’s page: the line over its window, a key a reader hears in full, the small keys under it on a phone alone', async () => {
+    const turn = viewport(412, 915);
+    const says = await start();
+    s.go('/film');
+    await settle();
+    sync(() =>
+      says.film.set({
+        title: { title: '', over: true },
+        slot: {
+          main: { ...slotKey().main, name: 'Resume from 42:10', note: 'ends at 22:06' },
+          under: <span>Favourite</span>,
+        },
+      }),
+    );
+    expect(s.item('resume')?.getAttribute('aria-label')).toBe('Resume from 42:10, ends at 22:06');
+    expect(s.element.querySelector(`.${cls('under')}`)?.textContent).toBe('Favourite');
+    expect(s.element.querySelector(`.${cls('line')}`)?.classList.contains(cls('over'))).toBe(true);
+    // The page has them itself there.
+    turn(884, 1104);
+    expect(s.element.querySelector(`.${cls('under')}`)).toBeNull();
+    sync(() => says.film.set({ title: { title: 'Film' } }));
+    expect(s.element.querySelector(`.${cls('line')}`)?.classList.contains(cls('over'))).toBe(false);
+  });
+
   it('on its side the tabs are icons named by their words, the key its icon named in full; the Fold keeps the words', async () => {
     const turn = viewport(915, 412);
     const says = await start();

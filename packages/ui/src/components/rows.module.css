@@ -1,4 +1,4 @@
-/* ChannelRow, EpisodeRow, CategoryRow, AccountRow, CheckRow, SettingsRow, OrderRow, RowSkeleton
+/* ChannelRow, CategoryRow, AccountRow, CheckRow, SettingsRow, OrderRow, RowSkeleton
    (UI-02b; UI-13a; UX §2.8, §2.16 "Row", §3.3, §4.4, §4.6, §4.12.2, §4.17). In a VirtualList a row
    fills its slot (the list sets the slot's height per UI mode, UI-04); standalone it is at least a
    control tall. Spacing is margins: no flexbox gap. In a focused row on TV every colour turns to ink by
@@ -64,8 +64,7 @@
 }
 
 /* Two lines, then an ellipsis (UX §3.3, §4.17); the full text is the row's accessible name. */
-.twoLines,
-.plot {
+.twoLines {
   overflow: hidden;
   /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
   display: -webkit-box;
@@ -199,220 +198,6 @@
 
   :root[data-ui='touch'] .star {
     margin-inline-start: var(--space-2);
-  }
-}
-
-/* ---- EpisodeRow: the still at the start (drawn first), the words after it ---- */
-.episode {
-  align-items: flex-start;
-}
-
-.still {
-  --radius-picture: calc(var(--radius-md) * 0.6);
-
-  position: relative;
-  flex-shrink: 0;
-  order: -1;
-  inline-size: calc(var(--control-height) * 3.5);
-}
-
-.episode .words {
-  margin-inline-start: var(--space-4);
-}
-
-/* The title line: the title, cut at its end, then the marker at the row's end (UX §4.9:
-   "3 · The Third Episode Title   ✓ Watched", "4 · The Fourth Episode   12:30 of 44:00"). */
-.titleRow {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.titleRow > .line {
-  flex: 0 1 auto;
-}
-
-.mark {
-  flex: none;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-4);
-}
-
-.markText {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
-/* The duration, then the playability badge (US-28) on the same line. A badge longer than the
-   row's room is cut at the row's end rather than pushing the row wider. */
-.facts {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.facts > .secondary {
-  flex: none;
-}
-
-.flag {
-  display: flex;
-  overflow: hidden;
-  min-inline-size: 0;
-  border-radius: var(--radius-sm);
-}
-
-* + .flag {
-  margin-inline-start: var(--space-3);
-}
-
-/* The thread under the words, a third of their room (UX §4.9 wireframes). Its words are at the title
-   line's end here; the phone moves them after it. */
-.barLine {
-  display: flex;
-  align-items: center;
-  margin-block-start: var(--space-2);
-}
-
-/* The line's own height only: its dot, taller, reaches into the space above and under it, so two lines
-   of plot and the thread keep to the list's slot. */
-.barLine > .thread {
-  inline-size: 33%;
-  max-inline-size: 20rem;
-  margin-block-start: calc((var(--thread-small) - var(--thread-small-dot)) / 2);
-  margin-block-end: calc((var(--thread-small) - var(--thread-small-dot)) / 2);
-}
-
-.barText,
-.noBar {
-  display: none;
-}
-
-/* The phone (touch and not the tablet of tokens.css, 05 §3.1): rows 96 tall with the still
-   128 × 72 (05 §3.3), 12 around it, so the words keep most of the row: the title on up to two
-   lines, then the duration and the plot on one line, "46 min · A short plot…" (05 §4.9 phone).
-   The list's slot is the same 96 (series-detail's episode layout, the same media query). */
-/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 600px), (height < 500px)` to `not (min-width: 600px), not (…)`, which Chromium before 104 and iOS before 16.4 don't parse */
-@media not all and (min-width: 600px) and (min-height: 500px) {
-  :root[data-ui='touch'] .episode {
-    padding-block-start: var(--space-3);
-    padding-block-end: var(--space-3);
-    padding-inline-start: var(--space-3);
-    padding-inline-end: var(--space-3);
-  }
-
-  :root[data-ui='touch'] .still,
-  :root[data-ui='touch'] .stillSkeleton {
-    inline-size: 8rem;
-  }
-
-  /* The skeleton row keeps the kit's padding: its still moves to where the row's sits. */
-  :root[data-ui='touch'] .stillSkeleton {
-    block-size: 4.5rem;
-    margin-inline-start: calc(var(--space-3) - var(--space-4));
-  }
-
-  :root[data-ui='touch'] .stillSkeleton + .words {
-    margin-inline-start: var(--space-3);
-  }
-
-  /* One block: the title is its own box, and the block's own line holds the duration and the
-     plot, cut with an ellipsis in the secondary colour. */
-  :root[data-ui='touch'] .episode .words {
-    display: block;
-    overflow: hidden;
-    margin-inline-start: var(--space-3);
-    color: var(--color-text-secondary);
-    font-size: var(--type-secondary-size);
-    line-height: var(--type-secondary-line);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  :root[data-ui='touch'] .episode .line {
-    overflow: hidden;
-    /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
-    display: -webkit-box;
-    /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    color: var(--color-text-primary);
-    font-size: var(--type-body-size);
-    line-height: var(--type-body-line);
-    white-space: normal;
-  }
-
-  :root[data-ui='touch'] .episode .secondary,
-  :root[data-ui='touch'] .episode .plot,
-  :root[data-ui='touch'] .episode .facts {
-    display: inline;
-  }
-
-  /* The badge (US-28, brief on the phone: the icon and "MKV") in the line, before the plot. */
-  :root[data-ui='touch'] .episode .flag {
-    display: inline-flex;
-    vertical-align: top;
-    margin-inline-start: 0;
-    margin-inline-end: var(--space-2);
-  }
-
-  /* The dot after the duration when the plot follows it: on the duration's side, so a
-     right-to-left plot doesn't carry it to its far end. */
-  :root[data-ui='touch'] .episode .beforePlot::after {
-    content: ' · ';
-  }
-
-  /* Started: three lines in the 72 the row leaves, as 05 §4.9 draws the phone: the title on one,
-     "44 min · plot…" on the next, then "▓▓▓▓▓░░░░░ 12:30 of 44:00". */
-  :root[data-ui='touch'] .started .line {
-    -webkit-line-clamp: 1;
-  }
-
-  /* The title line keeps the title and the tick (its word for screen readers only). */
-  :root[data-ui='touch'] .titleRow {
-    align-items: flex-start;
-  }
-
-  :root[data-ui='touch'] .titleRow > .markText {
-    display: none;
-  }
-
-  /* The tick centred on the title's first line. */
-  :root[data-ui='touch'] .mark {
-    margin-block-start: calc((var(--type-body-line) - var(--chip-height)) / 2);
-    padding-inline-start: var(--space-2);
-  }
-
-  /* The word of "✓ Watched" (WatchedBadge's last child) stays for screen readers only. */
-  :root[data-ui='touch'] .mark > :last-child {
-    position: absolute;
-    overflow: hidden;
-    inline-size: 1px;
-    block-size: 1px;
-    white-space: nowrap;
-    clip-path: inset(50%);
-  }
-
-  :root[data-ui='touch'] .barLine {
-    margin-block-start: 0;
-  }
-
-  :root[data-ui='touch'] .noBar {
-    display: flex;
-  }
-
-  :root[data-ui='touch'] .barLine > .thread {
-    flex: 0 1 5rem;
-    inline-size: auto;
-    min-inline-size: 2rem;
-    margin-inline-end: var(--space-2);
-  }
-
-  :root[data-ui='touch'] .barText {
-    display: inline;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 
@@ -699,13 +484,6 @@
   inline-size: calc(var(--control-height) * 1.5);
   block-size: calc(var(--control-height) * 0.84);
   margin-inline-start: var(--target-min-size);
-}
-
-.stillSkeleton {
-  flex-shrink: 0;
-  border-radius: calc(var(--radius-md) * 0.6);
-  inline-size: calc(var(--control-height) * 3.5);
-  block-size: calc(var(--control-height) * 1.97);
 }
 
 .tickSkeleton {

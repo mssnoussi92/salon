@@ -44,10 +44,6 @@ export const movieEn = {
   'movie.badge.failed': 'Didn’t play on this device',
   'movie.badge.vlc': 'Plays in VLC',
   'movie.badge.app': 'Plays in another app',
-  /** After ☆ Favourite with a resume point (05 §4.8: "↺ Start over"); the series page's too. */
-  'movie.startover': 'Start over',
-  /** Under the action row (05 §4.8: "42 min of 1 h 52 min"), from the duration format. */
-  'movie.progress': (at: string, of: string) => `${at} of ${of}`,
   /** ⋯ in the action row and on a phone's Continue watching card: its name (05 §4.8 `[ ⋯ ]`). */
   'movie.actions': 'More actions',
   /** ⋯ More's entry (05 §4.5, §4.8; US-40 AC4), and its toasts. */
@@ -63,24 +59,19 @@ export const movieEn = {
   'movie.favourite.added': 'Added to Favourites',
   'movie.favourite.removed': 'Removed from Favourites',
   'movie.favourite.failed': 'Couldn’t save your favourite. Try again.',
-  /** The meta line's rating (05 §4.8: "★ 7.2"), and what a screen reader hears instead. */
-  'movie.rating': (value: string) => `★ ${value}`,
+  /** What a screen reader hears of the star and its number. */
   'movie.rating.name': (value: string) => `Rated ${value} out of 10`,
   /** The credits under the plot (05 §4.8). */
   'movie.director': 'Director',
   'movie.cast': 'Cast',
   /** US-27 AC4: the provider's raw name, in small text, when it differs from the clean title. */
   'movie.raw.name': 'Name at the provider',
-  /** The plot cut after its lines (05 §4.8: 4 on TV): More opens it in full. */
-  'movie.more': 'More',
-  'movie.close': 'Close',
   /** 05 §4.15.1: under the skeleton, after 500 ms. */
   'movie.loading': 'Loading the details…',
   /** 05 §4.14.1: the details didn't load, a panel in place of the plot. */
   'movie.failed': 'Couldn’t load the details',
   /** The page has nothing to show at all (opened from Home or a reload, and the details failed). */
   'movie.failed.page': 'Couldn’t load this film',
-  'movie.retry': 'Try again',
   /** 05 §4.14.2 "Title removed": the provider knows no such film. */
   'movie.removed': 'No longer available',
   'movie.removed.sentence': 'The provider has removed this title.',

@@ -9,8 +9,8 @@ import { createLinkWarning } from '../stream-link/link-warning.ts';
 import { accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { MOVIE_PATH, moviePath } from './path.ts';
-import { tvFilm } from './tv-half.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
+import { viewOf } from './views.ts';
 
 export type { DetailAccount, MovieDetailDeps } from './types.ts';
 
@@ -26,12 +26,12 @@ export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
     routes: [
       {
         pattern: `${MOVIE_PATH}:id`,
-        stage: { tableTop: 134, light: 'films' },
+        stage: { tableTop: 768 },
+        touchLight: 'films',
         ...acrossAccounts((ctx) =>
-          Promise.all([
-            import('./movie-detail-screen.tsx'),
-            ctx.ui.mode.get() === 'tv' ? tvFilm.load() : undefined,
-          ]).then(([screen]) => screen.movieDetailScreen(deps, handoff)),
+          Promise.all([import('./movie-detail-screen.tsx'), viewOf(ctx.ui.mode.get()).load()]).then(
+            ([screen]) => screen.movieDetailScreen(deps, handoff),
+          ),
         ),
       },
     ],
