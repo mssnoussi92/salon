@@ -1,7 +1,7 @@
 // "When Salon opens: the last channel" (PERS-05, J14): which starts go to it, and what they hand to the
 // player. Stand-ins; placeholders only.
 import type { GroupedChannel } from '@salon/core/app';
-import { writable } from '@salon/core/ports';
+import { writable, type PlaybackState } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import type { Navigation } from '../../shell/types.ts';
 import { BACKUP, MAIN, household, movedTo } from './household.test-support.ts';
@@ -15,6 +15,21 @@ const openedBy = (type?: string): Pick<Performance, 'getEntriesByType'> => ({
 });
 const nav = {} as Navigation;
 
+/** The device's settings, from one start to the next. */
+function device() {
+  const rows = new Map<string, unknown>();
+  const db = {
+    get: (_store: string, key: string) => Promise.resolve(rows.get(key)),
+    put: (_store: string, row: { readonly key: string }) => {
+      rows.set(row.key, row);
+      return Promise.resolve();
+    },
+  } as unknown as NonNullable<StartChannelDeps['db']>;
+  return { db, rows };
+}
+const playing = (kind: 'live' | 'movie'): PlaybackState =>
+  ({ s: 'playing', ctx: { item: { kind } } }) as unknown as PlaybackState;
+
 function setUp(over: Partial<StartChannelDeps> = {}) {
   const player = fakePlayer();
   const library = fakeLibrary({ lastChannel: lastChannel('5'), live: [favourite('live', '1')] });
@@ -22,6 +37,9 @@ function setUp(over: Partial<StartChannelDeps> = {}) {
     page: { hash: '', performance: openedBy('navigate') },
     read: Promise.resolve(),
     library: library.service,
+    languages: { ready: () => Promise.resolve() },
+    clock: { now: () => 1 },
+    playback: writable<PlaybackState>({ s: 'idle' }),
     account: writable<HomeAccount | null>(ACCOUNT),
     player,
     ...over,
@@ -83,6 +101,33 @@ describe('startChannel (PERS-05)', () => {
 
     const none = setUp({ library: fakeLibrary().service });
     expect(await none.start()).toBeNull();
+  });
+
+  it('judges the channel once the choices that hide it are read', async () => {
+    let read: () => void = () => undefined;
+    const s = setUp({ languages: { ready: () => new Promise<void>((done) => (read = done)) } });
+    const started = s.start();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    s.library.lastChannel.set(null); // hidden, now that they are
+    read();
+    expect(await started).toBeNull();
+  });
+
+  it('a start after which no channel played: Home at the next ones, until one plays', async () => {
+    const { db } = device();
+    const start = async (then?: PlaybackState, type = 'navigate'): Promise<boolean> => {
+      const playback = writable<PlaybackState>({ s: 'idle' });
+      const page = { hash: '', performance: openedBy(type) };
+      const open = await setUp({ db, playback, page }).start();
+      if (then !== undefined) playback.set(then);
+      return open !== null;
+    };
+    expect(await start(playing('live'))).toBe(true);
+    expect(await start()).toBe(true); // it never plays
+    expect(await start()).toBe(false);
+    expect(await start(playing('movie'))).toBe(false);
+    expect(await start(playing('live'), 'reload')).toBe(false); // one played from Home
+    expect(await start()).toBe(true);
   });
 
   describe('several accounts', () => {
