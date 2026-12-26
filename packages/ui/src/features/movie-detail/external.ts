@@ -15,7 +15,7 @@ import type { Playable } from './playability.ts';
  * the warning while it is due: "Copy stream link" (US-45a, the desktop: the link, asked for then)
  * and "Open in another app" (US-45d, an Android phone or tablet: the film handed over then).
  */
-interface ExternalActions {
+export interface ExternalActions {
   readonly copyLink?: () => void;
   readonly openApp?: () => void;
 }

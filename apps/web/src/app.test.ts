@@ -281,9 +281,11 @@ const WELCOME = 'Salon';
 const HOME = 'Home';
 
 function button(text: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll<HTMLButtonElement>('#app button')].find(
-    (b) => b.textContent === text,
-  );
+  const all = [...document.querySelectorAll<HTMLButtonElement>('#app button')];
+  // By its words, else by its accessible name ("Resume from 5:00" on a key that writes "Resume").
+  const found =
+    all.find((b) => b.textContent === text) ??
+    all.find((b) => b.getAttribute('aria-label') === text);
   if (found === undefined) throw new Error(`no "${text}" button`);
   return found;
 }
