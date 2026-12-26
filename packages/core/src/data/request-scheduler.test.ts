@@ -402,16 +402,62 @@ describe('createRequestScheduler: servers that keep a request waiting (ADR-0020 
     expect(asked(calls)).toContain('s9');
   });
 
+  it('a freed slot goes by lane: what the person asks for before late background answers', async () => {
+    const { scheduler, calls, clock } = setup();
+    const background = { priority: 'background' } as const;
+    for (const n of [1, 2, 3, 4]) track(scheduler.send(to(n, background)));
+    track(scheduler.send(to(5)));
+    await clock.advance(2 * LATE_ANSWER_MS);
+    // All five are late; four bodies are being read.
+    const ends: (() => void)[] = [];
+    const slow = (): Promise<string> =>
+      new Promise((resolve) => {
+        ends.push(() => {
+          resolve('');
+        });
+      });
+    for (const n of [6, 7, 8, 9]) track(scheduler.send(to(n)));
+    for (const i of [5, 6, 7, 8]) call(calls, i).respond(200, { text: slow });
+    await flush();
+    const [first, second] = [0, 1].map((i) => call(calls, i).respond(200, { text: slow }));
+    await flush();
+    const mine = call(calls, 4).respond(200, { text: slow });
+    track(scheduler.send(to(10)));
+    track(scheduler.send(to(11, background)));
+    const texts = [mine, first, second].map((one) => one?.text);
+    const read = (): number[] => texts.map((text) => vi.mocked(text ?? slow).mock.calls.length);
+    await flush();
+    expect(read()).toEqual([0, 0, 0]);
+    // The person's late answer, then their new request, then the background answers in order.
+    ends[0]?.();
+    await flush();
+    expect(read()).toEqual([1, 0, 0]);
+    expect(calls).toHaveLength(9);
+    ends[1]?.();
+    await flush();
+    expect(read()).toEqual([1, 0, 0]);
+    expect(asked(calls).slice(9)).toEqual(['s10']);
+    ends[2]?.();
+    await flush();
+    expect(read()).toEqual([1, 1, 0]);
+    ends[3]?.();
+    await flush();
+    expect(read()).toEqual([1, 1, 1]);
+    expect(calls).toHaveLength(10);
+  });
+
   it('a late one that fails is asked again after those that were never sent', async () => {
     const { scheduler, calls, clock } = setup();
     for (const n of [1, 2, 3, 4]) track(scheduler.send(to(n)));
     await clock.advance(LATE_ANSWER_MS);
-    for (const n of [5, 6, 7, 8, 9]) track(scheduler.send(to(n)));
+    for (const n of [5, 6, 7, 8, 9, 10, 11, 12, 13]) track(scheduler.send(to(n)));
     call(calls, 0).failWith(fail('PROVIDER_UNREACHABLE', 'load-category'));
-    await clock.advance(LATE_ANSWER_MS - 1);
-    // Its second try is due with the slots of 5 to 8.
-    await clock.advance(1);
-    expect(asked(calls).slice(4)).toEqual(['s5', 's6', 's7', 's8', 's9', 's1']);
+    // Its second try is due just after 9 to 12 took the slots of 5 to 8: 13 still waits.
+    await clock.advance(LATE_ANSWER_MS);
+    expect(scheduler.stats().queued.user).toBe(2);
+    expect(asked(calls).slice(8)).toEqual(['s9', 's10', 's11', 's12']);
+    await clock.advance(LATE_ANSWER_MS);
+    expect(asked(calls).slice(12)).toEqual(['s13', 's1']);
   });
 
   it('an abort lets go of a late one, and of one whose answer waits for a slot', async () => {
