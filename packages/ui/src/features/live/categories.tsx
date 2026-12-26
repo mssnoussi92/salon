@@ -29,6 +29,7 @@ import { isFavourites } from './lists.ts';
 import styles from './frame.module.css';
 import type { LiveEntry, RailState } from './live-view.ts';
 import { entryKey, selectedIn, useCategoryName } from './rules.tsx';
+import { useSteadyRail } from './steady-rail.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
@@ -195,6 +196,12 @@ export function CategoryRail<E extends LiveEntry>(
   };
   const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
   const nav = useOpenInView(model, shown, layout);
+  const ids = useMemo(() => shown.map(entryKey), [shown]);
+  const scroller = useMemo(
+    () => () => nav.current?.querySelector<HTMLElement>(`.${styles.scroller ?? ''}`) ?? null,
+    [nav],
+  );
+  useSteadyRail(scroller, ids, useStore(model.selected)?.id, layout.tileSize + layout.gap);
   return (
     <nav ref={nav} class={cx(styles.rail, touch && styles.toFoot)} aria-label={label} {...press}>
       <div class={styles.fill}>

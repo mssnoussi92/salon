@@ -6,6 +6,7 @@ import { fail } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import frame from './frame.module.css';
 import {
   BACKUP,
   group,
@@ -48,6 +49,8 @@ afterEach(() => {
   dom.restore();
 });
 
+/** From one row of the rail to the next on touch: 48 and 8. */
+const ROW_PITCH = 56;
 const FOLD = { width: 884, height: 1104 };
 const GENERAL = entry('live/ar/general', 1, [MONDAY, BACKUP], ['eg', 'ma']);
 const SPORT = entry('live/ar/sport', 2);
@@ -237,6 +240,19 @@ describe('accounts that answer late, or never', () => {
     expect(l.heading()).toBe('Arabic · Sport · 7 channels · 2 accounts');
     expect(l.index()).toBe(at);
     expect(main(l)).not.toContain('Not all here');
+  });
+
+  it('the Fold’s rail: an entry that comes above leaves the open one where the finger sees it', async () => {
+    const salon = fakeSalon(railOf([SPORT, FRENCH], { settled: false, waiting: [SPARE] }));
+    salon.setChannels('live/fr/news', channelsOf(ROWS));
+    const l = await start(salon, { uiMode: 'touch', viewport: FOLD });
+    await click(l.row('French · News'));
+    const box = l.host.querySelector(`main nav .${frame.scroller ?? ''}`);
+    const from = box?.scrollTop ?? NaN;
+    salon.setRail(railOf([entry('live/ar/news', 5), SPORT, FRENCH]));
+    await settle();
+    expect(railNames(l)).toHaveLength(4);
+    expect(box?.scrollTop).toBe(from + ROW_PITCH);
   });
 
   it('the account in use is waited for a second, then what there is opens', async () => {
