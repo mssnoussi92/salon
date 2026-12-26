@@ -270,6 +270,22 @@ describe('failures and nothing (05 §4.14, §4.15)', () => {
     expect(s.focused()).toBe('episodes-1');
   });
 
+  it('a key went to the wall before the failure: the panel doesn’t take the focus', async () => {
+    const catalogue = showCatalogue();
+    const pending = deferred<{ data: SeriesDetail }>();
+    catalogue.seriesDetail.mockReturnValue(pending.promise as never);
+    const s = await start({ catalogue });
+    s.press('up');
+    const at = s.focused();
+    expect(at).toMatch(/^wall\//);
+    pending.reject(new AppFailure(appError('PROVIDER_DOWN', 'load-detail', { httpStatus: 521 })));
+    await settle();
+    expect(s.text()).toContain(showEn['show.failed']);
+    expect(s.focused()).toBe(at);
+    s.press('down');
+    expect(s.focused()).toBe('retry');
+  });
+
   it('no episode: the sentence and Back', async () => {
     const s = await start({ catalogue: answering(showDetail('42', [])) });
     expect(s.text()).toContain(showEn['show.empty']);

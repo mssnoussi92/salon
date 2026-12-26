@@ -45,7 +45,15 @@ import { badgeProps, type Playable } from './playability.ts';
 import type { ResumePoint } from './resume.ts';
 import styles from './tv-film.module.css';
 import { MoreKey } from './tv-more.tsx';
-import { genresOf, knownFacts, lineOf, pictureOf, shortLength, WallChips } from './wall-words.tsx';
+import {
+  genresOf,
+  knownFacts,
+  lineOf,
+  pictureOf,
+  shortLength,
+  WallChips,
+  yieldingLine,
+} from './wall-words.tsx';
 
 const detailOf = (state: DetailState) => (state.s === 'ready' ? state.detail : null);
 
@@ -66,13 +74,13 @@ function useFilmWall(props: {
   const detail = detailOf(state);
   const { durationMs, genre } = metaOf(item, detail);
   const { year, rating } = knownFacts(item, translator);
-  const facts = lineOf(
-    year,
-    durationMs === undefined ? undefined : shortLength(durationMs, translator),
-    // One line has room for two, or for one and the account's name.
-    genre === undefined ? undefined : isolate(genresOf(genre, account === null ? 2 : 1)),
-    rating,
-    account === null ? undefined : isolate(account),
+  // One line has room for two genres, or for one and the account's name, which is never cut: the rating
+  // gives way first, then the genre (US-69).
+  const kind = genre === undefined ? undefined : isolate(genresOf(genre, account === null ? 2 : 1));
+  const facts = yieldingLine(
+    [year, durationMs === undefined ? undefined : shortLength(durationMs, translator)],
+    kind === undefined && rating === undefined ? undefined : lineOf(kind, rating),
+    [account === null ? undefined : isolate(account)],
   );
   return {
     title: isolate(item.title),

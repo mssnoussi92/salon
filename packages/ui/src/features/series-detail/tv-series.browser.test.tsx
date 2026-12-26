@@ -12,6 +12,7 @@ import {
   picture,
   styled,
   TV_SIZES,
+  yielding,
 } from '../movie-detail/tv-page.test-support.ts';
 import {
   ACCOUNT,
@@ -94,6 +95,24 @@ describe('the series’ page on the TV (05 §4.9)', () => {
       expect(box(control('wall/favourite')).bottom).toBeLessThan(652);
       const seasons = box(control('season-2'));
       expect((seasons.top + seasons.bottom) / 2).toBeCloseTo(998, -1);
+    });
+  }
+
+  for (const size of TV_SIZES) {
+    it(`${String(size[0])} px: a long episode’s name shortens, never the hour`, async () => {
+      for (const [title, cut] of [
+        ['Example Detective S01E01', undefined],
+        [LONG, true],
+      ] as const) {
+        const [first, ...others] = season(1, 3);
+        await open({ size, episodes: [{ ...(first as Episode), title }, ...others] });
+        await picture(`series-line-${String(size[0])}-${cut === true ? 'long' : 'usual'}`);
+        const { text, whole } = yielding();
+        expect(text).toMatch(/^Épisode 1, .*, fin à \d\d:\d\d$/);
+        expect([whole[0], whole[2]]).toEqual([true, true]);
+        if (cut) expect(whole[1]).toBe(false);
+        stopShows();
+      }
     });
   }
 

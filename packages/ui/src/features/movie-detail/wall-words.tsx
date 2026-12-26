@@ -7,7 +7,7 @@ import {
   type PlayabilityBadgeProps,
 } from '../../components/badges.tsx';
 import type { Translator } from '../../i18n/types.ts';
-import type { WindowPicture } from '../../shell/stage/types.ts';
+import type { WindowPicture, YieldingLine } from '../../shell/stage/types.ts';
 import { metaOf } from './meta.ts';
 
 /** "2019", "rated 7.4": what a list knows of a film or a series, for the wall's line. */
@@ -22,6 +22,20 @@ export function knownFacts(item: ItemSummary | null, { t, format }: Translator) 
 /** One line of the wall from the parts that are known (US-27 AC3). */
 export const lineOf = (...parts: readonly (string | undefined)[]): string =>
   parts.filter((part) => part !== undefined).join(', ');
+
+/**
+ * The same line, where `gives` shortens when the room runs out and what stands around it stays whole: a
+ * film's genre and rating before its account's name, an episode's name before the hour it ends.
+ */
+export function yieldingLine(
+  before: readonly (string | undefined)[],
+  gives: string | undefined,
+  after: readonly (string | undefined)[],
+): string | YieldingLine {
+  const [start, end] = [lineOf(...before), lineOf(...after)];
+  if (gives === undefined || end === '') return lineOf(...before, gives, ...after);
+  return { before: start, gives: start === '' ? gives : `, ${gives}`, after: `, ${end}` };
+}
 
 const MINUTE = 60_000;
 

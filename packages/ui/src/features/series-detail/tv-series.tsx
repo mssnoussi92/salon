@@ -22,7 +22,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useAccountName } from '../../shell/account-page.tsx';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import type { WallSays } from '../../shell/stage/types.ts';
+import type { WallSays, YieldingLine } from '../../shell/stage/types.ts';
 import { useStage, useWall } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
@@ -37,7 +37,13 @@ import { useFocusLine } from '../movie-detail/focus-line.ts';
 import { rawNameOf, shownText, tagsOf } from '../movie-detail/meta.ts';
 import { badgeProps } from '../movie-detail/playability.ts';
 import { MoreKey } from '../movie-detail/tv-more.tsx';
-import { knownFacts, lineOf, pictureOf, WallChips } from '../movie-detail/wall-words.tsx';
+import {
+  knownFacts,
+  lineOf,
+  pictureOf,
+  WallChips,
+  yieldingLine,
+} from '../movie-detail/wall-words.tsx';
 import { SubtitleNotice } from '../tracks/notice.tsx';
 import { codeOf, episodeFacts } from './episodes.ts';
 import type { DetailState, SeriesDetailModel } from './series-detail-model.ts';
@@ -192,17 +198,18 @@ function WallKeys(props: {
 function useEpisodeLine(
   model: SeriesDetailModel,
   current: Episode | undefined,
-): string | undefined {
+): string | YieldingLine | undefined {
   const { t, format } = useTranslator();
   const now = useStore(minuteOf(useApp().clock));
   useStore(model.badges);
   if (current === undefined) return undefined;
   const { title } = episodeFacts(current);
   const left = leftOf(model, current);
-  return lineOf(
-    t('show.episode.untitled', format.number(current.number)),
+  // The name shortens, never the hour.
+  return yieldingLine(
+    [t('show.episode.untitled', format.number(current.number))],
     title === undefined ? undefined : isolate(title),
-    left === undefined ? undefined : t('home.ends', format.time(now + left)),
+    [left === undefined ? undefined : t('home.ends', format.time(now + left))],
   );
 }
 

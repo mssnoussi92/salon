@@ -2,7 +2,7 @@
 import { createI18n } from '../../i18n/create-i18n.ts';
 import { expect, it } from 'vitest';
 import { chosenFilm } from './test-support.tsx';
-import { genresOf, lineOf, pictureOf, shortLength } from './wall-words.tsx';
+import { genresOf, lineOf, pictureOf, shortLength, yieldingLine } from './wall-words.tsx';
 
 it('a length in a line where every letter counts', async () => {
   const i18n = await createI18n({ deviceLanguage: 'en-GB' });
@@ -20,6 +20,20 @@ it('the first genres, whatever the provider puts between them', () => {
 
 it('only what is known', () => {
   expect(lineOf(undefined, '2021', undefined, 'rated 7')).toBe('2021, rated 7');
+});
+
+it('a line whose middle gives way: its commas stay with what is whole; a plain line without an end', () => {
+  expect(yieldingLine(['2021', undefined], 'Drama', ['rated 7', 'Main'])).toEqual({
+    before: '2021',
+    gives: ', Drama',
+    after: ', rated 7, Main',
+  });
+  expect(yieldingLine([undefined], 'Drama', ['Main'])).toMatchObject({
+    before: '',
+    gives: 'Drama',
+  });
+  expect(yieldingLine(['2021'], 'Drama', [undefined])).toBe('2021, Drama');
+  expect(yieldingLine(['2021'], undefined, ['Main'])).toBe('2021, Main');
 });
 
 it('the window: the backdrop, else the poster, else the ornament', () => {

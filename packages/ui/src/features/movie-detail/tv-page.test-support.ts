@@ -55,6 +55,28 @@ export const control = (id: string): HTMLElement => {
   return found;
 };
 
+/** The wall's line whose middle gives way: its three parts, and whether each is whole on the screen. */
+export function yielding(): { readonly text: string; readonly whole: readonly boolean[] } {
+  const line = [...document.querySelectorAll('h1 ~ p')].find((p) => p.children.length === 3);
+  if (line === undefined) throw new Error('no line whose middle gives way');
+  const end = line.getBoundingClientRect().right;
+  // A range has the words' own width, to a fraction of a pixel: a part that misses one is cut, and
+  // `scrollWidth`, in whole pixels, doesn't see it.
+  const words = (part: Element): number => {
+    const range = document.createRange();
+    range.selectNodeContents(part);
+    return range.getBoundingClientRect().width;
+  };
+  return {
+    text: line.textContent.replace(/[\u2068\u2069]/g, '').replace(/[\u00a0\u202f]/g, ' '),
+    whole: [...line.children].map(
+      (part) =>
+        words(part) <= part.getBoundingClientRect().width + 0.02 &&
+        part.getBoundingClientRect().right <= end + 0.02,
+    ),
+  };
+}
+
 /** A drawn picture, invented: a sky, a sun and a hill. */
 export function drawn(width: number, height: number, hue: number): string {
   const canvas = document.createElement('canvas');
