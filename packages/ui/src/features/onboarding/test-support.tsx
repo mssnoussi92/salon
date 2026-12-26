@@ -24,7 +24,10 @@ import type { HomeServer, WelcomeProblem } from './types.ts';
 export { settle };
 
 // The welcome's chunk, before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./welcome-screen.tsx'));
+warmUp(
+  () => import('./welcome-screen.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -118,6 +121,7 @@ export async function startWelcome(options: WelcomeOptions = {}): Promise<Welcom
       STAND_INS,
     ],
     root: WELCOME_PATH,
+    header: { account: { active: writable(null) } },
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,
     focus: engineFocusKeeper(engine, document),
@@ -149,7 +153,8 @@ export async function startWelcome(options: WelcomeOptions = {}): Promise<Welcom
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('h1')?.textContent ?? undefined,
+    heading: () =>
+      host.querySelector('h1')?.textContent ?? shell.context.stage?.parts.wall.get()?.title,
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);

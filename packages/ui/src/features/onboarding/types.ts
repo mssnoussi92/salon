@@ -167,6 +167,8 @@ export type AccountKeeping = 'device' | 'page';
 export interface AccountSession {
   readonly active: ReadableStore<SignedInAccount | null>;
   readonly keeping: AccountKeeping;
+  /** Said on the welcome until an account is signed in or out. */
+  readonly problem: ReadableStore<WelcomeProblem | null>;
   /**
    * Smart paste's reader (CORE-04a `parseXtreamPaste`), a lazy chunk (CHORE-SIZE-17): the form asks
    * for it as it opens and doesn't wait for it. Rejects when it didn't load; the next call asks

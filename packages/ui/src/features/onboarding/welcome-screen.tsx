@@ -93,6 +93,10 @@ function OnTable({ model }: { readonly model: WelcomeModel }) {
   const { asking, asked, again } = useAgain(model);
   const pressed = useRef(false);
   useWall({ size: 1, title: greeting, sentence, facts: note, window });
+  // The interface mode was changed on this screen (US-15 AC4): the key that had the focus is gone.
+  useLayoutEffect(() => {
+    if (engine.focused.get() === null) engine.focus(scoped('actions'));
+  }, [engine, scoped]);
   const before = useRef({ receiving, silent });
   useLayoutEffect(() => {
     const was = before.current;

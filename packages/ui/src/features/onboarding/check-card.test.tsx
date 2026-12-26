@@ -7,6 +7,7 @@
 import { appError, type AccountStatus } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isolate } from '../../i18n/bidi.ts';
 import { en as catalogue } from '../../i18n/en.ts';
 import { createTranslator } from '../../i18n/translator.ts';
 import type { AccountSwitcher, SwitcherOpening } from '../../shell/types.ts';
@@ -32,7 +33,6 @@ import {
   type FakeSession,
   type FormHarness,
 } from './account-form-test-support.tsx';
-import { WELCOME_PATH } from './index.ts';
 import { onboardingEn as en } from './messages.en.ts';
 import { onboardingFr as fr } from './messages.fr.ts';
 import type { CheckResult, SaveResult } from './types.ts';
@@ -53,18 +53,11 @@ function facts(h: FormHarness): readonly (readonly [string, string])[] {
   ]);
 }
 
-/** The card's chips above the facts. */
-const chips = (h: FormHarness): readonly string[] =>
-  Array.from(h.host.querySelector('dl')?.previousElementSibling?.children ?? [], (chip) =>
-    (chip.textContent ?? '').trim(),
-  );
-
 /** The form filled and checked, the card showing what `answer` says. */
 async function card(
   options: {
     readonly answer?: (session: FakeSession) => CheckResult;
     readonly uiMode?: 'tv' | 'desktop' | 'touch';
-    readonly root?: string;
     readonly locale?: 'en-GB' | 'fr-FR';
   } = {},
 ): Promise<FormHarness> {
@@ -73,7 +66,6 @@ async function card(
   const h = await startForm({
     session,
     uiMode: options.uiMode ?? 'tv',
-    ...(options.root === undefined ? {} : { root: options.root }),
     ...(options.locale === undefined ? {} : { locale: options.locale }),
   });
   if (options.locale === 'fr-FR') {
@@ -92,11 +84,13 @@ async function card(
 const status = (more: Partial<AccountStatus>): AccountStatus => ({ ...STATUS, ...more });
 
 describe('what the provider said (US-04 AC1; 05 §4.2 S03)', () => {
-  it('TV: ‹ Back, "Account check", the status, trial, expiry with its countdown, screens, formats, server and user; the nickname; Save account focused', async () => {
+  it('TV: the wall names the account and says its state and end; the trial, trial, expiry with its countdown, screens, formats, server and user; the nickname; Save account focused', async () => {
     const h = await card();
     const at = STATUS.expiresAt ?? 0;
     expect(h.heading()).toBe(en['onboarding.card.title']);
-    expect(chips(h)).toEqual(['Active', en['onboarding.card.trial']]);
+    expect(h.wall()?.title).toBe(isolate(NICKNAME));
+    expect(h.wall()?.facts).toBe(`Active, ends in ${format.duration(at)}`);
+    expect(h.text()).toContain(en['onboarding.card.trial']);
     expect(facts(h)).toEqual([
       // The countdown within 7 days is the header's chip after the date (05 §2.3).
       ['Expires', `${format.date(at)}, ${format.time(at)}${format.duration(at)}`],
@@ -116,7 +110,7 @@ describe('what the provider said (US-04 AC1; 05 §4.2 S03)', () => {
     expect(h.session.save).not.toHaveBeenCalled();
   });
 
-  it('the focus map (05 §5.4): Up from the actions to the nickname, then ‹ Back; Right to Edit details', async () => {
+  it('the focus map (05 §5.4): Up from the actions to the nickname, the first; Right to Edit details', async () => {
     const h = await card();
     h.press('right');
     expect(h.focused()).toBe('edit');
@@ -124,8 +118,7 @@ describe('what the provider said (US-04 AC1; 05 §4.2 S03)', () => {
     h.press('up');
     expect(h.focused()).toBe('nickname');
     h.press('up');
-    expect(h.focused()).toBe('check-back');
-    h.press('down');
+    expect(h.focused()).toBe('nickname');
     h.press('down');
     expect(h.focused()).toBe('save');
   });
@@ -147,20 +140,21 @@ describe('what the provider said (US-04 AC1; 05 §4.2 S03)', () => {
         s.checked({ state: 'active', checkedAt: 0, allowedFormats: [], isTrial: false }),
     });
     expect(facts(unknown).map(([name]) => name)).toEqual(['Server', 'User']);
-    expect(chips(unknown)).toEqual(['Active']);
+    expect(unknown.wall()?.facts).toBe('Active');
   });
 
   it('a status Salon doesn’t know shows the provider’s own word (05 §2.3)', async () => {
     const h = await card({
       answer: (s) => s.checked(status({ state: 'unknown', rawState: 'Pending' })),
     });
-    expect(chips(h)[0]).toBe('Pending');
+    expect(h.wall()?.facts).toContain('Pending');
   });
 
   it('speaks French', async () => {
     const h = await card({ locale: 'fr-FR' });
     expect(h.heading()).toBe(fr['onboarding.card.title']);
-    expect(chips(h)).toEqual(['Actif', fr['onboarding.card.trial']]);
+    expect(h.wall()?.facts).toContain('Actif');
+    expect(h.text()).toContain(fr['onboarding.card.trial']);
     expect(facts(h).map(([name]) => name)).toEqual([
       fr['onboarding.card.expires'],
       fr['onboarding.card.screens'],
@@ -266,7 +260,7 @@ describe('Back to the form (05 §5.4 "Back to the form, values kept")', () => {
     h.ok();
     await settle();
     expect(h.heading()).toBe(en['onboarding.card.title']);
-    sync(() => h.button(en['onboarding.form.back']).click());
+    h.press('back');
     expect(h.focused()).toBe('submit');
     h.ok();
     await settle();
@@ -287,15 +281,13 @@ describe('Back to the form (05 §5.4 "Back to the form, values kept")', () => {
     expect(h.heading()).toBe(en['onboarding.form.title']);
   });
 
-  it('touch: the card takes the welcome’s whole column; Back gives the name, About and the disclaimer back', async () => {
-    const h = await card({ uiMode: 'touch', root: WELCOME_PATH });
+  it('touch: the title line’s Back is the form again, as typed; Save account is in the slot', async () => {
+    const h = await card({ uiMode: 'touch' });
     expect(h.heading()).toBe(en['onboarding.card.title']);
-    expect(h.text()).not.toContain(en['onboarding.welcome.rights']);
-    expect(() => h.button(en['onboarding.welcome.about'])).toThrow();
-    sync(() => h.button(en['onboarding.form.back']).click());
-    expect(h.heading()).toBe(en['onboarding.form.title.welcome']);
-    expect(h.text()).toContain(en['onboarding.welcome.rights']);
-    expect(h.button(en['onboarding.welcome.about'])).toBeDefined();
+    expect(h.button(SAVE_ACCOUNT).closest('main')).toBeNull();
+    h.press('back');
+    await settle();
+    expect(h.heading()).toBe(en['onboarding.form.title']);
     expect(field(h, 'Password').value).toBe('PASS');
   });
 });
@@ -366,7 +358,7 @@ describe('the check’s message on the card (US-04 AC2–AC5; 05 §4.14.1)', () 
     expect(() => h.button(labelFor('switch-account'))).toThrow();
   });
 
-  it('Try again runs on the card: "Checking the account…", the focus on ‹ Back; Back stops it and returns to the form', async () => {
+  it('Try again runs on the card: "Checking the account…", the focus on Edit details; Back stops it and returns to the form', async () => {
     const error = appError('PROVIDER_DOWN', 'check-account', { httpStatus: 521 });
     const session = fakeSession(null);
     session.check.mockResolvedValueOnce(session.failed(error));
@@ -377,7 +369,7 @@ describe('the check’s message on the card (US-04 AC2–AC5; 05 §4.14.1)', () 
     h.ok();
     expect(h.heading()).toBe(en['onboarding.card.title']);
     expect(h.text()).toContain(en['onboarding.form.checking']);
-    expect(h.focused()).toBe('check-back');
+    expect(h.focused()).toBe('edit');
     const signal = session.check.mock.calls[1]?.[1];
     h.press('back');
     expect(signal?.aborted).toBe(true);

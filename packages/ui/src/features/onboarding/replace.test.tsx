@@ -108,7 +108,7 @@ async function check(h: FormHarness): Promise<void> {
 }
 
 describe('the replace form (US-08; 05 §4.2 replace mode, §5.4)', () => {
-  it('TV: ‹ Back, "Replace details for “Trial Monday”", the server filled in, the focus on Username', async () => {
+  it('TV: "Replace details for “Trial Monday”", the server filled in, the focus on Username', async () => {
     const h = await replacePage();
     expect(h.session.target).toHaveBeenCalledWith(SAVED.id);
     expect(plain(h.heading())).toBe('Replace details for “Trial Monday”');
@@ -118,7 +118,6 @@ describe('the replace form (US-08; 05 §4.2 replace mode, §5.4)', () => {
     expect(field(h, 'Server address').value).toBe(SERVER);
     expect(field(h, 'Username').value).toBe('');
     expect(h.focused()).toBe('username');
-    expect(h.button('Back')).toBeDefined();
     // The route holds the account's random ID only (03 §3.6).
     expect(h.writes[h.writes.length - 1]).toBe(`#${REPLACE_PATH}`);
   });
@@ -155,7 +154,7 @@ describe('the replace form (US-08; 05 §4.2 replace mode, §5.4)', () => {
     expect(h.text()).toContain(en['onboarding.replace.missing']);
     expect(h.text()).toContain(en['onboarding.replace.missing.secondary']);
     expect(h.host.querySelector('input')).toBeNull();
-    expect(h.focused()).toBe('back');
+    expect(h.focused()).toBe('leave');
     h.ok();
     await settle();
     expect(h.heading()).toBe(ACCOUNTS_HEADING);

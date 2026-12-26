@@ -28,6 +28,7 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
+import type { WallSays } from '../../shell/stage/types.ts';
 import type {
   AccountSwitcher,
   FeatureModule,
@@ -55,6 +56,7 @@ export { settle };
 warmUp(
   () => import('./welcome-screen.tsx'),
   () => import('./account-form-screen.tsx'),
+  () => import('../../shell/tv/tv-frame.tsx'),
 );
 
 /** Runs `fn` and flushes Preact's renders and effects. */
@@ -245,7 +247,10 @@ export interface FormHarness {
   /** Switches the UI mode, as Settings does (US-15 AC4). */
   choose(choice: UiModeChoice): void;
   button(text: string): HTMLButtonElement;
+  /** The step's name: the card's, else the page's title. */
   heading(): string | undefined;
+  /** What the wall says, at the check card (TV, laptop). */
+  wall(): WallSays | null | undefined;
   /** The focused element's local focus ID (without the screen's scope). */
   focused(): string | undefined;
   /** The screen's text. */
@@ -314,7 +319,7 @@ export async function startForm(options: FormOptions = {}): Promise<FormHarness>
     i18n,
     ui,
     features: [
-      onboardingFeature({ form: form.slot, problem: session.problem }),
+      onboardingFeature({ form: form.path, problem: session.problem }),
       form.feature,
       STAND_INS,
     ],
@@ -368,12 +373,16 @@ export async function startForm(options: FormOptions = {}): Promise<FormHarness>
       if (found === undefined) throw new Error(`no "${text}" button`);
       return found;
     },
-    heading: () => host.querySelector('main h1')?.textContent ?? undefined,
+    heading: () =>
+      host.querySelector('section[aria-label]')?.getAttribute('aria-label') ??
+      host.querySelector('h1')?.textContent ??
+      undefined,
+    wall: () => shell.context.stage?.parts.wall.get(),
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);
     },
-    text: () => host.querySelector('main')?.textContent ?? '',
+    text: () => host.textContent ?? '',
     stop() {
       document.removeEventListener('focusin', follow);
       sync(() => shell.unmount());
