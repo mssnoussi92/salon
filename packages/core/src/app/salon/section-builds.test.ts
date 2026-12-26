@@ -181,7 +181,45 @@ describe('opening Movies or Series', () => {
   });
 });
 
+describe('once it is disposed of', () => {
+  it('an opening that wasn’t noted yet comes to nothing', async () => {
+    const t = setup([1]);
+    t.builds.open();
+    await t.time.run(SECOND);
+    t.builds.dispose();
+    await t.time.run(10 * MINUTE);
+    expect(t.companion.calls).toEqual([]);
+  });
+
+  it('a first question that is on its way begins nothing', async () => {
+    const t = setup([1]);
+    t.built(1, 2 * DAY);
+    t.companion.tripMs = 2 * SECOND;
+    await t.visit(2 * SECOND, 2 * MINUTE + SECOND);
+    expect(t.companion.calls.map(({ what }) => what)).toEqual(['status 1']);
+    t.builds.dispose();
+    await t.time.run(10 * MINUTE);
+    expect(t.companion.asked).toEqual([]);
+    expect(t.indexes.plan.get()).toEqual([]);
+  });
+});
+
 describe('once a day a server', () => {
+  it('a build whose answer is lost is the day’s', async () => {
+    const t = setup([1]);
+    t.companion.losesAnswers = true;
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([1]);
+    expect(t.indexes.refOf(id(1))).toBeNull();
+    t.companion.losesAnswers = false;
+    await t.time.run(7 * HOUR);
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([1]);
+    await t.time.run(DAY);
+    await t.visit(3 * SECOND, 5 * MINUTE);
+    expect(t.companion.started).toEqual([1, 1]);
+  });
+
   it('one account of it a day, however often the section opens', async () => {
     const t = setup([1, 2, 3], { 2: 1, 3: 1 });
     for (let at = 0; at < 5; at += 1) await t.visit(3 * SECOND, 5 * MINUTE);
