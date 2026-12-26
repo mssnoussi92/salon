@@ -423,7 +423,7 @@ function Said({ model, on }: { readonly model: PlayerModel; readonly on: boolean
   return (
     <p class={visuallyHidden} role="status">
       {on && banner !== null && (
-        <span class={playerStyles.banner}>
+        <span data-part="said">
           {banner.num !== undefined && `${String(banner.num)} `}
           <ProviderText as="span" text={banner.title} />
           <SourceLine model={model} />
@@ -464,13 +464,7 @@ export function LiveTable(props: LiveTableProps) {
       keysClass={cx(playerStyles.liveRow, plays && styles.block3)}
       {...(plays ? { entry: 'middle' } : {})}
       keys={
-        plays ? (
-          <Wide {...props} />
-        ) : wide ? (
-          <LaptopKeys {...props} />
-        ) : (
-          <TouchKeys {...props} />
-        )
+        plays ? <Wide {...props} /> : wide ? <LaptopKeys {...props} /> : <TouchKeys {...props} />
       }
       after={<Said model={model} on={on} />}
     >

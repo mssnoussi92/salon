@@ -1,11 +1,11 @@
-/* The channel list and the categories over the live picture (US-21; UX §4.11.3, §4.11.4, §2.7):
-   level-2 panels (surface-2, a 1 px line-subtle edge, the static shadow off TV) at the inline
-   start of the safe area, the picture playing beside them. The layer fills the player with
-   top/bottom/left/right (`inset` needs Chromium 87; a full-width layer has no start or end); only
-   the panels take a click or a tap, so one beside them reaches the picture and closes them.
-   Logical longhands, no flexbox gap (04 §1.6). Each virtual list sits in an absolutely placed box
-   (.fill) inside a box of a set size, and that box adds the list's ring room (UI-04's layouts: 16
-   TV px, 8 on the desktop, 0 on touch) on both sides, so the rows line up with the title. */
+/* The channel list and the categories over the live picture (US-21, UI-18; UX §2.16, §4.11.3, §4.11.4):
+   sheets of the table's matter from an edge of the screen (`data-place`), with their lit edge toward the
+   picture and no veil: it plays on beside them. The layer fills the player with top/bottom/left/right
+   (`inset` needs Chromium 87; a full-width layer has no start or end); only the panels take a click or a tap,
+   so one beside them reaches the picture and closes them. Logical longhands, no flexbox gap (04 §1.6). Each
+   virtual list sits in an absolutely placed box (.fill) inside a box of a set size, and that box adds the
+   list's ring room (UI-04's layouts: 16 TV px, 8 on the desktop, 0 on touch) on both sides, so the rows
+   line up with the title. */
 
 .guide {
   --guide-channels: 28rem;
@@ -26,19 +26,13 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-block-start: calc(var(--page-margin-block) + var(--space-5));
-  padding-block-end: calc(var(--page-margin-block) + var(--space-5));
-  padding-inline-start: var(--page-margin-inline);
-  padding-inline-end: var(--page-margin-inline);
   pointer-events: none;
 }
 
-/* TV (UX §3.2, TV px): the channel panel holds Live TV's 704-wide rows, the categories its 320-wide
-   rail, side by side over the 1920 canvas, the picture still in view at the end. */
+/* The TV (UX §4.11.3): 860 TV px, the plates level with the screen's other lists. */
 :root[data-ui='tv'] .guide {
-  --guide-channels: 47rem;
-  --guide-categories: 24rem;
-  --guide-pad: var(--space-5);
+  --guide-channels: 53.75rem;
+  --guide-categories: 26rem;
   --ring-room: 1rem;
 }
 
@@ -66,19 +60,12 @@
   padding-block-end: var(--guide-pad);
   padding-inline-start: var(--guide-pad);
   padding-inline-end: var(--guide-pad);
-  border: var(--edge-width) solid var(--color-line-subtle);
-  border-radius: var(--radius-lg);
   background-color: var(--color-bg-surface-2);
-  box-shadow: var(--shadow-raised);
   pointer-events: auto;
 }
 
 .categories {
   inline-size: var(--guide-categories);
-}
-
-.panel + .panel {
-  margin-inline-start: var(--space-4);
 }
 
 /* One panel at a time (touch, a narrow window): the categories take the channel list's size. */
@@ -155,12 +142,6 @@
   font-weight: var(--font-weight-regular);
 }
 
-/* The focus fill turns the words dark on TV: the count follows them. */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .titleButton:global(.is-focused) .titleCount {
-  color: inherit;
-}
-
 .close {
   flex: none;
   margin-inline-start: var(--space-2);
@@ -225,21 +206,9 @@
   padding-block-start: var(--space-4);
 }
 
-/* The keys on TV (UX §4.11.3; the line itself is ./key-hint.module.css), under the panels. */
-.hint {
-  margin-block-start: var(--space-4);
-}
-
-/* The phone, the Fold and the laptop (UI-18; UX §2.16, §4.11.4): sheets of the table's matter from an
-   edge of the screen, with their lit edge toward the picture and no veil: it plays on beside them. */
 .guide[data-place] {
   --sheet-corners: 0 var(--radius-table) var(--radius-table) 0;
   --sheet-edge: 100% 0;
-
-  padding-block-start: 0;
-  padding-block-end: 0;
-  padding-inline-start: 0;
-  padding-inline-end: 0;
 }
 
 /* A phone sideways, the Fold turned or in full screen: from the inline end, like every panel there. */
@@ -283,7 +252,6 @@
   --color-text-secondary: var(--color-text-on-table);
 
   padding-block-end: calc(var(--guide-pad) + var(--safe-area-bottom, 0px));
-  border: 0;
   border-radius: var(--sheet-corners);
   background-image: var(--table-edge-side), var(--matter-table);
   background-position:
@@ -326,10 +294,6 @@
 }
 
 /* Both side by side on a wide laptop window: one sheet, its lit edge at the end of the second. */
-.guide[data-place='start'] .panel + .panel {
-  margin-inline-start: 0;
-}
-
 .guide[data-place='start'] .categories:not(:last-child) {
   border-radius: 0;
   background-image: var(--matter-table);
@@ -344,4 +308,15 @@
 .guide[data-place='page'] .titleButton > svg {
   flex: none;
   margin-inline-start: var(--space-2);
+}
+
+:root[data-ui='tv'] .guide .panel {
+  padding-block-start: 3.375rem;
+  padding-block-end: 0;
+  padding-inline-start: 5.125rem;
+  padding-inline-end: 2.5rem;
+}
+
+:root[data-ui='tv'] .guide .panel + .panel {
+  padding-inline-start: 2.5rem;
 }

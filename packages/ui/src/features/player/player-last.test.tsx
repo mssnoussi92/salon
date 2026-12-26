@@ -2,20 +2,17 @@
 // a live picture with nothing open goes back to the channel watched before, and again to the one
 // after, through the zap's path (the banner within the press, the stream 400 ms later); the "◄ Last
 // channel" button in the live row does the same by the mouse, the LG pointer and the finger, there
-// only once there is a channel to go back to, named with it; the TV's key hint names ◄. A manual
+// only once there is a channel to go back to, named with it; on the TV it is a mark, a key for a pointer
+// alone (UI-18). A manual
 // Clock and a stand-in controller that keeps the previous channel as the real one does;
 // placeholders only.
-import type { PlaybackTracks } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import hintStyles from './key-hint.module.css';
 import { playerEn } from './messages.en.ts';
-import { playerFr } from './messages.fr.ts';
-import styles from './player.module.css';
+import tableStyles from './table.module.css';
 import {
   contextOf,
   liveChannels,
-  NO_TRACKS,
   startPlayer,
   stopPlayers,
   zapContextOf,
@@ -35,16 +32,6 @@ afterEach(() => {
 
 const LIST = liveChannels(6);
 
-/** Two sounds: the live row has its Audio menu, which Right on the picture reaches (UX-9). */
-const TWO_SOUNDS: PlaybackTracks = {
-  ...NO_TRACKS,
-  audio: [
-    { id: 'audio-0', kind: 'audio', lang: 'fr', label: 'Français', isDefault: true },
-    { id: 'audio-1', kind: 'audio', lang: 'en', label: 'English', isDefault: false },
-  ],
-  audioId: 'audio-0',
-};
-
 /** Channel 14 (the fourth of six) opened from its category and playing, then Up to Channel 15. */
 async function watchedTwo(options: PlayerOptions = { uiMode: 'tv' }): Promise<Player> {
   const p = await startPlayer(options);
@@ -62,12 +49,6 @@ const tunedTitles = (p: Player): string[] => p.playback.tuned.map((ctx) => ctx.i
 /** The Last channel button, or null: "◄ Last channel" on TV, the channel's plate and name elsewhere. */
 const lastButton = (p: Player): HTMLButtonElement | null =>
   p.host.querySelector<HTMLButtonElement>('button[data-focus-id$="/last-channel"]');
-
-/** The key hint under the banner, or null. */
-const hint = (p: Player): string | null =>
-  p.host
-    .querySelector(`.${styles.bannerBar ?? 'none'}`)
-    ?.querySelector(`.${hintStyles.hint ?? 'none'}`)?.textContent ?? null;
 
 describe('by keys (TV, desktop): Left on the live picture', () => {
   it('AC1: after 14 then 15, Left plays 14, named within the press; Left again plays 15', async () => {
@@ -112,29 +93,16 @@ describe('by keys (TV, desktop): Left on the live picture', () => {
     expect(p.shown()).toBe(true);
     expect(p.focused()).toBe('picture');
   });
-
-  it('TV: the key hint names ◄ once there is a channel to go back to', async () => {
-    const p = await startPlayer({ uiMode: 'tv' });
-    await p.openContext(zapContextOf(LIST, 3));
-    p.act(() => p.playback.playing());
-    expect(hint(p)).not.toContain(playerEn['player.banner.hint.last']);
-    p.press('up');
-    p.clock.advance(400);
-    p.act(() => p.playback.playing());
-    expect(hint(p)).toContain('◄');
-    expect(hint(p)).toContain(playerEn['player.banner.hint.last']);
-  });
 });
 
 describe('what it shows (OD-19; UI-18; 05 §2.10, §4.11.4)', () => {
-  it('tv: #chevron-start, and its word', async () => {
+  it('tv: its plate and its name by the chevron, and nothing the remote can go to', async () => {
     const p = await watchedTwo({ uiMode: 'tv' });
-    const button = lastButton(p);
-    expect(button?.querySelector('use')?.getAttribute('href')).toContain('#chevron-start');
-    expect(button?.textContent).toBe(playerEn['player.channel.last']);
-    expect(button?.getAttribute('aria-label')).toBe(
-      playerEn['player.channel.last.to']('Channel 14'),
-    );
+    expect(lastButton(p)).toBeNull();
+    const mark = p.host.querySelector(`.${tableStyles.lastPlate ?? 'none'}`);
+    expect(mark?.querySelector('use')?.getAttribute('href')).toContain('#chevron-start');
+    expect(mark?.textContent).toContain('Channel 14');
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it.each(['touch', 'desktop'] as const)('%s: the channel’s plate and its name', async (uiMode) => {
@@ -173,23 +141,13 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     expect(tunedTitles(p)).toEqual(['Channel 15', 'Channel 14']);
   });
 
-  it('TV: Right reaches the menus, Left from there the nearest button, Last channel; OK goes back', async () => {
-    const p = await watchedTwo();
-    p.act(() => p.playback.tracks.set(TWO_SOUNDS));
-    p.press('right');
-    expect(p.focused()).toBe('audio');
-    p.press('left');
-    expect(p.focused()).toBe('last-channel');
-    p.press('ok');
-    expect(p.playback.previousChannel).toHaveBeenCalledOnce();
-    expect(p.banner()).toContain('Channel 14');
-    p.clock.advance(400);
-    expect(tunedTitles(p)).toEqual(['Channel 15', 'Channel 14']);
-  });
-
-  it('TV: the button is there for the LG pointer; keys stay on the picture', async () => {
+  it('TV: a pointer that moves makes it a key; the remote stays on the picture', async () => {
     const p = await watchedTwo({ uiMode: 'tv' });
-    expect(lastButton(p)).not.toBeNull();
+    p.act(() => void p.picture().dispatchEvent(new MouseEvent('mousemove', { bubbles: true })));
+    const button = lastButton(p);
+    expect(button?.getAttribute('aria-label')).toBe(playerEn['player.table.back.to']('Channel 14'));
+    p.act(() => button?.click());
+    expect(p.banner()).toContain('Channel 14');
     p.press('left');
     expect(p.focused()).toBe('picture');
   });
@@ -213,14 +171,5 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     p.act(() => lastButton(p)?.click());
     p.clock.advance(400);
     expect(tunedTitles(p)).toEqual([lone.title]);
-  });
-
-  it('in French: "Dernière chaîne", and the hint', async () => {
-    const p = await watchedTwo({ uiMode: 'tv', locale: 'fr-FR' });
-    const button = lastButton(p);
-    expect(button?.getAttribute('aria-label')).toBe(
-      playerFr['player.channel.last.to']('Channel 14'),
-    );
-    expect(hint(p)).toContain(playerFr['player.banner.hint.last']);
   });
 });

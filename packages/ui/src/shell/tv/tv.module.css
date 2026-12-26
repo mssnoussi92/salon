@@ -292,8 +292,8 @@
   top: 0.5rem;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
   left: 0.5rem;
-  inline-size: 5.75rem;
-  block-size: 3.125rem;
+  inline-size: var(--logo-inline, 5.75rem);
+  block-size: var(--logo-block, 3.125rem);
   object-fit: contain;
 }
 
@@ -358,25 +358,18 @@
   margin-inline-start: 66.525rem;
 }
 
-.channel[data-favourite] .star,
-.channel[data-playing] .star {
-  display: flex;
-}
-
 /* Over the picture (05 §4.11.3): rows of 116, a larger plate, the name over what is on. */
 .over .plate {
+  --logo-inline: 6.75rem;
+  --logo-block: 4.375rem;
+
   inline-size: 7.75rem;
   block-size: 5.375rem;
 }
 
-.over .logo {
-  inline-size: 6.75rem;
-  block-size: 4.375rem;
-}
-
 .lines {
   flex: none;
-  inline-size: 29.5rem;
+  inline-size: 28rem;
   margin-inline-start: 1.5rem;
 }
 
@@ -391,23 +384,22 @@
   font-size: var(--type-body-size);
 }
 
-.channel.over[data-bare] .programme {
-  display: flex;
-  color: var(--color-text-secondary);
-  font-weight: var(--font-weight-regular);
-}
-
 .over .ends {
   display: none;
 }
 
 .over .star {
   top: 1.625rem;
-  margin-inline-start: 40.5rem;
+  margin-inline-start: 41rem;
+}
+
+.channel[data-favourite] .star,
+.channel[data-playing] .star {
+  display: flex;
 }
 
 /* The chevron has its place on the focused one. */
-.linen .over .star {
+.linen .channel.over .star {
   display: none;
 }
 
@@ -580,4 +572,11 @@
 .channel:focus,
 .poster:focus {
   outline: none;
+}
+
+/* Over the picture, what isn't known has its line too. */
+.channel.over[data-bare] .programme {
+  display: flex;
+  color: inherit;
+  font-weight: var(--font-weight-regular);
 }

@@ -11,7 +11,6 @@ import { appError, type ItemSummary } from '@salon/core/domain';
 import { writable, type PlaybackState, type UiMode } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../shell/types.ts';
-import { createKeyHintCount, KEY_HINT_ZAPS, type KeyHintCount } from './hint-count.ts';
 import { createPlayerModel, sameView, viewOf, type PlayerView } from './player-model.ts';
 import {
   CHANNEL,
@@ -41,8 +40,6 @@ function setUp(
     readonly handoff?: Handoff;
     readonly video?: HTMLVideoElement | null;
     readonly uiMode?: UiMode;
-    /** The device's key-hint count, shared between screens (the feature's). */
-    readonly hints?: KeyHintCount;
     /** The app's one controller and its clock, shared with an earlier screen. */
     readonly shared?: { readonly playback: FakePlayback; readonly clock: ManualClock };
   } = {},
@@ -66,7 +63,6 @@ function setUp(
     handoff,
     params,
     options.uiMode ?? 'tv',
-    options.hints ?? createKeyHintCount(),
   );
   return { model, playback, clock, back, dialogOpen };
 }
@@ -1042,12 +1038,11 @@ describe('last channel (US-22; 05 §4.11.3)', () => {
 
 describe('the info banner (US-23a; 05 §4.11.3)', () => {
   const list = liveChannels(6);
-  const MINUTE = 60_000;
 
-  /** Channel `index` of six, opened from its category; TV unless `uiMode` says otherwise. */
-  function opened(index = 3, options: { uiMode?: UiMode; hints?: KeyHintCount } = {}) {
+  /** Channel `index` of six, opened from its category. */
+  function opened(index: number) {
     const ctx = zapContextOf(list, index);
-    return setUp(list[index], { handoff: { ctx, channel: ctx }, ...options });
+    return setUp(list[index], { handoff: { ctx, channel: ctx } });
   }
 
   it('a channel opens: its banner at once, before the first frame, and 4 s once it plays', () => {
@@ -1136,65 +1131,12 @@ describe('the info banner (US-23a; 05 §4.11.3)', () => {
     expect(model.controls.get()).toBe(true);
   });
 
-  it('the clock: read as it shows, moved on at each minute while it shows, still once hidden', () => {
-    const { model, playback, clock } = setUp(CHANNEL);
-    expect(model.timeOfDay.get()).toBe(0);
-    clock.advance(MINUTE - 1);
-    expect(model.timeOfDay.get()).toBe(0);
-    clock.advance(1);
-    expect(model.timeOfDay.get()).toBe(MINUTE);
-    playing(playback);
-    clock.advance(BANNER_MS);
-    expect(model.banner.get()).toBeNull();
-    // Hidden: no tick at the next minute.
-    clock.advance(MINUTE);
-    expect(model.timeOfDay.get()).toBe(MINUTE);
-    // Shown again 2 s before a minute starts: the time now, then that minute.
-    clock.advance(54_000);
-    model.togglePause();
-    expect(model.timeOfDay.get()).toBe(3 * MINUTE - 2_000);
-    clock.advance(2_000);
-    expect(model.timeOfDay.get()).toBe(3 * MINUTE);
-  });
-
-  it('leaves no timer behind: the banner’s, the clock’s and the controls’ go with the screen', () => {
+  it('leaves no timer behind: the banner’s and the controls’ go with the screen', () => {
     const { model, playback, clock } = opened(3);
     playing(playback);
     model.zap(1, 'key');
     expect(clock.pending()).toBeGreaterThan(0);
     model.dispose();
     expect(clock.pending()).toBe(0);
-  });
-
-  it('TV: the banner carries the key hint on the device’s first 10 zaps, then never again', () => {
-    const hints = createKeyHintCount();
-    const first = opened(3, { hints });
-    playing(first.playback);
-    // The channel opened, before any zap: the hint shows.
-    expect(first.model.keyHint.get()).toBe(true);
-    for (let zap = 1; zap <= KEY_HINT_ZAPS; zap += 1) {
-      first.model.zap(1, 'key');
-      expect(first.model.keyHint.get()).toBe(true);
-    }
-    first.model.zap(1, 'button');
-    expect(first.model.keyHint.get()).toBe(false);
-    first.model.dispose();
-    // The next channel opened on this device: its banner, without the hint.
-    const next = opened(1, { hints });
-    expect(next.model.banner.get()).not.toBeNull();
-    expect(next.model.keyHint.get()).toBe(false);
-  });
-
-  it('desktop and touch: no hint, and their zaps don’t use up the TV’s', () => {
-    const hints = createKeyHintCount();
-    for (const uiMode of ['desktop', 'touch'] as const) {
-      const { model, playback } = opened(3, { uiMode, hints });
-      playing(playback);
-      expect(model.keyHint.get()).toBe(false);
-      for (let zap = 0; zap < KEY_HINT_ZAPS; zap += 1) model.zap(1, 'key');
-      expect(model.keyHint.get()).toBe(false);
-      model.dispose();
-    }
-    expect(hints.due()).toBe(true);
   });
 });

@@ -1075,9 +1075,9 @@ describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
     p.act(() => p.button(playerEn['player.more']).click());
     await settle();
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (each) => each.textContent === playerEn['player.sources.title'],
+      (each) => each.textContent === playerEn['player.options.sources'],
     );
-    if (item === undefined) p.act(() => p.button(playerEn['player.sources.title']).click());
+    if (item === undefined) p.act(() => p.button(playerEn['player.options.sources']).click());
     else p.act(() => item.click());
     await settle();
   }
