@@ -243,13 +243,50 @@ describe('a dialog on the phone: its keys never leave the screen (05 §2.16, §4
     expect(await walk()).toEqual([d.other, field, d.safe, d.other]);
     d.safe.focus();
     expect(await walk({ shift: true })).toEqual([field, d.other, d.safe, field]);
-    // From the frame itself, and with nothing in the dialog that Tab stops on.
+    // The frame itself has the focus.
     const frame = d.panel.closest<HTMLElement>('[role="dialog"]');
     frame?.focus();
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(d.other);
-    for (const each of [field, d.safe, d.other]) each?.setAttribute('tabindex', '-1');
-    await userEvent.tab();
-    expect(document.activeElement).toBe(d.other);
+  });
+
+  // A film's ⋯, "À propos du film": the text to read has the focus, after the only key.
+  it('1280 × 800: from a text that Tab does not stop on, wherever it stands, Tab stays in the dialog', async () => {
+    await page.viewport(1280, 800);
+    const t = fr.translator.get().t;
+    const d = await open({
+      title: t('accounts.rename.title'),
+      body: <TextField id="long.name" label="Nom" value="Secours" onInput={() => undefined} />,
+      keys: [t('accounts.rename.save'), t('accounts.rename.cancel')],
+    });
+    const field = d.scroller.querySelector('input');
+    if (field === null) throw new Error('no field');
+    const text = document.createElement('p');
+    text.tabIndex = -1;
+    text.textContent = 'Texte';
+    const from = async (shift: boolean) => {
+      text.focus();
+      expect(document.activeElement).toBe(text);
+      await userEvent.tab({ shift });
+      return document.activeElement;
+    };
+    // After the last key, before the first stop, between two.
+    d.panel.append(text);
+    expect(await from(false)).toBe(field);
+    expect(await from(true)).toBe(d.other);
+    d.panel.prepend(text);
+    expect(await from(false)).toBe(field);
+    expect(await from(true)).toBe(d.other);
+    d.safe.after(text);
+    expect(await from(false)).toBe(d.other);
+    expect(await from(true)).toBe(d.safe);
+    // Nothing in the dialog that Tab stops on: the focus stays where it is.
+    for (const each of [field, d.safe, d.other]) each.setAttribute('tabindex', '-1');
+    for (const shift of [false, true]) {
+      expect(await from(shift)).toBe(text);
+      d.other.focus();
+      await userEvent.tab({ shift });
+      expect(document.activeElement).toBe(d.other);
+    }
   });
 });

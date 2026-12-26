@@ -280,12 +280,14 @@ function keepTab(event: KeyboardEvent, frame: HTMLElement): void {
   const stops = [...frame.querySelectorAll<HTMLElement>(STOPS)].filter(
     (each) => each.tabIndex >= 0 && !each.matches(':disabled') && each.getClientRects().length > 0,
   );
-  const [first, last] = [stops[0], stops[stops.length - 1]];
+  // From what has the focus, a stop or not (the frame, a text to read with tabindex -1): a stop left on that
+  // side is the browser's to find.
   const at = document.activeElement;
-  const [from, to] = event.shiftKey ? [first, last] : [last, first];
-  // The frame itself, or a stop of ours that is not the browser's (tabindex -1), may have the focus.
-  const past = event.shiftKey && at === frame;
-  if (to !== undefined && at !== from && !past && frame.contains(at)) return;
+  const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  const left = (each: Element): boolean =>
+    each !== at && at !== null && (at.compareDocumentPosition(each) & side) !== 0;
+  if (frame.contains(at) && stops.some(left)) return;
+  const to = stops[event.shiftKey ? stops.length - 1 : 0];
   event.preventDefault();
   to?.focus();
 }
