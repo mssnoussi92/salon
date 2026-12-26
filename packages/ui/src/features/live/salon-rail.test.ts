@@ -151,6 +151,17 @@ describe('the names', () => {
     }
   });
 
+  it('“all kinds” of a language’s films is short in the rail, where the whole name is cut', () => {
+    const general = (messages: object, inRail: boolean): string =>
+      name('movie/fr/general', undefined, inRail, {
+        ...messages,
+        ...(messages === liveFr ? browseFr : browseEn),
+      });
+    expect(general(liveFr, true)).toBe('Français · Tout');
+    expect(general(liveEn, true)).toBe('French · All');
+    expect(general(liveFr, false)).toBe('Français · Tous genres');
+  });
+
   it('a genre under a year: alone in the rail, whole over the films', () => {
     const year = salonCategoryOf('movie/all/2026');
     if (year === undefined) throw new Error('no year');

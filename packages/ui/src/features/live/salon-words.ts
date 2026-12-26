@@ -51,7 +51,8 @@ export const salonName =
         : row && themeName(t, category.kind, row.id);
     if (under !== undefined && inRail) return under;
     const { group } = category;
-    const theme = aboutName(t, category);
+    const isAllKinds = inRail && category.kind !== 'live' && category.about === 'general';
+    const theme = isAllKinds ? t('browse.salon.theme.general.short') : aboutName(t, category);
     const language = inRail && group === 'unsaid' ? 'unsaid.short' : group;
     const whole = language === 'all' ? theme : `${t(`live.salon.group.${language}`)} · ${theme}`;
     return under === undefined ? whole : `${whole} · ${under}`;
