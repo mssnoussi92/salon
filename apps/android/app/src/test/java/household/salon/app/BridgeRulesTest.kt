@@ -107,6 +107,19 @@ class BridgeRulesTest {
     }
 
     @Test
+    fun `a page that says hello before Android says it has started is kept, the next one starts anew`() {
+        bridge.asked()
+        hello()
+        bridge.started()
+        assertTrue(bridge.back())
+        bridge.asked()
+        bridge.started()
+        assertFalse(bridge.back())
+        hello()
+        assertTrue(bridge.back())
+    }
+
+    @Test
     fun `without a common protocol the page can only leave`() {
         assertEquals("hello.ok", hello(oldest = 2, newest = 3).first().getString("type"))
         assertEquals("unsupported", say("""{"type":"session.mode","id":2,"onLeave":"stop"}""").single().getString("code"))

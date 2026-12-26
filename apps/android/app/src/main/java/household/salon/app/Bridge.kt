@@ -1,5 +1,6 @@
 package household.salon.app
 
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
 import org.json.JSONArray
@@ -30,6 +31,10 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
 
     /** `hello` has come. Before it, Back leaves the app and nothing else is heard. */
     private var greeted = false
+
+    /** Documents asked for so far, and how many there were at the last `hello`. */
+    private val documents = AtomicInteger()
+    private var greetedAt = 0
 
     /** The protocol both sides speak; null when they have none in common. */
     private var common: Long? = null
@@ -63,6 +68,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
         val newest = min(NEWEST, (theirs["newest"] as Double).toLong())
         common = newest.takeIf { it >= max(OLDEST, (theirs["oldest"] as Double).toLong()) }
         greeted = true
+        greetedAt = documents.get()
         ids = 0
         val protocol = JSONObject().put("oldest", OLDEST).put("newest", NEWEST)
         say("hello.ok", shell.facts().put("to", hello.id).put("protocol", protocol))
@@ -70,7 +76,17 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
         if (shell.hidden) lifecycle(hidden = true)
     }
 
-    /** The page is loaded again, or its renderer is lost: everything starts again at its `hello`. */
+    /** The WebView asks for a document: before any word of it. On any thread. */
+    fun asked() {
+        documents.incrementAndGet()
+    }
+
+    /** Android says that a document has started, sometimes after that document's own `hello`. */
+    fun started() {
+        if (!greeted || greetedAt != documents.get()) gone()
+    }
+
+    /** There is another page, or its renderer is lost: everything starts again at a `hello`. */
     fun gone() {
         page = null
         greeted = false
