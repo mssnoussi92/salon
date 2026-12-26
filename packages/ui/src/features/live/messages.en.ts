@@ -47,6 +47,7 @@ export const liveEn = {
    * Salon's own categories (US-72; ADR-0024 §1, §2): a language and a theme, "Arabic · Sport"; an Arab
    * country is a row under its entry. The last row leads to the providers' list, whose first leads back.
    */
+  'live.salon.languages': 'Languages',
   'live.salon.group.ar': 'Arabic',
   'live.salon.group.fr': 'French',
   'live.salon.group.en': 'English',

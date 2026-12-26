@@ -1,7 +1,8 @@
 // An entry of a rail of categories: its key, where the open one stands, and its name as shown. Apart from
 // ./rules.tsx because the TV's Movies and Series read these alone (../browse/browse-screen.tsx).
 import type { ReadingState } from '@salon/core/app';
-import { useMemo } from 'preact/hooks';
+import { writable, type ReadableStore } from '@salon/core/ports';
+import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { isFavourites } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
@@ -35,6 +36,56 @@ export function useCategoryName(inRail = false): (category: LiveEntry) => string
           : category.name,
     [t, inRail],
   );
+}
+
+/** What a row of the rail says. */
+export interface RowWords {
+  readonly name: string;
+  /** The language, over the first row of it; '': a line alone, where the languages end. */
+  readonly head?: string;
+  /** How many channels, when it is known. */
+  readonly count?: string;
+  /** Said whole by a screen reader: the language with each of Salon's own, and what the number counts. */
+  readonly label?: string;
+}
+
+type CountOf = (entry: LiveEntry) => number | undefined;
+const NO_COUNT: ReadableStore<CountOf> = writable(() => undefined);
+
+/** `entry`'s number alone: the row isn't drawn again for another's. */
+function useCountOf(entry: LiveEntry, store = NO_COUNT): number | undefined {
+  const count = store.get()(entry);
+  const [, redraw] = useState(count);
+  useLayoutEffect(() => {
+    const follow = (): void => redraw(store.get()(entry));
+    follow();
+    return store.subscribe(follow);
+  }, [entry, store]);
+  return count;
+}
+
+/** `isAlone`: among a filter's matches, where no language stands over the row. */
+export function useRowWords(
+  entry: LiveEntry,
+  countOf?: ReadableStore<CountOf>,
+  isAlone = false,
+): RowWords {
+  const { t, format } = useTranslator();
+  const nameOf = useCategoryName(true);
+  const wholeOf = useCategoryName();
+  const count = useCountOf(entry, countOf);
+  const { salon } = entry;
+  const whole = salon === undefined && count === undefined ? undefined : wholeOf(entry);
+  return {
+    name: isAlone ? nameOf(entry) : (salon?.short?.(t) ?? nameOf(entry)),
+    ...(isAlone || salon?.head === undefined
+      ? {}
+      : { head: salon.head === null ? '' : t(`live.salon.group.${salon.head}`) }),
+    ...(count === undefined ? {} : { count: format.number(count) }),
+    ...(whole === undefined
+      ? {}
+      : { label: count === undefined ? whole : `${whole} · ${t('live.count', count)}` }),
+  };
 }
 
 /** Whether the number of channels is a total: all the lists of an entry of Salon's are here (US-72). */

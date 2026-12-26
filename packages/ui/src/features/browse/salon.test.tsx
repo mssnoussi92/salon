@@ -100,8 +100,13 @@ const start = (
   all: Together = accounts(),
 ): Promise<Browse> => startBrowse({ ...options, accounts: all, salon });
 
+/** A row's name: whole, its language with it; under an entry, as it is written there. */
+const nameOn = (each: Element): string =>
+  /under/i.test(`${each.className} ${each.parentElement?.className ?? ''}`)
+    ? plain(each.textContent)
+    : plain(each.getAttribute('aria-label') ?? each.textContent);
 const railNames = (b: Browse): string[] =>
-  [...b.host.querySelectorAll('main nav [data-focus-index]')].map((row) => plain(row.textContent));
+  [...b.host.querySelectorAll('main nav [data-focus-index]')].map(nameOn);
 const main = (b: Browse): string => plain(b.host.querySelector('main')?.textContent);
 const wall = (b: Browse): string => plain(b.wall()?.textContent);
 const click = async (target: HTMLElement): Promise<void> => {
@@ -110,7 +115,7 @@ const click = async (target: HTMLElement): Promise<void> => {
 };
 const row = (b: Browse, name: string): HTMLElement => {
   const found = [...b.host.querySelectorAll<HTMLElement>('main nav [data-focus-index]')].find(
-    (each) => plain(each.textContent) === name,
+    (each) => nameOn(each) === name,
   );
   if (found === undefined) throw new Error(`no row ${name}`);
   return found;
@@ -162,7 +167,7 @@ describe('the rail', () => {
       plain(each.textContent).startsWith('Films 2026'),
     );
     await click(key as HTMLElement);
-    expect(fold.rows().map((each) => plain(each.textContent))).toContain('French · Comedy');
+    expect(fold.rows().map(nameOn)).toContain('French · Comedy');
   });
 
   it('Series: its own entries, by its own words', async () => {
@@ -317,11 +322,7 @@ describe('an entry that still gets cards', () => {
   it('Sort once it is whole: by name; another entry is in Salon’s order again', async () => {
     const salon = answered();
     const b = await start(salon);
-    const titles = (): string[] =>
-      b
-        .posters()
-        .slice(0, 2)
-        .map((each) => plain(each.textContent));
+    const titles = (): string[] => b.posters().slice(0, 2).map(nameOn);
     expect(titles()[0]).toContain('Shared 90');
     await click(b.select('Sort'));
     await click(b.button('A–Z'));

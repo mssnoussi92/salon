@@ -26,7 +26,7 @@ import { VirtualGrid } from '../../virtual/virtual-grid.tsx';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { isFavourites } from '../live/lists.ts';
-import { entryKey, selectedIn, useCategoryName } from '../live/entries.ts';
+import { entryKey, selectedIn, useCategoryName, useRowWords } from '../live/entries.ts';
 import { useLateWords } from '../live/late-words.ts';
 import table from '../live/live.module.css';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
@@ -78,11 +78,11 @@ function RowPlaceholder() {
 function categoryTile(model: BrowseModel) {
   return function CategoryTile({ item, control }: TileProps<BrowseEntry>) {
     const selected = useStore(model.selected);
-    const nameOf = useCategoryName(true);
+    const words = useRowWords(item);
     return (
       <CategoryRow
         control={control}
-        name={nameOf(item)}
+        {...words}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
         selected={selected?.id === item.id}
         under={item.salon?.isUnder === true}
