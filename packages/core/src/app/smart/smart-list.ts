@@ -326,6 +326,7 @@ export function createSmartList({
     else if (merged.cards.length > wanted) end = wanted < pages.maxCards ? 'more' : 'cut';
     else end = giving.some(hasLeft) ? 'cut' : 'whole';
     if (again !== undefined) update(again);
+    else sayAnswered();
     show();
   }
 
@@ -407,6 +408,10 @@ export function createSmartList({
     stopPutting?.();
     stopPutting = undefined;
     update();
+  }
+
+  /** Said once their titles are put together, which can take several slices. */
+  function sayAnswered(): void {
     if (askedAt === undefined || parts.some(isBeginning)) return;
     log.info('smart: the accounts have answered', {
       ms: Math.round(clock.monotonic() - askedAt),

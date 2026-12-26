@@ -427,27 +427,32 @@ describe('mergeSteps', () => {
       return pages(id, titles, upTo(2) === 0);
     });
 
-  it('gives what the plain way gives: three hundred random lists, held and not', () => {
-    for (let run = 0; run < 300; run += 1) {
-      const accounts = accountsNow();
-      const options: MergeOptions = {
-        together: upTo(4) > 0,
-        wanted: 1 + upTo(80),
-        maxCards: 60,
-        ...(upTo(2) === 0
-          ? {}
-          : { serverOf: ({ accountId }) => (accountId === C ? 'two' : 'one') }),
-      };
-      const first = mergePages(accounts, options);
-      expect(first, String(run)).toEqual(plainMerge(accounts, options));
-      // The person is among them, and other pages have come: some of the cards' copies are in none.
-      const held = first.cards.slice(0, upTo(first.cards.length + 1));
-      const next = upTo(3) === 0 ? accountsNow() : [...accounts].reverse();
-      expect(mergePages(next, { ...options, held }), String(run)).toEqual(
-        plainMerge(next, { ...options, held }),
-      );
-    }
-  });
+  // Three hundred in all, in six tests: a busy machine takes seconds for them.
+  it.each([1, 2, 3, 4, 5, 6])(
+    'gives what the plain way gives: 50 random lists, part %i',
+    (part) => {
+      seed = 72 * part;
+      for (let run = 0; run < 50; run += 1) {
+        const accounts = accountsNow();
+        const options: MergeOptions = {
+          together: upTo(4) > 0,
+          wanted: 1 + upTo(80),
+          maxCards: 60,
+          ...(upTo(2) === 0
+            ? {}
+            : { serverOf: ({ accountId }) => (accountId === C ? 'two' : 'one') }),
+        };
+        const first = mergePages(accounts, options);
+        expect(first, String(run)).toEqual(plainMerge(accounts, options));
+        // The person is among them, and other pages have come: some of the cards' copies are in none.
+        const held = first.cards.slice(0, upTo(first.cards.length + 1));
+        const next = upTo(3) === 0 ? accountsNow() : [...accounts].reverse();
+        expect(mergePages(next, { ...options, held }), String(run)).toEqual(
+          plainMerge(next, { ...options, held }),
+        );
+      }
+    },
+  );
 
   it('stops often on the way: a step never has more than a few titles', () => {
     const day = (n: number): AccountItem[] =>
