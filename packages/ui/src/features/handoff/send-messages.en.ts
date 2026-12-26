@@ -41,8 +41,8 @@ export const handoffSendEn = {
   /** Not what the TV does next, which only the TV knows: it asks, or keeps them (ADR-0012 §8.1). */
   'handoff.send.sent.count': (n: number) =>
     plural('en', n, {
-      one: '1 account sent. Look at the TV.',
-      other: '# accounts sent. Look at the TV.',
+      one: '1 account sent.',
+      other: '# accounts sent.',
     }),
   /** "Save it on this phone too" didn't work, though the account went to the TV. */
   'handoff.send.sent.unsaved':

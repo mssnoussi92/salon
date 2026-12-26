@@ -38,8 +38,8 @@ export const handoffSendFr = {
   'handoff.send.sent': 'Envoyé. Regardez la TV.',
   'handoff.send.sent.count': (n: number) =>
     plural('fr', n, {
-      one: '1 compte envoyé. Regardez la TV.',
-      other: '# comptes envoyés. Regardez la TV.',
+      one: '1 compte envoyé.',
+      other: '# comptes envoyés.',
     }),
   'handoff.send.sent.unsaved':
     'Il n’a pas pu être enregistré aussi sur cet appareil. Vous pouvez l’ajouter dans Comptes.',
