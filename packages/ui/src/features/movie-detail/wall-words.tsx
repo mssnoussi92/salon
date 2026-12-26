@@ -24,17 +24,23 @@ export const lineOf = (...parts: readonly (string | undefined)[]): string =>
   parts.filter((part) => part !== undefined).join(', ');
 
 /**
- * The same line, where `gives` shortens when the room runs out and what stands around it stays whole: a
+ * The same line, where `gives` goes or shortens when the room runs out and what stands around it stays: a
  * film's genre and rating before its account's name, an episode's name before the hour it ends.
  */
 export function yieldingLine(
   before: readonly (string | undefined)[],
-  gives: string | undefined,
+  gives: readonly (string | undefined)[],
   after: readonly (string | undefined)[],
 ): string | YieldingLine {
   const [start, end] = [lineOf(...before), lineOf(...after)];
-  if (gives === undefined || end === '') return lineOf(...before, gives, ...after);
-  return { before: start, gives: start === '' ? gives : `, ${gives}`, after: `, ${end}` };
+  const parts = gives.filter((part) => part !== undefined);
+  if (parts.length === 0 || (start === '' && end === ''))
+    return lineOf(...before, ...gives, ...after);
+  return {
+    before: start,
+    gives: parts.map((part, i) => (start === '' && i === 0 ? part : `, ${part}`)),
+    after: end === '' ? '' : `, ${end}`,
+  };
 }
 
 const MINUTE = 60_000;

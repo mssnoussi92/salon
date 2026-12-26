@@ -22,18 +22,20 @@ it('only what is known', () => {
   expect(lineOf(undefined, '2021', undefined, 'rated 7')).toBe('2021, rated 7');
 });
 
-it('a line whose middle gives way: its commas stay with what is whole; a plain line without an end', () => {
-  expect(yieldingLine(['2021', undefined], 'Drama', ['rated 7', 'Main'])).toEqual({
+it('a line whose middle gives way: each part has its own comma; a plain line without a middle', () => {
+  expect(yieldingLine(['2021', undefined], ['Drama', 'rated 7'], ['Main'])).toEqual({
     before: '2021',
-    gives: ', Drama',
-    after: ', rated 7, Main',
+    gives: [', Drama', ', rated 7'],
+    after: ', Main',
   });
-  expect(yieldingLine([undefined], 'Drama', ['Main'])).toMatchObject({
+  expect(yieldingLine([undefined], ['Drama'], ['Main'])).toEqual({
     before: '',
-    gives: 'Drama',
+    gives: ['Drama'],
+    after: ', Main',
   });
-  expect(yieldingLine(['2021'], 'Drama', [undefined])).toBe('2021, Drama');
-  expect(yieldingLine(['2021'], undefined, ['Main'])).toBe('2021, Main');
+  expect(yieldingLine(['2021'], ['Drama'], [undefined])).toMatchObject({ after: '' });
+  expect(yieldingLine([undefined], ['Drama'], [undefined])).toBe('Drama');
+  expect(yieldingLine(['2021'], [undefined], ['Main'])).toBe('2021, Main');
 });
 
 it('the window: the backdrop, else the poster, else the ornament', () => {

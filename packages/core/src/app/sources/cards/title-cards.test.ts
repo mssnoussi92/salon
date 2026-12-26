@@ -944,7 +944,7 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(t.holds.filter((one) => one.startsWith('release'))).toHaveLength(2);
   });
 
-  it('T17 an account that joins, leaves or changes server closes the entry and opens it again', async () => {
+  it('T17 an account that joins goes on the entry; one that leaves or changes server opens it again', async () => {
     const t = await setup({ statuses: { 3: EXPIRED } });
     const visit = t.cards.open('movie', await entry(t), null);
     await rest(t);
@@ -955,10 +955,11 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
           view.id === t.id(n) ? { ...view, status: { ...view.status, state } } : view,
         ),
       );
-    // Account 3 joins, then account 2 leaves: other lists, so another entry.
+    // Account 3 joins: its films come after those shown. Then account 2 leaves: another entry.
     says(3, 'active');
     const joined = t.cards.open('movie', await entry(t), null);
-    expect([visit.state.get().s, joined.state.get().s]).toEqual(['loading', 'loading']);
+    expect(cardsIn(t, joined)).toHaveLength(8);
+    expect(comingIn(t, joined)).toEqual([3]);
     await rest(t);
     expect(cardsIn(t, joined)).toEqual(WHOLE);
     says(2, 'expired');
@@ -971,6 +972,44 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(moved.state.get()).toEqual({ s: 'loading' });
     await rest(t);
     expect(cardsIn(t, moved)).toHaveLength(6);
+  });
+
+  it('T17 while accounts are still to answer, one that is missing keeps its films; at the end it doesn’t', async () => {
+    const t = await setup();
+    const whole = await entry(t);
+    const of = (...accounts: readonly number[]): CategoryGroup => ({
+      ...whole,
+      members: accounts.map((n) => {
+        const found = whole.members.find(({ accountId }) => accountId === t.id(n));
+        if (found === undefined) throw new Error(`no account ${String(n)}`);
+        return found;
+      }),
+    });
+    // Account 2 answers first, then 1, then 3: each joins what is shown.
+    const first = t.cards.open('movie', of(2), null, true);
+    await rest(t);
+    const shown = cardsIn(t, first);
+    expect(shown.length).toBeGreaterThan(0);
+    t.cards.open('movie', of(1, 2), null, true);
+    await rest(t);
+    const visit = t.cards.open('movie', of(1, 2, 3), null);
+    expect(cardsIn(t, visit).length).toBeGreaterThan(shown.length);
+    await rest(t);
+    const all = cardsIn(t, visit);
+    expect(all).toHaveLength(WHOLE.length);
+    expect(askedIn(t)).toEqual(['2:6240', '1:6140', '3:6340']);
+    visit.close();
+    // Back, the rail coming account by account again: everything is there at once.
+    const back = t.cards.open('movie', of(1), null, true);
+    expect(cardsIn(t, back)).toEqual(all);
+    expect(cardsIn(t, t.cards.open('movie', of(1, 2, 3), null))).toEqual(all);
+    // The whole rail without account 3: its films go.
+    const less = t.cards.open('movie', of(1, 2), null);
+    expect(less.state.get()).toEqual({ s: 'loading' });
+    await rest(t);
+    expect(cardsIn(t, less).length).toBeLessThan(all.length);
+    // Another account in use: its pictures come first, so it is read anew.
+    expect(t.cards.open('movie', of(2, 1), null).state.get()).toEqual({ s: 'loading' });
   });
 
   it('T19 left while accounts were coming and opened again, they go on joining', async () => {

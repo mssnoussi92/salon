@@ -4,6 +4,7 @@
 // is tried again. Then the parts over stand-ins (over real ones: ./across-accounts.test.ts).
 // Placeholders only (AGENTS.md rule 2).
 import type { AccountItem, AccountView, TitleCard } from '@salon/core/app';
+import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
   itemKeyOf,
@@ -26,7 +27,9 @@ import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
   type LoadGroupedParts,
+  type LoadSalonLive,
 } from './grouped-live.ts';
+import type { SalonLiveParts } from './salon-live-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
 const A = idOf(1);
@@ -86,11 +89,20 @@ function deps(count: number) {
       favourites: { live: writable([]), movie: writable([]), series: writable([]) },
       lastChannel: writable(null),
       isFavourite: () => false,
+      progressOf: () => undefined,
       showAdult: writable(false),
     },
     records: {},
     lastChannel: writable(null),
     playback: writable({ s: 'idle' }),
+    device: {
+      languages: () => [],
+      profile: capabilityProfileFor({
+        family: 'desktop-chromium',
+        engine: { name: 'chromium', major: 120 },
+      }),
+      engineMajor: 120,
+    },
     clock,
     log,
   } as unknown as GroupedLiveDeps;
@@ -146,6 +158,37 @@ describe('the slot in the first download', () => {
     expect(await slot.languages()).toBeNull();
   });
 
+  it('Salon’s own categories (US-72): over the same parts, made once, when they are asked for', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const stop = vi.fn();
+    const live = { dispose: stop } as unknown as SalonLiveParts;
+    const createSalonLive = vi.fn(() => Promise.resolve(live));
+    const loadSalon = vi.fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive }));
+    const slot = createGroupedLiveSlot(given, loader.load, loadSalon);
+    // One saved account: Live TV is its own, as before.
+    expect(await slot.live.salon?.()).toBeNull();
+    accounts.set([view(A, 1), view(B, 2)]);
+    await slot.live.lists();
+    expect(loadSalon).not.toHaveBeenCalled();
+    expect(await Promise.all([slot.live.salon?.(), slot.live.salon?.()])).toEqual([live, live]);
+    expect(createSalonLive).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts);
+    slot.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('Salon’s own did not load: null, a warning with no detail, and the next opening tries again', async () => {
+    warnings.length = 0;
+    const live = { dispose: vi.fn() } as unknown as SalonLiveParts;
+    const loadSalon = vi
+      .fn<LoadSalonLive>(() => Promise.resolve({ createSalonLive: () => Promise.resolve(live) }))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const slot = createGroupedLiveSlot(deps(2).given, fakeLoader().load, loadSalon);
+    expect(await slot.live.salon?.()).toBeNull();
+    expect(warnings).toEqual(['grouped live: Salon’s categories did not load']);
+    expect(await slot.live.salon?.()).toBe(live);
+  });
+
   it('stopped while the chunk loads: nothing is made', async () => {
     const loader = fakeLoader();
     const slot = createGroupedLiveSlot(deps(2).given, loader.load);
@@ -169,6 +212,28 @@ describe('the parts', () => {
     expect([parts.titles.movie.kind, parts.titles.series.kind]).toEqual(['movie', 'series']);
     expect(parts.library.of(KEY)).toBe(given.library);
     expect(given.pool.hold).not.toHaveBeenCalled();
+    parts.dispose();
+  });
+
+  it('Movies’ and Series’ cards: the copy of the first account that takes part; let go with All accounts (US-71)', () => {
+    const { given } = deps(2);
+    const film = (accountId: AccountId, id: string): AccountItem => ({
+      accountId,
+      libraryKey: KEY,
+      item: { kind: 'movie', id, name: 'Harrowmere', title: 'Harrowmere', categoryIds: [] },
+      itemKey: itemKeyOf(KEY, 'movie', id),
+      langHint: [],
+    });
+    const parts = createGroupedParts(given);
+    const card: TitleCard = { key: 'film', sources: [film(B, '80'), film(A, '70')] };
+    expect(parts.copyOf(card).accountId).toBe(A);
+    (given.view.takingPart as WritableStore<readonly AccountId[]>).set([B, A]);
+    expect(parts.copyOf(card).accountId).toBe(B);
+
+    const forget = vi.spyOn(parts.titleCards, 'forget');
+    expect(forget).not.toHaveBeenCalled();
+    (given.view.together as WritableStore<boolean>).set(false);
+    expect(forget).toHaveBeenCalledOnce();
     parts.dispose();
   });
 

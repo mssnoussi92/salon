@@ -33,7 +33,7 @@ import {
 } from '../languages/category-options.tsx';
 import { FromLine } from '../live/from.tsx';
 import { isFavourites } from '../live/lists.ts';
-import { entryKey, selectedIn, useCategoryName } from '../live/rules.tsx';
+import { entryKey, selectedIn, useCategoryName } from '../live/entries.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
 import styles from './browse.module.css';
@@ -55,6 +55,7 @@ import {
   type Restore,
 } from './rules.tsx';
 import { Source, useSource } from './source.tsx';
+import { useStill } from './still.ts';
 import {
   BrowseWall,
   posters,
@@ -114,6 +115,7 @@ function GridArea(props: {
   );
   const shown = list.s === 'ready' && items.length > 0;
   useGridFocus(model, restore, shown);
+  const still = useStill(model, items, gridId, true);
   const pillText = usePillText();
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
@@ -133,6 +135,7 @@ function GridArea(props: {
           layout={TV_WALL}
           painted={painted}
           entryIndex={() => model.entryIndex()}
+          {...still.grid}
           brisk
           byHand
           pillText={pillText}
@@ -220,7 +223,7 @@ function Toolbar(props: { readonly model: BrowseModel; readonly titleId: string 
       <BrowseWall model={model} />
       {category !== null && (
         <FocusZone id="toolbar" layout="row" order={0} class={cx(styles.tools, TV_PLACES.choices)}>
-          {source?.named === true && <Source model={model} source={source} />}
+          {source !== null && <Source model={model} source={source} />}
           <SortSelect model={model} />
           {model.canHide(category) && (
             <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />

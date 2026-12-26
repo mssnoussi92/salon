@@ -40,6 +40,61 @@ export const liveEn = {
   /** Under All accounts, one account's screen, or the account a failure is about. */
   'live.from': (nickname: string) => `From “${isolate(nickname)}”`,
 
+  /**
+   * Salon's own categories (US-72; ADR-0024 §1, §2): a language and a theme, "Arabic · Sport"; an Arab
+   * country is a row under its entry. The last row leads to the providers' list, whose first leads back.
+   */
+  'live.salon.group.ar': 'Arabic',
+  'live.salon.group.fr': 'French',
+  'live.salon.group.en': 'English',
+  'live.salon.group.sub': 'Subtitled',
+  'live.salon.group.unsaid': 'Language not said',
+  'live.salon.group.other': 'Other languages',
+  'live.salon.theme.general': 'General',
+  'live.salon.theme.news': 'News',
+  'live.salon.theme.sport': 'Sport',
+  'live.salon.theme.cinema': 'Films and series',
+  'live.salon.theme.kids': 'Children',
+  'live.salon.theme.documentary': 'Documentaries',
+  'live.salon.theme.music': 'Music',
+  'live.salon.theme.religion': 'Religion',
+  'live.salon.theme.events': 'Events',
+  'live.salon.theme.other': 'Others',
+  'live.salon.theme.adult': 'Adult',
+  'live.salon.country.ae': 'United Arab Emirates',
+  'live.salon.country.bh': 'Bahrain',
+  'live.salon.country.dz': 'Algeria',
+  'live.salon.country.eg': 'Egypt',
+  'live.salon.country.iq': 'Iraq',
+  'live.salon.country.jo': 'Jordan',
+  'live.salon.country.kw': 'Kuwait',
+  'live.salon.country.lb': 'Lebanon',
+  'live.salon.country.ly': 'Libya',
+  'live.salon.country.ma': 'Morocco',
+  'live.salon.country.mr': 'Mauritania',
+  'live.salon.country.om': 'Oman',
+  'live.salon.country.ps': 'Palestine',
+  'live.salon.country.qa': 'Qatar',
+  'live.salon.country.sa': 'Saudi Arabia',
+  'live.salon.country.sd': 'Sudan',
+  'live.salon.country.sy': 'Syria',
+  'live.salon.country.tn': 'Tunisia',
+  'live.salon.country.ye': 'Yemen',
+  'live.salon.country.gulf': 'Gulf',
+  'live.salon.to.provider': 'Provider’s categories',
+  'live.salon.to.salon': 'Salon’s categories',
+  /** Under the list: how much of the entry is read, and the count until all of it is. */
+  'live.salon.read': (read: string, lists: string) => `${read} lists of ${lists} read`,
+  'live.salon.over': (channels: string) =>
+    `${channels} channels are here. The others are in the provider’s categories.`,
+  'live.salon.count.more': (count: string) => `${count} and more`,
+  /** The accounts it is without: those that failed, a list too big, and those still to come. */
+  'live.salon.names.more': (names: string, n: number) =>
+    `${names} ${plural('en', n, { one: 'and # other', other: 'and # others' })}`,
+  'live.salon.out': (names: string) => `No answer from: ${names}.`,
+  'live.salon.out.large': (names: string) => `Too big for this device, a list from: ${names}.`,
+  'live.salon.waiting': (names: string) => `Not all here yet: ${names}.`,
+
   /** The position pill (05 §7.6): numbers grouped by the interface language. */
   'live.position': (position: string, total: string) => `${position} of ${total}`,
 

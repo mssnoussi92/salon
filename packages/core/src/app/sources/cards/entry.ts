@@ -26,6 +26,8 @@ import type {
 export interface Entry {
   /** Opens it, or opens it again as it was left. The visit before does nothing any more. */
   open(order: ItemOrder): TitleCardsVisit;
+  /** Accounts that answered since: their lists are read after those it has, and nothing moves. */
+  add(members: readonly CategoryGroupMember[]): void;
   /** Lets everything go. */
   drop(): void;
 }
@@ -428,6 +430,11 @@ export function createEntry(
   }
 
   return {
+    add(more) {
+      parts.push(...more.map((member): Part => ({ member, ...TO_READ })));
+      show();
+    },
+
     open(next) {
       const visit = {};
       const back = current === null;

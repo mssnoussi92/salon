@@ -1,7 +1,7 @@
 // Where the category chips stand (UI-17; 05 §2.16): their widths from their words, the open one in the
 // middle of the view, and only those near the view drawn, with a household's 1,400 categories. Pure.
 import { describe, expect, it } from 'vitest';
-import { chipPlaces, chipsIn, LEAD, viewOn } from './chip-places.ts';
+import { chipPlaces, chipsIn, LEAD, shiftOf, viewOn } from './chip-places.ts';
 
 /** 10 px a letter. */
 const measure = (text: string): number => text.length * 10;
@@ -55,5 +55,26 @@ describe('what is drawn', () => {
     expect(viewOn(places, 1399, 400)).toBe(places.length - 400);
     // A line shorter than its view stays where it is.
     expect(viewOn(chipPlaces(names(2), measure), 1, 1000)).toBe(0);
+  });
+});
+
+describe('chips that come and go', () => {
+  const line = (ids: readonly string[]) => ({ ids, places: chipPlaces(ids, measure) });
+
+  it('the first one on the screen keeps its place when others come before it, or leave', () => {
+    const before = line(['Arabic', 'French', 'English', 'Others']);
+    const now = line(['Arabic', 'Arabic sport', 'French', 'English', 'Others']);
+    const at = (of: ReturnType<typeof line>, id: string): number =>
+      of.places.starts[of.ids.indexOf(id)] ?? 0;
+    const from = at(before, 'French');
+    expect(at(now, 'French') - (from + shiftOf(before, now, from))).toBe(0);
+    expect(shiftOf(now, before, at(now, 'French'))).toBe(-shiftOf(before, now, from));
+  });
+
+  it('nothing moves when they come after it, nor when none of the screen is left', () => {
+    const before = line(['Arabic', 'French']);
+    expect(shiftOf(before, line(['Arabic', 'French', 'English']), 0)).toBe(0);
+    expect(shiftOf(before, line(['English']), 0)).toBe(0);
+    expect(shiftOf(line([]), before, 0)).toBe(0);
   });
 });

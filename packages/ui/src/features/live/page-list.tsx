@@ -6,7 +6,7 @@
 import type { ChannelSource } from '@salon/core/app';
 import type { Programme } from '@salon/core/domain';
 import type { ComponentChildren } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useRef } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
 import { Skeleton } from '../../components/spinner.tsx';
@@ -19,10 +19,12 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
+import type { IndexRange } from '../../virtual/window.ts';
 import { useRowSources } from './across.tsx';
 import { useChannelSheet } from './channel-sheet.tsx';
 import { listExtent } from './foot.tsx';
 import frame from './frame.module.css';
+import { useKeptPlace } from './kept-place.ts';
 import { starIdOf } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
 import styles from './page.module.css';
@@ -262,17 +264,38 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
     [model, touch, open],
   );
   const rowKey = useMemo(() => (row: R) => model.keyOf(row), [model]);
-  const onVisible = useMemo(
-    () => (range: { start: number; end: number }) => model.visible(range),
-    [model],
-  );
   const shown = list.s === 'ready' && channels.length > 0;
   useListEntry(model, shown);
+  const layout = touch ? TOUCH_ROWS : LAPTOP_ROWS;
+  const box = useRef<HTMLDivElement>(null);
+  const toTop = useMemo(
+    () =>
+      (index: number): void => {
+        const scroller = box.current?.querySelector<HTMLElement>(`.${frame.scroller ?? ''}`);
+        if (scroller === null || scroller === undefined) return;
+        // At once, as the list's own first place: its style makes every other write glide.
+        scroller.style.scrollBehavior = 'auto';
+        scroller.scrollTop = index * (layout.tileSize + layout.gap);
+        scroller.style.scrollBehavior = '';
+      },
+    [layout],
+  );
+  const { seen } = useKeptPlace(model, shown, toTop);
+  const latest = useRef(seen);
+  latest.current = seen;
+  const onVisible = useMemo(
+    () =>
+      (range: IndexRange): void => {
+        latest.current(range);
+        model.visible(range);
+      },
+    [model],
+  );
   const loading = list.s === 'loading' || list.s === 'none';
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
-  const layout = touch ? TOUCH_ROWS : LAPTOP_ROWS;
   return (
     <div
+      ref={box}
       class={cx(frame.list, !props.footed && frame.toFoot)}
       {...(shown && props.footed
         ? { style: { maxBlockSize: listExtent(layout, channels.length) } }

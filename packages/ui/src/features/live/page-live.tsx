@@ -7,7 +7,8 @@
 //   mouse, with its plate in the window. A window too narrow for two columns has a category button.
 // - One line stands over the channels off the laptop: how many there are, whose they are, or what loads. It
 //   keeps its height, so nothing moves when the words change.
-import type { ReadableStore } from '@salon/core/ports';
+import type { GroupNote } from '@salon/core/app';
+import { writable, type ReadableStore } from '@salon/core/ports';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
@@ -24,7 +25,7 @@ import { Foot } from './foot.tsx';
 import { useFailing } from './from.tsx';
 import styles from './frame.module.css';
 import type { LiveHost } from './live-host.ts';
-import type { LiveEntry } from './live-view.ts';
+import type { AcrossAccounts, LiveEntry } from './live-view.ts';
 import { ChannelList } from './page-list.tsx';
 import { CategorySelect, CategorySlot, useFooted, useLateWords } from './page-parts.tsx';
 import { nowNextAt } from './programmes.ts';
@@ -42,6 +43,8 @@ import {
   useRailGone,
   type ModelProps,
 } from './rules.tsx';
+import { SalonFoot, useSalonLines } from './salon-foot.tsx';
+import { useSwitched, useSwitchedFocus } from './switched.ts';
 
 /** The Fold opened: two pages (05 §3.5). */
 const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
@@ -49,6 +52,13 @@ const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 const COLUMNS_QUERY = '(min-width: 800px)';
 /** The mouse rests this long on a row before the wall speaks of it. */
 const HOVER_MS = 150;
+
+const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
+/** The lists that aren't Salon's own: whole as they are. */
+const NO_SALON: NonNullable<AcrossAccounts<never>['salon']> = {
+  reading: writable(null),
+  waiting: writable([]),
+};
 
 interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
   /** The account the screen, or a failure on it, is about under All accounts; null: no words. */
@@ -162,7 +172,10 @@ function useHovered(): readonly [number | null, (index: number | null) => void] 
 }
 
 function Page<E extends LiveEntry, R>(
-  props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
+  props: ModelProps<E, R> & {
+    readonly from: ReadableStore<string | null>;
+    readonly switched: boolean;
+  },
 ) {
   const { model } = props;
   const { t } = useTranslator();
@@ -176,7 +189,13 @@ function Page<E extends LiveEntry, R>(
   const entry = useMainEntry(model);
   const into = useMainDefault(model, entry);
   const gone = useRailGone(model);
-  const footed = useFooted(model.across);
+  const salon = model.across?.salon;
+  const lines = useSalonLines(
+    { notes: model.across?.notes ?? NO_NOTES, salon: salon ?? NO_SALON },
+    useStore(model.channels).length,
+  );
+  const awaited = useFooted(model.across);
+  const footed = salon === undefined ? awaited : lines.length > 0;
   const onEnter = useEnterList(entry);
   const name = useOpenName(model);
   const count = useCount(model);
@@ -186,6 +205,7 @@ function Page<E extends LiveEntry, R>(
   const from = own ?? failing;
   const titleId = scoped('title');
   useFocusFollow(model);
+  useSwitchedFocus(props.switched, entry);
   useChoices(model);
 
   const frame = touch ? (
@@ -268,7 +288,11 @@ function Page<E extends LiveEntry, R>(
               footed={footed}
               {...(touch ? {} : { onHover })}
             />
-            <Foot across={model.across} ready={list.s === 'ready'} />
+            {salon === undefined ? (
+              <Foot across={model.across} ready={list.s === 'ready'} />
+            ) : (
+              <SalonFoot lines={list.s === 'ready' ? lines : []} />
+            )}
           </FocusZone>
         </section>
       </FocusZone>
@@ -276,13 +300,14 @@ function Page<E extends LiveEntry, R>(
   );
 }
 
-/** The accounts' Live TV together, or the account in use's: another one is another screen. */
+/** Salon's own, the accounts' Live TV together, or the account in use's: another one is another screen. */
 export function PageLive({ host }: { readonly host: LiveHost }) {
   const live = useStore(host.live);
+  const switched = useSwitched(live.key);
   return live.s === 'grouped' ? (
-    <Page key="grouped" model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} switched={switched} />
   ) : (
-    <Page key="one" model={live.model} from={host.from} />
+    <Page key={live.key} model={live.model} from={host.from} switched={switched} />
   );
 }
 

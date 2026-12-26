@@ -13,6 +13,7 @@ import {
   type AccountItem,
   type OneLibrary,
 } from '@salon/core/app';
+import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   itemKeyOf,
   type ItemSummary,
@@ -101,6 +102,15 @@ async function setup(...servers: readonly string[]) {
     records,
     lastChannel,
     playback,
+    device: {
+      languages: () => [],
+      profile: capabilityProfileFor({
+        family: 'desktop-chromium',
+        engine: { name: 'chromium', major: 120 },
+      }),
+      engineMajor: 120,
+    },
+    salon: { replacedSince: () => false, db: stored.db, maxCategoryBytes: 20_000_000 },
     clock: on.clock,
     log,
   });

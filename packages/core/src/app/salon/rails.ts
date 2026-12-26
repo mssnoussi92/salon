@@ -17,7 +17,8 @@
 //   opening, and `waiting` names its account.
 // - Settled is the visit's own: the section and the player's list have one each, over the same lists.
 // - By whose choices: each account's library (../sources/account-categories.ts). While these are being
-//   read, the account stays as it was, or isn't there: nothing shows by the defaults.
+//   read, the account stays as it was, but for its adult lists, or isn't there: nothing shows by the
+//   defaults, and no adult entry while nobody knows whether the household shows it.
 // - Logs carry codes and kinds: never an AccountId, a nickname, a host or a name.
 import {
   DEFAULT_CONTENT_LANGUAGES,
@@ -37,6 +38,7 @@ import { failAs } from '../accounts/rules.ts';
 import { askedAccounts } from '../smart/household.ts';
 import { createAccountCategoryLists } from '../sources/account-categories.ts';
 import type { AccountCategories } from '../sources/grouping.ts';
+import { isAdult } from '../sources/shown.ts';
 import type { AccountsView, GroupedListsDeps } from '../sources/types.ts';
 import type { SalonChoicesSetting } from './choices.ts';
 import { arrangeRail, entriesOf, type SalonAccount } from './entries.ts';
@@ -73,6 +75,16 @@ interface Visit extends SalonRailVisit {
   redraw(): void;
 }
 
+/** The account while its library's choices are being read: whether adult lists show isn't known. */
+const withoutAdult = (account: SalonAccount): SalonAccount => ({
+  ...account,
+  categories: account.categories.map((one) =>
+    one.visible && isAdult(one.category)
+      ? { category: one.category, key: one.key, visible: false }
+      : one,
+  ),
+});
+
 /** Nothing to draw again. */
 const isSameRail = (a: SalonRail, b: SalonRail): boolean => {
   const [one, other] = [entriesOf(a), entriesOf(b)];
@@ -107,6 +119,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
   const madeOf = new WeakMap<AccountCategories, SalonAccount>();
   /** The account as it was last judged, for as long as its library's choices are read again. */
   const seen = new Map<AccountId, SalonAccount>();
+  /** The same without its adult lists, made once for each. */
+  const unsure = new WeakMap<SalonAccount, SalonAccount>();
   const awaited = new Set<LibraryKey>();
 
   /** Draws again once the library's choices are read: a first read is no change to `onChanged`. */
@@ -130,7 +144,10 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     if (!loaded) {
       redrawOnceRead(libraryKey);
       const before = seen.get(id);
-      return before?.libraryKey === libraryKey ? before : undefined;
+      if (before?.libraryKey !== libraryKey) return undefined;
+      const now = unsure.get(before) ?? withoutAdult(before);
+      unsure.set(before, now);
+      return now;
     }
     const said = lists.judged(id);
     if (said === undefined) return undefined;
@@ -253,6 +270,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     /** Asked for the last time in vain, and nothing of it was kept. */
     const failed = new Map<AccountId, AppError>();
     let rail: SalonRail | undefined;
+    /** The last adult entry: a settled rail has it again once its library's choices are read. */
+    let adult: SalonRail['adult'] = null;
     let isSettled = false;
     /** Nothing is known of them, and they may still answer in the time that the rail gives each. */
     const unheard = new Set<AccountId>();
@@ -261,11 +280,15 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     let stopSettling: readonly Unsubscribe[] = [];
     let stopDrawing: Unsubscribe | undefined;
 
-    /** Nobody is waited for: all have answered, their names were read, or they have failed. */
+    /**
+     * Nobody is waited for: all have answered, their names and their libraries' choices were read, or
+     * they have failed.
+     */
     const isAllIn = (ids: readonly AccountId[]): boolean =>
       ids.every((id) => {
         const account = known(id);
         if (account === undefined) return failed.has(id);
+        if (!languages.of(account.libraryKey).state.get().loaded) return false;
         return account.categories.every(({ category }) => category.about !== undefined);
       });
 
@@ -289,9 +312,10 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         choices: choices.value.get(),
         year,
         open,
-        before: rail,
+        before: rail && { ...rail, adult: rail.adult ?? adult },
         isSettled,
       });
+      adult = entries.adult ?? adult;
       if (!isSettled) {
         if (isAllIn(ids)) settle();
         // While there is no entry nothing can move: it takes the first ones, however late.
@@ -402,6 +426,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       failed.clear();
       forgetTimers();
       isSettled = false;
+      adult = null;
       draw();
       askAll();
     }

@@ -1007,6 +1007,7 @@ describe('Live TV across the accounts (US-67)', () => {
       { kind: 'live', id: '70', name: 'Example Info', title: 'Example Info', categoryIds: ['7'] },
     ]),
   };
+  /** With two accounts the rail is Salon's own (US-72); this worker reads no theme in a name. */
   const openLive = async (started: App, title: string): Promise<void> => {
     started.shell.context.navigation.navigate('/live');
     await vi.waitFor(() => expect(listHeading()).toBe(title), FIRST_CHUNK);
@@ -1034,7 +1035,7 @@ describe('Live TV across the accounts (US-67)', () => {
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'Language not said · Others · 1 channel · 2 accounts');
     expect(document.querySelector('#app main')?.textContent).toContain(', also on ');
     await app?.stop();
     document.body.replaceChildren();
@@ -1048,7 +1049,8 @@ describe('Live TV across the accounts (US-67)', () => {
     const next = await start(page(), parts);
     await openLive(next, 'Example News · 1 channel');
     expect(document.querySelector('#app')?.textContent).toMatch(/From “\u2068sec••• /);
-  });
+    // Two log-ins and a restart, each with its chunks: as the next one.
+  }, 20_000);
 
   it('Settings → Content languages: a language turned off on the other account’s server takes its channels out of the rows, and back (US-68)', async () => {
     const french = {
@@ -1065,7 +1067,7 @@ describe('Live TV across the accounts (US-67)', () => {
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'French · Others · 1 channel · 2 accounts');
 
     const main = (): string => document.querySelector('#app main')?.textContent ?? '';
     const chooser = (): HTMLButtonElement | null =>
@@ -1094,10 +1096,10 @@ describe('Live TV across the accounts (US-67)', () => {
     await pressOnTheOther();
     // The account in use's own choices are as they were: its server still shows the category.
     expect(started.shell.context.services.languages?.state.get().selection?.fr).not.toBe(false);
-    await openLive(started, 'Example News · 1 channel');
+    await openLive(started, 'French · Others · 1 channel');
     expect(main()).not.toContain(', also on ');
     await pressOnTheOther();
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'French · Others · 1 channel · 2 accounts');
     expect(main()).toContain(', also on ');
     // Two log-ins and five pages, each with its chunk: over Vitest's 5 s on a busy machine.
   }, 20_000);
@@ -1154,8 +1156,8 @@ describe('the TV’s own lists (UI-21): on every TV', () => {
   );
 });
 
-describe('Movies across the accounts (US-69c)', () => {
-  it('one account: its own Movies; two: one rail, one account’s films, the switch and the address', async () => {
+describe('Movies across the accounts (US-69c, US-71)', () => {
+  it('one account: its own Movies; two: one rail, a film that both have once, and its page', async () => {
     const cached = (data: unknown): unknown => ({
       data,
       fetchedAt: 0,
@@ -1178,10 +1180,11 @@ describe('Movies across the accounts (US-69c)', () => {
       return array;
     };
     const page = { ...browser(''), crypto: { getRandomValues } };
-    const started = await start(page, {
-      worker: () => fakeWorker(answers),
-      storage: createMemoryStorage(),
-    });
+    const worker = fakeWorker(answers);
+    const reads = (): number =>
+      worker.posted.filter((one) => (one as { method?: unknown }).method === 'catalogue.items')
+        .length;
+    const started = await start(page, { worker: () => worker, storage: createMemoryStorage() });
     const openMovies = async (): Promise<void> => {
       started.shell.context.navigation.navigate('/movies');
       await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
@@ -1199,19 +1202,20 @@ describe('Movies across the accounts (US-69c)', () => {
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
     await openMovies();
-    // The account in use's films first: the address names no account.
-    await vi.waitFor(() => expect(from()?.textContent).toMatch(/sec•••/));
+    // Both lists are read, and the film is there once: nothing to choose, no account named.
+    await vi.waitFor(() => expect(reads()).toBe(3));
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app main')?.textContent).not.toContain('Loading the other'),
+    );
+    expect(listHeading()).toBe('Example Films · 1 film');
+    expect(from()).toBeUndefined();
     expect(page.location.hash).toBe('#/movies/c/9');
-    from()?.click();
-    const other = await vi.waitFor(() => {
-      const rows = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
-      expect(rows).toHaveLength(2);
-      return rows.find((each) => /pro•••/.test(each.textContent ?? ''));
-    });
-    other?.click();
-    await vi.waitFor(() => expect(from()?.textContent).toMatch(/pro•••/));
-    expect(page.location.hash).toMatch(/^#\/movies\/c\/9\?acc=[0-9a-f]{32}$/);
-    await vi.waitFor(() => expect(listHeading()).toBe('Example Films · 1 film'));
+    const poster = [...document.querySelectorAll<HTMLElement>('#app main [data-focus-index]')].find(
+      (each) => each.closest('nav') === null,
+    );
+    poster?.click();
+    // The copy of the account in use: its page names no account.
+    await vi.waitFor(() => expect(page.location.hash).toBe('#/movie/1'), FIRST_CHUNK);
   }, 20_000);
 });
 

@@ -9,7 +9,7 @@ import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { createBrowseModel } from './browse-model.ts';
 import type { BrowseModel } from './browse-view.ts';
-import { createGroupedModel } from './grouped-model.ts';
+import type { createGroupedModel } from './grouped-model.ts';
 import type { BrowseSection, BrowseShared } from './types.ts';
 
 export interface BrowseHost extends ScreenModel {
@@ -26,28 +26,30 @@ function ownParams(shared: BrowseShared, params: RouteParams): RouteParams {
   return named === undefined || named === shared.session.active.get()?.id ? params : {};
 }
 
+/** `grouped`: ./grouped-model.ts, a chunk of its own, loaded with what the accounts have together. */
 export function createBrowseHost(
   ctx: AppContext,
   shared: BrowseShared,
   section: BrowseSection,
   params: RouteParams,
+  grouped: typeof createGroupedModel | null,
 ): BrowseHost {
-  const lists = ctx.services.across?.loaded() ?? null;
+  const lists = grouped === null ? null : (ctx.services.across?.loaded() ?? null);
   const saved = ctx.accounts;
   const together = saved?.together;
 
   function make(from: RouteParams): BrowseModel {
-    return lists !== null && together?.get() === true
-      ? createGroupedModel(ctx, shared, section, lists, from)
+    return grouped !== null && lists !== null && together?.get() === true
+      ? grouped(ctx, shared, section, lists, from)
       : createBrowseModel(ctx, shared, section, ownParams(shared, from));
   }
 
   const browse = writable(make(params));
-  const stop = together?.subscribe((grouped) => {
-    if (lists === null || grouped === (browse.get().across !== undefined)) return;
+  const stop = together?.subscribe((now) => {
+    if (lists === null || now === (browse.get().across !== undefined)) return;
     browse.get().dispose();
     // The address named an entry's member: the account in use's screen is its section's own.
-    if (!grouped) ctx.navigation.locate(null);
+    if (!now) ctx.navigation.locate(null);
     browse.set(make({}));
   });
 

@@ -438,6 +438,32 @@ describe('what changes behind a rail', () => {
     expect(namesIn(railIn(visit), 'live/fr/sport')).toEqual(['FR | SPORT HD', 'FR | SPORT']);
   });
 
+  it('after a switch, no adult entry before its library’s choices are read, and the same one again then', async () => {
+    const { t, start } = await setup({ 1: ['FR | SPORT', 'XXX'], 2: ['EN | SPORT'] });
+    await t.choices.of(t.key(1)).setShowAdult(true);
+    const rails = start();
+    const visit = rails.open();
+    await passing(t, 0);
+    expect(idsOn(railIn(visit))).toContain('live/all/adult');
+    const choices = () => t.choices.of(t.key(1)).state.get();
+    const drawn: { readonly isRead: boolean; readonly hasAdult: boolean }[] = [];
+    const look = (one: SalonRailVisit): void => {
+      const { loaded, showAdult } = choices();
+      const hasAdult = idsOn(railIn(one)).includes('live/all/adult');
+      drawn.push({ isRead: loaded && showAdult, hasAdult });
+    };
+    visit.state.subscribe(() => look(visit));
+    t.use(2);
+    // The section opens now: its first drawing.
+    const next = rails.open();
+    look(next);
+    expect(drawn[drawn.length - 1]).toEqual({ isRead: false, hasAdult: false });
+    await passing(t, 0);
+    expect(drawn.filter(({ isRead, hasAdult }) => hasAdult && !isRead)).toEqual([]);
+    expect(idsOn(railIn(visit))).toEqual(['live/fr/sport', 'live/en/sport', 'live/all/adult']);
+    expect(idsOn(railIn(next))).toEqual(idsOn(railIn(visit)));
+  });
+
   it('one account chosen has the list of its own categories, and all of them again after', async () => {
     const { t, start } = await setup(THREE);
     const visit = start().open();

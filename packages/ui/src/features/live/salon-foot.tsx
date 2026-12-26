@@ -1,0 +1,60 @@
+// The foot of an entry of Salon's own (US-72; ADR-0024 §5; 05 §4.6): how many of its lists are read while
+// they come, or that the bound is reached, then in one line each the accounts that gave nothing, those
+// with a list too big, and those that aren't all here. One line whatever their number: a household can
+// have twenty, half of them down. Never focusable. ./foot.tsx is the grouped lists'.
+import type { AccountId } from '@salon/core/domain';
+import { cx } from '../../components/control.ts';
+import { isolate } from '../../i18n/bidi.ts';
+import { useTranslator } from '../../i18n/use-translator.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
+import { useStore } from '../../shell/use-store.ts';
+import styles from './foot.module.css';
+import type { AcrossAccounts } from './live-view.ts';
+
+/** Accounts named in a line, before "and 4 others". */
+const NAMED = 2;
+
+type Across = Pick<AcrossAccounts<never>, 'notes'> & {
+  readonly salon: NonNullable<AcrossAccounts<never>['salon']>;
+};
+
+/** The lines of now; none when the entry and the rail are whole. */
+export function useSalonLines(across: Across, channels: number): readonly string[] {
+  const { t, format } = useTranslator();
+  const nickname = useNicknames();
+  const reading = useStore(across.salon.reading);
+  const waiting = useStore(across.salon.waiting);
+  const notes = useStore(across.notes);
+  const names = (ids: readonly AccountId[]): string => {
+    // An account removed meanwhile has no name, and is in no line.
+    const all = ids.flatMap((id) => nickname(id) ?? []).map(isolate);
+    const said = all.slice(0, NAMED).join(', ');
+    return all.length <= NAMED ? said : t('live.salon.names.more', said, all.length - NAMED);
+  };
+  const isLarge = (code: string): boolean => code === 'CATEGORY_TOO_LARGE';
+  const out = names(notes.flatMap((note) => (isLarge(note.error.code) ? [] : note.accountId)));
+  const large = names(notes.flatMap((note) => (isLarge(note.error.code) ? note.accountId : [])));
+  const late = names(waiting.filter((id) => !notes.some((note) => note.accountId === id)));
+  const lines: string[] = [];
+  if (reading?.rest === 'over') lines.push(t('live.salon.over', format.number(channels)));
+  else if (reading !== null && reading.rest !== 'none') {
+    lines.push(t('live.salon.read', format.number(reading.read), format.number(reading.lists)));
+  }
+  if (out !== '') lines.push(t('live.salon.out', out));
+  if (large !== '') lines.push(t('live.salon.out.large', large));
+  if (late !== '') lines.push(t('live.salon.waiting', late));
+  return lines;
+}
+
+/** `lines`: `useSalonLines`, for the room the list leaves them. */
+export function SalonFoot({ lines }: { readonly lines: readonly string[] }) {
+  return (
+    <div class={cx(lines.length > 0 && styles.foot)}>
+      {lines.map((text) => (
+        <p key={text} class={styles.line}>
+          {text}
+        </p>
+      ))}
+    </div>
+  );
+}
