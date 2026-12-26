@@ -66,6 +66,7 @@ import {
 } from './module.ts';
 import type { Panel } from './outbound.test-support.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
+import { DAY_MS, DAYS_FILE } from './server-days.ts';
 
 vi.mock(import('node:worker_threads'), async (original) => {
   const { withReleaseWorker } = await import('./release-worker.test-support.ts');
@@ -96,6 +97,9 @@ beforeEach(() => {
 afterEach(async () => {
   for (const one of undo.splice(0).reverse()) await one();
 });
+
+/** What is in the folder, but for the servers' days (US-72), which stay when the indexes go. */
+const filesIn = (dir: string): string[] => readdirSync(dir).filter((name) => name !== DAYS_FILE);
 
 async function companion(env: Partial<Record<keyof typeof STAGING_ENV, string>> = {}) {
   const config = loadConfig({
@@ -226,7 +230,7 @@ describe('a build', () => {
     expect(await healthOf(test)).toMatchObject({ indexes: 1, indexBuilds: 0 });
     const file = await openIndexFile(indexFileOf(folder, indexId));
     expect(file.ok && file.value.header.counts).toEqual(counts);
-    expect(readdirSync(folder)).toEqual([`${indexId}.rows`]);
+    expect(filesIn(folder)).toEqual([`${indexId}.rows`]);
   });
 
   it('is what the device calls (CORE-01e), on the mock provider', async () => {
@@ -264,7 +268,7 @@ describe('a build', () => {
     expect(answer.headers['retry-after']).toBe('15');
     expect(answer.json()).toEqual({ error: 'build-running' });
     expect(other.asked).toEqual([]);
-    expect(readdirSync(folder)).toHaveLength(1);
+    expect(filesIn(folder)).toHaveLength(1);
   });
 
   it('M4 an index of less than 6 h is ready, and the provider is not asked', async () => {
@@ -306,7 +310,7 @@ describe('cancel', () => {
     // At once: the answer comes when the build is gone.
     const failed = { indexId, state: 'failed', builtAt, counts };
     expect(await statusOf(test, indexId)).toEqual(failed);
-    expect(readdirSync(folder)).toEqual([`${indexId}.rows`]);
+    expect(filesIn(folder)).toEqual([`${indexId}.rows`]);
     await expect.poll(() => panel.connections().open, SOON).toBe(0);
     // Nobody brings it back at once.
     const again = await build(test, panel.url);
@@ -331,6 +335,34 @@ describe('cancel', () => {
     const { indexId } = (await build(test, url)).json<IndexStatus>();
     expect((await cancel(test, 'a'.repeat(32))).statusCode).toBe(204);
     expect((await statusOf(test, indexId)).state).toBe('building');
+  });
+});
+
+describe('once a day a server, when nobody asked for the build (US-72)', () => {
+  const byItself = (test: TestApp, baseUrl: string, username: string) =>
+    post(test, 'builds', { ...bodyFor(baseUrl, { ...LOGIN, username }), onceADay: true });
+
+  it('409 with what is left of the day, after a stop and a restart too; asked for, it builds', async () => {
+    const { url } = await panelOf({ get_live_categories: hang });
+    const first = await companion();
+    const { indexId } = (await byItself(first, url, 'USERNAME-ONE')).json<IndexStatus>();
+    expect((await cancel(first, indexId)).statusCode).toBe(204);
+    await first.app.close();
+
+    later = DAY_MS / 2;
+    const second = await companion();
+    const refused = await byItself(second, url, 'USERNAME-TWO');
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ error: 'server-day-used' });
+    const left = Number(refused.headers['retry-after']);
+    expect(left).toBeGreaterThan(12 * 3_600 - 120);
+    expect(left).toBeLessThanOrEqual(12 * 3_600);
+
+    const other = await build(second, url, { ...LOGIN, username: 'USERNAME-TWO' });
+    expect(other.statusCode).toBe(202);
+    await cancel(second, other.json<IndexStatus>().indexId);
+    later = DAY_MS;
+    expect((await byItself(second, url, 'USERNAME-THREE')).statusCode).toBe(202);
   });
 });
 
@@ -441,10 +473,14 @@ describe('what is left of the account', () => {
     answers.push((await ask(test.app, { url: '/api/v1/health' })).body);
 
     const names = readdirSync(folder);
-    expect(names).toEqual([`${indexId}.rows`]);
+    expect(names).toEqual([`${indexId}.rows`, DAYS_FILE]);
+    const days = readFileSync(join(folder, DAYS_FILE), 'utf8');
+    expect(days).toMatch(/^\{"[0-9a-f]{32}":\d+\}$/);
     const text = textOfFile(indexFileOf(folder, indexId));
     expect(text).toContain('http://source.invalid/5.png');
-    expect(foundIn([text, ...names, ...answers, ...test.lines].join('\n'), words)).toEqual([]);
+    expect(foundIn([text, days, ...names, ...answers, ...test.lines].join('\n'), words)).toEqual(
+      [],
+    );
   });
 
   it('logs one line when a build starts and one when it ends, with the source’s own between them', async () => {
@@ -498,7 +534,7 @@ describe('from one start to the next', () => {
     expect(await healthOf(second)).toMatchObject({ indexes: 1 });
     expect(await statusOf(second, ready.indexId)).toEqual(ready);
     expect((await get(second, old)).statusCode).toBe(404);
-    expect(readdirSync(folder).sort()).toEqual([`${ready.indexId}.rows`, 'notes.txt'].sort());
+    expect(filesIn(folder).sort()).toEqual([`${ready.indexId}.rows`, 'notes.txt'].sort());
   });
 
   it('M21 an index of before files said their rules answers, and is out of date at once', async () => {
@@ -612,7 +648,7 @@ describe('from one start to the next', () => {
     expect(await healthOf(await companion())).toMatchObject({ indexes: 1 });
     utimesSync(path, weeksAgo, weeksAgo);
     expect(await healthOf(await companion())).toMatchObject({ indexes: 0 });
-    expect(readdirSync(folder)).toEqual([]);
+    expect(filesIn(folder)).toEqual([]);
   });
 
   it('M15 the companion stops at once during a build, and leaves no part', async () => {
@@ -720,7 +756,7 @@ describe('POST /index/:indexId/search', () => {
     writeFileSync(path, readFileSync(path).subarray(0, -1));
     expect((await search(test, indexId)).statusCode).toBe(404);
     expect((await get(test, indexId)).statusCode).toBe(404);
-    expect(readdirSync(folder)).toEqual([]);
+    expect(filesIn(folder)).toEqual([]);
     expect((await build(test, url)).statusCode).toBe(202);
     await expect.poll(() => namesIn(test, indexId), SOON).toEqual(['Le Phare Gris']);
   });
