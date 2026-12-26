@@ -545,7 +545,7 @@ describe('what is asked', () => {
           { id: '4', name: 'Mossgate (2021)', genre: 'action', langTags: ['fr'] },
         ],
         // Arabic letters place it with the Arabic lists: not here as well.
-        'أفلام أجنبية': [{ id: '5', name: 'Fernhollow (2021)', genre: 'action' }],
+        'أفلام غير مترجمة': [{ id: '5', name: 'Fernhollow (2021)', genre: 'action' }],
       },
     });
     const { visit } = await open('movie/unsaid/action');

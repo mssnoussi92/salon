@@ -1,4 +1,4 @@
-// The clean-title rules, v5 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
+// The clean-title rules, v6 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
 // film's or a series' raw name, and where in the name it may take them. The PO tunes it in a data PR
 // with names in clean-title.names.ts, bumping `dataVersion`: the lists a device has saved are then
 // cleaned again, from their raw names (core/data/catalogue-repository.ts). Bump it too when the code
@@ -13,7 +13,8 @@
 //
 // Left out on purpose, because no document names them (docs/briefs/US-29b.md §11): source words
 // (WEB-DL, BluRay, CAM), codes of services and collections, country names. A year without brackets
-// goes only where the provider's own year field says the same (OD-19): clean-title.ts.
+// goes only where the provider's own year field says the same (OD-19), or alone in the last field when
+// that field is empty (OD-34): clean-title.ts.
 import type { LangTag } from '../catalogue.ts';
 import type { LanguagePhrases, LanguageWords, MarkerTag } from '../language/types.ts';
 import { LANGUAGE_WORDS } from '../language/words.ts';
@@ -65,7 +66,7 @@ export interface TitleRules {
 }
 
 export const TITLE_RULES: TitleRules = {
-  dataVersion: 5,
+  dataVersion: 6,
   language: LANGUAGE_WORDS,
   match: MATCH_RULES,
 

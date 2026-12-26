@@ -532,16 +532,12 @@ const COUNTRY_KEPT: readonly NameCase[] = [
 ];
 
 /**
- * A year without brackets (OD-19): it goes only where the provider's own year field says the same,
- * and is title in every other case. The first names are the groups' above, with no such field.
+ * A year without brackets: it goes where the provider's own year field says the same (OD-19), or alone
+ * in the last field when that field is empty (OD-34), and is title in every other case. The first names
+ * are the groups' above, with no such field.
  */
 const BARE_YEAR: readonly NameCase[] = [
-  name(
-    'FR - Le Boulanger de Montgrivel - 2018',
-    'Le Boulanger de Montgrivel - 2018',
-    undefined,
-    'fr',
-  ),
+  name('FR - Le Boulanger de Montgrivel - 2018', 'Le Boulanger de Montgrivel', 2018, 'fr'),
   name('Two Spoons North 2021 4K', 'Two Spoons North 2021', undefined, '', '4K'),
   name(
     'فيلم فانوس الحديقة الزرقاء 2019 مترجم',

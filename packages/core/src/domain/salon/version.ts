@@ -8,11 +8,11 @@ import { LANGUAGE_RULES_VERSION } from '../language/words.ts';
  * quality marks, the adult words. tagger.test.ts fails until it is, with the versions of what is borrowed
  * and a hash of what each version stores.
  */
-export const THEME_RULES_VERSION = 3;
+export const THEME_RULES_VERSION = 4;
 
 /**
  * One number for the two, kept with the stored list (`rulesVersion`): the languages' version in the
- * thousands, the themes' in the rest. 4003 is languages 4 and themes 3. Whichever changes, the list is
+ * thousands, the themes' in the rest. 4004 is languages 4 and themes 4. Whichever changes, the list is
  * read again, whole, from the names that are stored: the provider is asked for nothing. A list stored
  * before the themes has the languages' version alone, so it is read again too.
  */

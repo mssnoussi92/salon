@@ -71,5 +71,5 @@ Titles and items' names; a filter of the provider's prefixes; anything on a scre
 ## 11. Open points
 - The TL's count after the review's round. A later data PR adds what is still clear.
 - Left as they are: `LA - USA LOCALS` (a city's code; none in the lists that the TL read), `NO | LIMITS`, `IN | CINEMAS`: rare, and a rule for each would cost more than it gives. The person ticks the category.
-- `أفلام أجنبية` (foreign films, written in Arabic) stays "not sure", so shown, under that name and not among the Arabic ones.
+- `أفلام أجنبية` (foreign films, written in Arabic) stays "not sure", so shown, under that name and not among the Arabic ones. (In Salon's own categories it is under "Other languages" since OD-34, ADR-0024 §1.)
 - **UNVERIFIED:** the time on the TV; the part inside the Android app (it runs in Chromium 79 and in today's, from the built app under the server's CSP).
