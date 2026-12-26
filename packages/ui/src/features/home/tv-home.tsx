@@ -725,58 +725,65 @@ function Content({ model, onFirstRow }: TvHomeProps) {
     }
   };
 
+  // Not once more when another row comes to the table: that alone changes nothing in any of them.
+  const sections = useMemo(
+    () =>
+      rows.map((id, order) => {
+        const next = rows[order + 1];
+        return (
+          <section
+            key={id}
+            ref={table.boxOf(id)}
+            class={styles.section}
+            data-row-id={id}
+            aria-labelledby={id === 'tiles' ? undefined : scoped(`title-${id}`)}
+            aria-label={id === 'tiles' ? t('home.title') : undefined}
+          >
+            {id === 'tiles' ? (
+              <Tiles model={model} />
+            ) : id === 'evening' ? (
+              <EveningGrid
+                shown={shown}
+                heading={evening}
+                order={order}
+                top={top}
+                onTop={setTop}
+                awake={table.awakeOf('evening')}
+              />
+            ) : (
+              <>
+                <div class={styles.head}>
+                  <h2 id={scoped(`title-${id}`)} class={styles.heading}>
+                    {headings[id]}
+                  </h2>
+                  {next !== undefined && (
+                    // Where Down goes. For a cursor it is a key; the arrows never stop on it.
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      class={styles.below}
+                      onClick={() => engine.focus(scoped(nodeOf(next)))}
+                    >
+                      {headings[next]}
+                      <Icon name="chevron-down" />
+                    </button>
+                  )}
+                </div>
+                {contentOf(id, order)}
+              </>
+            )}
+          </section>
+        );
+      }),
+    [rows, cards, plated, movies, series, shown, top, evening, t, ...Object.values(looks)],
+  );
+
   return (
     <>
       <HomeWall table={{ rows, cards, channels, movies, series }} words={words} />
       <FocusZone id="rows" layout="column" reveal={table.reveal} onBack={back}>
-        {rows.map((id, order) => {
-          const next = rows[order + 1];
-          return (
-            <section
-              key={id}
-              ref={table.boxOf(id)}
-              class={styles.section}
-              data-row-id={id}
-              aria-labelledby={id === 'tiles' ? undefined : scoped(`title-${id}`)}
-              aria-label={id === 'tiles' ? t('home.title') : undefined}
-            >
-              {id === 'tiles' ? (
-                <Tiles model={model} />
-              ) : id === 'evening' ? (
-                <EveningGrid
-                  shown={shown}
-                  heading={evening}
-                  order={order}
-                  top={top}
-                  onTop={setTop}
-                  awake={table.awakeOf('evening')}
-                />
-              ) : (
-                <>
-                  <div class={styles.head}>
-                    <h2 id={scoped(`title-${id}`)} class={styles.heading}>
-                      {headings[id]}
-                    </h2>
-                    {next !== undefined && (
-                      // Where Down goes. For a cursor it is a key; the arrows never stop on it.
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        class={styles.below}
-                        onClick={() => engine.focus(scoped(nodeOf(next)))}
-                      >
-                        {headings[next]}
-                        <Icon name="chevron-down" />
-                      </button>
-                    )}
-                  </div>
-                  {contentOf(id, order)}
-                </>
-              )}
-            </section>
-          );
-        })}
+        {sections}
       </FocusZone>
     </>
   );
