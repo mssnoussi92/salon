@@ -587,7 +587,7 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
       return ctx;
     },
     banner() {
-      const found = host.querySelector(`.${styles.banner ?? 'none'}`);
+      const found = host.querySelector('[data-part="said"]');
       return found === null ? null : (found.textContent ?? '');
     },
     act: sync,

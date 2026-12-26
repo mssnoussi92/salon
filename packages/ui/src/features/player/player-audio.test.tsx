@@ -15,6 +15,7 @@ import {
   CHANNEL,
   FILM,
   NO_TRACKS,
+  settle,
   startPlayer,
   stopPlayers,
   trackKeys,
@@ -106,20 +107,14 @@ function option(name: string): HTMLButtonElement {
 const AUTOMATIC = tracksEn['tracks.automatic'];
 
 describe('one audio track or none: no Audio menu (US-44 AC1, AC3)', () => {
-  it.each(['tv', 'desktop'] as const)(
-    '%s: a film and a channel show Subtitles only',
-    async (mode) => {
-      const film = await playing(mode, FILM, ONE);
-      expect(triggers(film)).toEqual(['Subtitles:Off']);
-      film.stop();
-      // The laptop's live table has them in its options sheet: live-table.browser.test.tsx (UI-18).
-      const live = await playing('tv', CHANNEL, ONE);
-      expect(triggers(live)).toEqual(['Subtitles:Off']);
-      live.stop();
-      const none = await playing(mode, FILM, NO_TRACKS);
-      expect(triggers(none)).toEqual([]);
-    },
-  );
+  it.each(['tv', 'desktop'] as const)('%s: a film shows Subtitles only', async (mode) => {
+    const film = await playing(mode, FILM, ONE);
+    expect(triggers(film)).toEqual(['Subtitles:Off']);
+    film.stop();
+    // A channel has them in its options sheet: below, and live-table.browser.test.tsx (UI-18).
+    const none = await playing(mode, FILM, NO_TRACKS);
+    expect(triggers(none)).toEqual([]);
+  });
 
   it('a live channel with one sound and no subtitles: Right finds no row, no dead end', async () => {
     const p = await playing('tv', CHANNEL, { ...ONE, text: [] });
@@ -229,31 +224,44 @@ describe('a film (TV and desktop)', () => {
   });
 });
 
-describe('a live channel (TV and desktop)', () => {
-  it('Right on the picture goes to Audio, the row’s first; Right again to Subtitles; Back gives the picture back', async () => {
+describe('a live channel on the TV (UI-18; 05 §4.11.3)', () => {
+  const TRACKS_ROW = 'player-options.tracks';
+  const row = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>(`[data-focus-id$="${TRACKS_ROW}"]`);
+
+  it('Right opens its options, one row for the sound and the subtitles; a pick plays; Back gives the picture back', async () => {
     const p = await playing('tv', CHANNEL);
     expect(p.focused()).toBe('picture');
     p.press('right');
-    expect(p.focused()).toBe('audio');
-    p.press('right');
-    expect(p.focused()).toBe('subtitles');
-    p.press('left');
+    await settle();
+    expect(row()?.textContent).toContain('Français');
+    expect(p.focused()).toBe(TRACKS_ROW);
     p.press('ok');
-    expect(title()).toBe('Audio');
+    await settle();
+    expect(title()).toBe(tracksEn['tracks.settings.title']);
     p.press('down');
     p.press('ok');
     expect(p.playback.selectAudio).toHaveBeenCalledExactlyOnceWith('audio-1');
-    expect(p.focused()).toBe('audio');
+    // Open still: the subtitles are a press away (J18).
+    expect(trackOptions('text')).not.toBeNull();
     p.press('back');
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(p.focused()).toBe('picture');
     expect(p.playback.stop).not.toHaveBeenCalled();
   });
 
-  it('two sounds and no subtitles: the row holds Audio alone', async () => {
-    const p = await playing('tv', CHANNEL, { ...TWO, text: [] });
-    expect(triggers(p)).toEqual(['Audio:Français']);
+  it('one sound: the row says the subtitles; nothing to choose: Right leads nowhere', async () => {
+    const p = await playing('tv', CHANNEL, ONE);
     p.press('right');
-    expect(p.focused()).toBe('audio');
+    await settle();
+    expect(row()?.textContent).toContain('Off');
+    p.stop();
+    const none = await playing('tv', CHANNEL, NO_TRACKS);
+    none.press('right');
+    await settle();
+    expect(row()).toBeNull();
+    expect(none.focused()).toBe('picture');
   });
 });
 

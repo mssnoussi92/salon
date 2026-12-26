@@ -1,9 +1,8 @@
-// The player's controls on the TV (US-42; 05 §4.11.1, §8.2 PlayerControls), and the parts that the tables of the
-// other devices share with it (./table-controls.tsx, UI-18): the top bar (‹ Close, the title), and for a
-// film the seek row (elapsed, the seek bar, remaining) and the transport (−10 s, play/pause, +10 s). Live
-// has no seek bar and no pause (05 §4.11.3): its overlay names the channel, and offers Play only after the
-// platform paused it. Always in the page and faded by the stylesheet, so a hidden control can't take the
-// focus or a tap (visibility), and the screen moves the focus out when they hide (05 §5.3 rule 6).
+// A film's controls on the TV, and what the TV shows when a channel or a film stops or fails (US-42; 05 §4.11.1,
+// §4.11.7): the top bar (‹ Close, the title), and for a film the seek row (elapsed, the seek bar, remaining) and
+// the transport (−10 s, play/pause, +10 s). A channel that plays has its table on every device, which has these
+// parts too (./table-controls.tsx, UI-18). Always in the page and faded by the stylesheet, so a hidden control
+// can't take the focus or a tap (visibility), and the screen moves the focus out when they hide (05 §5.3 rule 6).
 // The audio and subtitle menus (US-44a, US-44b; 05 §4.11.1, §4.11.3, §4.18): "Audio: Français ▾" then
 // "Subtitles: Off ▾" at the end of a film's button row, and on a live channel's bottom row, which Right on
 // the picture reaches (UX-9's info panel, its track part). Each shows only when the engine has something
@@ -63,7 +62,7 @@ import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { FilmSeek } from './film-seek.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import type { MoreMenu, MoreOptions } from './more.ts';
-import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
+import { type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
 import { useSheets, type Sheets } from './sheets.ts';
@@ -168,13 +167,12 @@ const stayOnDown = (event: InputEvent): ActionResult =>
  * stopped channel's panel, where ⋯ More isn't.
  */
 function useRowBelow(model: PlayerModel, stopped: boolean): boolean {
-  const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
   const next = useStore(model.next) !== null;
   const films = useFilmsBeside(model);
   const more = useRowMore(model, stopped);
   return model.live
-    ? hasLiveRow(model, tracks, last, stopped)
+    ? hasZapButtons(model, last) || more
     : next || films.previous !== null || films.next !== null || more;
 }
 
@@ -219,9 +217,8 @@ export function Controls(props: ControlsProps) {
             files={files}
           />
         )}
-        {!film && playing?.paused === true && <Resume model={model} />}
         {film && view.s === 'failed' && <FailedFilmRow model={model} />}
-        {!film && <LiveRow model={model} under={panelUp(view)} stopped={view.s === 'stopped'} />}
+        {!film && <LiveRow model={model} stopped={view.s === 'stopped'} />}
       </FocusZone>
     </div>
   );
@@ -243,10 +240,6 @@ export function Resume({ model }: { readonly model: PlayerModel }) {
   );
 }
 
-/** A live channel's actions row: the track menus on TV and the desktop (the phone's are on top). */
-const hasRowActions = (model: PlayerModel, tracks: PlaybackTracks): boolean =>
-  hasLiveActions(tracks);
-
 /** The live row's buttons at its start: ▲ ▼, List, Last channel (`last`: one to go back to). */
 const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
   model.canZap || model.guide !== null || last;
@@ -261,7 +254,7 @@ const NO_RUN: ReadableStore<OtherSourcesState> = writable({ s: 'idle' });
  * there are other sources (US-65). Under a failure too (CHORE-PLAYER-13), not under a stopped
  * channel's panel (`stopped`, BUG-PLY-13): nothing plays or failed there for it to act on.
  */
-export const hasRowMore = (model: PlayerModel, stopped = false): boolean =>
+const hasRowMore = (model: PlayerModel, stopped = false): boolean =>
   !stopped && (model.external.get().length > 0 || model.sources?.several.get() === true);
 
 /** `hasRowMore`, followed: the row shows ⋯ when the device's kinds or the saved accounts change. */
@@ -272,44 +265,18 @@ function useRowMore(model: PlayerModel, stopped: boolean): boolean {
 }
 
 /**
- * A live channel's controls have a bottom row: ▲ ▼, the List button, Last channel (`last`: there
- * is one to go back to), the track menus, ⋯ More (not under a stopped channel's panel: `stopped`),
- * or the phone's Full screen.
+ * The bottom row of a channel that failed or was stopped (05 §4.11.7): ▲ ▼ at the start when it has a list
+ * (US-20), the List button (US-21) and Last channel (US-22), then ⋯ More under a failure (CHORE-PLAYER-13), not
+ * under a stop (`stopped`, BUG-PLY-13). Down from the panel enters it at ▲ ▼, which zap on, Back goes to the
+ * panel and Down stays (US-51c).
  */
-export const hasLiveRow = (
-  model: PlayerModel,
-  tracks: PlaybackTracks,
-  last: boolean,
-  stopped = false,
-): boolean =>
-  model.live &&
-  (hasZapButtons(model, last) || hasRowActions(model, tracks) || hasRowMore(model, stopped));
-
-/**
- * A live channel's bottom row (05 §4.11.3, §4.11.4): ▲ ▼ at the start when it has a list (US-20),
- * the List button (US-21) and Last channel (US-22), then, on TV and the desktop, the track menus at
- * the end, Audio first, which Right on the picture reaches (UX-9: the info panel with its actions);
- * the favourite joins it with the info panel (its item is to be named: US-23a's brief §11). Back
- * from it gives the focus back to the picture. Under a panel (`under`: a failure's, US-51c; a
- * stopped channel's, BUG-PLY-13), Down from the panel enters it at ▲ ▼, which zap on, Back goes to
- * the panel and Down stays; ⋯ More stays under a failure (CHORE-PLAYER-13), not under a stop
- * (`stopped`).
- */
-function LiveRow(props: {
-  readonly model: PlayerModel;
-  readonly under: boolean;
-  readonly stopped: boolean;
-}) {
-  const { model, under, stopped } = props;
+function LiveRow({ model, stopped }: { readonly model: PlayerModel; readonly stopped: boolean }) {
   const { engine, scoped } = useFocusEngine();
   const sheets = useSheets();
-  const actions = hasRowActions(model, useStore(model.tracks));
   const last = useStore(model.lastWatched) !== null;
   const zap = hasZapButtons(model, last);
   const more = useRowMore(model, stopped);
-  if (!zap && !actions && !more) return null;
-  // Right on the picture enters at the actions (UX-9); Down from a panel at ▲ ▼ (US-51c).
-  const entry = zap && (under || (!actions && !more)) ? 'zap' : 'actions';
+  if (!zap && !more) return null;
   return (
     <div class={styles.bottom}>
       <FocusZone
@@ -317,21 +284,17 @@ function LiveRow(props: {
         layout="row"
         class={styles.liveRow}
         order={ORDER.bottom}
-        defaultChild={entry}
-        onAction={(event) => (panelUp(model.view.get()) ? stayOnDown(event) : undefined)}
+        defaultChild={zap ? 'zap' : 'actions'}
+        onAction={stayOnDown}
         onBack={() => {
-          // Back to the picture; to the panel while there is one (US-51c).
-          if (!sheets.cancel()) {
-            engine.focus(scoped(panelUp(model.view.get()) ? 'panel' : 'picture'));
-          }
+          if (!sheets.cancel()) engine.focus(scoped('panel'));
           return true;
         }}
       >
         {zap && <ZapButtons model={model} last={last} />}
-        {(actions || more) && (
+        {more && (
           <FocusZone id="actions" layout="row" class={styles.actions}>
-            {actions && <TrackMenus model={model} />}
-            {more && <MoreButton model={model} />}
+            <MoreButton model={model} />
           </FocusZone>
         )}
       </FocusZone>
@@ -434,8 +397,7 @@ function FailedFilmRow({ model }: { readonly model: PlayerModel }) {
 /**
  * ▲ next channel, ▼ previous channel (05 §4.11.4): each press as Up or Down on the picture; then
  * List, the channel list over the video, as OK on the picture (US-21); then Last channel, as Left
- * on the picture (US-22). Keys come in from the track menus at its end (Right on the picture
- * reaches them, then Left), so it is entered at its last button, the nearest one.
+ * on the picture (US-22). Entered at its last button.
  */
 function ZapButtons({ model, last }: { readonly model: PlayerModel; readonly last: boolean }) {
   const { t } = useTranslator();

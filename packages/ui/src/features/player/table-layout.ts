@@ -1,5 +1,5 @@
-// How the player is laid out on the phone, the Fold and the laptop (UI-18; 05 §4.11.4), and when the
-// upright Fold dims (J17). The TV keeps its own.
+// How the player is laid out (UI-18; 05 §4.11.3, §4.11.4), and when the upright Fold dims (J17). On the TV a
+// film, and a channel that nothing plays of, still have its own rows and panels (./controls.tsx).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../../shell/context.ts';
 import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
@@ -13,8 +13,9 @@ import type { PlayerModel } from './player-model.ts';
  * - `fold`: a tablet upright: the picture across the top, then two pages, always there: the table, and the
  *   channel list, the season's episodes or the films of the category.
  * - `laptop`: the TV's table, for the mouse.
+ * - `tv`: a channel that plays; the remote's keys are the picture's, nothing on it takes the focus.
  */
-export type TableLayout = 'upright' | 'side' | 'turned' | 'fold' | 'laptop';
+export type TableLayout = 'upright' | 'side' | 'turned' | 'fold' | 'laptop' | 'tv';
 
 /** Two pages side by side (05 §3.1): 744 wide or more, and taller than wide. */
 const FOLD_QUERY = '(min-width: 744px) and (min-height: 500px) and (orientation: portrait)';
@@ -24,13 +25,20 @@ const LANDSCAPE_QUERY = '(orientation: landscape)';
 const hasPage = (model: PlayerModel): boolean =>
   model.playable && (!model.live || model.guide !== null);
 
-/** The layout now, following a rotation, the Fold opening and full screen; null on TV. */
-export function useTableLayout(model: PlayerModel, full: boolean): TableLayout | null {
+/**
+ * The layout now, following a rotation, the Fold opening and full screen. Null on the TV for a film, and
+ * while nothing plays (`halted`).
+ */
+export function useTableLayout(
+  model: PlayerModel,
+  full: boolean,
+  halted: boolean,
+): TableLayout | null {
   const touch = model.uiMode === 'touch';
   const place = useTouchLayout(model.uiMode);
   const fold = useMediaQuery(touch ? FOLD_QUERY : null, false);
   const landscape = useMediaQuery(touch ? LANDSCAPE_QUERY : null, false);
-  if (model.uiMode === 'tv') return null;
+  if (model.uiMode === 'tv') return model.live && !halted ? 'tv' : null;
   if (!touch) return 'laptop';
   if (place === 'landscape' || (place === 'tablet' && full)) return 'side';
   if (place === 'phone') return 'upright';
@@ -38,8 +46,11 @@ export function useTableLayout(model: PlayerModel, full: boolean): TableLayout |
   return fold && hasPage(model) ? 'fold' : 'upright';
 }
 
-/** The table with its words over its keys (`.tall`); else one low line (`.low`), or the laptop's. */
+/** The table with its words over its keys (`.tall`); else one low line (`.low`), or the wide ones' below. */
 export const isTall = (layout: TableLayout): boolean => layout === 'upright' || layout === 'fold';
+
+/** The TV's drawing: the laptop's too. */
+export const isWide = (layout: TableLayout): boolean => layout === 'laptop' || layout === 'tv';
 
 /** The table and the list dim this long after the last touch (J17). */
 export const DIM_AFTER_MS = 8_000;

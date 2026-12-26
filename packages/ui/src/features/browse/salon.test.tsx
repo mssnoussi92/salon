@@ -537,6 +537,21 @@ describe('Hide (AC12)', () => {
     expect(b.heading()).toBe('French · Comedy · 30 films');
     expect(plain(b.text())).toContain('Arabic · Action is off the list. Its titles stay');
   });
+
+  it('an entry whose genre or country is open: the next entry opens, not one further down', async () => {
+    const salon = answered();
+    salon.setTitles('movie/all/2026', yearOf(FILMS, genres('action', 'comedy')));
+    const b = await start(salon, { uiMode: 'desktop' });
+    await click(row(b, 'Comedy'));
+    salon.setRail(railOf([TOP, ACTION, COMEDY]));
+    await settle();
+    expect(b.heading()).toBe('Top rated · 30 films');
+    await click(row(b, 'Arabic · Action'));
+    await click(row(b, 'Egypt'));
+    salon.setRail(railOf([TOP, COMEDY]));
+    await settle();
+    expect(b.heading()).toBe('French · Comedy · 30 films');
+  });
 });
 
 describe('from a film and back', () => {

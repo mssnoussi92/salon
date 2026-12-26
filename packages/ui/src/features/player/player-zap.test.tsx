@@ -100,11 +100,10 @@ describe('by keys (TV, desktop)', () => {
     expect(p.playback.tuned).toEqual([]);
     p.clock.advance(250);
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 13']);
-    // "Starting…" is in the banner, not in the chip at the top (05 §4.11.3).
-    expect(p.banner()).toContain(playerEn['player.starting']);
+    // "Starting…" is in the table, not in the chip at the top too (05 §4.11.3).
     expect(p.text().split(playerEn['player.starting'])).toHaveLength(2);
     p.act(() => p.playback.playing());
-    expect(p.banner()).not.toContain(playerEn['player.starting']);
+    expect(p.text()).not.toContain(playerEn['player.starting']);
     p.clock.advance(BANNER_MS);
     expect(p.banner()).toBeNull();
     expect(heading(p)).toContain('Channel 13');
@@ -239,9 +238,15 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 13']);
   });
 
-  it('TV: ▲ ▼ are there for the LG pointer; keys stay on the picture', async () => {
+  it('TV: a pointer that moves makes the two channels beside it keys; the remote stays on the picture', async () => {
     const p = await zapping('tv');
-    expect(p.button(playerEn['player.channel.up'])).toBeDefined();
+    expect(p.host.querySelector('[data-focus-id$="/channel-up"]')).toBeNull();
+    p.act(() => {
+      p.picture().dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }),
+      );
+    });
+    expect(key(p, 'channel-up')).toBeDefined();
     p.press('up');
     p.press('down');
     expect(p.focused()).toBe('picture');

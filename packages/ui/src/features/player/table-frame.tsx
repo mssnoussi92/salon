@@ -12,7 +12,7 @@ import { HaltBlock, HaltKeys, type Halt } from './halt.tsx';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import playerStyles from './player.module.css';
 import { useSheets } from './sheets.ts';
-import { isTall, type TableLayout } from './table-layout.ts';
+import { isTall, isWide, type TableLayout } from './table-layout.ts';
 import styles from './table.module.css';
 
 export interface TableFrameProps {
@@ -62,7 +62,7 @@ export function TableFrame(props: TableFrameProps) {
         playerStyles.slot,
         styles.table,
         styles[layout],
-        !laptop && (tall ? styles.tall : styles.low),
+        !isWide(layout) && (tall ? styles.tall : styles.low),
         !model.live && styles.film,
       )}
       data-on={props.on ? '' : undefined}
@@ -70,7 +70,7 @@ export function TableFrame(props: TableFrameProps) {
       // No accounts to tell of: what to do is all there is.
       data-bare={halt !== null && halt.run === null ? '' : undefined}
       // It covers the foot of the picture: the subtitles rise above it (player-screen.tsx).
-      data-covers={laptop || layout === 'side' ? '' : undefined}
+      data-covers={isWide(layout) || layout === 'side' ? '' : undefined}
     >
       <div class={styles.page}>
         {halt === null ? (

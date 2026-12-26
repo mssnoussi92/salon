@@ -19,6 +19,7 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { wordsFor } from '../errors/test-support.ts';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { streamLinkFr } from '../stream-link/messages.fr.ts';
+import { tracksEn } from '../tracks/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
@@ -196,41 +197,18 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('again');
   });
 
-  it('a live channel: Right on the picture reaches ⋯ in the bottom row; Back gives the picture back', async () => {
+  it('a live channel on the TV: Right opens its options, the other app after the sound; Back gives the picture back', async () => {
     const p = await playing({ uiMode: 'tv', item: CHANNEL });
-    expect(p.focused()).toBe('picture');
+    p.act(() => p.playback.tracks.set(TRACKS));
+    expect(more(p)).toBeNull();
     p.press('right');
-    expect(p.focused()).toBe('more');
-    p.press('ok');
     await settle();
-    expect(moreRows()).toEqual([APP]);
+    expect(moreRows()).toEqual([tracksEn['tracks.settings.title'], APP]);
     p.press('back');
     await settle();
-    expect(p.focused()).toBe('more');
-    p.press('back');
+    expect(moreRows()).toEqual([]);
     expect(p.focused()).toBe('picture');
   });
-
-  it.each([['tv', 'android-intent']] as const)(
-    '%s: a live channel whose tracks come after ⋯: ⋯ stays at the end of the row, after Audio and Subtitles',
-    async (uiMode, kind) => {
-      const p = await playing({ uiMode, item: CHANNEL, external: [kind] });
-      // The engine reports the tracks once the stream plays: the menus register after ⋯.
-      p.act(() => p.playback.tracks.set(TRACKS));
-      p.press('right');
-      expect(p.focused()).toBe('audio');
-      p.press('right');
-      expect(p.focused()).toBe('subtitles');
-      p.press('right');
-      expect(p.focused()).toBe('more');
-      p.press('right');
-      expect(p.focused()).toBe('more');
-      p.press('left');
-      expect(p.focused()).toBe('subtitles');
-      p.press('left');
-      expect(p.focused()).toBe('audio');
-    },
-  );
 
   it('a film whose Audio menu comes after ⋯: Right walks the row in the order drawn, ⋯ last', async () => {
     const p = await playing({ uiMode: 'tv' });
@@ -295,7 +273,9 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     p.press('channelUp');
     p.clock.advance(400);
     p.act(() => p.playback.playing());
-    p.act(() => button(words['player.more']).click());
+    // The TV's options are a key away, with no ⋯ (UI-18).
+    if (uiMode === 'tv') p.press('right');
+    else p.act(() => button(words['player.more']).click());
     await settle();
     p.act(() => button(link[kind === 'copy-link' ? 'link.copy' : 'link.app']).click());
     await settle();
@@ -373,7 +353,7 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     const up = await handedOver(uiMode, kind);
     expect(up.press('channelUp')).toBe(true);
     expectZapped(up, 'Channel 15');
-    expect(more(up)).not.toBeNull();
+    expect(more(up) === null).toBe(uiMode === 'tv');
     stopPlayers();
     const down = await handedOver(uiMode, kind);
     expect(down.press('channelDown')).toBe(true);

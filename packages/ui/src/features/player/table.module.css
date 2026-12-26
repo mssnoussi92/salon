@@ -1,4 +1,4 @@
-/* The player's table on the phone, the Fold and the laptop (UI-18; UX §4.11.3, §4.11.4): the look's table at
+/* The player's table on the phone, the Fold, the laptop and, for a channel, the TV (UI-18; UX §4.11.3, §4.11.4): the look's table at
    the player's foot. Its height is set by its layout, never by what it holds, so nothing moves from one
    channel, film or state to the next; when nothing plays it may grow to what it has to say. The plate of a key or
    of the channel is never cut; a name is, with an ellipsis. Logical longhands, no flexbox gap (04 §1.6);
@@ -83,19 +83,21 @@
   margin-inline-end: 0;
 }
 
-.source {
-  flex: 0 0 auto;
-  margin-inline-end: 0;
-}
-
 /* The account is cut only when it is longer than most of its line (UX §4.11.4). */
-.low .source {
+.channel > .source {
+  flex: 0 0 auto;
   max-inline-size: 70%;
+  margin-inline-end: 0;
 }
 
 .ends {
   min-block-size: var(--type-body-line);
   white-space: nowrap;
+}
+
+/* Not known yet: its line is there all the same, for the clock that stands on it (UX §4.11.3). */
+.ends:empty::before {
+  content: '\a0';
 }
 
 .unknown {
@@ -946,4 +948,140 @@
 
 .laptop[data-bare] .foot {
   margin-block-end: auto;
+}
+
+/* --- the TV (UX §4.11.3's drawing): 364 TV px from the foot, whatever is known of the channel. Each part
+   stands where the arrow that leads there points; the channel one is on has the linen, as what the remote
+   is on has everywhere. It comes up in one movement, drawn once, and nothing is cast on the picture. --- */
+
+.table.tv {
+  --key-size: var(--control-height);
+
+  block-size: 22.75rem;
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+  box-shadow: none;
+  opacity: 1;
+  transform: translateY(100%);
+  transition:
+    transform var(--motion-base) var(--ease-in),
+    visibility 0s linear var(--motion-base);
+}
+
+.table.tv[data-on] {
+  transform: none;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.tv .block3 {
+  grid-template-columns: 19.3125rem 57.375rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0;
+  padding-block-start: 1.875rem;
+}
+
+.tv .start {
+  justify-content: flex-start;
+  margin-block-start: 5.1875rem;
+}
+
+.tv .lastPlate {
+  --last-plate: 8.5rem;
+
+  padding-block-start: 0;
+  padding-block-end: 0;
+  cursor: default;
+}
+
+.tv .lastPlate > svg {
+  color: var(--color-accent);
+}
+
+.table.tv .lastWords {
+  color: var(--color-text-secondary);
+}
+
+.tv .beside,
+.tv .neighbour {
+  min-block-size: 2.5rem;
+}
+
+.tv .neighbour {
+  display: flex;
+  padding-inline-start: 2.5rem;
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+/* The channel's name whole when it can be; what is on there takes what is left. */
+.neighbour > bdi,
+.neighbour > .airs {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.neighbour > .airs {
+  flex: 1 1 0;
+  margin-inline-start: 1.25rem;
+}
+
+.tv .block {
+  --color-text-secondary: var(--color-text-inverse-soft);
+
+  block-size: 9rem;
+  margin-block-start: 1.5rem;
+  margin-block-end: 1.0625rem;
+  padding-inline-start: 1.25rem;
+  background-color: var(--color-focus);
+  background-image: none;
+  box-shadow:
+    0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
+    0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
+  color: var(--color-text-inverse);
+}
+
+.tv .block .art {
+  inline-size: 10rem;
+}
+
+.tv .blockWords {
+  margin-inline-start: 1.75rem;
+}
+
+.tv .block .channel {
+  font-size: var(--type-body-lg-size);
+  line-height: 2.5rem;
+}
+
+.tv .block .what {
+  min-block-size: 3.25rem;
+  font-size: var(--type-title-1-size);
+  line-height: 3.25rem;
+}
+
+.tv .cover {
+  padding-inline-end: 2.25rem;
+  color: var(--color-text-inverse);
+}
+
+.tv .end {
+  margin-block-start: 4.5rem;
+  padding-inline-start: 4.1875rem;
+}
+
+.tv .ends {
+  min-block-size: 3.5rem;
+  color: var(--color-text-primary);
+  font-size: var(--type-title-1-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 3.5rem;
+}
+
+.tv .threadBox {
+  display: block;
+  margin-block-start: 0.75rem;
+}
+
+.tv .next {
+  margin-block-start: 1.25rem;
 }

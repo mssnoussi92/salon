@@ -38,7 +38,7 @@
 // It takes the focus when the controls are hidden or nothing plays, and stands in for the end's
 // panel, under the top bar. Previous and Next film keep the focus from film to film (05 §4.11.8);
 // at the end of the list the chip says so.
-// A live channel on the phone, the Fold and the laptop (UI-18; ./table-layout.ts, ./live-table.tsx): the
+// A live channel (UI-18; ./table-layout.ts, ./live-table.tsx): the
 // picture stands still at the place its layout gives it, the words and the keys are on the live table,
 // which is the banner too, and on the upright Fold the table and the channel list are always there and
 // dim after 8 s (J17): the first touch then only lights them, except a swipe on the picture, which
@@ -62,23 +62,13 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
-import { ChannelBannerBar } from './banner.tsx';
-import {
-  Controls,
-  hasLiveActions,
-  hasLiveRow,
-  hasRowMore,
-  type FullscreenControl,
-  type MoreMenuControl,
-} from './controls.tsx';
+import { Controls, type FullscreenControl, type MoreMenuControl } from './controls.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import { filmPagePart } from './film-page-part.ts';
 import type { FilmEdge } from './films.ts';
 import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
-import { createKeyHintCount, type HintMemory } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
-import { KeyHint } from './key-hint.tsx';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
 import { FailurePanel, StoppedPanel } from './panels.tsx';
@@ -104,6 +94,7 @@ const NOT_SETTLING = writable(false);
 
 /** Where the channel list comes from in each layout (UI-18; 05 §4.11.3, §4.11.4). */
 const LIST_FROM = {
+  tv: 'start',
   laptop: 'start',
   side: 'end',
   turned: 'end',
@@ -502,6 +493,8 @@ function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
   return zone?.contains(document.activeElement) === true;
 }
 
+const WATCHING = 'data-watching';
+
 /** Whether the item `id` is on screen under `root`. */
 const isThere = (root: HTMLElement | null, id: string): boolean =>
   root?.querySelector(`[data-focus-id="${id}"]`) != null;
@@ -520,13 +513,18 @@ function PlayerScreenView({
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
   const fullscreen = useFullscreen(model.uiMode !== 'tv');
-  const placed = useTableLayout(model, fullscreen.on);
+  const placed = useTableLayout(model, fullscreen.on, panelUp(view));
   const layout = TableControls === undefined ? null : placed;
   // The upright Fold's second page is always there (J17): no panel over the picture, whatever it shows.
   const docked = layout === 'fold';
   const panelOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
   const guideOpen = panelOpen && !docked;
   useLayoutEffect(() => model.guide?.dock(docked), [model, docked]);
+  // The veil under a sheet lets more of a playing picture through (05 §4.11.1; shell.module.css).
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute(WATCHING, '');
+    return () => document.documentElement.removeAttribute(WATCHING);
+  }, []);
   const picker = useSubtitlePicker(model);
   const sheets = useNewSheets(model);
   // "Still watching?" after 4 h of live TV with no input (US-47 AC2), and after three episodes that
@@ -552,16 +550,9 @@ function PlayerScreenView({
         }
       },
       focusActions() {
-        if (film || model.view.get().s !== 'playing') return;
-        if (model.uiMode !== 'tv') {
-          // Right opens the options sheet (J6).
-          options.current?.open();
-          return;
-        }
-        // The track menus, or ⋯ More alone (US-45d).
-        if (hasLiveActions(model.tracks.get()) || hasRowMore(model)) {
-          engine.focus(scoped('actions'));
-        }
+        if (film || panelUp(model.view.get())) return;
+        // Right opens the options sheet (J6).
+        options.current?.open();
       },
     }),
     [model, film, engine, scoped],
@@ -685,12 +676,14 @@ function PlayerScreenView({
     onAction: (event) => handleKey(host, event, 'picture'),
     onBack: () => sheets.cancel() || model.onBack(),
   });
-  const tracks = useStore(model.tracks);
-  const last = useStore(model.lastWatched) !== null;
-  const raised = !underPanel && shown && hasLiveRow(model, tracks, last);
   const banner = useStore(model.banner) !== null;
   // The live table: with the controls, by itself after a zap, always on the upright Fold.
   const tableOn = docked || (!guideOpen && (underPanel || shown || (model.live && banner)));
+  // The TV's table has keys once a pointer is there, until it goes.
+  const [pointed, setPointed] = useState(false);
+  useEffect(() => {
+    if (!tableOn) setPointed(false);
+  }, [tableOn]);
   const calm = view.s === 'playing' && !view.paused && !view.muted && view.buffering !== true;
   const { dim, light } = useDim(docked && calm && !covered && !panelOpen);
   /** The touch that lit the page: its click presses nothing. */
@@ -703,8 +696,8 @@ function PlayerScreenView({
       guide={model.guide}
       mode={model.uiMode}
       docked={docked}
-      {...(layout === null ? {} : { place: LIST_FROM[layout] })}
-      KeyHint={KeyHint}
+      place={LIST_FROM[layout ?? 'tv']}
+      {...(parts.rows === undefined ? {} : { rows: parts.rows })}
       leave={() => model.leave()}
     />
   );
@@ -731,6 +724,7 @@ function PlayerScreenView({
           if (event.pointerType === 'touch') return;
           model.input();
           model.show();
+          setPointed(true);
         }}
         onPointerDownCapture={(event) => {
           model.input();
@@ -790,6 +784,7 @@ function PlayerScreenView({
               box={dockBox}
               host={host}
               fullscreen={fullscreen}
+              pointed={pointed}
               files={picker.rows}
               options={options}
             >
@@ -821,9 +816,6 @@ function PlayerScreenView({
               <NextCard kind={card} model={model} host={host} raised={shown && !underPanel} />
             </div>
           )}
-          {model.live && layout === null && !guideOpen && !underPanel && (
-            <ChannelBannerBar model={model} view={view} raised={raised} />
-          )}
           {guideOpen && list}
           {picker.field}
         </FocusZone>
@@ -833,7 +825,7 @@ function PlayerScreenView({
 }
 
 /**
- * The TV's controls and panels: a stopped film's panel in the picture's place, every other one in the
+ * The TV's controls and panels while a film is on, or nothing plays: a stopped film's panel in the picture's place, every other one in the
  * controls (US-51c, BUG-PLY-13).
  */
 function TvControls(props: {
@@ -898,7 +890,6 @@ const NO_ACCOUNT: ReadableStore<PageAccount | null> = writable(null);
 export function playerScreen(
   deps: PlayerDeps,
   handoff: Handoff,
-  hints: HintMemory,
   links: LinkWarning,
   volume: VolumeMemory = { level: null },
   /** Other sources (US-65): null with one saved account. */
@@ -906,8 +897,6 @@ export function playerScreen(
   /** The parts that came with it (CHORE-SIZE-18). */
   parts: ScreenParts = {},
 ): ScreenModule {
-  // One count for the feature, from the record it asked for as the app started (US-23a).
-  const count = (hints.count ??= createKeyHintCount(deps.settings, hints.stored));
   return accountScreen({
     inUse: deps.session?.active ?? NO_ACCOUNT,
     createModel: (ctx, params) =>
@@ -916,7 +905,6 @@ export function playerScreen(
         handoff,
         params,
         deps.uiMode,
-        count,
         deps.subtitleFiles === true,
         links,
         deps.busyRetry,

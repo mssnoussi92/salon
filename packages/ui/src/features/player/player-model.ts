@@ -14,10 +14,9 @@
 // A live channel opened from a list zaps (US-20, ./zapping.ts): Up/Down, CH± and ▲ ▼ step through
 // it, the top bar and the passive banner follow each press at once, and the view stays "starting"
 // while the controller settles and tunes the last press's channel.
-// The info banner (US-23a): it shows each time a channel starts (the screen opens, Try again, Play
-// again), not only on a zap, and Play/Pause, Play and Pause on live show it, as live has no pause
-// (05 §4.11.3, §6.2); it carries the time of day, and the key hint on a device's first 10 zaps in
-// TV mode. A channel starts with its banner alone, the controls on demand (05 §4.11.6).
+// The banner (US-23a) shows each time a channel starts (the screen opens, Try again, Play again), not
+// only on a zap, and Play/Pause, Play and Pause on live show it, as live has no pause (05 §4.11.3,
+// §6.2). A channel starts with its banner alone, the controls on demand (05 §4.11.6).
 // OK on a live picture (or the List button) opens the channel list over the video (US-21,
 // ./guide-model.ts): the controls hide while it is open, and a channel chosen there plays through
 // the same zap path.
@@ -121,7 +120,6 @@ import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
 import type { ChannelGuide } from './guide-model.ts';
-import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { watchNextElsewhere, type NextElsewhere } from './next-elsewhere.ts';
 import { createEpisodeNext, type SeasonNow } from './next-episode.ts';
 import type { PlayerParts } from './parts.ts';
@@ -227,10 +225,6 @@ export interface PlayerModel extends ScreenModel {
    * is pressed (US-23 AC1); null while hidden.
    */
   readonly banner: ReadableStore<ChannelBanner | null>;
-  /** The time of day the banner shows (epoch ms), renewed at each minute while it shows. */
-  readonly timeOfDay: ReadableStore<number>;
-  /** The banner carries the one-line key hint: a device's first 10 zaps, in TV mode (05 §4.11.3). */
-  readonly keyHint: ReadableStore<boolean>;
   /** A live channel opened from a list of two or more: Up/Down, CH± and ▲ ▼ zap (US-20). */
   readonly canZap: boolean;
   /**
@@ -595,8 +589,6 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     channelNumber: undefined,
     channel: writable<ChannelBanner | null>(null),
     banner: writable<ChannelBanner | null>(null),
-    timeOfDay: writable(0),
-    keyHint: writable(false),
     canZap: false,
     lastWatched: writable<ChannelBanner | null>(null),
     beside: writable<Beside>({ up: null, down: null }),
@@ -653,8 +645,6 @@ export function createPlayerModel(
   handoff: Handoff,
   params: RouteParams,
   uiMode: UiMode,
-  /** The device's zaps that carried the key hint (the feature's, kept in salon-library). */
-  hints: KeyHintCount = createKeyHintCount(),
   /** The device has a file picker (PLY-07a; `PlayerDeps.subtitleFiles`). */
   filePicker = false,
   /** The first-use link warning (US-45a; `PlayerDeps.links`, shared with the film page). */
@@ -685,13 +675,11 @@ export function createPlayerModel(
   }
   const item: PlayContext = handed;
   const live = item.item.kind === 'live';
-  // The key hint is the remote's: TV mode only (05 §4.11.3), so only TV counts its zaps.
   const zapping = createZapping({
     playback,
     clock,
     item,
     handoff,
-    hints: uiMode === 'tv' ? hints : null,
   });
 
   const settled = writable(false);
@@ -1417,6 +1405,14 @@ export function createPlayerModel(
           source: derived([sourceId, sources.accounts], ([id, views]) =>
             views.length >= 2 ? nicknameOf(views, id) || null : null,
           ),
+          on: derived(
+            [sourceId, playback.state, playback.banner, onScreen],
+            ([id, state, banner, film]) => {
+              const now = contextOf(state);
+              const mine = now !== null && isOurs(now, mineIn(state, banner, film));
+              return { playing: id, origin: mine ? chosenOf(now).accountId : id };
+            },
+          ),
           notice: derived([sources.notice, sources.accounts], ([id, views]) => {
             if (id === 'version') return '';
             return id === null ? null : nicknameOf(views, id) || null;
@@ -1453,8 +1449,6 @@ export function createPlayerModel(
     channelNumber: live ? item.item.num : undefined,
     channel: zapping.channel,
     banner: zapping.banner,
-    timeOfDay: zapping.timeOfDay,
-    keyHint: zapping.keyHint,
     canZap: zapping.canZap,
     lastWatched: zapping.last,
     beside: zapping.beside,

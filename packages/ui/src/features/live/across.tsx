@@ -16,7 +16,7 @@ export function useRowSources(
   return sourcesSaid(sources, useNicknames(), t);
 }
 
-/** The same, for a row that is no component (the TV's painted ones, ./tv-live.tsx). */
+/** The same, for a row that is no component (the TV's painted ones, ./tv-rows.tsx). */
 export function sourcesSaid(
   sources: readonly ChannelSource[],
   nickname: ReturnType<typeof useNicknames>,

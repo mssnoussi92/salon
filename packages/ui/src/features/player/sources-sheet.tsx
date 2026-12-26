@@ -30,6 +30,7 @@ import {
   COPY_LABEL_KEYS,
   nicknameOf,
   sheetRows,
+  SOURCE_WORD_KEYS,
   type PlayerSourcesModel,
   type SheetRow,
 } from './sources-model.ts';
@@ -71,17 +72,6 @@ function SourceRow(props: {
   );
 }
 
-const WORD_KEYS = {
-  looking: 'player.sources.word.looking',
-  'not-found': 'player.sources.word.notfound',
-  partly: 'player.sources.word.partly',
-  'too-large': 'player.sources.word.toolarge',
-  'no-answer': 'player.sources.word.noanswer',
-  expired: 'player.sources.word.expired',
-  disabled: 'player.sources.word.disabled',
-  'login-missing': 'player.sources.word.loginmissing',
-} as const;
-
 function Rows(props: {
   readonly rows: readonly SheetRow[];
   readonly sources: PlayerSourcesModel;
@@ -116,7 +106,11 @@ function Rows(props: {
         }
         if (row.kind === 'account') {
           const word =
-            row.word !== null ? t(WORD_KEYS[row.word]) : row.busy ? t('player.sources.busy') : null;
+            row.word !== null
+              ? t(SOURCE_WORD_KEYS[row.word])
+              : row.busy
+                ? t('player.sources.busy')
+                : null;
           return (
             <p key={row.key} class={styles.account}>
               <bdi class={styles.accountName}>{name}</bdi>
@@ -217,7 +211,7 @@ function SourcesSheet(props: {
       >
         <div class={styles.head}>
           <h2 id={TITLE_ID} class={styles.title}>
-            {t(mode === 'tv' ? 'player.sources.title' : 'player.options.sources')}
+            {t('player.options.sources')}
           </h2>
           {mode === 'desktop' && (
             <Button

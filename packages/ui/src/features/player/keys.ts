@@ -31,7 +31,7 @@ function zapStep(action: InputEvent['action'], arrows: boolean): 1 | -1 | null {
 }
 
 /** A zap key on a live channel that has a list: zapped on the press and while held. */
-function zapKey(model: PlayerModel, event: InputEvent, arrows: boolean): ActionResult {
+export function zapKey(model: PlayerModel, event: InputEvent, arrows: boolean): ActionResult {
   if (!model.live || !model.canZap) return undefined;
   const step = zapStep(event.action, arrows);
   if (step === null) return undefined;

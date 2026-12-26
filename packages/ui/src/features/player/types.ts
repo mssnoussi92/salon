@@ -13,7 +13,6 @@ import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
-import type { SettingsStore } from './hint-read.ts';
 
 /** What `playerFeature` takes from the composition root. */
 export interface PlayerDeps {
@@ -24,11 +23,6 @@ export interface PlayerDeps {
   readonly session?: { readonly active: ReadableStore<PageAccount | null> };
   /** The prompt after a muted start names the device's gesture; the touch layout (05 §4.11.4). */
   readonly uiMode: UiMode;
-  /**
-   * salon-library, where the live banner's key hint counts this device's zaps (US-23a; 03 §5.2
-   * `Setting`). Absent when the library didn't open: the count lives for the page.
-   */
-  readonly settings?: SettingsStore;
   /**
    * The device has a file picker (PLY-07a; capability data, `subtitleFilesFor`, never the UI
    * mode): a film's or an episode's Subtitles menu offers "Load a subtitle file…". Absent: no.
