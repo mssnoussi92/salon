@@ -61,7 +61,7 @@ export interface CategoryModel<E extends LiveEntry> {
   canHide(entry: E | null): boolean;
   hide(entry: E): void;
   /** A finger or the mouse is on the list: rows that would only be added wait. */
-  hold?(isOn: boolean): void;
+  holdRail?(isOn: boolean): void;
 }
 
 export interface CategoriesProps<E extends LiveEntry> {
@@ -204,9 +204,9 @@ export function CategoryRail<E extends LiveEntry>(
     [nav],
   );
   useSteadyRail(scroller, ids, useStore(model.selected)?.id, layout.tileSize + layout.gap);
-  const hold = (isOn: boolean): void => model.hold?.(isOn);
+  const hold = (isOn: boolean): void => model.holdRail?.(isOn);
   // The finger or the mouse can leave with the list: another layout.
-  useEffect(() => () => model.hold?.(false), [model]);
+  useEffect(() => () => model.holdRail?.(false), [model]);
   return (
     <nav
       ref={nav}
