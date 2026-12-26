@@ -85,6 +85,12 @@ export const liveEn = {
   'live.salon.to.salon': 'Salon’s categories',
   /** The TV's wall, with the remote on either of the two rows: they open on OK alone. */
   'live.salon.way': 'Press OK to open them',
+  /** Hide on one of them (AC12): what stays, and where it comes back. */
+  'live.salon.hidden': (name: string) =>
+    `${isolate(name)} is off the list. Its channels stay in the search and in the provider’s categories. Settings → Content brings it back.`,
+  /** The device kept nothing. The entry may be away until the next opening. */
+  'live.salon.hidden.unsaved': (name: string) =>
+    `This device couldn’t save the choice: ${isolate(name)} will be back when Live TV opens again.`,
   /** Under the list: how much of the entry is read, and the count until all of it is. */
   'live.salon.read': (read: string, lists: string) => `${read} lists of ${lists} read`,
   'live.salon.over': (channels: string) =>

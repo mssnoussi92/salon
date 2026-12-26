@@ -46,6 +46,7 @@ import type {
   SettingsData,
   SettingsLiveTogether,
   SettingsOtherSources,
+  SettingsSalon,
   SettingsPages,
 } from './types.ts';
 
@@ -359,6 +360,8 @@ export interface SettingsOptions {
   readonly otherSources?: SettingsOtherSources;
   /** Live TV from every account (US-67); absent: no switch. */
   readonly liveTogether?: SettingsLiveTogether;
+  /** What is hidden of Salon's categories (US-72); absent: no row. */
+  readonly salon?: () => Promise<SettingsSalon | null>;
   readonly version?: () => Promise<unknown>;
   /** The build's licence list (US-54); absent: no Open-source licences row. */
   readonly licences?: () => Promise<unknown>;
@@ -451,6 +454,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
         ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
         ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),
+        ...(options.salon === undefined ? {} : { salon: options.salon }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.health === undefined ? {} : { health: options.health }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),

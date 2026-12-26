@@ -6,7 +6,7 @@ import type {
   GroupedLiveSetting,
   OtherSources,
 } from '@salon/core/app';
-import type { AppError } from '@salon/core/domain';
+import type { AppError, SalonCategoryId, SalonChoices } from '@salon/core/domain';
 import type { ReadableStore, WritableStore } from '@salon/core/ports';
 import type { ScreenModule } from '../../shell/types.ts';
 import type { SavedAccounts } from '../accounts/types.ts';
@@ -78,6 +78,16 @@ export interface SettingsLiveTogether {
   readonly view: Pick<AccountsView, 'view'>;
   /** Every saved account (OD-11), read when Settings opens: two or more show the row. */
   readonly accounts: Pick<SavedAccounts, 'list'>;
+}
+
+/**
+ * Content → Hidden from Salon's categories (US-72 AC12; ADR-0024 §7): the entries that the household took
+ * off the lists. The row shows with one or more, counted when Settings opens.
+ */
+export interface SettingsSalon {
+  readonly value: ReadableStore<Pick<SalonChoices, 'hidden'>>;
+  /** Applies at once, then stores it; a write that fails puts it back and rejects. */
+  show(id: SalonCategoryId): Promise<void>;
 }
 
 /**
@@ -158,11 +168,14 @@ export interface SettingsDeps {
    * own chunk and shows once both are there (CHORE-SIZE-17). Absent: the section is hidden (05 P6).
    */
   readonly data?: () => Promise<SettingsData>;
+  /** What of Salon's categories is hidden (US-72), a lazy part too; null with one account. Never rejects. */
+  readonly salon?: () => Promise<SettingsSalon | null>;
 }
 
 /** The deps as Settings' screens read them: Data and privacy's actions are there. */
-export interface SettingsParts extends Omit<SettingsDeps, 'data'> {
+export interface SettingsParts extends Omit<SettingsDeps, 'data' | 'salon'> {
   readonly data?: SettingsData;
+  readonly salon?: SettingsSalon;
 }
 
 /** The sections of 05 §4.12, in its order. */
@@ -177,6 +190,7 @@ export type RowId =
   | 'other-sources'
   | 'tracks'
   | 'languages'
+  | 'salon-hidden'
   | 'adult'
   | 'interface-language'
   | 'interface-mode'
@@ -237,9 +251,11 @@ export type LicencesState =
   | { readonly s: 'unavailable'; readonly retrying: boolean };
 
 /** Shared by the screens of one feature instance. */
-export interface SettingsShared extends Omit<SettingsParts, 'data'> {
+export interface SettingsShared extends Omit<SettingsParts, 'data' | 'salon'> {
   /** Set as Settings opens (`SettingsDeps.data`). */
   data?: SettingsData;
+  /** The same, `SettingsDeps.salon`; absent with one account. */
+  salon?: SettingsSalon;
   /** `/version.json` once read, so the About pane doesn't ask again each time it shows. */
   known: VersionInfo | null;
   /** The licence list once read: the build's, so it never changes while the page lives. */

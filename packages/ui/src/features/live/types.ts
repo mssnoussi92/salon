@@ -10,7 +10,7 @@ import type {
   SalonRail,
   SalonRails,
 } from '@salon/core/app';
-import type { AccountId, LibraryKey, SalonView } from '@salon/core/domain';
+import type { AccountId, LibraryKey, SalonCategoryId, SalonView } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { LiveLauncher } from '../player/types.ts';
 import type { GroupedZapLists } from './zap-rows.ts';
@@ -40,6 +40,11 @@ export interface SalonLive {
   readonly entryIn: (rail: SalonRail, place: SalonPlace) => SalonEntry | undefined;
   /** Which list Live TV opens with, as the household chose: Salon's unless it said otherwise. */
   readonly view: () => SalonView;
+  /**
+   * Takes an entry off the rail, which draws itself again, and nothing else: its lists stay in the search
+   * and in the providers' list. Rejects when the device didn't keep it.
+   */
+  readonly hide: (id: SalonCategoryId) => Promise<void>;
 }
 
 /**

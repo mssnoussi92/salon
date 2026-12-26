@@ -18,6 +18,7 @@ import {
   SPARE,
   type FakeAccounts,
 } from './grouped.test-support.ts';
+import { languagesEn } from '../languages/messages.en.ts';
 import { liveEn } from './messages.en.ts';
 import { liveFr } from './messages.fr.ts';
 import { PARTIAL_WAIT_MS } from './parts.ts';
@@ -470,5 +471,81 @@ describe('the TV’s rail', () => {
     salon.setChannels('live/ar/general', channelsOf(ROWS));
     await settle();
     expect([l.focused(), l.index()]).toEqual(at);
+  });
+});
+
+describe('Hide on an entry of Salon’s (AC12)', () => {
+  /** The rail draws itself again without what is hidden, as the core's does. */
+  function hiding(): FakeSalon {
+    const salon = answered();
+    const left = new Set(ENTRIES);
+    salon.hide.mockImplementation((id) => {
+      for (const each of left) if (each.category.id === id) left.delete(each);
+      salon.setRail(railOf([...left]));
+      return Promise.resolve();
+    });
+    return salon;
+  }
+  const choices = (l: Live) => l.shell.context.stage?.parts.choices.get() ?? null;
+  const hide = async (l: Live): Promise<void> => {
+    sync(() => choices(l)?.rows[0]?.onChoose());
+    await settle();
+  };
+
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    'the %s: the entry leaves the list, the next opens, and the words say what stays',
+    async (uiMode) => {
+      const salon = hiding();
+      const accounts = salonAccounts(salon);
+      const l = await start(salon, { uiMode, viewport: FOLD }, accounts);
+      expect(plain(choices(l)?.heading)).toBe('Arabic · General');
+      await hide(l);
+      expect(salon.hide).toHaveBeenCalledExactlyOnceWith('live/ar/general');
+      // Its lists are left alone: a hundred categories of the accounts would go with them.
+      expect(accounts.lists.hide).not.toHaveBeenCalled();
+      expect(railNames(l)[0]).toBe('Arabic · Sport');
+      expect(plain(choices(l)?.heading)).toBe('Arabic · Sport');
+      expect(plain(document.body.textContent)).toContain(
+        'Arabic · General is off the list. Its channels stay',
+      );
+    },
+  );
+
+  it('a right click on another one: its own name over the menu, and the open one stays', async () => {
+    const salon = hiding();
+    const l = await start(salon);
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => void l.row('French · News').dispatchEvent(menu));
+    await settle();
+    expect(plain(document.querySelector('[role="dialog"] h2')?.textContent)).toBe('French · News');
+    sync(() => l.button(languagesEn['languages.options.hide']).click());
+    await settle();
+    expect(salon.hide).toHaveBeenCalledExactlyOnceWith('live/fr/news');
+    expect(l.heading()).toBe('Arabic · General · 6 channels');
+  });
+
+  it('not a country, not the way to the other list, not the last entry', async () => {
+    const salon = hiding();
+    const l = await start(salon);
+    await click(l.row('Egypt'));
+    expect(choices(l)).toBeNull();
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => void l.row(liveEn['live.salon.to.provider']).dispatchEvent(menu));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await click(l.row('Arabic · General'));
+    await hide(l);
+    await hide(l);
+    expect(railNames(l)).toEqual(['French · News', liveEn['live.salon.to.provider']]);
+    expect(choices(l)).toBeNull();
+  });
+
+  it('a device that keeps nothing: the words say when it is back, not that it is shown', async () => {
+    const salon = answered();
+    salon.hide.mockRejectedValue(new Error('full'));
+    const l = await start(salon);
+    await hide(l);
+    expect(plain(document.body.textContent)).toContain(
+      'This device couldn’t save the choice: Arabic · General will be back',
+    );
   });
 });

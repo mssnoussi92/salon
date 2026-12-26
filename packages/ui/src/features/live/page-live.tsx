@@ -20,6 +20,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { CategoryOptionsButton } from '../languages/category-options.tsx';
 import { CategoryRail } from './categories.tsx';
+import { useCategoryName } from './entries.ts';
 import { Foot } from './foot.tsx';
 import { useFailing } from './from.tsx';
 import styles from './frame.module.css';
@@ -186,6 +187,7 @@ function Page<E extends LiveEntry, R>(
   const awaited = useFooted(model.across);
   const footed = salon === undefined ? awaited : lines.length > 0;
   const onEnter = useEnterList(entry);
+  const nameOf = useCategoryName();
   const name = useOpenName(model);
   const count = useCount(model);
   const [hovered, onHover] = useHovered();
@@ -255,7 +257,11 @@ function Page<E extends LiveEntry, R>(
             {!touch && !both && (
               <CategorySelect model={model} label={t('live.categories')}>
                 {model.canHide(category) && (
-                  <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+                  <CategoryOptionsButton
+                    category={category}
+                    hide={(c) => model.hide(c)}
+                    nameOf={nameOf}
+                  />
                 )}
               </CategorySelect>
             )}

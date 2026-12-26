@@ -171,7 +171,7 @@ export function CategoryRail<E extends LiveEntry>(
   const { model, label, touch, onEnter } = props;
   const rail = useStore(model.rail);
   const shown: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
-  const options = useCategoryOptions<E>((category) => model.hide(category));
+  const options = useCategoryOptions<E>((category) => model.hide(category), useCategoryName());
   const latest = useRef(options);
   latest.current = options;
   const Tile = useMemo(
@@ -305,7 +305,7 @@ function CategorySheet<E extends LiveEntry>(
   );
   const listId = typed === '' ? SHEET_ALL : SHEET_FOUND;
   // A category's options (05 §5.8): the sheet closes first, so the menu has the screen to itself.
-  const options = useCategoryOptions<E>((category) => model.hide(category));
+  const options = useCategoryOptions<E>((category) => model.hide(category), nameOf);
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];

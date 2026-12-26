@@ -67,6 +67,10 @@ export const liveFr = {
   'live.salon.to.provider': 'Catégories du fournisseur',
   'live.salon.to.salon': 'Catégories de Salon',
   'live.salon.way': 'Appuyez sur OK pour les ouvrir',
+  'live.salon.hidden': (name: string) =>
+    `${isolate(name)} n’est plus dans la liste. Ses chaînes restent dans la recherche et dans les catégories du fournisseur. Réglages → Contenu la fait revenir.`,
+  'live.salon.hidden.unsaved': (name: string) =>
+    `Cet appareil n’a pas pu enregistrer le choix\u202F: ${isolate(name)} reviendra à la prochaine ouverture de la TV en direct.`,
   'live.salon.read': (read: string, lists: string) => `${read} listes lues sur ${lists}`,
   'live.salon.over': (channels: string) =>
     `${channels} chaînes sont ici. Les autres sont dans les catégories du fournisseur.`,

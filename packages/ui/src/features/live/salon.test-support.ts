@@ -101,6 +101,7 @@ export interface FakeSalon extends SalonLive {
   readonly updated: string[];
   readonly retryRail: Mock<() => void>;
   readonly retryChannels: Mock<() => void>;
+  readonly hide: Mock<SalonLive['hide']>;
 }
 
 export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
@@ -145,6 +146,7 @@ export function fakeSalon(first: SalonRailState = { s: 'loading' }): FakeSalon {
     updated,
     retryRail,
     retryChannels,
+    hide: vi.fn<SalonLive['hide']>(() => Promise.resolve()),
   };
 }
 
