@@ -74,6 +74,7 @@ export function createCardJoin(): CardJoin {
   let undated = new Map<string, number>();
   let server: string | undefined;
   /** What tells a stream from every other one. */
+  let streamsOf: string | undefined;
   let streamOf = ({ itemKey }: AccountItem): string => itemKey;
 
   function join(at: number, copies: readonly AccountItem[]): void {
@@ -85,7 +86,10 @@ export function createCardJoin(): CardJoin {
 
   return {
     add(copies, givenBy) {
-      if (givenBy !== undefined) streamOf = ({ item }) => `${givenBy}|${item.kind}|${item.id}`;
+      if (givenBy !== undefined && givenBy !== streamsOf) {
+        streamsOf = givenBy;
+        streamOf = ({ item }) => `${givenBy}|${item.kind}|${item.id}`;
+      }
       for (const { copy, match } of copies) {
         const { accountId, itemKey, libraryKey } = copy;
         server = givenBy ?? libraryKey;

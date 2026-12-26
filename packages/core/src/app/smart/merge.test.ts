@@ -1,9 +1,15 @@
 // The accounts' pages as one list (US-64; DESIGN.md §5). Placeholders only: invented titles.
 import { describe, expect, it } from 'vitest';
 import { A, B, C, copy, namesOf } from '../sources/cards/cards.test-support.ts';
-import { keyCopies } from '../sources/cards/join.ts';
+import { createCardJoin, keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
 import type { AccountItem } from '../sources/types.ts';
-import { mergePages, type AccountPages, type MergedCards, type MergeOptions } from './merge.ts';
+import {
+  mergePages,
+  mergeSteps,
+  type AccountPages,
+  type MergedCards,
+  type MergeOptions,
+} from './merge.ts';
 
 const pages = (
   accountId: AccountPages['accountId'],
@@ -342,5 +348,117 @@ describe('an account that comes late (DESIGN.md §6; AC5, US-71 AC3)', () => {
     // The copy that B has of it goes behind it, not on a second card.
     expect(cards.map(({ sources }) => sources)).toEqual([[one], [two, other], [four]]);
     expect(new Set(cards.map(({ key }) => key)).size).toBe(3);
+  });
+});
+
+/** The same list the plain way, as US-64 wrote it: every head looked at for each title. */
+function plainMerge(
+  accounts: readonly AccountPages[],
+  { together, wanted, maxCards, held = [], serverOf }: MergeOptions,
+): MergedCards {
+  const at = ({ addedAt = 0 }: AccountItem['item']): number => addedAt;
+  const last = held[held.length - 1]?.sources[0].item;
+  const isAbove = (item: AccountItem['item']): boolean => last !== undefined && at(item) > at(last);
+  const isLate = ({ copies, hasMore }: AccountPages): boolean => {
+    const end = copies[copies.length - 1];
+    return hasMore && last !== undefined && (end === undefined || isAbove(end.copy.item));
+  };
+  const given = accounts.map((one) => ({ ...one, hasMore: one.hasMore && !isLate(one) }));
+  const taken = given.map(() => 0);
+  const copies: KeyedCopy[] = [];
+  let awaited: AccountPages['accountId'][] = [];
+  for (;;) {
+    const heads = given.map((one, i) => one.copies[taken[i] ?? 0]);
+    awaited = given
+      .filter((one, i) => heads[i] === undefined && one.hasMore)
+      .map((o) => o.accountId);
+    if (awaited.length > 0) break;
+    const newest = heads.reduce(
+      (best, head, i) =>
+        head && (best < 0 || at(head.copy.item) > at((heads[best] as KeyedCopy).copy.item))
+          ? i
+          : best,
+      -1,
+    );
+    const head = heads[newest];
+    if (head === undefined) break;
+    copies.push(head);
+    taken[newest] = (taken[newest] ?? 0) + 1;
+  }
+  const known = new Map(accounts.flatMap((one) => one.copies.map((c) => [c.copy, c] as const)));
+  const join = createCardJoin();
+  for (const one of [
+    ...held.flatMap(({ sources }) => sources.flatMap((c) => known.get(c) ?? keyCopies([c]))),
+    ...copies.filter(({ copy: { item } }) => !isAbove(item)),
+    ...copies.filter(({ copy: { item } }) => isAbove(item)),
+  ]) {
+    join.add([together ? one : { copy: one.copy, match: null }], serverOf?.(one.copy));
+  }
+  const others = join.cards().slice(held.length);
+  const after = others.filter(({ sources: [first] }) => !isAbove(first.item));
+  const above = others.filter(({ sources: [first] }) => isAbove(first.item));
+  const late = accounts.filter((one) => isLate(one) && one.copies.length < maxCards);
+  const cards = join.cards().slice(0, held.length);
+  return {
+    cards: [...cards, ...after.slice(0, Math.max(0, wanted - held.length))],
+    waiting: Math.min(above.length, maxCards),
+    above: above.slice(0, maxCards),
+    awaited: [
+      ...late.map(({ accountId }) => accountId),
+      ...(held.length + after.length >= wanted ? [] : awaited),
+    ],
+  };
+}
+
+describe('mergeSteps', () => {
+  /** The same numbers at each run. */
+  let seed = 72;
+  const upTo = (n: number): number => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % n;
+  };
+  const accountsNow = (): AccountPages[] =>
+    [A, B, C].slice(0, 1 + upTo(3)).map((id, n) => {
+      const titles = Array.from({ length: upTo(70) }, () => {
+        const year = upTo(4) === 0 ? '' : ` (${String(2020 + upTo(2))})`;
+        return film(n + 1, `Tern ${String(upTo(40))}${year}`, upTo(9) === 0 ? undefined : upTo(30));
+      });
+      titles.sort((a, b) => (b.item.addedAt ?? 0) - (a.item.addedAt ?? 0));
+      return pages(id, titles, upTo(2) === 0);
+    });
+
+  it('gives what the plain way gives: three hundred random lists, held and not', () => {
+    for (let run = 0; run < 300; run += 1) {
+      const accounts = accountsNow();
+      const options: MergeOptions = {
+        together: upTo(4) > 0,
+        wanted: 1 + upTo(80),
+        maxCards: 60,
+        ...(upTo(2) === 0
+          ? {}
+          : { serverOf: ({ accountId }) => (accountId === C ? 'two' : 'one') }),
+      };
+      const first = mergePages(accounts, options);
+      expect(first, String(run)).toEqual(plainMerge(accounts, options));
+      // The person is among them, and other pages have come: some of the cards' copies are in none.
+      const held = first.cards.slice(0, upTo(first.cards.length + 1));
+      const next = upTo(3) === 0 ? accountsNow() : [...accounts].reverse();
+      expect(mergePages(next, { ...options, held }), String(run)).toEqual(
+        plainMerge(next, { ...options, held }),
+      );
+    }
+  });
+
+  it('stops often on the way: a step never has more than a few titles', () => {
+    const day = (n: number): AccountItem[] =>
+      Array.from({ length: 400 }, (_, at) => film(n, `Tern ${String(at)} (2024)`, 400 - at));
+    const steps = mergeSteps([pages(A, day(1)), pages(B, day(2))], {
+      together: true,
+      wanted: 400,
+      maxCards: 500,
+    });
+    let count = 1;
+    while (steps.next().done !== true) count += 1;
+    expect(count).toBeGreaterThan(800 / 50);
   });
 });
