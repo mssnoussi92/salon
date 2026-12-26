@@ -1,0 +1,17 @@
+{
+  "name": "@salon/platform-android",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The page's side of the Android app: the bridge, the requests, the lifecycle, the keys, the home server's address",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@salon/core": "workspace:*",
+    "@salon/platform-web": "workspace:*"
+  },
+  "devDependencies": {
+    "@salon/test-fixtures": "workspace:*"
+  }
+}

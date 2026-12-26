@@ -32,7 +32,9 @@ export default defineConfig({
         test: {
           name: 'focus-ui',
           environment: 'happy-dom',
-          include: ['{packages/focus,packages/ui,apps/web}/src/**/*.test.{ts,tsx}'],
+          include: [
+            '{packages/focus,packages/ui,packages/platform-android,apps/web}/src/**/*.test.{ts,tsx}',
+          ],
           // The web app's browser tests (the data worker, CORE-07c) run in the platform-web project,
           // the UI's in ui-layout.
           exclude: ['**/*.browser.test.{ts,tsx}', '**/node_modules/**'],
@@ -139,6 +141,7 @@ export default defineConfig({
         // Screen models only; views are covered by component and E2E tests, not gated.
         'packages/ui/src/**/{model,*-model,*.model}.ts': floor(75, 70),
         'packages/platform-web/src/**': floor(70, 60),
+        'packages/platform-android/src/**': floor(85, 80),
         'server/companion/src/**': floor(85, 80),
         'tools/**': floor(80, 70),
       },

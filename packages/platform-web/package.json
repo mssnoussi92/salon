@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./exchange": "./src/http/exchange.ts",
     "./formats": "./src/formats/index.ts"
   },
   "dependencies": {
