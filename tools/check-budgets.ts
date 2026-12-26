@@ -104,7 +104,7 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   },
   {
     source: 'packages/ui/src/features/player/sources-sheet.tsx',
-    text: 'player.sources.word.notfound',
+    text: 'player.sources.foot',
     partOf: 'player-screen',
   },
   {

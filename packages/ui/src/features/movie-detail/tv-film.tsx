@@ -148,7 +148,7 @@ function Keys(props: {
           onPress={() => void model.startOver()}
         />
       )}
-      <MoreKey sheet="movie-more" title={item?.title ?? ''} rows={rows} />
+      <MoreKey sheet="movie-more" title={item?.title ?? ''} rows={rows} sources={model.sources} />
     </FocusZone>
   );
 }

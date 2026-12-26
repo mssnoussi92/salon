@@ -438,7 +438,12 @@ function TouchSeries(
   const chips = useStore(model.chips);
   const about = useAbout(model);
   const rows = useMoreRows({ model, current: main?.episode, about });
-  const { onOpen } = useMore({ sheet: 'show-more', title: item?.title ?? '', rows });
+  const { onOpen } = useMore({
+    sheet: 'show-more',
+    title: item?.title ?? '',
+    rows,
+    sources: model.sources,
+  });
   const words = useMainWords(main);
   const { end, share } = useMainEnd(model, main);
   const key = playable(state, main);
@@ -527,7 +532,7 @@ function WallKeys({ model, item, state }: SeriesProps) {
         />
       )}
       <FavouriteButton favourite={model.favourite} />
-      <MoreKey sheet="show-more" title={item?.title ?? ''} rows={rows} />
+      <MoreKey sheet="show-more" title={item?.title ?? ''} rows={rows} sources={model.sources} />
       <Button
         id="back"
         label={t('show.back')}
