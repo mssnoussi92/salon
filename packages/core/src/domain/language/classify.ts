@@ -324,12 +324,16 @@ function read(name: string, kind: CatalogueKind, shared: ContentLanguageRules): 
 
 /**
  * Whether a word of the name says that its list isn't Arabic, without saying which language it is
- * (`أفلام أجنبية`, foreign films; `أفلام آسيوية`). It gives no tag.
+ * (`أفلام أجنبية`, foreign films; `أفلام آسيوية`). The words of `but` don't count. It gives no tag.
  */
-export function saysNotArabic(name: string, rules: ContentLanguageRules): boolean {
+export function saysNotArabic(
+  name: string,
+  rules: ContentLanguageRules,
+  but: readonly string[],
+): boolean {
   const { words } = startReading(withPlainLetters(name), rules);
   const { notArabic } = compile(rules);
-  return words.some((word) => isAnyOf(word, notArabic));
+  return words.some((word) => isAnyOf(word, notArabic) && !isAnyOf(word, keysOf(but)));
 }
 
 /**

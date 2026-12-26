@@ -411,6 +411,14 @@ describe('the year', () => {
     ]) {
       expect(cleanTitle(kept), kept).toStrictEqual({ title: kept, tags: [], langTags: [] });
     }
+    // Nor the end of a run; but a year that isn't before it, or that is the title, starts none.
+    for (const run of [
+      ...[`${FILM} 2018 - 2021`, `${FILM} - 2018 - 2021`, `${FILM} | 2018 | 2021`],
+    ]) {
+      expect(cleanTitle(run), run).toStrictEqual({ title: run, tags: [], langTags: [] });
+    }
+    expect(cleanTitle(`${FILM} 2049 - 2021`)).toMatchObject({ title: `${FILM} 2049`, year: 2021 });
+    expect(cleanTitle('1917 - 2021')).toMatchObject({ title: '1917', year: 2021 });
     // The one in brackets is the year, and the other the title's.
     expect(cleanTitle(`${FILM} - 2021 (2024)`)).toMatchObject({
       title: `${FILM} - 2021`,

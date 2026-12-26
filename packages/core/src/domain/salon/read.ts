@@ -351,7 +351,7 @@ export function readName(name: string, kind: CatalogueKind, rules = THEME_RULES)
     kind !== 'live' &&
     (groups.includes('ar') || groups.includes('unsaid')) &&
     (tags.includes('other') ||
-      saysNotArabic(plain, CONTENT_LANGUAGE_RULES) ||
+      saysNotArabic(plain, CONTENT_LANGUAGE_RULES, groups.includes('ar') ? rules.arabicToo : []) ||
       parts.flat().some((word) => foreignWords().has(word)));
 
   // The language rules' fifth rule has no phrase (CORE-18c).

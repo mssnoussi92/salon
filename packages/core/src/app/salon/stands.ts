@@ -12,7 +12,8 @@ export const saidGroups = ({ about, langTags }: Category): readonly SalonGroup[]
  * for Arabic films, so of films and series
  * - a list with subtitles stands under "Subtitled" alone;
  * - an Arabic list, or one that says no language, whose name says that its films are from elsewhere
- *   (`CategoryAbout.foreign`) stands under "Other languages" alone.
+ *   (`CategoryAbout.foreign`) leaves that place: for the other languages that its name says, or for
+ *   "Other languages" when there are none.
  *
  * One that is dubbed into Arabic stays there. So does any while "Subtitled" is off: nothing is lost.
  */
@@ -24,6 +25,7 @@ export function standsIn(
   const groups = saidGroups(category).filter(isOn);
   if (kind === 'live' || langTags.includes('dub-ar')) return groups;
   if (groups.includes('sub')) return ['sub'];
-  const isHere = groups.some((group) => group === 'ar' || group === 'unsaid');
-  return isHere && about?.foreign === true && !langTags.includes('sub') ? ['other'] : groups;
+  if (about?.foreign !== true || langTags.includes('sub')) return groups;
+  const left = groups.filter((group) => group !== 'ar' && group !== 'unsaid');
+  return left.length > 0 || groups.length === 0 ? left : ['other'];
 }

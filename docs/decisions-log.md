@@ -18,8 +18,8 @@ Owner decisions, given in chat on 2026-12-26, after a look at "Arabic, New arriv
    - on the TV the language first, then the year or the decade; the genre, the rating and "available in French" or "in Arabic" are filters there.
 
 **How** (the orchestrator's part, which it can change):
-- **A list whose name says "foreign", "Asian", "Indian" or "Turkish" films leaves Arabic too,** for "Other languages", when it is an Arabic list or one that says no language: it is there for the same reason as point 1. One dubbed into Arabic stays under Arabic. A list that says nothing of it (`AR | NEW MOVIES`) stays as it is until the film database (ADR-0024 §1, §4, §6; AM-76).
-- **The last field only,** from 1900 to 2035. A title that ends in a dash and a year of its own loses it, which is accepted: the raw name is still in "About this film" (US-29 AC3).
+- **A list whose name says "foreign", "Asian", "Indian" or "Turkish" films leaves Arabic too,** for "Other languages", when it is an Arabic list or one that says no language: it is there for the same reason as point 1. One dubbed into Arabic stays under Arabic, and one that also says French or English is under that language. A list that says nothing of it (`AR | NEW MOVIES`) stays as it is until the film database (ADR-0024 §1, §4, §6; AM-76).
+- **The last field only,** from 1900 to 2035, and not the end of a run (`Title 2018 - 2021`). A title that ends in a dash and a year of its own loses it, which is accepted: the raw name is still in "About this film" (US-29 AC3).
 - **What is stored is read again by itself:** the lists on a device from the names it has, the home server's indexes at the next preparation (OD-30 item 2).
 - **For point 4:** IMDb's own list is a Top 250; one of 500 is made from its published ratings, whose terms are read first. If they don't allow it, the film database's own ratings make the list.
 

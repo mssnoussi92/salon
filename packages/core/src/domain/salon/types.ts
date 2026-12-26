@@ -43,9 +43,11 @@ export interface ThemeRules {
   readonly neutral: Readonly<Record<CatalogueKind, readonly string[]>>;
   /**
    * In a list of films or of series: they are from elsewhere (`CategoryAbout.foreign`). The Arabic
-   * words for it are the language rules' (`notArabic`).
+   * words for it are the language rules' (`notArabic`), but for `arabicToo` when the name says Arabic.
    */
   readonly foreign: readonly string[];
+  /** Words of `notArabic` that an Arabic list has too: an international festival, the West Bank. */
+  readonly arabicToo: readonly string[];
   /** They say nothing either: they join two words ("of"), or say "all of them". */
   readonly links: readonly string[];
   /**

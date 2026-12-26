@@ -523,9 +523,17 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
       expect(isForeign(name, 'series'), name).toBe(true);
       expect(readCategory(name, 'live'), name).not.toHaveProperty('foreign');
     }
-    for (const name of ['AR | أفلام عربية', 'أفلام غير مترجمة', 'AR | EXAMPLE', 'FR | Asian']) {
+    for (const name of ['Films étrangers', 'AR | FILMS ASIATIQUES', 'AR | أفلام الهند']) {
+      expect(isForeign(name), name).toBe(true);
+    }
+    for (const name of [
+      ...['AR | أفلام عربية', 'أفلام غير مترجمة', 'AR | EXAMPLE', 'FR | Asian'],
+      // Words that say it of a list of no language alone.
+      ...['AR | مهرجان مثال الدولي', 'AR | مسلسلات عالمية', 'AR | أفلام أمازيغية'],
+    ]) {
       expect(readCategory(name, 'movie'), name).not.toHaveProperty('foreign');
     }
+    expect(isForeign('أفلام عالمية')).toBe(true);
   });
 
   it('W7 only that word does: a marker in styled letters says subtitled, as its tag does', () => {

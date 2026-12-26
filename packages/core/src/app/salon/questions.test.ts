@@ -101,6 +101,8 @@ describe('the request', () => {
       expect(leftOut(id, names), id).toEqual(['AR | مترجم', 'AR | أفلام أجنبية']);
     }
     expect(leftOut('movie/sub/general', names)).toEqual([]);
+    expect(leftOut('movie/en/general', ['EN-AR | HOLLYWOOD'])).toEqual([]);
+    expect(leftOut('movie/ar/general', ['EN-AR | HOLLYWOOD'])).toEqual(['EN-AR | HOLLYWOOD']);
     expect(leftOut('movie/all/2026', names)).toEqual([]);
     expect(leftOut('movie/unsaid/action', ['EXAMPLE+', 'Asian'])).toEqual(['Asian']);
   });

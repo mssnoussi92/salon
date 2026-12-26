@@ -189,12 +189,19 @@ function lastYear(name: string, rules: TagRules): number | undefined {
 
 /**
  * The year alone in the last field of a name whose provider gives none in its own (OD-34). Up to the
- * last one that a list can have: `Larkhollow - 2077` is a title.
+ * last one that a list can have: `Larkhollow - 2077` is a title. None when an earlier year ends the
+ * title before it: the two are a run (`Larkhollow 2018 - 2021`). A title that is a year has no run.
  */
 function fieldYear(name: string, { yearMin, addedUntil }: TagRules): number | undefined {
-  const [field] = nameWordsOf(LAST_OF_FOUR.exec(name)?.[1] ?? '');
-  const year = field !== undefined && YEAR.test(field.word) ? Number(field.word) : 0;
-  return year >= yearMin && year <= addedUntil ? year : undefined;
+  const last = LAST_OF_FOUR.exec(name);
+  const [field] = nameWordsOf(last?.[1] ?? '');
+  if (last === null || field === undefined || !YEAR.test(field.word)) return undefined;
+  const year = Number(field.word);
+  if (year < yearMin || year > addedUntil) return undefined;
+  const before = nameWordsOf(name.slice(0, last.index));
+  const from = before.length > 1 ? (before[before.length - 1]?.word ?? '') : '';
+  const isRun = YEAR.test(from) && Number(from) >= yearMin && Number(from) < year;
+  return isRun ? undefined : year;
 }
 
 /**

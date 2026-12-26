@@ -196,6 +196,14 @@ describe('the entries', () => {
     expect(idsOn(rail('movie', [{ lists, shows: { fr: false } }]))).toEqual(['movie/sub/general']);
   });
 
+  it('E3 a foreign list leaves Arabic alone, not the other languages that its name says', () => {
+    const idsOf = (name: string, shows = {}) => idsOn(rail('movie', [{ lists: [name], shows }]));
+    expect(idsOf('EN-AR | HOLLYWOOD')).toEqual(['movie/en/other']);
+    expect(idsOf('EN-AR | HOLLYWOOD', { ar: false })).toEqual(['movie/en/other']);
+    expect(idsOf('AR | HOLLYWOOD')).toEqual(['movie/other/other']);
+    expect(idsOf('AR | أفلام أجنبية', { sub: false })).toEqual(['movie/other/general']);
+  });
+
   it('E3 a category of two languages is in the one the household has on, or in both', () => {
     const lists = ['FR | AR | EXAMPLE'];
     expect(idsOn(rail('movie', [{ lists }]))).toEqual(['movie/ar/other', 'movie/fr/other']);

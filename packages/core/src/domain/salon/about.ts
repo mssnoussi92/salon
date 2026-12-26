@@ -9,7 +9,8 @@
  * - `all`: every language together: the years, the best rated;
  * - `sub`: another language, with subtitles;
  * - `unsaid`: no name says the language. The names say the theme all the same;
- * - `other`: languages outside the household's, when it shows them (US-63).
+ * - `other`: languages outside the household's, when it shows them (US-63), and foreign films of no
+ *   language that it says (OD-34).
  */
 export const SALON_GROUPS = ['all', 'ar', 'fr', 'en', 'sub', 'unsaid', 'other'] as const;
 export type SalonGroup = (typeof SALON_GROUPS)[number];
