@@ -222,6 +222,11 @@
   display: none;
 }
 
+/* A country, under the open list of one language (US-72). */
+.entryUnder > .entryKey {
+  padding-inline-start: var(--space-8);
+}
+
 /* The open one: on touch it is a key too (05 §4.6). */
 .entryOpen > .entryKey {
   color: var(--color-text-primary);
@@ -237,6 +242,10 @@
   padding-inline-end: var(--space-2);
   border-radius: var(--radius-md);
   font-size: var(--type-body-size);
+}
+
+:root[data-ui='desktop'] .entryUnder > .entryKey {
+  padding-inline-start: var(--space-6);
 }
 
 :root[data-ui='touch'] .entryOpen > .entryKey {

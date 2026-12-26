@@ -35,6 +35,7 @@ import {
   picture,
   rect,
   styled,
+  tooWide,
   yielding,
 } from './tv-page.test-support.ts';
 
@@ -150,6 +151,27 @@ describe('the film’s page (05 §4.8)', () => {
       expect(document.body.textContent).toContain('Example C');
     });
   }
+
+  for (const width of [1280, 1366]) {
+    it(`the laptop, ${String(width)}: a film begun, its keys on one line`, async () => {
+      await open({ mode: 'desktop', size: [width, 768], at: 3000 });
+      await picture(`page-film-${String(width)}-begun`);
+      const keys = ['play', 'favourite', 'startover', 'options', 'back'].map((id) =>
+        rect(control(id)),
+      );
+      const middles = keys.map(({ top, bottom }) => Math.round((top + bottom) / 2));
+      expect(middles).toEqual(keys.map(() => middles[0]));
+    });
+  }
+
+  it('the phone held sideways: the main key says its word and its hour, whole', async () => {
+    await open({ size: [882, 344], at: 3000 });
+    await picture('page-film-side-begun');
+    const key = control('play');
+    expect(key.innerText).toMatch(/Reprendre\s+fin à \d\d:\d\d/);
+    expect(tooWide(key)).toEqual([]);
+    expect(rect(key).bottom).toBeLessThanOrEqual(344);
+  });
 
   it('the phone: the window of 372 × 450 between the round keys, then the words', async () => {
     await open({ at: 3000 });

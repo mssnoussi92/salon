@@ -5,8 +5,8 @@
 // lamp's dot on the laptop; Favourites has a ★. A category's own choice, Hide, is a long press on touch; on
 // the laptop its ⋯, a right click or the keyboard's menu key.
 // It reads a `CategoryModel` and nothing else of a screen, and an entry is drawn from its name alone.
-// Salon's own categories (US-72 PR 7, PR 8) feed it other entries, and add a heading over a group, a
-// count, and the countries as rows under the open entry: more kinds of rows in the same list.
+// Of Salon's own categories (US-72) each says its language, "Arabic · Sport", and the countries are rows
+// under the open entry, set in. A heading over each language, and a count, come with PR 7.
 import type { InputEvent, ReadableStore } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -28,7 +28,8 @@ import { useCategoryOptions, useCategoryPress } from '../languages/category-opti
 import { isFavourites } from './lists.ts';
 import styles from './frame.module.css';
 import type { LiveEntry, RailState } from './live-view.ts';
-import { entryKey, selectedIn, useCategoryName } from './rules.tsx';
+import { entryKey, selectedIn, useCategoryName } from './entries.ts';
+import { useSteadyRail } from './steady-rail.ts';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
 const NONE: readonly never[] = [];
@@ -79,9 +80,11 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
   return function Category({ item, control }: TileProps<E>) {
     const { t } = useTranslator();
     const open = useStore(model.selected)?.id === item.id;
-    const nameOf = useCategoryName();
+    const nameOf = useCategoryName(true);
     return (
-      <div class={cx(styles.entry, open && styles.entryOpen)}>
+      <div
+        class={cx(styles.entry, open && styles.entryOpen, item.salon?.isUnder && styles.entryUnder)}
+      >
         <button
           {...control}
           type="button"
@@ -193,6 +196,12 @@ export function CategoryRail<E extends LiveEntry>(
   };
   const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
   const nav = useOpenInView(model, shown, layout);
+  const ids = useMemo(() => shown.map(entryKey), [shown]);
+  const scroller = useMemo(
+    () => () => nav.current?.querySelector<HTMLElement>(`.${styles.scroller ?? ''}`) ?? null,
+    [nav],
+  );
+  useSteadyRail(scroller, ids, useStore(model.selected)?.id, layout.tileSize + layout.gap);
   return (
     <nav ref={nav} class={cx(styles.rail, touch && styles.toFoot)} aria-label={label} {...press}>
       <div class={styles.fill}>

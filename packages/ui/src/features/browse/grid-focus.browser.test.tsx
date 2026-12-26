@@ -2,7 +2,7 @@
 // a modest TV; 05 §2.8 "moving the focus changes two elements … never the layout"), in a real Chromium
 // with the real stylesheets. It counts work, not milliseconds: what is written, and what moves by itself.
 // Placeholders only: made-up names, no provider.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
@@ -21,6 +21,9 @@ import {
 } from './test-support.tsx';
 
 const COLUMNS = 6;
+/** What a machine busy with the whole suite may take. */
+const LOADED = { timeout: 15_000 };
+const TEST_MS = 40_000;
 
 beforeAll(() => {
   // The global stylesheet ahead of the CSS Modules, as the composition root has it.
@@ -63,11 +66,14 @@ async function grid(index: number): Promise<Grid> {
     ),
   );
   const b = await startBrowse({ uiMode: 'tv', catalogue });
+  await vi.waitFor(() => expect(b.posters().length).toBeGreaterThan(0), LOADED);
   await settle();
   b.press('right');
+  await vi.waitFor(() => expect(b.index()).toBe(0), LOADED);
   for (let at = 0; at < index; at += at + COLUMNS <= index ? COLUMNS : 1) {
     b.press(at + COLUMNS <= index ? 'down' : 'right');
-    await frame();
+    // Each move is over, its shifted window too, before the next.
+    await atRest();
   }
   await atRest();
   expect(b.index()).toBe(index);
@@ -113,34 +119,42 @@ const moving = (within: Element): string[] =>
     .map((each) => (each instanceof CSSTransition ? each.transitionProperty : 'animation'));
 
 describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
-  it('along a row: two tiles change, and no frame fades in or out', async () => {
-    const { b, track, changed } = await grid(4 * COLUMNS + 2);
-    for (const key of ['right', 'right', 'left'] as const) {
-      changed();
-      b.press(key);
-      expect(changed()).toBe(2);
-      // A fade is a picture of its own per card: the grid is split around both and drawn again.
-      expect(moving(track)).toEqual([]);
-      await atRest();
-      expect(changed()).toBe(0);
-    }
-  });
+  it(
+    'along a row: two tiles change, and no frame fades in or out',
+    async () => {
+      const { b, track, changed } = await grid(4 * COLUMNS + 2);
+      for (const key of ['right', 'right', 'left'] as const) {
+        changed();
+        b.press(key);
+        expect(changed()).toBe(2);
+        // A fade is a picture of its own per card: the grid is split around both and drawn again.
+        expect(moving(track)).toEqual([]);
+        await atRest();
+        expect(changed()).toBe(0);
+      }
+    },
+    TEST_MS,
+  );
 
-  it('from row to row: only the grid slides; the window shifts after the move is on screen, one line at a time', async () => {
-    const { b, track, changed } = await grid(4 * COLUMNS + 2);
-    let shifted = 0;
-    for (const key of ['down', 'down', 'down', 'down', 'up', 'up'] as const) {
-      changed();
-      b.press(key);
-      expect(changed()).toBe(2);
-      await frame();
-      expect(moving(track)).toEqual(['transform']);
-      expect(changed()).toBe(0);
-      await atRest();
-      const tiles = changed();
-      expect(tiles).toBeLessThanOrEqual(COLUMNS);
-      shifted += tiles;
-    }
-    expect(shifted).toBeGreaterThan(0);
-  });
+  it(
+    'from row to row: only the grid slides; the window shifts after the move is on screen, one line at a time',
+    async () => {
+      const { b, track, changed } = await grid(4 * COLUMNS + 2);
+      let shifted = 0;
+      for (const key of ['down', 'down', 'down', 'down', 'up', 'up'] as const) {
+        changed();
+        b.press(key);
+        expect(changed()).toBe(2);
+        await frame();
+        expect(moving(track)).toEqual(['transform']);
+        expect(changed()).toBe(0);
+        await atRest();
+        const tiles = changed();
+        expect(tiles).toBeLessThanOrEqual(COLUMNS);
+        shifted += tiles;
+      }
+      expect(shifted).toBeGreaterThan(0);
+    },
+    TEST_MS,
+  );
 });

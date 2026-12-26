@@ -15,7 +15,7 @@ import { useCategorySheet, type CategoriesProps } from './categories.tsx';
 import { CategoryChips, OpenKey } from './chips.tsx';
 import styles from './frame.module.css';
 import type { AcrossAccounts, LiveEntry } from './live-view.ts';
-import { useCategoryName } from './rules.tsx';
+import { useCategoryName } from './entries.ts';
 
 /** What loads is said after this long, as the kit's line does (05 §4.15.1). */
 const LOADING_MS = 500;

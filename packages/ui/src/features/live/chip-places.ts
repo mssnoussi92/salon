@@ -72,3 +72,22 @@ export function viewOn(places: ChipPlaces, index: number, size: number): number 
   const last = Math.max(0, places.length - size);
   return Math.min(last, Math.max(0, Math.round(start + width / 2 - size / 2)));
 }
+
+/** A line of chips: where they stand, and which they are. */
+export interface ChipLine {
+  readonly places: ChipPlaces;
+  readonly ids: readonly string[];
+}
+
+/**
+ * How far the view goes with the line when chips came or left, so that those on the screen stay where they
+ * are: by the first one on it that is still there. 0: none is.
+ */
+export function shiftOf(before: ChipLine, now: ChipLine, from: number): number {
+  const at = new Map(now.ids.map((id, i) => [id, i]));
+  for (let i = firstAfter(before.places, from); i < before.ids.length; i += 1) {
+    const to = at.get(before.ids[i] ?? '');
+    if (to !== undefined) return (now.places.starts[to] ?? 0) - (before.places.starts[i] ?? 0);
+  }
+  return 0;
+}

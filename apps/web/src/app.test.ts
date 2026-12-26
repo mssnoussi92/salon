@@ -1007,6 +1007,7 @@ describe('Live TV across the accounts (US-67)', () => {
       { kind: 'live', id: '70', name: 'Example Info', title: 'Example Info', categoryIds: ['7'] },
     ]),
   };
+  /** With two accounts the rail is Salon's own (US-72); this worker reads no theme in a name. */
   const openLive = async (started: App, title: string): Promise<void> => {
     started.shell.context.navigation.navigate('/live');
     await vi.waitFor(() => expect(listHeading()).toBe(title), FIRST_CHUNK);
@@ -1034,7 +1035,7 @@ describe('Live TV across the accounts (US-67)', () => {
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'Language not said · Others · 1 channel · 2 accounts');
     expect(document.querySelector('#app main')?.textContent).toContain(', also on ');
     await app?.stop();
     document.body.replaceChildren();
@@ -1048,7 +1049,8 @@ describe('Live TV across the accounts (US-67)', () => {
     const next = await start(page(), parts);
     await openLive(next, 'Example News · 1 channel');
     expect(document.querySelector('#app')?.textContent).toMatch(/From “\u2068sec••• /);
-  });
+    // Two log-ins and a restart, each with its chunks: as the next one.
+  }, 20_000);
 
   it('Settings → Content languages: a language turned off on the other account’s server takes its channels out of the rows, and back (US-68)', async () => {
     const french = {
@@ -1065,7 +1067,7 @@ describe('Live TV across the accounts (US-67)', () => {
     document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
     await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
     await logIn('http://second.example:8080', 'Add an account');
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'French · Others · 1 channel · 2 accounts');
 
     const main = (): string => document.querySelector('#app main')?.textContent ?? '';
     const chooser = (): HTMLButtonElement | null =>
@@ -1094,10 +1096,10 @@ describe('Live TV across the accounts (US-67)', () => {
     await pressOnTheOther();
     // The account in use's own choices are as they were: its server still shows the category.
     expect(started.shell.context.services.languages?.state.get().selection?.fr).not.toBe(false);
-    await openLive(started, 'Example News · 1 channel');
+    await openLive(started, 'French · Others · 1 channel');
     expect(main()).not.toContain(', also on ');
     await pressOnTheOther();
-    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    await openLive(started, 'French · Others · 1 channel · 2 accounts');
     expect(main()).toContain(', also on ');
     // Two log-ins and five pages, each with its chunk: over Vitest's 5 s on a busy machine.
   }, 20_000);

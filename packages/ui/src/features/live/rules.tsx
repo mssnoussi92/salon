@@ -2,7 +2,7 @@
 // the page of the phone, the Fold and the laptop (./page-live.tsx). The words of a category and its
 // count, the lines and panels in the list's place, and the rules that read the focus: the rail that
 // opens what has the focus, the list that is entered once it is there. No look of a row: each has its own.
-import type { GroupNote } from '@salon/core/app';
+import type { GroupNote, ReadingState } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -16,36 +16,15 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AppErrorPanel } from '../errors/index.ts';
+import { selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
-import { isFavourites, starIdOf } from './lists.ts';
+import { starIdOf } from './lists.ts';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './rules.module.css';
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NO_SPAN: ReadableStore<number> = writable(1);
-
-export const entryKey = (entry: LiveEntry): string => entry.id;
-
-/** The selected category's position among `shown`, for the rail's entry (05 §5.4). */
-export function selectedIn<E extends LiveEntry>(
-  model: Pick<LiveTv<E, unknown>, 'selected'>,
-  shown: readonly E[],
-): number {
-  const current = model.selected.get();
-  return Math.max(
-    0,
-    shown.findIndex(({ id }) => id === current?.id),
-  );
-}
-
-/** A category's name as shown: the provider's, or "Favourites" in the interface language. */
-export function useCategoryName(): (category: LiveEntry) => string {
-  const { t } = useTranslator();
-  return useMemo(
-    () => (category: LiveEntry) => (isFavourites(category) ? t('live.favourites') : category.name),
-    [t],
-  );
-}
+const NO_READING: ReadableStore<ReadingState | null> = writable(null);
 
 /**
  * The focus rules that read the engine (05 §4.6, §5.4): the rail's focus selects its category
@@ -84,8 +63,12 @@ export function useCount<E extends LiveEntry, R>(model: LiveTv<E, R>): Count | n
   const { t } = useTranslator();
   const list = useStore(model.list);
   const spans = useStore(model.across?.spans ?? NO_SPAN);
+  const reading = useStore(model.across?.salon?.reading ?? NO_READING);
   if (list.s !== 'ready') return null;
-  const count = t('live.count', list.channels.length);
+  const here = t('live.count', list.channels.length);
+  // Some of the entry's lists aren't here (US-72): the count is no total.
+  const isWhole = reading === null || reading.read === reading.lists;
+  const count = isWhole ? here : t('live.salon.count.more', here);
   if (spans < 2) return { long: count, short: count };
   return {
     long: `${count} · ${t('live.accounts', spans)}`,
@@ -138,8 +121,9 @@ export function useLoadingWords<E extends LiveEntry, R>(model: LiveTv<E, R>): st
   const rail = useStore(model.rail);
   const list = useStore(model.list);
   const category = useStore(model.selected);
+  const nameOf = useCategoryName();
   if (rail.s === 'loading') return t('live.loading.categories');
-  return list.s === 'loading' && category !== null ? t('live.loading', category.name) : null;
+  return list.s === 'loading' && category !== null ? t('live.loading', nameOf(category)) : null;
 }
 
 /**
@@ -200,6 +184,7 @@ function PanelWords<E extends LiveEntry, R>(props: PanelProps<E, R>) {
   const { t } = useTranslator();
   const { model, list } = props;
   const category = useStore(model.selected);
+  const nameOf = useCategoryName();
   const without = useWithout(model);
   const retry = () => model.retry();
   if (list.s === 'ready') {
@@ -214,7 +199,7 @@ function PanelWords<E extends LiveEntry, R>(props: PanelProps<E, R>) {
     );
   }
   if (list.s !== 'failed' && list.s !== 'cancelled') return null;
-  const name = category?.name ?? '';
+  const name = category === null ? '' : nameOf(category);
   if (list.s === 'cancelled') {
     // The user stopped a slow load (05 §4.15.1): not an error, so not the error table's.
     return (
