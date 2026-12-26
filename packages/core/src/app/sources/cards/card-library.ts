@@ -30,7 +30,7 @@ import type { AccountsLibrary, OnAccount, WholeLibrary } from '../../library/acc
 import type { LibraryStore } from '../../library/library-repository.ts';
 import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/library-service.ts';
 import type { LibraryService } from '../../library/service-types.ts';
-import { librarySnapshotOf } from '../../library/snapshot.ts';
+import { librarySnapshotOf, type SnapshotExtras } from '../../library/snapshot.ts';
 import { episodeCopy, type EpisodeCopy } from '../episode-item.ts';
 import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
 import { isMarkedAdult, markedAdult, storeAdultMarks } from './adult-marks.ts';
@@ -64,21 +64,11 @@ export interface CardLibraryDeps {
   /** The same episode in another account: an episode's minute goes there. */
   readonly episodes: Pick<CardEpisodes, 'list' | 'same'>;
   readonly view: Pick<AccountsView, 'together' | 'playsFrom'>;
-  /** {@link goesByTitle} of the app's view and accounts. */
+  /** `goesByTitle` of the app's view and accounts. */
   readonly byTitle: ReadableStore<boolean>;
   readonly clock: Pick<Clock, 'after'>;
   readonly log: Logger;
 }
-
-/**
- * Whether stars and minutes go by title (DESIGN.md §11): All accounts, and two or more saved, an ended
- * one included. `together` is false when one alone is left, as it is with one chosen.
- */
-export const goesByTitle = (
-  { view }: Pick<AccountsView, 'view'>,
-  accounts: ReadableStore<readonly unknown[]>,
-): ReadableStore<boolean> =>
-  derived([view, accounts], ([chosen, saved]) => chosen === 'all' && saved.length >= 2);
 
 /** The own record is written this long after the others': its date is the newest on any clock. */
 const LATER_MS = 10;
@@ -126,6 +116,16 @@ const recordOf = (
     ...(langHint.length === 0 ? {} : { langTags: langHint }),
     ...(durationSec === undefined ? {} : { durationSec }),
   });
+
+/** The star of the copy whose page is open, with what the page knows beyond the list. */
+function starOn(copy: AccountItem, adult: boolean, extras: SnapshotExtras): LibrarySnapshot {
+  const { libraryKey, item, langHint } = copy;
+  return librarySnapshotOf(libraryKey, item, {
+    ...(langHint.length === 0 ? {} : { langTags: langHint }),
+    ...extras,
+    adult: adult || extras.adult === true,
+  });
+}
 
 /** Any copy on the card is adult, or one of the records that are passed on. */
 const isAdult = ({ sources }: TitleCard, passedOn: readonly LibrarySnapshot[]): boolean =>
@@ -304,12 +304,18 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   }
 
   /** `copy`'s, and one in each other library that has none. */
-  function starsToAdd(card: TitleCard, copy: AccountItem): readonly LibrarySnapshot[] {
+  function starsToAdd(
+    card: TitleCard,
+    copy: AccountItem,
+    extras: SnapshotExtras,
+  ): readonly LibrarySnapshot[] {
     const stars = starsOf(card);
-    const own = stars.has(copy.itemKey) ? [] : [copy];
     const others = withoutStar(copiesToWrite(card, copy), stars);
-    const adult = isAdult(card, [...stars.values()]);
-    return [...own, ...others].map((one) => recordOf(one, adult));
+    const adult = extras.adult === true || isAdult(card, [...stars.values()]);
+    return [
+      ...(stars.has(copy.itemKey) ? [] : [starOn(copy, adult, extras)]),
+      ...others.map((one) => recordOf(one, adult)),
+    ];
   }
 
   /** Those that a library's choices hide too: shown again, one would come back in every library. */
@@ -430,10 +436,10 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
       await quietly(inTurn(minute));
     },
 
-    star(card, copy, on) {
-      if (!byTitle.get()) return setStar(recordOf(copy, isAdult(card, [])), on);
+    star(card, copy, on, extras = {}) {
+      if (!byTitle.get()) return setStar(starOn(copy, isAdult(card, []), extras), on);
       return inTurn(async () => {
-        const changes = on ? starsToAdd(card, copy) : starsToTakeOff(card);
+        const changes = on ? starsToAdd(card, copy, extras) : starsToTakeOff(card);
         const done: LibrarySnapshot[] = [];
         try {
           for (const star of changes) {

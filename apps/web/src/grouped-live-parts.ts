@@ -29,6 +29,8 @@ import {
   followLeft,
   goesByTitle,
   maxCopiesOf,
+  cardOfRecords,
+  minuteFor,
   type AccountItem,
   type AccountsLibrary,
   type AccountsLibraryDeps,
@@ -48,6 +50,8 @@ import {
   type TitleCards,
   type TitleKind,
 } from '@salon/core/app';
+import type { TogetherLists } from '@salon/ui';
+import type { ReadableStore } from '@salon/core/ports';
 import { copyChoice, type CopyChoiceDeps } from './copy-choice.ts';
 
 export interface GroupedPartsDeps
@@ -81,7 +85,13 @@ export interface GroupedParts {
   readonly titleCards: TitleCards;
   /** The copy that a card opens (CORE-20, DESIGN.md §6). */
   readonly copyOf: (card: TitleCard) => AccountItem;
-  /** The same by title, and the cards met in this session (CORE-20): no screen notes one yet. */
+  /** Stars and minutes go by title: All accounts, two or more saved, an ended one included. */
+  readonly byTitle: ReadableStore<boolean>;
+  /** The card of a row of Home, met from now on (US-71 AC7). */
+  readonly cardOf: TogetherLists['cardOf'];
+  /** Where a copy's page goes on from (US-71 AC7). */
+  readonly minuteOf: TogetherLists['minuteOf'];
+  /** The same by title, and the cards met in this session (CORE-20). */
   readonly cards: CardLibrary;
   readonly cardMemory: CardMemory;
   readonly episodes: CardEpisodes;
@@ -111,7 +121,11 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   };
   const library = createAccountsLibrary(shared);
   const byTitle = goesByTitle(deps.view, accounts);
-  const memory = createCardMemory({ byTitle: () => byTitle.get() });
+  const memory = createCardMemory({
+    byTitle: () => byTitle.get(),
+    // The next film of the grid that is open is known when it is left, too.
+    entry: () => titleCards.held(),
+  });
   const { playback } = deps;
   const { turns } = shared;
   const episodes = createCardEpisodes({ catalogues, turns, playback, memory, clock, log });
@@ -142,6 +156,18 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     library,
     titleCards,
     copyOf: (card) => copiesInOrder(card, copyChoice(choice, cards, card))[0],
+    byTitle,
+    cardOf(records) {
+      const made = cardOfRecords(records);
+      if (made === null) return null;
+      // One from a grid has the copies that no library has a record of.
+      const met = made.sources.map(({ itemKey }) => memory.of(itemKey)).find((one) => one);
+      const card = met !== undefined && met.sources.length >= made.sources.length ? met : made;
+      memory.note(card);
+      return card;
+    },
+    minuteOf: (card, itemKey, durationSec) =>
+      minuteFor(cards.begun(card)?.record, itemKey, durationSec),
     cards,
     cardMemory: memory,
     episodes,

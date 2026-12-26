@@ -70,10 +70,15 @@ export function resumePoint(
 export function removeFromContinue(ctx: AppContext, keys: readonly ItemKey[]): Promise<boolean> {
   const { library } = ctx.services;
   if (library === undefined || keys.length === 0) return Promise.resolve(false);
+  return sayRemoved(ctx, Promise.all(keys.map((itemKey) => library.removeProgress(itemKey))));
+}
+
+/** The toast of a removal, and whether the records went. */
+export function sayRemoved(ctx: AppContext, removed: Promise<unknown>): Promise<boolean> {
   const say = (key: 'movie.continue.removed' | 'movie.continue.failed'): void => {
     ctx.overlays.showToast({ text: ctx.i18n.translator.get().t(key) });
   };
-  return Promise.all(keys.map((itemKey) => library.removeProgress(itemKey))).then(
+  return removed.then(
     () => {
       say('movie.continue.removed');
       return true;

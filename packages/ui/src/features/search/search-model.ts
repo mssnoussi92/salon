@@ -172,9 +172,15 @@ export function createSearchModel(
       now().hold(kind, count);
     },
     open(kind, card) {
-      const { item, accountId } = card.sources[0];
-      if (kind === 'live') play(card);
-      else (kind === 'movie' ? deps.movies : deps.series).open(ctx.navigation, item, accountId);
+      if (kind === 'live') {
+        play(card);
+        return;
+      }
+      // The copy that the same card opens in the grids (US-71 AC5), known by its card from now on.
+      const lists = ctx.services.across?.loaded() ?? null;
+      const { item, accountId } = lists?.byTitle.get() ? lists.copyOf(card) : card.sources[0];
+      lists?.cardMemory.note(card);
+      (kind === 'movie' ? deps.movies : deps.series).open(ctx.navigation, item, accountId);
     },
     snapshot: (): SearchSnapshot => ({
       view: view.get(),

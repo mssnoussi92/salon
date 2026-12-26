@@ -80,6 +80,7 @@ export function createTitleCards(deps: TitleCardsDeps): TitleCards {
       kept.whole = !more || (kept.whole && added.length === 0);
       return kept.entry.open(order);
     },
+    held: () => kept?.entry.cards() ?? [],
     forget,
   };
 }

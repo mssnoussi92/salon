@@ -28,7 +28,8 @@ import { setupGrouped, storedBy, type GroupedSetup } from '../grouped-live.test-
 import { createTurns } from '../turns.ts';
 import type { AccountItem } from '../types.ts';
 import { storeAdultMarks } from './adult-marks.ts';
-import { createCardLibrary, goesByTitle } from './card-library.ts';
+import { goesByTitle } from './by-title.ts';
+import { createCardLibrary } from './card-library.ts';
 import { createCardMemory, followLeft } from './card-memory.ts';
 import { cardOf, copy, episodeOf, fakeSeriesLists } from './cards.test-support.ts';
 import { createCardEpisodes } from './episodes.ts';
