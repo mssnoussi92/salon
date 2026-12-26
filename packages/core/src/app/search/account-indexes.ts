@@ -2,8 +2,8 @@
 // 2): the one place that asks for a build, follows it and stops it. builds.ts says whose turn it is
 // and what an answer changes; this makes the calls, waits, and keeps what it learns.
 //
-// - Only while Search is open, or a smart category (US-64, OD-27): from `follow` to `leave`, one call
-//   at a time, never beside a stream. "Search is open" is said of either below.
+// - Only while Search is open, or a smart category (US-64, OD-27), or Movies or Series (OD-30): from `follow` to `leave`, one call
+//   at a time, never beside a stream. "Search is open" is said of each below.
 // - A build is this device's from the moment `ensure` is sent. One that may still run is stopped when
 //   something starts here, Search open or closed; nothing waits for that, the start least of all.
 // - A login is read for one `ensure` and goes with it: it is in no field here.
@@ -290,6 +290,23 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
     },
     leave(by = 'search') {
       if (screen === by) leave();
+    },
+    async look(ids) {
+      const building = new Set<AccountId>();
+      for (const id of ids) {
+        const known = refOf(id);
+        if (known === null) continue;
+        try {
+          const status = await index.status(known.indexId);
+          // Not when another answer has said more meanwhile.
+          if (refOf(id) === known) remember(id, refOfStatus(status) ?? known);
+          if (status.state === 'building') building.add(id);
+        } catch (caught) {
+          if (toAppError(caught, 'search').httpStatus !== 404) throw caught;
+          if (refOf(id) === known) remember(id, null);
+        }
+      }
+      return building;
     },
     gone(id, indexId) {
       if (refOf(id)?.indexId !== indexId) return;

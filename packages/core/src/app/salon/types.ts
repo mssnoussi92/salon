@@ -196,6 +196,8 @@ export interface IndexEntries {
     signal: AbortSignal,
     changed: () => void,
   ): Promise<void>;
+  /** Their indexes, asked the same, have given the same. False too while nobody knows. */
+  haveSameLists(a: AccountId, b: AccountId): boolean;
 }
 
 /** What the plan has to know of a member besides its category. In memory only: never in a log. */

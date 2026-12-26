@@ -183,6 +183,7 @@ export function setupSearch(o: Options = {}) {
       refs.delete(one);
       setPhase(Number(nameOf(one)), { at: 'waiting', from: clock.now() });
     },
+    look: () => Promise.resolve(new Set<AccountId>()),
     dispose: () => undefined,
   };
 
