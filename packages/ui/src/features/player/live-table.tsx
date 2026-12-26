@@ -1,4 +1,4 @@
-// The table of a live channel on the phone, the Fold and the laptop (UI-18; 05 §4.11.3, §4.11.4): one
+// The table of a live channel (UI-18; 05 §4.11.3, §4.11.4): one
 // table of the look's matter with the channel's words and its keys. It is v2's passive banner and its
 // row of buttons in one: it comes with each zap and with the controls, and takes no focus by itself.
 // Its box is the same in every state: the channel's name keeps its line, the programme's line says
@@ -6,12 +6,15 @@
 // - Touch: the programme by the plate, the thread, the channel and its account with "ends at"; the keys
 //   Back to ‹the last channel›, List, Full screen, and the rocker (up, "Channel", down). Upright they
 //   stand in two rows with the rocker beside them; sideways everything is on one line each.
-// - The laptop: as the TV's drawing. The last channel at the start, the channel between the two that Up
+// - The TV and the laptop, one drawing. The last channel at the start, the channel between the two that Up
 //   and Down lead to, then when it ends, the clock, the thread and what comes next, List and Full screen.
-//   The block of the channel opens the options sheet, as Right does.
-// The TV has its own row and banner still (./controls.tsx, ./banner.tsx).
-import type { ChannelBanner } from '@salon/core/ports';
+//   The block of the channel opens the options sheet, as Right does. On the TV each part stands where the
+//   arrow that leads there points, with what is on on the two channels beside this one, and none is a key:
+//   the picture has the focus and the arrows do it all. A pointer on the TV makes them the laptop's keys.
+import type { ItemKey } from '@salon/core/domain';
+import { writable, type ChannelBanner } from '@salon/core/ports';
 import type { ComponentChildren, RefObject } from 'preact';
+import { useLayoutEffect } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { EndsAt, minuteOf } from '../../components/ends-at.tsx';
 import { Plate } from '../../components/plate.tsx';
@@ -24,12 +27,13 @@ import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusItem } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import type { Programmes } from '../live/now-next.ts';
 import { nowNextAt, progressAt } from '../live/programmes.ts';
 import type { FullscreenControl, MoreMenuControl } from './controls.tsx';
 import type { Halt } from './halt.tsx';
 import { TableFrame } from './table-frame.tsx';
 import { FullKey, Key, MoreKey } from './table-keys.tsx';
-import { isTall, type TableLayout } from './table-layout.ts';
+import { isTall, isWide, type TableLayout } from './table-layout.ts';
 import styles from './table.module.css';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import playerStyles from './player.module.css';
@@ -45,6 +49,8 @@ export interface LiveTableProps {
   /** On screen: with the controls, or by itself after a zap. */
   readonly on: boolean;
   readonly fullscreen: FullscreenControl;
+  /** Its parts are keys: always but on the TV, where only a pointer makes them so. */
+  readonly keys: boolean;
   /** The options sheet (J6): the laptop's block opens it; null when it would be empty. */
   readonly more: MoreMenuControl | null;
   /** Nothing plays: what the table says and offers, over the same keys (05 §4.14). */
@@ -117,33 +123,68 @@ function ListKey({ model, words }: { readonly model: PlayerModel; readonly words
   );
 }
 
-/** Back to the channel watched before (US-22): its plate, never cut, and its name. */
-function LastKey(props: {
-  readonly model: PlayerModel;
-  readonly last: ChannelBanner;
-  /** The laptop's, while a channel plays: a plate with its name under it. */
-  readonly plate?: boolean;
+/** A part of the wide table: a key, or on the TV what an arrow leads to, for the eye. */
+function Part(props: {
+  readonly id: string;
+  readonly order: number;
+  readonly label: string;
+  readonly keys: boolean;
+  readonly class: string | undefined;
+  readonly onPress: () => void;
+  readonly children: ComponentChildren;
 }) {
-  const { model, last, plate: laptop = false } = props;
-  const { t } = useTranslator();
-  const ref = useFocusItem('last-channel', { order: 1 });
+  return props.keys ? (
+    <PartKey {...props} />
+  ) : (
+    <span class={props.class} aria-hidden="true">
+      {props.children}
+    </span>
+  );
+}
+
+function PartKey(props: Parameters<typeof Part>[0]) {
+  const ref = useFocusItem(props.id, { order: props.order });
   return (
     <button
       ref={ref}
       type="button"
-      class={cx(laptop ? styles.lastPlate : styles.key, styles.last, ...CONTROL)}
-      aria-label={t('player.table.back.to', last.title)}
-      onClick={() => model.zapBack('button')}
+      class={cx(props.class, ...CONTROL)}
+      aria-label={props.label}
+      onClick={props.onPress}
     >
-      {laptop && <Icon name="chevron-start" />}
+      {props.children}
+    </button>
+  );
+}
+
+/** Back to the channel watched before (US-22): its plate, never cut, and its name. */
+function LastKey(props: {
+  readonly model: PlayerModel;
+  readonly last: ChannelBanner;
+  /** The wide table's, while a channel plays: a plate with its name under it. */
+  readonly plate?: boolean;
+  readonly keys?: boolean;
+}) {
+  const { model, last, plate = false, keys = true } = props;
+  const { t } = useTranslator();
+  return (
+    <Part
+      id="last-channel"
+      order={1}
+      keys={keys}
+      class={cx(plate ? styles.lastPlate : styles.key, styles.last)}
+      label={t('player.table.back.to', last.title)}
+      onPress={() => model.zapBack('button')}
+    >
+      {plate && <Icon name="chevron-start" />}
       <span class={styles.lastArt}>
         <Plate name={last.title} logo={last.image} />
       </span>
       <span class={styles.lastWords}>
-        {!laptop && <span class={styles.backTo}>{t('player.table.back')} </span>}
+        {!plate && <span class={styles.backTo}>{t('player.table.back')} </span>}
         <ProviderText as="span" text={last.title} class={cx(styles.lastName, truncate)} />
       </span>
-    </button>
+    </Part>
   );
 }
 
@@ -238,31 +279,58 @@ function TouchWords({ model, view, layout }: LiveTableProps) {
   );
 }
 
-/** A channel that Up or Down leads to, by its number and its name. */
+/** A channel that Up or Down leads to, by its number and its name; on the TV with what is on there. */
 function Neighbour(props: {
   readonly model: PlayerModel;
   readonly step: 1 | -1;
   readonly to: ChannelBanner | null;
+  readonly on: string | undefined;
+  readonly keys: boolean;
 }) {
-  const { model, step, to } = props;
+  const { model, step, to, on, keys } = props;
   const { t } = useTranslator();
   const up = step === 1;
-  const ref = useFocusItem(up ? 'channel-up' : 'channel-down', { order: up ? 0 : 2 });
   const words =
     to === null ? '' : [to.num, to.title].filter((part) => part !== undefined).join(' ');
   return (
-    <button
-      ref={ref}
-      type="button"
-      class={cx(styles.neighbour, ...CONTROL)}
-      aria-label={t(up ? 'player.table.up' : 'player.table.down', words)}
-      onClick={() => model.zap(step, 'button')}
+    <Part
+      id={up ? 'channel-up' : 'channel-down'}
+      order={up ? 0 : 2}
+      keys={keys}
+      class={styles.neighbour}
+      label={t(up ? 'player.table.up' : 'player.table.down', words)}
+      onPress={() => model.zap(step, 'button')}
     >
       <Icon name={up ? 'chevron-up' : 'chevron-down'} />
       {to?.num !== undefined && <span class={cx(styles.number, tabularNums)}>{to.num}</span>}
       {to !== null && <ProviderText as="span" text={to.title} class={truncate} />}
-    </button>
+      {on !== undefined && <ProviderText as="span" text={on} class={cx(styles.airs, truncate)} />}
+    </Part>
   );
+}
+
+const NO_PROGRAMMES = writable<Programmes>(new Map());
+
+/**
+ * What is on on the two channels beside this one, for as long as the TV's table shows: asked for as the
+ * list's rows are, once the zaps have rested (./guide-model.ts).
+ */
+function useBeside({ model, layout, on }: LiveTableProps, at: number) {
+  const beside = useStore(model.beside);
+  const { guide } = model;
+  const programmes = useStore(guide?.programmes ?? NO_PROGRAMMES);
+  const asks = on && layout === 'tv';
+  const [up, down] = [beside.up?.itemKey, beside.down?.itemKey];
+  useLayoutEffect(() => {
+    if (!asks) return undefined;
+    guide?.besides([up, down].filter((key) => key !== undefined));
+    return () => guide?.besides([]);
+  }, [guide, asks, up, down]);
+  const airs = (key: ItemKey | undefined): string | undefined =>
+    layout !== 'tv' || key === undefined
+      ? undefined
+      : nowNextAt(programmes.get(key), at).now?.title;
+  return { beside, airs: { up: airs(up), down: airs(down) } };
 }
 
 function MoreBlock({ more }: { readonly more: MoreMenuControl }) {
@@ -283,17 +351,22 @@ function MoreBlock({ more }: { readonly more: MoreMenuControl }) {
   );
 }
 
-function Laptop({ model, view, fullscreen, more }: LiveTableProps) {
+function Wide(props: LiveTableProps) {
+  const { model, view, layout, fullscreen, more, keys } = props;
   const { t, format } = useTranslator();
   const { channel, at, now, next } = useOnAir(model);
   const last = useStore(model.lastWatched);
-  const beside = useStore(model.beside);
+  const { beside, airs } = useBeside(props, at);
   return (
     <>
-      <div class={styles.start}>{last !== null && <LastKey model={model} last={last} plate />}</div>
+      <div class={styles.start}>
+        {last !== null && <LastKey model={model} last={last} plate keys={keys} />}
+      </div>
       <FocusZone id="middle" layout="column" order={2} class={styles.middle} defaultChild="more">
         <div class={styles.beside}>
-          {model.canZap && <Neighbour model={model} step={1} to={beside.up} />}
+          {model.canZap && (
+            <Neighbour model={model} step={1} to={beside.up} on={airs.up} keys={keys} />
+          )}
         </div>
         <div class={styles.block}>
           <span class={styles.art}>
@@ -305,10 +378,19 @@ function Laptop({ model, view, fullscreen, more }: LiveTableProps) {
               <WhatIsOn view={view} title={now?.title} />
             </p>
           </div>
-          {more !== null && <MoreBlock more={more} />}
+          {more !== null &&
+            (keys ? (
+              <MoreBlock more={more} />
+            ) : (
+              <span class={styles.cover}>
+                <Icon name="chevron-end" />
+              </span>
+            ))}
         </div>
         <div class={styles.beside}>
-          {model.canZap && <Neighbour model={model} step={-1} to={beside.down} />}
+          {model.canZap && (
+            <Neighbour model={model} step={-1} to={beside.down} on={airs.down} keys={keys} />
+          )}
         </div>
       </FocusZone>
       <div class={styles.end}>
@@ -324,10 +406,12 @@ function Laptop({ model, view, fullscreen, more }: LiveTableProps) {
         <p class={cx(styles.next, truncate)}>
           {next !== undefined && t('player.table.next', next.title)}
         </p>
-        <div class={styles.tools}>
-          {model.guide !== null && <ListKey model={model} words />}
-          {fullscreen.enabled && <FullKey fullscreen={fullscreen} words={false} />}
-        </div>
+        {(keys || layout === 'laptop') && (
+          <div class={styles.tools}>
+            {model.guide !== null && <ListKey model={model} words />}
+            {fullscreen.enabled && <FullKey fullscreen={fullscreen} words={false} />}
+          </div>
+        )}
       </div>
     </>
   );
@@ -365,8 +449,8 @@ function LaptopKeys({ model, fullscreen, more }: LiveTableProps) {
 
 export function LiveTable(props: LiveTableProps) {
   const { model, view, layout, on, halt } = props;
-  const laptop = layout === 'laptop';
-  const plays = laptop && halt === null;
+  const wide = isWide(layout);
+  const plays = wide && halt === null;
   return (
     <TableFrame
       id="live-row"
@@ -376,13 +460,13 @@ export function LiveTable(props: LiveTableProps) {
       on={on}
       halt={halt}
       box={props.box}
-      words={!laptop && <TouchWords {...props} />}
+      words={!wide && <TouchWords {...props} />}
       keysClass={cx(playerStyles.liveRow, plays && styles.block3)}
       {...(plays ? { entry: 'middle' } : {})}
       keys={
         plays ? (
-          <Laptop {...props} />
-        ) : laptop ? (
+          <Wide {...props} />
+        ) : wide ? (
           <LaptopKeys {...props} />
         ) : (
           <TouchKeys {...props} />
