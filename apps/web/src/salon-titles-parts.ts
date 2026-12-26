@@ -26,10 +26,11 @@ import type { SalonTitleLists } from '@salon/ui';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
 /** The home server: the search's indexes, one instance. */
-export type SalonIndexes = Pick<IndexEntriesDeps, 'indexes' | 'index' | 'capabilities'> & {
-  /** Asks what it offers, when nobody knows. */
-  readonly askCapabilities: () => unknown;
-};
+export type SalonIndexes = Pick<IndexEntriesDeps, 'index' | 'capabilities'> &
+  Pick<SectionBuildsDeps, 'indexes'> & {
+    /** Asks what it offers, when nobody knows. */
+    readonly askCapabilities: () => unknown;
+  };
 
 export interface SalonTitlesPartsDeps
   extends
@@ -100,7 +101,7 @@ export function createSalonTitlesParts(
       },
     },
     entryIn,
-    opened: builds.open,
+    opened: () => builds.open(),
     view: () => choices.value.get().view,
     hide: (id) => choices.hide(id),
     dispose() {
