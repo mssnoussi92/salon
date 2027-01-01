@@ -186,6 +186,24 @@ describe('with the home server (US-05a; 05 §4.1)', () => {
     expect(w.focused()).toBe('receive');
   });
 
+  it('the Android app: a silent server leaves Receive, which leads to its address (AND-03)', async () => {
+    const server = silentServer();
+    const receive = writable(true);
+    const w = await startWelcome({ uiMode: 'tv', ...server.options, receive });
+    expect(w.text()).toContain(en['onboarding.welcome.silent']);
+    expect(keys(w)).toEqual([
+      RECEIVE,
+      en['onboarding.welcome.type'],
+      en['onboarding.welcome.again'],
+      en['onboarding.welcome.about'],
+    ]);
+    stopWelcomes();
+    vi.stubEnv('SALON_ANDROID', '');
+    const onWeb = await startWelcome({ uiMode: 'tv', ...server.options, receive });
+    expect(onWeb.text()).toContain(en['onboarding.welcome.phone']);
+    vi.unstubAllEnvs();
+  });
+
   it('answers Try again without the handoff: the focus is on Add an account', async () => {
     const server = silentServer();
     const w = await startWelcome({ uiMode: 'tv', ...server.options });

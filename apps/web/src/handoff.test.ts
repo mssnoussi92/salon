@@ -14,6 +14,7 @@ import {
   matchable,
   opensSend,
   type HandoffAccounts,
+  type ServerWay,
 } from './handoff.ts';
 
 /** 2026-12-10, noon UTC. */
@@ -86,7 +87,11 @@ function fakeAccounts(problem: WelcomeProblem | null, saved: number) {
   return { accounts, keepAll, removeAll, list, draft, pasteReader, cleanServer };
 }
 
-function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAccounts) {
+function partsWith(
+  capabilities: ServerCapabilities | null,
+  accounts?: HandoffAccounts,
+  server?: ServerWay,
+) {
   const store = writable<ServerCapabilities | null>(capabilities);
   const send = vi.fn(() => new Promise<never>(() => undefined));
   const parts = handoffParts({
@@ -94,6 +99,7 @@ function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAc
     http: { kind: 'fetch', canSetRestrictedHeaders: false, send },
     baseUrl: '/api/v1',
     accounts,
+    ...(server === undefined ? {} : { server }),
     clock: { now: () => NOW, monotonic: () => 0, after: () => () => undefined },
     log: {
       debug: vi.fn(),
@@ -128,6 +134,32 @@ describe('when Receive from my phone shows (US-05 AC7)', () => {
     const { parts } = partsWith(null);
     expect(parts.entry.path).toBe('/receive');
     expect(parts.formEntry.path).toBe('/receive?from=form');
+  });
+
+  it('the Android app without a server: Receive leads to where its address is typed (AND-03)', () => {
+    const way = (known: boolean) => ({ path: '/settings/server', known, silent: writable(false) });
+    const { accounts } = fakeAccounts(null, 1);
+    const none = partsWith(null, accounts, way(false)).parts;
+    expect([none.entry, none.formEntry].map((e) => [e.available.get(), e.path])).toEqual([
+      [true, '/settings/server'],
+      [true, '/settings/server'],
+    ]);
+    // S04 itself asks for the handoff, never for the way to the address.
+    expect(none.deps(PATHS).available.get()).toBe(false);
+
+    const silence = way(true);
+    const { parts, store } = partsWith(null, accounts, silence);
+    expect(parts.entry.available.get()).toBe(false);
+    silence.silent.set(true);
+    expect([parts.entry.available.get(), parts.entry.path]).toEqual([true, '/settings/server']);
+    silence.silent.set(false);
+    store.set(CAPABILITIES);
+    expect([parts.entry.path, parts.formEntry.path]).toEqual(['/receive', '/receive?from=form']);
+    store.set(WITHOUT_HANDOFF);
+    expect(parts.entry.available.get()).toBe(false);
+
+    // Nothing can be saved here: nothing to receive.
+    expect(partsWith(null, undefined, way(false)).parts.entry.available.get()).toBe(false);
   });
 
   it('gives the QR code the tailnet origin, none without one', () => {

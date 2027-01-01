@@ -368,4 +368,23 @@ describe('in the results’ place', () => {
     s.press('down');
     expect(s.focused()).toBe('s/row.live');
   });
+
+  it('the Android app without a home server: what one would add, and the way to its address (AND-03)', async () => {
+    const s = await start({ server: '/settings/server' });
+    expect(s.words()).toContain('With a home server, everything');
+    s.press('down');
+    expect(document.activeElement?.textContent).toBe('Type the server’s address');
+    s.press('ok');
+    await settle();
+    expect(s.path()).toBe('/settings/server');
+    stopSearch();
+
+    const other = await start({ server: '/settings/server' });
+    typed(other, 'zz');
+    other.search.answer(found('zz', {}, { busy: true }));
+    expect(other.words()).not.toContain('With a home server, everything');
+    other.search.answer(found('zz'));
+    expect(other.words()).toContain('No matches for “zz”');
+    expect(other.words()).toContain('With a home server, everything');
+  });
 });

@@ -52,10 +52,14 @@ function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
   const pages = deps.pages ?? {};
   switch (id) {
     case 'accounts':
-      // Manage accounts, then Live TV from every account (05 §4.12: "the pane also has").
+      // Manage accounts, then Live TV from every account (05 §4.12: "the pane also has"), then, in the
+      // Android app, the home server, which searches them and passes them on (AND-03).
       return [
         ...(deps.accounts === undefined ? [] : (['accounts'] as const)),
         ...(liveTogether(deps) ? (['live-together'] as const) : []),
+        ...(import.meta.env.SALON_ANDROID && pages.server !== undefined
+          ? (['server'] as const)
+          : []),
       ];
     case 'playback':
       // When Salon opens (PERS-05), Autoplay next episode (US-35), When a stream fails (US-66), then Audio and subtitles

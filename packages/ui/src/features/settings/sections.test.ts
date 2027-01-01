@@ -1,6 +1,6 @@
 // Which sections and rows Settings shows (UI-08; 05 §4.12, P6): only what is built, in 05's order.
 import { writable } from '@salon/core/ports';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineScreen } from '../../shell/screen.ts';
 import { account, fakeAccounts } from '../accounts/test-support.tsx';
 import { rowsIn, visibleSections } from './sections.ts';
@@ -45,6 +45,14 @@ describe('visibleSections', () => {
       { id: 'diagnostics', rows: ['diagnostics'] },
       { id: 'about', rows: ['about'] },
     ]);
+  });
+
+  it('shows Home server under Accounts, in the Android app alone (AND-03)', () => {
+    const deps: SettingsParts = { ...base, accounts: '/accounts', pages: { server: page } };
+    expect(visibleSections(deps)[0]).toEqual({ id: 'accounts', rows: ['accounts', 'server'] });
+    vi.stubEnv('SALON_ANDROID', '');
+    expect(visibleSections(deps)[0]?.rows).toEqual(['accounts']);
+    vi.unstubAllEnvs();
   });
 
   it('shows Content with the adult switch alone until Content languages is built (US-49)', () => {

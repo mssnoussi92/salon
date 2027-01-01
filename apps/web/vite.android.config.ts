@@ -62,7 +62,10 @@ const ANDROID: Variant = {
   classNames: 'android-class-names.json',
   plugins: [androidPage(), noHlsWorker()],
   workerPlugins: () => [noHlsWorker()],
-  define: (buildId) => ({ 'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId) }),
+  define: (buildId) => ({
+    'import.meta.env.SALON_ANDROID': 'true',
+    'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId),
+  }),
 };
 
 export default defineConfig((env) => appConfig(ANDROID, env));

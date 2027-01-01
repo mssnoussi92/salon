@@ -22,6 +22,8 @@ export interface SettingsPages {
   readonly languages?: () => Promise<ScreenModule>;
   /** Diagnostics (US-52a; S18, 05 §4.13): `/diagnostics`. */
   readonly diagnostics?: () => Promise<ScreenModule>;
+  /** Accounts → Home server (AND-03; 05 §4.12.5), the Android app's: `/settings/server`. */
+  readonly server?: () => Promise<ScreenModule>;
 }
 
 /**
@@ -181,6 +183,8 @@ export interface SettingsDeps {
    */
   readonly health?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
+  /** With `pages.server`: the address in use, for its row; null without one. */
+  readonly homeServer?: () => string | null;
   /**
    * Data and privacy's actions (US-53), a lazy part of the root's: Settings asks for them with its
    * own chunk and shows once both are there (CHORE-SIZE-17). Absent: the section is hidden (05 P6).
@@ -204,6 +208,8 @@ export type SectionId =
 export type RowId =
   | 'accounts'
   | 'live-together'
+  /** The Android app's (AND-03): folded away on the web. */
+  | 'server'
   | 'start'
   | 'autoplay'
   | 'other-sources'

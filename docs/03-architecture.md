@@ -2209,7 +2209,7 @@ Each recipe lists the files touched and the tests that must pass. If a recipe ne
    - `HttpTransport` (`native`): `GET` through `/native/`, `POST` and `PUT` by message
    - `SecretStore` (the Keystore, `AND-03b`), `ExternalPlayerPort` (`app.openExternal`), `Lifecycle`
    - the input source without a history trap: Back is a message (ADR-0006 §4)
-   - `companionBaseUrl()` from Settings (`SET-03`). The address is **never baked into the build**, so `SEC-08` still passes.
+   - `companionBaseUrl()` from Settings → Accounts → Home server (`SET-03`; 05 §4.12.5), read at the start. The address is **never baked into the build**, so `SEC-08` still passes.
 4. **Data:** `core/capabilities/android-app.ts`, the formats and the keys of `android-app-tv` and `android-app-touch`. It is apart from the web's tables, so the web doesn't download it.
 5. A composition root, `apps/web/src/android/`: it waits for `hello.ok`, takes the family from it, then starts the same `app.ts`, whose platform pieces this build replaces (04 §1.5 B12). Before `hello.ok` it asks nothing of the app but that, and makes no worker. What can't start says so in words.
 6. **Origin change:** the app's storage is new. The first run offers the phone-to-TV code or a file (`LIB-08`).

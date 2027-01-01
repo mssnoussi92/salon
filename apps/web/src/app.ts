@@ -133,6 +133,7 @@ import {
   headerAccountsView,
   HOME_PATH,
   homeFeature,
+  homeServerPage,
   startOnChannel,
   INITIAL_INPUT_MODE,
   languagesFeature,
@@ -149,6 +150,7 @@ import {
   searchFeature,
   seriesDetailFeature,
   sendToTvFeature,
+  SERVER_PATH,
   seriesFeature,
   settingsFeature,
   trackSettingsPage,
@@ -159,6 +161,7 @@ import {
   type CreateFocusEngine,
   type DiagnosticsPageDeps,
   type FocusEngine,
+  type HomeServerAddress,
   type SettingsData,
   type Shell,
   type UiModeControl,
@@ -253,6 +256,8 @@ export interface AppParts {
   readonly createUpdateService?: (deps: UpdateServiceDeps) => UpdateService;
   /** CORE-12: what the companion client asks through. Default: the browser fetch transport. */
   readonly companionHttp?: HttpTransport;
+  /** The Android app's (android/start.ts): the home server's address, typed by the person (AND-03). */
+  readonly homeServer?: HomeServerAddress;
 }
 
 export interface App {
@@ -317,6 +322,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const doc = browser.document;
   const element = doc.getElementById('app');
   if (element === null) return undefined;
+  const homeServer = import.meta.env.SALON_ANDROID ? parts.homeServer : undefined;
 
   // 1. Time, the log and Diagnostics (salon-diag opens on its first write, a second after start).
   const clock = createWebClock();
@@ -847,6 +853,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         : { services: accounts.services, secrets: stored.secrets, session },
     clock,
     log,
+    ...(import.meta.env.SALON_ANDROID &&
+      homeServer !== undefined && {
+        server: {
+          path: SERVER_PATH,
+          known: homeServer.origin() !== null,
+          silent: companion.silent,
+        },
+      }),
   });
   // The account form (US-02), its check card's Save and send to TV with the companion (US-05b).
   const addAccount = accountForm({
@@ -990,6 +1004,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
               series: seriesDetail,
               player,
               zap,
+              ...(import.meta.env.SALON_ANDROID &&
+                homeServer?.origin() === null && { server: SERVER_PATH }),
             }),
           ]),
       player,
@@ -1015,7 +1031,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,
         health,
+        ...(import.meta.env.SALON_ANDROID &&
+          homeServer !== undefined && { homeServer: () => homeServer.origin() }),
         pages: {
+          ...(import.meta.env.SALON_ANDROID &&
+            homeServer !== undefined && { server: homeServerPage(homeServer) }),
           tracks: trackSettingsPage,
           // Content languages (US-63b): the step's screen in its Settings variant; with two or more
           // saved accounts, for each server (US-68).

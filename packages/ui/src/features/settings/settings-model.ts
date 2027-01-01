@@ -158,6 +158,8 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly dataScope: ReadableStore<DataScope>;
   /** Its Export and Import library (US-41): null when the root gives none (both rows are hidden). */
   readonly backup: BackupModel | null;
+  /** Home server's row (AND-03): the address in use. The Android app's alone. */
+  readonly homeServer?: (() => string | null) | undefined;
 }
 
 const NONE_HIDDEN: ReadableStore<readonly SalonCategory[]> = writable([]);
@@ -381,6 +383,7 @@ export function createSettingsModel(
     data: actions,
     dataScope: actions?.scope ?? NOBODY,
     backup,
+    ...(import.meta.env.SALON_ANDROID && { homeServer: shared.homeServer }),
     snapshot: () => selected.get(),
     restore(saved) {
       if (typeof saved === 'string' && ids.has(saved as SectionId)) {
