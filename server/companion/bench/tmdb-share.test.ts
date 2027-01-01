@@ -38,6 +38,7 @@ import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { tmdbFolder } from '../src/modules/tmdb/folder.ts';
 import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
 import { questionsOf } from '../src/modules/tmdb/question.ts';
+import { withFirstRule } from '../src/modules/tmdb/tmdb.test-support.ts';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const A = 'a1'.repeat(16) as IndexId;
@@ -90,6 +91,9 @@ const MADE: Readonly<Record<string, readonly [language: string, countries: reado
   Kiteley: ['ko', ['KR']],
 };
 
+/** Of 2021 in its list, and of 2022 for TMDB, which finds them by their numbers. */
+const NEXT_YEAR = 'Kiteley';
+
 const FULL = { rating: 7, genre: 'Comedy' };
 const inA = (): ItemSummary[] => [
   ...titles(40, 'Brumeval', 'fr'),
@@ -104,7 +108,9 @@ const inA = (): ItemSummary[] => [
   ...titles(20, 'Fogmarch', 'none', {}, { kind: 'series' }),
   ...titles(20, 'Brumeval', 'en', {}, { kind: 'series' }),
   ...titles(1, 'Nullwick', 'en', {}, { kind: 'series' }),
-  ...Object.keys(MADE).flatMap((word) => titles(20, word, 'ar', {}, { kind: 'series' })),
+  ...Object.keys(MADE).flatMap((word) =>
+    titles(20, word, 'ar', word === NEXT_YEAR ? { tmdbId: 7000 } : {}, { kind: 'series' }),
+  ),
 ];
 /** The same films under a list that says more, and nothing of them is missing. */
 const inB = (): ItemSummary[] => titles(40, 'Brumeval', 'comedy', FULL);
@@ -137,9 +143,11 @@ async function putIndex(indexId: IndexId, items: readonly ItemSummary[]): Promis
 async function askAbout(indexId: IndexId): Promise<void> {
   const cache = await openTmdbCache(answers(), Date.now);
   const factsOf = (name: string): TmdbFacts => {
-    const [language, countries] = MADE[name.split(' ')[0] as string] ?? ['en', []];
+    const [word = ''] = name.split(' ');
+    const [language, countries] = MADE[word] ?? ['en', []];
+    const year = yearByte(word === NEXT_YEAR ? 2022 : 2021);
     return {
-      ...{ genres: COMEDY, year: yearByte(2021), rating: 7000, votes: 5_000 },
+      ...{ genres: COMEDY, year, rating: 7000, votes: 5_000 },
       ...{ language, countries, tmdbId: 0, imdbId: 0 },
     };
   };
@@ -331,6 +339,18 @@ describe('the measure of what TMDB recognises', () => {
       'who says the year: the title 200, TMDB 0, the name of a list 0, nobody 20\n',
     );
   });
+
+  it('counts the films of the year beside, and those that the first rule let through (K6)', async () => {
+    const said = "confirmed, of the year before or after the title's:";
+    const none = `${said} 0, of these to be asked once more 0\n`;
+    expect(run.stdout.split(none)).toHaveLength(3);
+    expect(run.stdout.split(`${said} 20, of these to be asked once more 0\n`)).toHaveLength(3);
+    await prepare();
+    writeFileSync(answers(), withFirstRule(readFileSync(answers())));
+    const { stdout } = runStep();
+    expect(stdout.split(none)).toHaveLength(3);
+    expect(stdout.split(`${said} 20, of these to be asked once more 20\n`)).toHaveLength(3);
+  }, 60_000);
 
   it('prints no group under 10, and no word of a title, a list, an index or the log', () => {
     const { stdout, all } = run;

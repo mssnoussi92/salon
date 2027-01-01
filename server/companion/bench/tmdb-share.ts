@@ -1,6 +1,7 @@
 // What share of the films and series TMDB recognises, and how many were made where and when (CMP-08),
-// from what the companion has on the disk already (CMP-06, US-72): its index files and TMDB's answers. The orchestrator runs it once in the container,
-// through infra/bin/tmdb-share.sh; tmdb-share-build.ts makes one file of it.
+// from what the companion has on the disk already (CMP-06, US-72): its index files and TMDB's answers.
+// The orchestrator runs it once in the container, through infra/bin/tmdb-share.sh; tmdb-share-build.ts
+// makes one file of it.
 //
 //   node --permission --allow-fs-read=<indexes> --allow-fs-read=<titles.bin> \
 //     --allow-fs-read=<answers.bin> tmdb-share.mjs <indexes> <titles.bin>
@@ -63,7 +64,7 @@ import { listOriginsAmong, originBits } from '../src/modules/search-index/title-
 import { answerTo } from '../src/modules/tmdb/answer.ts';
 import { CACHE_FILES, openTmdbCache, type TmdbCache } from '../src/modules/tmdb/cache.ts';
 import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
-import { questionsOf, type TmdbQuestion } from '../src/modules/tmdb/question.ts';
+import { isOfYearBeside, questionsOf, type TmdbQuestion } from '../src/modules/tmdb/question.ts';
 
 /** As fill-file.ts writes them in `FILLED`; tmdb-share.test.ts compares them with a file it filled. */
 const FILLED_GENRE = 4;
@@ -91,6 +92,9 @@ const BIT = {
 /** Then one for each of `LANG_TAGS`. */
 const FIRST_MARK = 16;
 const markBit = (tag: LangTag): number => 1 << (FIRST_MARK + LANG_TAGS.indexOf(tag));
+/** Confirmed by its number, of the year beside the title's: by the rule of today, or not yet. */
+const BESIDE = 1 << (FIRST_MARK + LANG_TAGS.length);
+const BESIDE_BEFORE = BESIDE << 1;
 
 /** How many have exactly these bits. */
 type Tally = Map<number, number>;
@@ -176,6 +180,14 @@ function askable(item: ItemSummary, tags: readonly LangTag[]): readonly TmdbQues
 const factsIn = (questions: readonly TmdbQuestion[], cache: TmdbCache): TmdbFacts | undefined =>
   questions.map((question) => cache.get(question)?.facts).find((facts) => !!facts) ?? undefined;
 
+type Answer = NonNullable<ReturnType<TmdbCache['get']>>;
+/** Of a question by the provider's number. */
+function numberBits(question: TmdbQuestion, { facts, isWhole }: Answer): number {
+  if (facts === null) return BIT.numberNothing;
+  if (!isOfYearBeside(question, facts.year)) return BIT.numberSure;
+  return BIT.numberSure | (isWhole ? BESIDE : BESIDE_BEFORE);
+}
+
 function stateOf(
   questions: readonly TmdbQuestion[],
   cache: TmdbCache,
@@ -189,8 +201,7 @@ function stateOf(
   }
   const ofNumber =
     questions[0] !== undefined && 'number' in questions[0].by ? answers[0] : undefined;
-  const number =
-    ofNumber === undefined ? 0 : ofNumber.facts === null ? BIT.numberNothing : BIT.numberSure;
+  const number = ofNumber === undefined ? 0 : numberBits(questions[0] as TmdbQuestion, ofNumber);
   if (facts) return BIT.sure | number | (facts.genres === 0 ? 0 : BIT.tmdbGenre);
   const { next } = answerTo(questions, cache);
   // A number that isn't confirmed is followed by the name.
@@ -407,6 +418,7 @@ function tableOf(name: string, tally: Tally): readonly string[] {
     lineOf(COLUMNS),
     ...rows,
     `provider's TMDB numbers: confirmed ${of(has(BIT.numberSure))}, not confirmed ${of((bits) => has(BIT.numberNothing)(bits) && lacks(BIT.numberSure)(bits))}, not asked ${of((bits) => has(BIT.numbered)(bits) && lacks(BIT.numberSure | BIT.numberNothing)(bits))}`,
+    `confirmed, of the year before or after the title's: ${of(has(BESIDE | BESIDE_BEFORE))}, of these to be asked once more ${of(has(BESIDE_BEFORE))}`,
     `theme "others": a genre from the provider ${repaired(has(BIT.ownGenre))}, from TMDB alone ${repaired((bits) => lacks(BIT.ownGenre)(bits) && has(BIT.tmdbGenre)(bits))}, no genre though asked ${repaired((bits) => bare(bits) && has(BIT.sure | BIT.nothing)(bits))}, no genre and never asked ${repaired((bits) => bare(bits) && lacks(BIT.sure | BIT.nothing)(bits))}`,
   ];
 }
@@ -589,6 +601,8 @@ const WARNING = [
   '- "nothing" is also a film that TMDB has twice, or under another year: not only one it lacks.',
   '- A title whose TMDB number from the provider is wrong is then looked for by its name: until that is',
   '  done it is "waiting", and "not confirmed" says how many there are.',
+  '- A film of the year before or after that of the title may be another one of that name: nothing says',
+  '  which ones are. "To be asked once more" are those that the first rule for them let through.',
   '- "by lists" grows small while the pass runs; what is left at its end is what the lists must say.',
   '- What TMDB said to the release before has no language: such a title counts "by lists" until it is',
   '  asked again. Two countries of a title are kept, so a third one is in no count.',

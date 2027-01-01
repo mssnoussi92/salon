@@ -16,7 +16,10 @@ export interface NextQuestion {
     | 'new'
     /** The number isn't this title's, or wasn't by the rule of before. */
     | 'unconfirmed'
-    /** Found, by a release that kept neither the language nor the countries. */
+    /**
+     * Found, by a release that kept neither the language nor the countries, or that let too many films
+     * of the year beside through (cache.ts).
+     */
     | 'incomplete'
     /** Asked long ago: for the night. */
     | 'again';

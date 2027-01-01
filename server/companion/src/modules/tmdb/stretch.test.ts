@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import type { IndexId, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { yearByte } from '../search-index/facts.ts';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
 import { category, item, pairsIn, putIndex } from '../search-index/index.test-support.ts';
 import { indexFileOf, openIndexFile } from '../search-index/index-file.ts';
@@ -14,11 +15,11 @@ import { createIndexFiles } from '../search-index/index-files.ts';
 import { ORIGINS, SCORES } from '../search-index/rows.ts';
 import { originBits } from '../search-index/title-origins.ts';
 import type { IndexFiles } from '../search-index/types.ts';
-import { keyOf } from './cache.ts';
+import { keyOf, openTmdbCache } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
-import { questionsOf } from './question.ts';
+import { questionsOf, type TmdbQuestion } from './question.ts';
 import { AFTER_FAILURE_MS, runStretch, type StretchOrder } from './stretch.ts';
-import { jumpingClock, mockTmdb, type Invented } from './tmdb.test-support.ts';
+import { jumpingClock, mockTmdb, withFirstRule, type Invented } from './tmdb.test-support.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -264,6 +265,44 @@ describe('a stretch', () => {
     const next = tmdb();
     await stretch(next.client);
     expect(next.asked).toEqual([]);
+  });
+
+  it('repairs what the first rule took from the year beside, and asks about nothing else (K6)', async () => {
+    const [comedy, horror, action] = [0b100, 0b10_0000_0000, 1];
+    const gala = (id: number, year: string, genre: number): Invented => ({
+      ...{ id: 2_000_000_000 + id, original: `Gala Night ${year}`, date: `${year}-12-31` },
+      ...{ titles: { 'en-US': `Gala Night ${year}`, 'fr-FR': 'Gala Night' }, genres: [genre] },
+    });
+    // Its number leads to the show of the next year; the second film's is right, and so is its year.
+    const shown = item('movie', '9', 'Gala Night 2023', { tmdbId: 2_000_000_009, year: 2023 });
+    const titles = [shown, film(1, { year: 2025 }), film(2)];
+    await putIndex(files, A, titles);
+    const cache = await openTmdbCache(cacheFile, () => clock.now());
+    const kept = { rating: 7200, votes: 300, language: 'en', countries: [], tmdbId: 0, imdbId: 0 };
+    for (const [title, year, genres] of [
+      [shown, 2024, horror],
+      [titles[1], 2026, action],
+      [titles[2], 2026, action],
+    ] as const) {
+      const [question] = questionsOf(title as ItemSummary, []);
+      cache.set(question as TmdbQuestion, { ...kept, genres, year: yearByte(year) });
+    }
+    await cache.save();
+    writeFileSync(cacheFile, withFirstRule(readFileSync(cacheFile)));
+
+    const all = [gala(9, '2024', 27), gala(8, '2023', 35), invented(1), invented(2)];
+    const { client, asked } = tmdb({ all });
+    const { counts } = await stretch(client);
+    expect(asked.map(({ address }) => address.split('?')[0]).sort()).toEqual([
+      ...['movie/2000000001', 'movie/2000000009', 'search/movie'],
+    ]);
+    expect(counts).toMatchObject({ asked: 3, afterNumber: 1, foundAfterNumber: 1 });
+    expect(pairsIn(indexFileOf(dir, A), 'genres')?.toSorted((a, b) => a - b)).toEqual([
+      action,
+      action,
+      comedy,
+    ]);
+    expect((await stretch(client)).counts).toMatchObject({ asked: 0, left: 0 });
   });
 
   it('puts where a title was made and its score in the file, as TMDB says them (CMP-08)', async () => {

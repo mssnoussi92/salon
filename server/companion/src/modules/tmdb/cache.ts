@@ -10,7 +10,8 @@
 //   32 each   0  a hash of the question (8)       16  votes (2)
 //             8  the day, since 1970 (2)          18  the original language, two letters (2)
 //             10 genres (2)                       20  two countries, two letters each (4)
-//             12 1: found, 2: nothing sure (1)    24  TMDB's number (4)
+//             12 1: found, 2: nothing sure,       24  TMDB's number (4)
+//                3: found, of a year beside (1)
 //             13 the year (1)                     28  IMDb's number (4)
 //             14 the rating (2)                   look-up.ts says what each one counts
 //
@@ -30,7 +31,7 @@ import { open, readFile, rename, rm, stat, writeFile, type FileHandle } from 'no
 import { dirname, join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import type { TmdbFacts } from './look-up.ts';
-import type { TmdbQuestion } from './question.ts';
+import { isOfYearBeside, type TmdbQuestion } from './question.ts';
 
 /** Both have the hash, the day, the genres and the state of a record at the same places. */
 interface Format {
@@ -65,6 +66,13 @@ export const KEEP_DAYS = 180;
 
 const FOUND = 1;
 const NOTHING = 2;
+/**
+ * Found by its number, and its year is the one beside the title's. Such an answer with `FOUND` was let
+ * through by the first rule for it, which took `Gala Night 2024` for the show of 2023 when it is
+ * `Gala Night` in French. TMDB's titles aren't kept, so only TMDB can tell which ones are wrong. The
+ * release with that rule reads a 3 as "nothing sure".
+ */
+const FOUND_BESIDE = 3;
 
 interface CachedAnswer {
   /** Whole days since TMDB was asked. */
@@ -72,8 +80,9 @@ interface CachedAnswer {
   /** Null: there was nothing sure. */
   readonly facts: TmdbFacts | null;
   /**
-   * False: of the release before, and to be asked once more. What was found has no language, no country
-   * and no number; "nothing" about a number was said by a stricter rule (look-up.ts).
+   * False: to be asked once more. Of the release before, what was found has no language, no country and
+   * no number, and "nothing" about a number was said by a stricter rule (look-up.ts). Or it is of a
+   * year beside, let through by a rule that was too wide (`FOUND_BESIDE`).
    */
   readonly isWhole: boolean;
 }
@@ -196,7 +205,8 @@ function recordOf(question: TmdbQuestion, facts: TmdbFacts | null, now: number):
   const record = Buffer.alloc(NOW.recordBytes);
   hashOf(question).copy(record);
   record.writeUInt16LE(Math.floor(now / DAY_MS), 8);
-  record.writeUInt8(facts === null ? NOTHING : FOUND, 12);
+  const found = facts !== null && isOfYearBeside(question, facts.year) ? FOUND_BESIDE : FOUND;
+  record.writeUInt8(facts === null ? NOTHING : found, 12);
   if (facts === null) return record;
   record.writeUInt16LE(facts.genres, 10);
   record.writeUInt8(facts.year, 13);
@@ -264,12 +274,15 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
       const hash = hashOf(question);
       const answerIn = (record: Buffer | undefined) =>
         record !== undefined && isKept(record)
-          ? { record, ageDays: ageOf(record, now()), isFound: stateOf(record) === FOUND }
+          ? { record, ageDays: ageOf(record, now()), isFound: stateOf(record) !== NOTHING }
           : undefined;
       const known = answerIn(table.get(hash));
       if (known !== undefined) {
         const { record, ageDays, isFound } = known;
-        return { ageDays, facts: isFound ? factsOf(record) : null, isWhole: true };
+        if (!isFound) return { ageDays, facts: null, isWhole: true };
+        const facts = factsOf(record);
+        const isWhole = stateOf(record) === FOUND_BESIDE || !isOfYearBeside(question, facts.year);
+        return { ageDays, facts, isWhole };
       }
       const old = answerIn(before.table.get(hash));
       if (old === undefined) return undefined;
