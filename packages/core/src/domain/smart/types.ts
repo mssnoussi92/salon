@@ -121,7 +121,8 @@ export interface SmartWhere {
   /**
    * These three are Salon's rail of films and series (US-74; ADR-0024 §1.1, §1.2), and asked only while
    * `features.titleOrigins` is true. Where a title was made: one of these is enough. `unsaid`: neither the
-   * film database nor a list says it.
+   * film database nor a list says it. It says nothing of the copy's language, as `TitlesRequest.unsaid`
+   * does.
    */
   readonly origins?: readonly TitleOrigin[];
   /** Made in Arabic, and in one of these regions. */

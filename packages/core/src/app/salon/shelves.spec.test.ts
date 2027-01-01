@@ -27,7 +27,7 @@ const LISTS: Panel = {
     film(4, 'Umbrella'),
   ],
   'AR | Egyptian': [film(5, 'Kettle (2024)'), film(6, 'Thimble (2024)', { adult: true })],
-  'AR | DUBBED': [film(7, 'Cloud (2024)', { origin: TURKISH, score: 640 })],
+  'TR • DUBBED AR': [film(7, 'Cloud (2024)', { origin: TURKISH, score: 640 })],
 };
 /** Another's. */
 const OTHERS: Panel = {
@@ -61,6 +61,7 @@ describe('one account', () => {
       return asked;
     };
     return {
+      ...s,
       shelves: (more: Partial<ShelvesRequest> = {}) =>
         done(s.index.shelves(at, { ...RAIL, ...more })),
       titles: (request: TitlesRequest) => done(s.index.titles(at, request)),
@@ -74,8 +75,10 @@ describe('one account', () => {
       { languages: ['dub-ar'] },
       { languages: ['ar'] },
     ];
+    const entries: number[] = [];
     for (const where of wheres) {
       const rail = await shelves({ where });
+      entries.push(rail.shelves.length);
       const wrong: unknown[] = [];
       for (const { origin, region, years, undated, scored } of rail.shelves) {
         const of = { ...where, origins: [origin], ...(region && { regions: [region] }) };
@@ -92,14 +95,32 @@ describe('one account', () => {
           if (total !== n) wrong.push({ request, n, total });
         }
       }
+      for (const tag of ['fr', 'ar', 'en', 'sub', 'dub-ar'] as const) {
+        // In the place of the filter that is on, or "Dubbed into Arabic" would be empty under "Arabic".
+        const { total } = await titles(pageOf({ ...where, languages: [tag] }));
+        if (total !== (rail.languages[tag] ?? 0)) wrong.push({ where, tag, total });
+      }
       expect(wrong).toEqual([]);
+      expect(rail.languages).toEqual({ ar: 5, 'dub-ar': 1 });
     }
+    expect(entries).toEqual([4, 1, 4]);
+  });
+
+  it('another writing of the index is seen, also when nothing was built', async () => {
+    const { shelves, titles, filled } = await setup();
+    const first = pageOf({ origins: ['ar'] }, { limit: 1 });
+    expect(await titles(first)).toMatchObject({ builtAt: 1, filledAt: 2 });
+    // The film database goes over it, between two pages.
+    filled.set(1, 3);
+    expect(await titles({ ...first, offset: 1 })).toMatchObject({ builtAt: 1, filledAt: 3 });
+    expect(await shelves()).toMatchObject({ builtAt: 1, filledAt: 3 });
   });
 
   it('a title is where it was made, and not in the list’s language', async () => {
     const { shelves } = await setup();
     expect(await shelves({ countMarkedAdult: true })).toEqual({
-      ...{ isSorted: true, builtAt: 1, markedAdult: 1, languages: { ar: 6 } },
+      ...{ isSorted: true, builtAt: 1, filledAt: 2, markedAdult: 1 },
+      languages: { ar: 5, 'dub-ar': 1 },
       shelves: expect.arrayContaining([
         { origin: 'ar', years: { '2024': 1, '2026': 1 }, undated: 1, scored: 1 },
         { origin: 'ar', region: 'egypt', years: { '2024': 1, '2026': 1 }, scored: 1 },

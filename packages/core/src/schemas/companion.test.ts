@@ -752,6 +752,7 @@ describe('ShelvesSchema (US-74)', () => {
   const answer = {
     isSorted: true,
     builtAt: 1_798_000_000_000,
+    filledAt: 1_798_000_600_000,
     shelves: [
       { origin: 'ar', years: { '1994': 2, '2026': 120 }, undated: 3, scored: 41 },
       { origin: 'ar', region: 'egypt', years: { '2026': 70 } },
@@ -786,6 +787,7 @@ describe('ShelvesSchema (US-74)', () => {
       { shelves: [{ origin: 'ar', years: { '26': 1 } }] },
       'shelves.0.years.26',
     ],
+    ['a writing without a date', { filledAt: 'today' }, 'filledAt'],
     ['a count that is none', { languages: { ar: 'many' } }, 'languages.ar'],
   ])('refuses %s, naming the field', (_, wrong, field) => {
     expect(read(wrong)).toEqual({ ok: false, error: [field] });

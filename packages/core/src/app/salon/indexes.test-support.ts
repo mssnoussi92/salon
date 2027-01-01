@@ -117,6 +117,13 @@ export async function setupIndexed(
   const said = writable(capabilities);
   /** When an account's index was built: another one than 1. */
   const built = new Map<number, number>();
+  /** When the film database was last over a sorted one: another one than 2. */
+  const filled = new Map<number, number>();
+  /** Which writing of the index an answer is from. */
+  const writingOf = (n: number): Pick<Shelves, 'builtAt' | 'filledAt'> => ({
+    builtAt: 1,
+    ...(sorted.includes(n) ? { filledAt: filled.get(n) ?? 2 } : {}),
+  });
   const indexesOf = (t: TestGrouped) => ({
     refOf: (id: AccountId) => {
       const n = t.number(id);
@@ -207,7 +214,7 @@ export async function setupIndexed(
     return {
       items: page.map(({ item }) => item),
       total: found.length,
-      builtAt: 1,
+      ...writingOf(n),
       ...(request.countGenres === true ? { genres: counts } : {}),
       ...(order === 'top' ? { scores: page.map(({ score }) => score) } : {}),
     };
@@ -216,6 +223,9 @@ export async function setupIndexed(
   function shelvesOf(n: number, request: ShelvesRequest): Shelves {
     const shown = rowsOf(n, request.kind).filter((row) => isShown(row, request));
     const found = shown.filter((row) => meets(row, request.where));
+    const others: SmartWhere = Object.fromEntries(
+      Object.entries(request.where).filter(([part]) => part !== 'languages'),
+    );
     const shelves = new Map<string, { -readonly [K in keyof Shelf]: Shelf[K] }>();
     const languages: Partial<Record<SmartLanguage, number>> = {};
     for (const row of found) {
@@ -234,6 +244,9 @@ export async function setupIndexed(
         if (row.score > 0) shelf.scored = (shelf.scored ?? 0) + 1;
         shelves.set(key, shelf);
       }
+    }
+    // Each in the place of the filter by language, so that one takes nothing from them.
+    for (const row of shown.filter((one) => meets(one, others))) {
       for (const tag of new Set(languagesOf(row))) languages[tag] = (languages[tag] ?? 0) + 1;
     }
     const isMarked = (row: IndexRow): boolean =>
@@ -241,7 +254,7 @@ export async function setupIndexed(
     const marked = rowsOf(n, request.kind).filter(isMarked).length;
     return {
       isSorted: sorted.includes(n),
-      builtAt: 1,
+      ...writingOf(n),
       shelves: [...shelves.values()],
       languages,
       ...(request.countMarkedAdult === true ? { markedAdult: marked } : {}),
@@ -304,6 +317,7 @@ export async function setupIndexed(
     indexId: indexOf,
     have,
     built,
+    filled,
     questions,
     answer,
     said,

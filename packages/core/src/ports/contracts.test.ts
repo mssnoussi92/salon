@@ -450,7 +450,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
 
   it('adds parts for Salon’s own categories, and a smart category asks as it did (US-72)', () => {
     expectTypeOf<TitlesRequestBefore>().toExtend<TitlesRequest>();
-    expectTypeOf<Omit<TitlesPage, 'genres' | 'scores'>>().toExtend<TitlesPage>();
+    expectTypeOf<Omit<TitlesPage, 'genres' | 'scores' | 'filledAt'>>().toExtend<TitlesPage>();
     expectTypeOf<TitlesPage['genres']>().toEqualTypeOf<
       Readonly<Partial<Record<GenreId, number>>> | undefined
     >();
@@ -461,6 +461,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
     expectTypeOf<TitlesPage['items'][number]>().toExtend<Omit<SearchHit, 'rank'>>();
     expectTypeOf<Omit<TitlesPage, 'builtAt'>>().toExtend<CategoryItemsPage>();
     expectTypeOf<TitlesPage['builtAt']>().toEqualTypeOf<number>();
+    expectTypeOf<TitlesPage['filledAt']>().toEqualTypeOf<number | undefined>();
   });
 
   it('is a feature of its own: a companion that searches may not have it', () => {
@@ -513,7 +514,7 @@ describe('the rail of films and of series by origin (ADR-0024 §6.1; US-74)', ()
 
   it('gives numbers alone: no title, no list, and no fact of the film database', () => {
     expectTypeOf<keyof Shelves>().toEqualTypeOf<
-      'isSorted' | 'builtAt' | 'shelves' | 'languages' | 'markedAdult'
+      'isSorted' | 'builtAt' | 'filledAt' | 'shelves' | 'languages' | 'markedAdult'
     >();
     expectTypeOf<keyof Shelf>().toEqualTypeOf<
       'origin' | 'region' | 'years' | 'undated' | 'scored'

@@ -68,14 +68,14 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 type TitleOrigin = OriginGroup | 'unsaid';                       // domain/salon
 interface SmartWhere { /* … */ origins?: TitleOrigin[]; regions?: ArabRegion[]; undated?: true }
 interface TitlesRequest { /* … */ order?: 'top' }                // the best first, only those with a score
-interface TitlesPage { /* … */ scores?: number[] }               // with 'top': joins several accounts' pages, never kept
+interface TitlesPage { /* … */ scores?: number[]; filledAt?: number } // with 'top': joins several accounts' pages, never kept
 // POST /api/v1/index/<indexId>/shelves: the whole rail of one kind, in one answer
 interface ShelvesRequest { kind; where: Pick<SmartWhere, 'ratingMin' | 'languages' | 'genres'>; excludeCategoryIds; includeAdultItems; countMarkedAdult?: true }
 interface Shelf { origin: TitleOrigin; region?: ArabRegion; years: Record<string, number>; undated?: number; scored?: number }
-interface Shelves { isSorted: boolean; builtAt: number; shelves: Shelf[]; languages: Partial<Record<SmartLanguage, number>>; markedAdult?: number }
+interface Shelves { isSorted: boolean; builtAt: number; filledAt?: number; shelves: Shelf[]; languages: Partial<Record<SmartLanguage, number>>; markedAdult?: number }
 // ServerCapabilities.features.titleOrigins: false when a companion doesn't say it
 ```
-- **S1** Each number of a `Shelf` is the `total` of the request for titles that opens its entry. What would be 0 isn't there.
+- **S1** Each number of a `Shelf` is the `total` of the request for titles that opens its entry. What would be 0 isn't there. Each of `languages` is the `total` of the same request with `languages: [that one]` in place of `where.languages`.
 - **S2** An index that isn't sorted answers by the names of its lists. **S3** The mock's answers hold S1 and S2 (`app/salon/shelves.spec.test.ts`); the server's must too (PR 5).
 - Three changes to what PR 1 proposed: `unsaid` and `undated`, without which the entries "Language not said" and "Year not known" couldn't be opened; no end at 500 on the server, since an index counts copies; `languages`, `scored` and `markedAdult`, for the other entries of the rail without a second question.
 
@@ -117,6 +117,8 @@ As `CMP-06` §7: a title, its year or a number leaves the house, no account, no 
 - The tables of ADR-0024 §1.1 (Urdu and Bengali under Indian, Jordan and Palestine in no region) and the weight of §1.3: **the owner**, once the measure has counted.
 - IMDb's ratings in place of TMDB's (ADR-0024 §9.1): **the owner**. Not recommended.
 - How many of the unconfirmed numbers the search by name finds, and how long the pass really takes: UNVERIFIED until it has run.
+
+- Should `AR | DUBBED` give a title the tag `dub-ar`? Today the rules for languages know `AR DUBBED`, without the bar, and read this one as `ar`. Since PR 3 such a list doesn't say "Arabic" for the origin: a title in it that TMDB doesn't know stands under "Language not said", and not under "Dubbed into Arabic" either. ADR-0019 §1 has no reason against it. Not done here: those rules are of every index and every list on a device, and a new version of them has each catalogue built again. **A follow-up for the language rules, the tech lead's to place.**
 
 ## 12. Out of scope
 Correcting a wrong match by hand (07 §6.2 row 3); the cast (the next feature, with its own request); a film's page; Live TV.

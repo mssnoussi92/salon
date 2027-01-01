@@ -172,13 +172,15 @@ export interface TitlesRequest {
    * a mark of their own. So "Action, language not said" also has those of lists with unknown names, by
    * the title's own genre. Not on `alsoIn`: a title marked in a language that is off, or that `where`
    * can't ask for (`other`), would leave its list's entry and be in no other (US-72 AC4).
+   * It is about the copy's language. Where the film was made is another question: `origins: ['unsaid']`.
    */
   readonly unsaid?: true;
   /** The answer then says how many titles each genre has: the rows under a year. For a first page. */
   readonly countGenres?: boolean;
   /**
    * The best first, for the Top 500 (US-74; ADR-0024 §1.3), instead of the newest. Only the titles that
-   * have a score are in such an answer and in its `total`, whatever part of the request lets them in.
+   * have a score are in such an answer and in its `total`, whatever part of the request lets them in. Those
+   * with the same score stand in one order, the same on each page while the file is the same (`filledAt`).
    * There is no end at 500: an index has a film once for each copy of it, and only the device knows which
    * copies are one card, so it stops reading at its 500th card. Only while `features.titleOrigins` is true.
    */
@@ -203,6 +205,17 @@ export interface TitlesPage {
   readonly total: number;
   /** Epoch ms. Another one than the page before had: the index was built again in between. */
   readonly builtAt: number;
+  /**
+   * Epoch ms: when facts of the film database were last put in this index; absent: it has none. **With
+   * `builtAt`, which writing of the index this is:** the film database goes over a finished one without a
+   * build, and titles then go from one entry to another and change places in `top`.
+   *
+   * When one of the two isn't what the page before had, the pages are of two writings, and a title may be
+   * missed or there twice. The device then asks this index again from `offset` 0, as far as it had come:
+   * the cards that are drawn stay where they are, a title it has already is passed over by its ID, and the
+   * others go to the end. The next opening has the new order. A companion of before CMP-08 never says it.
+   */
+  readonly filledAt?: number;
   /**
    * Only for `countGenres`: how many of the `total` titles each genre has. One with two genres counts
    * in both, and a genre without a title isn't there.
@@ -261,11 +274,18 @@ export interface Shelves {
   readonly isSorted: boolean;
   /** As {@link TitlesPage}. */
   readonly builtAt: number;
+  /**
+   * As {@link TitlesPage}: when one of the two isn't what the device kept with a rail, that rail is an old
+   * one. A page of titles that has another one says the same. The new rail is for the next opening.
+   */
+  readonly filledAt?: number;
   /** One without a title isn't there. In no order that means anything. */
   readonly shelves: readonly Shelf[];
   /**
-   * How many of them all have each language tag, as their cards show it: for the entries "Subtitled" and
-   * "Dubbed into Arabic", and the filters "available in".
+   * How many titles have each language tag, as their cards show it: for the entries "Subtitled" and
+   * "Dubbed into Arabic", and the numbers beside the filters "available in". Each is the `total` of the
+   * {@link TitlesRequest} with this `where`, but `languages: [that one]` **in place of** its own: so a
+   * filter by language takes nothing from these numbers, and the other filters do. 0 isn't there.
    */
   readonly languages: Readonly<Partial<Record<SmartLanguage, number>>>;
   /**

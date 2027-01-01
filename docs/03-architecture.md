@@ -1206,6 +1206,7 @@ interface TitlesRequest { kind: SmartKind;
   order?: 'top';                                     // US-74: the best first, and only those with a score; absent: newest first
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
+  filledAt?: number;                                 // with builtAt: which writing of the index; the film database went over it (CMP-08)
   genres?: Partial<Record<GenreId, number>>;         // for countGenres
   scores?: number[] }                                // for 'top', one a title: puts several accounts' pages in one order, never kept
 /** US-74. `where` of a TitlesRequest has for it: origins?: TitleOrigin[], regions?: ArabRegion[], undated?: true. */
@@ -1218,8 +1219,9 @@ interface ShelvesRequest { kind: SmartKind;
 interface Shelf { origin: TitleOrigin; region?: ArabRegion;       // without one: all the Arabic ones
   years: Record<string, number>; undated?: number; scored?: number }
 interface Shelves { isSorted: boolean;               // false: by the names of its lists, until the film database has been through
-  builtAt: number; shelves: Shelf[];
-  languages: Partial<Record<SmartLanguage, number>>; // "Subtitled", "Dubbed into Arabic", "available in"
+  builtAt: number; filledAt?: number;                // as TitlesPage: another one than the device kept, and its rail is an old one
+  shelves: Shelf[];
+  languages: Partial<Record<SmartLanguage, number>>; // "Subtitled", "Dubbed into Arabic", "available in": each in the place of `where.languages`
   markedAdult?: number }                             // for countMarkedAdult
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```

@@ -266,6 +266,7 @@ export const TitlesPageSchema = v.pipe(
     items: v.array(v.omit(HitSchema, ['rank'])),
     total: v.number(),
     builtAt: v.number(),
+    filledAt: v.exactOptional(v.number()),
     genres: v.exactOptional(v.object(v.entriesFromList(GENRE_IDS, v.exactOptional(v.number())))),
     scores: v.exactOptional(v.array(v.number())),
   }),
@@ -294,6 +295,7 @@ const isKnownShelf = (shelf: v.InferOutput<typeof ShelfSchema>): shelf is Shelf 
 export const ShelvesSchema = v.object({
   isSorted: v.boolean(),
   builtAt: v.number(),
+  filledAt: v.exactOptional(v.number()),
   shelves: v.pipe(
     v.array(ShelfSchema),
     v.transform((shelves) => shelves.filter(isKnownShelf)),
