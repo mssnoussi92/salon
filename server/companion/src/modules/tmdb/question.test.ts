@@ -2,7 +2,7 @@
 // Every title is invented.
 import type { ItemSummary, LangTag } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { questionOf } from './question.ts';
+import { questionsOf } from './question.ts';
 
 const item = (title: string, extra: Partial<ItemSummary> = {}): ItemSummary => ({
   kind: 'movie',
@@ -12,8 +12,10 @@ const item = (title: string, extra: Partial<ItemSummary> = {}): ItemSummary => (
   categoryIds: ['41'],
   ...extra,
 });
-const asked = (title: string, extra?: Partial<ItemSummary>, tags: readonly LangTag[] = []) =>
-  questionOf(item(title, extra), tags);
+const allAsked = (title: string, extra?: Partial<ItemSummary>, tags: readonly LangTag[] = []) =>
+  questionsOf(item(title, extra), tags);
+/** The first one. */
+const asked = (...title: Parameters<typeof allAsked>) => allAsked(...title)[0];
 const text = (title: string, year?: number) => {
   const by = asked(title, year === undefined ? {} : { year })?.by;
   return by !== undefined && 'text' in by ? by.text : undefined;
@@ -32,6 +34,15 @@ describe('what is asked', () => {
       by: { number: 2_000_000_001 },
     });
     expect(asked('Le Phare Gris', { tmdbId: 5 })).not.toHaveProperty('year');
+  });
+
+  it('is then the title, in case the number isn’t its own: as for a copy without a number (K5)', () => {
+    const [byNumber, byName, ...others] = allAsked('Le Phare Gris', { year: 2021, tmdbId: 5 });
+    expect(byNumber?.by).toEqual({ number: 5 });
+    expect([byName]).toEqual(allAsked('Le Phare Gris', { year: 2021 }));
+    expect(others).toEqual([]);
+    // Without a year its name could be that of several films.
+    expect(allAsked('Le Phare Gris', { tmdbId: 5 })).toHaveLength(1);
   });
 
   it('is the title and the year without a number, and nothing else of the item', () => {
@@ -75,10 +86,10 @@ describe('what is asked', () => {
   });
 
   it('is nothing without a year, without a word, or for what is no title', () => {
-    expect(asked('Le Phare Gris')).toBeNull();
-    expect(asked('FHD', { year: 2021 })).toBeNull();
-    expect(asked('Phare '.repeat(60), { year: 2021 })).toBeNull();
-    expect(asked('Phare', { kind: 'live', tmdbId: 5 })).toBeNull();
+    expect(allAsked('Le Phare Gris')).toEqual([]);
+    expect(allAsked('FHD', { year: 2021 })).toEqual([]);
+    expect(allAsked('Phare '.repeat(60), { year: 2021 })).toEqual([]);
+    expect(allAsked('Phare', { kind: 'live', tmdbId: 5 })).toEqual([]);
   });
 });
 

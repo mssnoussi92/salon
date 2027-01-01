@@ -1,36 +1,42 @@
-// What a stretch asks, and in which order (CMP-06; US-73 AC5; docs/briefs/CMP-06.md §5): films of this
-// year and the two before without a genre, for "Films 2026, comedy"; the same for series; then every
-// title that lacks something, newest added first; last, and only at night, what was asked long ago.
-import type { LackingTitle } from '../search-index/fill-file.ts';
+// What a stretch asks, and in which order (CMP-08; US-73 AC5; docs/briefs/CMP-08.md §2, K7): films and
+// series of 2020 and later, which have a category a year; then those whose number isn't confirmed, by
+// their names; then all others. The newest added first in each. Last, and only at night, what was asked
+// long ago.
+import type { FileTitle } from '../search-index/fill-file.ts';
 import { yearByte } from '../search-index/facts.ts';
+import type { NextQuestion } from './answer.ts';
 import type { TmdbQuestion } from './question.ts';
 
-const RANKS = ['newFilms', 'newSeries', 'others', 'again'] as const;
+const RANKS = ['recent', 'unconfirmed', 'others', 'again'] as const;
 type Rank = (typeof RANKS)[number];
 
 export interface PlannedQuestion {
   readonly key: string;
   readonly question: TmdbQuestion;
+  /** When `question` finds nothing: by the name, after a number that isn't confirmed. */
+  readonly otherwise?: TmdbQuestion;
+  readonly why: NextQuestion['why'];
   readonly rank: Rank;
   /** The lowest first, in a rank. */
   readonly order: number;
 }
 
-const YEARS_BEFORE = 2;
+/** One category a year from then on (ADR-0024 §1.2). */
+const RECENT_FROM = yearByte(2020);
 
-/** `askedDaysAgo`: there when it was asked, too long ago. */
+/** `questions`: all that can be asked about the title, `next` being one of them. */
 export function plannedOf(
-  { item, own }: LackingTitle,
-  question: TmdbQuestion,
+  { item, own }: FileTitle,
+  questions: readonly TmdbQuestion[],
+  { question, why, askedDaysAgo = 0 }: NextQuestion,
   key: string,
-  year: number,
-  askedDaysAgo: number | undefined,
 ): PlannedQuestion {
-  if (askedDaysAgo !== undefined) return { key, question, rank: 'again', order: -askedDaysAgo };
-  const isNew = own.years >= yearByte(year - YEARS_BEFORE) && own.years <= yearByte(year);
-  const isFirst = isNew && own.genres === 0;
-  const rank = !isFirst ? 'others' : question.kind === 'movie' ? 'newFilms' : 'newSeries';
-  return { key, question, rank, order: -(item.addedAt ?? 0) };
+  const [otherwise] = questions.slice(questions.indexOf(question) + 1);
+  const planned = { key, question, why, ...(otherwise && { otherwise }) };
+  if (why === 'again') return { ...planned, rank: 'again', order: -askedDaysAgo };
+  const other = why === 'unconfirmed' ? 'unconfirmed' : 'others';
+  const rank = own.years >= RECENT_FROM ? 'recent' : other;
+  return { ...planned, rank, order: -(item.addedAt ?? 0) };
 }
 
 const inOrder = (a: PlannedQuestion, b: PlannedQuestion): number =>

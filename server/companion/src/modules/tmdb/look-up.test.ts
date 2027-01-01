@@ -1,12 +1,14 @@
-// The match (CMP-06; US-73 AC1; docs/briefs/CMP-06.md §3, §7) against a stand-in for TMDB. Every film
+// The match (CMP-06, CMP-08; US-73 AC1; docs/briefs/CMP-08.md §2, §3) against a stand-in for TMDB. Every film
 // and series here is invented, and so is every number.
 import type { ItemSummary, LangTag } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { countedRating, lookUp, VOTE_STEPS, VOTES_THAT_COUNT } from './look-up.ts';
-import { questionOf } from './question.ts';
+import { countedRating, lookUp, MOST_VOTES, type TmdbFacts } from './look-up.ts';
+import { questionsOf } from './question.ts';
 import { clientOf, type Invented } from './tmdb.test-support.ts';
 
 const never = new AbortController().signal;
+/** The first one: by the number, when there is one. */
+const questionOf = (...title: Parameters<typeof questionsOf>) => questionsOf(...title)[0];
 
 async function ask(
   all: readonly Invented[],
@@ -24,7 +26,7 @@ async function ask(
     ...extra,
   };
   const question = questionOf(film, tags);
-  if (question === null) return { asked, facts: undefined };
+  if (question === undefined) return { asked, facts: undefined };
   const answer = await lookUp(client, question, never);
   return { asked, facts: answer.ok ? answer.value : answer.error };
 }
@@ -35,11 +37,18 @@ const FOG: Invented = {
   titles: { 'en-US': 'Fog over Brumeval', 'fr-FR': 'Le Phare Gris', 'ar-SA': 'منارة الضباب' },
   date: '2021-03-05',
   genres: [28, 35],
-  average: 7.24,
+  average: 7.238,
   votes: 312,
+  countries: ['FR', 'TN'],
+  imdb: 'tt9000001',
 };
-/** Action and comedy; 2021; 7.2; 250 votes and more. */
-const FOG_FACTS = { genres: 0b101, year: 122, rating: 72, votes: 6 };
+/** Action and comedy; 2021; what a search says of a film. */
+const FOG_FACTS: TmdbFacts = {
+  ...{ genres: 0b101, year: 122, rating: 7238, votes: 312 },
+  ...{ language: 'en', countries: [], tmdbId: 2_000_000_001, imdbId: 0 },
+};
+/** What its own answer says besides. */
+const WHOLE_FOG: TmdbFacts = { ...FOG_FACTS, countries: ['TN', 'FR'], imdbId: 9_000_001 };
 
 describe('without a number: one film of the same words and the same year', () => {
   it('gives its genres, its year and its rating, for one request', async () => {
@@ -58,7 +67,9 @@ describe('without a number: one film of the same words and the same year', () =>
       { kind: 'series', year: 2021 },
       ['en'],
     );
-    expect(facts).toEqual({ ...FOG_FACTS, genres: (1 << 7) | (1 << 12) });
+    // And it has the countries at once.
+    const genres = (1 << 7) | (1 << 12);
+    expect(facts).toEqual({ ...FOG_FACTS, genres, countries: ['TN', 'FR'] });
     expect(asked).toEqual([
       '/3/search/tv?query=Fog+over+Brumeval&first_air_date_year=2021&language=en-US',
     ]);
@@ -161,7 +172,7 @@ describe('without a number: one film of the same words and the same year', () =>
     const plain: Invented = { ...FOG, original: 'Larkhollow', titles: {} };
     for (const film of [other, plain]) {
       const { facts } = await ask([film], 'It: Larkhollow', { year: 2021 }, ['en']);
-      expect(facts, film.original).toEqual(FOG_FACTS);
+      expect(facts, film.original).toEqual({ ...FOG_FACTS, tmdbId: film.id });
     }
     // Both are there: which of the two it is, nobody can say.
     const both = await ask([other, plain], 'It: Larkhollow', { year: 2021 }, ['en']);
@@ -213,22 +224,22 @@ describe('with the provider’s number', () => {
 
   it('gives the facts for one request, its translations in it', async () => {
     const { asked, facts } = await ask([FOG], 'Fog over Brumeval', { year: 2021, tmdbId });
-    expect(facts).toEqual(FOG_FACTS);
+    expect(facts).toEqual(WHOLE_FOG);
     expect(asked).toEqual([`/3/movie/${tmdbId}?append_to_response=translations`]);
   });
 
   it.each(['Le Phare Gris', 'منارة الضباب'])(
     'knows it as %s, whatever its list says',
     async (title) => {
-      expect((await ask([FOG], title, { year: 2021, tmdbId }, ['en'])).facts).toEqual(FOG_FACTS);
+      expect((await ask([FOG], title, { year: 2021, tmdbId }, ['en'])).facts).toEqual(WHOLE_FOG);
     },
   );
 
   it('believes the title alone when the provider gives no year', async () => {
-    expect((await ask([FOG], 'Le Phare Gris', { tmdbId })).facts).toEqual(FOG_FACTS);
+    expect((await ask([FOG], 'Le Phare Gris', { tmdbId })).facts).toEqual(WHOLE_FOG);
     // Not even TMDB has a date yet.
     const soon = await ask([{ ...FOG, date: '' }], 'Le Phare Gris', { tmdbId });
-    expect(soon.facts).toEqual({ ...FOG_FACTS, year: 0 });
+    expect(soon.facts).toEqual({ ...WHOLE_FOG, year: 0 });
   });
 
   it('nothing for a wrong number, though its film is of the same year', async () => {
@@ -238,13 +249,33 @@ describe('with the provider’s number', () => {
       tmdbId: 77,
     });
     expect(facts).toBeNull();
-    // Nor is the title searched for.
+    // Its name is another question (answer.ts).
     expect(asked).toHaveLength(1);
   });
 
-  it('nothing when the year is another one', async () => {
-    const { facts } = await ask([FOG], 'Fog over Brumeval', { year: 2020, tmdbId });
-    expect(facts).toBeNull();
+  it('believes a year beside ours, and none further (K6)', async () => {
+    for (const year of [2020, 2022]) {
+      const { facts } = await ask([FOG], 'Fog over Brumeval', { year, tmdbId });
+      expect(facts, String(year)).toEqual(WHOLE_FOG);
+    }
+    for (const year of [2019, 2023]) {
+      expect((await ask([FOG], 'Fog over Brumeval', { year, tmdbId })).facts).toBeNull();
+    }
+    // Nor one that TMDB doesn't have.
+    const soon = { ...FOG, date: '' };
+    expect((await ask([soon], 'Fog over Brumeval', { year: 2021, tmdbId })).facts).toBeNull();
+  });
+
+  it('a show of each year has the year in its title: the one beside is another show (K6)', async () => {
+    const gala = (year: number): Invented => ({
+      ...{ id: 90, original: `Gala Night ${String(year)}`, date: `${String(year)}-12-31` },
+    });
+    const ours = { year: 2023, tmdbId: 90 };
+    expect((await ask([gala(2024)], 'Gala Night 2023', ours)).facts).toBeNull();
+    expect((await ask([gala(2023)], 'Gala Night 2023', ours)).facts).toMatchObject({ year: 124 });
+    // Without a year in TMDB's title nothing says that it isn't ours.
+    const plain = { ...gala(2024), original: 'Gala Night' };
+    expect((await ask([plain], 'Gala Night 2023', ours)).facts).toMatchObject({ year: 125 });
   });
 
   it('nothing for a series’ number on a film, whether a film has it or not', async () => {
@@ -254,8 +285,91 @@ describe('with the provider’s number', () => {
     expect((await ask([show], 'Fog over Brumeval', extra)).facts).toBeNull();
     expect((await ask([show, film], 'Fog over Brumeval', extra)).facts).toBeNull();
     const asShow = await ask([show, film], 'Fog over Brumeval', { ...extra, kind: 'series' });
-    expect(asShow.facts).toEqual(FOG_FACTS);
-    expect(asShow.asked).toEqual(['/3/tv/88?append_to_response=translations']);
+    expect(asShow.facts).toEqual({ ...WHOLE_FOG, tmdbId: 88 });
+    expect(asShow.asked).toEqual(['/3/tv/88?append_to_response=translations%2Cexternal_ids']);
+  });
+});
+
+describe('where it was made (CMP-08)', () => {
+  const { id: tmdbId } = FOG;
+  const ofFilm = async (more: Partial<Invented>) =>
+    (await ask([{ ...FOG, ...more }], 'Fog over Brumeval', { tmdbId })).facts;
+
+  it('the Arab countries come first, a Gulf one after the others, two in all (K1)', async () => {
+    for (const [countries, kept] of [
+      [
+        ['FR', 'AE', 'EG'],
+        ['EG', 'AE'],
+      ],
+      [
+        ['US', 'GB', 'FR'],
+        ['US', 'GB'],
+      ],
+      [
+        ['SA', 'SY', 'LB'],
+        ['SY', 'LB'],
+      ],
+      [['FR', 'FR'], ['FR']],
+    ] as const) {
+      expect(await ofFilm({ countries }), countries.join()).toMatchObject({ countries: kept });
+    }
+  });
+
+  it('those who made it count when the title itself has no country', async () => {
+    expect(await ofFilm({ countries: [], makers: ['FR', 'TN'] })).toMatchObject({
+      countries: ['TN', 'FR'],
+    });
+    expect(await ofFilm({ countries: ['EG'], makers: ['FR', 'TN'] })).toMatchObject({
+      countries: ['EG'],
+    });
+    expect(await ofFilm({ countries: [], makers: [] })).toMatchObject({ countries: [] });
+  });
+
+  const arabic: Invented = {
+    ...{ ...FOG, language: 'ar', countries: ['EG'], titles: {}, original: 'منارة الضباب' },
+  };
+  const byName = (film: Invented) => ask([film], film.original, { year: 2021 }, ['ar']);
+
+  it('an Arabic film found by its name is asked about once more, for its region (K2)', async () => {
+    const { asked, facts } = await byName(arabic);
+    expect(facts).toMatchObject({ language: 'ar', countries: ['EG'], imdbId: 9_000_001 });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toBe(`/3/movie/${tmdbId}?`);
+    // So is one without a language, whose country is all there is to go by.
+    const silent = await byName({ ...arabic, language: 'xx', countries: ['IN'] });
+    expect(silent.facts).toMatchObject({ language: 'xx', countries: ['IN'] });
+    expect(silent.asked).toHaveLength(2);
+    // And nothing else is.
+    expect((await byName({ ...arabic, language: 'fr' })).asked).toHaveLength(1);
+  });
+
+  it('a series has its countries in the search already (K2)', async () => {
+    const show = { ...arabic, path: 'tv' as const };
+    const extra = { kind: 'series' as const, year: 2021 };
+    const { asked, facts } = await ask([show], show.original, extra, ['ar']);
+    expect(facts).toMatchObject({ language: 'ar', countries: ['EG'] });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('a failure of that second request is one of the whole question; a film that is gone isn’t', async () => {
+    const question = questionOf(
+      { kind: 'movie', name: arabic.original, title: arabic.original, year: 2021 },
+      [],
+    );
+    const { client } = clientOf([arabic]);
+    const then = (code: 'timeout' | 'not-found') => ({
+      get: (...[path, ...rest]: Parameters<typeof client.get>) =>
+        path.startsWith('search/')
+          ? client.get(path, ...rest)
+          : Promise.resolve({ ok: false, error: { code } } as const),
+    });
+    expect(question && (await lookUp(then('timeout'), question, never))).toMatchObject({
+      ok: false,
+    });
+    expect(question && (await lookUp(then('not-found'), question, never))).toMatchObject({
+      ok: true,
+      value: { language: 'ar', countries: [] },
+    });
   });
 });
 
@@ -285,12 +399,21 @@ describe('an answer that isn’t what the documentation says', () => {
       original_title: 'Fog',
       genres: [null, {}],
       translations: { translations: [3] },
+      origin_country: [7, 'France', 'fr'],
+      production_countries: [null, 'FR', { iso_3166_1: '' }],
+      original_language: 'English',
+      imdb_id: 'nm9000001',
+      vote_average: -1,
+      vote_count: -5,
     },
   ])('has fields missing or wrong, and the others count: %j', async (value) => {
     const client = { get: () => Promise.resolve({ ok: true, value } as const) };
     expect(numbered && (await lookUp(client, numbered, never))).toEqual({
       ok: true,
-      value: { genres: 0, year: 0, rating: 0, votes: 0 },
+      value: {
+        ...{ genres: 0, year: 0, rating: 0, votes: 0 },
+        ...{ language: '', countries: [], tmdbId: 7, imdbId: 0 },
+      },
     });
   });
 
@@ -313,29 +436,27 @@ describe('an answer that isn’t what the documentation says', () => {
 });
 
 describe('the votes', () => {
-  const votesOf = async (votes: number) => {
-    const { facts } = await ask([{ ...FOG, votes }], 'Fog over Brumeval');
+  const votesOf = async (votes: number, average = 7.238) => {
+    const { facts } = await ask([{ ...FOG, votes, average }], 'Fog over Brumeval');
     if (facts === null || facts === undefined || 'code' in facts) throw new Error('no facts');
     return facts;
   };
 
-  it('are kept as a class', async () => {
-    for (const [votes, step] of [
+  it('are kept as they are, up to what two bytes hold', async () => {
+    for (const [votes, kept] of [
       [0, 0],
-      [1, 1],
-      [9, 1],
-      [49, 3],
-      [50, 4],
-      [90_000, 9],
+      [49, 49],
+      [65_535, 65_535],
+      [90_000, MOST_VOTES],
     ] as const) {
-      expect((await votesOf(votes)).votes, String(votes)).toBe(step);
+      expect((await votesOf(votes)).votes, String(votes)).toBe(kept);
     }
   });
 
-  it('make a rating count from 50 on', async () => {
-    expect(VOTE_STEPS).toContain(VOTES_THAT_COUNT);
+  it('make a rating count from 50 on, in tenths, and one over 9.5 isn’t believed', async () => {
     expect(countedRating(await votesOf(49))).toBe(0);
     expect(countedRating(await votesOf(50))).toBe(72);
-    expect(countedRating({ rating: 72, votes: 255 })).toBe(0);
+    expect(countedRating(await votesOf(50, 9.9))).toBe(0);
+    expect(countedRating(await votesOf(50, 0))).toBe(0);
   });
 });
