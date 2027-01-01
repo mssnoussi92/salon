@@ -58,7 +58,7 @@ const NEVER = writable(false);
 const NO_NAME = writable<string | null>(null);
 
 /** Closes the sheet 10 s after the last press, finger or move of the mouse. */
-function useIdleClose(close: () => void): void {
+export function useIdleClose(close: () => void): void {
   const { clock } = useApp();
   const { engine } = useFocusEngine();
   useEffect(() => {
