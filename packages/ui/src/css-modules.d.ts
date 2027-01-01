@@ -4,3 +4,6 @@ declare module '*.module.css' {
   const classes: Readonly<Record<string, string>>;
   export default classes;
 }
+
+/** The Android build's own stylesheet, imported for its effect (shell/underlay/, AND-05a). */
+declare module '*/underlay.css';

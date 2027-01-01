@@ -723,6 +723,8 @@ UNVERIFIED: every line of this table, on every device, until there is an app to 
 4. **Sizes change while the app runs** (folding, turning, split screen): heights come from `--viewport-block-size`, margins from `--safe-area-*`, and nothing is measured once. No raw `100vh`.
 5. **Every screen has a state without the home server,** and what only an app can do (downloads, picture-in-picture) shows because the device says it can, never because it is Android.
 
+**Full screen in the app** *(2027-01-01, `AND-05a`)*. On a tablet the key of §4.11.4 gives the picture the page's whole window; Back puts a film's controls away, then leaves full screen, then the film. **A phone has no such key in the app:** its picture grows by turning the phone, and a page can't turn it there.
+
 ---
 
 ## 4. Screens and wireframes

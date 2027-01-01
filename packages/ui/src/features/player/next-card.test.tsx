@@ -344,4 +344,33 @@ describe('"Still watching?" after three episodes that started by themselves (AC3
     expect(dialog()).toBeNull();
     expect(card(p)).toContain(words(COUNTDOWN_SEC));
   });
+
+  it('so does the Back that leaves the full screen of the Android app (AND-05a)', async () => {
+    const slot = { element: null, under: { show: () => undefined } };
+    const p = await watching(1, { uiMode: 'touch', slot });
+    const layout = () =>
+      p.host.querySelector<HTMLElement>('section[data-layout]')?.dataset['layout'];
+    const small = layout();
+    p.act(() => p.button(playerEn['player.fullscreen']).click());
+    expect(layout()).not.toBe(small);
+    /** The episode's end, the next one, and its controls gone again. */
+    const goesOn = async (): Promise<void> => {
+      nearEnd(p);
+      p.clock.advance(COUNTDOWN_SEC * 1_000);
+      await settle();
+      plays(p);
+      await settle();
+      p.clock.advance(5_000);
+    };
+    await goesOn();
+    await goesOn();
+    expect(p.shown()).toBe(false);
+    p.press('back');
+    expect(layout()).toBe(small);
+    await goesOn();
+    await goesOn();
+    nearEnd(p);
+    expect(dialog()).toBeNull();
+    expect(card(p)).toContain(words(COUNTDOWN_SEC));
+  });
 });
