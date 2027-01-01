@@ -1,0 +1,120 @@
+# CMP-08: Films and series by the language they were made in, and by year
+
+| | |
+|---|---|
+| Release / milestone | v0.2 (07 §6, feature 2 of OD-33) |
+| Priority, size | M; L, in small pull requests (§5) |
+| Lane, author | L4 companion and L3 core (BE-2); TL for the contract; L6 (FE-3) for the screens |
+| Reviewer | A different agent for each; the TL for the contract |
+| Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
+| Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
+| Status | In progress (PR 1, the design) |
+
+## 1. Goal
+Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
+
+## 2. Acceptance criteria
+**US-74 AC1 to AC8** and **US-73 AC1 to AC5** (PRD §4, E4), not copied. As checks, each a test of its own name:
+
+*The cache and the match (PR 2)*
+- **K1** A film found by its number keeps, from one request: genres, year, rating, votes, original language, two countries, TMDB's number, IMDb's. A series too.
+- **K2** A film found by its name keeps what the search says. Only when that leaves the group or the region open (Arabic, or no language) is it asked a second time, by its TMDB number.
+- **K3** `answers.bin` of the release before: what was found serves at once and is asked once more; a "nothing" by name isn't asked again; a "nothing" by number is. The file stays byte for byte as it was while none of its records is 180 days old, and the code of before opens it.
+- **K4** No record of either file is older than 180 days after a night, whatever the key's state; taking the key away deletes both files.
+- **K5** A number that isn't confirmed (another title, a year two away, a 404) leads to a search by name when the title has a year, by the same rule as without a number. The two answers are remembered apart, so a second copy without a number costs nothing.
+- **K6** With a number, a year one beside the title's is accepted, and then only when the whole titles are the same: `Gala Night 2023` isn't `Gala Night 2024`.
+- **K7** The order: the title's own year is 2020 or later (films and series together, newest added first); then a number that isn't confirmed; then the rest, newest added first; at night only, what was asked 150 days ago. A pass that is stopped goes on where it was.
+
+*The index (PR 3)*
+- **K8** `originOf`: each language of ADR-0024's table gives its one group; the regions, two regions, the Gulf beside another, a country outside the Arab world, no country, no language.
+- **K9** The fallback: the tags and words of the lists; a subtitled, a dubbed and a "foreign" list never give Arabic; two lists give two groups; nothing said gives none.
+- **K10** The year: the title's own, then TMDB's, then the list's.
+- **K11** The score: under 50 votes none; the weight; a concert and a documentary none; a film whose genres are drama and music has one.
+- **K12** A file from before gets its two lists at the first stretch, without a build; a companion of before opens the new file, answers as it did, and keeps the lists when it writes the file again.
+- **K13** A fact of more than 150 days leaves the file at the next stretch, its group and its score with it; the title then has the fallback.
+- **K14** The measure prints, by kind, how many titles are in each group, region and year or decade, TMDB's and the lists' apart; no title, list, account or host; a number under 10 is `<10`, others to the ten.
+
+## 3. Contracts and types
+**The requests** (TMDB's API version 3; its public documentation, read on 2027-01-01). Those of `CMP-06` §3, with these fields more:
+
+| When | Request | Read besides |
+|---|---|---|
+| A film's number | `GET /3/movie/{id}?append_to_response=translations` | `original_language`, `origin_country[]`, `production_countries[].iso_3166_1`, `id`, `imdb_id` |
+| A series' number | `GET /3/tv/{id}?append_to_response=translations,external_ids` | The same, but `external_ids.imdb_id` |
+| A film's name | `GET /3/search/movie?…` | `id`, `original_language`. It has no country |
+| … found, and Arabic or of no language | `GET /3/movie/{id}` | As with its number |
+| A series' name | `GET /3/search/tv?…` | `id`, `original_language`, `origin_country[]` |
+
+**`titles.bin`** (`SALTMDB2`), beside `answers.bin`: the same header of 16 bytes (format, count, CRC-32), then 32 bytes a record, the smallest byte first:
+
+| At | Bytes | What |
+|---|---|---|
+| 0 | 8 | A hash of the question, the same as `CMP-06`'s |
+| 8 | 2 | The day, since 1970 |
+| 10 | 2 | Genres, a bit each |
+| 12 | 1 | 1 found, 2 nothing sure; 3 and 4 the same, taken from `answers.bin` |
+| 13 | 1 | The year, since 1899 |
+| 14 | 2 | The rating, in hundredths |
+| 16 | 2 | Votes, 65,535 at most |
+| 18 | 2 | The original language, two letters |
+| 20 | 4 | Two countries, two letters each: Arab ones first, a Gulf one after the others |
+| 24 | 4 | TMDB's number |
+| 28 | 4 | IMDb's number, without its `tt`; 0: not known |
+
+**The index file** (`search-index/DESIGN.md` §5), format 2: two optional lists, **not** in `FACT_LISTS`, so that a file without them is whole. `origins`, 2 bytes: bits 0 to 7 the groups (`ar fr en turkish asian indian spanish other`), bits 8 to 12 the regions (`egypt tunisia gulf levant`, another Arab country). `scores`, 2 bytes, hundredths. `tmdbFilled` gets two marks: 8, the origin is TMDB's; 16, the score is.
+
+**For the screens, proposed here, frozen by PR 4** (TL, `core/ports/companion.ts` and its schema):
+```ts
+type OriginGroup = 'ar' | 'fr' | 'en' | 'turkish' | 'asian' | 'indian' | 'spanish' | 'other'; // domain/salon
+type ArabRegion = 'egypt' | 'tunisia' | 'gulf' | 'levant';
+interface SmartWhere { /* … */ readonly origins?: readonly OriginGroup[]; readonly regions?: readonly ArabRegion[] }
+interface TitlesRequest { /* … */ readonly order?: 'added' | 'top' } // 'top': 500 titles at most
+interface TitlesPage { /* … */ readonly scores?: readonly number[] } // with 'top': to join pages, never kept
+// POST /api/v1/index/<indexId>/shelves: the rail of one kind, in one answer
+interface ShelvesRequest { kind; excludeCategoryIds; includeAdultItems; where: Pick<SmartWhere, 'genres' | 'ratingMin' | 'languages'> | null }
+interface Shelves { isSorted: boolean; builtAt: string; counts: { origin: OriginGroup | 'unsaid'; region?: ArabRegion; years: Record<string, number> }[] }
+// years['0']: not known. Counts are of one account: "there are some", never added up on a screen.
+// ServerCapabilities.features.titleOrigins: false when a companion doesn't say it
+```
+
+## 4. Doc sections that apply
+ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion/src/modules/search-index/DESIGN.md` §5, §7; ADR-0011 decision 6.
+
+## 5. The pull requests
+| PR | What | Lane | Waits for |
+|---|---|---|---|
+| **1** | This design | BE-2 | Nothing |
+| **2** | **The cache, the match, the order of the pass:** K1 to K7. The pass asks about every film and series. Useful alone: once it is on the server, the long pass starts; the files get what they get today, for more titles | L4, BE-2 | Nothing (stands on 1) |
+| **3** | **The index files and the measure:** `core/domain/salon/origins.ts` (the tables, pure), the two lists, K8 to K14. Then the orchestrator counts, and the tables are corrected before a screen shows them | L3, L4, BE-2 | 2 |
+| 4 | The contract above, and the mock's answers | TL | The count of 3 |
+| 5 | The companion's two routes, `titleOrigins: true`, the benchmark | L4 | 4 |
+| 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
+| 7 | 05's rules for this rail with pictures, then the screens: the TV first | L6, L5 | 6 |
+
+## 6. Dependencies
+`CMP-06` (merged), the key on the home server (there since 2026-12-25). No new dependency, no change of the firewall or of the server's files: `salon-tmdb-key --remove` and the backup's exceptions work on the whole folder.
+
+## 7. Files
+PR 2: `server/companion/src/modules/tmdb/`, `search-index/fill-file.ts`, `bench/film-*`. PR 3: `packages/core/src/domain/salon/origins*`, `search-index/`, `bench/tmdb-share*`, `infra/runbook/v0.2/M1-tmdb-share.sh` (one file more that the measure may read; L1 is told). Not touched: `packages/ui`, `platform-android`, `apps/`.
+
+## 8. Test plan
+Vitest with the mock TMDB and **invented titles and countries' answers only**: TMDB's data is never given to an agent (ADR-0024 §9). `cache.test.ts` keeps a file written by the format before, as bytes. On the build container: `pnpm companion:films` with 400,000 answers in the cache.
+
+## 9. Budgets
+| What | Limit | Today |
+|---|---|---|
+| The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept |
+| A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10 |
+| `titles.bin` | 64 MB, else it is refused | about 13 MB expected |
+| Requests | one at a time, 4 a second, none during a build | the same |
+
+## 10. Privacy and safety
+As `CMP-06` §7: a title, its year or a number leaves the house, no account, no provider. The log has counts only. Nothing of TMDB's goes to a device but the order of the Top 500, in memory.
+
+## 11. Open questions
+- The tables of ADR-0024 §1.1 (Urdu and Bengali under Indian, Jordan and Palestine in no region) and the weight of §1.3: **the owner**, once the measure has counted.
+- IMDb's ratings in place of TMDB's (ADR-0024 §9.1): **the owner**. Not recommended.
+- How many of the unconfirmed numbers the search by name finds, and how long the pass really takes: UNVERIFIED until it has run.
+
+## 12. Out of scope
+Correcting a wrong match by hand (07 §6.2 row 3); the cast (the next feature, with its own request); a film's page; Live TV.

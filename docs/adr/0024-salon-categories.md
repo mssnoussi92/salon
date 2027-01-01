@@ -1,8 +1,8 @@
 # ADR-0024: Salon's own categories, a language and a theme over every account
 
-- **Status:** **Accepted** (2026-12-25), the design of `US-72` and `CMP-06`. What to do is the owner's decision ([OD-29 to OD-31](../decisions-log.md)); how is this ADR.
+- **Status:** **Accepted** (2026-12-25), the design of `US-72`, `CMP-06` and, since AM-77, `CMP-08`. What to do is the owner's decision ([OD-29 to OD-31, OD-33, OD-34](../decisions-log.md)); how is this ADR.
 - **Replaces,** as the way the sections open, the grouping by equal category keys (OD-14 item 4.2; ADR-0020 §4.2, §11.1), which stays as the view of the provider's categories.
-- **Related:** PRD US-72, US-73, US-64, US-67, US-69, US-71; ADR-0001 (item 5, amended by this one), ADR-0004 §5 and §7, ADR-0011, ADR-0019, ADR-0020; [smart categories](../../packages/core/src/app/smart/DESIGN.md), [cards](../../packages/core/src/app/sources/cards/DESIGN.md)
+- **Related:** PRD US-72, US-73, US-74, US-64, US-67, US-69, US-71; ADR-0001 (item 5, amended by this one), ADR-0004 §5 and §7, ADR-0011, ADR-0019, ADR-0020; [smart categories](../../packages/core/src/app/smart/DESIGN.md), [cards](../../packages/core/src/app/sources/cards/DESIGN.md)
 - **In code with it:** `packages/core/src/domain/salon` (the groups, the themes, their words) and `packages/core/src/app/salon` (an entry, the reading, the bounds). **UNVERIFIED** means that nobody has measured it. "A server" is a provider's; ours is always "the home server". A "list" is one category of one account.
 
 ## Context
@@ -33,6 +33,47 @@ What limits us: a device never holds a whole catalogue (rule 5); the TV has 1.35
 
 **One rule holds everything: each category that the household sees is in at least one Salon category, and one that it hides is in none.** An unknown name goes to "Others" of its language. A category of two languages or two themes is in both; when one of its languages is switched off, only in the other. **Films and series have two exceptions** *(OD-34, AM-76)*, since one who opens Arabic films looks for Arabic films. A list with subtitles is under "Subtitled" alone, whatever other language its name says. A list that is Arabic, or says no language, and whose name says that its films are from elsewhere (`أفلام أجنبية`, foreign films; `AR | Turkish`; Asian, Indian) isn't under Arabic nor "Language not said": it is under the other language that its name says too (`EN-AR | …`), else under "Other languages". Neither holds for a list dubbed into Arabic, nor for the subtitled one while "Subtitled" is off for its library: it is then with its language as before. No tag and no chip changes, so nothing is hidden or shown by it. When all its languages are off and the household showed the list by hand, it is in "Other languages".
 
+#### 1.1 Films and series: where a title was made *(OD-33, OD-34; AM-77)*
+A list says in which language one can watch a film; the owner wants it where it was **made**. So with the film database (§9) each film and each series also has an **origin**, known title by title, whatever list it is in. Live TV has none.
+
+- **Eight groups:** Arabic, French, English, Turkish, Asian, Indian, Spanish, and other. **Only the original language decides,** never the country: a French film shot in Morocco is French, one in English paid for by France is English. So a co-production is in one group. The table is data in `core/domain/salon`:
+
+| Group | TMDB's `original_language` |
+|---|---|
+| `ar` Arabic | `ar` |
+| `fr` French | `fr` |
+| `en` English | `en` |
+| `turkish` | `tr` |
+| `asian`, East and South-East Asia | `ja` `ko` `zh` `cn` (Cantonese, TMDB's own code) `th` `vi` `id` `ms` `tl` `jv` `su` `km` `lo` `my` `mn` `bo` |
+| `indian`, the whole subcontinent | `hi` `ta` `te` `ml` `kn` `bn` `mr` `pa` `gu` `or` `as` `sa` `ks` `sd` `ur` `ne` `si` |
+| `spanish`, Spain and Latin America | `es` `ca` `gl` `eu` |
+| `other` | Every other language: Italian, German, Portuguese, Persian, Kurdish… |
+| *By the country* | None, or `xx` ("no language"): the first country that the table knows, else the fallback below |
+
+- **Inside Arabic, four regions, by the country:** Egyptian (`EG`), Tunisian (`TN`), Khaliji (`SA` `AE` `QA` `KW` `BH` `OM`), Syrian and Lebanese (`SY` `LB`). TMDB's `origin_country` is read; when it is empty, `production_countries`.
+  - Any other Arab country (Morocco, Algeria, Iraq, Jordan, Palestine…) is kept as such: the title is in "Arabic" and in no region.
+  - **Two regions:** in both. **But a Gulf country beside another Arab one doesn't count:** it is nearly always the money or the broadcaster of an Egyptian or a Syrian work (a rule of ours, UNVERIFIED until the count of §8).
+  - Countries outside the Arab world change nothing: Tunisia with France is Tunisian.
+  - **No country:** the one that its list's name says (§3, 3). Else "Arabic" alone.
+- **The fallback, when TMDB isn't sure of the title or hasn't been asked yet: its lists' names.** Arabic, French and English by the language tags as today; Turkish, Asian, Indian and Spanish by a few words and codes of the same rules (`TR`, `Turkish`, `كوري`, `Bollywood`…). Two lists that say two groups: in both. Nothing said: no origin, and the title is under "Language not said".
+  - **A list with subtitles, one dubbed into Arabic, or one whose name says "foreign" never makes a title Arabic** (OD-34): it is in the other group that the name says, else in none. So is a list that says Arabic and another origin (`AR | Turkish`): Turkish.
+  - **Known limit:** most films of a list `FR | ACTION` are dubbed American ones. TMDB knows nearly all of these; one that it doesn't know stands under French.
+- **Dubbed and subtitled lists keep their places.** "Subtitled" and "Dubbed into Arabic" answer another question, what one can watch, and stay entries of their own. In the groups above, such a copy is where its film was made, and **"available in French" and "available in Arabic" are filters by the copies' language** (the tags of today).
+- **One rule still holds everything:** each title that the household sees is in at least one of these groups or under "Language not said", and one that it hides is in none. Switching a language off hides its lists, as today; it hides no group.
+
+#### 1.2 The year *(AM-77)*
+One entry a year from 2020 to this year, by the home server's clock, then one a decade (2010 to 2019, 2000 to 2009…), and "Year not known" last.
+
+**Which year counts:** the title's own, which is the provider's field or the year its name ends with (OD-34); then TMDB's; then the one in its list's name. TMDB now goes before the list: a list `FILMS 2026` is often what came in 2026. The provider's own isn't corrected even where TMDB says another year: the card shows it, and a card under another year than its own would look wrong.
+
+#### 1.3 The Top 500 *(AM-77)*
+Films, and series, that the household's accounts have, by a weighted rating: **`score = (v × R + m × C) / (v + m)`**, R and v being TMDB's average and number of votes, **C = 6.5, m = 300 votes for films and 150 for series** (proposals, one line each in the code). Few votes draw a rating towards the middle, many leave it as it is.
+
+- **The minimum:** 50 votes to have a score at all (§9's limit for a rating). Above it, the weight does the rest: if the 500th stands near 7.6 (UNVERIFIED), a film rated 9.0 needs about 240 votes to be there and one rated 8.0 about 830. A rating over 9.5 isn't believed, as today.
+- **Left out:** a title whose genres are only documentary or music (concerts), a title marked adult, a title that TMDB isn't sure of. The provider's own rating isn't used: nobody knows who gave it.
+- **The same order inside a group** ("Arabic, best rated"), so that it isn't only American and Japanese films that are found by it.
+- **Why not IMDb's ratings:** §9.1.
+
 ### 2. The list on the screen: short, and one way between languages
 The rail stays **one list**, Arabic first, then French, then English. Each language is a heading, which takes no focus.
 
@@ -58,6 +99,23 @@ Adult (only when the household shows it) · Provider's categories
 - **A year in one language: Left on it, as everywhere.** The list then has "All languages" and those of the household that have that year; French gives the French films of 2025 (`movie/fr/2025`) in the place of that row, with its own genres under it. So French comedies of 2025 are Left, French, Comedy, and the rail keeps three years.
 - **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
+
+**Films and series, once the indexes know the origins** *(AM-77; the screens' own design, in 05, comes before their code)*:
+
+```
+Favourites · Top 500 · the household's own filters (US-64)
+ARABIC                  2027 · 2026 · … · 2020 · 2010-2019 · 2000-2009 · …   · Year not known
+                        Egyptian · Tunisian · Khaliji · Syrian and Lebanese: rows under the open entry, as the countries are
+FRENCH, ENGLISH, TURKISH, ASIAN, INDIAN, SPANISH, OTHER      the same, without the regions
+SUBTITLED, DUBBED INTO ARABIC, LANGUAGE NOT SAID
+what no year and no genre says: Ramadan, platforms, collections, 4K, concerts, sport, TV programmes
+Adult (only when the household shows it) · Provider's categories
+```
+- **The language first, then the year.** One language at a time is open on the rail, chosen with Left as above; the order of the three first is the household's setting, the others follow in this order.
+- **The genre, the rating and "available in" are filters** of the open entry, no longer entries: one filter row, whose choice stays when the year changes.
+- **An entry without a title isn't there,** whatever filter is on: the indexes count all of them in one answer (§6.1). What appears or goes while the pass runs does so at the next opening, as AM-71 says.
+- **More than twelve entries a language,** on purpose: eight years and about eight decades. They are in the order of time, so one knows where to go.
+- **Live TV keeps the rail above, unchanged.** So do films and series without the home server, without a key, or while their indexes have no origins yet: §1's groups and themes from the names, and the three years.
 
 ### 3. How a name is read
 1. **The language:** by `classifyCategory` and nothing else (ADR-0019). It also gives the words it didn't use. A list called `غير مترجم`, "not subtitled", isn't under "Subtitled" (AM-53): since AM-58 the language rules read that word themselves, so it has no such tag either.
@@ -143,6 +201,17 @@ One theme can gather over a hundred lists. **Nothing is read before the entry st
   - **The other devices:** before it asks, a device asks the home server how the indexes it knows are. One that another device has built since counts; a server with a build that runs is left alone. The home server runs one build at a time, and two devices with one login get the same one. **Known limit:** an account whose index this device has never known can't be asked about, so a second device may begin another account of a server on the same day. That is so with a home server from before AM-74 only: since then it holds the limit for the whole house, over its own restarts and the devices' (ADR-0011 §1).
   - One value in the code holds the answer.
 
+#### 6.1 Origins, years and scores in the index *(AM-77)*
+- **Two numbers a title more, 4 bytes,** beside the facts that the file has (rating, year, genres, languages: 5 bytes): `origins`, a bit for each of the eight groups and the five values of a region; `scores`, the weighted rating in hundredths, 0 for none. In memory with the others while an index is open: 4 bytes for each of 133,647 titles are 0.5 MB. They are optional lists, so the file's format stays 2 and no catalogue is built again for them: an older build passes over them.
+- **They are put in by the same step that puts TMDB's facts in** (§9), for every film and series and not only for those that lack something. It decides the fallback too, so a change of the table needs no request to TMDB and no build. A file says by the presence of `origins` whether its titles are sorted. After a catalogue is built again the step follows at once, from the cache; until then that index answers as today, and the device keeps the rail it has.
+- **"Arabic, Egyptian, 2023, drama, over 7" is one walk over these numbers,** 9 bytes a title, as a smart category is today (2 ms at P95, measured with five accounts). Only the 100 titles of the page are then read from the disk. Budgets: ADR-0011's, unchanged.
+- **What the screens ask for** (a contract pull request, `CMP-08` PR 4; the names are proposals):
+  - In a question for titles, `where` gains `origins` and `regions`. A year and a decade are `yearFrom` and `yearTo`, "available in" is `languages`, both there since US-64.
+  - `order: 'top'` gives the best scores first, 500 titles at most. Each account has its own index, so the device joins several answers: such a page has `scores`, one number a title, **to put the pages in order and for nothing else.** It stays in memory and is never kept (§9).
+  - One question for the whole rail: **how many titles are in each group, region and year,** with the filters that are on (`genres`, `ratingMin`, `languages`) and without the hidden lists. Years with none aren't in the answer, and the device makes the decades. With several accounts a count says "there are some": the same film is in several, so no sum is shown.
+  - `features.titleOrigins` says that a companion answers these. One that doesn't isn't asked.
+- **Home server off:** §2's last line. No card, favourite or place depends on it.
+
 ### 7. What stays, and what becomes one
 - **US-64's presets become entries of this list,** from the same table: "Top rated", "Dubbed into Arabic"; "Recent films in ‹language›" becomes that language's New arrivals, on Home too. The filters that the household makes itself stay as they are. One mechanism, one list, one setting: `smart.categories` gains the view, the order of the languages, and Salon's IDs among the hidden ones. No screen has written it yet.
 - **Untouched:** favourites, what is hidden or shown by hand, the content languages, the adult switch, the order chosen in a grid. All of them are about a provider's category or a title, and stay so. Salon keeps no order of categories today.
@@ -158,15 +227,29 @@ Nobody writes these rules from memory alone, and no agent reads a real name. `me
 The count also gives the lists and servers of each entry (is the bound of §5 right?) and tries the signals of §4.
 
 ### 9. TMDB (`CMP-06`)
-**The home server asks TMDB, never a device.** It fills the genre, the year and the rating that the provider leaves empty; it changes none that is there. Read on 2026-12-24 in TMDB's documents:
+**The home server asks TMDB, never a device.** It fills the genre, the year and the rating that the provider leaves empty; it changes none that is there. Since AM-77 it also says where a title was made and how good it is (§1.1, §1.3), for every film and series. Read on 2026-12-24 in TMDB's documents, and again on 2027-01-01:
 
 - **The terms:** free for non-commercial use; nothing kept over 6 months; everything deleted when the licence ends; its logo and its notice in the app; no use with an AI application, so no agent is given its data. About 40 requests a second at most, and a 429 to respect.
 - **What leaves the house:** a film's title, its year or its TMDB number, and the owner's key. No account, no provider, nothing about who watches. The key stays in a file on the server.
-- **Slowly, and at any hour for a first pass** (OD-31): one request at a time, 4 a second at most, not while an index is built. Titles never asked about are asked as soon as they are there; asking again after 150 days stays between 01:00 and 07:00. The five accounts measured have 133,647 films and series together (docs/09 §2.7): 9 h 17 at one request each, less for the titles that several accounts share, and twice that at two. First the films of the last three years without a genre, then the newest added.
-- **A match is sure or isn't made.** The provider's TMDB number is believed only when what it leads to has the same title, in one of the languages TMDB has it in, and the same year when the provider gives one. Without a number: one single answer with the same title and the same year, on one single page of results. Any doubt: nothing. The title is asked for in its own language, known by its letters, its name or its list, because TMDB gives a film back with its title in one language; when nothing says it, in English and then, if need be, in French (`CMP-06` §3).
-- **What is kept:** numbers only (genres, year, rating, the day), 16 bytes a title, so 2.1 MB for those five accounts; asked again after 150 days, deleted at 180. **The nightly backup leaves out** the key, these numbers and the index files, all of which can be made or typed again: a monthly copy would keep them past the six months. **They stay on the server:** a favourite keeps a copy of its film on the device for years, so a page never carries a TMDB fact, only the titles that it helped to find.
+- **Slowly, and at any hour for a first pass** (OD-31): one request at a time, 4 a second at most, not while an index is built. Titles never asked about are asked as soon as they are there; asking again after 150 days stays between 01:00 and 07:00. **How long** *(AM-77; counted on the owner's catalogues, numbers only)*: 291,640 different films and 110,350 series, of which 42,230 films have neither a number nor a year and can't be asked about. The origin needs about 275,000 requests, and the unconfirmed numbers below some 40,000 to 80,000 more: **20 to 26 hours** in all, once, a stretch of an hour after another. **The order:** films and series of 2020 and later, the newest added first; then those whose number isn't confirmed, by name; then the rest, the newest added first. What was asked long ago comes last, at night.
+- **A match is sure or isn't made.** The provider's TMDB number is believed only when what it leads to has the same title, in one of the languages TMDB has it in, and the same year when the provider gives one. **Or the year before or after it** *(AM-77)*: providers often have the year of another country's release, and the number and the title already agree. The title is then compared whole, its year included, so that the show of 2023 is never that of 2024. Without a number: one single answer with the same title and the same year, on one single page of results. **A number that isn't confirmed is no longer the end** *(OD-33, AM-77)*: the title is looked for by its name, by this same strict rule, as if it had no number. 35,080 films and 5,010 series are in that case. Any doubt: nothing. The title is asked for in its own language, known by its letters, its name or its list, because TMDB gives a film back with its title in one language; when nothing says it, in English and then, if need be, in French (`CMP-06` §3).
+- **What is kept** *(AM-77)*: numbers and codes only, all that later steps need, so that TMDB is asked once a title: the day, the genres, the year, the rating and the number of votes, the original language, two countries (the Arab ones first), TMDB's number and IMDb's. 32 bytes a title, so about 13 MB for the 400,000 titles of the household, in a file of its own, `titles.bin`. **Facts, not our groups:** another table of §1.1 is another walk over the files, not 20 hours of requests. Asked again after 150 days, deleted at 180.
+- **The answers there are** *(AM-77)*, `answers.bin`, 16 bytes a title, are read beside the new file, each with its own day, until the new ones take their place:
+  - *A title that was found:* its genres, year and rating serve at once. It is **asked once more,** because its language, its countries and its numbers were never kept.
+  - *Nothing sure, by name:* stays true, and isn't asked again before its 150 days.
+  - *Nothing sure, by the provider's number:* asked again, since the rule has changed.
+  - **A build from before still starts:** it has its own file, where the new one writes nothing and only deletes what is 180 days old, and it doesn't know the other. The old file goes with its last record, or with the licence. **The nightly backup leaves out** the key, these numbers and the index files, all of which can be made or typed again: a monthly copy would keep them past the six months. **They stay on the server:** a favourite keeps a copy of its film on the device for years, so a page never carries a TMDB fact, only the titles that it helped to find. **One exception** *(AM-77)*: a page of the Top 500 has the number by which it is ordered (§6.1), which the device never keeps nor shows. So with "Salon anywhere" too, what TMDB says is on the home server alone.
 - **No key: nothing of this runs.** The owner has it since 2026-12-25 and types it themselves, once, into a file on the home server that only the companion reads: it never passes through the repository, a transcript, a chat or an agent (`CMP-06` §5).
 - **Lost and taken away aren't the same.** Taken away, with the command that does it: the cache and the index files that hold its facts are deleted, and no backup has them. Lost, as after a restore or a rebuild of the container: nothing is asked, and the runbook, the log and Diagnostics say so.
+
+#### 9.1 IMDb's ratings: possible, not recommended *(AM-77)*
+The owner asked for a Top 500 by IMDb's ratings, whose terms were to be read first (OD-34). Read on 2027-01-01, on IMDb's own pages ("IMDb Non-Commercial Datasets", and the help page "Can I use IMDb data in my software?"):
+
+- **What there is:** files made for this, refreshed daily, at `datasets.imdbws.com`. The one with the ratings (`title.ratings.tsv.gz`) has IMDb's number, the weighted average and the number of votes of each title: 8.8 MB that day. Nothing else may be used: no copy of the site's pages, so not its Top 250 either.
+- **For whom:** personal and non-commercial use; a copy may be kept. But the data may not be altered, published again or used to make a database of films of any kind, "except for individual personal use"; the source must be named in IMDb's own words; and IMDb may take the permission back at any time.
+- **The doubt:** nothing there says whether a **household's** own server, which mixes these numbers with a provider's catalogue and runs software that anyone can read, is "individual personal use". It may well be. Nobody but IMDb can say.
+- **So TMDB's ratings make the list** (§1.3): its terms are already accepted, and it costs no request more. Its votes are fewer, mostly for older and for Arabic films: the order will differ from IMDb's.
+- **It stays an option, the owner's to take.** IMDb's number is kept for it from today, where it comes with an answer; for a film that was found by its name, one more request by its TMDB number gives it. It would then need: the file once a week, whole, so that nothing of the catalogue leaves the house; IMDb's line in About; a second third party in ADR-0001 item 5; **no change of the firewall** (the container's way out is open, 06 §4.8).
 
 ### 10. Where things are kept
 | Where | What |
@@ -175,13 +258,14 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 | The device, with the settings and the backup | The view, the order of the languages, the entries taken off the rail |
 | The device, in the cache | What each name says and the language that a list's own titles say, until a newer list takes their place, so that the next opening is drawn at once |
 | The page, in memory | Which accounts of a server have the same lists (§5.1) |
-| The home server | Genre bits in the index file, TMDB's numbers in a file of their own. Nothing of a household's entries, and never that two accounts belong together |
+| The home server | Genres, origins and scores in the index files, TMDB's facts in a file of their own. Nothing of a household's entries, and never that two accounts belong together |
 
-**Without the companion** (production today): the whole list from the names, for Live TV without any difference; for films the entries that names say, a year only where a list names it, no "Top rated", no genre under a year. **Without a key:** the provider's genres and those of the lists' names.
+**Without the companion** (production today): the whole list from the names, for Live TV without any difference; for films the entries that names say, a year only where a list names it, no "Top rated", no genre under a year. **Without a key:** the provider's genres and those of the lists' names; no origin, so the rail of the names (§2).
 
 ## Consequences
 - **Positive:** one list for all accounts, in the household's order; the same on every device; useful before the home server has anything; a new provider is read by the same rules on its first day.
 - **Negative:** a list in the wrong place, now and then; more requests than a single category when an entry is opened, bounded and once in 12 h; words to add for each provider's habits; Movies asks for an index nearly every day; Salon depends on a third party's terms for the genres.
+- **With the film database's origins** *(AM-77)*. *Positive:* an Arabic entry has Arabic films, whatever list a provider puts them in; a change of our table costs no request. *Negative:* a first pass of 20 to 26 hours, and again every five months, spread over the nights; a title that TMDB doesn't know, above all an Arabic series of a small channel, is where its list says; where TMDB is wrong about a language, so is Salon, and nobody can correct it yet (07 §6.2 row 3); about 35 MB more in the worker while a stretch runs (UNVERIFIED, measured in `CMP-08` PR 2).
 - **Amended here:** ADR-0001 item 5 (AM-49); 06 §8.1, the owner's one command. ADR-0011 has the genres from names since PR 5, `alsoIn`, `unsaid` and the genre counts since PR 4 (AM-52), and TMDB's numbers in the index with `CMP-06` PR 4 (AM-56), which also amends ADR-0010 (an outgoing call and its key). ADR-0019 and ADR-0007 are amended (AM-54). 05 §4.6, §4.7, §5.4 and §5.9 change with `UI-17` and `UI-15`.
 
 ## Alternatives considered
@@ -196,6 +280,10 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 - **Read every list of an entry at once:** rejected. It is a burst that a provider may refuse, for lists that nobody scrolls to.
 - **A match of titles close to each other, or without a year, in TMDB:** rejected. A wrong genre puts a film where nobody looks for it, and nobody corrects it.
 - **TMDB from the devices:** rejected. The key would be in every device, and TMDB would see what each screen shows. ADR-0019 had rejected it for the languages too; that stands: TMDB doesn't know the language of a provider's copy.
+- **The group kept in place of the language and the countries** *(AM-77)*: 1 byte for 6. Rejected: each change of §1.1 would be 20 hours of requests.
+- **The origin by the country** *(AM-77)*: rejected. TMDB's countries are those of the production companies, so many American films are British, French or Emirati ones too.
+- **The groups worked out on the device, from the original language in each page** *(AM-77)*: rejected. A device would keep TMDB's facts, and count nothing without reading everything.
+- **A new format of the index file** *(AM-77)*: rejected. Every catalogue would be built again, and a return to the release before would do it once more.
 - **TMDB's own lists of a year's films** (`/discover`), then look for them in the catalogue: kept for later. It finds what is well known; it says nothing of the rest.
 
 ## Amendments
@@ -221,3 +309,4 @@ The count also gives the lists and servers of each entry (is the bound of §5 ri
 | 2026-12-26 | §2: a language's heading stands inside its first row, so it is no stop and moves no row; Left on the rail is on Live TV first, on the TV and with a keyboard: Movies, Series and the player's list don't have it yet. | `US-72` PR 7 |
 | 2026-12-26 | §2: Movies and Series have Left too; from a year it goes to a language's first entry, and no language is "all". The heading is a key for a finger and the mouse. Under "Others" eight lists at most, then a row for the rest, and none that a country's row has. The player's list still has no languages. | `US-72` PR 9 |
 | 2026-12-26 | §1, §4, §6: of films and series, a list with subtitles is under "Subtitled" alone; an Arabic one, or one that says no language, whose name says that its films are from elsewhere leaves that place, for the household's language that it says too or for "Other languages"; no question to an index brings them back. | OD-34; AM-76 |
+| 2027-01-01 | §1.1 to §1.3: for films and series, the language a title was made in, four Arabic regions, a year or a decade, a Top 500. §2: their rail, the language first and then the year. §6.1: two numbers a title more in the index files, and what the screens will ask. §9: a number that isn't confirmed is followed by a search by name; a year beside the provider's is accepted with the number; what is kept, and what becomes of the answers there are; the order and the time of the pass. §9.1: IMDb's terms. | OD-33, OD-34; `CMP-08` PR 1; AM-77 |
