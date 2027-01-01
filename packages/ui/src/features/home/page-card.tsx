@@ -17,16 +17,13 @@ import { Icon } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
-import { openActionMenu, type ActionMenuSpec } from '../movie-detail/more-menu.tsx';
-import { clockOf } from '../player/time.ts';
+import { openActionMenu } from '../movie-detail/more-menu.tsx';
+import { CARD_MENU, useCardActions } from './card-actions.ts';
 import { NextContext, useCardAccount, useHomeModel } from './cards.tsx';
 import type { HomeModel } from './home-model.ts';
 import styles from './page.module.css';
 import { cardFacts, cardKey, chipsOf, isNext, type CardFacts } from './rows.ts';
 import type { ContinueItem } from './types.ts';
-
-/** The menu's focus ID: its trap, and the prefix of its actions'. */
-const CARD_MENU = 'home-continue';
 
 /** What a card, the window or the main key does: goes on with something begun, or plays the next episode. */
 export function goOn(model: HomeModel, item: ContinueItem): void {
@@ -34,52 +31,17 @@ export function goOn(model: HomeModel, item: ContinueItem): void {
   else model.resume(item);
 }
 
-/** A card's sheet (05 §4.5): Resume, From the start, Remove from Continue; a next episode has its series. */
+/** A card's sheet, from its ⋯ (05 §4.5). */
 export function useCardMenu(model: HomeModel): (item: ContinueItem) => void {
-  const { t } = useTranslator();
   const { overlays } = useApp();
   const mode = useUiMode();
+  const actionsOf = useCardActions(model);
   return (item) => {
-    const actions: ActionMenuSpec['actions'] = isNext(item)
-      ? [
-          {
-            key: 'play',
-            label: t('movie.play'),
-            icon: 'play',
-            onPress: () => model.playNext(item),
-          },
-          {
-            key: 'series',
-            label: t('home.card.series'),
-            icon: 'series',
-            onPress: () => model.openSeries(item),
-          },
-        ]
-      : [
-          {
-            key: 'resume',
-            label: t('movie.resume', clockOf(item.positionSec)),
-            icon: 'play',
-            onPress: () => model.resume(item),
-          },
-          {
-            key: 'startover',
-            label: t('home.card.startover'),
-            icon: 'refresh',
-            onPress: () => model.startOver(item),
-          },
-          {
-            key: 'remove',
-            label: t('home.card.remove'),
-            icon: 'close',
-            onPress: () => void model.remove(item),
-          },
-        ];
     openActionMenu(overlays, {
       id: CARD_MENU,
       title: cardFacts(item).title,
       sheet: mode === 'touch',
-      actions,
+      actions: actionsOf(item),
     });
   };
 }

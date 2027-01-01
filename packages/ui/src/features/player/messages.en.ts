@@ -172,6 +172,8 @@ export const playerEn = {
   'player.table.film.previous.short': 'Previous',
   'player.table.film.next.short': 'Next',
   'player.table.left': (time: string) => `${time} left`,
+  /** The seasons and episodes while one plays (US-34b; 05 §4.11.1): the key, and its sheet's title. */
+  'player.table.episodes': 'Episodes',
   'player.table.more': 'More',
   'player.table.category': 'In the same category',
   'player.table.season': (season: string) => `Season ${season}`,

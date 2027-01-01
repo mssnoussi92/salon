@@ -14,6 +14,10 @@
   line-height: var(--type-title-2-line);
 }
 
+.season {
+  margin-block-end: var(--space-3);
+}
+
 .list {
   position: relative;
   flex: 1 1 0;
