@@ -5,4 +5,5 @@ export * from './bridge/index.ts';
 export * from './http/index.ts';
 export * from './input/index.ts';
 export * from './lifecycle/index.ts';
+export * from './player/index.ts';
 export * from './server/index.ts';

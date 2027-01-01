@@ -46,12 +46,19 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 - **Keys of a channel:** H.264 pictures that aren't full ones (`non-IDR`) may start it, as in other players: many channels have no others. Closed captions of the American kind are listed only when a playlist names them.
 - **Subtitles:** Media3's `SubtitleView`. 100 % is its usual size (5.33 % of the picture's height). `lift` is from the rectangle's bottom; until the page says it, 8 % of the height. A file's own letter sizes are ignored.
 
+And for the page's side:
+- **A seek is always made in place,** a far one too: `media3` has no `canSeekInPlace`. The web opens the film again there, because the old token may be refused (`BUG-SEEK-1`); the app asks the provider's own address again anyway, one connection after the other, and keeps its decoders. If the provider refuses, the controller opens the film again at that place, as it did. `buffered` is there for the seek bar.
+- **What can't play isn't listed:** a sound or subtitles with `playable: false` are left out, so neither the person nor the preferred language can choose silence. A film with no sound that plays is shown without one; its badge says so before.
+- **A release waits 5 s at most** for `player.released`. After that the person gets words; the app's lock still opens nothing before the old connection is closed.
+- **The app that stops a film by itself** is an `aborted` error for the page, which starts again at its place if it is still there.
+- **Capability rows:** `withDeviceFacts(profile, facts)` puts the device's own decoders and sound outputs in the rows. On a TV, HEVC, VP9, AV1 and MPEG-2 need hardware; a phone needs it for MPEG-2 only. `.wmv`, `.asf` and RealMedia have no reader in Media3: another app, or another copy of the film, comes first.
+
 ## 4. Doc sections that apply
 ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11 (traps) · 05 §4.11 ("Subtitles the app draws").
 
 ## 5. Files and lane
 - **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `android.yml` (an input that writes the libraries' checksums again).
-- **b:** `packages/platform-android`, `core/capabilities/android-app.ts`. Its one line in `apps/web/src/android/platform.ts` waits for `AND-03`'s composition.
+- **b:** `packages/platform-android/src/player`, `core/capabilities/android-app.ts`, one line in `platform-web/package.json` (the engines' listeners, shared). The two calls in `apps/web/src/android/platform.ts` (the factory, `withDeviceFacts`) wait for `AND-03`'s composition.
 - **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
 
 ## 6. Dependencies
