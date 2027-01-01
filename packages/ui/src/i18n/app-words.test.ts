@@ -43,7 +43,8 @@ it.each([
 });
 
 it('French keeps its narrow no-break spaces (05 §7.6)', () => {
-  for (const [key, text] of Object.entries(fr)) {
-    if (typeof text === 'string') expect(text, key).not.toMatch(/[^\u202f][?!:;]/);
-  }
+  const wrong = Object.entries(fr).filter(
+    ([, text]) => typeof text === 'string' && /[^\u202f][?!:;]/.test(text),
+  );
+  expect(wrong).toEqual([]);
 });
