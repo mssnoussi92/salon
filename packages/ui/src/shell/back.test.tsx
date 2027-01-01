@@ -271,6 +271,20 @@ describe('the chain (03 §3.6; 05 §5.2)', () => {
     expect(s.toast()).toBe('');
   });
 
+  it('the Android app leaves from Home without a question, never from a screen above it (05 §5.2 row 10, J5)', async () => {
+    vi.stubEnv('SALON_ANDROID', '1');
+    const exit = vi.fn(() => true);
+    const s = await start({ exit });
+    await s.open('/grid');
+    s.handle('back');
+    expect(s.heading()).toBe('Home');
+    expect(exit).not.toHaveBeenCalled();
+    expect(s.handle('back')).toBe(true);
+    expect(exit).toHaveBeenCalledOnce();
+    expect(s.dialog()).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it('when the page can’t go (Salon opened the tab), a toast says the next Back leaves', async () => {
     const s = await start({ exit: () => false });
     s.handle('back');

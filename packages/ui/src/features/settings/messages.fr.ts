@@ -154,8 +154,9 @@ export const settingsFr = {
   'settings.import.notsalon': 'Ce fichier n’est pas une sauvegarde de Salon. Rien n’a été modifié.',
   'settings.import.toolarge':
     'Ce fichier dépasse 5\u00a0Mo, trop pour une sauvegarde de Salon. Rien n’a été modifié.',
-  'settings.import.newerfile':
-    'Cette sauvegarde vient d’une version plus récente de Salon. Rien n’a été modifié. Rechargez Salon, puis réessayez.',
+  'settings.import.newerfile': import.meta.env.SALON_ANDROID
+    ? 'Cette sauvegarde vient d’une version plus récente de Salon. Rien n’a été modifié. Mettez Salon à jour, puis réessayez.'
+    : 'Cette sauvegarde vient d’une version plus récente de Salon. Rien n’a été modifié. Rechargez Salon, puis réessayez.',
   'settings.import.damaged':
     'Cette sauvegarde de Salon est abîmée ou incomplète. Rien n’a été modifié.',
   'settings.backup.favourites': (n: number) =>

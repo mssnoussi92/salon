@@ -466,6 +466,8 @@ export interface HomeOptions extends LibraryContent {
   readonly seriesDetails?: readonly SeriesDetail[];
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
   readonly household?: HouseholdParts;
+  /** What leaves Salon: the platform's exit. */
+  readonly exit?: () => boolean;
   /** The expiry line at the top of Home (US-09), as the root hands it. */
   readonly expiry?: ExpiryLineSlot;
   /** In a real browser, which lays the page out: no stand-in for its boxes (page.browser.test.tsx). */
@@ -592,6 +594,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     address: { read: () => '', write: () => undefined },
     engine,
     focus: engineFocusKeeper(engine, document),
+    ...(options.exit === undefined ? {} : { exit: options.exit }),
     services: {
       catalogue: catalogue.service,
       ...(options.noLibrary === true ? {} : { library: library.service }),

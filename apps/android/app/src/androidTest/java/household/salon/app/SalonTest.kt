@@ -44,11 +44,9 @@ class SalonTest : InTheApp() {
         shell("logcat -G 8M")
         shell("logcat -c")
         Log.i("SalonTest", "the start of Salon's noise")
-        val device = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
-        val ui = if (device.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) "tv" else "touch"
 
-        // The Welcome of a device without an account. Its layout is the one that `hello.ok` asked for.
-        press("Add an account")
+        addAnAccount()
+        // The layout is the one that `hello.ok` asked for.
         assertEquals(ui, js("document.documentElement.dataset.ui"))
         signIn(provider.address)
         press("Movies")
@@ -70,7 +68,7 @@ class SalonTest : InTheApp() {
     /** As a person does it. The page is not clear yet (AND-05a): what is looked at is the app and the provider. */
     @Test
     fun playsAFilmThenAChannelAndBackLetsGoOfThem() {
-        press("Add an account")
+        addAnAccount()
         signIn(films.address)
         press("Movies")
         eventually("the film", 60) { press("Invented Film", INSIDE) }
@@ -105,6 +103,17 @@ class SalonTest : InTheApp() {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         Thread.sleep(1500)
     }
+
+    private val ui by lazy {
+        val device = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+        if (device.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) "tv" else "touch"
+    }
+
+    /**
+     * The Welcome of a device without an account. On a TV its first key is the phone's, home server or
+     * not (05 §4.12.5): this is the second.
+     */
+    private fun addAnAccount() = press(if (ui == "tv") "Type it here" else "Add an account")
 
     private fun signIn(server: String) {
         eventually("the form") { js("document.querySelectorAll('input').length") as Int >= 3 }

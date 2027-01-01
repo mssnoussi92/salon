@@ -52,7 +52,7 @@ const WEB: Variant = {
   dir: 'web',
   base: (buildId) => `/r/${buildId}/`,
   classNames: 'class-names.json',
-  // The literal drops what it guards: the web's files have nothing of the app's.
+  // The literal drops what it guards: the web's files have nothing of the app's (ui/src/assets.d.ts).
   define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
 };
 

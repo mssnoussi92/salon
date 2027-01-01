@@ -55,7 +55,11 @@ export interface SearchModel extends ScreenModel {
   open(kind: CatalogueKind, card: SearchCard): void;
   /** Where the page stands, written by the view; what Back brings back. */
   readonly place: { top: number };
+  /** The Android app without a home server: to the page where its address is typed. */
+  readonly typeServer?: () => void;
 }
+
+const toServer = (ctx: AppContext, path: string) => () => void ctx.navigation.navigate(path);
 
 export function createSearchModel(
   ctx: AppContext,
@@ -185,6 +189,8 @@ export function createSearchModel(
       lists?.cardMemory.note(card);
       (kind === 'movie' ? deps.movies : deps.series).open(ctx.navigation, item, accountId);
     },
+    ...(import.meta.env.SALON_ANDROID &&
+      deps.server !== undefined && { typeServer: toServer(ctx, deps.server) }),
     snapshot: (): SearchSnapshot => ({
       view: view.get(),
       part: part.get(),

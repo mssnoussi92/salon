@@ -16,9 +16,10 @@ export const shellFr = {
   'shell.update.sentence':
     'Une nouvelle version de Salon est prête. Rechargez pour ouvrir cet écran.',
   'shell.start.failed': 'Salon ne peut pas démarrer',
-  'shell.start.failed.sentence':
-    'Une partie de l’application n’a pas démarré sur cet appareil. Rechargez la page ; si cela se reproduit, redémarrez le navigateur.',
-  'shell.start.reload': 'Recharger',
+  'shell.start.failed.sentence': import.meta.env.SALON_ANDROID
+    ? 'Une partie de Salon n’a pas démarré sur cet appareil. Redémarrez Salon\u202f; si cela se reproduit, redémarrez l’appareil.'
+    : 'Une partie de l’application n’a pas démarré sur cet appareil. Rechargez la page ; si cela se reproduit, redémarrez le navigateur.',
+  'shell.start.reload': import.meta.env.SALON_ANDROID ? 'Redémarrer Salon' : 'Recharger',
   // A narrow no-break space (U+202F) before the question mark (05 §7.6, French typography).
   'shell.leave.title': 'Quitter Salon\u202F?',
   'shell.leave.stay': 'Rester',

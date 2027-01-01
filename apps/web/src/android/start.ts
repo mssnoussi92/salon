@@ -10,7 +10,7 @@ import type { DataWorkerPort } from '@salon/core/worker';
 import { MEDIA3_TIMINGS, createNativeBridge, listenForAborts } from '@salon/platform-android';
 import { createWebClock } from '@salon/platform-web';
 import { startApp, type App, type AppParts, type Browser } from '../app.ts';
-import { enterApp } from './platform.ts';
+import { enterApp, homeServer } from './platform.ts';
 import { showStartFailure } from './start-failure.ts';
 
 export interface AndroidPage {
@@ -48,6 +48,7 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
       },
       createPlaybackController: (deps) =>
         createPlaybackController({ ...deps, timings: MEDIA3_TIMINGS }),
+      homeServer: homeServer(() => browser.location.reload()),
       ...(page.storage === undefined ? {} : { storage: page.storage }),
     });
     if (app !== undefined) bridge.logTo(app.log);
