@@ -134,8 +134,9 @@ class SalonTest : InTheApp() {
     }
 
     private fun playsThenLeaves(way: String) {
-        eventually("$way plays", 60) { look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 } }
-        assertTrue("${films.asked}", films.asked.last().startsWith(way))
+        // The screen is kept on from the moment the player tries, before the provider is asked.
+        eventually("$way is asked", 60) { films.asked.lastOrNull()?.startsWith(way) == true }
+        eventually("$way plays", 60) { isScreenKeptOn() }
         assertEquals(View.VISIBLE, look { it.stage.visibility })
         // The channel's file is a few seconds long, then the page covers it.
         if (way.startsWith("movie/")) eventually("the film is seen through the page") { colours() > 4 }
@@ -149,7 +150,10 @@ class SalonTest : InTheApp() {
             Thread.sleep(1500)
         }
         assertEquals(0, films.open)
+        assertEquals("the screen is still kept on for $way", false, isScreenKeptOn())
     }
+
+    private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
     /** How many clearly different colours the screen has on a line across the film's place, over the controls. */
     private fun colours(): Int {
