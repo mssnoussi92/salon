@@ -62,9 +62,7 @@ class BridgeTest : InTheApp() {
     @Test
     fun aPageLoadedAgainStartsFromNothing() {
         openAndGreet()
-        openCheckPage()
-        page().web.let { web -> web.post { web.reload() } }
-        eventually("the page is a new one") { js("typeof heard") == "undefined" && js("document.readyState") == "complete" }
+        reload()
         listen()
         say("{ type: 'library.load', id: 1 }")
         eventually("an answer") { heard() == "error not-ready" }

@@ -2,6 +2,7 @@ package household.salon.app
 
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CompletableFuture
@@ -57,10 +58,19 @@ abstract class InTheApp {
 
     /** The inert page of src/check, once its document is there. */
     protected fun openCheckPage() {
+        showCheckPage { it.loadUrl("$PAGE_ORIGIN/check/page.html") }
+    }
+
+    /** The check page again, as a page that reloads itself does. */
+    protected fun reload() = showCheckPage { it.reload() }
+
+    private fun showCheckPage(how: (WebView) -> Unit) {
         val web = page().web
-        web.post { web.loadUrl("$PAGE_ORIGIN/check/page.html") }
+        // The same page may be there already, on its way out.
+        js("window.isOld = true; 0")
+        web.post { how(web) }
         eventually("the check page") {
-            js("location.pathname + document.title + document.readyState") == "/check/page.htmlcheckcomplete"
+            js("window.isOld + location.pathname + document.title + document.readyState") == "undefined/check/page.htmlcheckcomplete"
         }
     }
 
