@@ -30,7 +30,10 @@ class SalonTest : InTheApp() {
 
     @Test
     fun signsInAndListsTheCategoriesAndLogsNoLogin() {
+        // Room for the whole sign-in: the log is a ring, and an emulator's is small.
+        shell("logcat -G 8M")
         shell("logcat -c")
+        Log.i("SalonTest", "the start of Salon's noise")
         val device = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
         val ui = if (device.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) "tv" else "touch"
 
@@ -56,6 +59,8 @@ class SalonTest : InTheApp() {
             log = shell("logcat -d -b all")
             log.contains("the end of Salon's noise")
         }
+        // Without its start, a line with the login could be gone too.
+        assertTrue("the log lost its start", log.contains("the start of Salon's noise"))
         assertEquals(emptyList<String>(), log.lines().filter { it.contains("SALONUSER") || it.contains("SALONPASS") })
     }
 

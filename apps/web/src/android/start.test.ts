@@ -7,6 +7,7 @@ import {
   createFakeSalonNative,
   type FakeSalonNativeOptions,
 } from '@salon/test-fixtures/salon-native';
+import { NATIVE_ANSWER_MS } from '@salon/platform-android';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../accounts.test-support.ts';
 import type { App } from '../app.ts';
@@ -197,6 +198,43 @@ it('tries again when the app gives no answer it can read', async () => {
   expect(document.activeElement).toBe(key());
   key()?.click();
   expect(reload).toHaveBeenCalledTimes(1);
+});
+
+/** `hello.ok`, as an app that leaves one of the contract's fields out says it. */
+function unreadable(app: SalonNativePort): SalonNativePort {
+  const page: SalonNativePort = { onmessage: null, postMessage: (text) => app.postMessage(text) };
+  app.onmessage = ({ data }) => page.onmessage?.({ data: data.replace('"decoders"', '"other"') });
+  return page;
+}
+
+it('leaves by Back from "Salon can’t start" when `hello.ok` can’t be read', async () => {
+  const { native, root } = await start({}, 'en-GB', unreadable);
+  expect(root.textContent).toContain('Salon can’t start');
+  expect(native.left).toBe(false);
+  native.back();
+  await vi.waitFor(() => expect(native.left).toBe(true));
+});
+
+it('leaves by Back from "Salon can’t start" when `hello.ok` comes too late', async () => {
+  vi.useFakeTimers();
+  try {
+    let open = (): void => undefined;
+    const answered = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const started = start({}, 'en-GB', (bridge) => held(bridge, answered));
+    await vi.advanceTimersByTimeAsync(NATIVE_ANSWER_MS);
+    const late = await started;
+    expect(late.root.textContent).toContain('Salon can’t start');
+    open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(late.native.left).toBe(false);
+    late.native.back();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(late.native.left).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('sends to the app when it is opened outside it: words alone, and nothing is asked', async () => {

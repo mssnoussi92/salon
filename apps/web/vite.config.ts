@@ -52,6 +52,8 @@ const WEB: Variant = {
   dir: 'web',
   base: (buildId) => `/r/${buildId}/`,
   classNames: 'class-names.json',
+  // The literal drops what it guards: the web's files have nothing of the app's.
+  define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
 };
 
 export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig {

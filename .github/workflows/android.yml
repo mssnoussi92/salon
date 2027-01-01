@@ -2,6 +2,8 @@
 # ci.yml and never required: the web's pull requests don't wait for it. It holds no secret and signs
 # nothing real: "Salon" and "Salon staging" are built unsigned and not kept; the artifact is "Salon
 # check", with its own id and a key this run makes and throws away.
+# A change of shared code alone (packages/ui, packages/core, app.ts) starts no run, though SalonTest presses
+# keys by their words there: run it by hand, or the next Android pull request finds it (AND-07: nightly).
 name: Android
 
 on:
