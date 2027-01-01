@@ -16,7 +16,7 @@ import { toLightningCssTargets, viteTargets } from '@salon/tools/targets';
 import { buildStamp, versionJson } from '@salon/tools/version-json';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type ConfigEnv, type Plugin, type UserConfig } from 'vite';
 
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -35,7 +35,28 @@ function productVersion(): string {
  */
 const checks = { bundlerTimings: false };
 
-export default defineConfig(({ command }) => {
+/** Where the web build and the Android app's (vite.android.config.ts) differ. */
+export interface Variant {
+  /** Under dist/. */
+  readonly dir: string;
+  readonly base: (buildId: string) => string;
+  /** Beside dist/web, and so never deployed: what each short class name stands for. */
+  readonly classNames: string;
+  readonly plugins?: readonly Plugin[];
+  /** The data worker's bundle has its own. */
+  readonly workerPlugins?: () => readonly Plugin[];
+  readonly define?: (buildId: string) => Record<string, string>;
+}
+
+const WEB: Variant = {
+  dir: 'web',
+  base: (buildId) => `/r/${buildId}/`,
+  classNames: 'class-names.json',
+  // The literal drops what it guards: the web's files have nothing of the app's.
+  define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
+};
+
+export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig {
   // The buildId names the asset folder; the dev server needs none. The plugin adds the mode.
   const stamp =
     command === 'build'
@@ -46,16 +67,18 @@ export default defineConfig(({ command }) => {
   // US-54: the npm packages the app's and the data worker's bundles hold, with their licences.
   const listed = licences();
   // B11: class names of two characters; dist/class-names.json says where each one comes from.
-  const classNames = shortClassNames(repoRoot, `${repoRoot}dist/class-names.json`);
+  const classNames = shortClassNames(repoRoot, `${repoRoot}dist/${variant.classNames}`);
   // B1: from .browserslistrc, for the JS, the CSS minifier and the CSS Modules step alike.
   const targets = viteTargets();
 
   return {
     root: appRoot,
-    base: stamp === undefined ? '/' : `/r/${stamp.buildId}/`,
+    base: stamp === undefined ? '/' : variant.base(stamp.buildId),
+    define: variant.define?.(stamp?.buildId ?? 'dev') ?? {},
     customLogger: strict.logger,
     // No react → preact/compat aliases: the app uses Preact itself (04 §2.1).
     plugins: [
+      ...(variant.plugins ?? []),
       preact({ reactAliasesEnabled: false }),
       ...classNames,
       retryStyles(),
@@ -74,7 +97,7 @@ export default defineConfig(({ command }) => {
     // loads with the first lazy screen that uses it, before that screen's own stylesheet
     // (docs/briefs/CHORE-BUDGET-2.md §11: the cascade check).
     build: {
-      outDir: `${repoRoot}dist/web`,
+      outDir: `${repoRoot}dist/${variant.dir}`,
       emptyOutDir: true,
       // B1: from .browserslistrc; also the CSS target. Oxc lowers the syntax to Chromium 79.
       target: targets,
@@ -128,8 +151,13 @@ export default defineConfig(({ command }) => {
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
     worker: {
       format: 'iife',
-      plugins: () => (stamp === undefined ? [] : [listed.worker()]),
+      plugins: () => [
+        ...(variant.workerPlugins?.() ?? []),
+        ...(stamp === undefined ? [] : [listed.worker()]),
+      ],
       rolldownOptions: { checks },
     },
   };
-});
+}
+
+export default defineConfig((env) => appConfig(WEB, env));

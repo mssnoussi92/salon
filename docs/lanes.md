@@ -67,7 +67,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 | `apps/web/src/data-worker*` (the worker entry `data-worker.ts` and its tests, such as `data-worker.browser.test.ts`) | L2 BE-1 | | `CORE-07c` (#48). `main.ts`, which starts the worker, stays L5 |
 | `apps/web/vite.config.ts`, `apps/web/package.json` | L1 OPS (proposed) | | The build (`FND-07`). Not named in 07 §7.1; DL to confirm |
 | `apps/web/src/` (anything else) | L5 FE-1 (proposed) | | The composition root. Not named in 07 §7.1; today the OPS placeholder app (`FND-07`) |
-| `apps/android/`, `packages/platform-android/` (`AND-02`, `AND-03`; ADR-0021) | L7 PLT | BE-1 (`AND-03`: HTTP, databases) | Unsigned in CI, signed on the laptop |
+| `apps/android/`, `packages/platform-android/`, `apps/web/src/{android,platform}/`, `apps/web/vite.android.config.ts` (`AND-02`, `AND-03`; ADR-0021) | L7 PLT | BE-1 (`AND-03`: HTTP, databases) | Unsigned in CI, signed on the laptop |
 | `apps/webos/` (only under D-9) | L8 WOS | | |
 | `server/companion/` (v0.2) | L4 BE-1, BE-2 | | One sub-folder per module |
 | `e2e/` harness, `e2e/helpers/`, `playwright.config.ts` (`QA-03`) | L5 FE-1 | | Moved from L9 by OD-08 |

@@ -14,8 +14,8 @@
 // A finding names the file, the position and the rule, never the matched text: a real credential
 // or host must not reach a terminal or a CI log (AGENTS.md rules 2 and 12).
 //
-//   node tools/sec08-scan.ts            the build (dist/web and dist/companion, without the
-//                                       companion's node_modules) and the fixtures; build first
+//   node tools/sec08-scan.ts            the build (dist/web, dist/android and dist/companion, without
+//                                       the companion's node_modules) and the fixtures; build first
 //   node tools/sec08-scan.ts fixtures   the fixtures only (pnpm verify:fast, the pre-push hook)
 //   node tools/sec08-scan.ts dist       the build only
 //   node tools/sec08-scan.ts repo       every tracked file, privacy rules only (pnpm sec08:repo)
@@ -119,8 +119,11 @@ export const ALLOWED_IMAGES: readonly AllowedImage[] = [
 
 /** The app's own icons, by content: with ALLOWED_IMAGES, the only images a build may hold. */
 export const ICON_ROOTS: readonly string[] = ['apps/web/public', 'packages/ui/src/icons'];
-/** The web app and the companion server (CMP-01), whose node_modules are the lockfile's packages. */
-export const DIST_DIRS: readonly string[] = ['dist/web', 'dist/companion'];
+/**
+ * The web app, the Android app's page (AND-03) and the companion server (CMP-01), whose node_modules are
+ * the lockfile's packages.
+ */
+export const DIST_DIRS: readonly string[] = ['dist/web', 'dist/android', 'dist/companion'];
 export const FIXTURE_DIRS: readonly string[] = ['packages/test-fixtures'];
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git']);

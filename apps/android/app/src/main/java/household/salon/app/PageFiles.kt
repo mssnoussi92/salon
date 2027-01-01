@@ -35,8 +35,7 @@ internal class PageFiles(private val assets: AssetManager) {
         (if (url.scheme == "http") loader.shouldInterceptRequest(url) else null) ?: empty(404, "Not Found")
 
     private fun file(path: String): WebResourceResponse? {
-        // Vite's addresses are /r/<buildId>/assets/…; there is one build in the APK.
-        val name = path.replace(BUILD, "").ifEmpty { "index.html" }
+        val name = path.ifEmpty { "index.html" }
         if (name.split('/').any { it.startsWith(".") }) return null
         val type = TYPES[name.substringAfterLast('.', "")] ?: return null
         val body = try {
@@ -57,7 +56,6 @@ internal class PageFiles(private val assets: AssetManager) {
             "text/plain", "utf-8", status, reason, HEADERS, ByteArrayInputStream(ByteArray(0)),
         )
 
-        private val BUILD = Regex("^r/[^/]+/")
         private const val FOR_EVER = "public, max-age=31536000, immutable"
         private val HEADERS = mapOf(
             "Content-Security-Policy" to PAGE_CSP,
