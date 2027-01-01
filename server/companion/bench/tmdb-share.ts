@@ -330,7 +330,7 @@ function tableOf(name: string, tally: Tally): readonly string[] {
 
 const LOG_LINE = 'film database stretch ended';
 const REASONS = [
-  ...['done', 'hour', 'wait', 'failures', 'refused', 'disk', 'stopped'],
+  ...['done', 'hour', 'wait', 'failures', 'limited', 'refused', 'disk', 'stopped'],
   ...['broken-off', 'heap-limit'],
 ];
 const LOGGED = [

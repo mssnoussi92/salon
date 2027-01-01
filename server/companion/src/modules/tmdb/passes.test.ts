@@ -28,8 +28,7 @@ const endOf = (
   counts: Partial<StretchCounts> = {},
 ): StretchEnd => ({
   why,
-  failed: [],
-  failuresInRow: 0,
+  ...{ failed: [], failuresInRow: 0, waitsInRow: 0 },
   ...more,
   counts: { asked: 3, ...counts } as StretchCounts,
 });
@@ -102,13 +101,13 @@ describe('a pass starts', () => {
     expect(started).toEqual([
       {
         ...{ dir: '/index', cacheFile: '/tmdb/titles.bin', indexes: [A], token: TOKEN },
-        ...{ checkGenres: true, failed: [], failuresInRow: 0 },
+        ...{ checkGenres: true, failed: [], failuresInRow: 0, waitsInRow: 0 },
       },
     ]);
-    await end(endOf({ why: 'hour', failed: ['x'], failuresInRow: 2 }));
+    await end(endOf({ why: 'hour', failed: ['x'], failuresInRow: 2, waitsInRow: 1 }));
     expect(started).toHaveLength(2);
     // What failed isn't asked twice in a pass, and its failures go on counting.
-    expect(started[1]).toMatchObject({ failed: ['x'], failuresInRow: 2 });
+    expect(started[1]).toMatchObject({ failed: ['x'], failuresInRow: 2, waitsInRow: 1 });
     await end();
     expect(started).toHaveLength(2);
   });
@@ -166,7 +165,7 @@ describe('a pass starts', () => {
   it('a build at 01:00 only puts the night off', async () => {
     const { clock, passes, started, end } = setup();
     passes.open();
-    await end(endOf({ why: 'failures' }));
+    await end(endOf({ why: 'refused' }));
     await passes.pause();
     clock.pass(13 * HOUR);
     expect(started).toHaveLength(1);
@@ -176,7 +175,7 @@ describe('a pass starts', () => {
 });
 
 describe('a pass ends', () => {
-  it.each(['failures', 'refused', 'disk'] as const)(
+  it.each(['limited', 'refused', 'disk'] as const)(
     'with %s: a build gets what is known and asks nothing, and 01:00 asks again',
     async (why) => {
       const { clock, passes, started, lines, end } = setup();
@@ -221,10 +220,10 @@ describe('a pass ends', () => {
     expect(started[2]).toMatchObject({ token: TOKEN, failed: ['x'], failuresInRow: 1 });
   });
 
-  it('five failures and a long wait: 01:00 doesn’t ask before the wait is over', async () => {
+  it('five times “wait”, the last one long: 01:00 doesn’t ask before it is over', async () => {
     const { clock, passes, started, end } = setup();
     passes.open();
-    await end(endOf({ why: 'failures', waitMs: 15 * HOUR, failed: ['x'], failuresInRow: 5 }));
+    await end(endOf({ why: 'limited', waitMs: 15 * HOUR, failed: ['x'], failuresInRow: 5 }));
     clock.pass(13 * HOUR);
     expect(started[1]?.token).toBeUndefined();
     await end(endOf({}, { asked: 0 }));
@@ -232,10 +231,10 @@ describe('a pass ends', () => {
     expect(started[2]).toMatchObject({ token: TOKEN, failed: [], failuresInRow: 0 });
   });
 
-  it('five failures and a wait that ends by day: only 01:00 starts the next one', async () => {
+  it('five times “wait”, the last one over by day: only 01:00 starts the next one', async () => {
     const { clock, passes, started, end } = setup();
     passes.open();
-    await end(endOf({ why: 'failures', waitMs: HOUR, failuresInRow: 5 }));
+    await end(endOf({ why: 'limited', waitMs: HOUR, failuresInRow: 5 }));
     clock.pass(HOUR);
     expect(started).toHaveLength(1);
     clock.pass(12 * HOUR);
@@ -251,6 +250,92 @@ describe('a pass ends', () => {
     await closing;
     passes.resume(A);
     clock.pass(2 * DAY);
+    expect(started).toHaveLength(1);
+    expect(clock.waiting()).toBe(0);
+  });
+});
+
+describe('five failures in a row: the way may be cut', () => {
+  const MINUTE = 60_000;
+  const cut = (counts: Partial<StretchCounts> = { asked: 0 }, more = {}) =>
+    endOf({ why: 'failures', failed: ['x'], failuresInRow: 5, ...more }, counts);
+
+  it('goes on by itself after 5 minutes, then 15, then each hour, where it was', async () => {
+    const { clock, passes, started, lines, end } = setup();
+    passes.open();
+    await end(cut({ asked: 40 }));
+    for (const [at, minutes] of [5, 15, 60, 60].entries()) {
+      expect(lines.at(-1)).toMatchObject({
+        ...{ level: 'warn', fields: { why: 'failures', restMs: minutes * MINUTE } },
+      });
+      clock.pass(minutes * MINUTE - 1);
+      expect(started).toHaveLength(at + 1);
+      clock.pass(1);
+      expect(started).toHaveLength(at + 2);
+      expect(started.at(-1)).toMatchObject({ token: TOKEN, failed: ['x'], failuresInRow: 5 });
+      await end(cut());
+    }
+  });
+
+  it('an answer makes the next pause the shortest again', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(cut());
+    clock.pass(5 * MINUTE);
+    await end(cut());
+    clock.pass(15 * MINUTE);
+    expect(started).toHaveLength(3);
+    await end(cut({ asked: 900 }));
+    clock.pass(5 * MINUTE);
+    expect(started).toHaveLength(4);
+  });
+
+  it('a build meanwhile asks nothing, and one at the end of the pause only puts it off', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(cut());
+    await passes.pause();
+    passes.resume(A);
+    expect(started[1]?.token).toBeUndefined();
+    await end(endOf({}, { asked: 0 }));
+    await passes.pause();
+    clock.pass(5 * MINUTE);
+    expect(started).toHaveLength(2);
+    passes.resume();
+    expect(started[2]).toMatchObject({ token: TOKEN });
+  });
+
+  it('TMDB’s own wait is kept when it is the longer one', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(cut({ asked: 0 }, { waitMs: 20 * MINUTE, waitsInRow: 1 }));
+    clock.pass(20 * MINUTE - 1);
+    expect(started).toHaveLength(1);
+    clock.pass(1);
+    expect(started).toHaveLength(2);
+    expect(started[1]).toMatchObject({ token: TOKEN, waitsInRow: 1 });
+  });
+
+  it('a refused key or a full disk ends that too, and 01:00 begins a new pass', async () => {
+    for (const why of ['refused', 'disk'] as const) {
+      const { clock, passes, started, end } = setup();
+      passes.open();
+      await end(cut());
+      clock.pass(5 * MINUTE);
+      await end(endOf({ why }, { asked: 0 }));
+      clock.pass(6 * HOUR);
+      expect(started, why).toHaveLength(2);
+      clock.pass(7 * HOUR);
+      expect(started[2], why).toMatchObject({ token: TOKEN, failed: [], failuresInRow: 0 });
+    }
+  });
+
+  it('the companion stops: no try is left', async () => {
+    const { clock, passes, started, end } = setup();
+    passes.open();
+    await end(cut());
+    await passes.close();
+    clock.pass(DAY);
     expect(started).toHaveLength(1);
     expect(clock.waiting()).toBe(0);
   });

@@ -125,7 +125,7 @@ const stretch = (
   runStretch(
     {
       ...{ dir, cacheFile, indexes: files.all().map(([indexId]) => indexId) },
-      ...{ checkGenres: false, failed: [], failuresInRow: 0 },
+      ...{ checkGenres: false, failed: [], failuresInRow: 0, waitsInRow: 0 },
       ...order,
     },
     {
@@ -367,6 +367,18 @@ describe('a failure', () => {
     expect(numbers()).toEqual([3, 1, 2]);
   });
 
+  it('after five, one request tells whether the way is free', async () => {
+    await putIndex(files, A, films(4));
+    const down = tmdb({ before: () => ({ code: 'timeout' }) });
+    const last = { failed: [], failuresInRow: 5, waitsInRow: 0 };
+    const still = await stretch(down.client, last);
+    expect(still).toMatchObject({ why: 'failures', failuresInRow: 6, counts: { asked: 0 } });
+    expect(down.asked).toHaveLength(1);
+    const up = tmdb();
+    const end = await stretch(up.client, { ...last, failed: still.failed });
+    expect(end).toMatchObject({ why: 'done', failuresInRow: 0, counts: { asked: 3 } });
+  });
+
   it('a short 429 is waited for; a long one gives the memory back meanwhile', async () => {
     await putIndex(files, A, films(4));
     const { client, asked } = tmdb({
@@ -387,11 +399,16 @@ describe('a failure', () => {
     async (waitMs) => {
       await putIndex(files, A, films(2));
       const limited = () => tmdb({ before: () => ({ code: 'limited', waitMs }) }).client;
-      const end = await stretch(limited(), { failuresInRow: 4 });
-      expect(end).toMatchObject({ why: 'failures', waitMs, failuresInRow: 5 });
+      const end = await stretch(limited(), { failuresInRow: 4, waitsInRow: 4 });
+      expect(end).toMatchObject({ why: 'limited', waitMs, failuresInRow: 5, waitsInRow: 5 });
       // Also when it is the genres that were asked for.
-      const genres = await stretch(limited(), { failuresInRow: 4, checkGenres: true });
-      expect(genres).toMatchObject({ why: 'failures', waitMs, counts: { asked: 0 } });
+      const genres = await stretch(limited(), {
+        ...{ failuresInRow: 4, waitsInRow: 4, checkGenres: true },
+      });
+      expect(genres).toMatchObject({ why: 'limited', waitMs, counts: { asked: 0 } });
+      // One 429 after four cuts of the way isn't TMDB that keeps saying it.
+      const one = await stretch(limited(), { failuresInRow: 4 });
+      expect(one).toMatchObject({ why: 'failures', waitMs, failuresInRow: 5, waitsInRow: 1 });
     },
   );
 
