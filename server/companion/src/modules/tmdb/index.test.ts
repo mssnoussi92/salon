@@ -71,7 +71,7 @@ describe('the film database', () => {
   it('on, and its worker always breaks off: what can’t be kept goes all the same', async () => {
     mkdirSync(tmdb());
     // No format of ours: its age can't be read.
-    writeFileSync(tmdb('answers.bin'), 'of another time');
+    for (const name of ['titles.bin', 'answers.bin']) writeFileSync(tmdb(name), 'of another time');
     const { films } = setup();
     await films.open();
     await films.close();
@@ -86,7 +86,9 @@ describe('the film database', () => {
     writeFileSync(join(dir, `${A}.fill`), 'filled');
     await files.fill(A, { builtAt: files.get(A)?.builtAt ?? 0, filledAt: Date.now() });
     mkdirSync(tmdb());
-    for (const name of ['answers.bin', 'answers.bin.part']) writeFileSync(tmdb(name), '');
+    for (const name of ['titles.bin', 'titles.bin.part', 'answers.bin', 'answers.bin.part']) {
+      writeFileSync(tmdb(name), '');
+    }
     const { films, tokens, warn } = setup({ isOn: false });
     await films.open();
     expect(existsSync(tmdb())).toBe(false);

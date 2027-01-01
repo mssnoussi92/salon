@@ -15,10 +15,12 @@ in_salon_ct
 
 user=salon-staging
 indexes=/var/lib/salon/staging/index
+titles=/var/lib/salon/staging/tmdb/titles.bin
+# Of the release before (CMP-08), as long as it is there.
 answers=/var/lib/salon/staging/tmdb/answers.bin
 
 say "Before"
-if [ ! -d "$indexes" ] || [ ! -f "$answers" ]; then
+if [ ! -d "$indexes" ] || { [ ! -f "$titles" ] && [ ! -f "$answers" ]; }; then
 	stop "the staging has no index files, or no answers of TMDB"
 fi
 free_mb=$(($(sed -n 's/^MemAvailable: *\([0-9]*\) kB$/\1/p' /proc/meminfo) / 1024))
@@ -34,8 +36,8 @@ measure() (
 	echo 1000 >/proc/self/oom_score_adj
 	exec runuser -u "$user" -- env -i "PATH=$PATH" timeout -k 5 900 nice -n 19 ionice -c 3 \
 		node --max-old-space-size=192 --permission \
-		"--allow-fs-read=$indexes/" "--allow-fs-read=$answers" \
-		--input-type=module - "$indexes" "$answers" 3< <(stretches) 2> >(grep '^tmdb-share: ' >&2)
+		"--allow-fs-read=$indexes/" "--allow-fs-read=$titles" "--allow-fs-read=$answers" \
+		--input-type=module - "$indexes" "$titles" 3< <(stretches) 2> >(grep '^tmdb-share: ' >&2)
 )
 
 say "The measure"

@@ -82,17 +82,20 @@ function textOf(title: string, words: string): string {
 }
 
 /**
- * Null for a title that can't be asked: no word of it is left, or it has neither a number nor a year,
- * and nothing would say which film of that title it is. `categoryTags`: of its categories.
+ * What can be asked about a title, in this order: by the provider's number, then by its name, which
+ * needs a year, since nothing else would say which film of that title it is. The second is for a
+ * number that TMDB doesn't confirm (answer.ts), and is the same question as that of a copy without
+ * one. None: no word of the title is left, or it has neither a number nor a year. `categoryTags`: of
+ * its categories.
  */
-export function questionOf(
+export function questionsOf(
   item: CardItem & Pick<ItemSummary, 'tmdbId'>,
   categoryTags: readonly LangTag[],
-): TmdbQuestion | null {
+): readonly TmdbQuestion[] {
   const { kind, title, tmdbId } = item;
-  if (kind !== 'movie' && kind !== 'series') return null;
+  if (kind !== 'movie' && kind !== 'series') return [];
   const facts = titleFactsOf(item, categoryTags);
-  if (facts === null) return null;
+  if (facts === null) return [];
   const { key, year } = facts;
   const whole = withoutYear(foldWords(title), year);
   const all = whole.join(' ');
@@ -103,8 +106,8 @@ export function questionOf(
     ...(all === words ? {} : { alsoWords: all }),
     ...(year === undefined ? {} : { year }),
   };
-  if (tmdbId !== undefined) return { ...asked, by: { number: tmdbId } };
+  const byNumber = tmdbId === undefined ? [] : [{ ...asked, by: { number: tmdbId } }];
   const text = textOf(title, words);
-  if (year === undefined || text.length > MOST_LETTERS) return null;
-  return { ...asked, by: { text, languages: languagesOf(text, facts.langFacts) } };
+  if (year === undefined || text.length > MOST_LETTERS) return byNumber;
+  return [...byNumber, { ...asked, by: { text, languages: languagesOf(text, facts.langFacts) } }];
 }

@@ -1,39 +1,63 @@
-// What TMDB answered, kept on the disk (CMP-06; US-73 AC3, AC4; docs/briefs/CMP-06.md §3): one file
-// an instance, numbers only, 16 bytes a title. A stretch of a pass reads it, writes it and lets it go
-// (stretch.ts); nothing of it is resident between two. When no stretch can save it, the main thread
-// takes out what is too old, a small piece at a time (`dropOldAnswers`). The file:
+// What TMDB answered, kept on the disk (CMP-06, CMP-08; US-73 AC3, AC4; docs/briefs/CMP-08.md §3): one
+// file an instance, `titles.bin`, numbers and codes only, 32 bytes a title. A stretch of a pass reads
+// it, writes it and lets it go (stretch.ts); nothing of it is resident between two. When no stretch can
+// save it, the main thread takes out what is too old, a small piece at a time (`dropOldAnswers`). The
+// file:
 //
-//   8 bytes   `SALTMDB1`: the last one is the format
+//   8 bytes   `SALTMDB2`: the last one is the format
 //   4         how many records
 //   4         the CRC-32 of the records
-//   16 each   a hash of the question (8), the day (2, since 1970), genres (2), state (1: found,
-//             2: nothing sure), year, rating, votes (1 each; look-up.ts)
+//   32 each   0  a hash of the question (8)       16  votes (2)
+//             8  the day, since 1970 (2)          18  the original language, two letters (2)
+//             10 genres (2)                       20  two countries, two letters each (4)
+//             12 1: found, 2: nothing sure (1)    24  TMDB's number (4)
+//             13 the year (1)                     28  IMDb's number (4)
+//             14 the rating (2)                   look-up.ts says what each one counts
 //
-// Numbers of more than a byte have the smallest first. A record of 180 days is gone, when the file is
-// read, when it is asked for and when it is written. A file that is cut, damaged or of another format
-// is deleted and says nothing: a pass makes it again.
+// Numbers of more than a byte have the smallest first; 0 is "not known". A record of 180 days is gone,
+// when the file is read, when it is asked for and when it is written. A file that is cut, damaged or of
+// another format is deleted and says nothing: a pass makes it again.
+//
+// **The file of the release before,** `answers.bin`, has 16 bytes a title: no language, no country and no
+// number. It is read beside the other one, for what that one doesn't have yet, and never written but to
+// take out what is too old, so that the release before finds it as it left it. It goes with its last
+// record.
 //
 // The hash is of all that the answer depends on: a wrong number of the provider's must not give its
 // "nothing", or its film, to another title. No title, account or provider is in the file.
 import { createHash } from 'node:crypto';
 import { open, readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import type { TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
 
+/** Both have the hash, the day, the genres and the state of a record at the same places. */
+interface Format {
+  readonly name: string;
+  readonly magic: Buffer;
+  readonly recordBytes: number;
+}
 /**
- * Raise its digit when a number says something else: another order of `GENRE_IDS`, another genre in
- * genres.ts, other `VOTE_STEPS`, another layout (cache.test.ts holds them).
+ * Raise the digit when a number says something else: another order of `GENRE_IDS`, another genre in
+ * genres.ts, another layout (cache.test.ts holds them).
  */
-const MAGIC = Buffer.from('SALTMDB1');
+const NOW: Format = { name: 'titles.bin', magic: Buffer.from('SALTMDB2'), recordBytes: 32 };
+const BEFORE: Format = { name: 'answers.bin', magic: Buffer.from('SALTMDB1'), recordBytes: 16 };
+/** In their folder. The first is the one that is written. */
+export const CACHE_FILES = [NOW.name, BEFORE.name] as const;
+const besideOf = (path: string): string => join(dirname(path), BEFORE.name);
+
 const HEADER_BYTES = 16;
-const RECORD_BYTES = 16;
 const HASH_BYTES = 8;
-/** Four million titles: no file of ours. */
+/** Two million titles: no file of ours. */
 const MAX_BYTES = 64 * 1024 * 1024;
 
 /** What `dropOldAnswers` has in memory at a time. */
-const PIECE_BYTES = 4096 * RECORD_BYTES;
+const PIECE_RECORDS = 4096;
+
+/** In the format before, the votes were a class: the last of these that they reach, by its place. */
+const VOTE_STEPS = [0, 1, 10, 25, 50, 100, 250, 500, 1_000, 5_000];
 
 const DAY_MS = 24 * 60 * 60_000;
 /** TMDB's terms: nothing is kept over 6 months. */
@@ -47,6 +71,11 @@ interface CachedAnswer {
   readonly ageDays: number;
   /** Null: there was nothing sure. */
   readonly facts: TmdbFacts | null;
+  /**
+   * False: of the release before, and to be asked once more. What was found has no language, no country
+   * and no number; "nothing" about a number was said by a stricter rule (look-up.ts).
+   */
+  readonly isWhole: boolean;
 }
 
 export interface TmdbCache {
@@ -75,30 +104,31 @@ const isYoung = (record: Buffer, now: number): boolean => {
   return age >= 0 && age < KEEP_DAYS;
 };
 
-function headerOf(count: number, crc: number): Buffer {
+function headerOf({ magic }: Format, count: number, crc: number): Buffer {
   const header = Buffer.alloc(HEADER_BYTES);
-  MAGIC.copy(header);
+  magic.copy(header);
   header.writeUInt32LE(count, 8);
   header.writeUInt32LE(crc, 12);
   return header;
 }
 
 /** The records of a file; undefined for one that isn't whole or isn't ours. */
-async function recordsIn(path: string): Promise<Buffer | undefined> {
+async function recordsIn(path: string, format: Format): Promise<Buffer | undefined> {
+  const { magic, recordBytes } = format;
   if ((await stat(path)).size > MAX_BYTES) return undefined;
   const file = await readFile(path);
-  if (file.length < HEADER_BYTES || !file.subarray(0, MAGIC.length).equals(MAGIC)) return undefined;
+  if (file.length < HEADER_BYTES || !file.subarray(0, magic.length).equals(magic)) return undefined;
   const records = file.subarray(HEADER_BYTES);
   const isWhole =
-    records.length === file.readUInt32LE(8) * RECORD_BYTES &&
+    records.length === file.readUInt32LE(8) * recordBytes &&
     crc32(records) === file.readUInt32LE(12);
   return isWhole ? records : undefined;
 }
 
 /** Each record of a piece of memory, as a view on it. */
-function* recordsOf(bytes: Buffer): Generator<Buffer> {
-  for (let at = 0; at < bytes.length; at += RECORD_BYTES) {
-    yield bytes.subarray(at, at + RECORD_BYTES);
+function* recordsOf(bytes: Buffer, { recordBytes }: Format): Generator<Buffer> {
+  for (let at = 0; at < bytes.length; at += recordBytes) {
+    yield bytes.subarray(at, at + recordBytes);
   }
 }
 
@@ -111,17 +141,18 @@ const stateOf = (record: Buffer): number => record[12] as number;
  *
  * `expected`: how many are to come at once. A saved file has them in the order of their hashes, and in
  * that order they would all want the same places of a table that grows with them: 50 s for 130,000.
+ * Three places for two of them: 20 MB for 400,000 titles.
  */
-function createTable(expected: number) {
-  let slots = 1024;
-  while (slots < expected * 2) slots *= 2;
+function createTable(format: Format, expected: number) {
+  const { recordBytes } = format;
+  let slots = Math.ceil(expected * 1.5) + 1024;
   let used = 0;
-  let bytes = Buffer.alloc(slots * RECORD_BYTES);
+  let bytes = Buffer.alloc(slots * recordBytes);
 
   /** Where the record of this hash stands, or would. A record starts with its hash. */
   const placeOf = (hash: Buffer): Buffer => {
     for (let slot = hash.readUInt32LE(0) % slots; ; slot = (slot + 1) % slots) {
-      const place = bytes.subarray(slot * RECORD_BYTES, (slot + 1) * RECORD_BYTES);
+      const place = bytes.subarray(slot * recordBytes, (slot + 1) * recordBytes);
       if (stateOf(place) === 0 || hash.compare(place, 0, HASH_BYTES, 0, HASH_BYTES) === 0) {
         return place;
       }
@@ -139,8 +170,8 @@ function createTable(expected: number) {
         const before = bytes;
         slots *= 2;
         used = 0;
-        bytes = Buffer.alloc(slots * RECORD_BYTES);
-        for (const one of recordsOf(before)) if (stateOf(one) !== 0) put(one);
+        bytes = Buffer.alloc(slots * recordBytes);
+        for (const one of recordsOf(before, format)) if (stateOf(one) !== 0) put(one);
       }
       put(record);
     },
@@ -150,9 +181,9 @@ function createTable(expected: number) {
     },
     /** Those that pass, one after another. */
     packed(isKept: (record: Buffer) => boolean): Buffer {
-      const packed = Buffer.alloc(used * RECORD_BYTES);
+      const packed = Buffer.alloc(used * recordBytes);
       let end = 0;
-      for (const one of recordsOf(bytes)) {
+      for (const one of recordsOf(bytes, format)) {
         if (stateOf(one) !== 0 && isKept(one)) end += one.copy(packed, end);
       }
       return packed.subarray(0, end);
@@ -160,113 +191,199 @@ function createTable(expected: number) {
   };
 }
 
-/** `path`: in a folder that is there. Never rejects: what can't be read is an empty cache. */
+/** A question's answer as a record of 32 bytes. */
+function recordOf(question: TmdbQuestion, facts: TmdbFacts | null, now: number): Buffer {
+  const record = Buffer.alloc(NOW.recordBytes);
+  hashOf(question).copy(record);
+  record.writeUInt16LE(Math.floor(now / DAY_MS), 8);
+  record.writeUInt8(facts === null ? NOTHING : FOUND, 12);
+  if (facts === null) return record;
+  record.writeUInt16LE(facts.genres, 10);
+  record.writeUInt8(facts.year, 13);
+  record.writeUInt16LE(facts.rating, 14);
+  record.writeUInt16LE(facts.votes, 16);
+  record.write(facts.language, 18, 2, 'latin1');
+  record.write(facts.countries.join(''), 20, 4, 'latin1');
+  record.writeUInt32LE(facts.tmdbId, 24);
+  record.writeUInt32LE(facts.imdbId, 28);
+  return record;
+}
+
+function factsOf(record: Buffer): TmdbFacts {
+  const textAt = (at: number): string =>
+    record[at] === 0 ? '' : record.toString('latin1', at, at + 2);
+  return {
+    genres: record.readUInt16LE(10),
+    year: record.readUInt8(13),
+    rating: record.readUInt16LE(14),
+    votes: record.readUInt16LE(16),
+    language: textAt(18),
+    countries: [textAt(20), textAt(22)].filter((country) => country !== ''),
+    tmdbId: record.readUInt32LE(24),
+    imdbId: record.readUInt32LE(28),
+  };
+}
+
+/** Of a record of 16 bytes: the rating was in tenths. */
+const factsOfBefore = (record: Buffer): TmdbFacts => ({
+  genres: record.readUInt16LE(10),
+  year: record.readUInt8(13),
+  rating: record.readUInt8(14) * 100,
+  votes: VOTE_STEPS[record.readUInt8(15)] ?? 0,
+  ...{ language: '', countries: [], tmdbId: 0, imdbId: 0 },
+});
+
+/** What a stretch may add, beside what is there: a table that grows has both in memory for a moment. */
+const ROOM = 16_000;
+
+/**
+ * `path`: of `titles.bin`, in a folder that is there; `answers.bin` is looked for beside it. Never
+ * rejects: what can't be read is an empty cache.
+ */
 export async function openTmdbCache(path: string, now: () => number): Promise<TmdbCache> {
   const part = `${path}.part`;
   const isKept = (record: Buffer): boolean => isYoung(record, now());
+  const read = async (file: string, format: Format, room: number) => {
+    const records = await recordsIn(file, format).catch(() => undefined);
+    const table = createTable(format, (records?.length ?? 0) / format.recordBytes + room);
+    for (const record of recordsOf(records ?? Buffer.alloc(0), format)) {
+      if (isKept(record)) table.put(record);
+    }
+    return { table, isThere: records !== undefined };
+  };
 
-  const records = await recordsIn(path).catch(() => undefined);
-  const table = createTable((records?.length ?? 0) / RECORD_BYTES);
-  if (records !== undefined) {
-    for (const record of recordsOf(records)) if (isKept(record)) table.put(record);
-  }
+  const { table, isThere } = await read(path, NOW, ROOM);
+  const before = await read(besideOf(path), BEFORE, 0);
   // The part of a save that was cut short holds answers too, and nothing else would delete it.
-  for (const useless of records === undefined ? [path, part] : [part]) {
+  for (const useless of isThere ? [part] : [path, part]) {
     await rm(useless, { force: true }).catch(() => undefined);
   }
 
   return {
     get(question) {
-      const record = table.get(hashOf(question));
-      if (record === undefined || !isKept(record)) return undefined;
-      const [state, year = 0, rating = 0, votes = 0] = record.subarray(12);
-      const facts = { genres: record.readUInt16LE(10), year, rating, votes };
-      return { ageDays: ageOf(record, now()), facts: state === FOUND ? facts : null };
+      const hash = hashOf(question);
+      const answerIn = (record: Buffer | undefined) =>
+        record !== undefined && isKept(record)
+          ? { record, ageDays: ageOf(record, now()), isFound: stateOf(record) === FOUND }
+          : undefined;
+      const known = answerIn(table.get(hash));
+      if (known !== undefined) {
+        const { record, ageDays, isFound } = known;
+        return { ageDays, facts: isFound ? factsOf(record) : null, isWhole: true };
+      }
+      const old = answerIn(before.table.get(hash));
+      if (old === undefined) return undefined;
+      const { record, ageDays, isFound } = old;
+      const isWhole = !isFound && !('number' in question.by);
+      return { ageDays, facts: isFound ? factsOfBefore(record) : null, isWhole };
     },
 
     set(question, facts) {
-      const { genres, year, rating, votes } = facts ?? { genres: 0, year: 0, rating: 0, votes: 0 };
-      const record = Buffer.alloc(RECORD_BYTES);
-      hashOf(question).copy(record);
-      record.writeUInt16LE(Math.floor(now() / DAY_MS), 8);
-      record.writeUInt16LE(genres, 10);
-      record.set([facts === null ? NOTHING : FOUND, year, rating, votes], 12);
-      table.put(record);
+      table.put(recordOf(question, facts, now()));
     },
 
     async save() {
       const kept = table.packed(isKept);
-      const header = headerOf(kept.length / RECORD_BYTES, crc32(kept));
+      const header = headerOf(NOW, kept.length / NOW.recordBytes, crc32(kept));
       // `wx` makes a new file: one left behind would keep its own mode.
       await rm(part, { force: true });
       await writeFile(part, [header, kept], { flag: 'wx', mode: 0o600, flush: true });
       await rename(part, path);
+      await dropOldIn(besideOf(path), BEFORE, now);
     },
   };
 }
 
 /** The records of an open file, a piece at a time. Throws when it ends in the middle of one. */
-async function* piecesOf(file: FileHandle, size: number): AsyncGenerator<Buffer> {
-  for (let at = HEADER_BYTES; at < size; at += PIECE_BYTES) {
-    const length = Math.min(PIECE_BYTES, size - at);
+async function* piecesOf(
+  file: FileHandle,
+  { recordBytes }: Format,
+  size: number,
+): AsyncGenerator<Buffer> {
+  const pieceBytes = PIECE_RECORDS * recordBytes;
+  for (let at = HEADER_BYTES; at < size; at += pieceBytes) {
+    const length = Math.min(pieceBytes, size - at);
     const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, at);
     if (bytesRead !== length) throw new Error('the file is cut');
     yield buffer;
   }
 }
 
-/** The file without its old records, beside it; false when it has none. Throws for a broken one. */
-async function writeYoung(file: FileHandle, part: string, now: number): Promise<boolean> {
+/**
+ * The file without its old records, beside it. `same`: it has no old one; `none`: no other, and
+ * nothing is written. Throws for a broken one.
+ */
+async function writeYoung(
+  file: FileHandle,
+  format: Format,
+  part: string,
+  now: number,
+): Promise<'same' | 'none' | 'written'> {
   const { size } = await file.stat();
   const header = Buffer.alloc(HEADER_BYTES);
   await file.read(header, 0, HEADER_BYTES, 0);
   const count = header.readUInt32LE(8);
   const youngOf = (piece: Buffer): Buffer =>
-    Buffer.concat([...recordsOf(piece)].filter((record) => isYoung(record, now)));
+    Buffer.concat([...recordsOf(piece, format)].filter((record) => isYoung(record, now)));
 
   let crc = 0;
   let young = 0;
   let youngCrc = 0;
-  const isWhole = size <= MAX_BYTES && size === HEADER_BYTES + count * RECORD_BYTES;
+  const isWhole = size <= MAX_BYTES && size === HEADER_BYTES + count * format.recordBytes;
   if (!isWhole) throw new Error('the file has another length');
-  for await (const piece of piecesOf(file, size)) {
+  for await (const piece of piecesOf(file, format, size)) {
     const kept = youngOf(piece);
     crc = crc32(piece, crc);
-    young += kept.length / RECORD_BYTES;
+    young += kept.length / format.recordBytes;
     youngCrc = crc32(kept, youngCrc);
   }
-  if (!headerOf(count, crc).equals(header)) throw new Error('the file is damaged, or not ours');
-  if (young === count) return false;
+  if (!headerOf(format, count, crc).equals(header)) {
+    throw new Error('the file is damaged, or not ours');
+  }
+  if (young === 0) return 'none';
+  if (young === count) return 'same';
 
   const target = await open(part, 'wx', 0o600);
   try {
-    await target.appendFile(headerOf(young, youngCrc));
-    for await (const piece of piecesOf(file, size)) await target.appendFile(youngOf(piece));
+    await target.appendFile(headerOf(format, young, youngCrc));
+    for await (const piece of piecesOf(file, format, size)) {
+      await target.appendFile(youngOf(piece));
+    }
     await target.sync();
   } finally {
     await target.close();
   }
-  return true;
+  return 'written';
 }
 
-/**
- * For the main thread, when no worker could save the cache: what is too old goes, and the rest stays.
- * A file that can't be read, or not written again, goes whole. Never beside a stretch. Rejects when
- * the disk refuses that too.
- */
-export async function dropOldAnswers(path: string, now: () => number): Promise<void> {
+/** What is too old goes, and the rest stays. Rejects when the disk refuses to delete. */
+async function dropOldIn(path: string, format: Format, now: () => number): Promise<void> {
   const part = `${path}.part`;
   try {
     await rm(part, { force: true });
     const file = await open(path);
-    let isWritten: boolean;
+    let left: Awaited<ReturnType<typeof writeYoung>>;
     try {
-      isWritten = await writeYoung(file, part, now());
+      left = await writeYoung(file, format, part, now());
     } finally {
       await file.close();
     }
-    if (isWritten) await rename(part, path);
+    if (left === 'written') await rename(part, path);
+    if (left === 'none') await rm(path);
   } catch {
     for (const useless of [path, part]) await rm(useless, { force: true });
+  }
+}
+
+/**
+ * For the main thread, when no worker could save the cache: what is too old goes from both files. One
+ * that can't be read, or not written again, goes whole, and so does one that has nothing left. Never
+ * beside a stretch. Rejects when the disk refuses that too.
+ */
+export async function dropOldAnswers(path: string, now: () => number): Promise<void> {
+  try {
+    await dropOldIn(path, NOW, now);
+  } finally {
+    await dropOldIn(besideOf(path), BEFORE, now);
   }
 }
