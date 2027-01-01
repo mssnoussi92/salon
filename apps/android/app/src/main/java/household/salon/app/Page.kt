@@ -3,6 +3,7 @@ package household.salon.app
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Message
 import android.view.View
@@ -34,7 +35,8 @@ internal class Page(
     val web = WebView(context)
 
     init {
-        web.setBackgroundColor(context.getColor(R.color.night))
+        // The film is under it. Where the page is clear and nothing plays, the window's own night shows.
+        web.setBackgroundColor(Color.TRANSPARENT)
         web.isFocusableInTouchMode = true
         // Android lays a veil over a focused view after a key: over the whole page, here (AND-00).
         web.defaultFocusHighlightEnabled = false

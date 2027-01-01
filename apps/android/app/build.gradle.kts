@@ -77,15 +77,19 @@ android {
             kotlin.directories.add("src/ear/java")
             resources.directories.add(rootDir.resolve("../../packages/test-fixtures/salon-native").path)
         }
-        // The tests' "network", for both kinds.
+        // The tests' "network", for both kinds, and the mock provider's own films and channels.
         getByName("androidTest") {
             kotlin.directories.add("src/ear/java")
+            assets.directories.add(rootDir.resolve("../../packages/test-fixtures/mock-provider/media").path)
         }
     }
     lint {
         abortOnError = true
         // Versions change by docs/toolchain-lock.md, not when lint hears of a newer one.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // Most of Media3 that isn't its bare player is marked so. Its version is pinned: nothing of it
+        // changes before we change that.
+        disable += "UnsafeOptInUsageError"
     }
 }
 
@@ -100,6 +104,9 @@ dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.core:core:1.18.0")
     implementation("androidx.webkit:webkit:1.18.0")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

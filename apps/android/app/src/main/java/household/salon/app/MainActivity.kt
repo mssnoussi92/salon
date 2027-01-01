@@ -23,11 +23,11 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewFeature
-import org.json.JSONObject
 
-/** The app's one window (ADR-0021 §1): Salon's page, or a [Notice] when there can't be one. */
+/** The app's one window (ADR-0021 §1): the film's [Stage], and over it Salon's page, or a [Notice]. */
 class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
+    internal val stage by lazy { Stage(this) }
     private val files by lazy { PageFiles(assets) }
     private val falls = Falls(SystemClock::elapsedRealtime)
     private var started = false
@@ -35,17 +35,19 @@ class MainActivity : ComponentActivity() {
     /** Where the last page was, for the next one. */
     private var place = ""
     private var covered = Edges()
-    private val facts by lazy { Facts.of(this).toString() }
     private val calls = Network({ userAgent }, ::isOnline)
 
     /** What the page's own requests would say: a provider sees the same device as in a browser. */
     private val userAgent by lazy { WebSettings.getDefaultUserAgent(this) }
     private val bridge = Bridge(
         object : Bridge.Shell {
-            override fun facts() = JSONObject(facts)
+            override fun facts() = Facts.of(this@MainActivity)
             override val edges get() = covered
             override val hidden get() = shown.hidden
             override val network get() = calls
+            override fun open(load: Load, to: Stream.Listener) =
+                MediaStream(this@MainActivity, load, stage, { userAgent }, { on -> keepScreenOn(on) }, to)
+            override fun arrange(place: Place) = stage.arrange(place)
             override fun later(action: () -> Unit) = runOnUiThread(action)
             override fun leave() = finish()
         },
@@ -64,6 +66,7 @@ class MainActivity : ComponentActivity() {
         place = savedInstanceState?.getString(PLACE).orEmpty()
         root = Root()
         root.setBackgroundColor(getColor(R.color.night))
+        root.addView(stage)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, all -> edges(all) }
         onBackPressedDispatcher.addCallback(this) { if (!bridge.back()) finish() }
@@ -96,7 +99,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** For AND-04, while the picture moves (ADR-0021 §6). */
+    /** While a stream plays (ADR-0021 §6). */
     internal fun keepScreenOn(on: Boolean) =
         if (on) window.addFlags(FLAG_KEEP_SCREEN_ON) else window.clearFlags(FLAG_KEEP_SCREEN_ON)
 
@@ -171,7 +174,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun show(view: View) {
-        root.removeAllViews()
+        // All but the stage.
+        root.removeViews(1, root.childCount - 1)
         root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 

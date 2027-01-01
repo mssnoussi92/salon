@@ -1,10 +1,8 @@
 package household.salon.app
 
-import android.net.Uri
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.MalformedURLException
 import java.net.SocketTimeoutException
@@ -158,16 +156,13 @@ internal class Network(
             var method = ask.method
             var body = ask.body
             var headers = ask.headers
-            var fromPublic = false
-            repeat(MAX_HOPS) {
-                if (!isAllowed(url)) return end("refused")
-                val home = resolve(url.host.trim('[', ']')).any(::isHome)
-                if (fromPublic && home) return end("refused")
-                fromPublic = fromPublic || !home
+            val way = Way(resolve).Walk(given = true)
+            repeat(Way.MAX_HOPS) {
+                if (!way.mayGo(url)) return end("refused")
 
                 val call = open(url, method, headers, body) ?: return
                 val status = call.responseCode
-                val next = if (status in REDIRECTS) call.getHeaderField("Location") else null
+                val next = if (status in Way.REDIRECTS) call.getHeaderField("Location") else null
                 if (next == null) return answer(call, status)
                 call.disconnect()
                 val target = URL(url, next)
@@ -236,6 +231,10 @@ internal class Network(
                 } catch (_: IOException) {
                     end("unreachable")
                     throw IOException()
+                } catch (_: RuntimeException) {
+                    // As in run(). Here it would reach a thread of Chromium's, and end the app.
+                    end("unreachable")
+                    throw IOException()
                 }
                 if (got < 0) {
                     if (count < size) {
@@ -266,25 +265,8 @@ internal class Network(
     }
 
     companion object {
-        private const val MAX_HOPS = 10
         private const val EARLY_MS = 60_000L
-        private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private val KEEPS_METHOD = setOf(307, 308)
-
-        /** The app has the page's host for itself (§2). */
-        private fun isAllowed(url: URL) = url.protocol in setOf("http", "https") && url.host.isNotEmpty() &&
-            !PageFiles.isOurs(Uri.parse("http://${url.host}/"))
-
-        /** This device, the home's network, or the tailnet: what a public server must not lead us to. */
-        fun isHome(address: InetAddress): Boolean {
-            val bytes = address.address
-            return address.isLoopbackAddress || address.isAnyLocalAddress || address.isLinkLocalAddress ||
-                address.isSiteLocalAddress || address.isMulticastAddress ||
-                // 100.64.0.0/10: the provider's own network, and Tailscale's.
-                (bytes.size == 4 && bytes[0].toInt() == 100 && (bytes[1].toInt() and 0xc0) == 64) ||
-                // fc00::/7
-                (address is Inet6Address && (bytes[0].toInt() and 0xfe) == 0xfc)
-        }
 
         /** Fit for a header: a server may write anything in a `Location`. */
         private fun printable(text: String): String = text.toByteArray().joinToString("") {

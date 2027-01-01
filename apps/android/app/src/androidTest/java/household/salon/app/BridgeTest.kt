@@ -12,30 +12,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BridgeTest : InTheApp() {
-    /** From here on `heard` has what the app says, shortened, and `keys` the page's own `keydown`s. */
-    private fun listen() {
-        js(
-            "window.heard = []; window.keys = []; SalonNative.onmessage = e => { const m = JSON.parse(e.data); " +
-                "heard.push([m.type, m.code, m.state, m.action, m.phase].filter(Boolean).join(' ')); last = m; }; " +
-                "window.last = null; addEventListener('keydown', e => { keys.push(e.key); }); 0",
-        )
-    }
-
-    private fun say(message: String) = js("SalonNative.postMessage(JSON.stringify($message)); 0")
-    private fun heard(): String = js("heard.join()") as String
-    private fun hello() {
-        js("heard.length = 0; 0")
-        say("{ type: 'hello', id: 1, protocol: { oldest: 1, newest: 1 }, buildId: 'b' }")
-        eventually("hello is answered") { heard().startsWith("hello.ok,insets") }
-        js("heard.length = 0; 0")
-    }
-
-    private fun openAndGreet() {
-        openCheckPage()
-        listen()
-        hello()
-    }
-
     private fun press(key: Int) = shell("input keyevent $key")
     private fun state(): Lifecycle.State = app.state
 
@@ -86,9 +62,7 @@ class BridgeTest : InTheApp() {
     @Test
     fun aPageLoadedAgainStartsFromNothing() {
         openAndGreet()
-        openCheckPage()
-        page().web.let { web -> web.post { web.reload() } }
-        eventually("the page is a new one") { js("typeof heard") == "undefined" && js("document.readyState") == "complete" }
+        reload()
         listen()
         say("{ type: 'library.load', id: 1 }")
         eventually("an answer") { heard() == "error not-ready" }
@@ -190,10 +164,13 @@ class BridgeTest : InTheApp() {
         openAndGreet()
         shell("logcat -c")
         val login = "username: 'SALONUSER', password: 'SALONPASS'"
-        say("{ type: 'player.load', id: 2, seq: 1, url: 'http://provider.example/SALONUSER/SALONPASS', mode: 'live', container: 'ts' }")
+        // A name that leads nowhere: what the player says of a stream is PlayerTest's.
+        say("{ type: 'player.load', id: 2, seq: 1, url: 'http://127.0.0.1:1/SALONUSER/SALONPASS', mode: 'live', container: 'ts' }")
+        eventually("the load fails") { heard() == "player.error 2001 network 1,player.released 1" }
+        js("heard.length = 0; 0")
         say("{ type: 'secrets.set', id: 3, account: '00112233445566778899aabbccddeeff', secrets: { $login } }")
         say("{ type: 'SALONUSER', id: 4 }")
-        eventually("three refusals") { heard() == "error unsupported,error unsupported,error unknown-type" }
+        eventually("two refusals") { heard() == "error unsupported,error unknown-type" }
         var log = ""
         eventually("the log is readable") {
             log = shell("logcat -d -b all")

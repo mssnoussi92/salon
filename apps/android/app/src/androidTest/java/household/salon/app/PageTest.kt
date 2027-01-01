@@ -30,7 +30,7 @@ class PageTest : InTheApp() {
         openCheckPage()
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val worker = requireNotNull(assets.list("web/assets")).single { it.startsWith("data-worker") }
-        for (path in listOf("/", "/assets/$worker", "/r/any/assets/$worker")) {
+        for (path in listOf("/", "/assets/$worker")) {
             val policy = jsLater("fetch('$path').then(r => r.status + ' ' + r.headers.get('Content-Security-Policy'))")
             assertEquals(path, "200 $PAGE_CSP", policy)
         }
@@ -113,8 +113,6 @@ class PageTest : InTheApp() {
         js("location.hash = '#/check/42'; 0")
         eventually("the app knows the place") { page().place == "#/check/42" }
     }
-
-    private fun crash(page: Page) = page.web.post { page.web.loadUrl("chrome://crash") }
 
     @Test
     fun nothingOfThePageReachesLogcat() {

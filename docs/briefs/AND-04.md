@@ -1,0 +1,77 @@
+# AND-04: The player of the Android app
+
+| | |
+|---|---|
+| Release / milestone | Later → step 1 of ADR-0021's delivery; after `AND-02`, before `AND-05a` |
+| Priority, size | M; L, in **two pull requests**: `AND-04a` the app's side, `AND-04b` the page's |
+| Lane, author | L7 Playback and platform; PLT. Two films made by L2's `tools/make-test-media`, one input in L1's `android.yml` |
+| Reviewer | A different agent |
+| Design PR first? | no: ADR-0021 §4 and the contract of `AND-01` are the design |
+| Brief written by, date | PLT for the orchestrator, 2027-01-01 |
+| Status | In progress (PR #267, the app's side) |
+
+## 1. Goal
+Films and channels play in the Android app with Android's own player, Media3, drawn under the page. The app keeps a second lock on the provider's one stream, which holds when the page is wrong, hidden or gone. The page then sees one more engine, `media3`, beside the web's.
+
+## 2. Acceptance criteria
+ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that passes or fails:
+
+| # | Check | PR | Proved by |
+|---|---|---|---|
+| 1 | A load opens only when the connection before it is closed: ten zaps, never two streams at once, counted by the provider's side. A login's line isn't counted once it is answered: the provider closes it | a | unit, emulator |
+| 2 | `player.released` once for each load, when no connection is left, whoever ended it; nothing else of an older load | a | unit, emulator |
+| 2b | A player that hangs in its decoder doesn't keep the next film out: after 3 s its sockets are closed by us, and its thread and its surface are never used again | a | unit (the connections), emulator (another surface) |
+| 3 | A command reaches the load it names, also one that still waits; another's is dropped | a | unit |
+| 4 | Hidden: closed by the app 2 s later; a load that comes meanwhile, or that was waiting, is `aborted`, then released | a | unit, emulator |
+| 5 | The page loaded again, a new `hello`, a lost renderer, `app.exit`: closed at once, nobody is told | a | unit, emulator |
+| 6 | MP4, MKV, MPEG-TS and HLS play, a film from a given place, a channel without an end | a | emulator |
+| 7 | Sounds and subtitles are listed and chosen; a sound with no decoder is `playable: false` and another one plays; a picture with none is `decode` with `soundAlone` | a | unit, emulator |
+| 8 | 401, 403, 404 and 503 come with their status, asked once; a page in place of a film is `network`; a hang is left at once; a line that breaks is taken up where it was | a | unit, emulator |
+| 9 | Redirects: `http(s)`, ten at most, never from a public address to a home one, also between the parts of one load. The address that the person typed may be at home at each new try | a | unit |
+| 10 | The film is seen through the page, at `player.layout`'s place; subtitles at its lift and size | a | emulator (a picture of the screen) |
+| 11 | The screen stays on while it plays, not when it is paused, ended or closed | a | emulator |
+| 12 | Logcat has no login, token, address or file name after films, channels, errors and a crash; an address prints `<redacted>` and is forgotten at the release | a | unit, emulator |
+| 13 | `media3` passes what the web's engines pass, with the fake app: load, abort, errors, seek, tracks, release | b | unit |
+| 14 | The capability rows follow `hello.ok`'s facts | b | unit |
+
+## 3. Contracts and types
+**Frozen** (`AND-01`, ADR-0005): the `player.*` messages, `PlayerEngine`, `PlayerEngineFactory`, `EngineError`. What `AND-04` settled inside them:
+- **One Media3 player for each load,** closed with it. Nothing of an older one can speak, and after a decoder's error there is always a new one.
+- **The app's own connections** (`Wire.kt`), not Media3's: each is closed after use, never kept for later, and `released` means that all are gone. Media3 knows a load as `salon-media://load/<seq>`; the real address is asked for again at each new try, for a fresh token. At this level too, no load connects while another has a place, even if Android makes the window again.
+- **Tries.** Before anything has come: none, the page decides (its 15 s, its one quiet retry). Later a broken line is taken up at once, then after 1 s and 2 s, and the count starts again when a try has brought something. So a provider that cuts one of two screens is asked again for as long as each stall is short, about as the web does. Never after a 4xx, but for a 404 or 410 on a piece of a playlist.
+- **Errors.** Status → `http`; no answer in 20 s → `timeout`; 3xxx → `network` when Media3 reads that container, else `format`; 4xxx and 5xxx → `decode`; the rest → `network`. `code` is Media3's number.
+- **Tracks** are named by their place in the film (`audio:1`), the same at each opening. `isDefault` is the one that plays now, as with the web's engines. Subtitles start off.
+- **Time:** twice a second, and after a seek or a pause. A channel's counts from its opening, with no length. `buffered` starts at the present place: nothing is kept behind it, or a 4K film would fill the TV's 32 MB with what was seen.
+- **Buffers:** 32 MB on a TV or a small device, 64 MB elsewhere, 50 s at most.
+- **Sound:** Android's rules, by Media3. Another app that takes the sound for good pauses us (`player.paused`), one that borrows it (a voice message) pauses us until it gives it back, and headphones pulled out pause.
+- **Keys of a channel:** H.264 pictures that aren't full ones (`non-IDR`) may start it, as in other players: many channels have no others. Closed captions of the American kind are listed only when a playlist names them.
+- **Subtitles:** Media3's `SubtitleView`. 100 % is its usual size (5.33 % of the picture's height). `lift` is from the rectangle's bottom; until the page says it, 8 % of the height. A file's own letter sizes are ignored.
+
+## 4. Doc sections that apply
+ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11 (traps) · 05 §4.11 ("Subtitles the app draws").
+
+## 5. Files and lane
+- **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `gradle/verification-metadata.xml` (the libraries' checksums) and `android.yml` (an input that writes them again).
+- **b:** `packages/platform-android`, `core/capabilities/android-app.ts`. Its one line in `apps/web/src/android/platform.ts` waits for `AND-03`'s composition.
+- **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
+
+## 6. Dependencies
+`AND-01`, `AND-02` (done). `AND-03`'s composition for the wiring.
+
+## 7. Test plan
+§2's last column. The emulators' provider is `Panel`, on their own loopback: it sends a login elsewhere with a token, as providers do, counts who is connected as each one comes, and hangs, cuts or says no. Its films are the mock provider's, all synthetic.
+**Device checks:** after `AND-05a`, with "Salon staging": zapping, a film in 4K, a film in AC-3, subtitles, an hour of a channel.
+
+## 8. Budgets
+The web's first download and chunks don't grow (`AND-04b` is in the app's page only). Memory on the TV: 350 MB in all (ADR-0021 §1.5), measured with `AND-05a`.
+
+## 9. Privacy and safety notes
+Rules 2, 4, 12, 13. An address is in one place (`Address`), and no exception that Media3 keeps has one. Media3's own log is off.
+
+## 10. Out of scope
+The clear page and the picture's rectangle in the screens (`AND-05a`), the track menus' look, picture-in-picture, the media session, downloads, secrets, R8 (nothing asks for it yet).
+
+## 11. Open points
+- **UNVERIFIED on a device:** everything here. First of all: the time a new player for each zap costs on the TV (one player, `AND-00`: P50 442 ms, without the network), AC-3 through its speakers, 4K in 32 MB, and a page over the picture.
+- **UNVERIFIED:** choosing subtitles or another sound in the middle of a live `.ts` may make Media3 open the channel again (one connection after the other, a second of dark).
+- A film in MPEG-TS has a length only after Media3 has read its end: one more request at the start.

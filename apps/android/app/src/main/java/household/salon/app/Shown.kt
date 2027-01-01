@@ -5,12 +5,13 @@ import android.os.Looper
 
 /**
  * In front or not (US-47; `lifecycle` in core/ports/native.ts). Hidden: the page hears it at once, has
- * two seconds to save and release, and only then is its WebView paused.
+ * two seconds to save and release. Then the app closes the stream itself, and pauses the WebView.
  */
 internal class Shown(private val bridge: Bridge, private val pause: (Boolean) -> Unit) {
     private val later = Handler(Looper.getMainLooper())
     private val pauseNow = Runnable {
         paused = true
+        bridge.stop()
         pause(true)
     }
     private var paused = false
