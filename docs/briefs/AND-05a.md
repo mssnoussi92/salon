@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4, 05 §3.7 and the contract of `AND-01` are the design |
 | Brief written by, date | FE-1 for the orchestrator, 2027-01-01 |
-| Status | In progress (PR #272). Stands on `feat/and-04-player` and `feat/and-04-engine` |
+| Status | In progress (PR #272). Stands on `feat/and-04-player` (#267), `feat/and-04-engine` (#274) and `fix/player-top-inset` |
 
 ## 1. Goal
 In the Android app the film is drawn by Android, under the page. So the page becomes clear where the picture is, tells the app where that is, and keeps its controls off the system's bars. Nothing else of the look changes, and the web build stays what it was.
@@ -24,7 +24,8 @@ Each is a check that passes or fails:
 | 4 | The rectangle is sent before the first load, then when it changes; never when nothing moved, never twice in a frame | unit, browser |
 | 5 | It is in the window's own pixels, whole numbers, and the app's schema takes each message | unit, with the fake app |
 | 6 | The app's insets move the margins of every touch screen; the TV's safe area stays its own | unit, browser |
-| 7 | The web build: same first download, no new file, nothing of the underlay in it | the two builds compared |
+| 7 | The web build: same first download, no new file, nothing of the underlay in it. The wiring changes no byte of its files but the build's own ID | the two builds compared |
+| 8 | Salon's own page in the app: the film is seen through it | `SalonTest`, on two emulators |
 
 **What covers the window, state by state:**
 
@@ -51,11 +52,11 @@ interface PictureUnder { show(screen: HTMLElement | null, stage: HTMLElement | n
 // @salon/ui/underlay, imported by the Android build alone, with its stylesheet:
 createUnderlay(place: (layout: PictureLayout) => void): Underlay // { video: VideoSlot, cover(edges), dispose() }
 ```
-**For the composition (`AND-03`'s files, one seam more in `platform/`).** In the app: `createUnderlay((layout) => bridge.tell({ type: 'player.layout', ...layout }))`, `bridge.on('insets', underlay.cover)`, and `underlay.video` given to the shell in place of `{ element: video }`. `media3` doesn't look at its host.
+**The composition: `createShell`** is one of the pieces of `apps/web/src/platform/`. The web's is `@salon/ui`'s own, passed on, so its files keep their bytes (a function of its own, even of one line, changed them). The app's gives the shell `underlay.video`, says `player.layout` over the bridge and follows `insets`. The `<video>` that `app.ts` makes in both is never in the app's page and never gets an address. `media3` doesn't look at its host.
 
 **Full screen in the app.** A WebView has no Fullscreen API here. On a tablet the key stays, and the picture takes the page's whole window: the page's own state. Back puts a film's controls away, then leaves full screen, then the film. A phone has no such key: its picture grows by turning the phone, and a page can't turn it.
 
-**The system's bars: the app can do it alone, protocol 1 stays frozen.** Recommended, for `AND-04`'s Kotlin:
+**The system's bars: the app can do it alone, protocol 1 stays frozen.** Agreed; `AND-04`'s author writes it after #274:
 1. Hide the bars while a load is open, `rect` is `null` and the device isn't a TV. Show them in every other case. Keep them hidden for 500 ms after a release, so that a zap doesn't make them blink.
 2. A swipe from the edge brings them back for a moment (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`).
 3. Send as `insets` what the bars cover **when they are there** (`getInsetsIgnoringVisibility`), with the camera's hole. Else the controls jump each time the bars come or go.
@@ -67,24 +68,27 @@ ADR-0021 §1, §4, §6, §9 · 05 §3.5, §3.7 (rules 1 to 5), §4.11.1, §4.11.
 
 ## 5. Files and lane
 - **New:** `ui/src/shell/underlay/` (`underlay.ts`, `underlay.css`), its tests, `player-under*.test.tsx`.
-- **Changed:** `player-screen.tsx` (the slot, full screen, Back), `shell/types.ts`, one rule of `player.module.css`, `ui/package.json` (the entry, and the fake app for the tests).
-- **Must not touch:** `apps/android`, `platform-android/src/player`, `apps/web`, the contract.
+- **Changed:** `player-screen.tsx` (the slot, full screen, Back), `shell/types.ts`, `ui/package.json` (the entry, and the fake app for the tests).
+- **Agreed with their owners:** the picture's part in `apps/web` (`app.ts`, `platform/index.ts`, `android/platform.ts`, `android/start.test.ts`), and the look at the screen in `SalonTest.kt`.
+- **Must not touch:** the rest of `apps/android`, `platform-android/src/player`, the contract.
 - `features/live` needed nothing: no picture plays there.
 
 ## 6. Dependencies
-`AND-01`, `AND-04`. `AND-03`'s composition for the wiring: until then nothing of this runs in the app.
+`AND-01`, `AND-03`, `AND-04`.
 
 ## 7. Test plan
 - **Unit:** the messages against the fake app; the states; full screen and Back.
 - **Browser** (`player-under.browser.test.tsx`): a colour lies under the page, then another one. The pixels that change are those where the page is clear, were it as a tint.
-- **By hand:** the built Android page with the composition above, the app's CSP, the fake app and an invented provider, at the densities 2, 2.125 and 2.625, in a throwaway merge.
+- **Start test** (`apps/web/src/android/start.test.ts`): the place is said before any film, the insets are followed, nothing is refused.
+- **Emulators** (`SalonTest`, Android TV 11 and an Android 16 phone): the film's colours on the screen while Salon's page lies over it.
+- **By hand:** the built Android page with the app's CSP, the fake app and an invented provider, on four screens at the densities 2, 2.125 and 2.625.
 - **Device checks:** §11.
 
 ## 8. Budgets
 | | Before | After |
 |---|---|---|
 | First download, JS | 148.7 KB of 150 | 148.7 KB, the same code |
-| CSS, all files | 63.2 KB of 64 | 63.2 KB (+8 B) |
+| CSS, all files | 63.2 KB of 64 | 63.2 KB |
 | The player's screen, loaded when it opens | 30.3 KB of 60 | 30.4 KB (+143 B) |
 
 The underlay's own code and stylesheet are in the Android build only.
@@ -96,6 +100,5 @@ No address, login or name passes here: lengths only. Rule 4 is untouched: this i
 Subtitles' size and files, the seek bar's loaded part, picture-in-picture (`AND-05b` and later); the bars themselves (§3, the app's).
 
 ## 11. Open points
-- **UNVERIFIED on a device:** everything here. First of all, on the Fold and the CHiQ: no flash at a start, a zap, a failure and on leaving; the picture's edges against the page's; the frames dropped with the page over it; folding and turning while it plays; what the insets are around the Fold's camera holes.
-- **On the web, the phone's Back key ignores the status bar** (`player.module.css`, since `UI-18`; read in the code, not seen): in the iPhone's Home Screen app it would stand 16 px from the top edge, under the bar. The app's page is right (`--inset-top`). One word repairs the web; left alone here, because this item changes nothing there. For the orchestrator.
+- **UNVERIFIED on a real device:** everything here. First of all, on the Fold and the CHiQ: no flash at a start, a zap, a failure and on leaving; the picture's edges against the page's; the frames dropped with the page over it; folding and turning while it plays; what the insets are around the Fold's camera holes.
 - The seek bar shows no loaded part in the app: the screen reads it from the `<video>`. `AND-05b`.
