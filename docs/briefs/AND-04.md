@@ -32,6 +32,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 | 12 | Logcat has no login, token, address or file name after films, channels, errors and a crash; an address prints `<redacted>` and is forgotten at the release | a | unit, emulator |
 | 13 | `media3` passes what the web's engines pass, with the fake app: load, abort, errors, seek, tracks, release | b | unit |
 | 14 | The capability rows follow `hello.ok`'s facts | b | unit |
+| 15 | Salon itself plays in the app: a login, a film, a channel, and Back closes each | b | unit (`start.test.ts`), emulator (`SalonTest`) |
 
 ## 3. Contracts and types
 **Frozen** (`AND-01`, ADR-0005): the `player.*` messages, `PlayerEngine`, `PlayerEngineFactory`, `EngineError`. What `AND-04` settled inside them:
@@ -58,11 +59,11 @@ ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11
 
 ## 5. Files and lane
 - **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `gradle/verification-metadata.xml` (the libraries' checksums) and `android.yml` (an input that writes them again).
-- **b:** `packages/platform-android/src/player`, `core/capabilities/android-app.ts`, one line in `platform-web/package.json` (the engines' listeners, shared). The two calls in `apps/web/src/android/platform.ts` (the factory, `withDeviceFacts`) wait for `AND-03`'s composition.
+- **b:** `packages/platform-android/src/player`, `core/capabilities/android-app.ts`, one line in `platform-web/package.json` (the engines' listeners, shared). Two calls in `apps/web/src/android/platform.ts` (the factory, `withDeviceFacts`); `SalonTest` and `Panel` in `apps/android`.
 - **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
 
 ## 6. Dependencies
-`AND-01`, `AND-02` (done). `AND-03`'s composition for the wiring.
+`AND-01`, `AND-02`, `AND-03`'s composition (#266): done.
 
 ## 7. Test plan
 §2's last column. The emulators' provider is `Panel`, on their own loopback: it sends a login elsewhere with a token, as providers do, counts who is connected as each one comes, and hangs, cuts or says no. Its films are the mock provider's, all synthetic.
@@ -80,4 +81,6 @@ The clear page and the picture's rectangle in the screens (`AND-05a`), the track
 ## 11. Open points
 - **UNVERIFIED on a device:** everything here. First of all: the time a new player for each zap costs on the TV (one player, `AND-00`: P50 442 ms, without the network), AC-3 through its speakers, 4K in 32 MB, and a page over the picture.
 - **UNVERIFIED:** choosing subtitles or another sound in the middle of a live `.ts` may make Media3 open the channel again (one connection after the other, a second of dark).
+- **Until `AND-05a` the page isn't clear:** a film is heard, its picture is under the wall.
+- Channels are asked in HLS, as on the web (`liveFormat`), though the app plays `.ts` too. Which one zaps faster on the TV is to be measured; it is one value to give the controller.
 - A film in MPEG-TS has a length only after Media3 has read its end: one more request at the start.

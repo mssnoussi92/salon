@@ -3,6 +3,9 @@ package household.salon.app
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -11,15 +14,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Salon itself, as the APK has it (AND-03), with a provider of this test's own on the loopback. */
+/** Salon itself, as the APK has it (AND-03, AND-04), with a provider of this test's own on the loopback. */
 @RunWith(AndroidJUnit4::class)
 class SalonTest : InTheApp() {
     private val provider = Ear(::panel)
+
+    /** Another one, which has films to send too: the mock provider's. */
+    private val films = Panel(::panel) { name ->
+        val stored = mapOf("1.mp4" to "vod-long.mp4", "101.m3u8" to "master.m3u8")[name] ?: name.replace(Regex("\\.ts$"), ".mpegts")
+        InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
+    }
 
     /** The other tests find the app as it was installed. */
     @After
     fun forgetTheAccount() {
         provider.close()
+        films.close()
         openCheckPage()
         jsLater(
             "indexedDB.databases().then(all => Promise.all(all.map(({ name }) => new Promise(done => { " +
@@ -40,14 +50,7 @@ class SalonTest : InTheApp() {
         // The Welcome of a device without an account. Its layout is the one that `hello.ok` asked for.
         press("Add an account")
         assertEquals(ui, js("document.documentElement.dataset.ui"))
-
-        eventually("the form") { js("document.querySelectorAll('input').length") as Int >= 3 }
-        fill("server", provider.address)
-        fill("username", "SALONUSER")
-        fill("password", "SALONPASS")
-        press("Check account")
-        press("Save account")
-        press("Save and continue")
+        signIn(provider.address)
         press("Movies")
         eventually("the categories of films", 60) { shown().contains("Invented westerns") }
         assertTrue(shown().contains("Invented comedies"))
@@ -64,15 +67,64 @@ class SalonTest : InTheApp() {
         assertEquals(emptyList<String>(), log.lines().filter { it.contains("SALONUSER") || it.contains("SALONPASS") })
     }
 
+    /** As a person does it. The page is not clear yet (AND-05a): what is looked at is the app and the provider. */
+    @Test
+    fun playsAFilmThenAChannelAndBackLetsGoOfThem() {
+        press("Add an account")
+        signIn(films.address)
+        press("Movies")
+        eventually("the film", 60) { press("Invented Film", INSIDE) }
+        press("Play")
+        playsThenLeaves("movie/1.mp4")
+        // From the film's page to the list.
+        back()
+        press("Live TV")
+        eventually("the channel", 60) {
+            press("Invented News", INSIDE) || press("Invented channels", INSIDE).let { Thread.sleep(1000); false }
+        }
+        playsThenLeaves("live/101.m3u8")
+    }
+
+    private fun playsThenLeaves(way: String) {
+        eventually("$way plays", 60) { look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 } }
+        assertTrue("${films.asked}", films.asked.last().startsWith(way))
+        assertEquals(View.VISIBLE, look { it.stage.visibility })
+        // The first Back may only put the controls away (05 §4.11.1).
+        var presses = 0
+        while (look { it.stage.visibility } != View.GONE) {
+            presses += 1
+            assertTrue("Back doesn't leave $way", presses <= 2)
+            back()
+        }
+        assertEquals(0, films.open)
+    }
+
+    private fun back() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        Thread.sleep(1500)
+    }
+
+    private fun signIn(server: String) {
+        eventually("the form") { js("document.querySelectorAll('input').length") as Int >= 3 }
+        fill("server", server)
+        fill("username", "SALONUSER")
+        fill("password", "SALONPASS")
+        press("Check account")
+        press("Save account")
+        press("Save and continue")
+    }
+
     private fun shown(): String = js("document.getElementById('app').innerText") as String
 
     /** Presses a key by its words, once it is there and not greyed. */
-    private fun press(words: String) = eventually("the key \"$words\"", 60) {
-        js(
-            "(() => { const key = [...document.querySelectorAll('button, a')].find(b => b.textContent.trim() === '$words' && " +
-                "b.getAttribute('aria-disabled') !== 'true'); if (key) key.click(); return key !== undefined; })()",
-        ) == true
-    }
+    private fun press(words: String) = eventually("the key \"$words\"", 60) { press(words, "b => [b]") }
+
+    /** True when there is one. [where] the words are: on the key, or [INSIDE] it. A provider's name has marks around it. */
+    private fun press(words: String, where: String): Boolean = js(
+        "(() => { const says = e => e.textContent.replace(/[\\u2066-\\u2069]/g, '').trim() === '$words'; const where = $where; " +
+            "const key = [...document.querySelectorAll('button, a')].find(b => where(b).some(says) && " +
+            "b.getAttribute('aria-disabled') !== 'true'); if (key) key.click(); return key !== undefined; })()",
+    ) == true
 
     /** Types into a field of the login form, and leaves it. */
     private fun fill(field: String, value: String) = eventually("the field $field") {
@@ -83,6 +135,9 @@ class SalonTest : InTheApp() {
     }
 
     private companion object {
+        /** A card and a row have more on them than their name. */
+        const val INSIDE = "b => [...b.querySelectorAll('span')]"
+
         /** An invented Xtream panel. Its answers are in ASCII: [Ear] counts letters as bytes. */
         fun panel(path: String): String? {
             if (!path.startsWith("/player_api.php?")) return null
@@ -95,6 +150,9 @@ class SalonTest : InTheApp() {
                 "get_live_categories" -> categories("Invented channels")
                 "get_vod_categories" -> categories("Invented comedies", "Invented westerns")
                 "get_series_categories" -> categories("Invented series")
+                "get_vod_streams" -> "[$FILM]"
+                "get_vod_info" -> """{"info":{"name":"Invented Film","plot":"Nothing happens."},"movie_data":$FILM}"""
+                "get_live_streams" -> "[$CHANNEL]"
                 else -> "[]"
             }
         }
@@ -102,6 +160,11 @@ class SalonTest : InTheApp() {
         private fun categories(vararg names: String) = names.withIndex().joinToString(",", "[", "]") { (at, name) ->
             """{"category_id":"${at + 1}","category_name":"$name","parent_id":0}"""
         }
+
+        const val FILM = """{"num":1,"name":"Invented Film","stream_type":"movie","stream_id":1,"stream_icon":"","rating":"",
+            "added":"1700000000","category_id":"1","container_extension":"mp4"}"""
+        const val CHANNEL = """{"num":1,"name":"Invented News","stream_type":"live","stream_id":101,"stream_icon":"",
+            "epg_channel_id":"","added":"1700000000","category_id":"1","tv_archive":0}"""
 
         const val ACCOUNT = """{"user_info":{"username":"SALONUSER","password":"SALONPASS","auth":1,"status":"Active",
             "exp_date":null,"is_trial":"0","active_cons":"0","max_connections":"1","allowed_output_formats":["m3u8","ts"]},
