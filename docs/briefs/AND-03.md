@@ -8,7 +8,7 @@
 | Reviewer | A different agent; for the first pull request, one that starts from "how could this lose the accounts?" |
 | Design PR first? | No: the contract is `AND-01`'s |
 | Brief written by, date | PLT, 2026-12-26 |
-| Status | #249 and #258, the databases: merged. #260, the package: merged. The composition, with its build, its checks and its test on the emulators: in review. Next, from this lane: the field for the home server's address (§3, pull request 4) |
+| Status | #249 and #258, the databases: merged. #260, the package: merged. The composition, with its build, its checks and its test on the emulators (#266), and the home server's address (§3, pull request 4, #271): in review |
 
 ## 1. Goal
 The web app's screens run inside the Android app: they say hello to it, reach the provider and the home server through it, and take Back, keys and lifecycle from it. Before that, and for the web too: going back to an older build keeps the household's accounts. **The web version doesn't change:** same first download, same behaviour, but for that one database rule.
@@ -48,7 +48,15 @@ The web app's screens run inside the Android app: they say hello to it, reach th
 - **The build:** `pnpm build` makes `dist/android` too, `pnpm build:check` checks it (04 §1.5 B12), and the APK packs it in place of the web's page. hls.js's worker, which no engine of this page uses, is left out.
 - **On the emulators** (`SalonTest.kt`): Salon itself says hello, shows Welcome, signs in to an invented provider on the loopback through `/native/`, lists its categories; Logcat has neither the user name nor the password.
 
-**Pull request 4: the home server's address,** typed by the person, in Settings and where a feature needs the server.
+**Pull request 4: the home server's address,** typed by the person (05 §4.12.5): a page of the UI's, `features/home-server/`, behind a row of Settings → Accounts.
+- **The ways to it:** the row; Receive from my phone on a TV, while there is no address or the server at it is silent (`apps/web/src/handoff.ts`); Search, which says what a server would add.
+- **The address:** without a scheme, `http` and `https` are asked together and `http` wins. Without a port it is the scheme's own. **8080 is never tried by itself:** it is staging's here, and a household's device must not land there unseen. Staging is typed with its port.
+- **After it is kept, the page loads again,** because its parts read the address at the start.
+- **Nothing of it in the web's files:** what only the app shows is behind `import.meta.env.SALON_ANDROID` (`packages/ui/src/assets.d.ts` says how), its words included. Unit tests see the web; a test of the app's turns it on before its imports.
+
+**The same two builds also say and do two things differently** (pull request 4):
+- **Back on Home,** and on Welcome, leaves the app without a question (05 §5.2 row 10, J5): `app.exit`, which stops the stream. On a TV the first press goes to Home's first card, from the top line and the line under it too. A browser keeps "Leave Salon?".
+- **The app's own words** where the web says "this browser" or "reload the page": "this device", "this app", "close Salon and open it again". Each is beside the web's in its catalogue. `ui/src/i18n/app-words.test.ts` refuses a new one that names a browser, but for the few that nobody meets in the app.
 
 | `NativeHttpFailure` | The app's error (as the web's) |
 |---|---|
@@ -63,6 +71,7 @@ ADR-0021 §2 to §7, §9 to §11 · [AND-01](AND-01.md) §3, §11 · 03 §3.4.2,
 
 ## 5. Files and lane
 - **May write:** `packages/platform-android/**`; `packages/platform-web` (`db` with L2, and exports of `http`); `apps/web/src/platform/`, `apps/web/src/android/`, its Vite configuration; the lines of `app.ts` that name an adapter; `tsconfig.json`, `vitest.config.ts`; `library-db.ts` and its test (comments and the rule); 03 §5.7.
+- **Also, for the address** (L6's and L5's files, at the orchestrator's request): `ui/features/home-server/`, and the few lines that lead to it in `ui/features/{settings,search,onboarding}`, `ui/i18n/{en,fr}.ts`, `apps/web/src/{app,handoff}.ts`; the app's words in `ui`'s catalogues and the last line of `ui/shell/create-shell.ts`'s Back; 05.
 - **Also, for the composition's build and its checks** (L1's and AND-02's files, at the orchestrator's request): `package.json`'s commands, `tools/check-android-build.ts`, `tools/sec08-scan.ts`, `.escheckrc.android`, `knip.json`, `.github/workflows/android.yml`, `apps/android/app/build.gradle.kts` (which page it packs), `apps/android/app/src/{androidTest,ear}`.
 - **Must not touch:** `apps/android/app/src/main` (`AND-02`, `AND-04`), `core/ports/native.ts` and its schemas.
 
@@ -87,9 +96,10 @@ Rules 2, 5, 11, 12. The real address is in a header of a request to the page's o
 The player's engine (`AND-04`): until it comes, the app's build plays nothing. Logins in the Keystore, the library's copy (`AND-03b`). Export and another app (`AND-11`). Any Kotlin of the app's own.
 
 ## 11. Open points
-- **The field where the person types the server's address:** pull request 4. Until then no server can be named in the app, so Search stays in what the device has read and a TV can't receive accounts from the phone.
-- **Words that say "this browser" or "reload the page"** (the account form, the check card, "Salon can't start" after a worker that fails) are the web's, and not right in the app. They are in the catalogues of both builds.
-- **Back at Home** still opens "Leave Salon?". 05 §5.2 row 10 (J5) has the app leave without a question.
+- **Send to TV** stays hidden on a phone without a server, as on the web: the way to the address is Settings or Search.
+- **Production has no companion yet** (its `/api/*` answers 502): its address is refused with "not Salon's server … try again later" until its first promote.
+- UNVERIFIED: an address typed with a real TV's keyboard, and a server over `https`.
+- **On the phone, Back on Home leaves from wherever the page is scrolled:** "first the first card" (05 §5.2 row 10) is for a focus, and touch shows none.
 - **The check card's "this account doesn't allow HLS"** is the web's too: the app's player takes MPEG-TS (`AND-04`).
 - UNVERIFIED: what `(pointer: coarse)` says in an Android TV's WebView. Only the words of a start that failed before `hello.ok` read it, and a wrong answer changes their size.
 - `insets` reaches the page and no style uses it yet (`AND-05a`).

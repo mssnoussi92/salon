@@ -392,6 +392,8 @@ export interface SettingsOptions {
   /** `/api/v1/health`'s body (CMP-06); absent: no companion's client, as in a test's shell. */
   readonly health?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
+  /** The home server's address for its row (AND-03), with `pages.server`. */
+  readonly serverAddress?: () => string | null;
   /** Data and privacy's actions (US-53); absent: no such section. */
   readonly data?: SettingsData;
   /** How the root's part with them loads (CHORE-SIZE-17). Default: at once, with `data`. */
@@ -490,6 +492,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.health === undefined ? {} : { health: options.health }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
+        ...(options.serverAddress === undefined ? {} : { serverAddress: options.serverAddress }),
         ...(loadData === undefined ? {} : { data: loadData }),
       }),
     ],

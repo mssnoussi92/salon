@@ -159,8 +159,9 @@ export const settingsEn = {
   'settings.import.notsalon': 'This file isn’t a Salon backup. Nothing was changed.',
   'settings.import.toolarge':
     'This file is over 5\u00a0MB, too big for a Salon backup. Nothing was changed.',
-  'settings.import.newerfile':
-    'This backup comes from a newer Salon. Nothing was changed. Reload Salon, then try again.',
+  'settings.import.newerfile': import.meta.env.SALON_ANDROID
+    ? 'This backup comes from a newer Salon. Nothing was changed. Update Salon, then try again.'
+    : 'This backup comes from a newer Salon. Nothing was changed. Reload Salon, then try again.',
   'settings.import.damaged': 'This Salon backup is damaged or incomplete. Nothing was changed.',
   'settings.backup.favourites': (n: number) =>
     plural('en', n, { one: '# favourite', other: '# favourites' }),

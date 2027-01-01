@@ -20,9 +20,10 @@ export const shellEn = {
   'shell.update.sentence': 'A new version of Salon is ready. Reload to open this screen.',
   /** The data worker failed to start (03 §6.4 "Worker can't start"; WSK-01): over everything. */
   'shell.start.failed': 'Salon can’t start',
-  'shell.start.failed.sentence':
-    'Part of the app didn’t start on this device. Reload the page; if it happens again, restart the browser.',
-  'shell.start.reload': 'Reload',
+  'shell.start.failed.sentence': import.meta.env.SALON_ANDROID
+    ? 'Part of Salon didn’t start on this device. Start it again; if that doesn’t help, restart the device.'
+    : 'Part of the app didn’t start on this device. Reload the page; if it happens again, restart the browser.',
+  'shell.start.reload': import.meta.env.SALON_ANDROID ? 'Start Salon again' : 'Reload',
   /** Back at the bottom of the stack (US-12 AC3; 05 §4.16): Stay is focused, Back = Stay. */
   'shell.leave.title': 'Leave Salon?',
   'shell.leave.stay': 'Stay',

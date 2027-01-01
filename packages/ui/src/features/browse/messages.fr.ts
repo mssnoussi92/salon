@@ -32,8 +32,9 @@ export const browseFr = {
   'browse.sort.added': 'Ajouts récents',
   'browse.sort.az': 'A–Z',
   'browse.sort.rating': 'Note',
-  'browse.sort.unsaved':
-    'Cet appareil n’a pas pu garder l’ordre de tri. Il s’applique jusqu’au rechargement de la page.',
+  'browse.sort.unsaved': import.meta.env.SALON_ANDROID
+    ? 'Cet appareil n’a pas pu garder l’ordre de tri. Il s’applique jusqu’à la fermeture de Salon.'
+    : 'Cet appareil n’a pas pu garder l’ordre de tri. Il s’applique jusqu’au rechargement de la page.',
 
   'browse.source': 'Depuis',
   'browse.source.name': (source: string, n: number) =>

@@ -12,8 +12,8 @@ export const diagnosticsEn = {
   'diagnostics.fact.interface': 'Interface',
   'diagnostics.fact.rules': 'Content rules',
   'diagnostics.fact.device': 'Device data',
-  'diagnostics.fact.engine': 'Browser engine',
-  'diagnostics.fact.browser': 'Browser',
+  'diagnostics.fact.engine': import.meta.env.SALON_ANDROID ? 'Page’s engine' : 'Browser engine',
+  'diagnostics.fact.browser': import.meta.env.SALON_ANDROID ? 'Page’s own name' : 'Browser',
   'diagnostics.fact.screen': 'Screen',
   'diagnostics.fact.player': 'Last player',
   'diagnostics.fact.plays': 'Plays',
@@ -58,8 +58,10 @@ export const diagnosticsEn = {
   'diagnostics.storage.dropped': (count: string) => `${count} lost`,
 
   /** The device report (US-52b; US-52 AC5): what the browser says it plays, one line each. */
-  'diagnostics.formats': 'What this browser says it plays',
-  'diagnostics.format.live': 'Live TV, browser',
+  'diagnostics.formats': import.meta.env.SALON_ANDROID
+    ? 'What the app’s page says it plays'
+    : 'What this browser says it plays',
+  'diagnostics.format.live': import.meta.env.SALON_ANDROID ? 'Live TV, page' : 'Live TV, browser',
   'diagnostics.format.live.hlsjs': 'Live TV, hls.js',
   'diagnostics.format.live.hevc': 'Live TV in HEVC, hls.js',
   'diagnostics.format.h264': 'HD film, H.264',
@@ -75,7 +77,9 @@ export const diagnosticsEn = {
   'diagnostics.format.dts': 'DTS sound',
   'diagnostics.format.yes': 'Yes',
   'diagnostics.format.no': 'No',
-  'diagnostics.format.unsure': 'The browser isn’t sure',
+  'diagnostics.format.unsure': import.meta.env.SALON_ANDROID
+    ? 'The page isn’t sure'
+    : 'The browser isn’t sure',
   'diagnostics.format.unknown': 'Not known',
   'diagnostics.format.stutters': 'may stutter',
   /** The capability table believes the opposite. */

@@ -64,6 +64,15 @@ export interface HandoffPartsDeps {
   readonly accounts: HandoffAccounts | undefined;
   readonly clock: Clock;
   readonly log: AppLogger;
+  /** The Android app (AND-03): without a server that answers, Receive leads to where its address is typed. */
+  readonly server?: ServerWay;
+}
+
+export interface ServerWay {
+  readonly path: string;
+  /** An address is kept. */
+  readonly known: boolean;
+  readonly silent: ReadableStore<boolean>;
 }
 
 /** Send to TV's parts (US-05b): S05's deps and the Accounts manager's entry to it. */
@@ -169,6 +178,20 @@ function sendParts(
   };
 }
 
+/** To `path` while the handoff is there; to the server's address while there is none, or it is silent. */
+function throughServer(
+  path: string,
+  handoff: ReadableStore<boolean>,
+  { path: address, known, silent }: ServerWay,
+): ReceiveEntry {
+  return {
+    get path() {
+      return handoff.get() ? path : address;
+    },
+    available: derived([handoff, silent], ([on, isSilent]) => on || !known || isSilent),
+  };
+}
+
 export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
   const { companion, accounts } = deps;
   const available: ReadableStore<boolean> = derived(
@@ -215,6 +238,12 @@ export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
   return {
     entry: { path: RECEIVE_PATH, available },
     formEntry: { path: RECEIVE_FROM_FORM, available },
+    ...(import.meta.env.SALON_ANDROID &&
+      accounts !== undefined &&
+      deps.server !== undefined && {
+        entry: throughServer(RECEIVE_PATH, available, deps.server),
+        formEntry: throughServer(RECEIVE_FROM_FORM, available, deps.server),
+      }),
     deps: (paths) => ({ available, tailnet, receive, ...paths }),
     send:
       accounts === undefined
