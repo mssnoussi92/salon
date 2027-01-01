@@ -95,6 +95,8 @@ class SalonTest : InTheApp() {
             presses += 1
             assertTrue("Back doesn't leave $way", presses <= 2)
             back()
+            // The stage stays two seconds, for a zap.
+            Thread.sleep(1500)
         }
         assertEquals(0, films.open)
     }
