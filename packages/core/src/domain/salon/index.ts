@@ -12,6 +12,7 @@ export {
   PRESETS_NOW,
   THEMES_OF,
 } from './order.ts';
+export { arabFirst } from './origins.ts';
 export { readCategory } from './read.ts';
 export {
   NO_VOICE,
