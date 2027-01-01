@@ -2,7 +2,11 @@
 // (CMP-06, US-72): its index files and TMDB's answers. The orchestrator runs it once in the container,
 // through infra/bin/tmdb-share.sh; tmdb-share-build.ts makes one file of it.
 //
-//   node --permission --allow-fs-read=<indexes> --allow-fs-read=<answers> tmdb-share.mjs <indexes> <answers>
+//   node --permission --allow-fs-read=<indexes> --allow-fs-read=<titles.bin> \
+//     --allow-fs-read=<answers.bin> tmdb-share.mjs <indexes> <titles.bin>
+//
+// The second file of answers is that of the release before, beside the first (cache.ts).
+//
 //   the companion's log lines come on file descriptor 3, when there is one
 //
 // It asks nobody and changes nothing, and doesn't rely on itself for that: it refuses to start unless
@@ -14,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { open, readdir } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
 import {
   ADULT_KEYWORD_RULES,
   isAdultCategory,
@@ -42,8 +47,9 @@ import {
   type FileHeader,
   type ItemRow,
 } from '../src/modules/search-index/rows.ts';
-import { openTmdbCache, type TmdbCache } from '../src/modules/tmdb/cache.ts';
-import { questionOf } from '../src/modules/tmdb/question.ts';
+import { answerTo } from '../src/modules/tmdb/answer.ts';
+import { CACHE_FILES, openTmdbCache, type TmdbCache } from '../src/modules/tmdb/cache.ts';
+import { questionsOf, type TmdbQuestion } from '../src/modules/tmdb/question.ts';
 
 /** As fill-file.ts writes them in `FILLED`; tmdb-share.test.ts compares them with a file it filled. */
 const FILLED_YEAR = 2;
@@ -91,24 +97,28 @@ const addTitle = ({ titles }: Measured, key: number, bits: number): void => {
   titles.set(key, (titles.get(key) ?? 0) | bits);
 };
 
-type Question = ReturnType<typeof questionOf>;
-
-/** Null too for a name that hides the provider's host, as in stretch.ts. */
-function askable(item: ItemSummary, tags: readonly LangTag[]): Question {
+/** None too for a name that hides the provider's host, as in stretch.ts. */
+function askable(item: ItemSummary, tags: readonly LangTag[]): readonly TmdbQuestion[] {
   const isHidden = item.name.includes(SOURCE_HOST) || item.title.includes(SOURCE_HOST);
-  return isHidden ? null : questionOf(item, tags);
+  return isHidden ? [] : questionsOf(item, tags);
 }
 
-function stateOf(item: ItemSummary, question: Question, cache: TmdbCache, lacks: boolean): number {
-  const cached = question === null ? undefined : cache.get(question);
-  if (cached === undefined) {
+function stateOf(questions: readonly TmdbQuestion[], cache: TmdbCache, lacks: boolean): number {
+  const answers = questions.map((question) => cache.get(question));
+  if (answers.every((answer) => answer === undefined)) {
     if (!lacks) return BIT.complete;
-    return question === null ? 0 : BIT.waiting;
+    return questions.length === 0 ? 0 : BIT.waiting;
   }
-  const { facts } = cached;
-  const byNumber = item.tmdbId !== undefined;
-  if (facts === null) return BIT.nothing | (byNumber ? BIT.numberNothing : 0);
-  return BIT.sure | (byNumber ? BIT.numberSure : 0) | (facts.genres === 0 ? 0 : BIT.tmdbGenre);
+  const ofNumber =
+    questions[0] !== undefined && 'number' in questions[0].by ? answers[0] : undefined;
+  const number =
+    ofNumber === undefined ? 0 : ofNumber.facts === null ? BIT.numberNothing : BIT.numberSure;
+  // Whatever its age: one of more than 150 days is still there.
+  const facts = answers.find((answer) => answer !== undefined && answer.facts !== null)?.facts;
+  if (facts) return BIT.sure | number | (facts.genres === 0 ? 0 : BIT.tmdbGenre);
+  const { next } = answerTo(questions, cache);
+  // A number that isn't confirmed is followed by the name.
+  return number | (next === undefined || next.why === 'again' ? BIT.nothing : BIT.waiting);
 }
 
 function hashOf(item: ItemSummary, words: string, year: number | undefined): number {
@@ -194,15 +204,16 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
         const hasRating = has(ratings[row] as number, FILLED_RATING);
         const hasYear = has(years[row] as number, FILLED_YEAR);
         const hasGenre = has(genres.readUInt16LE(row * 2), FILLED_GENRE);
-        const question = askable(item, tags);
+        const questions = askable(item, tags);
+        const [question] = questions;
         // The question has them already, and reading a name is nearly all the time this takes.
-        const facts = question === null ? titleFactsOf(item, tags) : null;
+        const facts = question === undefined ? titleFactsOf(item, tags) : null;
         const words = question?.words ?? facts?.key ?? item.title;
         const year = question?.year ?? facts?.year;
         const marks = (languages[row] as number) << FIRST_MARK;
         const isArabic = /\p{Script=Arabic}/u.test(item.title);
 
-        let bits = stateOf(item, question, cache, !(hasRating && hasYear && hasGenre)) | marks;
+        let bits = stateOf(questions, cache, !(hasRating && hasYear && hasGenre)) | marks;
         if (marks !== 0) bits |= BIT.marked;
         if (item.kind === 'series') bits |= BIT.series;
         if (hasYear && hasGenre) bits |= BIT.yearAndGenre;
@@ -324,7 +335,10 @@ const REASONS = [
 ];
 const LOGGED = [
   ...['titles', 'withNumber', 'noGenre', 'noYear', 'noRating', 'filled', 'requests', 'asked'],
-  ...['byNumber', 'ownNumber', 'byTitle', 'matched', 'secondLanguage', 'failed', 'left'],
+  ...['byNumber', 'ownNumber', 'byTitle', 'matched', 'secondLanguage', 'forCountry'],
+  ...['afterNumber', 'foundAfterNumber', 'recentAsked', 'recentFound', 'unconfirmedAsked'],
+  ...['unconfirmedFound', 'othersAsked', 'othersFound', 'againAsked', 'againFound'],
+  ...['failed', 'left'],
 ];
 const MOST_LOG_LINES = 60;
 
@@ -368,24 +382,28 @@ const LEGEND = [
 const WARNING = [
   '',
   '== What these numbers cannot say',
-  '- TMDB was asked only about titles that lack a year, a genre or a rating. "sure/asked" leans to',
-  '  poorly described titles: it is no share of the whole catalogue.',
+  '- While the long pass runs, titles of 2020 and later are asked first: "sure/asked" is then no share',
+  '  of the whole catalogue.',
   '- Without a number, only a title with a year is asked: a film without one counts under "cannot".',
   '- "nothing" is also a film that TMDB has twice, or under another year: not only one it lacks.',
-  '  It includes titles whose TMDB number from the provider was wrong: they were not searched by name,',
-  '  so "sure/asked" reads low.',
-  "- The original language isn't stored: neither the cache nor an index has it. To measure it, a pass",
-  '  would keep `original_language` of each answer (a byte more, a new format of the cache), and ask',
-  '  again about the titles already known. For the "complete" ones it would have to ask a first time.',
+  '- A title whose TMDB number from the provider is wrong is then looked for by its name: until that is',
+  '  done it is "waiting", and "not confirmed" says how many there are.',
 ];
 
+/** By the headers of the two files: one of them may not be there. */
 async function answersIn(path: string): Promise<number> {
-  const file = await open(path, 'r');
-  try {
-    return (await bytesAt(file, 0, 16)).readUInt32LE(8);
-  } finally {
-    await file.close();
-  }
+  const counts = await Promise.all(
+    CACHE_FILES.map(async (name) => {
+      const file = await open(join(dirname(path), name), 'r').catch(() => undefined);
+      if (file === undefined) return 0;
+      try {
+        return (await bytesAt(file, 0, 16)).readUInt32LE(8);
+      } finally {
+        await file.close();
+      }
+    }),
+  );
+  return sum(counts);
 }
 
 function logGiven(): string {
@@ -434,7 +452,7 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
     new Map([...tally].filter(([bits]) => has(BIT.series)(bits) === isSeries));
   return [
     `Index files read: ${shown(files)}; left out (broken, or too old): ${shown(leftOut)}`,
-    `Answers of TMDB on the disk: ${shown(answers)}; copies left out as adult: ${shown(all.adult)}`,
+    `Answers of TMDB on the disk, old and new: ${shown(answers)}; copies left out as adult: ${shown(all.adult)}`,
     ...LEGEND,
     ...tableOf('FILMS, equal ones counted once', kindOf(titles, false)),
     ...tableOf('SERIES, equal ones counted once', kindOf(titles, true)),

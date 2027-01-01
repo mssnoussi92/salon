@@ -252,6 +252,20 @@ describe('leaving the screen', () => {
     expect(app.player.history).toEqual(['open 1', 'close 1', 'open 3']);
   });
 
+  it('one that waited when the person left isn’t opened', async () => {
+    const { app, page } = await start({ closes: false });
+    page.load(1);
+    page.load(2);
+    app.home();
+    app.player.closed();
+    expect((await page.hears('player')).slice(-3)).toEqual([
+      released(1),
+      { type: 'player.error', seq: 2, kind: 'aborted' },
+      released(2),
+    ]);
+    expect(app.player.history).toEqual(['open 1', 'close 1']);
+  });
+
   it('a page that comes back in time keeps its film', async () => {
     const { app, page } = await start();
     page.load(1);

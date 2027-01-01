@@ -115,6 +115,20 @@ class PlayerLockTest {
     }
 
     @Test
+    fun `one that waits isn't opened when the app is hidden meanwhile`() {
+        load(1)
+        load(2)
+        lock.command(2) { it.pause() }
+        hidden = true
+        streams[0].closed()
+        assertEquals(listOf("released 1", "error aborted 2", "released 2"), said)
+        hidden = false
+        load(3)
+        assertEquals(listOf(1L, 3L), opened())
+        assertEquals(emptyList<String>(), streams[1].heard)
+    }
+
+    @Test
     fun `a page that is gone hears nothing, and the next one still waits for the connection`() {
         load(1)
         load(2)

@@ -1,19 +1,19 @@
-// Where the answers of the film database are (CMP-06; docs/06 §3.5): a folder beside the indexes',
+// Where the answers of the film database are (CMP-06, CMP-08; docs/06 §3.5): a folder beside the indexes',
 // `/var/lib/salon/<instance>/tmdb` on the server, and nowhere else. The backups leave it out, and
 // `salon-tmdb-key --remove` deletes it.
 import { existsSync, mkdirSync } from 'node:fs';
 import { rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { CompanionConfig } from '../../config.ts';
-
-const CACHE_FILE = 'answers.bin';
+import { CACHE_FILES } from './cache.ts';
 
 export function tmdbFolder({ index }: Pick<CompanionConfig, 'index'>) {
   const dir = join(dirname(index.dir), 'tmdb');
-  const cacheFile = join(dir, CACHE_FILE);
+  const [cacheFile, before] = CACHE_FILES.map((name) => join(dir, name)) as [string, string];
   return {
     cacheFile,
-    hasCache: (): boolean => existsSync(cacheFile),
+    /** One of them: after a new release there is only the file of the one before. */
+    hasCache: (): boolean => existsSync(cacheFile) || existsSync(before),
     /** Rejects nothing: a stretch says that it can't save. */
     make(): void {
       try {
@@ -24,7 +24,9 @@ export function tmdbFolder({ index }: Pick<CompanionConfig, 'index'>) {
     },
     /** With the setting off. Only what is ours: the folder goes when nothing else is in it. */
     async remove(): Promise<void> {
-      for (const file of [cacheFile, `${cacheFile}.part`]) await rm(file, { force: true });
+      for (const file of [cacheFile, before]) {
+        for (const one of [file, `${file}.part`]) await rm(one, { force: true });
+      }
       await rmdir(dir).catch(() => undefined);
     },
   };

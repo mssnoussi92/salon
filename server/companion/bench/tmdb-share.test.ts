@@ -36,7 +36,7 @@ import {
 } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { tmdbFolder } from '../src/modules/tmdb/folder.ts';
-import { questionOf } from '../src/modules/tmdb/question.ts';
+import { questionsOf } from '../src/modules/tmdb/question.ts';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const A = 'a1'.repeat(16) as IndexId;
@@ -125,16 +125,22 @@ async function putIndex(indexId: IndexId, items: readonly ItemSummary[]): Promis
 /** As a stretch does it: the answers saved, then what is sure put into the file. */
 async function askAbout(indexId: IndexId): Promise<void> {
   const cache = await openTmdbCache(answers(), Date.now);
-  const facts = { genres: COMEDY, year: yearByte(2021), rating: 70, votes: 9 };
+  const facts = {
+    ...{ genres: COMEDY, year: yearByte(2021), rating: 7000, votes: 5_000 },
+    ...{ language: 'en', countries: [], tmdbId: 0, imdbId: 0 },
+  };
   const filling: Filling = { genres: COMEDY, years: facts.year, ratings: 70 };
   const end = await fillIndexFile({
     ...{ dir: indexes(), indexId, now: Date.now, signal: new AbortController().signal },
     unbroken: (make) => make(),
     known: ({ item, categoryTags, isAdult }) => {
-      const question = questionOf(item, categoryTags);
-      if (question === null || isAdult || !/Brumeval|Nullwick/.test(item.name)) return undefined;
+      const questions = questionsOf(item, categoryTags);
+      if (isAdult || !/Brumeval|Nullwick/.test(item.name)) return undefined;
       const isSure = item.name.startsWith('Brumeval');
-      cache.set(question, isSure ? facts : null);
+      // By the number, and then by the name when that finds nothing.
+      for (const question of isSure ? questions.slice(0, 1) : questions) {
+        cache.set(question, isSure ? facts : null);
+      }
       return isSure ? filling : undefined;
     },
   });
@@ -265,7 +271,7 @@ describe('the measure of what TMDB recognises', () => {
     // The copy in the comedies takes 40 films out of the theme "others".
     expect(row(stdout, 0, 'theme "others"')[0]).toBe('130');
     expect(row(stdout, 1, 'no mark')).toEqual(['20', '0', '0', '0', '-', '0', '20', '0', '0']);
-    expect(stdout).toContain('It includes titles whose TMDB number from the provider was wrong');
+    expect(stdout).toContain('is wrong is then looked for by its name');
     // What TMDB put into the first file isn't the provider's; its answers are the second's copies' too.
     expect(row(stdout, 2, 'all').slice(0, 4)).toEqual(['260', '90', '150', '100']);
     expect(row(stdout, 2, 'theme "others"')[0]).toBe('170');
@@ -291,7 +297,7 @@ describe('the measure of what TMDB recognises', () => {
   });
 
   it('changes no file, not even the part of a save that goes on', () => {
-    expect(before.map(([name]) => name)).toContain('answers.bin.part');
+    expect(before.map(([name]) => name)).toContain('titles.bin.part');
     expect(after).toEqual(before);
   });
 
