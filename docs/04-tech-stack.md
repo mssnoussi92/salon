@@ -212,6 +212,7 @@ Every version is exact (`savePrefix: ''`), shared through the pnpm **catalog** i
 | B9 | **TVs always load a built app** | The dev server doesn't lower syntax to the target. It also serves ES modules and module workers, which Chromium 79 can't run. Testing on a TV means `vite build` (production or test mode) deployed to the **staging channel**, or `vite preview`. |
 | B10 | **Staging channel** | Caddy serves the staging origins (`http://<lan-address>:8080/`, `http://salon.<tailnet>.ts.net:8080/`) from the `web/staging` symlink in the same CT (ADR-0009, ADR-0010, infrastructure §3.9). Different origins, so separate storage; it can't damage the household's library. **Staging only ever uses the QA account** (OD-02 D-8). `salon-activate --channel staging <buildId>` deploys there; promoting to production reuses the same `buildId`. **Test-mode builds** (test hooks, perf exposure, the QA reporting client) may run on staging only; production refuses them. |
 | B11 | **Short class names** | In a build (production and test mode), `tools/short-class-names.ts` gives every CSS Modules class and animation two or three characters: a prefix for the file, then the class's number in it (`CHORE-CSS-16`: 3.6 KB of the 45 KB for all CSS). The names depend on the sources only, never on the order Vite reads them in, so the same commit gives the same bytes on every machine. Vite's `css.modules.generateScopedName` isn't used: Vite reads it only when PostCSS compiles the CSS Modules. The dev server and the tests keep readable names. **To find a class seen on staging:** check out the commit in the `buildId`, run `pnpm build` and look it up in `dist/class-names.json` (`"aB": "packages/ui/src/components/….module.css .button"`), which is never deployed. `pnpm styles:unused` lists the classes and tokens nothing uses; `pnpm verify` runs it and fails on a class (`UI-19`). |
+| B12 | **The Android app's page** | `apps/web/vite.android.config.ts` builds the same app with its own entry, data worker and platform pieces into `dist/android`, which the APK packs as it is (`AND-03`; ADR-0021 §2). `app.ts` takes what depends on the platform from `apps/web/src/platform/`, and this build puts `src/android/platform.ts` in its place. Paths start at `/`, no `.gz`, no source map. `pnpm build` makes it after the web's, and changes nothing in `dist/web`. `pnpm build:check` begins with `pnpm build:check:android`: the layout (`tools/check-android-build.ts`), es-check at WebView 83 (`.escheckrc.android`), the CSS floor. Then SEC-08 reads `dist/android` with `dist/web`: that is in `pnpm build:check` and `ci.yml`, not in `android.yml`, which runs the first command alone. No size budget. |
 
 ```ts
 // apps/web/vite.config.ts (illustration of the decisions above, not final code)
@@ -237,7 +238,7 @@ export default defineConfig(({ mode }) => ({
 | 2. Lint | Local rule `salon/no-secure-context-api` | `crypto.subtle`, `crypto.randomUUID`, `navigator.clipboard`, `navigator.serviceWorker`, `caches`, `navigator.storage.persist/estimate`, `navigator.wakeLock` (ADR-0013 §2) | Same |
 | 2. Lint | `no-restricted-syntax` on `PrivateIdentifier` | `#private` fields and methods. Oxc doesn't list private-method lowering, and Chromium 79 lacks private methods. Use TS `private`. | Same |
 | 3. Transform | Oxc through `build.target` | Optional chaining, `??`, logical assignment, class static blocks, and so on, lowered for Chromium 79. Top-level `await` in the client is a build **warning**, which we turn into an error. | Build |
-| 4. Output | **es-check** `--checkBrowser --browserslistQuery "chrome 79, ios_saf 16" --checkFeatures` on `dist/**/*.js` | Anything that slipped through, **including dependencies** (Oxc turns regex literals into `RegExp` calls without polyfills, and some packages ship newer syntax) | PR |
+| 4. Output | **es-check** `--checkBrowser --browserslistQuery "chrome 79, ios_saf 16" --checkFeatures` on `dist/web/**/*.js` (`chrome 83` on `dist/android/**/*.js`) | Anything that slipped through, **including dependencies** (Oxc turns regex literals into `RegExp` calls without polyfills, and some packages ship newer syntax) | PR |
 | CSS 1 | Stylelint: `stylelint-plugin-logical-css` (no physical properties), `property-disallowed-list` for the logical **shorthands** (`margin-inline`, `margin-block`, `padding-inline`, `padding-block`, `inset`, `inset-inline*`, `inset-block*`), `aspect-ratio`, `:focus-visible`, `:is()`, `:where()`, `@layer`, `@container`, `backdrop-filter`, `filter` on TV styles | CSS that Chromium 79 can't apply, plus UX performance rules (UX §2.9) | Editor, pre-push, PR |
 | CSS 2 | `stylelint-no-unsupported-browser-features`, with **flexbox `gap` as an error** (it replaces the old local `no-flex-gap` rule); other findings are warnings | Anything else the compatibility data knows about. UNVERIFIED: that it tells flexbox `gap` from grid `gap`; if not, flex rows space their children with margins and grid `gap` is allowed by an explicit ignore. | Pre-push, PR |
 | CSS 3 | Lightning CSS with the floor's targets in both steps: `css.lightningcss.targets` (CSS Modules) and `build.cssTarget` (minifier), B1 | Lowers nesting, colour functions, media query ranges, vendor prefixes. **Logical properties are not left to it**, because it falls back to `:dir()` (Chrome 120). | Build |
@@ -388,7 +389,7 @@ With React DOM the same app would come to about 135 KB (estimate), leaving almos
 
 ### 4.2 The Android app (TV, phone, tablet)
 (rewritten 2026-12-25, `AND-01`) **[ADR-0021](adr/0021-android-app.md) holds the technique.** The `DIST-07` launcher and the Capacitor APK that this section described were never built.
-- **One Gradle project, `apps/android`,** plain Kotlin: the web build served from the APK at an `http` address of its own, a transparent WebView, Media3 under it.
+- **One Gradle project, `apps/android`,** plain Kotlin: the app's page (`dist/android`, §1.5 B12) served from the APK at an `http` address of its own, a transparent WebView, Media3 under it.
 - **The bridge** is `SalonNative`, by `addWebMessageListener`. Its contract is TypeScript (`core/ports/native.ts`), its samples a JSON file that both sides test (`packages/test-fixtures/salon-native/`).
 - **Built in GitHub Actions** as an unsigned APK (OD-02 D-3), **signed on the laptop** with `apksigner` (`INF-4a`; a user-space JDK, no sudo). The keystore has two offline copies kept by the owner (`INF-4b`).
 - **Sound:** AC-3, E-AC-3 and DTS only where the device decodes them. No FFmpeg.
@@ -614,7 +615,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 ├─ tsconfig.base.json
 ├─ .browserslistrc              chrome >= 79, ios_saf >= 16, … (§1.5 B1)
 ├─ eslint.config.js · prettier.config.js · stylelint.config.js
-├─ .dependency-cruiser.cjs · knip.json · .escheckrc · cliff.toml
+├─ .dependency-cruiser.cjs · knip.json · .escheckrc · .escheckrc.android · cliff.toml
 ├─ vitest.config.ts             test.projects (§6.2)
 ├─ .github/workflows/           ci.yml (PR), nightly.yml, release.yml, launcher.yml (unsigned DIST-07 APK)
 ├─ packages/
@@ -629,7 +630,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 │  ├─ platform-android/         [AND-03] the page's half of the Android app
 │  └─ platform-webos/           [Later]
 ├─ apps/
-│  ├─ web/                      @salon/web: index.html, src/main.ts (composition root), src/data-worker.ts, vite.config.ts, public/
+│  ├─ web/                      @salon/web: index.html, src/main.ts (composition root), src/data-worker.ts, src/android/ (the app's own, B12), vite.config.ts, vite.android.config.ts, public/
 │  ├─ android/                  [AND-02] the Android app (ADR-0021): Kotlin, Gradle wrapper
 │  └─ webos/                    [Later, or earlier per D-9] appinfo.json, packaging script
 ├─ server/

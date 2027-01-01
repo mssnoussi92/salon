@@ -93,6 +93,14 @@ describe('hello', () => {
     expect(said).toEqual([]);
   });
 
+  it('only leaving goes without its answer: the app, greeted, has left Back to the page', () => {
+    const { bridge, said } = silent();
+    void bridge.hello();
+    expect(bridge.tell({ type: 'http.abort', request: 'r-1' })).toBe(false);
+    expect(bridge.tell({ type: 'app.exit' })).toBe(true);
+    expect(said.map(({ type }) => type)).toEqual(['hello', 'app.exit']);
+  });
+
   it('gives up on an app that says nothing', async () => {
     const { bridge, clock } = silent();
     const hello = bridge.hello();

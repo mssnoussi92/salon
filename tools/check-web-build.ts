@@ -62,7 +62,8 @@ function checkVersionJson(dir: string, problems: string[]): Record<string, unkno
 
 const REFERENCE = /\s(?:src|href)\s*=\s*["']([^"']*)["']/gi;
 
-function checkIndexHtml(dir: string, buildId: string | undefined, problems: string[]): void {
+/** `base`: what comes before every file's path. Undefined without a valid buildId, already reported. */
+function checkIndexHtml(dir: string, base: string | undefined, problems: string[]): void {
   const path = join(dir, 'index.html');
   if (!existsSync(path)) {
     problems.push('index.html is missing');
@@ -85,9 +86,7 @@ function checkIndexHtml(dir: string, buildId: string | undefined, problems: stri
       problems.push(`index.html: "${ref}" is not on our origin (US-58 AC4)`);
       continue;
     }
-    // Without a valid buildId (already reported) the asset paths can't be checked.
-    if (buildId === undefined) continue;
-    const base = `/r/${buildId}/`;
+    if (base === undefined) continue;
     if (ref.startsWith(base)) {
       if (!existsSync(join(dir, ref.slice(base.length)))) {
         problems.push(`index.html: "${ref}" is not in the build`);
@@ -117,12 +116,13 @@ function checkLicences(dir: string, problems: string[]): void {
   if (problem !== undefined) problems.push(`${LICENCES_FILE}: ${problem}`);
 }
 
-export function checkWebBuild(dir: string): WebBuildCheck {
+/** `base`: absent, the web's `/r/<buildId>/`. */
+export function checkWebBuild(dir: string, base?: string): WebBuildCheck {
   const problems: string[] = [];
   const info = checkVersionJson(dir, problems);
   const { buildId: id } = info;
   const buildId = typeof id === 'string' && BUILD_ID_PATTERN.test(id) ? id : undefined;
-  checkIndexHtml(dir, buildId, problems);
+  checkIndexHtml(dir, base ?? (buildId === undefined ? undefined : `/r/${buildId}/`), problems);
   checkLicences(dir, problems);
   return { buildId, mode: typeof info['mode'] === 'string' ? info['mode'] : undefined, problems };
 }
