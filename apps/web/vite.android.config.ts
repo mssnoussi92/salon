@@ -1,6 +1,7 @@
 // The Android app's page (AND-03; ADR-0021 §2): the web app's build with its own entry, data worker and
 // platform pieces, into dist/android, which the APK packs as it is (apps/android).
-//   pnpm --filter @salon/web build:android
+//   pnpm build         makes it with the web's; `pnpm --filter @salon/web build:android` alone
+//   pnpm build:check   checks it (tools/check-android-build.ts)
 // One page in one APK: no /r/<buildId>/, no .gz, and no update from the server.
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -40,11 +41,27 @@ function androidPage(): Plugin {
   };
 }
 
+/**
+ * hls.js's worker. Vite writes the file for platform-web's import alone, in the page's bundle and in the
+ * data worker's, though no engine of the web's is in this page (src/android/platform.ts): without it
+ * the APK is 118 KB smaller.
+ */
+function noHlsWorker(): Plugin {
+  const nothing = '\0salon:no-hls-worker';
+  return {
+    name: 'salon:no-hls-worker',
+    enforce: 'pre',
+    resolveId: (source) => (source === 'hls.js/dist/hls.worker.js?url' ? nothing : null),
+    load: (id) => (id === nothing ? "export default '';" : null),
+  };
+}
+
 const ANDROID: Variant = {
   dir: 'android',
   base: () => '/',
   classNames: 'android-class-names.json',
-  plugins: [androidPage()],
+  plugins: [androidPage(), noHlsWorker()],
+  workerPlugins: () => [noHlsWorker()],
   define: (buildId) => ({ 'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId) }),
 };
 

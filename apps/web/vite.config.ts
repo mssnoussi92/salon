@@ -43,6 +43,8 @@ export interface Variant {
   /** Beside dist/web, and so never deployed: what each short class name stands for. */
   readonly classNames: string;
   readonly plugins?: readonly Plugin[];
+  /** The data worker's bundle has its own. */
+  readonly workerPlugins?: () => readonly Plugin[];
   readonly define?: (buildId: string) => Record<string, string>;
 }
 
@@ -147,7 +149,10 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
     worker: {
       format: 'iife',
-      plugins: () => (stamp === undefined ? [] : [listed.worker()]),
+      plugins: () => [
+        ...(variant.workerPlugins?.() ?? []),
+        ...(stamp === undefined ? [] : [listed.worker()]),
+      ],
       rolldownOptions: { checks },
     },
   };
