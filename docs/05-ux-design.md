@@ -1501,7 +1501,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 - **When they change,** the rail is asked for once more. Until the answer it keeps its rows; then those without a title leave, and the row with the remote keeps its place on the screen.
 - A long OK on a year opens the sheet too, a shortcut (J13). UNVERIFIED, like every long OK.
 
-**The Top 500.** At most 500 cards, each title once. **No number on the posters:** nothing but the chips, the thread and the tick stands on the art (§4.7), and a film's rank changes with the filters and the accounts. The wall says it, before the facts: "No. 12 · 1994, 1 h 50, 8.6"; the position pill says "12 of 500". Off the TV it stands before the title, under the poster: "12. The Long Film Title 1994". It is the place in the list one sees. No score of the film database's is shown, only its order (ADR-0024 §9).
+**The Top 500.** At most 500 cards, each title once. **No number on the posters:** nothing but the chips, the thread and the tick stands on the art (§4.7), and a film's rank changes with the filters and the accounts. The wall says it, before the facts: "No. 12 · 1994, 1 h 50, 8.6" (the rating is the provider's, as today); the position pill says "12 of 500". Off the TV it stands before the title, under the poster: "12. The Long Film Title 1994". It is the place in the list one sees. No score of the film database's is shown, only its order (ADR-0024 §9).
 
 **What one sees when something is missing:**
 
@@ -1556,7 +1556,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | Nothing with these filters | Nothing in Arabic · 2026 with these filters. | Rien dans Arabe · 2026 avec ces filtres. |
 | The end of All years | The older ones are under their years. | Les plus anciens sont rangés par année (séries : Les plus anciennes sont rangées par année). |
 
-**Why the years are on the rail.** Three ways were drawn and their presses counted: **A,** one line of years across the top of the wall (Left and Right), the languages on the rail; **B,** the years on the rail; **C,** a short rail of three years with "Earlier years" that opens. From the first poster, Arabic · 2027 open (Series for the third), to the first poster wanted; a held key counts for each row it passes:
+**Why the years are on the rail.** Three ways were compared, and their presses counted: **A,** one line of years across the top of the wall (Left and Right), the languages on the rail; **B,** the years on the rail; **C,** a short rail of three years with "Earlier years" that opens. From the first poster, Arabic · 2027 open (Series for the third), to the first poster wanted; a held key counts for each row it passes:
 
 | Wish | US-72's rail | A | **B** | C |
 |---|---|---|---|---|
