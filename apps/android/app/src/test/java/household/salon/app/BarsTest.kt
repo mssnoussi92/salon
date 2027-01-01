@@ -12,7 +12,7 @@ import org.robolectric.Shadows.shadowOf
 class BarsTest {
     private val said = mutableListOf<String>()
     private val bars = Bars { said += if (it) "away" else "there" }
-    private fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     @Test
     fun `away with a film, there half a second after it`() {
@@ -21,9 +21,9 @@ class BarsTest {
         bars.open()
         assertEquals(listOf("away"), said)
         bars.closed()
-        wait(Bars.BACK_AFTER_MS - 1)
+        pass(Bars.BACK_AFTER_MS - 1)
         assertEquals(listOf("away"), said)
-        wait(1)
+        pass(1)
         assertEquals(listOf("away", "there"), said)
     }
 
@@ -32,10 +32,10 @@ class BarsTest {
         bars.open()
         repeat(3) {
             bars.closed()
-            wait(Bars.BACK_AFTER_MS - 1)
+            pass(Bars.BACK_AFTER_MS - 1)
             bars.open()
         }
-        wait(5000)
+        pass(5000)
         assertEquals(listOf("away"), said)
     }
 
@@ -50,7 +50,7 @@ class BarsTest {
         assertEquals(listOf("away", "there"), said)
         bars.closed()
         bars.arrange(whole = true)
-        wait(5000)
+        pass(5000)
         assertEquals(listOf("away", "there"), said)
     }
 }
