@@ -128,10 +128,12 @@ Added by `AND-02` on 2026-12-26, with the same rule (cut-off **2026-12-12**; dat
 | lucide-static 1.78.0 | The 45 icons are self-drawn in `packages/ui/src/icons` (`UI-02a`, #35), so no build-time sprite tool is needed. Removed from the catalog and this file on 2026-12-09 (`CHORE-M1a`; ADR-0017, AM-22). If the sprite is ever generated from Lucide, it comes back with a new pin under Policy 1 and a TL review. |
 
 ## Tools from outside npm, run by hand
-Added by `UI-13a` on 2026-12-23 (TL sign-off pending, PR review). Neither is an app dependency nor a step of the build or of CI: they remake the two committed font files (`packages/ui/src/styles/fonts/`) when the subset changes, with `tools/fonts/build-font.py`, whose head gives the command. `uvx` runs them from a cache of its own and installs nothing in the repository.
+Added by `UI-13a` on 2026-12-23 (TL sign-off pending, PR review). Neither is an app dependency nor a step of the build or of CI: they remake the two committed font files (`packages/ui/src/styles/fonts/`) when the subset changes, with `tools/fonts/build-font.py`, whose head gives the command. `uvx` runs them from a cache of its own and installs nothing in the repository. The two Android rows were added by `INF-4a` on 2027-01-01, after the owner's OK (O-20): they are on the laptop only, in user space, for `scripts/android-app.sh`.
 
 | Tool | Version | Released | Licence | Why this one |
 |---|---|---|---|---|
+| Android build-tools (dl.google.com, `build-tools_r36_linux.zip`) | **36.0.0** | UNVERIFIED: no date read | Android SDK licence | `zipalign`, `apksigner` 0.9 and `aapt2`; the same version as in GitHub Actions. SHA-1 `b0b6376977657e8ad9b969bacf4093601da2c6fb`, as in Google's own list; SHA-256 `5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe80ef7ce8250b` |
+| Temurin JDK, for `keytool` and `apksigner` | **17.0.21.1** | 2026-11-17 | GPL-2.0 with the Classpath exception | On the laptop, in the home folder; it signs and builds nothing |
 | fonttools (PyPI) | **4.69.1** | 2026-11-25 | MIT | Cuts Rubik 2.300 into the Latin and the Arabic file. The script refuses another version: the committed bytes come from this one |
 | brotli (PyPI) | **1.2.1** | 2026-10-22 | MIT | `woff2` is Brotli inside; fonttools asks for it |
 
