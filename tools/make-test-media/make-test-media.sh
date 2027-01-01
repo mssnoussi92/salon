@@ -24,6 +24,11 @@
 #                       own (BUG-SEEK-1)
 #   vod-hevc.mp4        4 s, the picture in HEVC (H.265) and one audio track (fre 440 Hz): what a
 #                       browser with no HEVC decoder makes of a 4K copy (CORE-20)
+#   vod-sounds.mkv      10 s for the Android app (AND-04): the same picture, the first sound in AC-3
+#                       (fre, 440 Hz), which many devices have no decoder for, the second in AAC
+#                       (ara, 660 Hz), and placeholder Arabic subtitles (SRT)
+#   vod-theora.mkv      4 s, the picture in Theora, which no device's own player decodes, and the
+#                       tone in AAC (fre): a film whose sound alone would play
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,6 +91,25 @@ ffmpeg "${q[@]}" \
   -c:a aac -b:a 24k -ac 1 \
   "${bitexact[@]}" -metadata:s:a:0 language=fre -movflags +faststart "$work/vod-hevc.mp4"
 
+# 2d. For the Android app: a sound that the device may not decode before one that it does, and a file
+#     with subtitles of its own.
+for ((i = 0; i < 5; i++)); do
+  printf '%d\n00:00:%02d,200 --> 00:00:%02d,800\nترجمة مثال %d\n\n' \
+    "$((i + 1))" "$((i * 2))" "$((i * 2 + 1))" "$((i + 1))"
+done >"$work/source.srt"
+ffmpeg "${q[@]}" -i "$work/source.mkv" -i "$work/source.srt" \
+  -map 0:v -map 0:a:0 -map 0:a:1 -map 1:s \
+  -c:v copy -c:a:0 ac3 -b:a:0 64k -c:a:1 copy -c:s srt \
+  "${bitexact[@]}" "${languages[@]}" -metadata:s:s:0 language=ara \
+  -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 0 "$work/vod-sounds.mkv"
+
+# 2e. And one whose picture no Android decodes.
+ffmpeg "${q[@]}" \
+  -f lavfi -i "testsrc=size=320x180:rate=25:duration=4" \
+  -f lavfi -i "sine=frequency=440:beep_factor=2:sample_rate=48000:duration=3.97" \
+  -map 0:v -map 1:a -c:v libtheora -pix_fmt yuv420p -q:v 1 -g 50 -threads 1 -c:a aac -b:a 24k -ac 1 \
+  "${bitexact[@]}" -metadata:s:a:0 language=fre "$work/vod-theora.mkv"
+
 # 3. HLS: video and each audio track as their own renditions, 2 s segments, from one run so the
 #    timestamps line up.
 hls=(-c copy -f hls -hls_time 2 -hls_playlist_type vod)
@@ -137,7 +161,7 @@ cat >"$work/master.m3u8" <<'EOF'
 hls/video.m3u8
 EOF
 
-rm -f -- "$work/source.mkv"
+rm -f -- "$work/source.mkv" "$work/source.srt"
 total="$(du -cb "$work"/*.* "$work"/hls/* | tail -n 1 | cut -f 1)"
 if [ "$total" -gt "$max_bytes" ]; then
   echo "make-test-media: $total bytes, above the $max_bytes limit" >&2
@@ -147,7 +171,7 @@ fi
 # 6. Replace the generated files only (README.md stays).
 mkdir -p "$out"
 rm -rf -- "$out/hls"
-rm -f -- "$out"/vod*.mp4 "$out/vod.mkv" "$out/live.mpegts" "$out/master.m3u8"
+rm -f -- "$out"/vod*.mp4 "$out"/vod*.mkv "$out/live.mpegts" "$out/master.m3u8"
 cp -r "$work/hls" "$out/hls"
-cp "$work"/vod*.mp4 "$work/vod.mkv" "$work/live.mpegts" "$work/master.m3u8" "$out/"
+cp "$work"/vod*.mp4 "$work"/vod*.mkv "$work/live.mpegts" "$work/master.m3u8" "$out/"
 echo "make-test-media: $total bytes in $out ($segments segments per HLS rendition)"

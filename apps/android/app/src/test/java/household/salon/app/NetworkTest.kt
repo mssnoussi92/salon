@@ -78,14 +78,14 @@ class NetworkTest {
     @Test
     fun `which addresses are home`() {
         for (home in listOf("127.0.0.1", "169.254.1.1", "0.0.0.0", "::1", "fe80::1", "fd00::1")) {
-            assertTrue(home, Network.isHome(InetAddress.getByName(home)))
+            assertTrue(home, Way.isHome(InetAddress.getByName(home)))
         }
         // In numbers: the repository's privacy check takes no private address, not even in a test.
         for (home in listOf(byteArrayOf(10, 1, 2, 3), byteArrayOf(192.toByte(), 168.toByte(), 1, 2), byteArrayOf(100, 64, 0, 1))) {
-            assertTrue(Network.isHome(InetAddress.getByAddress(home)))
+            assertTrue(Way.isHome(InetAddress.getByAddress(home)))
         }
         for (public in listOf("203.0.113.5", "100.128.0.1", "100.63.0.1", "2001:db8::1")) {
-            assertFalse(public, Network.isHome(InetAddress.getByName(public)))
+            assertFalse(public, Way.isHome(InetAddress.getByName(public)))
         }
     }
 

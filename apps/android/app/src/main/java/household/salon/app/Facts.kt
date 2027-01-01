@@ -15,12 +15,21 @@ import org.json.JSONObject
 
 /** What `hello.ok` says of the app and of the device (NativeFacts, core/ports/native.ts). */
 internal object Facts {
+    /** Slow to ask for, and the same as long as the app lives. */
+    private val decoders: JSONObject by lazy {
+        val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
+        JSONObject().put("video", video(codecs)).put("audio", audio(codecs))
+    }
+
+    /**
+     * At each `hello`, so that a soundbar plugged in since is there. Whether a film's sound plays isn't
+     * read here: the player says it of each track, at each load (`playable`).
+     */
     fun of(context: Context): JSONObject {
         val app = context.packageManager.getPackageInfo(context.packageName, 0)
         val memory = ActivityManager.MemoryInfo()
         val activities = context.getSystemService(ActivityManager::class.java)
         activities.getMemoryInfo(memory)
-        val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder }
         return JSONObject()
             .put(
                 "app",
@@ -35,7 +44,7 @@ internal object Facts {
             )
             // Each later item adds its own (NATIVE_FEATURES).
             .put("features", JSONArray())
-            .put("decoders", JSONObject().put("video", video(codecs)).put("audio", audio(codecs)))
+            .put("decoders", decoders)
             .put("outputs", JSONObject().put("audio", outputs(context)))
     }
 

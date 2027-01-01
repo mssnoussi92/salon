@@ -1,5 +1,6 @@
 package household.salon.app
 
+import android.graphics.Rect
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -30,6 +31,12 @@ class BridgeRulesTest {
             waiting += action
         }
         val waiting = LinkedBlockingQueue<() -> Unit>()
+        val streams = mutableListOf<FakeStream>()
+        override fun open(load: Load, to: Stream.Listener) = FakeStream(load, to).also { streams += it }
+        var place = Place()
+        override fun arrange(place: Place) {
+            this.place = place
+        }
         override fun leave() {
             left = true
         }
@@ -147,13 +154,79 @@ class BridgeRulesTest {
         hello()
         val quiet = setOf("hello", "error", "app.exit", "session.meta", "http.abort", "http.send")
         for (sample in samples.getJSONObject("page").getJSONArray("valid").objects()) {
-            if (sample.getString("type") in quiet) continue
+            if (sample.getString("type") in quiet || sample.getString("type").startsWith("player.")) continue
             val error = say(sample.toString()).single()
             assertEquals("$sample", "unsupported", error.getString("code"))
             assertEquals(sample.getInt("id"), error.getInt("to"))
         }
         assertEquals(0, say("""{"type":"error","id":9,"code":"malformed"}""").size)
         assertEquals(0, say("""{"type":"session.mode","id":10,"onLeave":"stop"}""").size)
+    }
+
+    private fun load(seq: Int, more: String = "") = say(
+        "{\"type\":\"player.load\",\"id\":${10 + seq},\"seq\":$seq,\"url\":\"http://provider.example:8080/live/USER/PASS/$seq.ts\"," +
+            "\"mode\":\"live\",\"container\":\"ts\"$more}",
+    )
+    private fun words() = said.map { listOf(it.getString("type"), it.opt("kind"), it.opt("seq")).filterNotNull().joinToString(" ") }
+
+    @Test
+    fun `the player's messages reach the stream they name`() {
+        hello()
+        assertEquals(0, load(1, ",\"startAtSec\":12.5,\"muted\":true").size)
+        val stream = shell.streams.single()
+        assertEquals("1 true ts 12.5 true", stream.load.run { "$seq $live $container $startAtSec $muted" })
+        assertEquals("http://provider.example:8080/live/USER/PASS/1.ts", stream.load.address.read())
+        for (order in listOf(
+            "player.pause\"", "player.play\"", "player.seek\",\"sec\":3.5", "player.mute\",\"muted\":false",
+            "player.selectAudio\",\"track\":\"audio:1\"", "player.selectText\",\"track\":null",
+        )) {
+            assertEquals(0, say("{\"id\":20,\"seq\":1,\"type\":\"$order}").size)
+            say("{\"id\":21,\"seq\":2,\"type\":\"$order}")
+        }
+        assertEquals("pause, play, seek 3.5, mute false, audio audio:1, text null", stream.heard.joinToString())
+        said.clear()
+        stream.to.say("player.playing")
+        assertEquals(listOf("player.playing 1"), words())
+        say("{\"type\":\"player.release\",\"id\":22,\"seq\":1}")
+        assertEquals(0, said.size)
+        stream.closed()
+        assertEquals(listOf("player.released 1"), words())
+    }
+
+    @Test
+    fun `a seq that comes back is invalid`() {
+        hello()
+        load(2)
+        val error = load(2).single()
+        assertEquals("error invalid 12 [\"seq\"]", error.run { "${get("type")} ${get("code")} ${get("to")} ${get("fields")}" })
+        assertEquals(1, shell.streams.size)
+    }
+
+    @Test
+    fun `the picture's place, in the window's pixels`() {
+        hello()
+        say(
+            "{\"type\":\"player.layout\",\"id\":2,\"rect\":{\"x\":-4,\"y\":8,\"w\":640,\"h\":360}," +
+                "\"fit\":\"cover\",\"subtitles\":{\"lift\":34,\"size\":120}}",
+        )
+        assertEquals(Place(Rect(-4, 8, 636, 368), crop = true, lift = 34, size = 120), shell.place)
+        say("{\"type\":\"player.layout\",\"id\":3,\"rect\":null,\"fit\":\"contain\",\"subtitles\":{\"lift\":0,\"size\":100}}")
+        assertEquals(Place(null, crop = false, lift = 0, size = 100), shell.place)
+    }
+
+    @Test
+    fun `hello, the page's loss and the exit close the stream without a word`() {
+        for (end in listOf({ hello() }, { bridge.gone() }, { say("{\"type\":\"app.exit\",\"id\":9}") })) {
+            hello()
+            load(1)
+            val stream = shell.streams.last()
+            end()
+            assertTrue(stream.isClosing)
+            said.clear()
+            stream.closed()
+            assertEquals(0, said.size)
+            assertEquals(null, stream.load.address.read())
+        }
     }
 
     private fun post(id: Int, path: String, more: String = "") = say(

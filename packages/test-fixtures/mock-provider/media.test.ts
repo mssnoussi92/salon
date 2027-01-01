@@ -36,6 +36,15 @@ describe('the committed synthetic media (tools/make-test-media)', () => {
     expect(ts?.[188]).toBe(0x47);
   });
 
+  it('has the two films of the Android app: a sound many devices lack, a picture all do', () => {
+    const codecs = (name: string) =>
+      readFileSync(join(MEDIA_DIR, name), 'latin1').match(
+        /V_(?:MPEG4\/ISO\/AVC|THEORA)|A_(?:AC3|AAC)|S_TEXT\/UTF8/g,
+      );
+    expect(codecs('vod-sounds.mkv')).toEqual(['V_MPEG4/ISO/AVC', 'A_AC3', 'A_AAC', 'S_TEXT/UTF8']);
+    expect(codecs('vod-theora.mkv')).toEqual(['V_THEORA', 'A_AAC']);
+  });
+
   it('has an HLS stream with two audio renditions (fr, ar) and an Arabic WebVTT track', () => {
     const master = text('master.m3u8');
     const media = master.split('\n').filter((line) => line.startsWith('#EXT-X-MEDIA:'));

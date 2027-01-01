@@ -64,6 +64,37 @@ abstract class InTheApp {
         }
     }
 
+    /**
+     * From here on `heard` has what the app says, shortened, `time` and `tracks` the player's last, and
+     * `keys` the page's own `keydown`s.
+     */
+    protected fun listen() {
+        js(
+            "window.heard = []; window.keys = []; window.time = null; window.tracks = null; " +
+                "SalonNative.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'player.time') { time = m; return; } " +
+                "if (m.type === 'player.tracks') tracks = m; " +
+                "heard.push([m.type, m.code, m.state, m.action, m.phase, m.kind, m.httpStatus, m.seq].filter(Boolean).join(' ')); }; " +
+                "addEventListener('keydown', e => { keys.push(e.key); }); 0",
+        )
+    }
+
+    protected fun say(message: String) = js("SalonNative.postMessage(JSON.stringify($message)); 0")
+    protected fun heard(): String = js("heard.join()") as String
+    protected fun hello() {
+        js("heard.length = 0; 0")
+        say("{ type: 'hello', id: 1, protocol: { oldest: 1, newest: 1 }, buildId: 'b' }")
+        eventually("hello is answered") { heard().startsWith("hello.ok,insets") }
+        js("heard.length = 0; 0")
+    }
+
+    protected fun openAndGreet() {
+        openCheckPage()
+        listen()
+        hello()
+    }
+
+    internal fun crash(page: Page) = page.web.post { page.web.loadUrl("chrome://crash") }
+
     protected fun picture(address: String): Any? = jsLater(
         "new Promise(done => { const i = new Image(); i.onload = () => done('shown'); " +
             "i.onerror = () => done('refused'); i.src = '$address'; })",

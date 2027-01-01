@@ -114,8 +114,6 @@ class PageTest : InTheApp() {
         eventually("the app knows the place") { page().place == "#/check/42" }
     }
 
-    private fun crash(page: Page) = page.web.post { page.web.loadUrl("chrome://crash") }
-
     @Test
     fun nothingOfThePageReachesLogcat() {
         openCheckPage()

@@ -1,5 +1,6 @@
 package household.salon.app
 
+import android.graphics.Rect
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.min
@@ -12,7 +13,7 @@ internal data class Edges(val top: Int = 0, val right: Int = 0, val bottom: Int 
 /**
  * The app's side of `SalonNative` (ADR-0021 §5; core/ports/native.ts is the contract, and says what
  * each message means). On the main thread only. What later items bring is refused as `unsupported`:
- * the player (AND-04), logins and the library's copy (AND-03b), files and other apps (AND-11).
+ * logins and the library's copy (AND-03b), files and other apps (AND-11).
  */
 internal class Bridge(private val shell: Shell, private val log: (String) -> Unit) {
     interface Shell {
@@ -23,6 +24,12 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
 
         /** Every call of the page goes through it. */
         val network: Network
+
+        /** Opens a stream; [lock] sees to it that there is one at a time. */
+        fun open(load: Load, to: Stream.Listener): Stream
+
+        /** Where the picture is, for this stream and the ones to come. */
+        fun arrange(place: Place)
 
         /** Runs it on the main thread, later. */
         fun later(action: () -> Unit)
@@ -48,6 +55,8 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
     /** One more for each page: an answer on its way to the one before is dropped. */
     private var visit = 0
 
+    private val lock = PlayerLock(shell::open, { shell.hidden }, ::say)
+
     fun hear(text: String, reply: (String) -> Unit) {
         page = reply
         when (val read = readPageMessage(text)) {
@@ -64,15 +73,60 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
             message.type == "error" -> Unit // Never answered.
             message.type == "hello" -> greet(message)
             !greeted -> refuse(message, "not-ready")
-            message.type == "app.exit" -> shell.leave()
+            message.type == "app.exit" -> {
+                lock.drop()
+                shell.leave()
+            }
             common == null -> refuse(message, "unsupported")
             message.type == "http.send" -> send(message)
             message.type == "http.abort" -> shell.network.abort(message.text("request").orEmpty())
-            message.type == "session.meta" -> Unit // Nothing plays.
+            message.type == "player.layout" -> shell.arrange(placeOf(message))
+            message.type.startsWith("player.") -> play(message)
+            message.type == "session.meta" -> Unit // For the media session, AND-09.
             message.type == "session.mode" && message.text("onLeave") == "stop" -> Unit
             else -> refuse(message, "unsupported")
         }
     }
+
+    private fun play(message: Read.Message) {
+        val seq = requireNotNull(message.count("seq"))
+        when (message.type) {
+            "player.load" -> {
+                val load = Load(
+                    seq = seq,
+                    address = Address(message.text("url")),
+                    live = message.text("mode") == "live",
+                    container = message.text("container").orEmpty(),
+                    startAtSec = message.fields["startAtSec"] as? Double ?: 0.0,
+                    muted = message.fields["muted"] == true,
+                )
+                if (!lock.load(load)) refuse(Read.Refusal(message.id, "invalid", listOf("seq")))
+            }
+            "player.play" -> lock.command(seq) { it.play() }
+            "player.pause" -> lock.command(seq) { it.pause() }
+            "player.seek" -> lock.command(seq) { it.seek(message.fields["sec"] as Double) }
+            "player.mute" -> lock.command(seq) { it.mute(message.fields["muted"] == true) }
+            "player.selectAudio" -> lock.command(seq) { it.selectAudio(message.text("track").orEmpty()) }
+            "player.selectText" -> lock.command(seq) { it.selectText(message.text("track")) }
+            "player.release" -> lock.release(seq)
+        }
+    }
+
+    private fun placeOf(message: Read.Message): Place {
+        fun Map<*, *>.whole(name: String) = (this[name] as Double).toInt()
+        val subtitles = message.fields["subtitles"] as Map<*, *>
+        return Place(
+            rect = (message.fields["rect"] as? Map<*, *>)?.run {
+                Rect(whole("x"), whole("y"), whole("x") + whole("w"), whole("y") + whole("h"))
+            },
+            crop = message.text("fit") == "cover",
+            lift = subtitles.whole("lift"),
+            size = subtitles.whole("size"),
+        )
+    }
+
+    /** Two seconds after the app is hidden (US-47): the page has had its time. */
+    fun stop() = lock.stop()
 
     /** One answer for each, even when it is aborted. */
     private fun send(message: Read.Message) {
@@ -120,6 +174,8 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
         common = newest.takeIf { it >= max(OLDEST, (theirs["oldest"] as Double).toLong()) }
         greeted = true
         visit += 1
+        // Android may say only later that the page before this one is gone.
+        lock.drop()
         greetedAt = documents.get()
         ids = 0
         val protocol = JSONObject().put("oldest", OLDEST).put("newest", NEWEST)
@@ -142,6 +198,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
     fun gone() {
         page = null
         visit += 1
+        lock.drop()
         shell.network.abortAll()
         greeted = false
         common = null
@@ -182,7 +239,10 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
     private fun say(type: String, message: JSONObject = JSONObject()) {
         val to = page ?: return
         ids += 1
-        log("> $type $ids" + if (message.has("to")) " to ${message.getLong("to")}" else "")
+        // Not this one: it comes twice a second.
+        if (type != "player.time") {
+            log("> $type $ids" + listOf("to", "seq").filter(message::has).joinToString("") { " $it ${message.getLong(it)}" })
+        }
         to(message.put("type", type).put("id", ids).toString())
     }
 
