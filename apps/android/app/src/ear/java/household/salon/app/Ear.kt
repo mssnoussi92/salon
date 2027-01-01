@@ -14,9 +14,9 @@ internal class Heard(val method: String, val path: String, val headers: Map<Stri
 /**
  * "The network" of the tests, unit and emulator, on their own loopback: it writes down what it is
  * asked. `/to-app` and `/to?<address>` redirect, `/late` answers after 1 s, `/never` doesn't, `/cut` breaks
- * in the middle, `/status/<n>` has that status; the rest gets a small picture.
+ * in the middle, `/status/<n>` has that status; then [json], if it has one; the rest gets a small picture.
  */
-internal class Ear : AutoCloseable {
+internal class Ear(private val json: (String) -> String? = { null }) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val port = door.localPort
     val address = "http://127.0.0.1:$port"
@@ -71,7 +71,9 @@ internal class Ear : AutoCloseable {
             }
             else -> {
                 if (path.startsWith("/late")) Thread.sleep(1000)
-                to.say("200 OK", "Content-Type: image/svg+xml", body = PICTURE)
+                val said = json(path)
+                if (said != null) to.say("200 OK", "Content-Type: application/json", body = said)
+                else to.say("200 OK", "Content-Type: image/svg+xml", body = PICTURE)
             }
         }
     }

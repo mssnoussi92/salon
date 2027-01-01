@@ -408,6 +408,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
 | **MOV-15** (new) | **Film database (TMDB)** | M | v0.2 | **OD-29:** the genre, the year and the rating that a provider leaves empty, asked by the home server with the owner's key (US-73) |
+| **MOV-16** (new) | **Films and series by the language they were made in, and by year** | M | v0.2 | **OD-33, OD-34:** the original language and the country from the film database; seven languages, four Arabic regions, years and decades, a Top 500 (US-74) |
 
 #### Series (SER)
 | ID | Feature | Pri | Release | Notes |
@@ -964,12 +965,26 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-73 · What the provider leaves empty, from a film database — `MOV-15` (M) (OD-29, `CMP-06`, v0.2)
 (new 2026-12-25, with ADR-0024 §9)
 *As P1, I want the genre, the year and the rating of films whose provider gives none, so that "Films 2026, comedy" shows the comedies.*
-- **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, when the title and the year agree with it; or one single answer with the same title and the same year), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
+- **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, when the title agrees with it and the year is the same or the one beside it; or one single answer with the same title and the same year, looked for also when that number isn't confirmed), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
 - **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
 - **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted, and no backup of the home server has it. When it is only missing where it should be, Diagnostics says so.
 - **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
 - **AC5** **Slowly, and never in the way** (OD-31): one request at a time, 4 a second at most. Titles never asked about are asked at any hour; facts to ask again wait for the night, between 01:00 and 07:00. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built, and a page and a search keep their limits while it asks.
 - **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
+
+(amended 2027-01-01, AM-77: AC1, the year beside and the search by name after a wrong number)
+
+#### US-74 · Films and series by the language they were made in, and by year — `MOV-16` (M) (OD-33, OD-34, `CMP-08`, v0.2)
+(new 2027-01-01, with ADR-0024 §1.1 to §1.3, §6.1; the words are a proposal until the pull request is approved)
+*As P1, I want the Arabic films of 2024, and among them the Egyptian ones, without the American films that a provider put in its Arabic lists.*
+- **AC1** **The language a title was made in.** Given the home server with the film database's key, each film and each series is under one of Arabic, French, English, Turkish, Asian, Indian, Spanish and other, by its original language, whatever list it is in. A dubbed or subtitled copy is where its film was made.
+- **AC2** **Inside Arabic:** Egyptian, Tunisian, Khaliji, Syrian and Lebanese, by the country; a title of two of them is in both. One of another Arab country, or of none that is known, is in Arabic alone.
+- **AC3** **By year:** in each of these, one entry a year from 2020 to this year, then one a decade, then those whose year isn't known. The provider's year goes first, then the film database's, then the list's.
+- **AC4** **What the database doesn't know** is placed by the provider's list, as the lists' names say it (US-72), and under "Language not said" when they say nothing. Every title that the household sees is in at least one entry. A list that is subtitled, dubbed or "foreign" never makes a title Arabic.
+- **AC5** **Filters:** a genre, a rating, "available in French", "available in Arabic". An entry that has no title with them isn't shown.
+- **AC6** **A Top 500** of films and one of series, by the film database's ratings weighted by the number of votes, with titles that the household's accounts have. No adult title, concert or documentary is in it.
+- **AC7** **Without the home server, without the key,** or while an index isn't sorted yet: the entries of US-72, from the lists' names. Nothing waits for it, and no device keeps what the database says.
+- **AC8** **Live TV doesn't change.** What the household hid, its favourites and its own filters stay as they are.
 
 ### E5 — Series
 
@@ -1810,6 +1825,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | MOV-03 (filters), PERS-10, HOME-04, HOME-05 (OD-09) | US-64 (proposed) | v0.2 |
 | PERS-13 (OD-29) | US-72 | v0.2 |
 | MOV-15 (OD-29) | US-73 | v0.2 |
+| MOV-16 (OD-33, OD-34) | US-74 | v0.2 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |
