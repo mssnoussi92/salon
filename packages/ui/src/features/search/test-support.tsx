@@ -198,6 +198,8 @@ export interface SearchOptions {
   readonly mode?: UiMode;
   readonly together?: boolean;
   readonly service?: SearchDeps['service'];
+  /** The Android app without a home server (AND-03): where its address is typed. */
+  readonly server?: string;
   /** Stays on Home. */
   readonly closed?: boolean;
   /** In a real browser, whose boxes have their own sizes. */
@@ -224,11 +226,13 @@ export async function startSearch(options: SearchOptions): Promise<SearchHarness
             route('/home', writable<Said>({}), { topLevel: true, section: 'home' }),
             page('/movie/:id'),
             page('/series/:id'),
+            ...(options.server === undefined ? [] : [page(options.server)]),
           ],
         },
         searchFeature({
           service: options.service ?? (() => Promise.resolve(search.service)),
           ...deps,
+          ...(options.server === undefined ? {} : { server: options.server }),
         }),
       ],
       ...(options.together === undefined ? {} : { accounts: pagesOf(options.together) }),

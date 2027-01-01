@@ -49,11 +49,13 @@ function useWords(model: WelcomeModel) {
   const problem = useStore(model.problem);
   const receiving = useReceiving(model);
   const silent = useStore(model.silent);
-  const next = receiving
+  const offer = receiving
     ? 'onboarding.welcome.phone'
     : silent
       ? 'onboarding.welcome.silent'
       : 'onboarding.welcome.start';
+  // In the Android app Receive shows with a silent server too: it leads to the server's address.
+  const next = import.meta.env.SALON_ANDROID && silent ? 'onboarding.welcome.silent' : offer;
   return {
     greeting: t(`home.greeting.${greetingOf(now)}`),
     sentence: t(problem === null ? next : PROBLEM_WORDS[problem]),

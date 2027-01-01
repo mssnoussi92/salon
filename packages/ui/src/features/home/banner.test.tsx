@@ -62,6 +62,21 @@ describe('the expiry line comes with Home (CHORE-SIZE-17)', () => {
     expect(others.every((each) => each === first)).toBe(true);
   });
 
+  it('in the Android app, Back from it goes to the first card, and leaves from there (05 §5.2 row 10)', async () => {
+    vi.stubEnv('SALON_ANDROID', '1');
+    const exit = vi.fn(() => true);
+    const s = await startHome({ expiry: slotOf([TRIAL]), exit });
+    s.press('right');
+    s.press('up');
+    expect(s.focused()).toBe('banner/notice');
+    s.press('back');
+    expect(s.focused()).toBe('s/tile.live');
+    expect(exit).not.toHaveBeenCalled();
+    s.press('back');
+    expect(exit).toHaveBeenCalledOnce();
+    vi.unstubAllEnvs();
+  });
+
   it('stands with the TV’s first row alone; Up reaches it, then the sections', async () => {
     const s = await startHome({
       expiry: slotOf([TRIAL]),

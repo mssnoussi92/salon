@@ -90,11 +90,17 @@ export const errorsFr = {
   'errors.storage.full': plain('Cet appareil manque de place'),
   'errors.storage.full.sentence': (f: WordsFacts): string =>
     f.place === 'check'
-      ? 'Salon n’a pas pu enregistrer votre compte. Libérez de la place dans ce navigateur, puis réessayez.'
-      : 'Salon n’a pas pu l’enregistrer. Libérez de la place dans ce navigateur, puis réessayez.',
+      ? import.meta.env.SALON_ANDROID
+        ? 'Salon n’a pas pu enregistrer votre compte. Libérez de la place sur cet appareil, puis réessayez.'
+        : 'Salon n’a pas pu enregistrer votre compte. Libérez de la place dans ce navigateur, puis réessayez.'
+      : import.meta.env.SALON_ANDROID
+        ? 'Salon n’a pas pu l’enregistrer. Libérez de la place sur cet appareil, puis réessayez.'
+        : 'Salon n’a pas pu l’enregistrer. Libérez de la place dans ce navigateur, puis réessayez.',
   'errors.storage.lost': plain('Les données de Salon ont disparu'),
   'errors.storage.lost.sentence': plain(
-    'Ce navigateur a effacé ce que Salon avait enregistré. Vérifiez de nouveau votre compte pour le rajouter.',
+    import.meta.env.SALON_ANDROID
+      ? 'Cet appareil a effacé ce que Salon avait enregistré. Vérifiez de nouveau votre compte pour le rajouter.'
+      : 'Ce navigateur a effacé ce que Salon avait enregistré. Vérifiez de nouveau votre compte pour le rajouter.',
   ),
   'errors.data.partial': plain('Une partie n’a pas pu être chargée'),
   'errors.data.partial.sentence': plain(
@@ -103,7 +109,9 @@ export const errorsFr = {
   'errors.unknown.sentence': (f: WordsFacts): string =>
     f.place === 'play'
       ? 'Réessayez. Si cela se reproduit, revenez en arrière et relancez la lecture.'
-      : 'Réessayez. Si cela se reproduit, rechargez la page.',
+      : import.meta.env.SALON_ANDROID
+        ? 'Réessayez. Si cela se reproduit, fermez Salon et rouvrez-le.'
+        : 'Réessayez. Si cela se reproduit, rechargez la page.',
 
   'errors.action.retry': 'Réessayer',
   'errors.action.try.here': 'Essayer ici quand même',
@@ -117,7 +125,7 @@ export const errorsFr = {
   'errors.action.next.channel': 'Chaîne suivante',
   'errors.action.open.external': 'Ouvrir dans une autre application',
   'errors.action.clear.cache': 'Vider le cache',
-  'errors.action.reload': 'Recharger',
+  'errors.action.reload': import.meta.env.SALON_ANDROID ? 'Redémarrer Salon' : 'Recharger',
   'errors.action.new.code': 'Obtenir un nouveau code',
   'errors.action.receive': 'Recevoir depuis le téléphone',
 

@@ -38,7 +38,8 @@ class SalonTest : InTheApp() {
         val ui = if (device.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) "tv" else "touch"
 
         // The Welcome of a device without an account. Its layout is the one that `hello.ok` asked for.
-        press("Add an account")
+        // On a TV its first key is the phone's, home server or not (05 §4.12.5): this is the second.
+        press(if (ui == "tv") "Type it here" else "Add an account")
         assertEquals(ui, js("document.documentElement.dataset.ui"))
 
         eventually("the form") { js("document.querySelectorAll('input').length") as Int >= 3 }

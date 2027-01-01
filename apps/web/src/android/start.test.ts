@@ -16,6 +16,8 @@ import { screenName, warmUpScreens, WELCOME } from '../screens.test-support.ts';
 import * as android from './platform.ts';
 import { startAndroid } from './start.ts';
 
+// The Android app's words and rows: read as the modules load, so before them (ui/src/assets.d.ts).
+vi.hoisted(() => void vi.stubEnv('SALON_ANDROID', '1'));
 vi.mock('../platform/index.ts', () => import('./platform.ts'));
 vi.mock('../platform/companion-base.ts', () => import('./platform.ts'));
 warmUpScreens();
@@ -108,18 +110,13 @@ it.each(['tv', 'touch'] as const)('opens the web’s screens on a %s, by the app
   expect(native.refused).toEqual([]);
 });
 
-it('asks before it leaves, then says so to the app', async () => {
+it('leaves at once when Back has nowhere to go, without a question (05 §5.2 row 10)', async () => {
   const { native } = await start();
   await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
-  native.back();
-  const leave = await vi.waitFor(() => {
-    const found = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Leave');
-    if (found === undefined) throw new Error('no dialog');
-    return found;
-  });
   expect(native.left).toBe(false);
-  leave.click();
+  native.back();
   await vi.waitFor(() => expect(native.left).toBe(true));
+  expect(document.body.textContent).not.toContain('Leave Salon?');
 });
 
 it('asks the home server that this device keeps, through the app, at every start', async () => {
@@ -142,6 +139,52 @@ it('forgets the home server with the rest, after Reset app', async () => {
   expect(localStorage.getItem(android.SERVER_KEY)).toBeNull();
   await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
   expect(requests).toEqual([]);
+});
+
+it('a TV without a home server: Receive leads to its address, which is kept, and Salon starts again', async () => {
+  const { reload } = await start({ ui: 'tv' });
+  await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
+  const button = (label: string) =>
+    vi.waitFor(() => {
+      const found = [...document.querySelectorAll('button')].find((b) => b.textContent === label);
+      if (found === undefined) throw new Error(`no "${label}"`);
+      return found;
+    });
+  (await button('Receive from my phone')).click();
+  const input = await vi.waitFor(() => {
+    const found = document.querySelector('input');
+    if (found === null) throw new Error('no field');
+    return found;
+  });
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+    const url = new Headers(init.headers).get('X-Salon-Url') ?? '';
+    requests.push(`${path} ${url}`);
+    const body = JSON.stringify({
+      apiVersion: 1,
+      buildId: 'test',
+      serverTime: 0,
+      features: {
+        handoff: true,
+        searchIndex: false,
+        relay: false,
+        sync: false,
+        catalogueCache: false,
+        qaSink: false,
+      },
+      appOrigins: {},
+    });
+    const headers = { 'X-Salon-Status': '200', 'X-Salon-Final-Url': url };
+    return Promise.resolve(new Response(body, { status: 200, headers }));
+  });
+  input.value = 'salon.example';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  (await button('Use this server')).click();
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  expect(requests).toEqual([
+    '/native/ http://salon.example/api/v1/capabilities',
+    '/native/ https://salon.example/api/v1/capabilities',
+  ]);
+  expect(localStorage.getItem(android.SERVER_KEY)).toBe('http://salon.example');
 });
 
 /** The bridge, whose answers wait until `open` says so. */

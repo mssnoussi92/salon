@@ -12,7 +12,7 @@ export const diagnosticsFr = {
   'diagnostics.fact.rules': 'Règles des contenus',
   'diagnostics.fact.device': 'Données de l’appareil',
   'diagnostics.fact.engine': 'Moteur',
-  'diagnostics.fact.browser': 'Navigateur',
+  'diagnostics.fact.browser': import.meta.env.SALON_ANDROID ? 'Nom de la page' : 'Navigateur',
   'diagnostics.fact.screen': 'Écran',
   'diagnostics.fact.player': 'Dernier lecteur',
   'diagnostics.fact.plays': 'Lectures',
@@ -53,8 +53,12 @@ export const diagnosticsFr = {
   'diagnostics.storage.memory': 'Pour cette session seulement : l’appareil ne les a pas gardés',
   'diagnostics.storage.dropped': (count: string) => `${count} perdus`,
 
-  'diagnostics.formats': 'Ce que ce navigateur dit savoir lire',
-  'diagnostics.format.live': 'TV en direct, navigateur',
+  'diagnostics.formats': import.meta.env.SALON_ANDROID
+    ? 'Ce que la page de l’application dit savoir lire'
+    : 'Ce que ce navigateur dit savoir lire',
+  'diagnostics.format.live': import.meta.env.SALON_ANDROID
+    ? 'TV en direct, page'
+    : 'TV en direct, navigateur',
   'diagnostics.format.live.hlsjs': 'TV en direct, hls.js',
   'diagnostics.format.live.hevc': 'TV en direct en HEVC, hls.js',
   'diagnostics.format.h264': 'Film HD, H.264',
@@ -70,7 +74,9 @@ export const diagnosticsFr = {
   'diagnostics.format.dts': 'Son DTS',
   'diagnostics.format.yes': 'Oui',
   'diagnostics.format.no': 'Non',
-  'diagnostics.format.unsure': 'Le navigateur n’est pas sûr',
+  'diagnostics.format.unsure': import.meta.env.SALON_ANDROID
+    ? 'La page n’est pas sûre'
+    : 'Le navigateur n’est pas sûr',
   'diagnostics.format.unknown': 'Inconnu',
   'diagnostics.format.stutters': 'peut saccader',
   'diagnostics.format.expects.yes': 'Salon pense que oui',

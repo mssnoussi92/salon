@@ -11,7 +11,8 @@ import {
 import { writable } from '@salon/core/ports';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
-import { EmptyState, Notice } from '../../components/feedback.tsx';
+import { EmptyState, Notice, type EmptyStateProps } from '../../components/feedback.tsx';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
@@ -119,6 +120,18 @@ export function useFirstCards(
   return { key: made, onScrolled: onScrolled.current };
 }
 
+/** The Android app without a home server: what one would add, and the way to its address (AND-03). */
+function withoutServer(
+  { typeServer }: SearchModel,
+  t: Translator['t'],
+): Partial<Pick<EmptyStateProps, 'secondary' | 'action'>> {
+  if (typeServer === undefined) return {};
+  return {
+    secondary: t('server.search'),
+    action: { id: 'server', label: t('server.type'), onPress: typeServer },
+  };
+}
+
 /** In the results' place: what to do first, why there is nothing, or what failed. */
 export function Nothing({
   model,
@@ -149,7 +162,10 @@ export function Nothing({
         <span class={styles.startIcon}>
           <Icon name="search" size="feature" />
         </span>
-        <EmptyState text={t('search.start')} />
+        <EmptyState
+          text={t('search.start')}
+          {...(import.meta.env.SALON_ANDROID && withoutServer(model, t))}
+        />
       </div>
     );
   }
@@ -158,7 +174,12 @@ export function Nothing({
   const others = cards.live.length + cards.movie.length + cards.series.length > 0;
   // With a part not searched whole, the spelling isn't what to look at first.
   const none = line === null ? 'search.none' : 'search.none.yet';
-  return <EmptyState text={t(part === 'all' || !others ? none : NONE_WORDS[part], query)} />;
+  return (
+    <EmptyState
+      text={t(part === 'all' || !others ? none : NONE_WORDS[part], query)}
+      {...(import.meta.env.SALON_ANDROID && withoutServer(model, t))}
+    />
+  );
 }
 
 /** How many there are, for screen readers, once every account has answered (05 §7.3). */

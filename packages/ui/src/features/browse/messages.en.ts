@@ -39,8 +39,9 @@ export const browseEn = {
   'browse.sort.added': 'Recently added',
   'browse.sort.az': 'A–Z',
   'browse.sort.rating': 'Rating',
-  'browse.sort.unsaved':
-    'This device couldn’t keep the sort order. It applies until the page is reloaded.',
+  'browse.sort.unsaved': import.meta.env.SALON_ANDROID
+    ? 'This device couldn’t keep the sort order. It applies until Salon is closed.'
+    : 'This device couldn’t keep the sort order. It applies until the page is reloaded.',
 
   /**
    * Under All accounts (US-69; 05 §4.7): whose category the grid shows, "From: Backup ▾", its name
