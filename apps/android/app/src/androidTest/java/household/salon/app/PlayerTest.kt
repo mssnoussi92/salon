@@ -306,6 +306,12 @@ class PlayerTest : InTheApp() {
         }
         tell("release")
         eventually("nothing of it is left") { look { it.stage.visibility == View.GONE } }
+
+        // After a player that hung: another surface, in the same place.
+        look { it.stage.renew() }
+        load(2, "movie/vod.mp4")
+        playing(2)
+        assertEquals(0, look { it.stage.indexOfChild(it.stage.surface) })
     }
 
     @Test

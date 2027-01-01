@@ -192,6 +192,27 @@ it('says where the picture is before any film, and keeps clear of what the app s
   expect(margin('top')).toBe('');
 });
 
+it('waits for a far seek as for any other wait', async () => {
+  vi.useFakeTimers();
+  try {
+    const starting = start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const { native } = await starting;
+    void app?.playback.play(film('1'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    native.player.time(10, 5400);
+    await vi.advanceTimersByTimeAsync(0);
+    app?.playback.seekTo(4000);
+    native.player.stall();
+    // The web opens the film again after 3 s.
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(native.player.sec).toBe(4000);
+    expect(native.player.history).toEqual(['open 1']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('knows from `hello.ok` what this device can’t play', async () => {
   const sayOf = (codecs: { readonly video?: string; readonly audio?: string }) =>
     app?.shell.context.services.playability?.playability(film('1').item, { codecs }).badge;

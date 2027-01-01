@@ -66,10 +66,11 @@ function rulesFor(
   });
   return [
     LIVE,
+    // Before the codecs: a file that can't be read is more than a sound that can't be heard.
+    UNREAD,
     ...(pictures.length === 0 ? [] : [without({ video: pictures }, 'format-unsupported')]),
     // The picture plays. Another sound of the same film comes first, when it has one (ADR-0021 §4).
     ...(sounds.length === 0 ? [] : [without({ audio: sounds }, 'no-sound-likely')]),
-    UNREAD,
     AVI,
     REST,
   ];

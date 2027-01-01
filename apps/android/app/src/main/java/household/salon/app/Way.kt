@@ -8,18 +8,31 @@ import java.net.URL
 /**
  * Where the app may be led (ADR-0021 §3, §11): `http(s)` only, never to the page's own host, and never
  * from a public address to a home one. One for each call of the page, and one for each load of the
- * player, whose parts may come from several addresses.
+ * player, which connects more than once and whose parts may come from several addresses.
  */
 internal class Way(private val resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() }) {
-    @Volatile private var fromPublic = false
+    /** Something of it came from a public address. */
+    @Volatile private var wasPublic = false
 
-    /** It looks the name up, so it may take a moment, or throw as the network does. */
-    fun mayGo(url: URL): Boolean {
-        if (!isAllowed(url)) return false
-        val home = resolve(url.host.trim('[', ']')).any(::isHome)
-        if (fromPublic && home) return false
-        if (!home) fromPublic = true
-        return true
+    /**
+     * One connection and where it is sent on. [given]: it starts at the address that the person typed.
+     * Nobody led us there, so it may be at home whatever came before. A playlist's parts start where a
+     * server said.
+     */
+    inner class Walk(given: Boolean) {
+        private var fromPublic = !given && wasPublic
+
+        /** It looks the name up, so it may take a moment, or throw as the network does. */
+        fun mayGo(url: URL): Boolean {
+            if (!isAllowed(url)) return false
+            val home = resolve(url.host.trim('[', ']')).any(::isHome)
+            if (fromPublic && home) return false
+            if (!home) {
+                fromPublic = true
+                wasPublic = true
+            }
+            return true
+        }
     }
 
     companion object {
