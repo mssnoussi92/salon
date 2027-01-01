@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webview_old">Salon a besoin d’une version plus récente de « Android System WebView » : la %1$d ou une suivante. Cet appareil a la %2$s.</string>
+    <string name="webview_missing">Salon a besoin de « Android System WebView », que cet appareil n’a pas ou qui est désactivé.</string>
+    <string name="webview_update">Ouvrir le magasin d’applications</string>
+    <string name="no_store">Cet appareil n’a pas de magasin d’applications. Mettez « Android System WebView » à jour autrement, puis rouvrez Salon.</string>
+    <string name="keeps_stopping">Salon s’est arrêté plusieurs fois de suite.</string>
+    <string name="try_again">Réessayer</string>
+</resources>

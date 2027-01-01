@@ -170,6 +170,27 @@ describe('the rail', () => {
     expect(fold.rows().map(nameOn)).toContain('French · Comedy');
   });
 
+  it.each(['tv', 'desktop'] as const)(
+    'the %s: Left opens the languages, as in Live TV; from a year, the first entry of one',
+    async (uiMode) => {
+      const salon = answered();
+      const b = await start(salon, { uiMode });
+      await press(b, 'left');
+      expect(b.focused()).toBe('rail');
+      await press(b, 'left');
+      expect(b.focused()).toBe('languages-list');
+      expect(salon.asked).toHaveLength(1);
+      await press(b, 'down', 'right');
+      expect(b.focused()).toBe('rail');
+      expect(railNames(b)[b.index() ?? -1]).toBe('French · Comedy');
+      expect(salon.asked[1]).toBe('movie/fr/comedy');
+      await press(b, 'left');
+      b.press('back');
+      await settle();
+      expect([b.focused(), railNames(b)[b.index() ?? -1]]).toEqual(['rail', 'French · Comedy']);
+    },
+  );
+
   it('Series: its own entries, by its own words', async () => {
     const salon = fakeSalonTitles(railOf([titlesEntry('series/ar/ramadan', 1)]));
     salon.setTitles('series/ar/ramadan', titlesOf([cardFor(show('1'))]));
@@ -292,8 +313,7 @@ describe('an entry that still gets cards', () => {
     const b = await start(salon, { uiMode: 'tv' });
     await press(b, 'right', 'down', 'down');
     expect(Math.max(...salon.kept)).toBeGreaterThan(12);
-    await press(b, 'left', 'left', 'left', 'left', 'left', 'left');
-    expect(b.focused()).toBe('rail');
+    while (b.focused() !== 'rail') await press(b, 'left');
     expect(salon.settled).toHaveBeenCalled();
     expect(salon.kept[salon.kept.length - 1]).toBe(0);
   });

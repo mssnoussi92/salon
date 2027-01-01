@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The wall's darkest colour (tokens.css): the first frame already has it. -->
+    <color name="night">#07030D</color>
+    <color name="words">#FFF3EC</color>
+
+    <style name="Salon" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorAccent">#FFC57D</item>
+    </style>
+</resources>

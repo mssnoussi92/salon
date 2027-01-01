@@ -11,9 +11,16 @@ import type {
   SalonRail,
   SalonRails,
 } from '@salon/core/app';
-import type { AccountId, LibraryKey, SalonCategoryId, SalonView } from '@salon/core/domain';
+import type {
+  AccountId,
+  ItemKey,
+  LibraryKey,
+  SalonCategoryId,
+  SalonView,
+} from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { LiveLauncher } from '../player/types.ts';
+import type { LoadChannelCopies } from './elsewhere.ts';
 import type { GroupedZapLists } from './zap-rows.ts';
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
@@ -89,6 +96,8 @@ export interface LiveDeps {
   readonly player: LiveLauncher;
   /** Several saved accounts (US-67). Absent: one at most (the page session, a test's shell). */
   readonly accounts?: LiveAccounts;
+  /** Which other accounts have a favourite channel: asked when its sheet opens (US-72). */
+  readonly copies?: LoadChannelCopies;
 }
 
 /**
@@ -111,6 +120,8 @@ export interface LiveShared extends LiveDeps {
   visit: LiveVisit | null;
   /** What `LiveAccounts.lists` gave the route's load: null with one saved account. */
   lists: GroupedLists | null;
+  /** The favourite that a source found for its sheet was played from: Back lands on its row. */
+  playedFor?: { readonly source: ItemKey; readonly row: ItemKey };
   /** How many channels Salon's entries had, by their rows' IDs, when they were last read whole. */
   counts?: Map<string, KnownCount>;
 }

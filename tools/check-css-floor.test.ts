@@ -45,6 +45,24 @@ describe('findTooNew', () => {
     ).toEqual([':is() needs Chromium 88, in ".a,:is(.b,.c) .d"']);
   });
 
+  it('finds the media queries Lightning CSS writes for a strict `<`, and a range (UI-20)', () => {
+    expect(
+      findTooNew(
+        '@media not (min-width:380px),(min-width:744px) and (not (min-width:820px)){.a{color:red}}' +
+          '@media (width<=379px){.a{color:red}}',
+      ),
+    ).toEqual([
+      '"@media not (min-width:380px),(min-width:744px) and (not (min-width:820px))" needs Chromium 104',
+      '"@media (width<=379px)" needs Chromium 104',
+    ]);
+    expect(
+      findTooNew(
+        '@media not all and (min-width:600px) and (min-height:500px){.a{color:red}}' +
+          '@media (max-width:379px){.a>.b:not(.c){color:red}}@supports not (gap:1px){.a{color:red}}',
+      ),
+    ).toEqual([]);
+  });
+
   it('reports each one, in order', () => {
     expect(findTooNew('.a:is(.b){color:red}.c:where(.d){color:red}')).toEqual([
       ':is() needs Chromium 88, in ".a:is(.b)"',
@@ -124,14 +142,14 @@ describe('checkCssFloor', () => {
     write({ 'assets/index-a.css': FIXED });
     expect(main([dir])).toBe(0);
     expect(out).toHaveBeenCalledWith(
-      'css floor: 1 file(s), no selector newer than Chromium 79 (:is, :where, :has, :dir)\n',
+      'css floor: 1 file(s), no selector or media query newer than Chromium 79 (:is, :where, :has, :dir, @media not (…))\n',
     );
 
     write({ 'assets/index-a.css': BUG });
     expect(main([dir])).toBe(1);
     expect(err).toHaveBeenLastCalledWith(
       expect.stringMatching(
-        /^css floor: 1 selector\(s\) that Chromium 79 drops with their rule\n {2}assets\/index-a\.css: :is\(\)/,
+        /^css floor: 1 selector\(s\) or media queries that Chromium 79 drops with their rules\n {2}assets\/index-a\.css: :is\(\)/,
       ),
     );
 

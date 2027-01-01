@@ -15,6 +15,7 @@ import {
   writable,
   type ChannelBanner,
   type PlayContext,
+  type ZapEntry,
   type WritableStore,
 } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -39,6 +40,8 @@ import {
 } from '../live/test-support.tsx';
 import {
   BACKUP,
+  copy,
+  fakeCopies,
   fakeLists,
   group,
   MONDAY,
@@ -541,6 +544,7 @@ describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
   /** Grouped Live TV handed over row `index` of News; its lists answer at once. */
   async function grouped(
     index = 0,
+    copies?: GuideGrouped['copies'],
   ): Promise<Setup & { readonly lists: FakeLists; readonly zap: GuideGrouped['zap'] }> {
     const lists = fakeLists();
     lists.rail.mockResolvedValue({ groups: [NEWS, SPORTS], notes: [] });
@@ -557,7 +561,7 @@ describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
       itemKey: chosen.itemKey,
       zapList: { listId: `group:${NEWS.key}`, entries, index },
     };
-    const set = await setup({ item, grouped: { lists, zap } });
+    const set = await setup({ item, grouped: { lists, zap, ...(copies && { copies }) } });
     return { ...set, lists, zap };
   }
 
@@ -599,6 +603,36 @@ describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
     await flush();
     guide.select(FAVOURITES_ID);
     expect(titles(guide.channels.get())).toEqual(['Channel 7']);
+  });
+
+  it('a favourite’s sheet finds it in another account and plays it there, and goes back (US-72)', async () => {
+    const finder = fakeCopies();
+    const { guide, tune } = await grouped(0, finder.load);
+    guide.open();
+    await flush();
+    const shown = (): ZapEntry => {
+      const state = guide.channels.get();
+      const entry = state.s === 'ready' ? state.list.entries[0] : undefined;
+      if (entry === undefined) throw new Error('no row');
+      return entry;
+    };
+    const { signal } = new AbortController();
+    // A category's rows have every account.
+    expect(guide.sheet.across?.more?.(shown(), signal)).toBeNull();
+    guide.select(FAVOURITES_ID);
+    const favourite = shown();
+    const found = guide.sheet.across?.more?.(favourite, signal);
+    await flush();
+    finder.answer(copy(7, BACKUP));
+    const [elsewhere] = found?.get().sources ?? [];
+    if (elsewhere === undefined) throw new Error('nothing found');
+    guide.sheet.across?.playFrom(favourite, elsewhere);
+    expect(tune.mock.lastCall?.[0]).toMatchObject({ accountId: BACKUP.id, zapList: { index: 0 } });
+    guide.open();
+    const [first] = guide.sheet.across?.sourcesOf(shown()) ?? [];
+    if (first === undefined) throw new Error('the row lost its source');
+    guide.sheet.across?.playFrom(shown(), first);
+    expect(tune.mock.lastCall?.[0]).toMatchObject({ accountId: SPARE.id });
   });
 
   it('a row’s star is the row’s: one of its sources; OK sets the first source’s', async () => {

@@ -80,34 +80,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Compact (US-51c): over another view, as a failure's words above the player's bottom row. A
-   little less room around it; on a short screen (a phone held sideways, under 500 px high, UX
-   §3.1) no icon, the whole width for the sentence and less space above the actions, so the words
-   and the actions keep to the room the view leaves. */
-.compact {
-  padding-block-start: var(--space-5);
-  padding-block-end: var(--space-5);
-}
-
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
-@media (height <= 499px) {
-  .compact {
-    max-inline-size: none;
-    padding-block-start: var(--space-2);
-    padding-block-end: var(--space-2);
-  }
-
-  .compact .panelIcon {
-    display: none;
-  }
-
-  .compact .panelTitle,
-  .compact .panelSentence,
-  .compact .actions {
-    margin-block-start: 0;
-  }
-}
-
 .details {
   margin-block-start: var(--space-4);
   color: var(--color-text-tertiary);

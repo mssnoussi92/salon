@@ -62,22 +62,36 @@ const FILLED: Readonly<Record<string, readonly unknown[]>> = {
 /**
  * Runs `steps` one after the other on a database whose every store has records before each step, and
  * says what a rollback couldn't live with: a record that is gone or has lost or changed one of its
- * fields, a unique index, a dropped one. A step that adds a store gives {@link FILLED} its records.
+ * fields; a store or an index that is gone or made in another way (the older build then opens
+ * nothing, or lists nothing); a unique index. A step that adds a store gives {@link FILLED} its records.
  */
 async function wrongsOf(steps: readonly UpgradeStep[]): Promise<string[]> {
   const wrongs: string[] = [];
+  /** What makes each store (its name) and each index (`store.index`). */
+  const schema = new Map<string, string>();
   await createMemoryStorage().open('salon-library', steps.length, async (tx) => {
     const watched: typeof tx = {
       ...tx,
       get storeNames() {
         return tx.storeNames;
       },
+      createStore(name, spec) {
+        schema.set(name, JSON.stringify(spec));
+        tx.createStore(name, spec);
+      },
+      deleteStore(name) {
+        for (const made of [...schema.keys()]) {
+          if (made === name || made.startsWith(`${name}.`)) schema.delete(made);
+        }
+        tx.deleteStore(name);
+      },
       createIndex(store, name, spec) {
         if (spec.unique === true) wrongs.push(`${store}.${name} is unique`);
+        schema.set(`${store}.${name}`, JSON.stringify(spec));
         tx.createIndex(store, name, spec);
       },
       deleteIndex(store, name) {
-        wrongs.push(`${store}.${name} is dropped`);
+        schema.delete(`${store}.${name}`);
         tx.deleteIndex(store, name);
       },
     };
@@ -89,7 +103,11 @@ async function wrongsOf(steps: readonly UpgradeStep[]): Promise<string[]> {
         if (rows.length === 0) wrongs.push(`FILLED has no record for ${store}`);
         before.set(store, JSON.parse(JSON.stringify(rows)) as object[]);
       }
+      const made = new Map(schema);
       await step(watched);
+      for (const [name, spec] of made) {
+        if (schema.get(name) !== spec) wrongs.push(`${name} is gone or changed`);
+      }
       for (const [store, rows] of before) {
         const after = [...tx.storeNames].includes(store) ? await tx.query<object>(store) : [];
         const same = (old: object): boolean =>
@@ -271,7 +289,26 @@ describe('a rollback, and the way forward (ADR-0021 §7.4)', () => {
       [
         'drops a store',
         (tx) => Promise.resolve(tx.deleteStore(LIBRARY_STORES.progress)),
-        'progress: 1 of 1 records lost or changed',
+        'progress is gone or changed',
+      ],
+      [
+        'builds the accounts again without their index',
+        async (tx) => {
+          const rows = await tx.query(accounts);
+          tx.deleteStore(accounts);
+          tx.createStore(accounts, { keyPath: 'id' });
+          for (const row of rows) await tx.put(accounts, row);
+        },
+        'accounts.by_order is gone or changed',
+      ],
+      [
+        'makes an index again on another field',
+        (tx) => {
+          tx.deleteIndex(accounts, LIBRARY_INDEXES.byOrder);
+          tx.createIndex(accounts, LIBRARY_INDEXES.byOrder, { keyPath: 'createdAt' });
+          return Promise.resolve();
+        },
+        'accounts.by_order is gone or changed',
       ],
       [
         'changes a field',
@@ -294,10 +331,10 @@ describe('a rollback, and the way forward (ADR-0021 §7.4)', () => {
       [
         'drops an index',
         (tx) => Promise.resolve(tx.deleteIndex(accounts, LIBRARY_INDEXES.byOrder)),
-        'accounts.by_order is dropped',
+        'accounts.by_order is gone or changed',
       ],
     ])('refuses one that %s', async (_what, step, wrong) => {
-      expect(await then(step)).toEqual([wrong]);
+      expect(await then(step)).toContain(wrong);
     });
   });
 });

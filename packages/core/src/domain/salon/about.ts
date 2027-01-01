@@ -9,7 +9,8 @@
  * - `all`: every language together: the years, the best rated;
  * - `sub`: another language, with subtitles;
  * - `unsaid`: no name says the language. The names say the theme all the same;
- * - `other`: languages outside the household's, when it shows them (US-63).
+ * - `other`: languages outside the household's, when it shows them (US-63), and foreign films of no
+ *   language that it says (OD-34).
  */
 export const SALON_GROUPS = ['all', 'ar', 'fr', 'en', 'sub', 'unsaid', 'other'] as const;
 export type SalonGroup = (typeof SALON_GROUPS)[number];
@@ -119,4 +120,10 @@ export interface CategoryAbout {
    * version read the list (themes 1).
    */
   readonly platforms?: readonly PlatformId[];
+  /**
+   * Of films and series in an Arabic list, or in one that says no language, and there only when it is so:
+   * the name says that they are from elsewhere, by another language (`AR | Turkish`) or without saying
+   * which (`أفلام أجنبية`, foreign films). Such a list isn't among the Arabic ones (OD-34).
+   */
+  readonly foreign?: true;
 }

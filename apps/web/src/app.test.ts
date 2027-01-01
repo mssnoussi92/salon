@@ -307,6 +307,9 @@ warmUpScreens();
  */
 const FIRST_CHUNK = { timeout: 3_000 };
 
+/** Home's greeting in French: another one from 18:00 on, wherever the test runs (05 §3.6). */
+const FRENCH_GREETING = /^Bon(jour|soir)$/;
+
 /** The language step's title (US-63a): a host's first login passes through it. */
 const LANGUAGES = 'What does your family watch?';
 
@@ -377,7 +380,7 @@ describe('startApp', () => {
 
   it('speaks the device language: French when it starts with fr (US-61 AC2)', async () => {
     await start(browser('8080', { language: 'fr-FR' }));
-    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
+    await vi.waitFor(() => expect(heading()).toMatch(FRENCH_GREETING));
     expect(document.body.textContent).toContain('Préproduction');
     expect(html.getAttribute('lang')).toBe('fr');
     expect(html.getAttribute('dir')).toBe('ltr');
@@ -408,7 +411,7 @@ describe('startApp', () => {
     // A reload on the same English browser: French before the library opens.
     await start(browser(''), { storage: memory });
     expect(html.getAttribute('lang')).toBe('fr');
-    await vi.waitFor(() => expect(heading()).toBe('Bonjour'));
+    await vi.waitFor(() => expect(heading()).toMatch(FRENCH_GREETING));
   });
 
   it('a test-mode build opened with ?lang=pseudo shows the pseudo-locale (US-61 AC1)', async () => {

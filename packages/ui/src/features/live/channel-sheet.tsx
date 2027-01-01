@@ -4,10 +4,12 @@
 // their list, and the evening comes last on every touch screen, because its length isn't known; the TV and
 // the laptop have it before the sources. It takes no focus, so on the TV it is six lines, which stand whole
 // over the sheet's foot: nothing could scroll to a line under it.
+// A favourite's row knows only the accounts where it is one (US-72): the others are looked for once the
+// sheet is open, said over the sources, and join them in the order they come.
 import type { ChannelSource } from '@salon/core/app';
-import type { InputEvent } from '@salon/core/ports';
+import { writable, type InputEvent, type ReadableStore } from '@salon/core/ports';
 import { isArrow, toLogicalDir, type ActionResult } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Overlays } from '../../shell/types.ts';
 import { cx, useControl } from '../../components/control.ts';
 import { Plate } from '../../components/plate.tsx';
@@ -24,12 +26,14 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../
 import { useCategoryPress } from '../languages/category-options.tsx';
 import { useNamedSources, type NamedSource } from './across.tsx';
 import styles from './channel-sheet.module.css';
+import type { Elsewhere } from './elsewhere.ts';
 import { eveningOf, isTonight, type EveningLine } from './evening.ts';
 import type { AcrossAccounts, LiveEntry, LiveTv } from './live-view.ts';
 
 const CHANNEL_SHEET = 'live-channel';
 const SOURCES_SHEET = 'live-sources';
 const NONE: readonly ChannelSource[] = [];
+const NOWHERE = writable<Elsewhere>({ sources: NONE, looking: false });
 const OPEN = 'data-open';
 /** The evening's lines on the TV, as drawn; elsewhere evening.ts's. */
 export const TV_LINES = 6;
@@ -42,7 +46,7 @@ export interface SheetChannels<R> extends Pick<
   LiveTv<LiveEntry, R>,
   'programmes' | 'now' | 'starred' | 'stars' | 'itemOf' | 'epgKeyOf' | 'toggleFavourite' | 'play'
 > {
-  readonly across?: Pick<AcrossAccounts<R>, 'sourcesOf' | 'playFrom'>;
+  readonly across?: Pick<AcrossAccounts<R>, 'sourcesOf' | 'playFrom' | 'more'>;
   /** "Watch the channel now" comes first: OK on what opened the sheet doesn't play it (05 §2.17). */
   readonly watch?: boolean;
 }
@@ -100,6 +104,38 @@ export function useChannelSheet<R>(model: SheetChannels<R>, rows: readonly R[]) 
   return { open, press, onAction };
 }
 
+/** The row's sources and those found for it; null: a row that has them all, or nothing to look in. */
+function useFound<R>({ model, row }: SheetProps<R>): ReadableStore<Elsewhere> | null {
+  const [found, setFound] = useState<ReadableStore<Elsewhere> | null>(null);
+  useLayoutEffect(() => {
+    const closed = new AbortController();
+    setFound(model.across?.more?.(row, closed.signal) ?? null);
+    return () => closed.abort();
+  }, [model, row]);
+  return found;
+}
+
+/** The sources so far, by their accounts' names, and what stands over them. */
+function useSources<R>(
+  { model, row }: SheetProps<R>,
+  found: ReadableStore<Elsewhere> | null,
+): { readonly sources: readonly NamedSource[]; readonly heading: string } {
+  const { t } = useTranslator();
+  const own = model.across?.sourcesOf(row) ?? NONE;
+  const { sources: more, looking } = useStore(found ?? NOWHERE);
+  const sources = useNamedSources([...own, ...more]);
+  const title = t('live.sources.title', sources.length);
+  const isAlone = found !== null && sources.length < 2;
+  return {
+    sources,
+    heading: looking
+      ? t('live.sources.looking', title)
+      : isAlone
+        ? t('live.sources.alone', title)
+        : title,
+  };
+}
+
 /** One row per account, in the order they play; OK plays the channel from it (US-67b). */
 function useSourceRows<R>(
   { model, row }: SheetProps<R>,
@@ -116,8 +152,7 @@ function useSourceRows<R>(
     ...(which === undefined ? {} : { value: which }),
     onPress: () => {
       close();
-      if (i === 0) model.play(row);
-      else model.across?.playFrom(row, source);
+      model.across?.playFrom(row, source);
     },
   }));
 }
@@ -134,7 +169,8 @@ function ChannelSheet<R>(props: SheetProps<R>) {
   const tv = mode === 'tv';
   const lines = tv ? TV_LINES : undefined;
   const evening = eveningOf(programmes.get(model.epgKeyOf(row)), now, lines);
-  const sources = useNamedSources(model.across?.sourcesOf(row) ?? NONE);
+  const found = useFound(props);
+  const { sources, heading } = useSources(props, found);
   const sourceRows = useSourceRows(props, sources, close);
   const { title, image } = model.itemOf(row);
 
@@ -163,8 +199,7 @@ function ChannelSheet<R>(props: SheetProps<R>) {
     });
   }
   if (first.length > 0) groups.push({ id: 'favourite', rows: first });
-  if (sources.length > 1) {
-    const heading = t('live.sources.title', sources.length);
+  if (sources.length > 1 || (found !== null && sources.length > 0)) {
     groups.push(
       layout === 'phone' || layout === 'landscape'
         ? {
@@ -179,7 +214,7 @@ function ChannelSheet<R>(props: SheetProps<R>) {
                     render: (back) => (
                       <SourcesSheet
                         {...props}
-                        sources={sources}
+                        found={found}
                         close={() => {
                           back();
                           close();
@@ -251,17 +286,17 @@ function SourcesRow(props: {
 
 function SourcesSheet<R>(
   props: SheetProps<R> & {
-    readonly sources: readonly NamedSource[];
+    readonly found: ReadableStore<Elsewhere> | null;
     readonly back: () => void;
   },
 ) {
-  const { t } = useTranslator();
-  const rows = useSourceRows(props, props.sources, props.close);
+  const { sources, heading } = useSources(props, props.found);
+  const rows = useSourceRows(props, sources, props.close);
   return (
     <SideSheet
       id={SOURCES_SHEET}
       titleId={`${SOURCES_SHEET}-title`}
-      title={t('live.sources.title', rows.length)}
+      title={heading}
       groups={[{ id: 'sources', rows }]}
       onClose={props.back}
     />

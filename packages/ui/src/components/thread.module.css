@@ -24,12 +24,6 @@
   --thread-dot: var(--thread-player-dot);
 }
 
-.ink {
-  --thread-start: var(--color-text-inverse);
-  --thread-end: var(--color-text-inverse);
-  --thread-ground: var(--color-focus-track);
-}
-
 .thread::before,
 .done {
   position: absolute;

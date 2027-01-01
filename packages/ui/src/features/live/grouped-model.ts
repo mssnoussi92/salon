@@ -272,8 +272,7 @@ export function createGroupedModel(
       notes,
       awaiting,
       failing,
-      sourcesOf: (row) => row.sources,
-      playFrom: rows.playFrom,
+      ...rows.sheet,
     },
 
     select,

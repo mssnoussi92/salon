@@ -60,6 +60,7 @@ import {
   type ManualClock,
 } from '../player/test-support.tsx';
 import { liveFeature } from './index.ts';
+import type { LoadChannelCopies } from './elsewhere.ts';
 import type { LiveAccount, LiveAccounts } from './types.ts';
 import type { GroupedZapLists } from './zap-rows.ts';
 
@@ -425,6 +426,8 @@ export interface LiveOptions {
     /** Where the grouped zap lists are kept: the player's list over the video reads them too. */
     readonly zap?: GroupedZapLists;
   };
+  /** Which other accounts have a favourite channel (US-72, ./elsewhere.ts). */
+  readonly copies?: LoadChannelCopies;
 }
 
 /** The header's view of the account (UI-07): placeholders, no expiry. */
@@ -483,6 +486,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
+        ...(options.copies === undefined ? {} : { copies: options.copies }),
       }),
       player,
     ],

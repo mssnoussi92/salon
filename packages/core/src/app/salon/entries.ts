@@ -15,7 +15,6 @@ import {
   DEFAULT_SALON_CHOICES,
   FILM_YEARS,
   FOLDS_FIRST,
-  groupsOf,
   MAX_ENTRIES_PER_LANGUAGE,
   NO_VOICE,
   placeByLetters,
@@ -45,6 +44,7 @@ import { groupCategories, memberOf, type AccountCategories } from '../sources/gr
 import { isAdult } from '../sources/shown.ts';
 import type { CategoryGroup, CategoryGroupMember } from '../sources/types.ts';
 import { whereOfEntry } from './questions.ts';
+import { saidGroups, standsIn } from './stands.ts';
 import type {
   IndexEntries,
   SalonBlock,
@@ -103,9 +103,6 @@ interface Placed {
   readonly isGuessed: boolean;
 }
 
-const saidGroups = ({ about, langTags }: Category): readonly SalonGroup[] =>
-  about?.groups ?? groupsOf(langTags);
-
 /** The themes that have an entry in this kind; `other` for a name that says none of them. */
 function themesOf(kind: CatalogueKind, { about }: Category): readonly ThemeId[] {
   const themes = THEMES_OF[kind].filter((theme) => about?.themes.includes(theme));
@@ -162,10 +159,9 @@ function placed(account: SalonAccount, signals: SignalRules): readonly Placed[] 
       from,
       isAdult: isAdult(category),
     };
-    const said = saidGroups(category);
-    const guessed = said.includes('unsaid') ? guess(category) : undefined;
+    const groups = standsIn(category, isOn);
+    const guessed = groups.includes('unsaid') ? guess(category) : undefined;
     if (guessed !== undefined) return [{ ...list, groups: [guessed], isGuessed: true }];
-    const groups = said.filter(isOn);
     // All its languages are off, and it shows: the household showed it by hand.
     return [{ ...list, groups: groups.length > 0 ? groups : ['other'], isGuessed: false }];
   });

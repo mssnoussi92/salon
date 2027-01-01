@@ -4,6 +4,67 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-34 · Arabic films without the subtitled ones, a year at the end of a title, and the categories wanted with the film database (2026-12-26)
+Owner decisions, given in chat on 2026-12-26, after a look at "Arabic, New arrivals" on the TV. Recorded by the orchestrator.
+
+**Decisions:**
+1. **Films and series with subtitles are in "Subtitled" alone.** A provider's list "Arabic, subtitled" stood under Arabic too, and brought foreign films there. When "Subtitled" is switched off, such a list stays under its language, as before: nothing is lost.
+2. **A year alone at the end of a title is read as its year** (`Title - 2026`, `Title | 2026`) when the provider's own field gives none. This amends OD-19 item 3. A year with nothing before it but a space (`Title 2026`) still needs the provider's own to say the same.
+3. **Both now,** before the Android app: small corrections of what is there. The rest waits for the film database (OD-33 point 1).
+4. **The categories wanted with the film database.** Point 1.2 of OD-33 is written from this list:
+   - by the year of release, one category a year from 2020 on, then one a decade (2010 to 2019, 2000 to 2009, and so on);
+   - each of them for Arabic, English, French, Asian, Turkish, Indian and Spanish films, and the same for series; in Arabic also Egyptian, Tunisian, Khaliji, and Syrian and Lebanese;
+   - a Top 500 by IMDb's ratings, only with titles that the household's accounts have;
+   - on the TV the language first, then the year or the decade; the genre, the rating and "available in French" or "in Arabic" are filters there.
+
+**How** (the orchestrator's part, which it can change):
+- **A list whose name says "foreign", "Asian", "Indian" or "Turkish" films leaves Arabic too,** for "Other languages", when it is an Arabic list or one that says no language: it is there for the same reason as point 1. One dubbed into Arabic stays under Arabic, and one that also says French or English is under that language. A list that says nothing of it (`AR | NEW MOVIES`) stays as it is until the film database (ADR-0024 §1, §4, §6; AM-76).
+- **The last field only,** from 1900 to 2035, and not the end of a run (`Title 2018 - 2021`). A title that ends in a dash and a year of its own loses it, which is accepted: the raw name is still in "About this film" (US-29 AC3).
+- **What is stored is read again by itself:** the lists on a device from the names it has, the home server's indexes at the next preparation (OD-30 item 2).
+- **For point 4:** IMDb's own list is a Top 250; one of 500 is made from its published ratings, whose terms are read first. If they don't allow it, the film database's own ratings make the list.
+
+---
+
+## OD-33 · The order of the next features, and "Salon anywhere" in mind from now on (2026-12-26)
+Owner decisions, given in chat on 2026-12-26, after OD-32. Recorded by the orchestrator.
+
+**Decisions:**
+1. **The order** (it replaces OD-32 point 2), one feature at a time as OD-32 point 1 says:
+   1. **The Android app,** until an installed version plays channels and films: the Fold 4, then the CHiQ.
+   2. **Films and series sorted with the film database** (OD-32 point 4), from the title's name: a title is looked for by its name also when the provider's number is wrong. Today such a title gets nothing (ADR-0024 §9), which changes with this feature. The provider's category stays for what the database doesn't know.
+   3. **The actors' pages:** photos and roles on a film's or a series' page; OK on an actor opens the films and series that the household's accounts have.
+   4. **"Salon anywhere":** point 2. The accounts, favourites and places shared by the household's devices (OD-32 point 3) are part of it.
+   5. **The option "Ramadan evenings"** (OD-21, 07 §6.1.1), right after it. The date of 8 February 2027 no longer decides its place: it may miss Ramadan 2027.
+2. **"Salon anywhere", without Tailscale:** the home server gets a public `https` address behind a login. A new device is approved once. The accounts, favourites and places are kept on the server, encrypted.
+3. **The way a stream takes:** at home, straight from the provider. Away from home, through the home server. Each account has a choice: **automatic** (that rule), **direct everywhere** for an account that works from any connection, or **always through home**.
+4. **With the server off, the Android app goes on alone,** straight to the provider with its own copy of the accounts. A browser can't: its page comes from the server.
+5. **The way out through home (OD-32 point 5) isn't used.** It was set up on the server and never approved in Tailscale's console, so no device can take it. It is removed in the next server window the owner opens.
+6. **"Salon anywhere" is kept in mind in everything built before it,** so that no work is done twice or thrown away.
+
+**How, for point 6** (the orchestrator's part, which it can change). Nothing of "Salon anywhere" is built before its turn. Each brief and each review checks these rules:
+- **The way to the provider is one part that can be replaced.** Calls go through the `HttpTransport` port, whose kinds already include `companion-proxy`; a stream's address comes from `resolvePlayback` alone. No screen, service or player assumes that it is the provider's own address, or builds one itself. The way is chosen per account.
+- **The home server's address is a setting,** `http` or `https`, never fixed in the code. Calls to the server go through one place, where a login can be added.
+- **What is saved can be shared later:** favourites, places, choices and accounts must be recognisable from one device to another without the device's own identifiers, and carry the time of their last change. Today an account's identifier is made on each device, and only its server and user name say that two are the same: nothing new relies on that identifier outside the device, and the ADR closes the gap.
+- **What the film database says is kept on the home server only** (its number, the original language, the cast). A device keeps no store of it. A page that shows some of it, as the actors' pages will, first changes ADR-0024 §9.
+- **The Android app keeps its own pages and its own copy of the accounts,** and works without the server.
+- **No work that only Tailscale would use.**
+
+**Before any code of it, an ADR** (the orchestrator's part too), then the owner's yes. It settles at least: the login and the approval of a device; where the encryption key lives, and the backup outside the server (O-26); what is reachable from the internet and how it is limited; one stream per account, on every way; the home's upload; the domain name and the router's port, which are the owner's to open. It changes PRD §7 L5 ("never publicly"), 06 §4.5 and ADR-0001, and ADR-0018 is its starting point. It also says where the relay of an account that answers only from home stands with PRD §7 L4. **Until then those texts hold as they are:** the server is reachable only on the LAN and the tailnet, and it stores no account (OD-02 D-10, OD-32 point 3).
+
+---
+
+## OD-32 · One feature at a time, accounts kept on the home server, and a way out through home (2026-12-26)
+Owner decisions, given in chat on 2026-12-26. Recorded by the orchestrator.
+
+**Decisions:**
+1. **One feature at a time.** It is written, reviewed, delivered and tried by the owner before the next one starts. No work streams in parallel any more; the owner's test reports come first.
+2. *(replaced by OD-33 point 1)* **The order:** the Android app, until an installed version plays channels and films (the Fold 4, then the CHiQ); then accounts, favourites and places shared by the household's devices (point 3); then the films and series sorted with the film database; then the actors' pages.
+3. **The home server may keep the household's accounts, encrypted.** This changes OD-02 D-10 ("credentials pass through server memory only, never stored") and answers Q5. Conditions: each new device is approved once, a backup exists outside the server (O-26), and each device keeps its own copy, so Salon works with the server off. Until an ADR says how, nothing is stored.
+4. **Films and series are sorted by the film's original language,** from the film database, and by the provider's category when the database doesn't know the title. A person who wants another sound changes the source.
+5. *(not used: OD-33 point 5)* **A device away from home may go out through the home's connection,** because some accounts answer only from there: the server becomes a Tailscale exit node (06 §4.10). Salon doesn't change.
+
+---
+
 ## OD-31 · The home server may ask the film database at any hour (2026-12-25)
 Owner decision, given in chat on 2026-12-25, after the key was typed. The design had TMDB asked from 01:00 to 07:00 only, so as not to disturb anybody, and the orchestrator had said so. The owner answered that they can do without Salon meanwhile, and that the work may be done outside the night ("je peux ne pas utilisé le salon donc c'est pas u, souci pour moi si tu fait le travail hors nuit"). Recorded by the orchestrator.
 
@@ -191,7 +252,7 @@ Owner decision, given in chat on 2026-12-22, after OD-20. Recorded by the orches
 2. **Films and episodes can be kept on the phone, on the phone only.** This answers Q18 for downloads (`MOV-13`) and replaces PRD L9, [ADR-0001](adr/0001-content-free-household-only-player.md) item 7 and the parking in OD-20 item 1 for them. Recording (`LIVE-22`) stays parked.
 
 **How, proposed by the orchestrator:**
-- **When:** the Ramadan evenings come right after the new look, to be ready before Ramadan 2027 (expected on 8 February). Films on the phone are in the films and series phase (07 §6.2).
+- **When:** *(for the Ramadan evenings, replaced by OD-33 point 1)* the Ramadan evenings come right after the new look, to be ready before Ramadan 2027 (expected on 8 February). Films on the phone are in the films and series phase (07 §6.2).
 - **Prayer times come from a mosque's own yearly calendar, imported as a file.** Mawaqit states that its API isn't authorised outside its official applications, so Salon neither calls it nor reads its pages. Its help page says a user of its app can download a mosque's yearly calendar, then print, share or save it. UNVERIFIED: the format of that file, and whether loading it into another app is accepted. The ADR settles both first. A calculation serves only to check the file, or when there is none, and then says "calculated": it can be a few minutes early at maghrib.
 - **The start of the month and Eid** are shown as expected and confirmed by the household.
 - **Private:** the mosque and the city are settings on the home server. They are never in the repository, a build, a log, a fixture or a report.
@@ -225,7 +286,7 @@ Owner decision, given in chat on 2026-12-22, when round 14 was put on staging fo
 **Decision:**
 1. **The work goes on during the test.** Round 15's screens (`US-69b`, `US-69c`, the visible part of `US-29b`) start now. This replaces the last sentence of OD-18 item 3. What the owner reports on round 14 comes first as it arrives, and may change some of the new screens.
 2. **On the phone, Last channel gets an icon of its own** in the player. The button had only an arrow to the left there, which can be taken for Back.
-3. **A year without brackets in a title** ("Title 2021 4K") goes only when the provider's own year for that film or series is the same one; it is then shown once, as the year. In any other case the title keeps it.
+3. *(amended by OD-34 point 2)* **A year without brackets in a title** ("Title 2021 4K") goes only when the provider's own year for that film or series is the same one; it is then shown once, as the year. In any other case the title keeps it.
 
 ---
 

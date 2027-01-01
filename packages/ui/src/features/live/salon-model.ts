@@ -324,8 +324,7 @@ export function createSalonModel(
       ]),
       awaiting: NOT_AWAITING,
       failing: derived([rail.failing, listFailing], ([of, on]) => of ?? on),
-      sourcesOf: (row) => row.sources,
-      playFrom: rows.playFrom,
+      ...rows.sheet,
       salon: { reading, waiting: rail.waiting },
     },
 

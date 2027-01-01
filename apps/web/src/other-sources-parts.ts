@@ -51,7 +51,7 @@ import {
   type Logger,
   type ReadableStore,
 } from '@salon/core/ports';
-import type { PlayerSources, SourceLists } from '@salon/ui';
+import type { ChannelCopies, PlayerSources, SourceLists } from '@salon/ui';
 import { copyChoice, versionInstead } from './copy-choice.ts';
 import type { GroupedParts } from './grouped-live-parts.ts';
 
@@ -101,8 +101,8 @@ export interface SourcesParts {
   readonly refuse: RefuseStart;
   /** The controller's `movesOn` hook (CORE-20). */
   readonly movesOn: OtherSourcesHandle['movesOn'];
-  /** The player's `sources` dep, and the pages' (US-71). */
-  readonly player: PlayerSources & SourceLists;
+  /** The player's `sources` dep, the pages' (US-71) and a favourite channel's sheet's (US-72). */
+  readonly player: PlayerSources & SourceLists & ChannelCopies;
   dispose(): void;
 }
 
@@ -206,6 +206,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       lineOf,
       listWith,
       copies: (card, open) => createCardCopies({ accounts, finder }, card, open, choice(card)),
+      channelCopies: ({ accountId, item }, exclude, signal) =>
+        finder.find({ accountId, item }, { mode: 'all', signal, exclude }),
       versionInstead(card, open, codecs) {
         const next = versionInstead({ ...deps, played }, choice(card), card, open, codecs);
         if (next === null) known.delete(open.itemKey);

@@ -32,5 +32,6 @@ export const eveningSheet = (model: HomeModel, clock: Clock): SheetChannels<Show
     playFrom({ channel }, source) {
       if (isGrouped(channel)) model.playFrom(channel, source);
     },
+    more: ({ channel }, signal) => (isGrouped(channel) ? model.elsewhere(channel, signal) : null),
   },
 });

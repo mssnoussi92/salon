@@ -40,6 +40,7 @@ interface Asked {
   readonly path: string;
   readonly headers: Headers;
   readonly signal: AbortSignal;
+  readonly redirect: RequestInit['redirect'];
   /** The headers of the app's answer. */
   respond(headers?: Record<string, string>, status?: number): void;
   chunk(text: string): void;
@@ -72,6 +73,7 @@ function nativePath() {
         path,
         headers: new Headers(init.headers),
         signal,
+        redirect: init.redirect,
         respond: (headers = {}, status = 200) =>
           resolve(
             new Response(stream, { status, headers: { [answer.status]: '200', ...headers } }),
@@ -135,8 +137,9 @@ describe('GET', () => {
     expect(one.path).toBe(NATIVE_GET.path);
     expect(one.headers.get(ask.url)).toBe(SECRET_URL);
     expect(one.headers.get(ask.request)).toBe('01ab-1');
-    expect(one.headers.get(ask.timeoutMs)).toBe('5000');
-    expect(one.headers.get(ask.maxBytes)).toBe('900');
+    expect(one.headers.get(ask.timeoutMs)).toBe('7000');
+    expect(one.headers.get(ask.maxBytes)).toBe(String(900 + 1024 * 1024));
+    expect(one.redirect).toBe('error');
     expect(one.headers.get('accept')).toBe('application/json');
     expect(one.headers.get('cookie')).toBeNull();
     one.respond({
@@ -222,6 +225,52 @@ describe('GET', () => {
     const found = await failure((await sent).text());
     expect(found).toMatchObject({ code: 'CATEGORY_TOO_LARGE', approxBytes: 8 });
     expect(abort).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts first when the app cuts a body at the limit it was given', async () => {
+    const { transport, at } = setup();
+    const sent = transport.send(request({ maxBytes: 100_000 }));
+    const one = at(0);
+    one.respond();
+    const body = failure((await sent).text());
+    // As the app does: the piece that passes the limit isn't handed over, the body breaks.
+    const limit = Number(one.headers.get(ask.maxBytes));
+    const piece = 'x'.repeat(64 * 1024);
+    for (let bytes = piece.length; !one.signal.aborted; bytes += piece.length) {
+      if (bytes > limit) {
+        one.cut();
+        break;
+      }
+      one.chunk(piece);
+      await flush();
+    }
+    expect(await body).toMatchObject({
+      code: 'CATEGORY_TOO_LARGE',
+      approxBytes: 2 * piece.length,
+    });
+  });
+
+  it('times out first when the app cuts a body at the time it was given', async () => {
+    const { transport, at, clock } = setup();
+    const sent = transport.send(request());
+    const one = at(0);
+    one.respond();
+    const body = failure((await sent).text());
+    const limit = Number(one.headers.get(ask.timeoutMs));
+    expect(limit).toBeGreaterThan(5000);
+    clock.after(limit, () => one.signal.aborted || one.cut());
+    await clock.advance(limit);
+    expect((await body).details).toBe('timeout');
+  });
+
+  it('asks the app for no longer than the contract allows', async () => {
+    const { transport, at } = setup();
+    void transport
+      .send(request({ timeoutMs: 600_000, maxBytes: Number.MAX_SAFE_INTEGER }))
+      .catch(() => 0);
+    await flush();
+    expect(at(0).headers.get(ask.timeoutMs)).toBe('600000');
+    expect(at(0).headers.get(ask.maxBytes)).toBe(String(Number.MAX_SAFE_INTEGER));
   });
 
   it('gives up when the caller does: before, while waiting, in the body', async () => {

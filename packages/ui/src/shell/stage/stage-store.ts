@@ -5,7 +5,7 @@ import { derived, type ReadableStore } from '@salon/core/ports';
 import { createClaims } from './claims.ts';
 import type { Stage, StageControl, StageLight, StageSpec } from './types.ts';
 
-/** `--table-top: 134`: a screen that nobody has redrawn yet, and the forms (05 §3.2). */
+/** `--table-top: 134`: pages of words and the forms (05 §3.2). */
 export const PLAIN_STAGE: StageSpec = { tableTop: 134 };
 
 /** The header's sections by the name of their light; the rest keep Home's (05 §2.12). */

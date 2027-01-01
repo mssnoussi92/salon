@@ -12,14 +12,12 @@ export const headerFr = {
   'header.tab.search': 'Recherche',
   'header.sections': 'Rubriques',
 
-  'header.expiry.in': 'Expire dans',
   'header.expiry.last': 'moins d’une minute',
   'header.expired': 'Expiré',
 
   'header.account': (name: string) => `Compte : ${name}`,
   'header.view.all': 'Tous les comptes',
   'header.view.showing': (view: string) => `Affichage : ${view}`,
-  'header.expiry.of': (name: string) => `« ${name} » expire dans`,
   'header.ends': (whose: string | null, left: string) =>
     `${whose === null ? '' : `« ${whose} » `}se termine dans ${left}`,
   'header.ended': (whose: string | null) => (whose === null ? 'a expiré' : `« ${whose} » a expiré`),

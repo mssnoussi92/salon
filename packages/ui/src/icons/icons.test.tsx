@@ -108,9 +108,10 @@ describe('the sprite', () => {
   it('is a plain SVG document with one symbol per IconName, in the same order, then the mark', () => {
     expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
     expect(SYMBOLS.map((s) => s.attributes.get('id'))).toEqual([...ICON_NAMES, 'mark']);
-    // v2's 50, `sources` (UI-17), `search` (US-37), `sort` and `phone` (UI-13b): a new drawing comes in with
-    // its first screen (UI-13a a3).
-    expect(ICON_NAMES).toHaveLength(54);
+    // v2's 50 but `wifi-off` and `diagnostics`, which no screen shows (UI-20; their drawings are in
+    // docs/design/icons), then `sources` (UI-17), `search` (US-37), `sort` and `phone` (UI-13b): a new drawing comes in with its
+    // first screen (UI-13a a3).
+    expect(ICON_NAMES).toHaveLength(52);
   });
 
   it('draws each on a 24 × 24 grid, as fills or as lines; what an icon wears comes from its <svg>', () => {

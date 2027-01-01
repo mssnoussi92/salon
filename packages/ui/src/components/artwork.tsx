@@ -12,7 +12,7 @@
 //   <Artwork name={title} src={movie.image} shape="poster" use="detail-poster" … />
 //   <Artwork name={title} src={movie.backdrop} shape="wide" use="backdrop" … />
 //   <Artwork name={channel.name} src={channel.image} shape="logo" width={96} height={54} />
-// `PosterCard`, `ContinueCard`, `ChannelTile`, `ChannelRow` and `EpisodeRow` already do. A tile in
+// `PosterCard`, `ChannelTile`, `ChannelRow` and `EpisodeRow` already do. A tile in
 // a VirtualGrid or VirtualList needs nothing more: a recycled tile's new URL is a new `<img>`, and
 // the old one's load is cancelled. Nothing loads an image outside this component and `Plate`.
 import type { ImageUse } from '@salon/core/domain';

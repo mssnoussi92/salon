@@ -22,6 +22,8 @@
     // The owner -> deploy over SSH.
     { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] }
 
+    // No grant to autogroup:internet: the way out through home (docs/06 §4.10) isn't used (OD-33).
+
     // Deliberately absent: any grant with tag:salon as the SOURCE.
     // A compromised server can't reach the laptop or the iPhone over the tailnet.
   ],

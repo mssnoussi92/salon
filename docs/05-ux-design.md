@@ -170,7 +170,7 @@ Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md))
 | `color-thread-track` (new) | The part of the thread not yet watched | 3:1 against the thread, on the table and on a shaded picture | `text-primary` at 20 % |
 | `color-plate-1` · `-2` · `-3` (new) | The plate behind a channel's logo | A middle tone: a white logo and a black logo both read on it | `#C3B2F2` `#8D78CC` `#6A54AE` |
 | `color-orn-1` to `-4` (new) | The four colour ways of the missing-picture ornament (§2.11): ground, arches, bowls, dot | Replace `color-tile-1` to `-8` | below |
-| `color-veil` (new) | Behind words on a picture; behind a sheet (62 % of the wall's low colour) | Replaces `color-scrim`, which stays as its alias until `UI-20` | `#12051C` |
+| `color-veil` (new) | Behind words on a picture; behind a sheet (62 % of the wall's low colour) | Its strengths over a picture: `color-veil-clear` 0 %, `-mid` 72 %, `-strong` 85 % | `#12051C` |
 | `color-danger` | Failed, expired (§2.3) | Told apart from the lamp by its hue **and** by its icon and word, as the next three | `#FF8E86` |
 | `color-success` · `-warning` · `-info` | Status (§2.3) | The same. The warning is a sharp yellow, so that it is never taken for the lamp's gold | `#76DCA8` `#FFDE4D` `#86C8FF` |
 
@@ -308,7 +308,6 @@ A 4-step base on phone and desktop, 8-step on TV.
 | `space-6` | 32 | 24 | Gap between posters; padding inside dialogs |
 | `space-7` | 48 | 32 | Gap between cards of a row on TV (44 in the drawings); between rows |
 | `space-8` | 64 | 48 | Large section separation |
-| `space-9` | 96 | 64 | TV horizontal safe area |
 
 ### 2.6 Radii
 Everything one can touch or choose is round; the wall's window is an arch; nothing has a square corner except the screen.
@@ -320,8 +319,7 @@ Everything one can touch or choose is round; the wall's window is an arch; nothi
 | `radius-poster` (new) | 20 | 16 | 2:3 posters |
 | `radius-picture` (new) | 24 | 18 | 16:9 cards, plates (a plate takes 60 % of its row's radius) |
 | `radius-lg` | 40 | 28 | Dialogs, popovers |
-| `radius-table` (new) | 56 | 32 | The table's top corners; a side sheet's two inner corners |
-| `radius-sheet` | 56 | 28 (top corners) | Bottom sheets on touch |
+| `radius-table` (new) | 56 | 32 | The table's top corners; the top corners of a sheet on touch; a side sheet's two inner corners |
 | `radius-window-foot` (new) | 0 (the window stands on the table) | 26 | The two lower corners of the arch |
 | `radius-pill` | 999 | 999 | Keys, chips, tabs, the thread |
 
@@ -371,7 +369,6 @@ There are three depths, and the eye reads them from their colour and one lit edg
 
 | Token | TV | Touch / desktop | Used for |
 |---|---|---|---|
-| `motion-instant` | 0 ms | 0 ms | Focus and scrolling **while a key is held** (repeat), page swaps on TV |
 | `motion-fast` | 100 ms | 120 ms | The focus frame's opacity, the pressed state, chip changes. On TV a focused picture (poster, plate) has its frame, scale and halo at once, with no fade: a fade made a slow processor draw the whole grid again, twice per key (CHORE-GRID-16) |
 | `motion-base` | 150 ms | 200 ms | Rows, grids and lists scrolling; the table rising; a sheet sliding in; the window's picture changing |
 | `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Bottom sheets and drill-in transitions |
@@ -383,7 +380,7 @@ Rules:
 - **TV:** screens swap instantly (no page transitions). Rows, grids and lists scroll by translating one container. `will-change: transform` goes on scroll containers and the table only (at most about 5 per screen), never on each card.
 - **Two moves carry the look, and only two:** the table rises when Home goes from "continue" to "tonight" (one translation of the table), and the window's picture changes with a fade (two stacked pictures at most, the old one is removed).
 - **An edge answers:** when a key can't move the focus any further, the frame goes 6 TV px that way and comes back, in 150 ms in all, so one knows that the press arrived (not during a repeat).
-- **Key repeat:** while a key is held, scrolling and focus moves use `motion-instant`, so the focus never lags behind the content. The normal timing returns 100 ms after the key is released. No new picture comes into the window during a repeat; the old one may leave (§2.14).
+- **Key repeat:** while a key is held, scrolling and focus moves take no time (every duration is 0), so the focus never lags behind the content. The normal timing returns 100 ms after the key is released. No new picture comes into the window during a repeat; the old one may leave (§2.14).
 - **Nothing flashes** more than 3 times per second. Countdown cards count with text, not a spinning ring.
 - **Reduced motion** (`prefers-reduced-motion: reduce`; a Settings switch is Later, `A11Y-04`): every duration becomes 0, except opacity fades of 100 ms or less. TV mode is already close to this.
 
@@ -534,7 +531,7 @@ flowchart TD
 | **TV** | 720p / 1080p / 4K | 1280×720 · 1920×1080 · 3840×2160 (all one design, rem-scaled) | Safe area 96 / 54 TV px | One top line: the mark, the sections, the accounts, the clock | **6** (206 TV px wide), next to the 300 TV px category list | One card row of 4 and a part; then the evening grid |
 | **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | The same top line at desktop sizes | auto-fill, 160–220 px each (5 at 1366 and at 1440, there 196 wide; 7 at 1920) | The window at the inline-end, the rows on the table, the page scrolls |
 | **Tablet, Fold open** | portrait and landscape | 600–1023 wide, touch | 20 | The table at the foot: tabs at the start, the slot at the end | 4–6 (auto-fill, min 124 px) | Two pages: the window and four cards; then the evening grid |
-| **Phone portrait** | — | < 600 wide (360–430) | 20, or 16 under 400 wide, + safe-area insets | The table at the foot: the slot, then five tabs (four before `US-37`). Under 400 wide the second and the last, "TV en direct" and "Recherche", take half as much again, so every word keeps its size and its one line at 344; the same from 744 to 799 wide, where the five have half the width | **3** (118 px at 412) | The window, "Continue", "On now" |
+| **Phone portrait** | — | < 600 wide (360–430) | 20, or 16 under 400 wide, + safe-area insets | The table at the foot: the slot, then five tabs (four before `US-37`). Each tab has its word's width and an equal part of what is left, 48 px at least, so every word keeps its size and its one line from 344 on, bold when open, with text a fifth larger too; the same on the Fold opened, where the five have half the width | **3** (118 px at 412) | The window, "Continue", "On now" |
 | **Phone landscape** | — | touch and height < 500 | 20 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key whole at its foot: five tabs and the key fill 344 px, on a lower screen the tabs scroll; one level down, without tabs, it is 96 wide and the key has its words and its hour under its icon | 5–6 | No window (§2.14): the rows, "Continue" first |
 
 The family is still decided by the UI mode and the size, not by the device: the Android app for the phone and tablet uses the touch family, the one for Android TV the TV family (§3.7).
@@ -1282,7 +1279,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 
 **Salon's own categories** (US-72, [ADR-0024](adr/0024-salon-categories.md), OD-30) are what the rail shows first, with two or more saved accounts, on every device. Favourites, then "Arabic · General", "Arabic · Sport" and so on, the household's languages in its own order, then the others, and the adult entry last when it may show. The very first opening lands on the first one, not on Favourites. **Under the Arabic entry that is open, its countries are rows set in** ("Egypt"), each a filter: over the channels it is said whole, "Arabic · General · Egypt". **The last row, "Provider’s categories", opens the provider's list, whose first row, "Salon’s categories", leads back;** both open on OK or a tap, never on focus alone, the focus goes into the new list's channels, and each list keeps its place while the app is open. What has come is shown at once: entries that come later take their places without moving the channels or the chips on the screen, and the rail scrolls so that the open entry stays where it was, a short one with room at its foot. "5,200 channels and more" stands while part of an entry isn't there, and one line each at the foot says how many lists are read, who didn't answer, whose list is too big and who isn't all here yet, naming two accounts and counting the others. **Nobody is stuck in a rail without rows:** one that failed, is empty or has been silent for 8 s ("No answer yet. Salon keeps asking.", with **Try again**) has the way to the other list under its words. **Under the mouse or a finger the rail adds no row:** late entries come once it has left, or with the entry that opens; the focus holds them too, until every account has had its time. **On the TV** the countries come when the open entry opens and leave when another does, and the remote stays on the entry it is on; Right on "Provider’s categories" goes into the channels that are there, and the wall says that OK opens it. **Hide this category** on one of these entries takes it off the list and nothing else: "Arabic · Sport is off the list. Its channels stay in the search and in the provider’s categories. Settings → Content brings it back." A country, the row to the other list and the last entry left have no Hide.
 
-**The rail says each language once** (US-72, PR 7): small, with a line after it, over the name of its first entry and inside that entry's own row; the rows then say the theme alone ("Sport"). So a heading is never a stop, and nothing between two rows can move. A line alone stands where the languages end. A screen reader still hears "Arabic · Sport", and so say the phone's chips, the page's title and the search in the sheet of categories, whose rows have no neighbour. Movies and Series have the same headings. **A number at the row's end** says how many channels an entry has, only once the entry has been read whole on this device in this visit of the app: it costs no request, stands in the row's own room and goes when the entry's lists change. **Left on the rail, on the TV and with the laptop's keys, puts the languages in its place** (from two on): Down chooses, Right or OK opens the same theme in that language, else its first entry; Back, or Up from the first one, closes it. A held Left stops at the rail. **"Others"** has its lists under it, set in, by the provider's own names, from two on; each opens that list alone.
+**The rail says each language once** (US-72, PR 7): small, with a line after it, over the name of its first entry and inside that entry's own row; the rows then say the theme alone ("Sport"). So a heading is never a stop, and nothing between two rows can move. A line alone stands where the languages end. A screen reader still hears "Arabic · Sport", and so say the phone's chips, the page's title and the search in the sheet of categories, whose rows have no neighbour. Movies and Series have the same headings. **With a finger or the mouse the heading is a key** (a small chevron beside it): it opens the same languages, in the rail's place or in the phone's sheet of categories, where a language is gone to and nothing opens yet. It is no stop for the keys, which have Left. **A number at the row's end** says how many channels an entry has, only once the entry has been read whole on this device in this visit of the app: it costs no request, stands in the row's own room and goes when the entry's lists change. **Left on the rail, on the TV and with the laptop's keys, puts the languages in its place** (from two on), in Live TV, Movies and Series alike: Down chooses, Right or OK opens the same theme in that language, else its first entry; Back, or Up from the first one, closes it. A held Left stops at the rail. **"Others"** has its lists under it, set in, by the provider's own names, from two on; each opens that list alone. A list that names a country is in that country's row and not there again. Eight stand there at most, then one row, **Show all (31)**, on OK or a tap: the rest comes in its place, asks nobody anything, and folds again once another entry opens.
 
 **Smart categories** (`US-64`, a proposal of its design, not built; `UI-15` leaves them the place): between Favourites and the provider's categories, those that are there without a setting first, then the household's own. A small sign stands before the name ("Smart category" in the accessible name); the row, the grid and the focus are a category's. The very first opening still lands on the provider's first category. The wall says the filter in words; there is no Sort and no From, the title added last comes first. ⋯ has **Hide**, **Show on Home**, and off the TV **Change** and **Delete**. "New smart category" ends the list on the phone, the tablet and the laptop, never on the TV. At the foot of the grid, one line names an account that can't answer yet (§4.10's sentences). Without the companion there are none. Reasons: [`smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §6, §7, §9.
 
@@ -1310,7 +1307,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 - **The rail:** one entry per category across the accounts, by the category key of [ADR-0020](adr/0020-several-accounts-together.md) §2.1 (the same language tags and the same topic words): "FR | Sports", "fr - SPORTS" and "French Sports" become one entry; "Sports" and "Sports HD" stay apart, and so do "Sports" and "FR | Sports" (an untagged category matches only an untagged one). The entry's name is its first member's, the account in use's when it has one. Order: **★ Favourites** (every taking-part account's favourite channels), then the entries the account in use has, in its order, then the others, account by account in the saved order. No account names on the rail.
 - **The count** adds how many accounts the entry spans, when more than one: "Sports · 124 channels · 2 accounts" (on the wall while the categories have the focus; under the title on the phone).
 - **Rows:** one row per channel, even when two accounts have it. A row shows its first source's number, logo and name (the account in use's first); a row with more than one source shows the `sources` icon with "2" before its star, and its accessible name ends "…, also on Backup".
-- **The channel's side sheet** lists **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account.
+- **The channel's side sheet** lists **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account. **A favourite's sheet** (Live TV's Favourites, Home's evening, the player's list) starts with the accounts where it is one and looks for the channel in the others once it opens, as a failed channel does (ADR-0020 §2.4): the heading says "Sources · looking in your other accounts…", what is found joins at the end, and with nothing found it says so. Nothing is asked before, and closing the sheet stops it. A copy in a list of another name isn't found.
 - **OK plays the first source;** CH± walks the entry's rows, whichever account they come from, and the player's source line names the account playing (§4.11.3). If the row fails, its other sources are the offers at once (§4.11.7), with no search.
 - **Add to favourites** (Right, then OK) adds the first source's favourite; on a favourite row it clears the favourite on every source.
 - **An account that didn't answer** or whose category is too big is left out of the entry; a quiet line at the list's foot says so, one per account, and the other accounts' channels show.
@@ -1324,6 +1321,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | A row with more than one source | 2 sources | 2 sources |
 | A row's accessible name, end | …, also on ‹nickname› | …, aussi sur ‹nickname› |
 | The channel's sheet | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
+| A favourite's sheet, over its sources | Sources · looking in your other accounts… / Source · not found in your other accounts | Sources · recherche dans vos autres comptes… / Source · introuvable dans vos autres comptes |
 | The channel's evening, its heading: from 18:00 · before | Tonight · Today | Ce soir · Aujourd’hui |
 | List foot, while an account is awaited | Loading the other accounts… | Chargement des autres comptes… |
 | The same after ten seconds, in Movies and Series (`US-71`, §4.7) | Still waiting for: ‹nickname› (two named at most, then “and 3 others”) | Toujours en attente : ‹nickname› (deux au plus, puis « et 3 autres ») |
@@ -3520,18 +3518,17 @@ Components are named as the design system names them in code. Each lists its sta
 | `Switch` | ✓ off / on, with the word | ✓ | ✓ | — | ✓ | — | — |
 | `Tab` (TopNav, BottomTabBar, SideRail item) | ✓ | ✓ | ✓ | ✓ current section | — | — | — |
 | `PosterCard` | ✓ art + title line | ✓ ring + scale 1.08 | ✓ | — | — | ✓ skeleton | ✓ initials tile |
-| `ContinueCard` (poster + progress + sub-label) | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `ChannelTile` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
 | `SectionTile` (Home browse tiles) | ✓ | ✓ white fill | ✓ | — | — | — | — |
 | `ChannelRow` (+ star button on touch and desktop; on the TV a mark, J6) | ✓ | ✓ row; the star on desktop | ✓ | ✓ playing (▶) | — | ✓ skeleton row | ✓ initials logo |
 | `EpisodeRow` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
-| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | ✓ refreshing dot | — |
+| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | — | — |
 | `AccountRow` | ✓ | ✓ | ✓ | ✓ in use | — | ✓ "Checking…" | ✓ status chip |
 | `SettingsRow` (value, chevron or switch) | ✓ | ✓ | ✓ | — | ✓ | — | — |
 | `TextField` (text, URL, password) | ✓ | ✓ (TV: not editing) | — | — | ✓ | — | ✓ message under the field |
 | `TextField` editing (TV) | — | ✓ caret, keyboard open, ring stays | — | — | — | — | — |
 | `CodeInput` (6 digits, phone) | ✓ | ✓ per digit | — | — | — | ✓ sending | ✓ "Code expired" |
-| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | ✓ | — | — |
+| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | — | — | — |
 | `SeekBar` | ✓ | ✓ thumb enlarged, time label | — | — | ✓ live (hidden) | ✓ buffering marker | — |
 | `CheckRow` (S20 review list) | ✓ ticked / not ticked (shape), "Changed by you" | ✓ | ✓ | (ticked) | — | ✓ skeleton row | — |
 | `SegmentedTabs` (S20 section counts) | ✓ label + count | ✓ | ✓ | ✓ accent bar | — | ✓ "–" count | ✓ "–" count, panel in the pane |

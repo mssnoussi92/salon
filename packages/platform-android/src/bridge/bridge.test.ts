@@ -86,9 +86,11 @@ describe('hello', () => {
   });
 
   it('comes first: nothing goes before it', async () => {
-    const { app, bridge } = join(createFakeSalonNative());
+    // The fake app refuses by itself: this one doesn't, so the bridge must.
+    const { bridge, said } = silent();
+    expect(bridge.tell({ type: 'http.abort', request: 'r-1' })).toBe(false);
     await expect(load(bridge)).rejects.toMatchObject({ code: 'not-ready' });
-    expect(app.heard).toEqual([]);
+    expect(said).toEqual([]);
   });
 
   it('gives up on an app that says nothing', async () => {

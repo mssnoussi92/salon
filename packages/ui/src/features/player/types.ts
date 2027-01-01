@@ -11,6 +11,7 @@ import type {
 } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
+import type { LoadChannelCopies } from '../live/elsewhere.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
@@ -73,6 +74,8 @@ export interface PlayerGrouped {
   readonly zap: Pick<GroupedZapLists, 'keep' | 'rowsOf'>;
   /** The lists across the accounts once Live TV has loaded them; null before. */
   readonly lists: () => GuideGroupedLists | null;
+  /** Which other accounts have a favourite channel: asked when its sheet opens (US-72). */
+  readonly copies?: LoadChannelCopies;
 }
 
 /**

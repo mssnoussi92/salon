@@ -1,5 +1,5 @@
 // Artwork, chips and badges, cards and tiles (UI-02b, UI-13a; 05 §2.3, §2.11, §4.18, §7.3, §8.1 rows
-// PosterCard, ContinueCard, ChannelTile, SectionTile).
+// PosterCard, ChannelTile, SectionTile).
 import type { LanguageChip } from '@salon/core/domain';
 import type { VNode } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,14 +16,7 @@ import {
   WatchedBadge,
 } from './badges.tsx';
 import styles from './cards.module.css';
-import {
-  ChannelTile,
-  ChannelTileSkeleton,
-  ContinueCard,
-  PosterCard,
-  PosterCardSkeleton,
-  SectionTile,
-} from './cards.tsx';
+import { ChannelTile, PosterCard, PosterCardSkeleton, SectionTile } from './cards.tsx';
 import type { ControlBinding } from './control.ts';
 import ornamentStyles from './ornament.module.css';
 import pictureStyles from './picture.module.css';
@@ -212,7 +205,7 @@ describe('chips and badges (05 §2.3, §4.18)', () => {
   });
 });
 
-describe('PosterCard and ContinueCard', () => {
+describe('PosterCard', () => {
   it('default: one control named from its words in reading order; the art is drawn above them', () => {
     k = kit();
     k.show(
@@ -307,40 +300,35 @@ describe('PosterCard and ContinueCard', () => {
     expect(way(true)).not.toBe(way(false));
   });
 
-  it('continue watching: the progress and the sub-label', () => {
+  it('begun: the thread, and "In progress" for screen readers', () => {
     k = kit();
     k.show(
       <Bound
         id="card"
-        tile={(control) => (
-          <ContinueCard control={control} title="Zorvane" progress={0.4} subLabel="32 min left" />
-        )}
+        tile={(control) => <PosterCard control={control} title="Zorvane" progress={0.4} />}
       />,
     );
-    expect(byClass(k.item('card'), styles, 'subLabel')?.textContent).toBe('32 min left');
     expect(threadAt(k.item('card'))).toBe('0.4');
-    // The sub-label says it: no second word for screen readers.
-    expect(spokenText(k.item('card'))).toBe('Zorvane 32 min left');
+    expect(spokenText(k.item('card'))).toBe('Zorvane In progress');
   });
 
-  it('says its chips after the title and year, before the sub-label (05 §4.18)', () => {
+  it('says its chips after the title and year, before its progress (05 §4.18)', () => {
     k = kit();
     k.show(
       <Bound
         id="card"
         tile={(control) => (
-          <ContinueCard
+          <PosterCard
             control={control}
             title="Zorvane"
             year="2019"
             chips={['FR', 'SUB']}
             progress={0.4}
-            subLabel="32 min left"
           />
         )}
       />,
     );
-    expect(spokenText(k.item('card'))).toBe('Zorvane 2019 French, Subtitled 32 min left');
+    expect(spokenText(k.item('card'))).toBe('Zorvane 2019 French, Subtitled In progress');
     const row = byClass(k.item('card'), badgeStyles, 'chipRow');
     expect(row?.textContent).toBe('FRSub');
     // A phone's narrow corner puts the second chip under the first, never past the edge.
@@ -390,7 +378,7 @@ describe('PosterCard and ContinueCard', () => {
     k.show(
       <>
         <PosterCardSkeleton />
-        <ChannelTileSkeleton />
+        <PosterCardSkeleton words={false} />
       </>,
     );
     const skeletons = k.host.querySelectorAll(`.${cls(styles, 'skeleton')}`);

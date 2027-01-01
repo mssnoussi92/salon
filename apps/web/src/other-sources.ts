@@ -21,7 +21,7 @@ export interface SourcesSlot {
    * The player's `sources` dep, and the pages' (US-71): the parts with two or more saved accounts, made once and kept;
    * null otherwise, or when they couldn't load. Never rejects.
    */
-  load(): Promise<SourcesParts['player'] | null>;
+  readonly load: () => Promise<SourcesParts['player'] | null>;
   /** The root's stop: the policy and the holds let go. */
   dispose(): void;
 }

@@ -151,7 +151,7 @@
 
 /* Stacked: the icon over the label, centred (the phone's row of equal tabs, 05 §3.1). The words stay
    whole: a tab never truncates (05 §7.6), and "TV en direct", semibold when it is open, keeps to one
-   line on a phone 344 px wide: the words have the whole of their quarter. */
+   line on a phone 344 px wide: the words have the whole of their tab. */
 .stacked {
   --focus-ring-radius: var(--radius-md);
 
@@ -207,11 +207,6 @@
 .selectValue {
   margin-inline-start: var(--space-2);
   margin-inline-end: var(--space-2);
-}
-
-/* The label read, not shown (`labelHidden`, UI-06b): the value starts at the button's padding. */
-.labelHidden .selectValue {
-  margin-inline-start: 0;
 }
 
 /* A value that is outside text and can run long (`truncate`: a track's or a subtitle file's name,

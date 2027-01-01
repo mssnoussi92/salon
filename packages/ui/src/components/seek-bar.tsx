@@ -1,7 +1,7 @@
 // SeekBar (UI-02b; 05 §4.11.1, §7.3, §7.7, §8.1, §8.2 PlayerControls). The look and the slider's
 // semantics; seeking itself (Left and Right as physical keys, the debounced commit) is the player's,
 // through `focus.onAction` (05 §6.2, §7.7). Time runs left to right in both writing directions, so
-// the bar never mirrors. Focused: the thumb grows and the time shows above it. Live: no seek bar.
+// the bar never mirrors. Focused: the thumb grows and the time shows above it.
 // US-42 adds the buffered range and the pointer: a finger, the mouse or the LG pointer on the track
 // reports the time under it, while it moves and when it lifts.
 import type { JSX } from 'preact';
@@ -23,8 +23,6 @@ export interface SeekBarProps extends FocusableProps {
   readonly timeLabel?: string;
   /** The stream is buffering: the marker by the time (05 §8.1 Loading). */
   readonly buffering?: boolean;
-  /** A live stream: there is nothing to seek, the bar is hidden (05 §8.1 Disabled). */
-  readonly live?: boolean;
   /** Seconds the player holds from the start: drawn under the played part (US-42). */
   readonly buffered?: number;
   /**
@@ -32,11 +30,6 @@ export interface SeekBarProps extends FocusableProps {
    * it lifts or is taken away; `sec` is the time under it. Without it the bar takes no pointer.
    */
   readonly onScrub?: (sec: number, phase: 'move' | 'end') => void;
-}
-
-/** The player's seek bar, or nothing on a live stream. */
-export function SeekBar(props: SeekBarProps) {
-  return props.live === true ? null : <Track {...props} />;
 }
 
 /** `value / duration`, kept between 0 and 1. */
@@ -83,7 +76,8 @@ function useScrub(props: SeekBarProps) {
   };
 }
 
-function Track(props: SeekBarProps) {
+/** The player's seek bar; a live stream has none. */
+export function SeekBar(props: SeekBarProps) {
   const { duration, position } = props;
   const ref = useControl(props.id, props.focus);
   const { track, handlers } = useScrub(props);

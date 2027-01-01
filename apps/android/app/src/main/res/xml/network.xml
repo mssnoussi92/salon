@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR-0021 §2: plain HTTP to everyone, except to the page's own host, which nobody on the network
+     may answer for. The app's own answers never reach this rule. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">appassets.androidplatform.net</domain>
+    </domain-config>
+</network-security-config>

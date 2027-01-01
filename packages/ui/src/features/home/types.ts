@@ -13,6 +13,7 @@ import type {
 import type { ReadableStore } from '@salon/core/ports';
 import type { ExpiryLineSlot } from '../accounts/index.ts';
 import type { ItemOpener } from '../browse/types.ts';
+import type { LoadChannelCopies } from '../live/elsewhere.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 import type { MainAction } from '../series-detail/episodes.ts';
@@ -46,6 +47,8 @@ export interface HomeAccounts {
    * channel that fails then has its other sources, and the list over the video its stars.
    */
   readonly zap: Pick<GroupedZapLists, 'keep'>;
+  /** Which other accounts have a favourite channel: asked when its sheet opens (US-72). */
+  readonly copies?: LoadChannelCopies;
 }
 
 /**

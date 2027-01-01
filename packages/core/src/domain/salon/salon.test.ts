@@ -512,6 +512,30 @@ describe('the words that the first count asked for (ADR-0024 §3, AM-53)', () =>
     expect(readCategory('FR | غير مثال', 'movie').unread).toEqual(['مثال']);
   });
 
+  it('W8 a film or series list that is Arabic, or says no language, says when its films are from elsewhere', () => {
+    const isForeign = (name: string, kind: CatalogueKind = 'movie') =>
+      readCategory(name, kind).foreign === true;
+    for (const name of [
+      ...['أفلام أجنبية', 'أفلام آسيوية 2025', 'AR | أفلام هندية', 'AR | افلام اجنبي اكشن'],
+      ...['AR | Turkish', 'AR | ASIAN', 'VOD | ARABIC [ASIA]', 'Foreign Movies', 'Bollywood'],
+    ]) {
+      expect(isForeign(name), name).toBe(true);
+      expect(isForeign(name, 'series'), name).toBe(true);
+      expect(readCategory(name, 'live'), name).not.toHaveProperty('foreign');
+    }
+    for (const name of ['Films étrangers', 'AR | FILMS ASIATIQUES', 'AR | أفلام الهند']) {
+      expect(isForeign(name), name).toBe(true);
+    }
+    for (const name of [
+      ...['AR | أفلام عربية', 'أفلام غير مترجمة', 'AR | EXAMPLE', 'FR | Asian'],
+      // Words that say it of a list of no language alone.
+      ...['AR | مهرجان مثال الدولي', 'AR | مسلسلات عالمية', 'AR | أفلام أمازيغية'],
+    ]) {
+      expect(readCategory(name, 'movie'), name).not.toHaveProperty('foreign');
+    }
+    expect(isForeign('أفلام عالمية')).toBe(true);
+  });
+
   it('W7 only that word does: a marker in styled letters says subtitled, as its tag does', () => {
     for (const name of [
       ...['Films ᵛᵒˢᵗ', 'Films ˢᵘᵇ', 'Films ᴠᴏꜱᴛ', 'Films ＶＯＳＴ', 'Films 🅂🅄🄱', 'Films 𝐕𝐎𝐒𝐓𝐅𝐑'],

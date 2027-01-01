@@ -49,13 +49,11 @@ export const ICON_NAMES = [
   'sort',
   'phone',
   'lock',
-  'wifi-off',
   'server',
   'refresh',
   'trash',
   'edit',
   'info',
-  'diagnostics',
   // The player's Full screen (CHORE-UI-9; UX §4.11.4 draws ⤢), on and off.
   'fullscreen',
   'fullscreen-exit',
