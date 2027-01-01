@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone, Fold and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2027-01-01 (`UI-22`; US-74, OD-34):** films and series by the language they were made in and by year, with one sheet of filters, designed for the TV first: §4.7.1, and its rows in §2.10, §4.15.2, §5.4 and §5.9.
 - **What changed on 2027-01-01 (`AND-03`; [ADR-0021](adr/0021-android-app.md) §3.4):** in the Android app, **Home server**, where its address is typed (§4.12.5), and the ways to it: Receive from my phone (§4.1, §4.3), Search (§4.10). There too, Back on Home leaves without a question, as J5 said (§5.2 row 10), and no sentence names a browser (§7.6).
 - **What changed on 2026-12-23 (`CORE-20`; OD-24, OD-25, OD-26):** one card per film and per series under All accounts, designed ahead for `US-71`: §4.5, §4.7, §4.8, §4.9, §4.11.7 (the same account's other version comes first when one doesn't start), §4.11.8, §5.5; and in the search: §4.10.
 - **What changed on 2026-12-22 (`UI-12`; OD-22), the new look:** the TV with its remote is the design target, then the Fold, then the phone, then the laptop. New tokens, type, shapes, focus and motion (§2); the wall, the table and its slot, the arch window (§2.12 to §2.17, §3.6); what the design asks of the Android app (§3.7); a block **"The look"** at the head of each screen (§4), with [one picture per screen](design/README.md); the 18 changes the owner said yes to (§5.4); Arabic blocks and digits (§7.7, §7.8). What was dropped on purpose is listed in §11. The app gets it item by item, `UI-13a` to `UI-20` (07 §6.1): **until an item is merged, its screen follows v2.**
@@ -387,7 +388,7 @@ Rules:
 
 ### 2.10 Iconography
 - **Source:** self-drawn icons in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About.
-- **The set was redrawn for the look** (`UI-12`): 74 symbols, 29.5 KB, 6.3 KB gzip (v2: 50 symbols, 2.2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1). All 74 paint in Chromium 79 from the external sprite, at rest and lit, under the CSP. **No gradient in the sprite:** Chromium 79 doesn't paint them from an external file.
+- **The set was redrawn for the look** (`UI-12`; 75 with `filter`, `UI-22`): 74 symbols, 29.5 KB, 6.3 KB gzip (v2: 50 symbols, 2.2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1). Those 74 paint in Chromium 79 from the external sprite, at rest and lit, under the CSP. **No gradient in the sprite:** Chromium 79 doesn't paint them from an external file.
 - **The idea: an object in a dark room, lit by one lamp at its top end corner.** Three things make it: a soft body, a light edge on the lamp's side that thins out into the shade, and one part that holds the light. At rest that part is dark; lit, it takes the lamp's two colours, which meet on one arc. A state is a lamp switched on, not a tint. The small working signs (chevrons, back, close, check, more) have no body and no light.
 - **Rules for a new one:** a 24 px grid, the drawing inside 2 to 22; two or three shapes, never four; the body is `currentColor` at 30 %; the light edge 1.8 wide; 1 px of ground between two pieces; lines of 2, round ends. Looked at in 24 px before it is accepted.
 - **How it is painted:** the `<svg>` carries four values that the sprite's shapes inherit, so the same drawing serves every place:
@@ -403,7 +404,7 @@ Rules:
 - **Icon plus label:** keys and tabs always have a text label on TV and in the phone's tab bar. Icon-only buttons are allowed only in the player and phone headers, on the row's end marks of a TV list, and always carry an accessible name.
 - **Mirroring in right-to-left:** back arrows, chevrons and "next" arrows mirror. Play, pause, skip, the seek bar, clocks, search and star don't (§7.6).
 - **Last channel** (OD-19) keeps an icon of its own on the phone and the tablet: **two straight arrows, one over the other, the upper one to the right and the lower one to the left** ("there and back again", `last-channel`). Where the look shows the last channel itself (its logo on its plate, on Home and in the player), the plate replaces the icon and the accessible name says "Last channel: ‹name›". On TV the player shows it as a plate with the left arrow, the key that does it. It doesn't mirror.
-- **Required set:** the 50 names of v2 (home, live TV, film, series, settings, account, all accounts, clock, warning, alert, check, tick box on and off, close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next episode, previous film, last channel, audio, subtitles, language, move up, move down, list, four chevrons, back, more, external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics, full screen and its exit), and new: person, search, phone, QR code, download, downloaded, calendar, evening grid, sources, sort, restart, subtitles search, cast to TV, history, watchlist, new arrivals, ratings, trailer, saga, sleep timer, moon, sun, football, lantern. An icon whose screen doesn't exist yet stays out of the shipped sprite.
+- **Required set:** the 50 names of v2 (home, live TV, film, series, settings, account, all accounts, clock, warning, alert, check, tick box on and off, close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next episode, previous film, last channel, audio, subtitles, language, move up, move down, list, four chevrons, back, more, external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics, full screen and its exit), and new: person, search, phone, QR code, download, downloaded, calendar, evening grid, sources, sort, filter (`UI-22`; lit while a filter is on), restart, subtitles search, cast to TV, history, watchlist, new arrivals, ratings, trailer, saga, sleep timer, moon, sun, football, lantern. An icon whose screen doesn't exist yet stays out of the shipped sprite.
 - **The mark** is an arch over its dot: the window with the lamp in it, and the n of Salon. Two shapes, readable in one colour down to 16 px. It stands in the TV's top line, on Welcome, on the launch screen, in the app icon (§3.7) and nowhere else. UNVERIFIED: whether it resembles an existing trademark.
 
 ### 2.11 Imagery and placeholders
@@ -746,7 +747,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | On the phone and the tablet, a header with the time left, the account's chip and ⚙ | The title's line with its accounts button (§4.4) |
 | `(●)` a chosen option | The tick (§2.3) |
 
-**Pictures.** [`design/`](design/README.md) holds one picture per drawn screen, in Velours: 32 of the TV, 18 of the phone, 4 of the Fold and 2 of the laptop. Their titles, channels and logos are invented. **Where a picture and this document differ, this document wins;** the README lists the known differences. Not drawn, because words and v2's frames are enough: the login form, the check card, the accounts manager, Diagnostics, About, the small dialogs, toasts, empty states, the end of a film on touch. They are made of §2.16's pieces only.
+**Pictures.** [`design/`](design/README.md) holds one picture per drawn screen, in Velours: 35 of the TV, 20 of the phone, 4 of the Fold and 2 of the laptop. Their titles, channels and logos are invented. **Where a picture and this document differ, this document wins;** the README lists the known differences. Not drawn, because words and v2's frames are enough: the login form, the check card, the accounts manager, Diagnostics, About, the small dialogs, toasts, empty states, the end of a film on touch. They are made of §2.16's pieces only.
 
 | Symbol | Meaning |
 |---|---|
@@ -1360,6 +1361,8 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 
 **The categories:** Favourites first when not empty, then the provider's order minus the categories that aren't shown (US-63) and adult ones (US-49).
 
+*(Once the home server knows where each title was made, §4.7.1's rail takes the place of the next block's.)*
+
 **Salon's own categories** (US-72, [ADR-0024](adr/0024-salon-categories.md)) are what the rail shows first here too, with two or more saved accounts, on every device, by Live TV's rules (§4.6): the way to the provider's list and back, the countries set in under the open Arabic entry, the rail without rows, what waits under a finger, and **Hide this category**. What is their own:
 - **Films begin with the last three years** ("Films 2026", "Films 2025", "Films 2024") and "Top rated", then a language's entries ("Arabic · Action"). Series have no years.
 - **The genres stand under a year** while it, or one of them, is open, set in as the countries are: "Action", "Comedy". They are those that the home server finds in that year, from two on, and come a moment after the year's first films: or later, when the home server is slow: the films never wait for them. Only the rows below the open one move, and the focus stays. They wait while a finger or the mouse is on the rail (but in the first second) and while the focus is on another row. Over the films the name is whole: "Films 2026 · Action". Each is a question to the home server alone, so without it there are none, and one that is open says what is missing. One without a film says "Nothing here for now."
@@ -1372,7 +1375,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 **Rules**
 - **The focus starts in the grid,** at the place it was left, in the category opened last, kept after Salon was closed (J10, §5.5). The very first time it is the first category's grid. It starts on the rail only when that grid has nothing to focus (empty, failed).
 - The rail selects on focus after a 350 ms pause; on the TV once the key is up: 300 ms after a lone press, one and a half times the remote's own pace while it steps on, 1 s at most (§5.3 rule 5). Right or OK moves into the grid.
-- **Toolbar** (the laptop only; its keys are the second group of the accounts' side sheet on the TV, and the rows of ⋯ on touch): "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). No **Filter ▾** (`MOV-03`): filters are the smart categories above.
+- **Toolbar** (the laptop only; its keys are the second group of the accounts' side sheet on the TV, and the rows of ⋯ on touch): "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). No **Filter ▾** (`MOV-03`): filters are the smart categories above; §4.7.1's rail has its own.
 - **The wall is the focus info line (TV):** the focused poster's full clean title, year, rating, **all its language chips** and badge, so long and right-to-left titles are always readable in full somewhere (US-26 AC2). On the TV there is no title and no year under the posters; everywhere else both are (§2.16).
 - Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or thread at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
 - **Back from deep in the grid** jumps to the first row; a second Back leaves (US-12 AC5, v0.1).
@@ -1418,6 +1421,160 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | From's first row, the accounts together | Together: ‹nickname›, ‹nickname› | Ensemble : ‹nickname›, ‹nickname› |
 | Grid foot, an account with too many films | “‹nickname›” has too many films here to show with the others. Choose it in From. | « ‹nickname› » a trop de films ici pour les montrer avec les autres. Choisissez-le dans Depuis. |
 | The same, series | “‹nickname›” has too many series here to show with the others. Choose it in From. | « ‹nickname› » a trop de séries ici pour les montrer avec les autres. Choisissez-le dans Depuis. |
+
+#### 4.7.1 Films and series by language and by year
+*(new 2027-01-01, `UI-22`; US-74, OD-34 point 4, [ADR-0024](adr/0024-salon-categories.md) §1.1 to §1.3, §2, §6.1. Designed, not built.)*
+
+**When.** This rail takes the place of US-72's in Movies and in Series once the home server says `features.titleOrigins` and the index of one account is sorted. Live TV keeps its own (§4.6). The grid, the wall, the cards and the sheets are those of §4.7.
+
+**The idea: three questions, three places.** *Which language?* is **Left.** *Which year?* is **Up and Down.** *Comedy, well rated, in French?* is **one sheet.** Nothing stands between the grid and the sections, so J3 and US-07's four presses hold.
+
+Pictures: [the years, two filters on](design/tv-films-years.webp) · [the languages](design/tv-films-languages.webp) · [the filters](design/tv-films-filters.webp) · on the phone [the years](design/phone-films-years.webp) and [the filters](design/phone-films-filters.webp).
+
+```text
+1. The TV, the years: the remote on the open one, two filters on (▼ is the sign of the filters)
+│  Arabic · 2026   Comedy, 7 and more · 38 films                                                   │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│    Favourites     ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐              │
+│    Top 500        │        │ │        │ │        │ │        │ │        │ │        │              │
+│  ▼ Comedy +1      │{poster}│ │{poster}│ │{poster}│ │{poster}│ │{orn.}  │ │{poster}│              │
+│  Arabic ───────   │        │ │        │ │        │ │        │ │        │ │        │              │
+│    All years      └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘              │
+│    Best rated     ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐              │
+│    2027           │        │ │        │ │        │ │        │ │        │ │        │              │
+│ ╔═══════════════╗ │{poster}│ │{poster}│ │{poster}│ │{poster}│ │{poster}│ │{poster}│              │
+│ ║● 2026         ║ │        │ │        │ │        │ │        │ │        │ │        │              │
+│ ║  Comedy +1    ║ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘              │
+│ ╚═══════════════╝ below: 2025 … 2020, 2010–2019, 2000–2009, … Before 1950, Year not known,       │
+│    2025           then Ramadan, Collections, 4K, …, and last Provider’s categories               │
+
+2. Left: the languages, in the rail's place           3. OK on Filters: the sheet
+│    All languages      │                             │ Filters                                    │
+│  ● Arabic           ⌄ │  the open language:         │ Clear the filters       only when one is on│
+│   ╔═════════════════╗ │  OK unfolds its countries   │ Rating                          7 and more │
+│   ║ Egypt           ║ │                             │ Available in                           All │
+│   ╚═════════════════╝ │                             │ Genre                                      │
+│     Tunisia           │                             │   All genres                               │
+│     Gulf (Khaliji)    │                             │   Action                                   │
+│     Syria and Lebanon │                             │ ╔════════════════════════════════════════╗ │
+│    French             │                             │ ║ Comedy                               ✓ ║ │
+│    English            │                             │ ╚════════════════════════════════════════╝ │
+│    Turkish            │                             │   Drama                                    │
+│    Asia               │                             │   Crime                                    │
+│    below: India, Spanish, Other languages,          │   Horror                                   │
+│    Subtitled, Dubbed into Arabic, Language not said │   Science fiction … Children, Documentaries│
+```
+
+**The rail,** from top to bottom:
+
+| Row | What it holds |
+|---|---|
+| **Favourites** | As today, when there are some |
+| **Top 500** | The best of all languages; the household's own filters (US-64) come after it |
+| **Filters** | OK opens the sheet; never by focus alone. Its sign (`filter`) stands where the others have their dot |
+| The language's heading | As today: small, inside the next row, no stop. In a country: "Arabic · Egypt" |
+| **All years** | Everything in this language, the last added first: what is new. In the very first opening, the household's first language opens here |
+| **Best rated** | The same order as the Top 500, in this language. "All languages" doesn't have it: the Top 500 is it |
+| **2027 … 2020** | One row a year, from this year to 2020. A series is in the year it began |
+| **2010–2019, 2000–2009 …** | One row a decade, down to 1950–1959; then **Before 1950** and **Year not known** |
+| Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72). Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
+| **Provider's categories** | Last, as today |
+
+- **A row without a title isn't there,** filters included. What the server sorts meanwhile changes the rail at its next opening.
+- **The remote opens an entry by resting on it** (300 ms), Right or OK goes to the posters: §4.7's rules. Held Down runs through the years; the whole rail is 30 rows at most.
+- **The wall,** while the remote is on the rail: the language, the country and the entry ("Arabic · Egypt · 1990–1999"), a part that says "all" left out; then the filters in words and the number of films, "and more" while it isn't whole.
+- No Hide on these rows. Sort stays in the accounts' sheet, for an entry that is whole; the Top 500 and Best rated have none.
+
+**The languages** (Left on the rail; the remote comes on the open one):
+- **Order:** All languages; Arabic, French and English in the household's order; Turkish, Asia, India, Spanish, Other languages; then Subtitled, Dubbed into Arabic, Language not said. One without a title isn't there.
+- **Right or OK opens the language** and brings the remote back to the rail, **on the same year** when it has it, else on All years. Back, or Up from the first row, closes the list.
+- **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria and Lebanon"). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
+- **A country has a rail of its own:** its years, its decades, its Best rated. So region, year and filters combine.
+- In Subtitled and in Dubbed into Arabic the years are asked for when one opens it, and the sheet has no "Available in".
+
+**The filters:**
+- **One sheet for three.** Rating (All, 7 and more, 8 and more) and Available in (All, then Arabic and French in the household's order) change on the spot with OK (J12), and the sheet stays. Genre is a list, eight, always the same and in the same order; choosing one closes the sheet. The remote arrives on the genre in use. Back closes too. On the TV, one genre at a time.
+- **Closing puts the remote on the open entry,** whose films are the filtered ones, from the first.
+- **One sees that a filter is on** in three places: the row Filters says it in place of its name ("Comedy", "Comedy +1"), lit and semibold; the open entry has it as a second line, inside the height that the row already has; the wall says all of them. With the remote on a poster the first two stay.
+- **Taking it off:** the same row, then **Clear the filters,** the sheet's first row, there only when one is on. A held Up reaches it.
+- **They stay** when the year, the country or the language changes, and rule the Top 500 and all that stands under them; not Favourites, not Provider's categories. Movies and Series have their own. They are forgotten when Salon is closed: nobody should find half a catalogue the next day and not know why.
+- **When they change,** the rail is asked for once more. Until the answer it keeps its rows; then those without a title leave, and the row with the remote keeps its place on the screen.
+- A long OK on a year opens the sheet too, a shortcut (J13). UNVERIFIED, like every long OK.
+
+**The Top 500.** At most 500 cards, each title once. **No number on the posters:** nothing but the chips, the thread and the tick stands on the art (§4.7), and a film's rank changes with the filters and the accounts. The wall says it, before the facts: "No. 12 · 1994, 1 h 50, 8.6"; the position pill says "12 of 500". Off the TV it stands before the title, under the poster: "12. The Long Film Title 1994". It is the place in the list one sees. No score of the film database's is shown, only its order (ADR-0024 §9).
+
+**What one sees when something is missing:**
+
+| When | One sees |
+|---|---|
+| No account is sorted yet (the first pass takes a day), no home server, no key, an older one | The rail of today (US-72), complete, without the row Filters. If this device had the years last time and the server doesn't answer, one line at the foot says so |
+| One account is sorted, another isn't yet | This rail at once. The other's films stand where the names of their lists say; on **Year not known** and **Language not said** the wall adds that the server is still sorting |
+| An account without an index, or silent for 3 s | It joins by the names of its lists; the foot names it, as today |
+| The server stops answering while the rail is open | The rail stays. An entry that isn't loaded says what is missing, with **Try again**. Favourites and Provider's categories work |
+| The open entry has nothing with the filters just chosen | It stays until one leaves it, and says so, with the key **Clear the filters**, which has the focus when one goes Right |
+| All years is longer than the grid can hold (2,000 cards) | The last line says that the rest is under each year |
+
+**Off the TV, the same three questions:**
+- **Phone.** The title is the language, or the country, and a key with a chevron: it opens the languages as a full-height sheet, the countries set in under Arabic and always visible, Provider's categories at its foot. **The slot is the time:** the filters' key, round, stays at the start; beside it the chips scroll in the rail's order, the open one in view; the key at the end opens the whole rail as a list, as today. **A filter that is on is a chip under the title,** with a cross: one tap takes it off. The sheet has all the choices in sight, as chips, **several genres at once,** Clear in its title's line, and a key at its foot that closes it ("See the films", with their number once it is known). The films change behind it.
+- **Phone held sideways, Fold opened, tablet.** The title's key, then the filters' key on the same line, with its word ("Comedy +1"); the table's key names the open year and opens the rail as the 480 px sheet.
+- **Laptop.** The rail of the TV, without the row Filters; its heading is the key to the languages. **Filters ▾** ("Comedy +1 ▾") stands before Sort and ⋯ at the end of the title's line; the same sheet, 420 px, with several genres.
+- **Search, the favourites and Provider's categories** keep their places on every device.
+
+```text
+4. The phone: the years                       5. The phone: the filters
+┌──────────────────────────────────────┐      ┌──────────────────────────────────────┐
+│ Arabic ▾                     ⚇   ⋯   │      │ Filters                    Clear  ✕  │
+│ ( Comedy ✕ ) ( 7 and more ✕ )        │      │ Rating                               │
+│ ┌────────┐  ┌────────┐  ┌────────┐   │      │ ( All ) [✓ 7 and more] ( 8 and more )│
+│ │{poster}│  │{poster}│  │{orn.}  │   │      │ Available in                         │
+│ └────────┘  └────────┘  └────────┘   │      │ [✓ All] ( Arabic ) ( French )        │
+│ Title 2026  Title 2026               │      │ Genre                                │
+│╭────────────────────────────────────╮│      │ [✓ Comedy] ( Drama ) ( Action ) …    │
+│ (▼)  2027  [ 2026 ]  2025  2024  20… │      │                                      │
+│  Home    Live TV    Movies    Series │      │ [          See the 38 films        ] │
+└──────────────────────────────────────┘      └──────────────────────────────────────┘
+```
+
+| Where | English | Français |
+|---|---|---|
+| The rail | Top 500 · Filters · All years · Best rated · Before 1950 · Year not known | Top 500 · Filtres · Toutes les années · Les mieux notés (séries : Les mieux notées) · Avant 1950 · Année inconnue |
+| The languages | All languages · Arabic · French · English · Turkish · Asia · India · Spanish · Other languages | Toutes les langues · Arabe · Français · Anglais · Turc · Asie · Inde · Espagnol · Autres langues |
+| The last three | Subtitled · Dubbed into Arabic · Language not said | Sous-titré · Doublés en arabe (séries : Doublées en arabe) · Langue non indiquée |
+| The countries | Egypt · Tunisia · Gulf (Khaliji) · Syria and Lebanon | Égypte · Tunisie · Golfe (khaliji) · Syrie et Liban |
+| The wall, on the open language · on a country | OK: Egypt, Tunisia, Gulf, Syria and Lebanon · OK opens its years | OK : Égypte, Tunisie, Golfe, Syrie et Liban · OK ouvre ses années |
+| The sheet | Filters · Clear the filters (phone: Clear) · Rating · Available in · Genre | Filtres · Effacer les filtres (téléphone : Effacer) · Note · Disponible en · Genre |
+| Its values | All · 7 and more · 8 and more · Arabic · French · All genres | Toutes · 7 et plus · 8 et plus · Arabe · Français · Tous les genres |
+| The genres | Action · Comedy · Drama · Crime · Horror · Science fiction · Children · Documentaries | Action · Comédie · Drame · Policier · Horreur · Science-fiction · Enfants · Documentaires |
+| Filters that are on: the row · the wall | Comedy +1 · Comedy, 7 and more, available in Arabic | Comédie +1 · Comédie, 7 et plus, disponible en arabe |
+| The accessible name of the row · of the phone's chip | Filters: comedy, 7 and more · Remove the filter comedy | Filtres : comédie, 7 et plus · Retirer le filtre comédie |
+| The sheet's key on touch | See the films · See the 38 films | Voir les films · Voir les 38 films |
+| A place in the Top 500 | No. 12 | N° 12 |
+| Still sorting (the wall) | Your home server is still sorting. These films will find their place in the coming days. | Le serveur de la maison trie encore. Ces films trouveront leur place dans les prochains jours. |
+| The same, series | Your home server is still sorting. These series will find their place in the coming days. | Le serveur de la maison trie encore. Ces séries trouveront leur place dans les prochains jours. |
+| The server is away, the rail of today (the foot) | Your home server doesn’t answer. The years come back with it. | Le serveur de la maison ne répond pas. Les années reviendront avec lui. |
+| The server went away, an entry that isn't loaded | Couldn’t load Arabic · 2024. Your home server doesn’t answer, and it alone can make this list. | Impossible de charger Arabe · 2024. Le serveur de la maison ne répond pas, et lui seul peut faire cette liste. |
+| Nothing with these filters | Nothing in Arabic · 2026 with these filters. | Rien dans Arabe · 2026 avec ces filtres. |
+| The end of All years | The older ones are under their years. | Les plus anciens sont rangés par année (séries : Les plus anciennes sont rangées par année). |
+
+**Why the years are on the rail.** Three ways were drawn and their presses counted: **A,** one line of years across the top of the wall (Left and Right), the languages on the rail; **B,** the years on the rail; **C,** a short rail of three years with "Earlier years" that opens. From the first poster, Arabic · 2027 open (Series for the third), to the first poster wanted; a held key counts for each row it passes:
+
+| Wish | US-72's rail | A | **B** | C |
+|---|---|---|---|---|
+| A recent Arabic film | 0, with foreign films among them | 0 | **0** | 0 |
+| An Egyptian film of the 1990s | not possible (the Egyptian lists, no year: 3) | 15 | **15** | 16 |
+| A Turkish series of 2024 | not possible | 14 | **10** | 11 |
+| The best French films | not possible (the best of all languages: 3) | 10 | **6** | 6 |
+| A comedy from last year available in Arabic | not possible (in any language: 7) | 14 | **15** | 15 |
+| From 2027 to 2010–2019 | not possible | 10 | **10** | 11 |
+| The year before, from the tenth row of posters | 5 | 12 | **5** | 5 |
+| Another account (US-07: 4 at most) | 4 | **5** | **4** | 4 |
+
+- **B's keys:** *Egyptian, 1990s:* Left, Left, OK, OK, Down × 10, Right; with Down held, six gestures. *Turkish, 2024:* Left, Left, Down × 3, Right, Down × 3, Right. *Best French:* Left, Left, Down, Right, Up, Right. *Comedy:* Left, Left, Up, Right (all languages), Up × 2, OK (the sheet), Up, OK (Arabic), Down × 3, OK (Comedy), Down, Right. The next year with the same filters: Left, Down, Right.
+- **A and B cost the same for a year, but A is one row more between the posters and the sections:** it breaks US-07, is far from the tenth row, and takes 88 TV px from the posters. **C** saves no press for this year and costs one more for the years it folds.
+- **The countries under each year** (the sketch of ADR-0024 §2 before) put four rows between 2026 and 2025; always unfolded in the languages, four between Arabic and French; in the filters, they cost about seven presses more.
+- Counted on paper. UNVERIFIED on the TV.
+
+**Later,** once the key test (US-52b) has said which keys of the remote reach the app: ≡ for the filters from anywhere, P+ and P− for a screen of the rail at a time. Nothing above needs them.
 
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
@@ -2701,6 +2858,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | Live TV, Favourites category empty | The category isn't shown at all (US-19 AC5). | — |
 | Movies/Series "Favourites" empty | No favourite films yet. Open a film and choose Favourite. | — |
 | A provider category with no items | This category is empty at the provider. | — |
+| Movies/Series by language and year, nothing with the filters that are on (§4.7.1) | Nothing in ‹Arabic · 2026› with these filters. | **Clear the filters** |
 | Search, nothing typed (v0.2) | Search channels, films and series. | — |
 | Search, no results (v0.2) | No matches for “‹query›”. Check the spelling, or try fewer words. ("… so far." while a part isn't searched whole, §4.10) | — |
 | Series with no episodes | The provider lists no episodes for this series yet. | Back |
@@ -3187,6 +3345,7 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Home | expiry line · rows (the evening grid is one) · tiles when nothing else is there | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → the expiry line → tabs · in the evening grid Right and Left follow the time, and Left from the programme on now → the channel's plate · on the laptop, Down from a card of "Continue" → its ⋯, then the next row; a row of the evening is one control | §5.2 row 10 |
 | Live TV | categories (or, in their place, the languages) · channels | Remembered channel, else the first channel of the selected category | Left from the channels → the categories, on the selected one · Left from the categories, with Salon's own → the languages, Back → the category again (§4.6) · Right or OK from there → the channels (remembered one of that category, else first) · Right on a channel → its side sheet (favourite first, Down → its sources, over the evening) · Up from the first row → tabs | §5.2 rows 7, 9 |
 | Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs; on the laptop → From, Sort and ⋯ on the wall, then the tabs | §5.2 rows 7, 9 |
+| Movies / Series by language and by year (§4.7.1, TV) | years (or, in their place, the languages) · grid | As above; the first visit ever: the first poster of All years, in the household's first language | Left from the years → the languages, on the open one · there Right or OK → the years, on the same year; OK on the open language → its countries · OK on **Filters** → the sheet, on the genre in use; closing it → the open entry · Up from grid row 1 → tabs | §5.2 rows 7, 9; from the languages: the years |
 | Movie details | ‹ Back (pointer) · the plot's line · keys · In the same category | The first action (Play, Resume or Open in VLC) | Down → In the same category (when there) · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
 | Series details | The plot's line · Favourite, More · episodes · seasons | **The next episode to watch** | Down from the episodes → seasons (selected) · Up from the seasons → episodes · Up from the episodes → Favourite → the plot's line (OK: About this series) | Previous screen |
 | Search (v0.2) | field · filter (the laptop's, on the table) · result rails | The field (TV: keyboard closed) | Down from the field → the filter, else the first non-empty rail · Up from the first rail → the filter, else the field · Up from the field → tabs | The TV: a row → field. The laptop: a rail → its first card → field; a filter → All. Field → Home |
@@ -3317,6 +3476,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 | 12 | Change a setting | Up, Right × 4 (Settings), Down (the sections, on Accounts), Down (Playback), Right (its rows), Down, OK, for the second row of Playback | 10 | about 10 | J12 |
 | 13 | Leave from Home (the Android app) | Back | 1 | 3 | J5 |
 | 14 | Another section from deep inside a grid | Back, side, Down | 3 | 5 | J4 |
+| 15 | Films by language and year (§4.7.1, `UI-22`), from the first poster: the year before · the best of the next language · a Turkish title of 2024 · an Egyptian one of the 1990s | Left, Down, Right · Left, Left, Down, Right, Up, Right · the table of §4.7.1 | 3 · 6 · 10 · 15 | — | J3 |
 
 **On an upright phone** (J15): the next channel is 1 tap on the rocker, or a swipe, and the last one 1 tap; another channel of the list is 2 taps, **List** then its row. **On the unfolded Fold** (J17) it is 1 tap, on its row (2 when the list was dimmed). **On both,** Settings is 2 taps from a section (J16), a chosen account 2, a card's sheet 1.
 
@@ -3592,7 +3752,8 @@ Components are named as the design system names them in code. Each lists its sta
 | `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
 | `CategoryRail` | Live, Movies, Series: a list on the table (TV, desktop, Fold's Live TV); chips in the slot and a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
 | `AboutSheet` (new) | The film's and the series' page | §4.8: the whole plot, the people, languages and version tags, the provider's own name, the account |
-| `Toolbar` | Above grids on the laptop | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; no Filter: smart categories (§4.7) |
+| `Toolbar` | Above grids on the laptop | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; no Filter: smart categories (§4.7). With §4.7.1's rail, **Filters ▾** before Sort |
+| `FilterSheet` (`UI-22`) | Movies and Series by language and by year, from the row **Filters** (TV), the filters' key (touch) or **Filters ▾** (laptop) | `SideSheet` on TV, one genre; chips in a `Sheet` off the TV, several genres (§4.7.1) |
 | `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾" from two sources on; plain text for the one source of another account; popover or `Sheet` (§4.7) |
 | `Button` family | Everywhere | §2.16's key: 88 TV px / 60 px tall; the main one on touch has the accent's three stops with ink |
 | `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | `SideSheet` on TV, popover on desktop (six lines at most), `Sheet` on phone; current value shown in the trigger |

@@ -100,19 +100,21 @@ Adult (only when the household shows it) · Provider's categories
 - **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
-**Films and series, once the indexes know the origins** *(AM-77; the screens' own design, in 05, comes before their code)*:
+**Films and series, once the indexes know the origins** *(AM-77; the screens are in [05 §4.7.1](../05-ux-design.md), and this sketch follows them since AM-79)*:
 
 ```
-Favourites · Top 500 · the household's own filters (US-64)
-ARABIC                  2027 · 2026 · … · 2020 · 2010-2019 · 2000-2009 · …   · Year not known
-                        Egyptian · Tunisian · Khaliji · Syrian and Lebanese: rows under the open entry, as the countries are
+Favourites · Top 500 · the household's own filters (US-64) · Filters
+ARABIC                  All years · Best rated · 2027 · 2026 · … · 2020 · 2010-2019 · 2000-2009 · …   · Year not known
+   Egyptian · Tunisian · Khaliji · Syrian and Lebanese       under Arabic in the list of the languages, each with the same rows
 FRENCH, ENGLISH, TURKISH, ASIAN, INDIAN, SPANISH, OTHER      the same, without the regions
+ALL LANGUAGES           the same, without Best rated: the Top 500 is it
 SUBTITLED, DUBBED INTO ARABIC, LANGUAGE NOT SAID
 what no year and no genre says: Ramadan, platforms, collections, 4K, concerts, sport, TV programmes
 Adult (only when the household shows it) · Provider's categories
 ```
 - **The language first, then the year.** One language at a time is open on the rail, chosen with Left as above; the order of the three first is the household's setting, the others follow in this order.
-- **The genre, the rating and "available in" are filters** of the open entry, no longer entries: one filter row, whose choice stays when the year changes.
+- **The regions are in the list of the languages,** not under each year *(AM-79)*: under an open year they would put four rows between it and the next. So each has its years and its best rated. Live TV's countries stay under the open entry (OD-30).
+- **The genre, the rating and "available in" are filters** of the whole rail, no longer entries: one filter row, whose choice stays when the year or the language changes. While one is on, the entries that only a list's name makes aren't there: nothing says the genre of their titles *(AM-79)*.
 - **An entry without a title isn't there,** whatever filter is on: the indexes count all of them in one answer (§6.1). What appears or goes while the pass runs does so at the next opening, as AM-71 says.
 - **More than twelve entries a language,** on purpose: eight years and about eight decades. They are in the order of time, so one knows where to go.
 - **Live TV keeps the rail above, unchanged.** So do films and series without the home server, without a key, or while their indexes have no origins yet: §1's groups and themes from the names, and the three years.
