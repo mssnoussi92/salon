@@ -113,6 +113,7 @@ what no year and no genre says: Ramadan, platforms, collections, 4K, concerts, s
 Adult (only when the household shows it) · Provider's categories
 ```
 - **The language first, then the year.** One language at a time is open on the rail, chosen with Left as above; the order of the three first is the household's setting, the others follow in this order.
+- **With a single saved account too** *(AM-79)*: this rail needs the home server and a sorted index, not two accounts. Without them that household has its provider's categories, as today.
 - **The regions are in the list of the languages,** not under each year *(AM-79)*: under an open year they would put four rows between it and the next. So each has its years and its best rated. Live TV's countries stay under the open entry (OD-30).
 - **The genre, the rating and "available in" are filters** of the whole rail, no longer entries: one filter row, whose choice stays when the year or the language changes. While one is on, the entries that only a list's name makes aren't there: nothing says the genre of their titles *(AM-79)*.
 - **An entry without a title isn't there,** whatever filter is on: the indexes count all of them in one answer (§6.1). What appears or goes while the pass runs does so at the next opening, as AM-71 says.
