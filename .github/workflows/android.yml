@@ -246,7 +246,8 @@ jobs:
       - name: The tests
         run: |
           adb -s emulator-5554 shell settings put global window_animation_scale 0
-          # "Viewing full screen": Android explains it once for the whole device, in a window that takes Back.
+          # "Viewing full screen": Android explains it once for the whole device, in a window of its own.
+          # This hides what a person meets at the first film on a phone: Back does nothing until "Got it".
           adb -s emulator-5554 shell settings put secure immersive_mode_confirmations confirmed
           adb -s emulator-5554 shell dumpsys webviewupdate | grep -i 'current webview package' || true
           adb -s emulator-5554 install -t apk/salon-check.apk
