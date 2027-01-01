@@ -1,0 +1,18 @@
+[
+  {
+    "ecmaVersion": "es2020",
+    "module": true,
+    "files": "dist/android/**/*.js",
+    "checkFeatures": true,
+    "checkBrowser": true,
+    "browserslistQuery": "chrome >= 83"
+  },
+  {
+    "ecmaVersion": "es2020",
+    "module": false,
+    "files": "dist/android/assets/data-worker-*.js",
+    "checkFeatures": true,
+    "checkBrowser": true,
+    "browserslistQuery": "chrome >= 83"
+  }
+]

@@ -1,8 +1,9 @@
 // The page's end of `SalonNative` (AND-03; ADR-0021 §5; ports/native.ts has the contract). One per
 // page, on the main thread: the worker has no bridge.
 //
-// - `hello` first. What both sides speak comes out of it: with no protocol in common, nothing but
-//   `app.exit` is sent.
+// - `hello` first. What both sides speak comes out of it: with no protocol in common, or no `hello.ok`
+//   that came in time and could be read, nothing but `app.exit` is sent. The app has been greeted by then,
+//   so it leaves Back to the page: refused here, `app.exit` would make that Back a dead key.
 // - A question's promise settles once: with the answer whose `to` is its `id`, in whatever order
 //   they come, or with a NativeRefused: the app's `error`, an answer that can't be read or is of the
 //   wrong type, a message the port didn't take, or nothing at all within the time limit (the app was
@@ -127,9 +128,9 @@ export function createNativeBridge(deps: NativeBridgeDeps): NativeBridge {
   /** Null when it went, else why it didn't. */
   function post(message: Said, id: number): NativeErrorCode | null {
     const { type } = message;
-    if (type !== 'hello') {
+    if (type !== 'hello' && type !== 'app.exit') {
       if (protocol === undefined) return 'not-ready';
-      if (protocol === null && type !== 'app.exit') return 'unsupported';
+      if (protocol === null) return 'unsupported';
     }
     const text = JSON.stringify({ ...message, id });
     if (text.length > (isLong(type) ? NATIVE_MAX_CHARS.long : NATIVE_MAX_CHARS.usual)) {

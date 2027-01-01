@@ -3,13 +3,20 @@
 # nothing real. "Salon" is built unsigned and not kept. "Salon staging" is kept unsigned for 7 days,
 # except for a pull request: the laptop signs it (scripts/android-app.sh, docs/06 §5.3). "Salon check"
 # is for the tests, with its own id and a key this run makes and throws away.
+# A change of shared code alone (packages/ui, packages/core, app.ts) starts no run, though SalonTest presses
+# keys by their words there: run it by hand, or the next Android pull request finds it (AND-07: nightly).
 name: Android
 
 on:
   pull_request:
     branches: [main]
+    # The app's own half of the page too; the screens it shares with the web are tried on the web.
     paths: &paths
       - apps/android/**
+      - apps/web/src/android/**
+      - apps/web/src/platform/**
+      - apps/web/vite*.config.ts
+      - packages/platform-android/**
       - packages/core/src/ports/native.ts
       - packages/core/src/schemas/native.ts
       - packages/test-fixtures/salon-native/messages.json
@@ -44,8 +51,8 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
-      - name: The web build, as shipped
-        run: pnpm build
+      - name: The app's page, as shipped
+        run: pnpm --filter @salon/web build:android && pnpm build:check:android
 
       - name: Gradle, by its checksum
         run: |
