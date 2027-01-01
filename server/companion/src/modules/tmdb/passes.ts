@@ -20,8 +20,8 @@ import type { BrokenOff, RunningStretch, StartStretch } from './run-stretch.ts';
 import type { StretchEnd } from './stretch.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
-/** No fact stays longer in a file. The 29 days are when it is written again (fill-file.ts). */
-const MOST_FILLED_MS = 30 * DAY_MS;
+/** No fact stays longer in a file. After 9 days it is written again (fill-file.ts). */
+const MOST_FILLED_MS = 10 * DAY_MS;
 /** Under a day, so that a night that starts a little early compares them too. */
 const CHECK_GENRES_MS = 20 * 60 * 60_000;
 /** Between a stretch that ended with `failures` and the next try; the last one from then on. */

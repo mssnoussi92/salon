@@ -1,12 +1,14 @@
 // A finished index file written again, with what the film database says where a title says nothing
-// (CMP-06; US-73 AC1, AC4; docs/briefs/CMP-06.md §5; DESIGN.md §5). In the worker of a stretch
-// (tmdb/tmdb-worker.ts), never on the thread that answers.
+// (CMP-06; US-73 AC1, AC4; docs/briefs/CMP-06.md §5; DESIGN.md §5), and with where each title was made
+// and its score (CMP-08; US-74; ADR-0024 §6.1). In the worker of a stretch (tmdb/tmdb-worker.ts),
+// never on the thread that answers.
 //
 // The matcher and the titles go into the new file as they are, still compressed: only the lists of
 // facts are made again. `FILLED` says which of a title's are TMDB's, so that they can be taken out:
 // each time, the facts are the title's own and what is known now, and nothing of the time before.
-// `filledAt` is the day of the oldest that may be in the file: with 150 days at most when it is put
-// in, and a file written again after 29, none is ever there for 180.
+// What the names of its lists say comes last, and is read again here (title-origins.ts, list-facts.ts).
+// `filledAt` is the day of the oldest that may be in the file: with less than 170 days when it is put
+// in (tmdb/answer.ts), and a file written again after 9, or removed after 10, none is ever there for 180.
 //
 // The file has a name of its own until the main thread puts it in its place (index-files.ts).
 import { rm, writeFile } from 'node:fs/promises';
@@ -15,12 +17,17 @@ import { gunzipSync } from 'node:zlib';
 import {
   ADULT_KEYWORD_RULES,
   isAdultCategory,
+  LANG_TAGS,
+  NO_ORIGIN,
+  originFrom,
   type IndexId,
   type ItemSummary,
   type LangTag,
+  type Origin,
   type Result,
+  type SmartKind,
 } from '@salon/core/domain';
-import type { TitleFact } from './facts.ts';
+import { someOf, yearByte, type TitleFact } from './facts.ts';
 import {
   bytesAt,
   bytesOf,
@@ -36,19 +43,32 @@ import {
   sum,
   zipped,
 } from './index-file.ts';
-import { FILLED, itemOf, NUMBERS, type FileHeader, type ItemRow } from './rows.ts';
+import { listFactsAmong } from './list-facts.ts';
+import { FILLED, itemOf, NUMBERS, ORIGINS, SCORES, type FileHeader, type ItemRow } from './rows.ts';
+import { listOriginsAmong, originBits } from './title-origins.ts';
 import type { FileProblem } from './types.ts';
 import type { Unbroken } from './worker-end.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Then it is written again, with the facts as they are known that day, and without the oldest. */
-export const FILL_AGAIN_MS = 29 * DAY_MS;
+export const FILL_AGAIN_MS = 9 * DAY_MS;
 
 /** The facts that can come from there: the lists they are in, and a bit each in `FILLED`. */
 const FILLABLE = { ratings: 1, years: 2, genres: 4 } as const;
 type Fillable = keyof typeof FILLABLE;
 const LISTS = Object.keys(FILLABLE) as readonly Fillable[];
-export type Filling = Pick<TitleFact, Fillable>;
+type Facts = Pick<TitleFact, Fillable>;
+/** And of the two lists that only this file writes. */
+const ITS_ORIGIN = 8;
+const ITS_SCORE = 16;
+
+/** What the film database says of a title. */
+export interface Filling extends Facts {
+  /** Without a group, or absent: it doesn't say where the title was made. */
+  readonly origin?: Origin;
+  /** In hundredths; 0, or absent: none. */
+  readonly score?: number;
+}
 
 /** A film or a series of the file. */
 export interface FileTitle {
@@ -57,8 +77,8 @@ export interface FileTitle {
   readonly categoryTags: readonly LangTag[];
   /** Marked by its provider, or in a list that is. */
   readonly isAdult: boolean;
-  /** What the file has of it without the film database; 0: nothing. */
-  readonly own: Filling;
+  /** What the title and the names of its lists say, without the film database; 0: nothing. */
+  readonly own: Facts;
 }
 
 /** Numbers for the log (docs/briefs/CMP-06.md §11). */
@@ -113,9 +133,9 @@ const NEWLINE = '\n';
 const LIVE = '["live"';
 
 /**
- * Reads the file, asks `known` about each film and series, and writes the file beside it when that adds
- * a fact where a title says nothing, or when the facts in it are due. `stopped` when `signal` says so before the
- * writing: nothing is left behind.
+ * Reads the file, asks `known` about each film and series, and writes the file beside it when that
+ * changes a title's numbers, or when the facts in it are due. So is a file without `ORIGINS`, one that
+ * a build has just made. `stopped` when `signal` says so before the writing: nothing is left behind.
  */
 export async function fillIndexFile(
   order: FillOrder,
@@ -153,16 +173,25 @@ export async function fillIndexFile(
 
     const numbers = numbersOf(listIn(NUMBERS, 4));
     const marks = parts.facts.has(FILLED) ? listIn(FILLED, 1) : new Uint8Array(titles);
-    const genres = listIn('genres', 2);
+    const pairsIn = (name: string): Uint16Array => {
+      const list = listIn(name, 2);
+      return Uint16Array.from({ length: titles }, (_, row) => list.readUInt16LE(row * 2));
+    };
     const lists: Record<Fillable, Uint8Array | Uint16Array> = {
       ratings: listIn('ratings', 1),
       years: listIn('years', 1),
-      genres: Uint16Array.from({ length: titles }, (_, row) => genres.readUInt16LE(row * 2)),
+      genres: pairsIn('genres'),
     };
+    const languages = listIn('languages', 1);
+    const isSorted = parts.facts.has(ORIGINS) && parts.facts.has(SCORES);
+    const origins = isSorted ? pairsIn(ORIGINS) : new Uint16Array(titles);
+    const scores = isSorted ? pairsIn(SCORES) : new Uint16Array(titles);
     const newMarks = new Uint8Array(titles);
     const counts = noLackCounts();
     const aboutCategories = categoriesOf(header);
-    let gains = 0;
+    const listFactsOf = listFactsAmong(header.categories);
+    const listOriginOf = listOriginsAmong(header.categories);
+    let changes = isSorted ? 0 : 1;
 
     let at = 0;
     for (const block of parts.items) {
@@ -172,33 +201,48 @@ export async function fillIndexFile(
       for (const line of lines) {
         const row = rowAt[at++] as number;
         if (line.startsWith(LIVE)) continue;
+        const item = itemOf(JSON.parse(line) as ItemRow);
+        const kind = item.kind as SmartKind;
         const mark = marks[row] as number;
-        const own = { ratings: 0, years: 0, genres: 0 };
-        for (const list of LISTS) {
-          if ((mark & FILLABLE[list]) === 0) own[list] = lists[list][row] as number;
-        }
+        const factOf = (list: Fillable): number =>
+          (mark & FILLABLE[list]) === 0 ? (lists[list][row] as number) : 0;
+        // The film database's year goes before the one in a list's name (ADR-0024 §1.2), so that one
+        // may not be in the file.
+        const itsYear = yearByte(item.year);
+        const years = itsYear || listFactsOf(kind, item).years;
+        const own: Facts = { ratings: factOf('ratings'), years, genres: factOf('genres') };
         const tmdbId = numbers[row] as number;
         counts.titles += 1;
         if (tmdbId > 0) counts.withNumber += 1;
         if (own.genres === 0) counts.noGenre += 1;
         if (own.years === 0) counts.noYear += 1;
         if (own.ratings === 0) counts.noRating += 1;
-        const item = itemOf(JSON.parse(line) as ItemRow);
         const found = known({
           item: tmdbId > 0 ? { ...item, tmdbId } : item,
           ...aboutCategories(item),
           own,
         });
+        let newMark = 0;
         for (const list of LISTS) {
-          if (own[list] !== 0) continue;
-          const value = found?.[list] ?? 0;
-          if (value !== 0) {
-            newMarks[row] = (newMarks[row] as number) | FILLABLE[list];
-            if (lists[list][row] !== value) gains += 1;
+          if ((list === 'years' ? itsYear : own[list]) !== 0) continue;
+          const its = found?.[list] ?? 0;
+          if (its !== 0) {
+            newMark |= FILLABLE[list];
+            if (lists[list][row] !== its) changes += 1;
           }
-          lists[list][row] = value;
+          lists[list][row] = its || own[list];
         }
-        if (newMarks[row] !== 0) counts.filled += 1;
+        const { origin = NO_ORIGIN, score = 0 } = found ?? {};
+        const tags = someOf(LANG_TAGS, languages[row] as number);
+        const made = originBits(originFrom(origin, listOriginOf(kind, item, tags)));
+        if (origin.groups.length > 0) newMark |= ITS_ORIGIN;
+        if (score !== 0) newMark |= ITS_SCORE;
+        // Another mark: a fact that is there now, or one that nobody knows any more.
+        if (origins[row] !== made || scores[row] !== score || mark !== newMark) changes += 1;
+        origins[row] = made;
+        scores[row] = score;
+        newMarks[row] = newMark;
+        if (newMark !== 0) counts.filled += 1;
       }
       // Whoever wants the thread to stop is heard between two blocks.
       await breath();
@@ -206,12 +250,14 @@ export async function fillIndexFile(
     check(at === titles, 'the titles do not add up');
 
     const end = { builtAt, hasNumbers: true, counts };
-    if (gains === 0 && !isDue(lastFilledAt, now())) return { ok: true, value: end };
+    if (changes === 0 && !isDue(lastFilledAt, now())) return { ok: true, value: end };
     if (signal.aborted) return 'stopped';
     const filledAt = counts.filled > 0 ? now() : undefined;
     const zip = (list: Uint8Array | Uint16Array): Buffer => unbroken(() => zipped(bytesOf(list)));
     const facts = new Map(parts.facts);
     for (const list of LISTS) facts.set(list, zip(lists[list]));
+    facts.set(ORIGINS, zip(origins));
+    facts.set(SCORES, zip(scores));
     if (filledAt === undefined) facts.delete(FILLED);
     else facts.set(FILLED, zip(newMarks));
     await writeAgain(fillFileOf(dir, indexId), { ...header, filledAt }, parts, facts);

@@ -273,7 +273,15 @@ describe('with the provider’s number', () => {
     const ours = { year: 2023, tmdbId: 90 };
     expect((await ask([gala(2024)], 'Gala Night 2023', ours)).facts).toBeNull();
     expect((await ask([gala(2023)], 'Gala Night 2023', ours)).facts).toMatchObject({ year: 124 });
-    // Without a year in TMDB's title nothing says that it isn't ours.
+    // Its title in another language may leave the year out: that one is of no year at all.
+    const french = { ...gala(2024), titles: { 'en-US': 'Gala Night 2024', 'fr-FR': 'Gala Night' } };
+    expect((await ask([french], 'Gala Night 2023', ours)).facts).toBeNull();
+    expect((await ask([french], 'Gala Night', ours)).facts).toBeNull();
+    expect((await ask([french], 'Gala Night', { year: 2024, tmdbId: 90 })).facts).not.toBeNull();
+    // A list that writes the show's year, and another one as the film's, means that show.
+    const late = { name: 'Gala Night 2024 (2025)', year: 2025, tmdbId: 90 };
+    expect((await ask([french], 'Gala Night 2024', late)).facts).toMatchObject({ year: 125 });
+    // Without a year in any title of TMDB's nothing says that it isn't ours.
     const plain = { ...gala(2024), original: 'Gala Night' };
     expect((await ask([plain], 'Gala Night 2023', ours)).facts).toMatchObject({ year: 125 });
   });

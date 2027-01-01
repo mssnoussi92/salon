@@ -6,7 +6,7 @@
 // is in no provider's list.
 //
 // Without a key nothing is asked, and the rest is the same: that is how the oldest facts go.
-import type { IndexId } from '@salon/core/domain';
+import { originOf, type IndexId, type SmartKind } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
 import { SOURCE_HOST } from '@salon/core/search';
 import {
@@ -34,6 +34,7 @@ import {
   type RankCounts,
 } from './plan.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
+import { scoreOf } from './score.ts';
 
 const STRETCH_MS = 60 * 60_000;
 /** What a stretch can ask at the most. */
@@ -137,10 +138,12 @@ const noRankCounts = (): RankCounts =>
     RANKS.flatMap((rank) => [`${rank}Asked`, `${rank}Found`].map((name) => [name, 0])),
   ) as RankCounts;
 
-const fillingOf = (facts: TmdbFacts): Filling => ({
+const fillingOf = (kind: SmartKind, facts: TmdbFacts): Filling => ({
   genres: facts.genres,
   years: facts.year,
   ratings: countedRating(facts),
+  origin: originOf(facts.language, facts.countries),
+  score: scoreOf(kind, facts),
 });
 
 /** The host in a name was the provider's own (`hostHider`): such a name says nothing of a film. */
@@ -188,7 +191,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
         const key = keyOf(next.question);
         if (!failed.has(key)) plan.add(plannedOf(title, questions, next, key));
       }
-      return facts && fillingOf(facts);
+      return facts && fillingOf(title.item.kind as SmartKind, facts);
     };
     const ofAll = noLackCounts();
     counts.withoutNumbers = 0;

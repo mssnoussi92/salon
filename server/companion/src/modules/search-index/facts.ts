@@ -49,6 +49,10 @@ export const yearByte = (year: number | undefined): number =>
 export const bitsOf = <T>(all: readonly T[], some: readonly T[]): number =>
   all.reduce((bits, one, at) => (some.includes(one) ? bits | (1 << at) : bits), 0);
 
+/** What {@link bitsOf} was given, in the order of `all`. */
+export const someOf = <T>(all: readonly T[], bits: number): readonly T[] =>
+  all.filter((_, at) => (bits & (1 << at)) !== 0);
+
 /** A panel writes a few words there. A million commas would be a list of a million, made in one call. */
 const MOST_GENRE_LETTERS = 500;
 
@@ -68,7 +72,8 @@ export const factOf = (
 /**
  * The one place where a fact comes from elsewhere than the title: it fills what is 0, and changes
  * nothing that is there. In this order, each after the one before: the title itself (`factOf`), the
- * names of its lists (list-facts.ts), and TMDB (`CMP-06`, on a finished file: fill-file.ts).
+ * names of its lists (list-facts.ts), and TMDB (`CMP-06`, on a finished file: fill-file.ts, where its
+ * year goes before a list's).
  */
 export const filledFrom = (
   own: TitleFact,
