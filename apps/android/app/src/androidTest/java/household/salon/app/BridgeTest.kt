@@ -15,6 +15,9 @@ class BridgeTest : InTheApp() {
     private fun press(key: Int) = shell("input keyevent $key")
     private fun state(): Lifecycle.State = app.state
 
+    /** Salon's own page has said its `hello`: the app doesn't take it for the next page's. */
+    private fun salonIsUp() = eventually("Salon's own page") { js("document.getElementById('app').innerText !== ''") == true }
+
     @Test
     fun anotherPageHasNoBridge() {
         openCheckPage()
@@ -33,6 +36,7 @@ class BridgeTest : InTheApp() {
 
     @Test
     fun aFrameOfThePageIsNotHeard() {
+        salonIsUp()
         openCheckPage()
         listen()
         js(
@@ -95,6 +99,7 @@ class BridgeTest : InTheApp() {
 
     @Test
     fun beforeHelloBackLeaves() {
+        salonIsUp()
         openCheckPage()
         press(KeyEvent.KEYCODE_BACK)
         eventually("the app is left") { state() == Lifecycle.State.DESTROYED }

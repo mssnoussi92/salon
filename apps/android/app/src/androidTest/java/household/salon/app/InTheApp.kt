@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.junit.After
-import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 
 /** The app open on an emulator, and ways to look into its page. */
@@ -35,7 +35,10 @@ abstract class InTheApp {
     protected fun eventually(what: String, seconds: Int = 30, happens: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + seconds * 1000
         while (!happens()) {
-            assertTrue("never happened: $what", SystemClock.elapsedRealtime() < end)
+            if (SystemClock.elapsedRealtime() >= end) {
+                val heard = runCatching { js("String(window.heard)") }.getOrElse { "nothing: $it" }
+                fail("never happened: $what. The page heard: $heard")
+            }
             Thread.sleep(100)
         }
     }
