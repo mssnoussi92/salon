@@ -15,6 +15,7 @@ import { createIndexFiles } from '../search-index/index-files.ts';
 import { ORIGINS, SCORES } from '../search-index/rows.ts';
 import { originBits } from '../search-index/title-origins.ts';
 import type { IndexFiles } from '../search-index/types.ts';
+import { SERVES_DAYS } from './answer.ts';
 import { keyOf, openTmdbCache } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
@@ -556,7 +557,8 @@ describe('the age of an answer (US-73 AC4)', () => {
     clock.spend(FILL_AGAIN_MS);
     // Still good, so the file is written again with it.
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1, requests: 0 });
-    clock.spend(160 * DAY);
+    // The last day that it serves.
+    clock.spend((SERVES_DAYS - 1) * DAY - FILL_AGAIN_MS);
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1 });
     clock.spend(DAY);
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 0 });
