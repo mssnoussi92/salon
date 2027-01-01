@@ -58,9 +58,11 @@ abstract class InTheApp {
     /** The inert page of src/check, once its document is there. */
     protected fun openCheckPage() {
         val web = page().web
+        // The same page may be there already, on its way out.
+        js("window.isOld = true; 0")
         web.post { web.loadUrl("$PAGE_ORIGIN/check/page.html") }
         eventually("the check page") {
-            js("location.pathname + document.title + document.readyState") == "/check/page.htmlcheckcomplete"
+            js("window.isOld + location.pathname + document.title + document.readyState") == "undefined/check/page.htmlcheckcomplete"
         }
     }
 

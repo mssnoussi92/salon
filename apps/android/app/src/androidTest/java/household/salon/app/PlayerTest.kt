@@ -103,12 +103,25 @@ class PlayerTest : InTheApp() {
         tell("release", seq = 11)
         eventually("the last is closed") { panel.open == 0 }
         val said = heard().split(",")
-        assertEquals((1..11).map { "player.released $it" }, said.filter { it.contains("released") })
-        // Once the next one speaks, the one before has said its last.
-        for (seq in 2..11) {
-            val closed = said.indexOf("player.released ${seq - 1}")
-            assertTrue("$said", said.indexOfFirst { it.endsWith(" $seq") } in listOf(-1) + (closed + 1..said.size))
+        val (ends, words) = said.withIndex().partition { it.value.startsWith("player.released") }
+        // Once each. One that never opened is released as it is replaced, maybe before an older one.
+        assertEquals("$said", (1..11).map { "player.released $it" }.toSet(), ends.map { it.value }.toSet())
+        assertEquals("$said", 11, ends.size)
+        // One that speaks has opened: all those before it are closed, and say nothing more.
+        for ((at, word) in words) {
+            val seq = word.substringAfterLast(' ').toInt()
+            assertEquals("$said", (1 until seq).toSet(), ends.filter { it.index < at }.map { it.value.substringAfterLast(' ').toInt() }.toSet())
         }
+    }
+
+    @Test
+    fun noLineIsLeftWithAProviderThatKeepsThem() {
+        load(1, "keep/vod.mp4")
+        playing(1)
+        tell("release")
+        eventually("released") { heard().endsWith("player.released 1") }
+        assertEquals("${panel.overlaps}", 0, panel.open)
+        oneAtATime()
     }
 
     @Test
