@@ -10,6 +10,8 @@ import type {
   SearchRequest,
   SearchResults,
   ServerCapabilities,
+  Shelves,
+  ShelvesRequest,
   TitlesPage,
   TitlesRequest,
 } from '../ports/index.ts';
@@ -23,6 +25,8 @@ import {
   SearchRequestSchema,
   SearchResultsSchema,
   ServerCapabilitiesSchema,
+  ShelvesRequestSchema,
+  ShelvesSchema,
   SourceSecretsSchema,
   TitlesPageSchema,
   TitlesRequestSchema,
@@ -40,6 +44,7 @@ const capabilities = {
     searchIndex: true,
     titles: false,
     salonTitles: false,
+    titleOrigins: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -98,6 +103,13 @@ describe('schemas match their port types', () => {
     expectTypeOf<keyof TitlesPage>().toEqualTypeOf<keyof Page>();
     expectTypeOf<Omit<Hit, 'rank'>>().toEqualTypeOf<Page['items'][number]>();
     expectTypeOf<NonNullable<TitlesPage['genres']>>().toExtend<NonNullable<Page['genres']>>();
+    // The rail of films and series (US-74).
+    expectTypeOf<Out<typeof ShelvesRequestSchema>>().toExtend<ShelvesRequest>();
+    expectTypeOf<keyof ShelvesRequest>().toEqualTypeOf<keyof Out<typeof ShelvesRequestSchema>>();
+    type RailWhere = Out<typeof ShelvesRequestSchema>['where'];
+    expectTypeOf<keyof ShelvesRequest['where']>().toEqualTypeOf<keyof RailWhere>();
+    expectTypeOf<Out<typeof ShelvesSchema>>().toExtend<Shelves>();
+    expectTypeOf<keyof Shelves>().toEqualTypeOf<keyof Out<typeof ShelvesSchema>>();
   });
 });
 
@@ -146,6 +158,20 @@ describe('ServerCapabilitiesSchema (CORE-12)', () => {
     expect(read({ ...older, salonTitles: 1 })).toEqual({
       ok: false,
       error: ['features.salonTitles'],
+    });
+  });
+
+  it('reads a body without `titleOrigins` as a companion that doesn’t know where a title was made (US-74)', () => {
+    const { titleOrigins, ...older } = { ...capabilities.features, salonTitles: true };
+    expect(titleOrigins).toBe(false);
+    const read = (features: object) =>
+      parseWith(ServerCapabilitiesSchema, { ...capabilities, features });
+    expect(read(older)).toMatchObject({
+      ok: true,
+      value: { features: { salonTitles: true, titleOrigins: false } },
+    });
+    expect(read({ ...older, titleOrigins: true })).toMatchObject({
+      value: { features: { titleOrigins: true } },
     });
   });
 
@@ -661,6 +687,113 @@ describe('TitlesRequestSchema: what Salon’s own categories ask (US-72; ADR-002
   });
 });
 
+describe('TitlesRequestSchema: what the rail of films and series asks (US-74; ADR-0024 §6.1)', () => {
+  const request = {
+    ...{ kind: 'movie', where: { origins: ['ar'] }, excludeCategoryIds: ['1'] },
+    ...{ includeAdultItems: false, offset: 0, limit: 100 },
+  };
+  const read = (more: object) => parseWith(TitlesRequestSchema, { ...request, ...more });
+
+  it.each<[string, object]>([
+    ['a group and a year', { where: { origins: ['asian'], yearFrom: 2026, yearTo: 2026 } }],
+    ['a group and a decade', { where: { origins: ['fr'], yearFrom: 2010, yearTo: 2019 } }],
+    ['a region', { where: { origins: ['ar'], regions: ['egypt'], yearFrom: 2024, yearTo: 2024 } }],
+    ['where nobody says the origin', { where: { origins: ['unsaid'] } }],
+    ['where nobody knows the year', { where: { origins: ['ar'], undated: true } }],
+    ['the Top 500 of every group', { where: {}, order: 'top' }],
+    [
+      'that of one, with filters',
+      { where: { origins: ['en'], languages: ['fr'], genres: ['comedy'] }, order: 'top' },
+    ],
+  ])('takes %s, as it is', (_, more) => {
+    expect(read(more)).toStrictEqual({ ok: true, value: { ...request, ...more } });
+  });
+
+  it.each<[string, object, string]>([
+    ['a group that nobody knows', { where: { origins: ['ar', 'klingon'] } }, 'where.origins'],
+    ['no group', { where: { origins: [] } }, 'where.origins'],
+    ['a region that is none of ours', { where: { regions: ['elsewhere'] } }, 'where.regions'],
+    ['a year that is known', { where: { undated: false } }, 'where.undated'],
+    ['no year beside one', { where: { undated: true, yearFrom: 2026 } }, 'where'],
+    ['another order', { order: 'newest' }, 'order'],
+    ['a region outside `where`', { regions: ['egypt'] }, 'regions'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    expect(read(wrong)).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('ShelvesRequestSchema (US-74; ADR-0024 §6.1)', () => {
+  const request = { kind: 'series', where: {}, excludeCategoryIds: [], includeAdultItems: false };
+  const read = (more: object) => parseWith(ShelvesRequestSchema, { ...request, ...more });
+
+  it.each<[string, object]>([
+    ['a rail without a filter', {}],
+    ['one with its three filters', { where: { ratingMin: 7, languages: ['ar'], genres: ['war'] } }],
+    [
+      'one of a household that shows adult titles',
+      { includeAdultItems: true, countMarkedAdult: true },
+    ],
+  ])('takes %s, as it is', (_, more) => {
+    expect(read(more)).toStrictEqual({ ok: true, value: { ...request, ...more } });
+  });
+
+  it.each<[string, object, string]>([
+    ['a year: the answer has them all', { where: { yearFrom: 2026 } }, 'where.yearFrom'],
+    ['a group: the answer has them all', { where: { origins: ['ar'] } }, 'where.origins'],
+    ['channels', { kind: 'live' }, 'kind'],
+    ['a second index', { indexId: 'b'.repeat(64) }, 'indexId'],
+    ['no count of marked titles', { countMarkedAdult: false }, 'countMarkedAdult'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    expect(read(wrong)).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('ShelvesSchema (US-74)', () => {
+  const answer = {
+    isSorted: true,
+    builtAt: 1_798_000_000_000,
+    filledAt: 1_798_000_600_000,
+    shelves: [
+      { origin: 'ar', years: { '1994': 2, '2026': 120 }, undated: 3, scored: 41 },
+      { origin: 'ar', region: 'egypt', years: { '2026': 70 } },
+      { origin: 'unsaid', years: {}, undated: 9 },
+    ],
+    languages: { ar: 130, sub: 12 },
+    markedAdult: 4,
+  };
+  const read = (more: object) => parseWith(ShelvesSchema, { ...answer, ...more });
+
+  it('reads an answer, and one of an index that has nothing', () => {
+    expect(read({})).toStrictEqual({ ok: true, value: answer });
+    const nothing = { isSorted: false, builtAt: 1, shelves: [], languages: {} };
+    expect(parseWith(ShelvesSchema, nothing)).toStrictEqual({ ok: true, value: nothing });
+  });
+
+  it('leaves out what a later companion may say: it has no word for it, and the rest stands', () => {
+    const shelves = [
+      ...answer.shelves,
+      { origin: 'nordic', years: { '2026': 1 } },
+      // Never read as all the Arabic films.
+      { origin: 'ar', region: 'maghreb', years: { '2026': 8 } },
+    ].map((shelf) => ({ ...shelf, actors: 12 }));
+    const languages = { ...answer.languages, 'dub-fr': 3 };
+    expect(read({ shelves, languages, cast: true })).toStrictEqual({ ok: true, value: answer });
+  });
+
+  it.each<[string, object, string]>([
+    ['no word on the film database', { isSorted: undefined }, 'isSorted'],
+    [
+      'a year that is none',
+      { shelves: [{ origin: 'ar', years: { '26': 1 } }] },
+      'shelves.0.years.26',
+    ],
+    ['a writing without a date', { filledAt: 'today' }, 'filledAt'],
+    ['a count that is none', { languages: { ar: 'many' } }, 'languages.ar'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    expect(read(wrong)).toEqual({ ok: false, error: [field] });
+  });
+});
+
 describe('TitlesPageSchema (US-64)', () => {
   const film = {
     kind: 'movie',
@@ -700,6 +833,17 @@ describe('TitlesPageSchema (US-64)', () => {
       expect(parseWith(TitlesPageSchema, { ...page, genres: given })).toStrictEqual({
         ok: true,
         value: { ...page, genres: value },
+      });
+    }
+  });
+
+  it('reads the scores that put several accounts in one order (US-74), and none for no title', () => {
+    const top = { ...page, items: [film, { ...film, id: '8' }], scores: [812, 640] };
+    expect(parseWith(TitlesPageSchema, top)).toStrictEqual({ ok: true, value: top });
+    for (const scores of [[812], [812, 640, 3]]) {
+      expect(parseWith(TitlesPageSchema, { ...top, scores })).toEqual({
+        ok: false,
+        error: ['scores'],
       });
     }
   });

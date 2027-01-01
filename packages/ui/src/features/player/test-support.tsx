@@ -48,7 +48,13 @@ import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
+import type {
+  AccountPages,
+  AppServices,
+  FeatureModule,
+  PageAccount,
+  VideoSlot,
+} from '../../shell/types.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import haltStyles from './halt.module.css';
@@ -524,6 +530,8 @@ export interface PlayerOptions {
    * player opens, as the root makes the policy. Default: none (one saved account).
    */
   readonly sources?: (playback: FakePlayback, clock: ManualClock) => PlayerSources | null;
+  /** The Android app's picture under the page (AND-05a). Default: the web's `<video>`. */
+  readonly slot?: VideoSlot;
 }
 
 /** The shell at `/home` with the player feature, the composition root's way. */
@@ -557,7 +565,7 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     engine,
     focus: engineFocusKeeper(engine, document),
     services: { ...options.services, playback },
-    video: { element: video },
+    video: options.slot ?? { element: video },
     ...(options.accounts === undefined
       ? {}
       : {
