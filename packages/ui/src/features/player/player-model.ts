@@ -1054,7 +1054,7 @@ export function createPlayerModel(
           control: outside,
           item: () => onScreen.get().itemKey,
           // A step's film or episode is on screen before the controller lets the last one go.
-          away: () => left || moving || settleFilm !== undefined,
+          away: () => left || moving !== null || settleFilm !== undefined,
           tell(news) {
             const { t } = ctx.i18n.translator.get();
             const text =
@@ -1153,23 +1153,24 @@ export function createPlayerModel(
     controls.set(true);
     onScreen.set(film);
   };
-  let moving = false;
+  // Next episode, while it reads the details again; an episode chosen meanwhile takes its place.
+  let moving: object | null = null;
   const playNext = (): void => {
     const known = episodes?.next.get() ?? null;
     const phase = view.get().s;
-    if (left || moving || episodes === null || known === null) return;
+    if (left || moving !== null || episodes === null || known === null) return;
     // A failed episode too (US-51c): its bottom row keeps Next episode.
     if (phase !== 'playing' && phase !== 'stopped' && phase !== 'failed') return;
     const from = onScreen.get();
     const before = { view: view.get(), position: lastPosition };
-    moving = true;
+    const turn = (moving = {});
     // Just in time (AC2): the details again, fetched first when older than 6 h. The episode on
     // screen plays on meanwhile; `play()` lets it go before the next one's stream is asked for.
     const resolving = episodes.resolve(from);
     moveTo(known.ctx);
     void resolving.then((found) => {
-      moving = false;
-      if (left) return;
+      if (left || moving !== turn) return;
+      moving = null;
       if (found === null) {
         // The fresh details end here: back to the episode that was on screen, as it was.
         settled.set(true);
@@ -1580,7 +1581,8 @@ export function createPlayerModel(
     season: seasons?.season ?? writable<SeasonNow | null>(null),
     playEpisode(episode) {
       const season = seasons?.season.get() ?? null;
-      if (left || moving || season === null || episode.id === season.playing) return;
+      if (left || season === null || episode.id === season.playing) return;
+      moving = null;
       const next = season.contextOf(episode);
       leaveRun();
       moveTo(next);
