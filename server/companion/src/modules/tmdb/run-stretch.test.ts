@@ -88,6 +88,7 @@ const answering =
 
 const order = () => ({
   ...{ dir, cacheFile, indexes: [A], checkGenres: false, failed: [], failuresInRow: 0 },
+  waitsInRow: 0,
   token: TOKEN as string | undefined,
 });
 

@@ -3,8 +3,11 @@
 // each in a worker of its own: between two of them, and before a build, all of its memory is back.
 //
 // - A pass starts when the companion does, after a build, and every night at 01:00.
-// - After five failures in a row, a refused key, a full disk or a stretch that broke off by itself, only
-//   the next 01:00 or a restart asks again. A build still gets what the cache knows, at once.
+// - After five failures in a row the way to TMDB may be cut: it tries again by itself, with one request
+//   and after longer and longer pauses (`PAUSES_MS`).
+// - After a refused key, five times TMDB's word to wait, a full disk or a stretch that broke off by
+//   itself, only the next 01:00 or a restart asks again.
+// - Whatever it rests for, a build still gets what the cache knows, at once.
 // - Without a key nothing is asked, and nothing deleted but what is too old: the nights go on for that.
 //
 // It logs a line a stretch, with numbers alone.
@@ -21,6 +24,8 @@ const DAY_MS = 24 * 60 * 60_000;
 const MOST_FILLED_MS = 30 * DAY_MS;
 /** Under a day, so that a night that starts a little early compares them too. */
 const CHECK_GENRES_MS = 20 * 60 * 60_000;
+/** Between a stretch that ended with `failures` and the next try; the last one from then on. */
+const PAUSES_MS = [5, 15, 60].map((minutes) => minutes * 60_000);
 
 export interface PassesDeps {
   readonly clock: Clock;
@@ -55,8 +60,11 @@ export function createPasses(deps: PassesDeps): Passes {
   /** Of the pass: what failed isn't asked twice in it. */
   let failed: readonly string[] = [];
   let failuresInRow = 0;
-  /** It ended badly: only the night, or a restart, asks again. */
+  let waitsInRow = 0;
+  /** It ended badly: only the end of the rest, the night, or a restart, asks again. */
   let isResting = false;
+  /** How many tries in a row brought no answer: each makes the next pause longer. */
+  let emptyTries = 0;
   /** Another stretch follows the one that runs. */
   let isMore = false;
   /** 01:00 came during it: whatever that one says, a new pass follows. */
@@ -67,6 +75,7 @@ export function createPasses(deps: PassesDeps): Passes {
   let first: IndexId | undefined;
   let cancelNight = (): void => undefined;
   let cancelWait = (): void => undefined;
+  let cancelRest = (): void => undefined;
 
   function start(): void {
     if (isClosed || paused > 0) return;
@@ -86,7 +95,7 @@ export function createPasses(deps: PassesDeps): Passes {
     first = undefined;
     const from = clock.monotonic();
     const checkGenres = from - genresCheckedAt >= CHECK_GENRES_MS;
-    const order = { dir, cacheFile, indexes, checkGenres, failed, failuresInRow };
+    const order = { dir, cacheFile, indexes, checkGenres, failed, failuresInRow, waitsInRow };
     const stretch = deps.startStretch({ ...order, token });
     const over = stretch.ended.then((end) => onEnd(end, token !== undefined, from));
     running = { ...stretch, over };
@@ -101,17 +110,19 @@ export function createPasses(deps: PassesDeps): Passes {
     if (typeof end === 'string') {
       log.warn('film database stretch ended', { ms, why: end });
       // Unless it was told to stop, and took too long: then it is the machine that was slow.
-      if (paused === 0 && !isClosed) isResting = true;
+      if (paused === 0 && !isClosed) rest();
     } else {
-      const isGood = end.why !== 'failures' && end.why !== 'refused' && end.why !== 'disk';
+      const isGood = ['done', 'hour', 'wait', 'stopped'].includes(end.why);
+      if (hasAsked) onAsked(end);
+      const restMs = end.why === 'failures' ? Math.max(nextPause(), end.waitMs ?? 0) : undefined;
       log[isGood ? 'info' : 'warn']('film database stretch ended', {
         ms,
         why: end.why,
         ...(end.waitMs === undefined ? {} : { waitMs: end.waitMs }),
+        ...(restMs === undefined ? {} : { restMs }),
         ...end.counts,
       });
-      if (hasAsked) onAsked(end);
-      if (!isGood) isResting = true;
+      if (!isGood) rest(restMs);
     }
     await dropOld();
     // Else the stretch has saved the cache, and that took them out.
@@ -123,30 +134,57 @@ export function createPasses(deps: PassesDeps): Passes {
     else if (isMore || (typeof end !== 'string' && end.why === 'hour')) start();
   }
 
+  function nextPause(): number {
+    const pause = PAUSES_MS[Math.min(emptyTries, PAUSES_MS.length - 1)] as number;
+    emptyTries += 1;
+    return pause;
+  }
+
+  /**
+   * Nothing is asked any more: for so long, or until the night. The pass then goes on where it was, and
+   * `failuresInRow` stays, so that one request tells whether the way is free: no more of the titles
+   * are spent on it, when one that failed isn't asked again in the pass.
+   */
+  function rest(ms?: number): void {
+    isResting = true;
+    cancelRest();
+    if (ms === undefined) return;
+    cancelRest = clock.after(ms, () => {
+      isResting = false;
+      // While a build has the machine this does nothing, and its end does.
+      start();
+    });
+  }
+
   /** A new pass, whatever the last one ended with. */
   function startNight(): void {
     isNightDue = running !== undefined;
     if (isNightDue) return;
+    cancelRest();
     isResting = false;
+    emptyTries = 0;
     failed = [];
     failuresInRow = 0;
+    waitsInRow = 0;
     start();
   }
 
   function onAsked({ why, waitMs, counts, ...pass }: StretchEnd): void {
     if (why === 'refused') key.refused();
     else if (counts.asked > 0) key.accepted();
+    if (counts.asked > 0) emptyTries = 0;
     if (counts.genresUnknown !== undefined) genresCheckedAt = clock.monotonic();
     // The pass is over with `done`: the next one asks again about what failed.
     failed = why === 'done' ? [] : pass.failed;
     failuresInRow = why === 'done' ? 0 : pass.failuresInRow;
+    waitsInRow = why === 'done' ? 0 : pass.waitsInRow;
     if (waitMs === undefined) return;
     notBefore = clock.monotonic() + waitMs;
     cancelWait();
     cancelWait = clock.after(waitMs, () => {
       // Its timer may be a moment early, and nothing else would start the pass again by day.
       notBefore = -Infinity;
-      // After five failures the end of the wait is no reason: 01:00 is.
+      // After five times "wait" the end of the last one is no reason: 01:00 is.
       if (!isResting) start();
     });
   }
@@ -195,6 +233,7 @@ export function createPasses(deps: PassesDeps): Passes {
       isClosed = true;
       cancelNight();
       cancelWait();
+      cancelRest();
       await pause();
     },
   };
