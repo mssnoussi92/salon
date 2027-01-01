@@ -1,6 +1,7 @@
 package household.salon.app
 
 import android.graphics.Rect
+import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -27,6 +28,10 @@ class BridgeRulesTest {
         override var hidden = false
         val ear = Ear()
         override val network = Network({ "UA" }, { true })
+        override val kept = Kept(
+            Logins(File(RuntimeEnvironment.getApplication().noBackupFilesDir, "logins"), FakeKeyRing()),
+            LibraryCopy(File(RuntimeEnvironment.getApplication().noBackupFilesDir, "library")),
+        )
         override fun later(action: () -> Unit) {
             waiting += action
         }
@@ -154,7 +159,8 @@ class BridgeRulesTest {
         hello()
         val quiet = setOf("hello", "error", "app.exit", "session.meta", "http.abort", "http.send")
         for (sample in samples.getJSONObject("page").getJSONArray("valid").objects()) {
-            if (sample.getString("type") in quiet || sample.getString("type").startsWith("player.")) continue
+            val type = sample.getString("type")
+            if (type in quiet || listOf("player.", "secrets.", "library.").any(type::startsWith)) continue
             val error = say(sample.toString()).single()
             assertEquals("$sample", "unsupported", error.getString("code"))
             assertEquals(sample.getInt("id"), error.getInt("to"))
@@ -256,6 +262,19 @@ class BridgeRulesTest {
         post(7, "/never")
         say("""{"type":"http.abort","id":8,"request":"w-7"}""")
         assertEquals("aborted", answer().getJSONObject("result").getString("failure"))
+    }
+
+    @Test
+    fun `what the app keeps is answered in the order it was asked`() {
+        hello()
+        val account = "\"account\":\"00112233445566778899aabbccddeeff\""
+        say("{\"type\":\"secrets.set\",\"id\":5,$account,\"secrets\":{\"username\":\"USER\",\"password\":\"PASS\"}}")
+        say("{\"type\":\"secrets.get\",\"id\":6,$account}")
+        say("{\"type\":\"library.load\",\"id\":7}")
+        assertEquals("ok 5", answer().run { "${get("type")} ${get("to")}" })
+        assertEquals("secrets.value 6 USER", answer().run { "${get("type")} ${get("to")} ${getJSONObject("secrets").get("username")}" })
+        assertEquals("library.copy 7 null", answer().run { "${get("type")} ${get("to")} ${get("copy")}" })
+        assertFalse(log.any { it.contains("USER") || it.contains("PASS") || it.contains("0011") })
     }
 
     @Test

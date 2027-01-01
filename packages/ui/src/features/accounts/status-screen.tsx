@@ -99,8 +99,8 @@ function Facts(props: { readonly model: StatusModel; readonly account: ManagedAc
 }
 
 /**
- * What a failed check offers here (05 §4.14.2): new details for a refused login or a wrong address
- * (the account form's replace mode, US-08), another account while one is Active (US-51 AC2). Check
+ * What a failed check offers here (05 §4.14.2): new details for a refused or a lost login, or a wrong
+ * address (the account form's replace mode, US-08), another account while one is Active (US-51 AC2). Check
  * now, with its wait, is the way to try again.
  */
 function useCheckActions(model: StatusModel, error: AppError | null) {
@@ -108,7 +108,7 @@ function useCheckActions(model: StatusModel, error: AppError | null) {
   const { switcher } = app;
   const canSwitch = useStore(model.canSwitch) && switcher !== undefined;
   const on: Partial<Record<ErrorAction, () => void>> = {};
-  if (error !== null && (error.code === 'AUTH_REFUSED' || error.code === 'NOT_XTREAM')) {
+  if (error !== null && ['AUTH_REFUSED', 'NOT_XTREAM', 'STORAGE_LOST'].includes(error.code)) {
     on['edit-details'] = () => model.replace();
     on['edit-address'] = () => model.replace();
   }

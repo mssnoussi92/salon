@@ -193,6 +193,18 @@ describe('a new account (ONB-06 first)', () => {
     expect((await h.t.secretStore.get(a))?.password).toBe('PASS2');
   });
 
+  it('goes beside a saved account whose login can’t be read, never in its place (AND-03b)', async () => {
+    const h = await setupHandoff();
+    const papa = await h.save('Papa', 'USER1');
+    const read = h.t.secretStore.get.bind(h.t.secretStore);
+    h.t.secretStore.get = (id) =>
+      id === papa ? Promise.reject(fail('STORAGE_LOST', 'start')) : read(id);
+    const account = { draft: draftOf(h, 'USER3'), nickname: 'Nour', save: true };
+    await expect(h.service.sendNew(CODE, account)).resolves.toMatchObject({ saveError: null });
+    expect(h.t.session.accounts.get().map((view) => view.nickname)).toEqual(['Papa', 'Nour']);
+    expect((await read(papa))?.username).toBe('USER1');
+  });
+
   it('is sent all the same when it can’t be saved here, and says so', async () => {
     const h = await setupHandoff();
     h.t.secretStore.set = () => Promise.reject(fail('STORAGE_FULL', 'save-library'));

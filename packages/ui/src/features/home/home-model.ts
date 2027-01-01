@@ -34,8 +34,10 @@ import {
   cardKey,
   continueList,
   isGrouped,
+  isNext,
   itemsIn,
   sameRows,
+  seriesIdOf,
   summaryOf,
   type Drawn,
 } from './rows.ts';
@@ -80,8 +82,8 @@ export interface HomeModel extends ScreenModel {
   resume(record: HomeRecord<Progress>): void;
   /** OK on an Up next card (US-34 AC2): the series page's main button, with one OK. */
   playNext(card: UpNextCard): void;
-  /** The page of an Up next card's series. */
-  openSeries(card: UpNextCard): void;
+  /** The page of a card's series, for an episode: on its season and the episode played last. */
+  openSeries(item: ContinueItem): void;
   /** Plays the channel watched last: as its favourite does when it is one. */
   watch(channel: HomeLastChannel): void;
   /** The card's ⋯ menu, ↺ Start over (US-40 AC2): plays it from its start. */
@@ -106,7 +108,7 @@ export interface HomeModel extends ScreenModel {
 
 /** An episode's series, for the player's next episode (PlayContext `seriesId`); none for a film. */
 function seriesOf(record: Progress): { readonly seriesId?: string } {
-  const seriesId = record.seriesId ?? record.snapshot.seriesId;
+  const seriesId = seriesIdOf(record);
   return seriesId === undefined ? {} : { seriesId };
 }
 
@@ -258,7 +260,10 @@ export function createHomeModel(
         ...(action.kind === 'resume' && action.atSec > 0 ? { startAtSec: action.atSec } : {}),
       });
     },
-    openSeries({ seriesId, last }) {
+    openSeries(item) {
+      const seriesId = seriesIdOf(item);
+      if (seriesId === undefined) return;
+      const last = isNext(item) ? item.last : item;
       source.titles?.open(last);
       const path = `/show/${encodeURIComponent(seriesId)}`;
       ctx.navigation.navigate(accountPath(path, last.accountId, deps.account.get()?.id));

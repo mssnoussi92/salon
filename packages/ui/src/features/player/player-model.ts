@@ -121,8 +121,9 @@ import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
 import type { ChannelGuide } from './guide-model.ts';
 import { watchNextElsewhere, type NextElsewhere } from './next-elsewhere.ts';
-import { createEpisodeNext, type SeasonNow } from './next-episode.ts';
+import { createEpisodeNext } from './next-episode.ts';
 import type { PlayerParts } from './parts.ts';
+import { createSeasonFollower, type SeasonNow } from './season-now.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
 import {
@@ -355,9 +356,9 @@ export interface PlayerModel extends ScreenModel {
   readonly films: Pick<Films, 'beside' | 'edge' | 'factsOf' | 'list'> | null;
   /** A film of the list, tapped on the Fold's second page (J17): as Next film, at once. */
   playFilm(index: number): void;
-  /** An episode's season, as its series' page lists it; null elsewhere, and while it isn't known. */
+  /** An episode's seasons, as its series' page lists them; null elsewhere, and while they aren't known. */
   readonly season: ReadableStore<SeasonNow | null>;
-  /** An episode of it, tapped on the Fold's second page. */
+  /** An episode of them, chosen in their sheet or on the Fold's second page (US-34b). */
   playEpisode(episode: Episode): void;
   /** The film, the episode or the channel on screen, as a favourite is made of it. */
   readonly onScreen: ReadableStore<PlayContext>;
@@ -879,10 +880,25 @@ export function createPlayerModel(
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
-      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt, uiMode !== 'tv')
+      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt)
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
+  /** The seasons and episodes to choose from (US-34b): of the account that plays. */
+  const seasons = episodes === null ? null : createSeasonFollower(servicesAt);
+  let standIn: PlayContext | null = null;
+  const followSeasons = (): void => {
+    const film = onScreen.get();
+    // Between two states the copy is still the one that played last.
+    const on = contextOf(playback.state.get()) ?? standIn;
+    standIn = on?.origin !== undefined && isOurs(on, film.itemKey) ? on : null;
+    seasons?.follow(film, standIn);
+  };
+  followSeasons();
+  const stopSeasons =
+    seasons === null
+      ? []
+      : [playback.state.subscribe(followSeasons), onScreen.subscribe(followSeasons)];
   /**
    * The channel list over the video (US-21): live, with a catalogue to read the categories from. Its
    * part is there before a channel's screen is (./index.ts).
@@ -1561,10 +1577,10 @@ export function createPlayerModel(
       if (left || films === null || target === null) return;
       if (target.itemKey !== onScreen.get().itemKey) aimAt(films, target);
     },
-    season: episodes?.season ?? writable<SeasonNow | null>(null),
+    season: seasons?.season ?? writable<SeasonNow | null>(null),
     playEpisode(episode) {
-      const season = episodes?.season.get() ?? null;
-      if (left || moving || season === null || episode.id === onScreen.get().item.id) return;
+      const season = seasons?.season.get() ?? null;
+      if (left || moving || season === null || episode.id === season.playing) return;
       const next = season.contextOf(episode);
       leaveRun();
       moveTo(next);
@@ -1611,8 +1627,10 @@ export function createPlayerModel(
       stopPositions();
       stopCovered();
       stopFollowing();
+      for (const stop of stopSeasons) stop();
       nextThere?.dispose();
       episodes?.dispose();
+      seasons?.dispose();
       autoLine.dispose();
       guide?.dispose();
       touch?.dispose();

@@ -118,6 +118,7 @@ export const playerFr = {
   'player.table.film.previous.short': 'Précédent',
   'player.table.film.next.short': 'Suivant',
   'player.table.left': (time: string) => `reste ${time}`,
+  'player.table.episodes': 'Épisodes',
   'player.table.more': 'Plus',
   'player.table.category': 'Dans la même catégorie',
   'player.table.season': (season: string) => `Saison ${season}`,

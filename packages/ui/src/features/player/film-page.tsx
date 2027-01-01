@@ -1,26 +1,19 @@
 // The upright Fold's second page while a film or an episode plays (J17; UI-18; 05 §4.11.4): the films "In
-// the same category" (the list it was opened from), or the season's episodes. A tap plays one, as Next film
-// and Next episode do; the picture and the first page stay where they are. A film without a list has its own
-// words there. The list is the one the player holds already: nothing is asked for.
+// the same category" (the list it was opened from), or the seasons and their episodes. A tap plays one, as
+// Next film and Next episode do; the picture and the first page stay where they are. A film without a list
+// has its own words there. The list is the one the player holds already: nothing is asked for.
 import type { Episode } from '@salon/core/domain';
 import { writable, type ZapEntry } from '@salon/core/ports';
-import { useMemo } from 'preact/hooks';
+import { useCallback, useMemo } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
 import { PosterCard } from '../../components/cards.tsx';
-import { CategoryRow } from '../../components/rows.tsx';
+import { cx } from '../../components/control.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useStore } from '../../shell/use-store.ts';
-import {
-  CATEGORY_LIST,
-  POSTER_GRID,
-  VirtualGrid,
-  VirtualList,
-  type GridLayout,
-  type TileProps,
-} from '../../virtual/index.ts';
+import { POSTER_GRID, VirtualGrid, type GridLayout, type TileProps } from '../../virtual/index.ts';
 import type { FilmList } from '../browse/types.ts';
-import { codeOf } from '../series-detail/episodes.ts';
+import { EpisodeList } from './episode-list.tsx';
 import styles from './film-page.module.css';
 import type { PlayerModel } from './player-model.ts';
 
@@ -30,7 +23,6 @@ const HEADING = 'player-page-title';
 const GRID: GridLayout = { ...POSTER_GRID.touch, columns: { count: 3 } };
 
 const filmKeyOf = (entry: ZapEntry): string => entry.itemKey;
-const episodeKeyOf = (episode: Episode): string => episode.id;
 
 function filmTile(model: PlayerModel) {
   return function FilmTile({ item: entry, index, control }: TileProps<ZapEntry>) {
@@ -42,23 +34,6 @@ function filmTile(model: PlayerModel) {
         {...(year === undefined ? {} : { year: String(year) })}
         {...(image === undefined ? {} : { art: image })}
         onSelect={() => model.playFilm(index)}
-      />
-    );
-  };
-}
-
-function episodeTile(model: PlayerModel) {
-  return function EpisodeTile({ item: episode, control }: TileProps<Episode>) {
-    const now = useStore(model.onScreen);
-    const season = useStore(model.season);
-    const code = codeOf(episode);
-    const name = season?.contextOf(episode).item.name ?? code;
-    return (
-      <CategoryRow
-        control={control}
-        name={name === code ? code : `${String(episode.number)}. ${name}`}
-        selected={episode.id === now.item.id}
-        onSelect={() => model.playEpisode(episode)}
       />
     );
   };
@@ -90,36 +65,22 @@ function Films({ model }: { readonly model: PlayerModel }) {
   );
 }
 
+/** One season has its name over its episodes; several have their line of seasons (./episode-list.tsx). */
 function Episodes({ model }: { readonly model: PlayerModel }) {
   const { t, format } = useTranslator();
   const season = useStore(model.season);
-  const now = useStore(model.onScreen);
-  const Tile = useMemo(() => episodeTile(model), [model]);
+  const onChoose = useCallback((episode: Episode) => model.playEpisode(episode), [model]);
   if (season === null) return null;
   return (
     <>
-      <h2 id={HEADING} class={styles.heading}>
-        {season.number === 0
-          ? t('player.table.specials')
-          : t('player.table.season', format.number(season.number))}
-      </h2>
-      <div class={styles.list}>
-        <VirtualList
-          id="page-episodes"
-          items={season.episodes}
-          itemKey={episodeKeyOf}
-          Tile={Tile}
-          layout={CATEGORY_LIST.touch}
-          label={{ labelledBy: HEADING }}
-          entryIndex={() =>
-            Math.max(
-              0,
-              season.episodes.findIndex((episode) => episode.id === now.item.id),
-            )
-          }
-          class={styles.fill ?? ''}
-        />
-      </div>
+      {season.seasons.length === 1 && (
+        <h2 class={cx(styles.heading, styles.season)}>
+          {season.number === 0
+            ? t('player.table.specials')
+            : t('player.table.season', format.number(season.number))}
+        </h2>
+      )}
+      <EpisodeList model={model} season={season} id="page-episodes" onChoose={onChoose} />
     </>
   );
 }

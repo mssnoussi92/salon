@@ -2,7 +2,7 @@
 // nowhere else. On the web this file only passes on, so it adds nothing to the download. The Android
 // build puts android/platform.ts in its place (vite.android.config.ts), with the same names and types
 // (android/start.test.ts holds it to them).
-export { createCompanionClient } from '@salon/core/app';
+export { createCompanionClient, createLibrarySecretStore } from '@salon/core/app';
 export {
   CAPABILITY_TABLE,
   KEY_MAP_TABLE,
