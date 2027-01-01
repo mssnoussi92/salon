@@ -31,7 +31,8 @@ export function useTvCardSheet(model: HomeModel): (item: ContinueItem) => void {
                 icon,
                 onPress: () => {
                   close();
-                  onPress();
+                  // Once the sheet has gone: while it holds the focus, the engine gives it to no page.
+                  void Promise.resolve().then(onPress);
                 },
               })),
             },

@@ -128,6 +128,51 @@ describe('the TV: OK held on a card, a shortcut (US-34b; J13, 05 §6.3)', () => 
     expect(s.player.play).not.toHaveBeenCalled();
   });
 
+  it('See the series: the focus is on the episode, each time the page is opened', async () => {
+    const begun = played(episode('41', 1, 2), 600, 0);
+    const s = await startHome({
+      continueWatching: [begun],
+      seriesDetails: [seriesDetail('41')],
+      seriesPage: true,
+    });
+    // The second time its code is there already: the page opens in the turn of the press.
+    for (const time of ['first', 'second']) {
+      s.hold('ok', 600);
+      await settle();
+      s.press('down');
+      s.press('down');
+      s.press('ok');
+      await vi.waitFor(() => expect(s.path()).toBe('/show/41'));
+      await vi.waitFor(() => expect(s.focused()).toMatch(/^s\//));
+      await settle();
+      expect(document.activeElement?.textContent, time).toMatch(/^Episode 2,/);
+      s.press('ok');
+      expect(s.player.play.mock.lastCall?.[1].itemKey).toBe(begun.itemKey);
+      s.press('back');
+      await vi.waitFor(() => expect(document.activeElement).toBe(s.painted('continue')[0]?.button));
+    }
+    expect(s.player.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('Resume and From the start play the episode, the sheet closed', async () => {
+    const s = await startHome(TV);
+    s.press('right');
+    for (const [down, startAtSec] of [
+      [0, 2280],
+      [1, undefined],
+    ] as const) {
+      s.hold('ok', 600);
+      await settle();
+      for (let i = 0; i < down; i++) s.press('down');
+      s.press('ok');
+      await settle();
+      expect(sideSheet()).toBeNull();
+      const asked = s.player.play.mock.lastCall?.[1];
+      expect([asked?.itemKey, asked?.startAtSec]).toEqual([EPISODE.itemKey, startAtSec]);
+    }
+    expect(s.player.play).toHaveBeenCalledTimes(2);
+  });
+
   it('Back closes it, on the same card; a short OK goes on with the card as before', async () => {
     const s = await startHome(TV);
     s.press('right');
@@ -160,6 +205,7 @@ describe('the TV: OK held on a card, a shortcut (US-34b; J13, 05 §6.3)', () => 
     await settle();
     expect(s.library.removeProgress).toHaveBeenCalledWith(FILM.itemKey);
     expect(s.cards('continue')).toEqual(['Episode 5', 'Series 41']);
+    expect(document.activeElement).toBe(s.card('Episode 5'));
     s.press('right');
     s.hold('ok', 600);
     await settle();

@@ -58,6 +58,7 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { ExpiryLineSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
+import { seriesDetailFeature } from '../series-detail/index.ts';
 import { homeFeature } from './index.ts';
 import pageStyles from './page.module.css';
 import type { HomeAccount, HomeAccounts, HomeDeps } from './types.ts';
@@ -330,7 +331,7 @@ export function played(
 /** A stand-in CatalogueService: the live categories Home warms, and Up next's series details. */
 export interface FakeCatalogue {
   readonly service: CatalogueService;
-  readonly categories: Mock<(...args: unknown[]) => Promise<readonly never[]>>;
+  readonly categories: Mock<(...args: unknown[]) => Promise<Cached<readonly never[]>>>;
   /** Answers from `details` at once; a series it doesn't hold fails, as a removed title does. */
   readonly seriesDetail: Mock<(id: string, o?: LoadOpts) => Promise<Cached<SeriesDetail>>>;
   readonly details: Map<string, SeriesDetail>;
@@ -343,9 +344,17 @@ export interface FakeCatalogue {
   revalidated(event: Revalidated): void;
 }
 
+/** What the catalogue says of a source without a category. */
+export const NO_CATEGORIES: Cached<readonly never[]> = {
+  data: [],
+  fetchedAt: 1,
+  stale: false,
+  origin: 'cache',
+};
+
 export function fakeCatalogue(details: readonly SeriesDetail[] = []): FakeCatalogue {
-  const categories = vi.fn<(...args: unknown[]) => Promise<readonly never[]>>(() =>
-    Promise.resolve([]),
+  const categories = vi.fn<(...args: unknown[]) => Promise<Cached<readonly never[]>>>(() =>
+    Promise.resolve(NO_CATEGORIES),
   );
   const known = new Map(details.map((detail) => [detail.id, detail]));
   const seriesDetail = vi.fn((id: string) => {
@@ -464,6 +473,8 @@ export interface HomeOptions extends LibraryContent {
   readonly noLibrary?: boolean;
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
+  /** A series' own page behind `/show/:id`, instead of a stand-in: where the focus lands on it. */
+  readonly seriesPage?: boolean;
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
   readonly household?: HouseholdParts;
   /** What leaves Salon: the platform's exit. */
@@ -569,7 +580,9 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     routes: [
       { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
       { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
-      { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
+      ...(options.seriesPage === true
+        ? []
+        : [{ pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) }]),
     ],
   };
   const host = document.createElement('div');
@@ -581,6 +594,14 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     ui,
     features: [
       routes,
+      ...(options.seriesPage === true
+        ? [
+            seriesDetailFeature({
+              session: { active: writable({ ...ACCOUNT, libraryKey: LIBRARY_KEY }) },
+              player,
+            }),
+          ]
+        : []),
       homeFeature({
         account,
         player,
