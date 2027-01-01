@@ -119,6 +119,8 @@ Added by `AND-02` on 2026-12-26, with the same rule (cut-off **2026-12-12**; dat
 | JUnit | **4.13.2** | 2021-02-13 | Unit tests |
 | androidx.test runner, ext-junit | **1.7.0**, **1.3.0** | 2025-07-30 | Tests on the emulator |
 
+**Checksums** (`AND-04`): `apps/android/gradle/verification-metadata.xml` has the SHA-256 of these and of all that they bring. Gradle refuses any other file. They were written by our own workflow at the first download, so they catch a file that changes, not one that was bad from the start. After a change of a version: `gh workflow run android.yml --ref <branch> -f checksums=true`, then the run's artifact takes the place of the file. Not covered: Robolectric's Android image, which it fetches itself.
+
 ## Removed from the earlier plan
 | Package | Reason |
 |---|---|

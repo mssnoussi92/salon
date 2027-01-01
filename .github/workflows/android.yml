@@ -92,6 +92,8 @@ jobs:
           retention-days: 1
 
       - name: The apps, lint and the unit tests
+        # It takes 4. A test that hangs says so here, and not after the job's 30.
+        timeout-minutes: 12
         run: |
           set -o pipefail
           export JAVA_HOME="${JAVA_HOME_17_X64}"

@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4 and the contract of `AND-01` are the design |
 | Brief written by, date | PLT for the orchestrator, 2027-01-01 |
-| Status | In progress |
+| Status | In progress (PR #267, the app's side; PR #274, the page's) |
 
 ## 1. Goal
 Films and channels play in the Android app with Android's own player, Media3, drawn under the page. The app keeps a second lock on the provider's one stream, which holds when the page is wrong, hidden or gone. The page then sees one more engine, `media3`, beside the web's.
@@ -57,7 +57,7 @@ And for the page's side:
 ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11 (traps) · 05 §4.11 ("Subtitles the app draws").
 
 ## 5. Files and lane
-- **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `android.yml` (an input that writes the libraries' checksums again).
+- **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `gradle/verification-metadata.xml` (the libraries' checksums) and `android.yml` (an input that writes them again).
 - **b:** `packages/platform-android/src/player`, `core/capabilities/android-app.ts`, one line in `platform-web/package.json` (the engines' listeners, shared). The two calls in `apps/web/src/android/platform.ts` (the factory, `withDeviceFacts`) wait for `AND-03`'s composition.
 - **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
 

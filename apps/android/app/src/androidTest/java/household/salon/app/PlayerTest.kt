@@ -47,13 +47,18 @@ class PlayerTest : InTheApp() {
     private fun sec(): Double = (js("time === null ? -1 : time.sec") as Number).toDouble()
     private fun clear() = js("heard.length = 0; time = null; 0")
     private fun words(): String = look { it.stage.words }
+    private fun oneAtATime() {
+        if (panel.most > 1) Thread.sleep(2000)
+        assertEquals("${panel.overlaps}", 1, panel.most)
+    }
     private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
     @Test
     fun aFilmPlaysFromWhereItIsAsked() {
         load(1, "movie/vod.mp4", more = ", startAtSec: 4")
         playing(1)
-        assertEquals("player.tracks 1,player.firstFrame 1,player.playing 1", heard())
+        // The first picture may be there before there is enough to go on.
+        assertEquals("player.tracks 1,player.firstFrame 1,player.playing 1", heard().replace("player.stalled 1,", ""))
         eventually("the time moves") { sec() > 4.4 }
         assertTrue("${sec()}", sec() < 8)
         assertEquals(10.0, (js("time.durationSec") as Number).toDouble(), 0.2)
@@ -63,7 +68,7 @@ class PlayerTest : InTheApp() {
         eventually("the screen may sleep") { !isScreenKeptOn() }
         tell("release")
         eventually("released") { heard().endsWith("player.released 1") }
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -93,17 +98,30 @@ class PlayerTest : InTheApp() {
             if (seq % 3 == 0) playing(seq) else Thread.sleep(seq * 20L)
         }
         playing(11)
-        assertEquals(1, panel.most)
+        oneAtATime()
         assertEquals(1, panel.open)
         tell("release", seq = 11)
         eventually("the last is closed") { panel.open == 0 }
         val said = heard().split(",")
-        assertEquals((1..11).map { "player.released $it" }, said.filter { it.contains("released") })
-        // Once the next one speaks, the one before has said its last.
-        for (seq in 2..11) {
-            val closed = said.indexOf("player.released ${seq - 1}")
-            assertTrue("$said", said.indexOfFirst { it.endsWith(" $seq") } in listOf(-1) + (closed + 1..said.size))
+        val (ends, words) = said.withIndex().partition { it.value.startsWith("player.released") }
+        // Once each. One that never opened is released as it is replaced, maybe before an older one.
+        assertEquals("$said", (1..11).map { "player.released $it" }.toSet(), ends.map { it.value }.toSet())
+        assertEquals("$said", 11, ends.size)
+        // One that speaks has opened: all those before it are closed, and say nothing more.
+        for ((at, word) in words) {
+            val seq = word.substringAfterLast(' ').toInt()
+            assertEquals("$said", (1 until seq).toSet(), ends.filter { it.index < at }.map { it.value.substringAfterLast(' ').toInt() }.toSet())
         }
+    }
+
+    @Test
+    fun noLineIsLeftWithAProviderThatKeepsThem() {
+        load(1, "keep/vod.mp4")
+        playing(1)
+        tell("release")
+        eventually("released") { heard().endsWith("player.released 1") }
+        assertEquals("${panel.overlaps}", 0, panel.open)
+        oneAtATime()
     }
 
     @Test
@@ -146,7 +164,7 @@ class PlayerTest : InTheApp() {
         tell("seek", ", sec: 1", seq = 2)
         Thread.sleep(500)
         assertTrue(heard().endsWith("player.ended 1"))
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -199,7 +217,7 @@ class PlayerTest : InTheApp() {
         clear()
         load(2, "cuts/vod.mp4")
         eventually("or the end of it") { heard().endsWith("player.error 2001 network 2,player.released 2") }
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -227,9 +245,10 @@ class PlayerTest : InTheApp() {
         channel(7)
         playing(7)
         // The same page again, while the stream plays; its loads count from 1.
-        page().web.let { web -> web.post { web.reload() } }
+        reload()
         eventually("closed after a reload") { panel.open == 0 }
-        openAndGreet()
+        listen()
+        hello()
         channel(1)
         playing(1)
         // A page that says hello twice, without Android's word between them.
@@ -245,7 +264,7 @@ class PlayerTest : InTheApp() {
         openAndGreet()
         channel(1)
         playing(1)
-        assertEquals(1, panel.most)
+        oneAtATime()
         say("{ type: 'app.exit', id: 99 }")
         eventually("closed after the exit") { panel.open == 0 }
     }
