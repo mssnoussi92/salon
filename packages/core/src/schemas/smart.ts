@@ -9,11 +9,13 @@
 //   that can't be read is left out alone, as if nobody had chosen.
 import * as v from 'valibot';
 import {
+  ARAB_REGIONS,
   GENRE_IDS,
   LANG_TAGS,
   PRESET_IDS,
   SALON_VIEWS,
   salonCategoryOf,
+  TITLE_ORIGINS,
   TRACK_LANGS,
   type SmartCategories,
   type SmartCategory,
@@ -30,7 +32,8 @@ export const SMART_LIMITS = {
   categoryName: 200,
 } as const;
 
-const LANGUAGES = LANG_TAGS.filter((tag): tag is SmartLanguage => tag !== 'other');
+/** What a filter may ask for, in the order of the tags. */
+export const SMART_LANGUAGES = LANG_TAGS.filter((tag): tag is SmartLanguage => tag !== 'other');
 
 const wholeBetween = (least: number, most: number) =>
   v.pipe(v.number(), v.integer(), v.minValue(least), v.maxValue(most));
@@ -67,7 +70,7 @@ export const SmartFilterSchema = v.strictObject({
   kind: v.picklist(['movie', 'series']),
   ratingMin: v.exactOptional(ratingMin),
   years: v.exactOptional(YearsSchema),
-  languages: v.exactOptional(oneOrMore(LANGUAGES)),
+  languages: v.exactOptional(oneOrMore(SMART_LANGUAGES)),
   genres: v.exactOptional(oneOrMore(GENRE_IDS)),
   leaveOut: v.exactOptional(
     v.pipe(
@@ -77,14 +80,28 @@ export const SmartFilterSchema = v.strictObject({
   ),
 });
 
-/** What one index is asked: the `where` of `TitlesRequestSchema` (./companion.ts). */
-export const SmartWhereSchema = v.strictObject({
+/** The filters that are on a whole rail: the `where` of `ShelvesRequestSchema` (./companion.ts). */
+export const RailWhereSchema = v.strictObject({
   ratingMin: v.exactOptional(ratingMin),
-  yearFrom: v.exactOptional(year),
-  yearTo: v.exactOptional(year),
-  languages: v.exactOptional(oneOrMore(LANGUAGES)),
+  languages: v.exactOptional(oneOrMore(SMART_LANGUAGES)),
   genres: v.exactOptional(oneOrMore(GENRE_IDS)),
 });
+
+/** What one index is asked: the `where` of `TitlesRequestSchema` (./companion.ts). */
+export const SmartWhereSchema = v.pipe(
+  v.strictObject({
+    ...RailWhereSchema.entries,
+    yearFrom: v.exactOptional(year),
+    yearTo: v.exactOptional(year),
+    origins: v.exactOptional(oneOrMore(TITLE_ORIGINS)),
+    regions: v.exactOptional(oneOrMore(ARAB_REGIONS)),
+    undated: v.exactOptional(v.literal(true)),
+  }),
+  v.check(
+    ({ undated, yearFrom, yearTo }) =>
+      undated === undefined || (yearFrom === undefined && yearTo === undefined),
+  ),
+);
 
 const SmartCategorySchema = v.object({
   id: v.pipe(v.string(), v.regex(/^own-[a-z0-9]{1,40}$/)),
