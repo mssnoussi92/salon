@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    private val panel = Panel { name ->
+    private val panel = Panel(goodbyeMs = 50) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
