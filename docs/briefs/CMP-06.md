@@ -40,7 +40,7 @@
 
   With a number none of this is needed: the translations bring every language.
 - **A sure match.** That a number exists proves nothing: nearly every small one does.
-  - *With the provider's number:* the title, the original title or one of the translations has the same words (`titleFactsOf`, as US-71), **and** the year is the same when the provider gives one. Else nothing; the title isn't searched for either.
+  - *With the provider's number:* the title, the original title or one of the translations has the same words (`titleFactsOf`, as US-71), **and** the year is the same when the provider gives one. Else nothing; the title isn't searched for either. *(Changed by [`CMP-08`](CMP-08.md): the year beside is accepted, and a number that isn't confirmed is followed by a search by name.)*
   - *Without a number:* a year is needed; the search has one page of results only (`total_pages`), and exactly one result has the same words **and** the same year. More than one page is a doubt.
   - Any doubt: nothing, and that is remembered too. A failure (no answer, a 5xx, a wrong shape) is not "nothing", and isn't remembered.
 - **What is kept,** one file an instance, numbers only, 16 bytes a title: a hash of the question, genre bits (`GENRE_IDS`), year, rating in tenths, a class of votes, the day, the state (found, nothing). No title in words, no account, no provider. *The question* is the kind, the words, the year, and the number or the languages: two films to which a list gives one number must not share its answer.

@@ -702,7 +702,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | # | Feature | Where |
 |---|---|---|
 | 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
-| 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found. The categories wanted: [OD-34](decisions-log.md) point 4 | §6.2 row 3, [ADR-0024](adr/0024-salon-categories.md) |
+| 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found. The categories wanted: [OD-34](decisions-log.md) point 4. **Under way: `CMP-08`,** the server first, because the home server needs 20 to 26 hours of slow requests; then the contract, the device's service and the screens | `US-74`, [brief](briefs/CMP-08.md), [ADR-0024](adr/0024-salon-categories.md) §1.1, §6.1, §9 |
 | 3 | The actors' pages | §6.2 row 5 |
 | 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first.** Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
 | 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
