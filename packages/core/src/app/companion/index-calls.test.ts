@@ -8,6 +8,8 @@ import type {
   HttpResponse,
   SearchRequest,
   SearchResults,
+  Shelves,
+  ShelvesRequest,
   TitlesPage,
   TitlesRequest,
 } from '../../ports/index.ts';
@@ -57,6 +59,21 @@ const PAGE: TitlesPage = {
   total: 101,
   builtAt: 1_700_000_000_000,
 };
+const RAIL: ShelvesRequest = {
+  kind: 'movie',
+  where: { languages: ['fr'] },
+  excludeCategoryIds: ['7'],
+  includeAdultItems: false,
+};
+const SHELVES: Shelves = {
+  isSorted: true,
+  builtAt: 1_700_000_000_000,
+  shelves: [
+    { origin: 'ar', years: { '2026': 12 }, scored: 3 },
+    { origin: 'ar', region: 'tunisia', years: { '2026': 2 } },
+  ],
+  languages: { ar: 12 },
+};
 const BUILDING = { indexId: INDEX, state: 'building', step: 'categories' } as const;
 
 function answer(
@@ -85,6 +102,7 @@ const CALLS: readonly [string, (calls: IndexCalls) => Promise<unknown>][] = [
   ['cancel', (calls) => calls.cancel(INDEX)],
   ['search', (calls) => calls.search(INDEX, REQUEST)],
   ['titles', (calls) => calls.titles(INDEX, FILTER)],
+  ['shelves', (calls) => calls.shelves(INDEX, RAIL)],
 ];
 const guards = {
   timeoutMs: 10_000,
@@ -186,6 +204,35 @@ describe('what is sent, once', () => {
         maxBytes: 256 * 1_024,
       },
     ]);
+  });
+});
+
+describe('what the rail of films and series asks (US-74)', () => {
+  it('shelves posts one question to one index, guarded as a search', async () => {
+    const { calls, requests } = setup(answer(200, SHELVES));
+    const { signal } = new AbortController();
+    await expect(calls.shelves(INDEX, RAIL, signal)).resolves.toEqual(SHELVES);
+    expect(requests).toEqual([
+      {
+        url: `/api/v1/index/${INDEX}/shelves`,
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify(RAIL),
+        endpoint: 'index-shelves',
+        signal,
+        ...guards,
+        timeoutMs: 3_000,
+        maxBytes: 256 * 1_024,
+      },
+    ]);
+  });
+
+  it('the best of a group goes as it is, and its scores come back', async () => {
+    const top = { ...PAGE, scores: [812] };
+    const { calls, requests } = setup(answer(200, top));
+    const request: TitlesRequest = { ...FILTER, where: { origins: ['ar'] }, order: 'top' };
+    await expect(calls.titles(INDEX, request)).resolves.toEqual(top);
+    expect(JSON.parse(String(requests[0]?.body))).toEqual(request);
   });
 });
 

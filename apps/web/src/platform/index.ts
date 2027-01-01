@@ -16,6 +16,6 @@ export {
   createWebExternalPlayer,
   createWebLifecycle,
 } from '@salon/platform-web';
-export { createInputSource } from '@salon/ui';
+export { createInputSource, createShell } from '@salon/ui';
 export { WEB_COMPANION_BASE_URL } from './companion-base.ts';
 export { webDevice } from './device.ts';

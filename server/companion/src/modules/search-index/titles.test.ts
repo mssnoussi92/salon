@@ -502,7 +502,9 @@ it('C7 `features.salonTitles` is true: each part that the contract has for it is
   const parts: Required<
     Omit<
       TitlesRequest,
-      'kind' | 'where' | 'excludeCategoryIds' | 'includeAdultItems' | 'offset' | 'limit'
+      | ('kind' | 'where' | 'excludeCategoryIds' | 'includeAdultItems' | 'offset' | 'limit')
+      // `features.titleOrigins`: below.
+      | 'order'
     >
   > = { alsoIn: ['1'], alsoMarkedAdult: true, unsaid: true, countGenres: true };
   await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'], genre: 'Action' })]);
@@ -519,6 +521,28 @@ it('C7 `features.salonTitles` is true: each part that the contract has for it is
   }
   expect(await pageOf(filmsWhere(null, parts))).toMatchObject({ total: 1, genres: { action: 1 } });
 });
+
+it.each<[string, Partial<TitlesRequest>, string[]]>([
+  [
+    'an origin',
+    { where: { origins: ['ar'], regions: ['egypt'] } },
+    ['where.origins', 'where.regions'],
+  ],
+  ['no year', { where: { undated: true } }, ['where.undated']],
+  ['the best', { where: {}, order: 'top' }, ['order']],
+])(
+  '400 for what only the rail of films and series asks (%s), which no answer here can hold yet: the capabilities say so',
+  async (_what, asked, fields) => {
+    await put([item('movie', '1', 'Phare Un', { categoryIds: ['1'] })]);
+    await start();
+    const answer = await ask100({ ...filmsWhere(), ...asked });
+    expect([answer.statusCode, answer.json()]).toEqual([400, { error: 'invalid-body', fields }]);
+    const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
+      features: unknown;
+    }>();
+    expect(features).toMatchObject({ salonTitles: true, titleOrigins: false });
+  },
+);
 
 it('P7 the log holds neither the filter, nor a title, nor the index ID', async () => {
   await put([item('movie', '1', 'Phare Un', { categoryIds: ['shown-one'], rating: 8 })]);

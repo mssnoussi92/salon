@@ -167,6 +167,33 @@ it('plays with the app’s own player, one film after the other, and lets go of 
   expect([...document.querySelectorAll('video')].filter((v) => v.hasAttribute('src'))).toEqual([]);
 });
 
+it('says where the picture is before any film, and keeps clear of what the app says is covered', async () => {
+  const margin = (side: string) =>
+    document.documentElement.style.getPropertyValue(`--inset-${side}`);
+  const { native } = await start({
+    ui: 'touch',
+    insets: { top: 90, right: 0, bottom: 60, left: 0 },
+  });
+  const said = native.heard.map(({ type }) => type).filter((type) => type.startsWith('player.'));
+  expect(said).toEqual(['player.layout']);
+  expect(native.heard).toContainEqual(
+    expect.objectContaining({ type: 'player.layout', rect: null, fit: 'contain' }),
+  );
+  expect(['top', 'right', 'bottom', 'left'].map(margin)).toEqual([
+    '90.00px',
+    '0.00px',
+    '60.00px',
+    '0.00px',
+  ]);
+  // The player's screen has the app's place, and no `<video>`.
+  const picture = app?.shell.context.video;
+  expect(picture?.element).toBeNull();
+  expect(picture?.under).toBeDefined();
+  expect(native.refused).toEqual([]);
+  await app?.stop();
+  expect(margin('top')).toBe('');
+});
+
 it('waits for a far seek as for any other wait', async () => {
   vi.useFakeTimers();
   try {

@@ -8,6 +8,7 @@
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { SalonCategoryId, SalonView } from '../salon/category.ts';
+import type { ArabRegion, TitleOrigin } from '../salon/origins.ts';
 
 /** Films or series, never both: they have rails, IDs and lists of their own. No channels. */
 export type SmartKind = Exclude<CatalogueKind, 'live'>;
@@ -117,4 +118,15 @@ export interface SmartWhere {
   readonly yearTo?: number;
   readonly languages?: readonly SmartLanguage[];
   readonly genres?: readonly GenreId[];
+  /**
+   * These three are Salon's rail of films and series (US-74; ADR-0024 §1.1, §1.2), and asked only while
+   * `features.titleOrigins` is true. Where a title was made: one of these is enough. `unsaid`: neither the
+   * film database nor a list says it. It says nothing of the copy's language, as `TitlesRequest.unsaid`
+   * does.
+   */
+  readonly origins?: readonly TitleOrigin[];
+  /** Made in Arabic, and in one of these regions. */
+  readonly regions?: readonly ArabRegion[];
+  /** Nobody knows its year, so never beside `yearFrom` or `yearTo`. */
+  readonly undated?: true;
 }

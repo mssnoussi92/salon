@@ -7,6 +7,7 @@ import {
   createCategoryReader,
   type GenreId,
   type LangTag,
+  type Origin,
   type SalonCategoryId,
 } from '../../domain/index.ts';
 import { writable, type PlaybackState } from '../../ports/index.ts';
@@ -45,6 +46,9 @@ export type Title =
       readonly year?: number;
       /** Days: the newest is the largest. */
       readonly added?: number;
+      /** What the film database says, in an index that it has been through (US-74). */
+      readonly origin?: Origin;
+      readonly score?: number;
     };
 /** An account's lists by name, in order. The list `n` has the ID `n`, its titles `n001`, `n002`… */
 export type Panel = Readonly<Record<string, readonly Title[]>>;

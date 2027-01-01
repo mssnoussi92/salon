@@ -10,6 +10,17 @@ import { pickTitles } from './pick-titles.ts';
 import { ANSWER_BYTES } from './search.ts';
 import type { FileProblem } from './types.ts';
 
+/**
+ * The parts of a request that the rail of films and series asks (US-74), by name: the schema knows them,
+ * and no answer here holds them before CMP-08's PR 5. `features.titleOrigins` is false until then.
+ */
+export function notAnsweredIn({ where, order }: TitlesRequest): readonly string[] {
+  const inWhere = (['origins', 'regions', 'undated'] as const).filter(
+    (part) => where?.[part] !== undefined,
+  );
+  return [...inWhere.map((part) => `where.${part}`), ...(order === undefined ? [] : ['order'])];
+}
+
 /** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
 export async function titlesIn(
   { header, rows, facts, itemsAt }: Pick<OpenIndex, 'header' | 'rows' | 'facts' | 'itemsAt'>,

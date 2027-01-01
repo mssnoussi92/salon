@@ -56,7 +56,7 @@ const MOST_COUNTRIES = 2;
 const MOST_ID = 2 ** 32 - 1;
 
 /** A proposal (docs/briefs/CMP-06.md §3). */
-export const VOTES_THAT_COUNT = 50;
+const VOTES_THAT_COUNT = 50;
 
 /** The rating, in tenths, when enough people gave it and it is to be believed; else 0. */
 export const countedRating = ({ rating, votes }: Pick<TmdbFacts, 'rating' | 'votes'>): number =>

@@ -39,6 +39,7 @@ const BODY = {
     searchIndex: true,
     titles: false,
     salonTitles: false,
+    titleOrigins: false,
     relay: false,
     sync: false,
     catalogueCache: false,

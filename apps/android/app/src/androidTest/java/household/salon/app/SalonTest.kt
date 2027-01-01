@@ -1,6 +1,7 @@
 package household.salon.app
 
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import android.view.KeyEvent
@@ -114,7 +115,7 @@ class SalonTest : InTheApp() {
             ".then(rows => { db.close(); done(rows); }, no); }; })))).then(JSON.stringify)",
     ) as String
 
-    /** As a person does it. The page is not clear yet (AND-05a): what is looked at is the app and the provider. */
+    /** As a person does it: what is looked at is the screen (AND-05a), the app and the provider. */
     @Test
     fun playsAFilmThenAChannelAndBackLetsGoOfThem() {
         addAnAccount()
@@ -136,6 +137,8 @@ class SalonTest : InTheApp() {
         eventually("$way plays", 60) { look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 } }
         assertTrue("${films.asked}", films.asked.last().startsWith(way))
         assertEquals(View.VISIBLE, look { it.stage.visibility })
+        // The channel's file is a few seconds long, then the page covers it.
+        if (way.startsWith("movie/")) eventually("the film is seen through the page") { colours() > 4 }
         // The first Back may only put the controls away (05 §4.11.1).
         var presses = 0
         while (look { it.stage.visibility } != View.GONE) {
@@ -146,6 +149,16 @@ class SalonTest : InTheApp() {
             Thread.sleep(1500)
         }
         assertEquals(0, films.open)
+    }
+
+    /** How many clearly different colours the screen has on a line across the film's place, over the controls. */
+    private fun colours(): Int {
+        val (x, y, w, h) = look {
+            val film = it.stage.surface
+            IntArray(2).also(film::getLocationOnScreen).let { (left, top) -> listOf(left, top, film.width, film.height) }
+        }
+        val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        return (0 until 16).map { screen.getPixel(x + w * (2 * it + 1) / 32, y + h / 3) and 0xC0C0C0 }.toSet().size
     }
 
     private fun back() {
