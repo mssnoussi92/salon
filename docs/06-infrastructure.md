@@ -1346,6 +1346,19 @@ Step 8 prints the CT's host key fingerprint, and `check-from-laptop.sh` records 
 ### 5.3 Android TV: the WebView launcher (`DIST-07`, v0.1) and the native APK (`DIST-01`, Later)
 (amended 2026-12-07: built in GitHub Actions, signed on the laptop, OD-02 D-2 and D-3; CT 112 not needed)
 
+**"Salon staging", the test app** (added 2027-01-01, `INF-4a`; the Android app of ADR-0021 replaces the launcher, and its own "Salon" follows the rest of this section with `INF-4b`):
+```
+laptop$ gh workflow run android.yml --ref main         # a merge that touches only the web starts no run
+laptop$ scripts/android-app.sh key                     # once: the test app's key
+laptop$ scripts/android-app.sh fetch <run id>          # salon-staging-unsigned, from a green run on main only
+laptop$ scripts/android-app.sh sign out/apk/salon-staging-unsigned.apk
+laptop$ scripts/android-app.sh install                 # on the only device that adb sees
+```
+- **Its key isn't the household's.** It is made on the laptop, in `~/.local/share/salon-signing/` (0600, never in the repository, CI or the server), and has no second copy: if it is lost, the test app is deleted and installed again, and what it held is lost with it.
+- **The owner's word** is needed to make the key, and for each installation.
+- The script refuses another app than `household.salon.app.staging`, a debuggable build, and an app that another key signed. It prints no password and no serial number or address of a device.
+- The tools and their versions: [toolchain-lock](toolchain-lock.md), "Tools from outside npm".
+
 **Build** (in GitHub Actions, never on the laptop and never on the server):
 1. A workflow in the `salon` repository (public since OD-12) builds the launcher with the Gradle wrapper (`./gradlew --no-daemon assembleRelease`). There's **no `signingConfig`** in Gradle and **no signing secret in CI**, so the output is `app-release-unsigned.apk`. The workflow uploads it as an artifact, with its SHA-256.
 2. `laptop$ gh run download <run-id> -n launcher-apk -D out/apk/` fetches it. The artifact and job names are the tech lead's; these are examples.
@@ -1961,7 +1974,7 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - `autogroup:self` in grants (§4.4)
 - `LoadCredential=` in an unprivileged CT (§3.8)
 - whether `keyctl` is ever needed by tailscaled (§1.5)
-- the JDK, `apksigner` and `zipalign` on the laptop (§5.1; not installed yet)
+- the JDK, `apksigner` and `zipalign` on the laptop (§5.1; installed on 2027-01-01, `INF-4a`)
 - the render GID in CT 111 (looked up, never assumed)
 - whether the free `intel-media-va-driver` would be enough (§1.7)
 - that the guest firewall's `ndp: 1` lets router advertisements through, so the CT's SLAAC IPv6 address survives once the firewall is on (§4.8). If it doesn't, only Tailscale's direct IPv6 paths are lost; the app is unaffected.
