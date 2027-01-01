@@ -20,12 +20,13 @@ import kotlin.concurrent.thread
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
  * `/player_api.php?…` gets what [api] says. A `live` playlist is one of `hls`.
  *
- * [goodbyeMs]: how late the goodbye of a caller may be when the next one comes. None on a computer, where
- * `WireTest` holds the app to its order. A busy emulator was seen to bring one 4 to 8 ms late.
+ * [isHeld]: whether a caller still has its end of the line, told by its port, when its goodbye hasn't come
+ * yet. On a busy emulator some were missing for 4 to 17 ms after the next caller: a test that runs in the
+ * caller's own process can look there.
  */
 internal class Panel(
     private val api: (String) -> String? = { null },
-    private val goodbyeMs: Int = 0,
+    private val isHeld: (port: Int) -> Boolean = { true },
     private val file: (String) -> ByteArray,
 ) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -45,6 +46,10 @@ internal class Panel(
 
     /** Who was still there when another one came, and for how long after: for a test that fails. */
     val overlaps = CopyOnWriteArrayList<String>()
+
+    /** How many had left when the next one came, and their goodbye hadn't arrived. */
+    @Volatile var lateGoodbyes = 0
+        private set
     private val cutOnce = CopyOnWriteArrayList<String>()
 
     private class Call(val socket: Socket) {
@@ -60,8 +65,8 @@ internal class Panel(
                 val call = Call(runCatching { door.accept() }.getOrNull() ?: break)
                 val came = System.nanoTime()
                 // The one before has said goodbye before this one came, or it hasn't.
-                var before = there
-                while (before.isNotEmpty() && System.nanoTime() - came < goodbyeMs * 1_000_000) before = there
+                val (before, late) = there.partition { isHeld(it.socket.port) }
+                lateGoodbyes += late.size
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {

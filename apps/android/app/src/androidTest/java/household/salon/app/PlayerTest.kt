@@ -2,13 +2,19 @@ package household.salon.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
 import android.util.Log
 import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -21,22 +27,33 @@ import org.junit.runner.RunWith
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    /**
-     * The 50 ms hide an old connection that the app would close just after it has opened the next one. The
-     * exact order is held by `WireTest` alone, on a computer, between two loads and inside one.
-     */
-    private val panel = Panel(goodbyeMs = 50) { name ->
+    private val panel = Panel(isHeld = ::isHeld) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
     }
     private var id = 10
 
+    /** The app and its tests are one process: an end of a line that is still open is open here. */
+    private fun isHeld(port: Int): Boolean = File("/proc/self/fd").list().orEmpty().any { number ->
+        try {
+            ParcelFileDescriptor.fromFd(number.toInt()).use { (Os.getsockname(it.fileDescriptor) as? InetSocketAddress)?.port == port }
+        } catch (_: IOException) {
+            false // Closed meanwhile.
+        } catch (_: ErrnoException) {
+            false // Not a socket.
+        }
+    }
+
     @Before
     fun greet() = openAndGreet()
 
     @After
-    fun closePanel() = panel.close()
+    fun closePanel() {
+        // Under the name that the workflow prints.
+        if (panel.lateGoodbyes > 0) Log.i("TestRunner", "late goodbyes, the app had left: ${panel.lateGoodbyes}")
+        panel.close()
+    }
 
     private fun load(seq: Int, way: String, mode: String = "vod", more: String = "") {
         val container = way.substringAfterLast('.')
