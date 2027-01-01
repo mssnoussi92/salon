@@ -129,6 +129,7 @@ export {
   type ResumeMoment,
   type SeekInPlace,
   type SoundAlone,
+  type SoundLost,
   type StartFailure,
   type StartMarks,
   type SubtitleCue,

@@ -4,9 +4,10 @@
 // Nothing is asked of `/native/` before `hello.ok`, by the page or by its worker, which is made after it:
 // until this page's `hello`, the app may still be ending the calls of the page before, and would end
 // ours with them (AND-02).
+import { createPlaybackController } from '@salon/core/app';
 import type { SalonNativePort, UiMode } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
-import { createNativeBridge, listenForAborts } from '@salon/platform-android';
+import { MEDIA3_TIMINGS, createNativeBridge, listenForAborts } from '@salon/platform-android';
 import { createWebClock } from '@salon/platform-web';
 import { startApp, type App, type AppParts, type Browser } from '../app.ts';
 import { enterApp, homeServer } from './platform.ts';
@@ -45,6 +46,8 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
         listenForAborts(worker, bridge);
         return worker;
       },
+      createPlaybackController: (deps) =>
+        createPlaybackController({ ...deps, timings: MEDIA3_TIMINGS }),
       homeServer: homeServer(() => browser.location.reload()),
       ...(page.storage === undefined ? {} : { storage: page.storage }),
     });
