@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { MB, type PlaybackRoute } from '../ports/capabilities.ts';
 import { DEVICE_FAMILIES } from '../ports/device.ts';
 import { nativeDeviceFamily } from '../ports/native.ts';
-import { ANDROID_APP_CAPABILITY_TABLE, ANDROID_APP_KEY_MAP_TABLE } from './android-app.ts';
+import {
+  ANDROID_APP_CAPABILITY_TABLE,
+  ANDROID_APP_KEY_MAP_TABLE,
+  withDeviceFacts,
+} from './android-app.ts';
 import { CAPABILITY_TABLE } from './capability-table.ts';
 import { KEY_MAP_TABLE } from './key-maps.ts';
 import { ruledOut } from './ruled-out.ts';
@@ -71,6 +75,18 @@ describe('the Android app’s two families', () => {
     expect(ruledOut(profileOf('tv'), hevc, WEBVIEW)).toBe(false);
   });
 
+  it('a file that Media3 has no reader for is ruled out, whatever is in it', () => {
+    for (const ui of KINDS) {
+      for (const container of ['wmv', 'rmvb']) {
+        // Also with a sound of its own trouble: DTS alone rules no copy out.
+        for (const codecs of [{}, { audio: 'dts' }]) {
+          expect(ruledOut(profileOf(ui), { mode: 'vod', container, codecs }, WEBVIEW)).toBe(true);
+        }
+      }
+      expect(ruledOut(profileOf(ui), { mode: 'vod', container: 'avi' }, WEBVIEW)).toBe(false);
+    }
+  });
+
   it('a category opens up to a TV’s limit, and to a phone’s', () => {
     expect(profileOf('tv').limits.maxCategoryBytes).toBe(12 * MB);
     expect(profileOf('touch').limits.maxCategoryBytes).toBe(32 * MB);
@@ -92,6 +108,71 @@ describe('the Android app’s two families', () => {
       const { id } = profileOf(ui);
       expect(subtitleGapsFor(id)).toEqual([]);
       expect(subtitleFilesFor(id, { uiModeHint: ui })).toBe(false);
+    }
+  });
+});
+
+describe('what the device says of itself (`hello.ok`)', () => {
+  type Facts = Parameters<typeof withDeviceFacts>[1];
+  const TV_SET: Facts = {
+    ui: 'tv',
+    decoders: {
+      video: ['h264', 'hevc', 'vp9', 'mpeg2'].map((codec) => ({ codec, maxHeight: 2160 })),
+      audio: ['aac', 'mp3', 'ac3', 'eac3'],
+    },
+    outputs: { audio: [] },
+  };
+  const PHONE: Facts = {
+    ui: 'touch',
+    decoders: { video: [{ codec: 'h264' }, { codec: 'hevc' }], audio: ['aac', 'mp3'] },
+    outputs: { audio: [] },
+  };
+  const badgeOf = (facts: Facts, codecs: { video?: string; audio?: string }) =>
+    selectRule(
+      withDeviceFacts(profileOf(facts.ui), facts),
+      { mode: 'vod', container: 'mkv', codecs },
+      WEBVIEW,
+    )?.badge;
+
+  it('a TV: a picture with no decoder in hardware is ruled out, one that has it isn’t', () => {
+    expect(badgeOf(TV_SET, { video: 'av1' })).toBe('format-unsupported');
+    expect(badgeOf(TV_SET, { video: 'hevc' })).toBeUndefined();
+    const older = { ...TV_SET, decoders: { ...TV_SET.decoders, video: [{ codec: 'h264' }] } };
+    for (const video of ['hevc', 'vp9', 'av1', 'mpeg2video']) {
+      expect(badgeOf(older, { video })).toBe('format-unsupported');
+    }
+    const newer = {
+      ...TV_SET,
+      decoders: { ...TV_SET.decoders, video: [...TV_SET.decoders.video, { codec: 'av1' }] },
+    };
+    expect(badgeOf(newer, { video: 'av1' })).toBeUndefined();
+  });
+
+  it('a phone draws them without hardware, but for MPEG-2', () => {
+    expect(badgeOf(PHONE, { video: 'av1' })).toBeUndefined();
+    expect(badgeOf(PHONE, { video: 'vp9' })).toBeUndefined();
+    expect(badgeOf(PHONE, { video: 'mpeg2video' })).toBe('format-unsupported');
+  });
+
+  it('a sound that neither the device nor its soundbar takes has a warning', () => {
+    expect(badgeOf(PHONE, { video: 'h264', audio: 'eac3' })).toBe('no-sound-likely');
+    expect(badgeOf(PHONE, { video: 'h264', audio: 'aac' })).toBeUndefined();
+    expect(badgeOf(TV_SET, { video: 'h264', audio: 'ac3' })).toBeUndefined();
+    expect(badgeOf(TV_SET, { video: 'h264', audio: 'dts' })).toBe('no-sound-likely');
+    const soundbar = { ...TV_SET, outputs: { audio: ['dts'] } };
+    expect(badgeOf(soundbar, { video: 'h264', audio: 'dts' })).toBeUndefined();
+  });
+
+  it('changes the codecs’ rows alone: live first, the rest last, the same limits', () => {
+    for (const facts of [TV_SET, PHONE]) {
+      const before = profileOf(facts.ui);
+      const after = withDeviceFacts(before, facts);
+      expect({ ...after, rules: [] }).toEqual({ ...before, rules: [] });
+      expect(after.rules[0]).toEqual(before.rules[0]);
+      expect(after.rules[after.rules.length - 1]).toEqual(before.rules[before.rules.length - 1]);
+      for (const { routes } of after.rules) {
+        expect(routes.map(wayOf)).toEqual(['media3', 'android-intent']);
+      }
     }
   });
 });

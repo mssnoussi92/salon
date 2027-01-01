@@ -9,12 +9,16 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles/index.css"
+    "./styles.css": "./src/styles/index.css",
+    "./underlay": "./src/shell/underlay/index.ts"
   },
   "dependencies": {
     "@salon/core": "workspace:*",
     "@salon/focus": "workspace:*",
     "lean-qr": "catalog:",
     "preact": "catalog:"
+  },
+  "devDependencies": {
+    "@salon/test-fixtures": "workspace:*"
   }
 }

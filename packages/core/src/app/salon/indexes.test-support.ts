@@ -1,21 +1,34 @@
 // The accounts' indexes for the specs of Salon's films and series (US-72 PR 6), imported by tests only:
 // the panels of ./titles.test-support.ts as the companion would index them, with its rule for what a
-// request gives (server/companion, pick-titles.ts), and answers after a time that the test gives.
+// request gives (server/companion, pick-titles.ts), and answers after a time that the test gives. With
+// what the rail of films and series asks too (US-74): its shelves, and the titles of one.
 // Invented names and placeholders only.
 import {
   fail,
   GENRES_OF,
   itemTitleOf,
+  NO_ORIGIN,
+  originAmong,
+  originFrom,
+  originOfList,
   type AccountId,
+  type ArabRegion,
   type GenreId,
   type IndexId,
   type LangTag,
   type SalonCategoryId,
+  type SmartKind,
+  type SmartLanguage,
+  type SmartWhere,
   type ThemeId,
+  type TitleOrigin,
 } from '../../domain/index.ts';
 import {
   writable,
   type ServerCapabilities,
+  type Shelf,
+  type Shelves,
+  type ShelvesRequest,
   type TitlesPage,
   type TitlesRequest,
 } from '../../ports/index.ts';
@@ -40,6 +53,8 @@ interface Question {
 export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitles>[1]> {
   /** Whose index is there. Default: everyone's. */
   readonly indexed?: readonly number[];
+  /** Whose index the film database has been through. Default: nobody's. */
+  readonly sorted?: readonly number[];
   readonly capabilities?: ServerCapabilities | null;
   readonly limits?: SalonEntryTitlesDeps['limits'];
   /** The rails ask the indexes for the entries that no list says. */
@@ -50,14 +65,65 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
 /** The rating of a title, here from its name: "Example ★9 (2021)". */
 const ratingOf = (name: string): number => Number(/★(\d)/.exec(name)?.[1] ?? 0);
 
+/** What the index has of a title, beside the title itself. */
+interface IndexRow {
+  readonly category: string;
+  readonly genres: readonly GenreId[];
+  readonly year: number | undefined;
+  readonly origins: readonly TitleOrigin[];
+  readonly regions: readonly ArabRegion[];
+  readonly score: number;
+  readonly item: TitlesPage['items'][number];
+}
+
+/** What the household sees of an index: the same rule in a page and in the shelves. */
+const isShown = (
+  { category, item }: IndexRow,
+  request: Pick<TitlesRequest, 'excludeCategoryIds' | 'includeAdultItems'>,
+): boolean =>
+  !request.excludeCategoryIds.includes(category) &&
+  (item.adult !== true || request.includeAdultItems);
+
+const isAmong = <T>(wanted: readonly T[] | undefined, said: readonly T[]): boolean =>
+  wanted === undefined || said.some((one) => wanted.includes(one));
+
+const languagesOf = ({ item }: IndexRow): readonly SmartLanguage[] =>
+  item.langTags.filter((tag) => tag !== 'other');
+
+function meets(row: IndexRow, where: SmartWhere): boolean {
+  const { ratingMin = 0, yearFrom, yearTo, undated } = where;
+  const { item, year } = row;
+  const needsYear = yearFrom !== undefined || yearTo !== undefined;
+  const isInYears =
+    !needsYear || (year !== undefined && year >= (yearFrom ?? 0) && year <= (yearTo ?? 9_999));
+  return (
+    ratingOf(item.name) >= ratingMin &&
+    isInYears &&
+    (undated !== true || year === undefined) &&
+    isAmong(where.languages, languagesOf(row)) &&
+    isAmong(where.genres, row.genres) &&
+    isAmong(where.origins, row.origins) &&
+    isAmong(where.regions, row.regions)
+  );
+}
+
 export async function setupIndexed(
   panels: Readonly<Record<number, Panel>>,
-  { indexed, capabilities = SALON, limits, pages, railAsks = false, ...rest }: IndexedOptions = {},
+  options: IndexedOptions = {},
 ) {
+  const { indexed, capabilities = SALON, limits, pages, railAsks = false, ...others } = options;
+  const { sorted = [], ...rest } = others;
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
   const said = writable(capabilities);
   /** When an account's index was built: another one than 1. */
   const built = new Map<number, number>();
+  /** When the film database was last over a sorted one: another one than 2. */
+  const filled = new Map<number, number>();
+  /** Which writing of the index an answer is from. */
+  const writingOf = (n: number): Pick<Shelves, 'builtAt' | 'filledAt'> => ({
+    builtAt: 1,
+    ...(sorted.includes(n) ? { filledAt: filled.get(n) ?? 2 } : {}),
+  });
   const indexesOf = (t: TestGrouped) => ({
     refOf: (id: AccountId) => {
       const n = t.number(id);
@@ -88,10 +154,10 @@ export async function setupIndexed(
     status: () => undefined,
   };
 
-  function titlesOf(n: number, request: TitlesRequest): TitlesPage {
-    const { kind, where, alsoIn = [], unsaid, alsoMarkedAdult, excludeCategoryIds } = request;
+  /** One row a title, in the order of the lists. */
+  function rowsOf(n: number, kind: SmartKind): readonly IndexRow[] {
     const categories = s.rails[kind].categories(t.id(n));
-    const rows = Object.entries(s.panels[n] ?? {}).flatMap(([, list], at) => {
+    return Object.entries(s.panels[n] ?? {}).flatMap(([name, list], at) => {
       const category = categories[at];
       const id = String(at + 1);
       const themes: readonly ThemeId[] = category?.about?.themes ?? [];
@@ -101,10 +167,18 @@ export async function setupIndexed(
           typeof one === 'string' ? { id: String((at + 1) * 1_000 + place + 1), name: one } : one;
         const { year = itemTitleOf(title.name).year ?? category?.about?.years[0] } = title;
         const langTags: LangTag[] = [...(category?.langTags ?? []), ...(title.langTags ?? [])];
+        const isSorted = sorted.includes(n);
+        const { groups, places } = originFrom(
+          (isSorted ? title.origin : undefined) ?? NO_ORIGIN,
+          originAmong([originOfList(name, kind)], langTags),
+        );
         return {
           category: id,
           genres: title.genre === undefined ? byName : [title.genre],
           year,
+          origins: groups.length > 0 ? groups : ['unsaid'],
+          regions: places.filter((region) => region !== 'elsewhere'),
+          score: isSorted ? (title.score ?? 0) : 0,
           item: {
             ...{ kind, id: title.id, name: title.name },
             ...itemTitleOf(title.name),
@@ -116,43 +190,84 @@ export async function setupIndexed(
         };
       });
     });
-    const found = rows
-      .filter(({ category, genres, year, item }) => {
-        if (excludeCategoryIds.includes(category)) return false;
-        if (item.adult === true && !request.includeAdultItems) return false;
-        if (alsoIn.includes(category)) return true;
-        if (alsoMarkedAdult === true && item.adult === true) return true;
-        if (where === null) return false;
-        const { genres: wanted, languages, ratingMin = 0, yearFrom = 0, yearTo = 9_999 } = where;
-        if (ratingOf(item.name) < ratingMin) return false;
-        const needsYear = where.yearFrom !== undefined || where.yearTo !== undefined;
-        if (needsYear && (year === undefined || year < yearFrom || year > yearTo)) return false;
-        if (unsaid === true && item.langTags.length > 0) return false;
-        if (
-          languages !== undefined &&
-          !item.langTags.some((tag) => tag !== 'other' && languages.includes(tag))
-        )
-          return false;
-        return wanted === undefined || genres.some((genre) => wanted.includes(genre));
+  }
+
+  function titlesOf(n: number, request: TitlesRequest): TitlesPage {
+    const { kind, where, alsoIn = [], unsaid, alsoMarkedAdult, order } = request;
+    const found = rowsOf(n, kind)
+      .filter((row) => {
+        if (!isShown(row, request) || (order === 'top' && row.score === 0)) return false;
+        if (alsoIn.includes(row.category)) return true;
+        if (alsoMarkedAdult === true && row.item.adult === true) return true;
+        if (where === null || (unsaid === true && row.item.langTags.length > 0)) return false;
+        return meets(row, where);
       })
-      .sort((a, b) => b.item.addedAt - a.item.addedAt);
+      .sort((a, b) =>
+        order === 'top' ? b.score - a.score : (b.item.addedAt ?? 0) - (a.item.addedAt ?? 0),
+      );
     const { offset, limit } = request;
-    const items = found.slice(offset, offset + limit).map(({ item }) => item);
+    const page = found.slice(offset, offset + limit);
     const counts: Partial<Record<GenreId, number>> = {};
     for (const genre of found.flatMap(({ genres }) => genres)) {
       counts[genre] = (counts[genre] ?? 0) + 1;
     }
-    const said = request.countGenres === true ? { genres: counts } : {};
-    return { items, total: found.length, builtAt: 1, ...said };
+    return {
+      items: page.map(({ item }) => item),
+      total: found.length,
+      ...writingOf(n),
+      ...(request.countGenres === true ? { genres: counts } : {}),
+      ...(order === 'top' ? { scores: page.map(({ score }) => score) } : {}),
+    };
   }
 
-  async function titles(
+  function shelvesOf(n: number, request: ShelvesRequest): Shelves {
+    const shown = rowsOf(n, request.kind).filter((row) => isShown(row, request));
+    const found = shown.filter((row) => meets(row, request.where));
+    const others: SmartWhere = Object.fromEntries(
+      Object.entries(request.where).filter(([part]) => part !== 'languages'),
+    );
+    const shelves = new Map<string, { -readonly [K in keyof Shelf]: Shelf[K] }>();
+    const languages: Partial<Record<SmartLanguage, number>> = {};
+    for (const row of found) {
+      const places = row.origins.flatMap((origin) =>
+        (origin === 'ar' ? [undefined, ...row.regions] : [undefined]).map((region) => ({
+          origin,
+          ...(region === undefined ? {} : { region }),
+        })),
+      );
+      for (const place of places) {
+        const key = JSON.stringify(place);
+        const shelf = shelves.get(key) ?? { ...place, years: {} };
+        const { year } = row;
+        if (year === undefined) shelf.undated = (shelf.undated ?? 0) + 1;
+        else shelf.years = { ...shelf.years, [year]: (shelf.years[year] ?? 0) + 1 };
+        if (row.score > 0) shelf.scored = (shelf.scored ?? 0) + 1;
+        shelves.set(key, shelf);
+      }
+    }
+    // Each in the place of the filter by language, so that one takes nothing from them.
+    for (const row of shown.filter((one) => meets(one, others))) {
+      for (const tag of new Set(languagesOf(row))) languages[tag] = (languages[tag] ?? 0) + 1;
+    }
+    const isMarked = (row: IndexRow): boolean =>
+      row.item.adult === true && isShown(row, { ...request, includeAdultItems: true });
+    const marked = rowsOf(n, request.kind).filter(isMarked).length;
+    return {
+      isSorted: sorted.includes(n),
+      ...writingOf(n),
+      shelves: [...shelves.values()],
+      languages,
+      ...(request.countMarkedAdult === true ? { markedAdult: marked } : {}),
+    };
+  }
+
+  /** After its time, or never when it is taken back; or the refusal that the test gives. */
+  async function answered<T>(
     indexId: IndexId,
-    request: TitlesRequest,
-    signal?: AbortSignal,
-  ): Promise<TitlesPage> {
+    signal: AbortSignal | undefined,
+    of: (n: number) => T,
+  ): Promise<T> {
     const n = Number(indexId.slice('index-'.length));
-    questions.push({ n, request });
     await new Promise<void>((resolve, reject) => {
       t.clock.after(answer.ms(n), resolve);
       signal?.addEventListener('abort', () => {
@@ -163,8 +278,23 @@ export async function setupIndexed(
     if (status !== undefined) {
       throw fail('COMPANION_UNAVAILABLE', 'search', { httpStatus: status });
     }
-    return titlesOf(n, request);
+    return of(n);
   }
+
+  function titles(
+    indexId: IndexId,
+    request: TitlesRequest,
+    signal?: AbortSignal,
+  ): Promise<TitlesPage> {
+    questions.push({ n: Number(indexId.slice('index-'.length)), request });
+    return answered(indexId, signal, (n) => titlesOf(n, request));
+  }
+
+  const shelves = (
+    indexId: IndexId,
+    request: ShelvesRequest,
+    signal?: AbortSignal,
+  ): Promise<Shelves> => answered(indexId, signal, (n) => shelvesOf(n, request));
 
   const cards = createSalonEntryTitles({
     ...t.deps,
@@ -182,8 +312,12 @@ export async function setupIndexed(
   return {
     ...s,
     cards,
+    /** As the companion's client has them. */
+    index: { titles, shelves },
+    indexId: indexOf,
     have,
     built,
+    filled,
     questions,
     answer,
     said,

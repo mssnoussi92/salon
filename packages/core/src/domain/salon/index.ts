@@ -22,10 +22,12 @@ export {
   ORIGIN_GROUPS,
   originFrom,
   originOf,
+  TITLE_ORIGINS,
   type ArabPlace,
   type ArabRegion,
   type Origin,
   type OriginGroup,
+  type TitleOrigin,
 } from './origins.ts';
 export { readCategory } from './read.ts';
 export {

@@ -10,6 +10,9 @@ export const ORIGIN_GROUPS = [
   ...(['ar', 'fr', 'en', 'turkish', 'asian', 'indian', 'spanish', 'other'] as const),
 ] as const;
 export type OriginGroup = (typeof ORIGIN_GROUPS)[number];
+/** Where each title stands on the rail: in a group at least, or where nobody says one. */
+export const TITLE_ORIGINS = [...ORIGIN_GROUPS, 'unsaid'] as const;
+export type TitleOrigin = (typeof TITLE_ORIGINS)[number];
 
 /** Inside Arabic. `levant`: Syria and Lebanon. */
 export const ARAB_REGIONS = ['egypt', 'tunisia', 'gulf', 'levant'] as const;

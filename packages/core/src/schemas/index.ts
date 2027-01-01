@@ -24,6 +24,8 @@ export {
   SearchRequestSchema,
   SearchResultsSchema,
   ServerCapabilitiesSchema,
+  ShelvesRequestSchema,
+  ShelvesSchema,
   SourceSecretsSchema,
   TitlesPageSchema,
   TitlesRequestSchema,

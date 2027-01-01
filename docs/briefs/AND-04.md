@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4 and the contract of `AND-01` are the design |
 | Brief written by, date | PLT for the orchestrator, 2027-01-01 |
-| Status | In progress (PR #267, the app's side) |
+| Status | In progress (PR #267, the app's side; PR #274, the page's) |
 
 ## 1. Goal
 Films and channels play in the Android app with Android's own player, Media3, drawn under the page. The app keeps a second lock on the provider's one stream, which holds when the page is wrong, hidden or gone. The page then sees one more engine, `media3`, beside the web's.
@@ -33,6 +33,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 | 12 | Logcat has no login, token, address or file name after films, channels, errors and a crash; an address prints `<redacted>` and is forgotten at the release | a | unit, emulator |
 | 13 | `media3` passes what the web's engines pass, with the fake app: load, abort, errors, seek, tracks, release | b | unit |
 | 14 | The capability rows follow `hello.ok`'s facts | b | unit |
+| 15 | Salon itself plays in the app: a login, a film, a channel, and Back closes each | b | unit (`start.test.ts`), emulator (`SalonTest`) |
 
 ## 3. Contracts and types
 **Frozen** (`AND-01`, ADR-0005): the `player.*` messages, `PlayerEngine`, `PlayerEngineFactory`, `EngineError`. What `AND-04` settled inside them:
@@ -47,16 +48,23 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 - **Keys of a channel:** H.264 pictures that aren't full ones (`non-IDR`) may start it, as in other players: many channels have no others. Closed captions of the American kind are listed only when a playlist names them.
 - **Subtitles:** Media3's `SubtitleView`. 100 % is its usual size (5.33 % of the picture's height). `lift` is from the rectangle's bottom; until the page says it, 8 % of the height. A file's own letter sizes are ignored.
 
+And for the page's side:
+- **A seek is always made in place,** a far one too: `media3` has no `canSeekInPlace`. The web opens the film again there, because the old token may be refused (`BUG-SEEK-1`); the app asks the provider's own address again anyway, one connection after the other, and keeps its decoders. If the provider refuses, the controller opens the film again at that place, as it did; if it is slow, the controller waits 10 s and not the web's 3 (`MEDIA3_TIMINGS`). `buffered` is there for the seek bar.
+- **What can't play isn't listed:** a sound or subtitles with `playable: false` are left out, so neither the person nor the preferred language can choose silence. When no sound is left, the picture plays without one, and the lists say `soundLost` (`SoundLost`, `core/app/playback`), with one line in the log. A film's badge says it before, when the provider names its codecs; a channel has none. **`AND-05b` puts it in words on the screen.**
+- **A release waits 5 s at most** for `player.released`. After that the person gets words; the app's lock still opens nothing before the old connection is closed.
+- **The app that stops a film by itself** is an `aborted` error for the page, which starts again at its place if it is still there.
+- **Capability rows:** `withDeviceFacts(profile, facts)` puts the device's own decoders and sound outputs in the rows. On a TV, HEVC, VP9, AV1 and MPEG-2 need hardware; a phone needs it for MPEG-2 only. `.wmv`, `.asf` and RealMedia have no reader in Media3: another app, or another copy of the film, comes first.
+
 ## 4. Doc sections that apply
 ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11 (traps) · 05 §4.11 ("Subtitles the app draws").
 
 ## 5. Files and lane
 - **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `gradle/verification-metadata.xml` (the libraries' checksums) and `android.yml` (an input that writes them again).
-- **b:** `packages/platform-android`, `core/capabilities/android-app.ts`. Its one line in `apps/web/src/android/platform.ts` waits for `AND-03`'s composition.
+- **b:** `packages/platform-android/src/player`, `core/capabilities/android-app.ts`, one line in `platform-web/package.json` (the engines' listeners, shared). Two calls in `apps/web/src/android/platform.ts` (the factory, `withDeviceFacts`); `SalonTest` and `Panel` in `apps/android`.
 - **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
 
 ## 6. Dependencies
-`AND-01`, `AND-02` (done). `AND-03`'s composition for the wiring.
+`AND-01`, `AND-02`, `AND-03`'s composition (#266): done.
 
 ## 7. Test plan
 §2's last column. The emulators' provider is `Panel`, on their own loopback: it sends a login elsewhere with a token, as providers do, counts who is connected as each one comes, and hangs, cuts or says no. Its films are the mock provider's, all synthetic.
@@ -69,9 +77,11 @@ The web's first download and chunks don't grow (`AND-04b` is in the app's page o
 Rules 2, 4, 12, 13. An address is in one place (`Address`), and no exception that Media3 keeps has one. Media3's own log is off.
 
 ## 10. Out of scope
-The clear page and the picture's rectangle in the screens (`AND-05a`), the track menus' look, picture-in-picture, the media session, downloads, secrets, R8 (nothing asks for it yet).
+The clear page and the picture's rectangle in the screens (`AND-05a`), the words of a sound that can't play and the track menus' look (`AND-05b`), picture-in-picture, the media session, downloads, secrets, R8 (nothing asks for it yet).
 
 ## 11. Open points
 - **UNVERIFIED on a device:** everything here. First of all: the time a new player for each zap costs on the TV (one player, `AND-00`: P50 442 ms, without the network), AC-3 through its speakers, 4K in 32 MB, and a page over the picture.
 - **UNVERIFIED:** choosing subtitles or another sound in the middle of a live `.ts` may make Media3 open the channel again (one connection after the other, a second of dark).
+- **Until `AND-05a` the page isn't clear:** a film is heard, its picture is under the wall.
+- Channels are asked in HLS, as on the web (`liveFormat`), though the app plays `.ts` too. Which one zaps faster on the TV is to be measured; it is one value to give the controller.
 - A film in MPEG-TS has a length only after Media3 has read its end: one more request at the start.
