@@ -48,7 +48,7 @@ export const RULES: RuleVersions = {
   themes: THEME_RULES.dataVersion,
 };
 /**
- * Two lists beside the facts, in the same order, for the film database (CMP-06). Neither is one of
+ * Lists beside the facts, in the same order, for the film database (CMP-06). None is one of
  * `FACT_LISTS`, which every file must have, and which an open index keeps in memory.
  *
  * `NUMBERS`: a title's number in TMDB as the provider gives it, four bytes; 0: none. In a file without
@@ -57,6 +57,13 @@ export const RULES: RuleVersions = {
 export const NUMBERS = 'tmdbIds';
 /** Which facts of a title are TMDB's, one byte (fill-file.ts). There when some are. */
 export const FILLED = 'tmdbFilled';
+/**
+ * Two more, of two bytes, once fill-file.ts has gone over the file (CMP-08; ADR-0024 §6.1). `ORIGINS`:
+ * where a title was made (title-origins.ts); a file that has it says so of all its titles. `SCORES`:
+ * the weighted rating, in hundredths (tmdb/score.ts); 0: none.
+ */
+export const ORIGINS = 'origins';
+export const SCORES = 'scores';
 /** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
 
@@ -68,8 +75,8 @@ export interface FileHeader extends IndexFile {
   readonly matcher: readonly number[];
   /**
    * The lists of facts by name, in the file's order: all of `FACT_LISTS`, then the film database's
-   * two (`NUMBERS`, `FILLED`). One with another name is a later build's, and is passed over. Absent
-   * from format 1.
+   * (`NUMBERS`, `FILLED`, `ORIGINS`, `SCORES`). One with another name is a later build's, and is
+   * passed over. Absent from format 1.
    */
   readonly facts?: Readonly<Record<string, number>>;
   readonly items: readonly number[];
