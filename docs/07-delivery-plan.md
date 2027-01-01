@@ -240,7 +240,7 @@ stateDiagram-v2
 3. The go/no-go has settled the LG route and the CHiQ route, recorded in the decisions log.
 4. `INF-4a` is done, and the one-page Step A report with the reviewed transcripts is delivered (since OD-12 the transcripts stay on the laptop; the Step A ones are in `salon-archive`).
 
-**OD-08:** criteria 2 and 3 are replaced by OD-08 (provider, tooling and infrastructure results only; the settings took starting values). `INF-4a` waits for the owner's OK (O-20) and no longer gates M1.
+**OD-08:** criteria 2 and 3 are replaced by OD-08 (provider, tooling and infrastructure results only; the settings took starting values). `INF-4a` no longer gates M1 (done on 2027-01-01).
 
 ---
 
@@ -1261,7 +1261,7 @@ L = likelihood, I = impact (Low, Medium, High). Reviewed at every milestone exit
 | DR-28 (new) | **Backups sit on the same disk as everything** (OD-05) | M | M | v0.1 keeps household data on the devices, not the server; an off-box target before sync (Later) | — | OPS / owner |
 | DR-29 (new) | **One GitHub login for all agents:** no formal approvals, perhaps no branch protection | M | L | Verdict comments; orchestrator-only merges; the pre-push hook refuses `main` | A merge without a verdict | DL |
 | DR-30 (new) | **French wording is awkward or wrong** | M | L | UX drafts; the +30 % label budget; a household member checks before M5 (O-28) | Owner feedback | UX / PO |
-| DR-31 (new) | **The CHiQ test needs the launcher**, and signing waits for the owner's OK to download the JDK and the Android build tools (O-20) | M | M | `INF-4a` and `INF-4b` as soon as the owner agrees; a minimal launcher (`US-18d`); `WSK-01` no longer waits for it (OD-08), so the web app is tested first | O-20 open for more than a week | PLT / OPS |
+| DR-31 (new) | **The CHiQ test needs the Android app**, and signing waited for the owner's OK to download the tools (O-20). Given on 2027-01-01: the test app can be signed; the household's own waits for its key's two copies | M | M | `INF-4a` is done; `INF-4b` as soon as the owner says where the copies go; `WSK-01` no longer waits for it (OD-08), so the web app is tested first | O-20 open for more than a week | PLT / OPS |
 
 ---
 
@@ -1365,7 +1365,7 @@ The M1 wave, after the `CORE-01` freeze (PR #13) and OD-08. In order. Each still
 | 9 | PLT-03 | Capability, user-agent and key-map data v1 with OD-08's starting values | PLT (+ WOS data) | L7 | CORE-01 (done) | The data type-checks against `CapabilityTable` and `KeyMapProfile`; `dataVersion` 1; tests for the first-match rules |
 | 10 | PLY-01a | `PlaybackController` core: **design PR** | PLT | L7 | CORE-01 (done); CORE-04c for the implementation | The TL approves the design PR (the US-47 state machine, the lease, the `release()` guarantees, the zap settle delay) |
 
-Right behind them: `CORE-04a` (after `QA-01b`), `QA-02`, `CORE-08`, `CORE-09a`, `CORE-12`, `UI-02b`, `UI-03`, and `CORE-18a` (ADR-0019 AM-21 is merged). `US-18d` waits for `INF-4a` and `INF-4b`, and they wait for the owner's OK (O-20).
+Right behind them: `CORE-04a` (after `QA-01b`), `QA-02`, `CORE-08`, `CORE-09a`, `CORE-12`, `UI-02b`, `UI-03`, and `CORE-18a` (ADR-0019 AM-21 is merged). `US-18d` is dropped (DL-2); the signing tools (`INF-4a`) are there since 2027-01-01, and `INF-4b` waits for the owner (O-20).
 
 ---
 

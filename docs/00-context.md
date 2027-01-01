@@ -51,7 +51,7 @@ Facts as of the read-only preflight on 2026-12-07 (OD-05).
 - **Tailscale**: the owner has a tailnet (the laptop is on it). The iPhone and the server join it, so the app can be reached securely from outside the home without exposing anything publicly. Placeholder in documents: `salon.<tailnet>.ts.net`.
 - **Laptop** (dev machine): Linux Mint 22.3, no sudo in automation. The ufw firewall is active.
   - **Node.js 26.14** and the **GitHub CLI `gh`** (logged in) are installed (OD-05).
-  - **No JDK** (`keytool` and `apksigner` are missing; OD-05 corrects the earlier note of a JDK 17). A JDK is needed only to sign the CHiQ launcher; it is installed in user space in Step A (07 `INF-4a`).
+  - **No JDK** (`keytool` and `apksigner` are missing; OD-05 corrects the earlier note of a JDK 17). A JDK is needed only to sign the Android app. (amended 2027-01-01: a Temurin JDK 17 and the Android build-tools are in the home folder, `INF-4a`)
   - The Android SDK tools with adb, and an Android 13 emulator, are in user space (as noted at the project start; the emulator wasn't re-checked at the preflight).
 
 ## 5. Ideas already discussed with the owner (historical)

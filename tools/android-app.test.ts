@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/android-app.sh', import.meta.url));
 const SERIAL = 'SERIAL-0001';
+const ORIGIN = 'https://github.example/salon.git';
 const PRINT = createHash('sha256').update('certificate').digest('hex');
 
 let base: string;
@@ -68,7 +69,8 @@ beforeEach(() => {
   writeFileSync(join(base, 'repo/scripts/android-app.sh'), readFileSync(SCRIPT));
   tool(
     'jdk/bin/keytool',
-    `if [ "$1" = -exportcert ]; then printf certificate; exit; fi
+    `[ "$1" != "$(cat "${base}/broken" 2> /dev/null)" ] || exit 1
+if [ "$1" = -exportcert ]; then printf certificate; exit; fi
 while [ $# -gt 0 ]; do [ "$1" = -keystore ] && echo key > "$2"; shift; done`,
   );
   tool('sdk/build-tools/36.0.0/zipalign', `cp "\${@: -2:1}" "\${@: -1}"`);
@@ -92,13 +94,15 @@ while [ "$1" != --out ]; do shift; done
     `echo "adb $*" >> "${log}"
 case "$*" in
 devices) echo "List of devices attached"; cat "${devices}" ;;
-*getprop*) echo "Some phone" ;;
+*getprop*) [ ! -e "${base}/gone" ] || { echo "error: device '${SERIAL}' not found" >&2; exit 1; }; echo "Some phone" ;;
 *install*) cat "${base}/answer" 2> /dev/null || echo Success ;;
 esac`,
   );
+  tool('bin/git', `[ "$*" = "-C ${join(base, 'repo')} remote get-url origin" ] && echo ${ORIGIN}`);
   tool(
     'bin/gh',
-    `if [ "$2" = view ]; then cat "${base}/run"; exit; fi
+    `[[ "$*" == *"--repo ${ORIGIN} "* ]] || exit 1
+if [ "$2" = view ]; then cat "${base}/run"; exit; fi
 echo "gh $*" >> "${log}"`,
   );
 });
@@ -155,6 +159,7 @@ describe('android-app.sh', () => {
     ['when no device is there', PRINT, ''],
     ['on a device that has not agreed', PRINT, `${SERIAL}\tunauthorized\n`],
     ['when two devices are there', PRINT, `${SERIAL}\tdevice\nSERIAL-0002\tdevice\n`],
+    ['beside one that has not agreed', PRINT, `${SERIAL}\tdevice\nSERIAL-0002\tunauthorized\n`],
   ])('does not install %s', (_, print, seen) => {
     run('key');
     writeFileSync(devices, seen);
@@ -173,15 +178,51 @@ describe('android-app.sh', () => {
     expect(said).toContain('not installed: INSTALL_FAILED_UPDATE_INCOMPATIBLE');
   });
 
-  it('fetches from a green run of the Android workflow only', () => {
-    writeFileSync(join(base, 'run'), 'Android\tfailure\tabc\n');
-    expect(run('fetch', '12').code).toBe(1);
-    writeFileSync(join(base, 'run'), 'CI\tsuccess\tabc\n');
+  it("says nothing of adb's own error when the device is gone", () => {
+    run('key');
+    writeFileSync(join(base, 'gone'), '');
+    expect(run('install', app('app.apk', undefined, PRINT))).toMatchObject({
+      code: 1,
+      said: expect.stringContaining("doesn't answer") as string,
+    });
+    expect(calls()).not.toContain('install');
+  });
+
+  it.each(['-genkeypair', '-exportcert'])('leaves nothing when keytool fails at %s', (step) => {
+    writeFileSync(join(base, 'broken'), step);
+    const { code, said } = run('key');
+    expect(code).toBe(1);
+    expect(said).not.toContain('is made');
+    expect(readdirSync(key())).toEqual([]);
+    rmSync(join(base, 'broken'));
+    expect(run('key').code).toBe(0);
+  });
+
+  it('leaves no older app to install when it refuses a new one', () => {
+    run('key');
+    run('sign', app('app.apk'));
+    expect(run('sign', app('other.apk', 'household.salon.app')).code).toBe(1);
+    expect(run('install').said).toContain('no such file');
+  });
+
+  it.each([
+    ['a red run', 'Android failure main push abc'],
+    ['another workflow', 'CI success main push abc'],
+    ['another branch', 'Android success feat/x workflow_dispatch abc'],
+    [
+      "a pull request's run, whatever its branch is called",
+      'Android success main pull_request abc',
+    ],
+  ])('fetches nothing from %s', (_, facts) => {
+    writeFileSync(join(base, 'run'), `${facts}\n`);
     expect(run('fetch', '12').code).toBe(1);
     expect(calls()).toBe('');
-    writeFileSync(join(base, 'run'), 'Android\tsuccess\tabc\n');
+  });
+
+  it("fetches from this repository's main, wherever it is called from", () => {
+    writeFileSync(join(base, 'run'), 'Android success main push abc\n');
     expect(run('fetch', '12').code).toBe(0);
-    expect(calls()).toContain('gh run download 12 -n salon-staging-unsigned');
+    expect(calls()).toContain(`gh run download 12 --repo ${ORIGIN} -n salon-staging-unsigned`);
     expect(run('fetch', '../x').code).toBe(2);
   });
 });

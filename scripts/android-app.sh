@@ -4,7 +4,7 @@
 #
 # Usage:
 #   scripts/android-app.sh key                 make the test app's key, once (never over an existing one)
-#   scripts/android-app.sh fetch <run id>      the unsigned app of a green run of android.yml, to out/apk/
+#   scripts/android-app.sh fetch <run id>      the unsigned app of a green run on main, to out/apk/
 #   scripts/android-app.sh sign <unsigned.apk> out/apk/salon-staging.apk, aligned, signed and checked
 #   scripts/android-app.sh install [<apk>]     on the one device that adb sees (-r: its data stays)
 #
@@ -71,32 +71,42 @@ check_signature() {
 make_key() {
 	need_tools
 	if [ -e "$KEY" ] || [ -e "$PASS" ]; then die "the test app has its key already: nothing changed"; fi
+	local print
 	install -d -m 0700 "$SIGNING"
-	(
-		umask 077
-		head -c 32 /dev/urandom | base64 > "$PASS"
-		keytool -genkeypair -storetype PKCS12 -keystore "$KEY" -storepass:file "$PASS" -alias "$ALIAS" \
-			-keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Salon staging" 2> /dev/null
-	) || die "keytool failed: look in the key's folder before you try again"
-	say "the test app's key is made. Certificate SHA-256: $(key_print)"
+	work=$(mktemp -d "$SIGNING/.new-XXXXXX") # not local: the trap runs after this function
+	trap 'rm -rf "$work"' EXIT
+	head -c 32 /dev/urandom | base64 > "$work/pass"
+	keytool -genkeypair -storetype PKCS12 -keystore "$work/key" -storepass:file "$work/pass" \
+		-alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Salon staging" 2> /dev/null ||
+		die "keytool failed: no key was made"
+	print=$(KEY=$work/key PASS=$work/pass key_print) || exit 1
+	chmod 0600 "$work/pass" "$work/key"
+	mv "$work/pass" "$PASS"
+	mv "$work/key" "$KEY"
+	say "the test app's key is made. Certificate SHA-256: $print"
 	say "without it, the next version can't take the place of the installed one"
 }
 
+# Only main, and only what was merged or started by hand there: a pull request's branch can have any name.
 fetch() {
-	local run=$1 facts
+	local run=$1 repo facts
 	[[ $run =~ ^[0-9]+$ ]] || usage
-	facts=$(gh run view "$run" --json conclusion,workflowName,headSha --jq '[.workflowName,.conclusion,.headSha]|@tsv')
-	[[ $facts == Android$'\t'success$'\t'* ]] || die "run $run isn't a green run of android.yml"
+	repo=$(git -C "$REPO" remote get-url origin) || die "no remote named origin"
+	facts=$(gh run view "$run" --repo "$repo" --json conclusion,workflowName,headBranch,event,headSha \
+		--jq '[.workflowName,.conclusion,.headBranch,.event,.headSha]|join(" ")') || die "run $run can't be read"
+	[[ $facts =~ ^Android\ success\ main\ (push|workflow_dispatch)\ ([0-9a-f]+)$ ]] ||
+		die "run $run isn't a green run of android.yml on main"
 	mkdir -p "$OUT"
 	rm -f "$OUT/salon-staging-unsigned.apk"
-	gh run download "$run" -n salon-staging-unsigned -D "$OUT"
-	say "out/apk/salon-staging-unsigned.apk, commit ${facts##*$'\t'}"
+	gh run download "$run" --repo "$repo" -n salon-staging-unsigned -D "$OUT" || die "run $run has no app to fetch"
+	say "out/apk/salon-staging-unsigned.apk, commit ${BASH_REMATCH[2]}"
 }
 
 sign() {
 	need_tools
 	local in=$1 signed=$OUT/salon-staging.apk
 	[ -f "$in" ] || die "no such file"
+	rm -f "$signed" # a refusal must not leave an older one to install
 	check_app "$in"
 	key_print > /dev/null
 	mkdir -p "$OUT"
@@ -112,17 +122,22 @@ sign() {
 
 install_app() {
 	need_tools
-	local apk=${1:-$OUT/salon-staging.apk} devices serial result
+	local apk=${1:-$OUT/salon-staging.apk} devices serial state model result
 	[ -f "$apk" ] || die "no such file"
 	check_app "$apk"
 	check_signature "$apk"
-	devices=$(adb devices | sed -n 's/^\([^[:space:]]\{1,\}\)[[:space:]]\{1,\}device$/\1/p')
+	# Every line counts, whatever its state: with a phone that hasn't agreed yet, the TV isn't the one.
+	devices=$(adb devices 2> /dev/null | sed -n '/^List of/,$p' | sed '1d;/^[[:space:]]*$/d')
 	case $(grep -c . <<< "$devices") in
-	0) die "adb sees no device that is ready" ;;
-	1) serial=$devices ;;
+	0) die "adb sees no device" ;;
+	1) ;;
 	*) die "adb sees several devices: leave only the right one connected" ;;
 	esac
-	say "installing version $version on a $(adb -s "$serial" shell getprop ro.product.model < /dev/null | tr -d '\r')"
+	read -r serial state <<< "$devices"
+	[ "$state" = device ] || die "the device isn't ready: has it agreed to this laptop?"
+	model=$(adb -s "$serial" shell getprop ro.product.model < /dev/null 2> /dev/null | tr -d '\r') ||
+		die "the device doesn't answer"
+	say "installing version $version on a $model"
 	# Its own words can hold the serial number: only the reason's name is kept.
 	if ! result=$(adb -s "$serial" install -r "$apk" 2>&1) || ! grep -q '^Success' <<< "$result"; then
 		die "not installed: $(grep -oE 'INSTALL_[A-Z_]+' <<< "$result" | head -1 || true)"

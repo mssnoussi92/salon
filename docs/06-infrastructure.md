@@ -1348,9 +1348,9 @@ Step 8 prints the CT's host key fingerprint, and `check-from-laptop.sh` records 
 
 **"Salon staging", the test app** (added 2027-01-01, `INF-4a`; the Android app of ADR-0021 replaces the launcher, and its own "Salon" follows the rest of this section with `INF-4b`):
 ```
-laptop$ gh workflow run android.yml --ref main         # or the run of the last merge
+laptop$ gh workflow run android.yml --ref main         # a merge that touches only the web starts no run
 laptop$ scripts/android-app.sh key                     # once: the test app's key
-laptop$ scripts/android-app.sh fetch <run id>          # salon-staging-unsigned, from a green run only
+laptop$ scripts/android-app.sh fetch <run id>          # salon-staging-unsigned, from a green run on main only
 laptop$ scripts/android-app.sh sign out/apk/salon-staging-unsigned.apk
 laptop$ scripts/android-app.sh install                 # on the only device that adb sees
 ```
