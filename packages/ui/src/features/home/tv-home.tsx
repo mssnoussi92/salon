@@ -55,6 +55,7 @@ import {
   twinsOf,
 } from './rows.ts';
 import { POSTER_RAIL, WIDE_RAIL, paintedCards, type CardLook } from './tv-cards.tsx';
+import { useTvCardSheet } from './tv-card-sheet.tsx';
 import {
   EveningGrid,
   ROWS_AT_ONCE,
@@ -673,6 +674,14 @@ function Content({ model, onFirstRow }: TvHomeProps) {
     else model.resume(card);
   };
   const open = (item: HomeChannel): void => model.open(item);
+  const openSheet = useTvCardSheet(model);
+  /** OK held on a card of Continue (J13): what its ⋯ has elsewhere. The channel's card has nothing more. */
+  const hold = (at: FocusTarget): boolean => {
+    const card = at.id === scoped('row.continue') ? cards[at.index ?? 0] : undefined;
+    if (card === undefined || isChannel(card)) return false;
+    openSheet(card);
+    return true;
+  };
 
   const evening = t(isTonight(now) ? 'home.tonight' : 'home.now');
   const headings: Readonly<Record<RowId, string>> = {
@@ -796,7 +805,14 @@ function Content({ model, onFirstRow }: TvHomeProps) {
   return (
     <>
       <HomeWall table={{ rows, cards, channels, movies, series }} words={words} />
-      <FocusZone id="rows" layout="column" reveal={table.reveal} onBack={back}>
+      <FocusZone
+        id="rows"
+        layout="column"
+        reveal={table.reveal}
+        onBack={back}
+        // Listened to on that row alone: where it is, a short OK acts as the key comes up.
+        {...(on === 'continue' ? { onHold: hold } : {})}
+      >
         {sections}
       </FocusZone>
     </>

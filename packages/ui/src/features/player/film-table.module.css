@@ -114,6 +114,16 @@
     padding-inline-start: var(--space-3);
     padding-inline-end: var(--space-3);
   }
+
+  /* Next episode and Episodes: their words alone. */
+  .share > .worded > svg {
+    display: none;
+  }
+
+  .share > .worded[type] > * {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
 }
 
 /* The words need the icons' room. */
@@ -210,8 +220,8 @@
   padding-inline-start: var(--space-3);
 }
 
-/* Between Previous film and Next film: its icon alone. */
-.share .step ~ .step ~ .full {
+/* After two keys with their words: its icon alone. */
+.share > .icon {
   flex: none;
 }
 

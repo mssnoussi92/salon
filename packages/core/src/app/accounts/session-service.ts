@@ -293,12 +293,15 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     }
   }
 
-  /** The account's hold is open: it becomes active and its status is checked behind. */
-  async function becomeActive(held: SessionHold): Promise<void> {
+  /**
+   * The account's hold is open: it becomes active and its status is checked behind. `stays`: the next
+   * start opens it too.
+   */
+  async function becomeActive(held: SessionHold, stays = true): Promise<void> {
     const id = held.accountId;
     takeActive(held);
     due = false;
-    await storeActive(id);
+    if (stays) await storeActive(id);
     state.publish();
     armStatusTimer();
     refreshStatus(id, 'start').catch(noop);
@@ -383,14 +386,22 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     }
     for (const account of list) state.keep(account);
     // The logger masks every saved credential from the first line on (CORE-03).
+    const lost = new Set<AccountId>();
     for (const account of list) {
       const secrets = await deps.secrets.get(account.id).catch(() => undefined);
       state.noteSaved(account.id, secrets);
+      if (!holdsSecrets(secrets)) lost.add(account.id);
     }
     state.publish();
-    const chosen = list.find((account) => account.isActive) ?? list[0];
-    if (chosen === undefined) return null;
-    await becomeActive(await pool.hold(chosen.id, 'active', 'start'));
+    // The check of one without its login fails before anything is sent: its row says so from now on.
+    for (const id of lost) refreshStatus(id, 'start').catch(noop);
+    const wanted = list.find((account) => account.isActive) ?? list[0];
+    if (wanted === undefined) return null;
+    // One lost login doesn't close the others (AND-03b): the next account that has its own opens, for
+    // this time. The one wanted stays so, for when its login is back or typed again.
+    const chosen = lost.has(wanted.id) ? list.find(({ id }) => !lost.has(id)) : wanted;
+    const held = await pool.hold((chosen ?? wanted).id, 'active', 'start');
+    await becomeActive(held, held.accountId === wanted.id);
     log.info('session: account opened');
     return state.active.get();
   }

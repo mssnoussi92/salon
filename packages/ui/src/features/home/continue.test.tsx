@@ -1,8 +1,9 @@
 // The actions of "Continue" on Home (US-40 AC3, AC4; 05 §4.5, §5.8) in the real shell, focus engine and
 // kit: OK or a tap resumes (US-16); on touch the window and each card carry a ⋯, and a long press opens
-// the same sheet: Resume from 10:00, From the start and Remove from Continue, or for a next episode Play
-// and See the series; a removal takes the card out, the last one the row; a failed one keeps it; the
-// TV shows no ⋯ (it removes from the detail page); French. Placeholders only.
+// the same sheet: Resume from 10:00, From the start, See the series for an episode (US-34b) and Remove from
+// Continue, or for a next episode Play and See the series; a removal takes the card out, the last one the
+// row; a failed one keeps it; the TV shows no ⋯, and has the same actions by OK held (J13); French.
+// Placeholders only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import overlayStyles from '../../components/overlays.module.css';
 import { movieEn } from '../movie-detail/messages.en.ts';
@@ -15,6 +16,7 @@ import {
   episode,
   favourite,
   inProgress,
+  lastChannel,
   played,
   seriesDetail,
   startHome,
@@ -95,6 +97,131 @@ function touch(type: string, target: Element, x = 20, y = 20): void {
   );
 }
 
+describe('the TV: OK held on a card, a shortcut (US-34b; J13, 05 §6.3)', () => {
+  const TV: HomeOptions = { ...ALL, records: [LAST], seriesDetails: [seriesDetail('41')] };
+  const sideSheet = (): Element | null => document.querySelector('[role="dialog"]');
+  const sheetRows = (): string[] =>
+    [...(sideSheet()?.querySelectorAll('button') ?? [])].map((row) => row.textContent ?? '');
+
+  it('a begun episode: the actions of its ⋯ elsewhere, on Resume; its series’ page is two Downs away', async () => {
+    const s = await startHome(TV);
+    expect(s.cards('continue')).toEqual(['Film 1', 'Episode 5', 'Series 41']);
+    s.press('right');
+    s.hold('ok', 600);
+    await settle();
+    expect(sideSheet()?.querySelector('h2')?.textContent).toBe('Episode 5');
+    expect(sheetRows()).toEqual([
+      'Resume from 38:00',
+      homeEn['home.card.startover'],
+      homeEn['home.card.series'],
+      homeEn['home.card.remove'],
+    ]);
+    expect(s.focused()).toBe('home-continue.resume');
+    // The key let go plays nothing.
+    expect(s.player.play).not.toHaveBeenCalled();
+    s.press('down');
+    s.press('down');
+    s.press('ok');
+    await vi.waitFor(() => expect(s.heading()).toBe('Series page'));
+    expect(s.path()).toBe('/show/40');
+    expect(sideSheet()).toBeNull();
+    expect(s.player.play).not.toHaveBeenCalled();
+  });
+
+  it('See the series: the focus is on the episode, each time the page is opened', async () => {
+    const begun = played(episode('41', 1, 2), 600, 0);
+    const s = await startHome({
+      continueWatching: [begun],
+      seriesDetails: [seriesDetail('41')],
+      seriesPage: true,
+    });
+    // The second time its code is there already: the page opens in the turn of the press.
+    for (const time of ['first', 'second']) {
+      s.hold('ok', 600);
+      await settle();
+      s.press('down');
+      s.press('down');
+      s.press('ok');
+      await vi.waitFor(() => expect(s.path()).toBe('/show/41'));
+      await vi.waitFor(() => expect(s.focused()).toMatch(/^s\//));
+      await settle();
+      expect(document.activeElement?.textContent, time).toMatch(/^Episode 2,/);
+      s.press('ok');
+      expect(s.player.play.mock.lastCall?.[1].itemKey).toBe(begun.itemKey);
+      s.press('back');
+      await vi.waitFor(() => expect(document.activeElement).toBe(s.painted('continue')[0]?.button));
+    }
+    expect(s.player.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('Resume and From the start play the episode, the sheet closed', async () => {
+    const s = await startHome(TV);
+    s.press('right');
+    for (const [down, startAtSec] of [
+      [0, 2280],
+      [1, undefined],
+    ] as const) {
+      s.hold('ok', 600);
+      await settle();
+      for (let i = 0; i < down; i++) s.press('down');
+      s.press('ok');
+      await settle();
+      expect(sideSheet()).toBeNull();
+      const asked = s.player.play.mock.lastCall?.[1];
+      expect([asked?.itemKey, asked?.startAtSec]).toEqual([EPISODE.itemKey, startAtSec]);
+    }
+    expect(s.player.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('Back closes it, on the same card; a short OK goes on with the card as before', async () => {
+    const s = await startHome(TV);
+    s.press('right');
+    s.hold('ok', 600);
+    await settle();
+    s.press('back');
+    await settle();
+    expect(sideSheet()).toBeNull();
+    expect(document.activeElement).toBe(s.card('Episode 5'));
+    s.press('ok');
+    expect(sideSheet()).toBeNull();
+    expect(s.player.play.mock.calls[0]?.[1]).toMatchObject({
+      itemKey: EPISODE.itemKey,
+      startAtSec: 2280,
+    });
+  });
+
+  it('a film has no series; a next episode plays or shows its series; Remove takes the card out', async () => {
+    const s = await startHome(TV);
+    s.hold('ok', 600);
+    await settle();
+    expect(sheetRows()).toEqual([
+      'Resume from 10:00',
+      homeEn['home.card.startover'],
+      homeEn['home.card.remove'],
+    ]);
+    s.press('down');
+    s.press('down');
+    s.press('ok');
+    await settle();
+    expect(s.library.removeProgress).toHaveBeenCalledWith(FILM.itemKey);
+    expect(s.cards('continue')).toEqual(['Episode 5', 'Series 41']);
+    expect(document.activeElement).toBe(s.card('Episode 5'));
+    s.press('right');
+    s.hold('ok', 600);
+    await settle();
+    expect(sheetRows()).toEqual([movieEn['movie.play'], homeEn['home.card.series']]);
+  });
+
+  it('the last channel’s card has nothing more: held, it plays as the key comes up', async () => {
+    const s = await startHome({ ...ALL, lastChannel: lastChannel('9') });
+    expect(s.cards('continue')[0]).toBe('Channel 9');
+    s.hold('ok', 600);
+    await settle();
+    expect(sideSheet()).toBeNull();
+    expect(s.player.play).toHaveBeenCalledOnce();
+  });
+});
+
 describe('the TV (05 §4.5: removed from the detail page’s ⋯ More)', () => {
   it('no ⋯ on the cards; OK resumes', async () => {
     const s = await startHome(ALL);
@@ -144,6 +271,22 @@ describe('touch: the ⋯ of the window and of each card (05 §5.8)', () => {
     sync(() => menuItem(homeEn['home.card.series']).click());
     await vi.waitFor(() => expect(s.heading()).toBe('Series page'));
     expect(s.path()).toBe('/show/41');
+    expect(s.player.play).not.toHaveBeenCalled();
+  });
+
+  it('a begun episode has its series’ page too (US-34b)', async () => {
+    const s = await startHome(PHONE);
+    sync(() => more(s, 'Episode 5').click());
+    await settle();
+    expect(menuItems()).toEqual([
+      'Resume from 38:00',
+      homeEn['home.card.startover'],
+      homeEn['home.card.series'],
+      homeEn['home.card.remove'],
+    ]);
+    sync(() => menuItem(homeEn['home.card.series']).click());
+    await vi.waitFor(() => expect(s.heading()).toBe('Series page'));
+    expect(s.path()).toBe('/show/40');
     expect(s.player.play).not.toHaveBeenCalled();
   });
 

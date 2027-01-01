@@ -1,0 +1,95 @@
+/* The seasons and the episodes of what plays (US-34b; UX §4.11.1, §4.11.4): a line of seasons over the rows, in
+   the side sheet, in the kit's sheet on touch and on the Fold's second page. A row is the sheet's option
+   (choice.module.css, side-sheet.module.css). Logical longhands, no flexbox gap. */
+.seasons {
+  display: flex;
+  overflow: auto hidden;
+  padding-block-end: var(--space-2);
+}
+
+.seasons > * {
+  flex: none;
+}
+
+.seasons > * + * {
+  margin-inline-start: var(--space-1);
+}
+
+:root[data-ui='touch'] .seasons {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
+  scrollbar-width: none;
+}
+
+:root[data-ui='touch'] .seasons::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-ui='desktop'] .seasons {
+  padding-block-start: var(--space-1);
+  padding-inline-start: var(--space-2);
+}
+
+/* The first season's word stands under the title's; the ring has its room. */
+:root[data-ui='tv'] .seasons {
+  overflow: hidden;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: 2.25rem;
+  padding-inline-end: 1rem;
+}
+
+/* As high as the sheet leaves it: its rows scroll in it, never the sheet. */
+.list {
+  position: relative;
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+
+/* The rows' own room for the ring is in their layout (episode-list.tsx). */
+:root[data-ui='desktop'] .list {
+  margin-inline-start: var(--space-1);
+  margin-inline-end: var(--space-1);
+}
+
+:root[data-ui='tv'] .list {
+  margin-inline-start: 1.75rem;
+  margin-inline-end: 3.25rem;
+}
+
+/* On touch: the kit's sheet less its title and its foot. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(var(--viewport-block-size) * 0.85 - 5rem - var(--safe-area-bottom));
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); as overlays.module.css */
+@media (min-width: 600px), (max-height: 499.98px) {
+  .sheet {
+    max-block-size: calc(
+      var(--viewport-block-size) - 5rem - var(--safe-area-top) - var(--safe-area-bottom)
+    );
+  }
+}
+
+.row {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.words {
+  flex-grow: 1;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+}
+
+.line > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+.thread {
+  inline-size: 6rem;
+}

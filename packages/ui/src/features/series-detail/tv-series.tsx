@@ -41,7 +41,6 @@ import {
   LIST,
   listIdOf,
   seasonIdOf,
-  tabReveal,
   useAbout,
   useEpisodeLine,
   useMoreRows,
@@ -49,6 +48,7 @@ import {
   useSeasonFollow,
   useSeasonName,
 } from './series-parts.tsx';
+import { tabReveal } from './tab-reveal.ts';
 import styles from './tv-series.module.css';
 
 /** The cards, in TV px (05 §4.9): 400 × 225, the one before the focused one still in sight. */

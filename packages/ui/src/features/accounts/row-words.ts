@@ -12,17 +12,20 @@ export interface RowWords {
   readonly status: StatusBadgeProps;
   /** Words, or within 7 days the countdown's chip; none when the expiry isn't known. */
   readonly expiry: string | StatusBadgeProps | undefined;
-  /** "Switching…", "Deleting…", "Checking…" or "Couldn't check just now" (tertiary text). */
+  /** "Switching…", "Deleting…", "Checking…", "Couldn't check just now" or what to do (tertiary text). */
   readonly note: string | undefined;
 }
 
 /**
  * The status chip: the provider's answer (`✓ Active`, `(x) Expired`, Banned, Disabled, `? ‹its
- * word›`), or `(x) Login refused` after a check it refused in this page (05 §4.14.2).
+ * word›`), or `(x) Login refused` after a check it refused in this page (05 §4.14.2), or `(x) Login
+ * lost` when this device no longer has it (AND-03b).
  */
 function statusOf(account: ManagedAccount, t: Translator['t']): StatusBadgeProps {
-  if (account.checkError?.code === 'AUTH_REFUSED') {
-    return { kind: 'danger', icon: 'alert', text: t('accounts.status.refused') };
+  const code = account.checkError?.code;
+  if (code === 'AUTH_REFUSED' || code === 'STORAGE_LOST') {
+    const text = t(code === 'AUTH_REFUSED' ? 'accounts.status.refused' : 'accounts.status.lost');
+    return { kind: 'danger', icon: 'alert', text };
   }
   return statusChip(account.status, account.countdown, { t });
 }
@@ -99,6 +102,7 @@ function noteOf(
   if (account.checking) return t('components.account.checking');
   // A refused login is the status chip's; any other failure left the last answer in place.
   const error = account.checkError;
+  if (error?.code === 'STORAGE_LOST') return t('accounts.lost.todo');
   return error === null || error.code === 'AUTH_REFUSED' ? undefined : t('accounts.check.failed');
 }
 

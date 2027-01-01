@@ -156,6 +156,8 @@ export const onboardingFr = {
     `Autre serveur : les favoris et la progression de ${from} ne correspondront plus.`,
   'onboarding.card.known': (name: string) =>
     `Ce compte est déjà enregistré sous le nom « ${name} ». Le remplacer met à jour ses identifiants au lieu de l’ajouter une deuxième fois.`,
+  'onboarding.card.lost': (name: string) =>
+    `« ${name} » utilise aussi ce serveur, mais ses identifiants ont été perdus. Salon ne peut pas savoir si c’est ce compte.`,
   'onboarding.host.title': 'Autre serveur',
   'onboarding.host.sentence': (from: string) =>
     `Les favoris et la progression de ${from} ne correspondront plus.`,
