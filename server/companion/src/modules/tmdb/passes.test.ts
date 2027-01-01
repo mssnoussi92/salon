@@ -60,7 +60,7 @@ function setup({ hasKey = true, hasCache = true, indexes = [A] } = {}) {
     lines.push({ level, message, fields });
   };
   const passes = createPasses({
-    ...{ clock, startStretch, dir: '/index', cacheFile: '/tmdb/answers.bin' },
+    ...{ clock, startStretch, dir: '/index', cacheFile: '/tmdb/titles.bin' },
     hasCache: () => hasCache,
     dropOldAnswers: () => {
       looked += 1;
@@ -101,7 +101,7 @@ describe('a pass starts', () => {
     passes.open();
     expect(started).toEqual([
       {
-        ...{ dir: '/index', cacheFile: '/tmdb/answers.bin', indexes: [A], token: TOKEN },
+        ...{ dir: '/index', cacheFile: '/tmdb/titles.bin', indexes: [A], token: TOKEN },
         ...{ checkGenres: true, failed: [], failuresInRow: 0 },
       },
     ]);

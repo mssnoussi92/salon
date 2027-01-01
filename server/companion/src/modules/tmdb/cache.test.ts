@@ -1,5 +1,5 @@
-// What TMDB answered, on the disk (CMP-06; US-73 AC4; docs/briefs/CMP-06.md §3, §7). The time is the
-// test's own. Every title is invented.
+// What TMDB answered, on the disk (CMP-06, CMP-08; US-73 AC4; docs/briefs/CMP-08.md §2, §3). The time is
+// the test's own. Every title is invented.
 import {
   chmodSync,
   existsSync,
@@ -19,7 +19,7 @@ import { GENRE_IDS } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dropOldAnswers, KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
 import { TMDB_GENRES } from './genres.ts';
-import { VOTE_STEPS, type TmdbFacts } from './look-up.ts';
+import type { TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
 
 const DAY = 24 * 60 * 60_000;
@@ -28,10 +28,13 @@ const NOW = 20_819.5 * DAY;
 
 let dir: string;
 let path: string;
+/** Of the release before. */
+let before: string;
 let now: number;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'salon-tmdb-'));
-  path = join(dir, 'answers.bin');
+  path = join(dir, 'titles.bin');
+  before = join(dir, 'answers.bin');
   now = NOW;
 });
 afterEach(() => {
@@ -47,8 +50,17 @@ const byTitle = (words: string, more: Partial<TmdbQuestion> = {}): TmdbQuestion 
   ...more,
 });
 const FOG = byTitle('fog over brumeval');
-const FACTS: TmdbFacts = { genres: 0b1000_0000_0000_0101, year: 122, rating: 72, votes: 6 };
-const NO_FACTS: TmdbFacts = { genres: 0, year: 0, rating: 0, votes: 0 };
+const FACTS: TmdbFacts = {
+  ...{ genres: 0b1000_0000_0000_0101, year: 122, rating: 7238, votes: 1_312 },
+  ...{ language: 'ar', countries: ['TN', 'FR'], tmdbId: 2_000_000_001, imdbId: 9_000_001 },
+};
+const NO_FACTS: TmdbFacts = {
+  ...{ genres: 0, year: 0, rating: 0, votes: 0 },
+  ...{ language: '', countries: [], tmdbId: 0, imdbId: 0 },
+};
+/** A record, and the header of a file. */
+const RECORD = 32;
+const HEADER = 16;
 
 /** A file with these answers, asked today. */
 async function saved(...answers: (readonly [TmdbQuestion, TmdbFacts | null])[]) {
@@ -65,10 +77,10 @@ describe('an answer', () => {
     await saved([FOG, FACTS], [other, null], [empty, NO_FACTS]);
     now += 3 * DAY;
     const cache = await open();
-    expect(cache.get(FOG)).toEqual({ ageDays: 3, facts: FACTS });
-    expect(cache.get(other)).toEqual({ ageDays: 3, facts: null });
+    expect(cache.get(FOG)).toEqual({ ageDays: 3, facts: FACTS, isWhole: true });
+    expect(cache.get(other)).toEqual({ ageDays: 3, facts: null, isWhole: true });
     // Found, and TMDB says nothing of it: that isn't the same.
-    expect(cache.get(empty)).toEqual({ ageDays: 3, facts: NO_FACTS });
+    expect(cache.get(empty)).toEqual({ ageDays: 3, facts: NO_FACTS, isWhole: true });
     expect(cache.get(byTitle('fog'))).toBeUndefined();
   });
 
@@ -78,7 +90,7 @@ describe('an answer', () => {
     cache.set(FOG, FACTS);
     expect(cache.get(FOG)?.facts).toEqual(FACTS);
     await cache.save();
-    expect(statSync(path).size).toBe(32);
+    expect(statSync(path).size).toBe(HEADER + RECORD);
   });
 
   it('is of one question alone: another year, kind, number or language is another', async () => {
@@ -121,7 +133,7 @@ describe('six months (US-73 AC4)', () => {
     expect(cache.get(FOG)).toBeUndefined();
     expect(cache.get(other)?.ageDays).toBe(KEEP_DAYS - 1);
     await cache.save();
-    expect(statSync(path).size).toBe(32);
+    expect(statSync(path).size).toBe(HEADER + RECORD);
   });
 
   it('nothing is left after two months more without the server', async () => {
@@ -151,44 +163,46 @@ describe('six months without a worker (US-73 AC4)', () => {
     now += DAY;
     for (let at = 1; at < 10_000; at += 2) cache.set(nth(at), null);
     await cache.save();
-    const before = readFileSync(path);
+    const file = readFileSync(path);
 
     now = NOW + (KEEP_DAYS - 1) * DAY;
-    writeFileSync(`${path}.part`, before);
+    writeFileSync(`${path}.part`, file);
     await drop();
-    expect(readFileSync(path).equals(before)).toBe(true);
-    expect(readdirSync(dir)).toEqual(['answers.bin']);
+    expect(readFileSync(path).equals(file)).toBe(true);
+    expect(readdirSync(dir)).toEqual(['titles.bin']);
 
     now += DAY;
     await drop();
-    expect(statSync(path).size).toBe(16 + 5_000 * 16);
+    expect(statSync(path).size).toBe(HEADER + 5_000 * RECORD);
     expect(statSync(path).mode & 0o777).toBe(0o600);
-    expect(readdirSync(dir)).toEqual(['answers.bin']);
+    expect(readdirSync(dir)).toEqual(['titles.bin']);
     const read = await open();
     expect(read.get(nth(0))).toBeUndefined();
-    expect(read.get(nth(1))).toEqual({ ageDays: KEEP_DAYS - 1, facts: null });
+    expect(read.get(nth(1))).toEqual({ ageDays: KEEP_DAYS - 1, facts: null, isWhole: true });
     expect(read.get(nth(9_999))?.facts).toBeNull();
 
+    // Nothing is left: no file either.
     now += DAY;
     await drop();
-    expect(statSync(path).size).toBe(16);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it('one of a day to come goes too', async () => {
     await saved([FOG, FACTS]);
     now -= DAY;
     await drop();
-    expect(statSync(path).size).toBe(16);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it.each<[string, (file: Buffer) => Buffer]>([
     ['cut', (file) => file.subarray(0, 24)],
+    ['of the format before', (file) => Buffer.concat([Buffer.from('SALTMDB1'), file.subarray(8)])],
     ['of another format', (file) => Buffer.concat([Buffer.from('SALTMDB0'), file.subarray(8)])],
-    ['damaged', (file) => Buffer.concat([file.subarray(0, 31), Buffer.from([99])])],
-    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(16)])],
+    ['damaged', (file) => Buffer.concat([file.subarray(0, 47), Buffer.from([99])])],
+    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(RECORD)])],
     [
       'longer than “nothing”',
-      (file) => Buffer.concat([Buffer.from('SALTMDB1'), Buffer.alloc(8), file.subarray(16)]),
+      (file) => Buffer.concat([Buffer.from('SALTMDB2'), Buffer.alloc(8), file.subarray(16)]),
     ],
   ])('a file that is %s goes whole: nobody knows how old it is', async (_, broken) => {
     writeFileSync(path, broken(await saved([FOG, FACTS])));
@@ -217,12 +231,12 @@ describe('the file', () => {
     const file = await saved([FOG, FACTS]);
     expect(file.toString('latin1')).not.toMatch(/fog|brumeval|movie|en-US/i);
     expect(statSync(path).mode & 0o777).toBe(0o600);
-    expect(readdirSync(dir)).toEqual(['answers.bin']);
+    expect(readdirSync(dir)).toEqual(['titles.bin']);
   });
 
-  it('is of format 1: what it stands for is written here', async () => {
+  it('is of format 2: what it stands for is written here', async () => {
     const file = await saved([FOG, FACTS], [byTitle('fog', { by: { number: 7 } }), null]);
-    const [first, second] = [file.subarray(16, 32), file.subarray(32)].sort(
+    const [first, second] = [file.subarray(16, 48), file.subarray(48)].sort(
       (a, b) => (a[12] ?? 0) - (b[12] ?? 0),
     );
     const theirs = [...TMDB_GENRES].map(([number, ours]) => `${number} ${ours.join('+')}`);
@@ -230,7 +244,6 @@ describe('the file', () => {
     expect({
       genres: GENRE_IDS.join(' '),
       theirs: theirs.join(', '),
-      votes: VOTE_STEPS.join(' '),
       header: file.toString('latin1', 0, 8),
       count: file.readUInt32LE(8),
       found: first?.toString('hex'),
@@ -238,12 +251,11 @@ describe('the file', () => {
     }).toMatchInlineSnapshot(`
       {
         "count": 2,
-        "found": "009539bdc3f324d253510580017a4806",
+        "found": "009539bdc3f324d253510580017a461c20056172544e46520194357741548900",
         "genres": "action animation comedy crime documentary drama family fantasy history horror music romance science-fiction thriller war western",
-        "header": "SALTMDB1",
-        "nothing": "f0879f3ab63b3c055351000002000000",
+        "header": "SALTMDB2",
+        "nothing": "f0879f3ab63b3c05535100000200000000000000000000000000000000000000",
         "theirs": "12 action, 14 fantasy, 16 animation, 18 drama, 27 horror, 28 action, 35 comedy, 36 history, 37 western, 53 thriller, 80 crime, 99 documentary, 878 science-fiction, 9648 thriller, 10402 music, 10749 romance, 10751 family, 10752 war, 10759 action, 10762 family, 10765 fantasy+science-fiction, 10768 war, 10763 , 10764 , 10766 , 10767 , 10770 ",
-        "votes": "0 1 10 25 50 100 250 500 1000 5000",
       }
     `);
   });
@@ -265,8 +277,8 @@ describe('the file', () => {
     ['empty', () => Buffer.alloc(0)],
     ['cut in its header', (file) => file.subarray(0, 10)],
     ['cut in a record', (file) => file.subarray(0, 40)],
-    ['cut between two records', (file) => file.subarray(0, 32)],
-    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(16)])],
+    ['cut between two records', (file) => file.subarray(0, 48)],
+    ['longer than it says', (file) => Buffer.concat([file, Buffer.alloc(RECORD)])],
     [
       'damaged by one bit',
       (file) => again(file, (copy) => copy.writeUInt8(copy.readUInt8(20) ^ 1, 20)),
@@ -281,7 +293,7 @@ describe('the file', () => {
     expect(readdirSync(dir)).toEqual([]);
     cache.set(FOG, null);
     await cache.save();
-    expect((await open()).get(FOG)).toEqual({ ageDays: 0, facts: null });
+    expect((await open()).get(FOG)).toEqual({ ageDays: 0, facts: null, isWhole: true });
   });
 
   it('is thrown away when no file of ours could be that large', async () => {
@@ -295,7 +307,7 @@ describe('the file', () => {
     await saved([FOG, FACTS]);
     writeFileSync(`${path}.part`, readFileSync(path));
     expect((await open()).get(FOG)?.facts).toEqual(FACTS);
-    expect(readdirSync(dir)).toEqual(['answers.bin']);
+    expect(readdirSync(dir)).toEqual(['titles.bin']);
   });
 
   it('is saved over the part of a save that failed in the same process', async () => {
@@ -321,7 +333,77 @@ describe('the file', () => {
   );
 });
 
-it('holds 5,000 titles, 16 bytes each, and finds them all', async () => {
+describe('the file of the release before (CMP-08, K3, K4)', () => {
+  const numbered = byTitle('fog over brumeval', { by: { number: 7 } });
+  const other = byTitle('the other shore');
+  const otherNumbered = byTitle('the other shore', { by: { number: 8 } });
+  /**
+   * Written by that release on `NOW`, for these four questions: found by name and by number (action and
+   * crime, 2021, 7.2, 250 votes and more), nothing by name and by number.
+   */
+  const FILE = Buffer.from(
+    'U0FMVE1EQjEEAAAAwqk4P7FAsfsfnd/gU1EAAAIAAAAAlTm9w/Mk0lNR' +
+      'BYABekgGANeAZXM0H6JTUQWAAXpIBg3X6ay5wC5bU1EAAAIAAAA=',
+    'base64',
+  );
+  const OLD_FACTS = { ...NO_FACTS, genres: FACTS.genres, year: 122, rating: 7200, votes: 250 };
+
+  it('is read beside the other: what was found serves at once, and is asked once more', async () => {
+    writeFileSync(before, FILE);
+    now += 7 * DAY;
+    const cache = await open();
+    for (const question of [FOG, numbered]) {
+      expect(cache.get(question)).toEqual({ ageDays: 7, facts: OLD_FACTS, isWhole: false });
+    }
+    // The search by name was as strict then as it is now; the number wasn't followed by one.
+    expect(cache.get(other)).toEqual({ ageDays: 7, facts: null, isWhole: true });
+    expect(cache.get(otherNumbered)).toEqual({ ageDays: 7, facts: null, isWhole: false });
+  });
+
+  it('gives way to an answer of today, and stays byte for byte as it was', async () => {
+    writeFileSync(before, FILE);
+    now += 7 * DAY;
+    const cache = await open();
+    cache.set(FOG, FACTS);
+    await cache.save();
+    expect(readdirSync(dir)).toEqual(['answers.bin', 'titles.bin']);
+    expect(readFileSync(before).equals(FILE)).toBe(true);
+    // Only the new answer is in the new file.
+    expect(statSync(path).size).toBe(HEADER + RECORD);
+    const again = await open();
+    expect(again.get(FOG)).toEqual({ ageDays: 0, facts: FACTS, isWhole: true });
+    expect(again.get(numbered)?.facts).toEqual(OLD_FACTS);
+  });
+
+  it('says nothing after 180 days, and goes with its last record, with a worker or without', async () => {
+    for (const way of ['save', 'drop'] as const) {
+      writeFileSync(before, FILE);
+      now = NOW + (KEEP_DAYS - 1) * DAY;
+      const cache = await open();
+      expect(cache.get(FOG)?.ageDays).toBe(KEEP_DAYS - 1);
+      await (way === 'save' ? cache.save() : dropOldAnswers(path, () => now));
+      expect(readFileSync(before).equals(FILE)).toBe(true);
+      now += DAY;
+      expect(cache.get(FOG)).toBeUndefined();
+      await (way === 'save' ? cache.save() : dropOldAnswers(path, () => now));
+      expect(existsSync(before), way).toBe(false);
+    }
+  });
+
+  it.each<[string, Buffer]>([
+    ['cut', FILE.subarray(0, 40)],
+    ['damaged', Buffer.concat([FILE.subarray(0, 79), Buffer.from([99])])],
+    ['something else', Buffer.from('{"format":1}')],
+  ])('one that is %s says nothing, and goes', async (_, broken) => {
+    writeFileSync(before, broken);
+    const cache = await open();
+    expect(cache.get(FOG)).toBeUndefined();
+    await cache.save();
+    expect(readdirSync(dir)).toEqual(['titles.bin']);
+  });
+});
+
+it('holds 5,000 titles, 32 bytes each, and finds them all', async () => {
   const cache = await open();
   const nth = (at: number) => byTitle(`film ${at}`);
   const factsOf = (at: number) => ({ ...FACTS, genres: at % 65_536, rating: at % 96 });
@@ -329,7 +411,7 @@ it('holds 5,000 titles, 16 bytes each, and finds them all', async () => {
   for (let at = 0; at < count; at += 1) cache.set(nth(at), at % 3 === 0 ? null : factsOf(at));
   await cache.save();
   const file = readFileSync(path);
-  expect(file).toHaveLength(16 + count * 16);
+  expect(file).toHaveLength(HEADER + count * RECORD);
   expect(crc32(file.subarray(16))).toBe(file.readUInt32LE(12));
   const read = await open();
   let wrong = 0;

@@ -395,6 +395,36 @@ describe('tracks', () => {
     expect(events).toContainEqual(['tracks', expected]);
   });
 
+  it('a picture whose sounds can’t play: the lists say so, and the log once, without a name', async () => {
+    const { engine, events, app, log } = await setup({
+      tracks: { audio: [{ id: 'audio:0', lang: 'fre', label: 'AC-3', playable: false }], text: [] },
+    });
+    await engine.load(CHANNEL, { signal: never() });
+    const silent = { audio: [], text: [], soundLost: true };
+    expect(engine.tracks()).toEqual(silent);
+    expect(events).toContainEqual(['tracks', silent]);
+    app.say({
+      type: 'player.tracks',
+      seq: 1,
+      audio: [{ id: 'audio:0', playable: false }],
+      text: [],
+    });
+    await flush();
+    expect(
+      log
+        .text()
+        .split('\n')
+        .filter((line) => line.includes('no sound')),
+    ).toEqual(['warn native: no sound of this stream plays here {"seq":1,"sounds":1}']);
+  });
+
+  it('a stream with no sound at all has lost none', async () => {
+    const { engine, log } = await setup({ tracks: { audio: [], text: [] } });
+    await engine.load(FILM, { signal: never() });
+    expect(engine.tracks()).toEqual({ audio: [], text: [] });
+    expect(log.text()).not.toContain('no sound');
+  });
+
   it('a choice goes to the app by its name; null is no subtitles', async () => {
     const { engine, player } = await setup({ tracks: TRACKS });
     await engine.load(FILM, { signal: never() });

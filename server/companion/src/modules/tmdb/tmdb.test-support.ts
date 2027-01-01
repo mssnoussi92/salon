@@ -105,6 +105,12 @@ export interface Invented {
   readonly genres?: readonly number[];
   readonly average?: number;
   readonly votes?: number;
+  /** As `original_language`, `origin_country` and the countries of `production_countries`. */
+  readonly language?: string;
+  readonly countries?: readonly string[];
+  readonly makers?: readonly string[];
+  /** IMDb's, `tt` included. */
+  readonly imdb?: string;
 }
 
 const PER_PAGE = 20;
@@ -126,6 +132,7 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
     const title = titles[language] ?? titles['en-US'] ?? original;
     return {
       id,
+      original_language: one.language ?? 'en',
       vote_average: one.average ?? 6.5,
       vote_count: one.votes ?? 120,
       ...(path === 'movie'
@@ -152,9 +159,12 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
       status: 200,
       body: {
         page,
-        results: found
-          .slice((page - 1) * PER_PAGE, page * PER_PAGE)
-          .map((one) => ({ ...common(one, language), genre_ids: one.genres ?? [18] })),
+        results: found.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((one) => ({
+          ...common(one, language),
+          genre_ids: one.genres ?? [18],
+          // A series' search has them, and a film's hasn't.
+          ...(path === 'tv' ? { origin_country: one.countries ?? [] } : {}),
+        })),
         total_pages: Math.ceil(found.length / PER_PAGE),
         total_results: found.length,
       },
@@ -168,14 +178,19 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
       const [iso_639_1, iso_3166_1] = tag.split('-');
       return { iso_639_1, iso_3166_1, data: { [path === 'movie' ? 'title' : 'name']: title } };
     });
+    const beside = params.get('append_to_response')?.split(',') ?? [];
+    const imdb_id = one.imdb ?? null;
     return {
       status: 200,
       body: {
         ...common(one, params.get('language') ?? 'en-US'),
         genres: (one.genres ?? [18]).map((genre) => ({ id: genre, name: '-' })),
-        ...(params.get('append_to_response') === 'translations'
-          ? { translations: { translations } }
-          : {}),
+        origin_country: one.countries ?? [],
+        production_countries: (one.makers ?? []).map((iso_3166_1) => ({ iso_3166_1, name: '-' })),
+        // A series has it beside its own answer alone.
+        ...(path === 'movie' ? { imdb_id } : {}),
+        ...(beside.includes('translations') ? { translations: { translations } } : {}),
+        ...(beside.includes('external_ids') ? { external_ids: { imdb_id } } : {}),
       },
     };
   };

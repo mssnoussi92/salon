@@ -88,6 +88,8 @@ export interface NativeBridge {
   ): Unsubscribe;
   /** The page's Logger, which exists only after `hello`. */
   logTo(log: Logger): void;
+  /** A line of this page's side in it. Numbers and codes only, never a name or an address. */
+  warn(what: string, fields: LogFields): void;
 }
 
 interface Waiting {
@@ -253,5 +255,6 @@ export function createNativeBridge(deps: NativeBridgeDeps): NativeBridge {
     logTo(log) {
       logger = log;
     },
+    warn,
   };
 }

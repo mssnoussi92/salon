@@ -28,7 +28,8 @@ internal data class Place(
  * subtitles, which the app draws. The page is see-through where it wants the film to be seen.
  */
 internal class Stage(context: Context) : FrameLayout(context) {
-    val surface = SurfaceView(context)
+    var surface = SurfaceView(context)
+        private set
 
     /** Black until the first picture, and after the last: the surface keeps what it showed. */
     private val cover = View(context)
@@ -88,6 +89,14 @@ internal class Stage(context: Context) : FrameLayout(context) {
     fun leave() {
         dim()
         postDelayed(hide, HIDE_AFTER_MS)
+    }
+
+    /** A decoder that hangs holds the surface, and no other one may draw on it. */
+    fun renew() {
+        val old = surface
+        surface = SurfaceView(context)
+        removeView(old)
+        addView(surface, 0, old.layoutParams)
     }
 
     fun picture(width: Int, height: Int, pixelRatio: Float) {

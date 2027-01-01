@@ -156,7 +156,7 @@ internal class Network(
             var method = ask.method
             var body = ask.body
             var headers = ask.headers
-            val way = Way(resolve)
+            val way = Way(resolve).Walk(given = true)
             repeat(Way.MAX_HOPS) {
                 if (!way.mayGo(url)) return end("refused")
 

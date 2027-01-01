@@ -36,7 +36,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createNativeLifecycle } from '../lifecycle/index.ts';
 import { SECRETS, flush, greeted } from '../page.test-support.ts';
-import { createMedia3EngineFactory } from './index.ts';
+import { MEDIA3_TIMINGS, createMedia3EngineFactory } from './index.ts';
 
 const ACCOUNT = accountIdFromBytes(new Array<number>(16).fill(7));
 const LIBRARY = libraryKeyOf(
@@ -113,6 +113,7 @@ async function setup(options: FakeSalonNativeOptions = {}) {
       online: lifecycle.online,
       check: () => Promise.resolve({ state: 'active' }),
     }),
+    timings: MEDIA3_TIMINGS,
     strict: true,
   });
   /** A start as far as it goes by itself: to its first picture, or to a wait. */
@@ -244,6 +245,22 @@ describe('a seek, a pause, and the app hidden', () => {
     expect(pc.state.get()).toMatchObject({ s: 'playing' });
     expect(player.sec).toBe(4000);
     expect(player.history).toEqual(['open 1']);
+  });
+
+  it('a provider slow to serve the new place is waited for; one that never does is asked again there', async () => {
+    const { pc, play, player, clock } = await setup();
+    await play(film());
+    player.time(10, 5400);
+    await flush();
+    pc.seekTo(4000);
+    player.stall();
+    await flush();
+    await clock.advance(9_000);
+    expect(player.history).toEqual(['open 1']);
+    await clock.advance(1_000);
+    await flush();
+    expect(player.open).toMatchObject({ seq: 2, startAtSec: 4000 });
+    expect(player.mostOpen).toBe(1);
   });
 
   it('one that the provider refuses opens the film again at the place asked for', async () => {

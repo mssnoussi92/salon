@@ -87,8 +87,7 @@ internal class PlayerLock(
         if (load.seq <= lastSeq) return false
         lastSeq = load.seq
         if (isHidden()) {
-            tell("player.error", Failure("aborted").toJson().put("seq", load.seq))
-            release(load)
+            refuse(load)
             return true
         }
         // One that never opened has no connection: it is released as it is replaced.
@@ -130,6 +129,12 @@ internal class PlayerLock(
     private fun openNext() {
         val load = next ?: return
         next = null
+        // The person has left while it waited.
+        if (isHidden()) {
+            orders.clear()
+            refuse(load)
+            return
+        }
         val held = Held(load)
         now = held
         held.stream = open(
@@ -166,6 +171,11 @@ internal class PlayerLock(
         val load = next ?: return
         next = null
         orders.clear()
+        release(load)
+    }
+
+    private fun refuse(load: Load) {
+        tell("player.error", Failure("aborted").toJson().put("seq", load.seq))
         release(load)
     }
 
