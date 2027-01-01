@@ -21,6 +21,10 @@ import org.junit.runner.RunWith
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
+    /**
+     * The 50 ms hide an old connection that the app would close just after it has opened the next one. The
+     * exact order is held by `WireTest` alone, on a computer, between two loads and inside one.
+     */
     private val panel = Panel(goodbyeMs = 50) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
