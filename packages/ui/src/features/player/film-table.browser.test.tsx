@@ -288,6 +288,13 @@ describe('a film and an episode: every key whole, the words over them', () => {
           const film = height > width ? 'player.table.film.next.short' : 'player.table.film.next';
           const onward = what === 'film' ? film : 'player.next';
           expect(part(p, 'slot').textContent).toContain(WORDS[locale][onward]);
+          // Episodes beside Next episode (US-34b), but on the upright Fold, whose second page lists them.
+          const words = [...part(p, 'slot').querySelectorAll('button')].map(
+            (key) => key.textContent,
+          );
+          expect(words.includes(WORDS[locale]['player.table.episodes'])).toBe(
+            what === 'episode' && width !== 884,
+          );
           // The account, whole, when there are several.
           const named = [...p.host.querySelectorAll('bdi')].find(
             (each) => each.textContent === NAMES[0],

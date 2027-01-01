@@ -78,7 +78,10 @@ function episodeTile(model: PlayerModel, onChoose: (episode: Episode) => void) {
     );
     const { title, durationMs } = episodeFacts(episode);
     const number = format.number(episode.number);
-    const playing = episode.id === season?.playing;
+    const { s: now } = useStore(model.view);
+    /** The one on screen: it plays, or it failed or was stopped. */
+    const chosen = episode.id === season?.playing;
+    const playing = chosen && now !== 'failed' && now !== 'stopped';
     const facts = [
       playing ? t('player.sources.playing') : '',
       durationMs === undefined ? '' : format.duration(durationMs),
@@ -89,8 +92,8 @@ function episodeTile(model: PlayerModel, onChoose: (episode: Episode) => void) {
       <button
         {...control}
         type="button"
-        class={cx(choice.option, side.row, styles.row, playing && choice.chosen, ...CONTROL)}
-        aria-current={playing ? 'true' : undefined}
+        class={cx(choice.option, side.row, styles.row, chosen && choice.chosen, ...CONTROL)}
+        aria-current={chosen ? 'true' : undefined}
         onClick={() => onChoose(episode)}
       >
         <span class={cx(side.words, styles.words)}>

@@ -208,7 +208,7 @@ function EpisodesKey({ model, order }: { readonly model: PlayerModel; readonly o
       class={styles.worded}
       order={order}
       sheet={{}}
-      onPress={() => sheets.open((part) => part.openEpisodes(app, model))}
+      onPress={() => sheets.openEpisodes((part) => part.openEpisodes(app, model))}
     />
   );
 }

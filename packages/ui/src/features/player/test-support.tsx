@@ -55,7 +55,7 @@ import haltStyles from './halt.module.css';
 import { filmPagePart } from './film-page-part.ts';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
-import { sheetsPart } from './sheets.ts';
+import { episodesPart, sheetsPart } from './sheets.ts';
 
 export { settle };
 
@@ -67,6 +67,7 @@ warmUp(
   () => filmPagePart.load(),
   () => import('./touch.ts'),
   () => sheetsPart.load(),
+  () => episodesPart.load(),
   loadRace,
 );
 

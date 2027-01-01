@@ -332,32 +332,40 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
   });
 
-  it('the laptop, by keys: Down goes to Next episode, then Audio, Subtitles and ⋯; the transport before it (J7)', async () => {
+  it('the laptop, by keys: Down goes to Next episode, then Episodes, Audio, Subtitles and ⋯; the transport before it (J7)', async () => {
     const { p } = await watching(ep(1, 2), { external: ['copy-link'] });
     p.act(() => p.playback.tracks.set(TRACKS));
     p.press('down');
     expect(p.focused()).toBe('next-episode');
-    for (const id of ['audio', 'subtitles', 'more', 'more']) {
+    for (const id of ['episodes', 'audio', 'subtitles', 'more', 'more']) {
       p.press('right');
       expect(p.focused()).toBe(id);
     }
-    for (const id of ['subtitles', 'audio', 'next-episode', 'forward10', 'toggle', 'back10']) {
+    for (const id of [
+      'subtitles',
+      'audio',
+      'episodes',
+      'next-episode',
+      'forward10',
+      'toggle',
+      'back10',
+    ]) {
       p.press('left');
       expect(p.focused()).toBe(id);
     }
   });
 
-  it('the TV, by keys: Next episode, Audio, Subtitles, ⋯, though the menus came last (CHORE-PLAYER-12); no transport', async () => {
+  it('the TV, by keys: Next episode, Episodes, Audio, Subtitles, ⋯, though the menus came last (CHORE-PLAYER-12); no transport', async () => {
     const { p } = await watching(ep(1, 2), { uiMode: 'tv', external: ['copy-link'] });
     // The engine reports two sounds and a subtitle track after Next episode and ⋯ showed.
     p.act(() => p.playback.tracks.set(TRACKS));
     p.press('down');
     expect(p.focused()).toBe('next-episode');
-    for (const id of ['audio', 'subtitles', 'more', 'more']) {
+    for (const id of ['episodes', 'audio', 'subtitles', 'more', 'more']) {
       p.press('right');
       expect(p.focused()).toBe(id);
     }
-    for (const id of ['subtitles', 'audio', 'next-episode', 'next-episode']) {
+    for (const id of ['subtitles', 'audio', 'episodes', 'next-episode', 'next-episode']) {
       p.press('left');
       expect(p.focused()).toBe(id);
     }
@@ -384,11 +392,11 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     p.press('down');
     expect(p.focused()).toBe('next-episode');
     const walked: (string | undefined)[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       p.press('right');
       walked.push(p.focused());
     }
-    expect(walked).toEqual(['audio', 'subtitles', 'more', 'more']);
+    expect(walked).toEqual(['episodes', 'audio', 'subtitles', 'more', 'more']);
   });
 
   it('moves to the next episode at once while the details refresh', async () => {

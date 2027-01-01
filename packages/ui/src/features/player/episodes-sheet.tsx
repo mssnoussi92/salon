@@ -17,7 +17,7 @@ import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { EpisodeList, listIdOf, listRem } from './episode-list.tsx';
 import styles from './episode-list.module.css';
-import { useIdleClose } from './options-sheet.tsx';
+import { useIdleClose } from './idle-close.ts';
 import type { PlayerModel } from './player-model.ts';
 
 const SHEET_ID = 'player-episodes';

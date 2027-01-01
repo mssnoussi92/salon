@@ -487,7 +487,10 @@ export interface HomeHarness {
   /** What a favourite film or series was opened with. */
   readonly details: FakeDetails;
   readonly host: HTMLElement;
+  /** A key pressed and let go at once. */
   press(action: InputAction): void;
+  /** A key held for `ms`, which repeats meanwhile, then let go. */
+  hold(action: InputAction, ms: number): void;
   /** The focused node's ID, the screen's scope written `s/`. */
   focused(): string | undefined;
   path(): string;
@@ -608,6 +611,8 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     if (found === null) throw new Error('no main');
     return found;
   };
+  const send = (action: InputAction, phase: InputEvent['phase'], heldMs = 0): void =>
+    sync(() => void shell.handle({ action, phase, heldMs, at: 0, source: 'keys' }));
   const harness: HomeHarness = {
     shell,
     engine,
@@ -622,10 +627,13 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     details,
     host,
     press(action) {
-      sync(() => {
-        const event: InputEvent = { action, phase: 'down', heldMs: 0, at: 0, source: 'keys' };
-        shell.handle(event);
-      });
+      send(action, 'down');
+      send(action, 'up');
+    },
+    hold(action, ms) {
+      send(action, 'down');
+      for (let heldMs = 50; heldMs <= ms; heldMs += 50) send(action, 'repeat', heldMs);
+      send(action, 'up', ms);
     },
     focused: () => engine.focused.get()?.id.replace(/^s\d+\//, 's/'),
     path: () => shell.context.navigation.path.get(),
