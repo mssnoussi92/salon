@@ -26,9 +26,9 @@ import kotlin.math.min
  * provider gives a fresh token. Redirects follow [Way]. No exception that leaves here has an address in
  * it, nor the one it came from: Media3 keeps them, and a log would print them.
  *
- * [cut] is what `player.released` stands on: it ends when no connection of this load is left. And
- * whatever the app's windows do, one that Android makes again included, no load connects while
- * another still has the [holder]'s place.
+ * [cut] is what `player.released` stands on: it ends when no connection of this load is left, also when
+ * the player hangs and never closes its own. And whatever the app's windows do, one that Android makes
+ * again included, no load connects while another still has the [holder]'s place.
  */
 internal class Wire(
     private val address: Address,
@@ -47,25 +47,35 @@ internal class Wire(
 
     override fun createDataSource(): DataSource = Line()
 
-    /** [done] comes on a thread of its own: closing a socket isn't for the main one. */
+    /**
+     * [done] comes on a thread of its own: closing a socket isn't for the main one. A player stops its
+     * decoder before it closes its lines, and some never come back from that: after [HANGS_MS] they
+     * aren't waited for. All their sockets are closed by then, by us, and none can open.
+     */
     fun cut(done: () -> Unit) {
         lock.withLock {
             isCut = true
             changed.signalAll()
         }
         thread(name = "salon-cut") {
+            val from = System.nanoTime()
+            var isFree = false
             while (true) {
                 val left = lock.withLock { calls.toList() }
-                if (left.isEmpty()) break
                 // Again and again: one that isn't connected yet doesn't hear the first time.
-                left.forEach(::disconnect)
-                lock.withLock { if (calls.isNotEmpty()) changed.await(50, TimeUnit.MILLISECONDS) }
+                val areClosed = left.map(::disconnect).all { it }
+                val hangs = areClosed && System.nanoTime() - from > HANGS_MS * 1_000_000
+                if (!isFree && (left.isEmpty() || hangs)) {
+                    isFree = true
+                    lock.withLock {
+                        if (holder === this) holder = null
+                        changed.signalAll()
+                    }
+                    done()
+                }
+                if (left.isEmpty()) break
+                lock.withLock { if (calls.isNotEmpty()) changed.await(if (isFree) 1000 else 50, TimeUnit.MILLISECONDS) }
             }
-            lock.withLock {
-                if (holder === this) holder = null
-                changed.signalAll()
-            }
-            done()
         }
     }
 
@@ -81,12 +91,12 @@ internal class Wire(
         changed.signalAll()
     }
 
-    private fun disconnect(call: HttpURLConnection) {
-        try {
-            call.disconnect()
-        } catch (_: RuntimeException) {
-            // Android's HTTP isn't made for two threads; the next turn does it.
-        }
+    /** False: not this time. Android's HTTP isn't made for two threads; the next turn does it. */
+    private fun disconnect(call: HttpURLConnection): Boolean = try {
+        call.disconnect()
+        true
+    } catch (_: RuntimeException) {
+        false
     }
 
     /** One connection at a time. Each is closed after use: none waits in a pool where we can't see it. */
@@ -102,8 +112,9 @@ internal class Wire(
 
         override fun open(dataSpec: DataSpec): Long = guarded(HttpDataSourceException.TYPE_OPEN) {
             transferInitializing(dataSpec)
-            val from = if (dataSpec.uri.scheme == SCHEME) address.read() else dataSpec.uri.toString()
-            val call = follow(URL(from ?: throw IOException()), dataSpec)
+            val isGiven = dataSpec.uri.scheme == SCHEME
+            val from = if (isGiven) address.read() else dataSpec.uri.toString()
+            val call = follow(URL(from ?: throw IOException()), way.Walk(isGiven), dataSpec)
             val status = call.responseCode
             val range = call.getHeaderField("Content-Range")
             left = when {
@@ -129,10 +140,10 @@ internal class Wire(
             left
         }
 
-        private fun follow(start: URL, dataSpec: DataSpec): HttpURLConnection {
+        private fun follow(start: URL, walk: Way.Walk, dataSpec: DataSpec): HttpURLConnection {
             var url = start
             repeat(Way.MAX_HOPS) {
-                if (!way.mayGo(url)) throw lost(PlaybackException.ERROR_CODE_IO_NO_PERMISSION, HttpDataSourceException.TYPE_OPEN)
+                if (!walk.mayGo(url)) throw lost(PlaybackException.ERROR_CODE_IO_NO_PERMISSION, HttpDataSourceException.TYPE_OPEN)
                 val call = url.openConnection() as HttpURLConnection
                 enter(call)
                 this.call = call
@@ -227,6 +238,9 @@ internal class Wire(
 
         /** Longer than the page waits for a first picture (15 s) or for a stalled one (10 s). */
         private const val PATIENCE_MS = 20_000
+
+        /** Less than the page waits for a release (5 s). */
+        private const val HANGS_MS = 3_000L
         private val NOWHERE = DataSpec(Uri.EMPTY)
 
         private val lock = ReentrantLock()

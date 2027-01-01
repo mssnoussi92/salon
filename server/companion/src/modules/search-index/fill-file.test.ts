@@ -16,7 +16,7 @@ import type { IndexId } from '@salon/core/domain';
 import type { TitlesRequest } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { yearByte } from './facts.ts';
-import { FILL_AGAIN_MS, fillIndexFile, type Filling, type LackingTitle } from './fill-file.ts';
+import { FILL_AGAIN_MS, fillIndexFile, type Filling, type FileTitle } from './fill-file.ts';
 import { asFormat1, category, item, putIndex, searchFor } from './index.test-support.ts';
 import {
   fillFileOf,
@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 const fill = (
-  known: (title: LackingTitle) => Filling | undefined,
+  known: (title: FileTitle) => Filling | undefined,
   signal = new AbortController().signal,
 ) =>
   fillIndexFile({
@@ -57,7 +57,7 @@ const fill = (
   });
 
 /** Fills the file, and puts it in its place as run-stretch.ts does. */
-async function filled(known: (title: LackingTitle) => Filling | undefined) {
+async function filled(known: (title: FileTitle) => Filling | undefined) {
   const end = await fill(known);
   if (end === 'stopped' || !end.ok) throw new Error('it is not filled');
   const { builtAt, written } = end.value;
@@ -102,8 +102,8 @@ describe('a file written again', () => {
       asked.push(id);
       return COMEDY;
     });
-    // Neither a channel nor a title that lacks nothing.
-    expect(asked.sort()).toEqual(['1', '3', '5']);
+    // Every film and series, also the one that lacks nothing (CMP-08); no channel.
+    expect(asked.sort()).toEqual(['1', '2', '3', '5']);
     expect(await factsNow()).toEqual({
       ...before,
       1: COMEDY,
@@ -199,7 +199,7 @@ describe('the end of a fact of the film database (US-73 AC4)', () => {
     await putIndex(files, A, [item('movie', '1', 'Fog'), item('movie', '2', 'Quill')]);
     await filled(() => COMEDY);
     now += FILL_AGAIN_MS;
-    const only = ({ item: { id } }: LackingTitle) => (id === '1' ? COMEDY : undefined);
+    const only = ({ item: { id } }: FileTitle) => (id === '1' ? COMEDY : undefined);
     expect((await filled(only)).written).toEqual({ filledAt: now });
     const none = { ratings: 0, years: 0, genres: 0 };
     expect(await factsNow()).toEqual({ 1: COMEDY, 2: none });

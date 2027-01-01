@@ -99,8 +99,9 @@ internal class MediaStream(
     }
 
     /**
-     * A connection that breaks is taken up again: at once, then after 1 s and 2 s. Not before anything
-     * has come, nor when the provider says no: the page knows the account, and what to do.
+     * A connection that breaks is taken up again: at once, then after 1 s and 2 s, and Media3 counts
+     * anew when a try has brought something. Not before anything has come, nor when the provider says
+     * no: the page knows the account, and what to do.
      */
     private inner class Patience : DefaultLoadErrorHandlingPolicy(3) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
@@ -146,7 +147,14 @@ internal class MediaStream(
         player.stop()
         wire.cut {
             main.post {
-                // It waits for the decoder to be given back: the next film may need the only one.
+                // It waits for the decoder to be given back: the next film may need the only one. Half a
+                // second at most, then it says so: one that hangs keeps its thread and its surface, and
+                // nobody uses them again.
+                player.addListener(
+                    object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) = stage.renew()
+                    },
+                )
                 player.release()
                 closed()
             }

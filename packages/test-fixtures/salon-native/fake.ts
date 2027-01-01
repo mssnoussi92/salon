@@ -230,6 +230,11 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
     mostOpen = Math.max(mostOpen, open - closed);
     if (options.plays !== false) player.start();
   };
+  /** One that never opened, because the app is hidden. */
+  const abort = (seq: number): void => {
+    say({ type: 'player.error', seq, kind: 'aborted' });
+    say({ type: 'player.released', seq });
+  };
   const closed = (): void => {
     if (now?.closing !== true) return;
     const { seq } = now.load;
@@ -239,7 +244,10 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
     say({ type: 'player.released', seq });
     const waiting = next;
     next = null;
-    if (waiting !== null) openIt(waiting);
+    if (waiting === null) return;
+    // The person has left while it waited.
+    if (hidden) abort(waiting.seq);
+    else openIt(waiting);
   };
   const close = (): void => {
     if (now === null || now.closing) return;
@@ -330,8 +338,7 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
     }
     lastSeq = message.seq;
     if (hidden && !playsOn) {
-      say({ type: 'player.error', seq: message.seq, kind: 'aborted' });
-      say({ type: 'player.released', seq: message.seq });
+      abort(message.seq);
       return;
     }
     // One that never opened has no connection: it is released as it is replaced.

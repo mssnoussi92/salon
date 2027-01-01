@@ -2,6 +2,9 @@
 // It opens the cache, puts what it knows into the index files, asks TMDB about what is left, saves the
 // cache, and puts the new answers into the files. passes.ts says when one starts, and what follows.
 //
+// Since CMP-08 every film and series is asked about, also one whose provider says all: where it was made
+// is in no provider's list.
+//
 // Without a key nothing is asked, and the rest is the same: that is how the oldest facts go.
 import type { IndexId } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
@@ -11,22 +14,28 @@ import {
   type FillEnd,
   type Filling,
   type LackCounts,
-  type LackingTitle,
+  type FileTitle,
   noLackCounts,
 } from '../search-index/fill-file.ts';
 import type { FileProblem } from '../search-index/types.ts';
 import type { Unbroken } from '../search-index/worker-end.ts';
-import { keyOf, openTmdbCache, type TmdbCache } from './cache.ts';
+import { answerTo } from './answer.ts';
+import { keyOf, openTmdbCache } from './cache.ts';
 import { GAP_MS, pause, type TmdbClient, type TmdbFailure } from './client.ts';
 import { checkGenres } from './genres.ts';
-import { countedRating, lookUp } from './look-up.ts';
+import { countedRating, lookUp, type TmdbFacts } from './look-up.ts';
 import { isNight } from './night.ts';
-import { createPlan, plannedOf, type Plan, type PlannedQuestion } from './plan.ts';
-import { questionOf } from './question.ts';
+import {
+  createPlan,
+  plannedOf,
+  RANKS,
+  type Plan,
+  type PlannedQuestion,
+  type RankCounts,
+} from './plan.ts';
+import { questionsOf, type TmdbQuestion } from './question.ts';
 
 const STRETCH_MS = 60 * 60_000;
-/** Facts that old are asked again, and don't go into a file any more: 180 days is the end of all. */
-const AGAIN_DAYS = 150;
 /** What a stretch can ask at the most. */
 const MOST_QUESTIONS = STRETCH_MS / GAP_MS;
 
@@ -48,6 +57,8 @@ export interface StretchOrder {
   /** Of this pass so far: the keys (cache.ts) of what failed, never asked again in it. */
   readonly failed: readonly string[];
   readonly failuresInRow: number;
+  /** The last of them, when TMDB said to wait each time. */
+  readonly waitsInRow: number;
 }
 
 type StretchWhy =
@@ -57,14 +68,17 @@ type StretchWhy =
   | 'hour'
   /** TMDB asked for a long wait. */
   | 'wait'
+  /** Five in a row: the way to TMDB may be cut. */
   | 'failures'
+  /** Five in a row, and each of them was TMDB's word to wait. */
+  | 'limited'
   | 'refused'
   /** The cache can't be saved: whatever is asked is lost. */
   | 'disk'
   | 'stopped';
 
-/** For the log: numbers, never a title. */
-export interface StretchCounts extends LackCounts {
+/** For the log: numbers, never a title. `asked` and `matched` are also there by rank (plan.ts). */
+export interface StretchCounts extends LackCounts, RankCounts {
   readonly files: number;
   readonly written: number;
   /** Made before the numbers were in the files: left for their next build. */
@@ -78,8 +92,13 @@ export interface StretchCounts extends LackCounts {
   ownNumber: number;
   byTitle: number;
   matched: number;
-  /** By title: those that took a second request, in French. */
+  /** By title: those that took a second search, in French. */
   secondLanguage: number;
+  /** By title: films asked about once more, for their countries. */
+  forCountry: number;
+  /** By title, because TMDB doesn't confirm the provider's number; then those of them that were found. */
+  afterNumber: number;
+  foundAfterNumber: number;
   failed: number;
   left: number;
   genresUnknown?: number;
@@ -92,6 +111,7 @@ export interface StretchEnd {
   readonly waitMs?: number;
   readonly failed: readonly string[];
   readonly failuresInRow: number;
+  readonly waitsInRow: number;
   readonly counts: StretchCounts;
 }
 
@@ -112,25 +132,32 @@ export interface StretchDeps {
   readonly onProblem: (indexId: IndexId, problem: FileProblem) => void;
 }
 
-const fillingOf = (cached: ReturnType<TmdbCache['get']>): Filling | undefined => {
-  const facts = cached?.facts ?? undefined;
-  return facts && { genres: facts.genres, years: facts.year, ratings: countedRating(facts) };
-};
+const noRankCounts = (): RankCounts =>
+  Object.fromEntries(
+    RANKS.flatMap((rank) => [`${rank}Asked`, `${rank}Found`].map((name) => [name, 0])),
+  ) as RankCounts;
+
+const fillingOf = (facts: TmdbFacts): Filling => ({
+  genres: facts.genres,
+  years: facts.year,
+  ratings: countedRating(facts),
+});
 
 /** The host in a name was the provider's own (`hostHider`): such a name says nothing of a film. */
-const isAskable = ({ item, isAdult }: LackingTitle): boolean =>
+const isAskable = ({ item, isAdult }: FileTitle): boolean =>
   !isAdult && !item.name.includes(SOURCE_HOST) && !item.title.includes(SOURCE_HOST);
 
 export async function runStretch(order: StretchOrder, deps: StretchDeps): Promise<StretchEnd> {
   const { clock, client, signal, unbroken } = deps;
   const from = clock.monotonic();
   const failed = new Set(order.failed);
-  let failuresInRow = order.failuresInRow;
+  let { failuresInRow, waitsInRow } = order;
   /** TMDB's own word, on the clock that never goes back. */
   let notBefore = -Infinity;
   const written = new Set<IndexId>();
   const counts = {
     ...noLackCounts(),
+    ...noRankCounts(),
     withoutNumbers: 0,
     requests: 0,
     kb: 0,
@@ -140,6 +167,9 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     byTitle: 0,
     matched: 0,
     secondLanguage: 0,
+    forCountry: 0,
+    afterNumber: 0,
+    foundAfterNumber: 0,
     failed: 0,
     left: 0,
   } as Omit<StretchCounts, 'files' | 'written'>;
@@ -149,20 +179,16 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
 
   /** Each file, with what the cache knows; what it doesn't know goes into the plan. */
   async function look(plan?: Plan): Promise<void> {
-    const year = new Date(now()).getFullYear();
     const isAgainTime = isNight(now());
-    const known = (title: LackingTitle): Filling | undefined => {
+    const known = (title: FileTitle): Filling | undefined => {
       if (!isAskable(title)) return undefined;
-      const question = questionOf(title.item, title.categoryTags);
-      if (question === null) return undefined;
-      const cached = cache.get(question);
-      const age = cached?.ageDays;
-      if (age !== undefined && age < AGAIN_DAYS) return fillingOf(cached);
-      const key = plan && keyOf(question);
-      if (key !== undefined && !failed.has(key) && (age === undefined || isAgainTime)) {
-        plan?.add(plannedOf(title, question, key, year, age));
+      const questions = questionsOf(title.item, title.categoryTags);
+      const { facts, next } = answerTo(questions, cache);
+      if (plan !== undefined && next !== undefined && (next.why !== 'again' || isAgainTime)) {
+        const key = keyOf(next.question);
+        if (!failed.has(key)) plan.add(plannedOf(title, questions, next, key));
       }
-      return undefined;
+      return facts && fillingOf(facts);
     };
     const ofAll = noLackCounts();
     counts.withoutNumbers = 0;
@@ -191,35 +217,78 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     if (failure.code === 'refused') return 'refused';
     counts.failed += 1;
     failuresInRow += 1;
+    waitsInRow = failure.code === 'limited' ? waitsInRow + 1 : 0;
     const wait = failure.code === 'limited' ? failure.waitMs : 0;
     // Before anything ends the stretch: the next one has another client, which knows of no wait.
     if (wait > 0) notBefore = clock.monotonic() + wait;
-    if (failuresInRow >= MOST_FAILURES) return 'failures';
+    if (failuresInRow >= MOST_FAILURES) {
+      return waitsInRow >= MOST_FAILURES ? 'limited' : 'failures';
+    }
     if (wait > LONGEST_PAUSE_MS) return 'wait';
     await pause(clock, Math.max(AFTER_FAILURE_MS, wait), signal);
     return undefined;
   }
 
-  async function askOne(
+  /** One answer, kept; the failure that there was in its place, or why nothing more is asked. */
+  async function askAbout(
     client: TmdbClient,
-    { key, question }: PlannedQuestion,
-  ): Promise<StretchWhy | undefined> {
-    const before = client.sent().requests;
-    const answer = await lookUp(client, question, signal);
+    question: TmdbQuestion,
+    rank: PlannedQuestion['rank'],
+  ): Promise<{ readonly facts: TmdbFacts | null } | { readonly why: StretchWhy | undefined }> {
+    let searches = 0;
+    let others = 0;
+    const counting: Pick<TmdbClient, 'get'> = {
+      get(path, params, until) {
+        if (path.startsWith('search/')) searches += 1;
+        else others += 1;
+        return client.get(path, params, until);
+      },
+    };
+    const answer = await lookUp(counting, question, signal);
     if (!answer.ok) {
       const why = await onFailure(answer.error);
-      if (why !== 'stopped' && why !== 'refused') failed.add(key);
-      return why;
+      if (why !== 'stopped' && why !== 'refused') failed.add(keyOf(question));
+      return { why };
     }
     failuresInRow = 0;
-    cache.set(question, answer.value);
-    const isMatch = answer.value !== null;
+    waitsInRow = 0;
+    const facts = answer.value;
+    cache.set(question, facts);
     const isByNumber = 'number' in question.by;
     counts.asked += 1;
+    counts[`${rank}Asked`] += 1;
     counts[isByNumber ? 'byNumber' : 'byTitle'] += 1;
-    if (isMatch) counts.matched += 1;
-    if (isMatch && isByNumber) counts.ownNumber += 1;
-    if (!isByNumber && client.sent().requests - before > 1) counts.secondLanguage += 1;
+    if (facts !== null) {
+      counts.matched += 1;
+      counts[`${rank}Found`] += 1;
+      if (isByNumber) counts.ownNumber += 1;
+    }
+    if (searches > 1) counts.secondLanguage += 1;
+    if (!isByNumber && others > 0) counts.forCountry += 1;
+    return { facts };
+  }
+
+  /** A copy of the title without a number, or with a wrong one, may have asked it in this stretch. */
+  const isToAsk = (question: TmdbQuestion): boolean =>
+    answerTo([question], cache).next !== undefined && !failed.has(keyOf(question));
+
+  /** By the number, then at once by the name when that finds nothing: else a stretch more would. */
+  async function askOne(
+    client: TmdbClient,
+    { question, otherwise, why, rank }: PlannedQuestion,
+  ): Promise<StretchWhy | undefined> {
+    if (!isToAsk(question)) return undefined;
+    let isAfterNumber = why === 'unconfirmed' && !('number' in question.by);
+    let answer = await askAbout(client, question, rank);
+    if ('why' in answer) return answer.why;
+    if (answer.facts === null && otherwise !== undefined && isToAsk(otherwise)) {
+      if (signal.aborted) return 'stopped';
+      isAfterNumber = true;
+      answer = await askAbout(client, otherwise, rank);
+      if ('why' in answer) return answer.why;
+    }
+    if (isAfterNumber) counts.afterNumber += 1;
+    if (isAfterNumber && answer.facts !== null) counts.foundAfterNumber += 1;
     return undefined;
   }
 
@@ -270,7 +339,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     why,
     ...(waitMs > 0 ? { waitMs } : {}),
     failed: [...failed],
-    failuresInRow,
+    ...{ failuresInRow, waitsInRow },
     counts: { ...counts, files: order.indexes.length, written: written.size },
   };
 }

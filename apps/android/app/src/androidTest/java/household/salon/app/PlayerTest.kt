@@ -84,7 +84,8 @@ class PlayerTest : InTheApp() {
         playing(seq)
         assertEquals(true, js("time.durationSec === undefined && time.buffered === undefined"))
         tell("release", seq = seq)
-        eventually("all closed") { panel.open == 0 }
+        eventually("the last is released") { heard().endsWith("player.released $seq") }
+        assertEquals(0, panel.open)
         assertEquals((1..seq).joinToString(",") { "player.released $it" }, heard().split(",").filter { it.contains("released") }.joinToString(","))
     }
 
@@ -101,7 +102,8 @@ class PlayerTest : InTheApp() {
         oneAtATime()
         assertEquals(1, panel.open)
         tell("release", seq = 11)
-        eventually("the last is closed") { panel.open == 0 }
+        eventually("the last is released") { heard().endsWith("player.released 11") }
+        assertEquals(0, panel.open)
         val said = heard().split(",")
         val (ends, words) = said.withIndex().partition { it.value.startsWith("player.released") }
         // Once each. One that never opened is released as it is replaced, maybe before an older one.
@@ -304,6 +306,12 @@ class PlayerTest : InTheApp() {
         }
         tell("release")
         eventually("nothing of it is left") { look { it.stage.visibility == View.GONE } }
+
+        // After a player that hung: another surface, in the same place.
+        look { it.stage.renew() }
+        load(2, "movie/vod.mp4")
+        playing(2)
+        assertEquals(0, look { it.stage.indexOfChild(it.stage.surface) })
     }
 
     @Test

@@ -37,7 +37,7 @@ const undo: (() => unknown)[] = [];
 beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), 'salon-run-stretch-'));
   dir = join(base, 'index');
-  cacheFile = join(base, 'tmdb', 'answers.bin');
+  cacheFile = join(base, 'tmdb', 'titles.bin');
   for (const folder of ['index', 'tmdb']) mkdirSync(join(base, folder));
   files = createIndexFiles({ dir, budgetBytes: 1024 ** 3, now: Date.now });
 });
@@ -88,6 +88,7 @@ const answering =
 
 const order = () => ({
   ...{ dir, cacheFile, indexes: [A], checkGenres: false, failed: [], failuresInRow: 0 },
+  waitsInRow: 0,
   token: TOKEN as string | undefined,
 });
 

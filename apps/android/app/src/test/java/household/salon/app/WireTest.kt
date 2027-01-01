@@ -135,8 +135,20 @@ class WireTest {
         }
         cut(wires.last())
         assertFalse(ear.heard.contains("/home"))
-        // From home it may go anywhere: a tuner on the shelf is led out, and a home one stays.
-        wire("${ear.address}/to?$public/there").line().open(part(0))
+    }
+
+    @Test
+    fun `from home it may go anywhere, and again at each try`() {
+        // A tuner on the shelf, which leads out. A film with its index at the end asks twice at once.
+        val line = wire("${ear.address}/to?http://localhost:${ear.port}/there").line()
+        repeat(2) {
+            line.open(part(0))
+            line.close()
+        }
+        assertEquals(2, ear.heard.count { it == "/there" })
+        // What comes from there still doesn't lead home.
+        assertThrows(HttpDataSourceException::class.java) { line.open(part(0, Uri.parse("${ear.address}/home"))) }
+        assertFalse(ear.heard.contains("/home"))
     }
 
     @Test
@@ -154,6 +166,23 @@ class WireTest {
         assertEquals(0, panel.open)
         assertThrows(HttpDataSourceException::class.java) { wire.line().open(part(0)) }
         assertEquals(1, panel.asked.size)
+    }
+
+    @Test
+    fun `a player that hangs and never closes its line doesn't keep the place for ever`() {
+        val stuck = wireTo("live", endless = true)
+        stuck.line().open(part(0))
+        assertEquals(1, panel.open)
+        val done = CountDownLatch(1)
+        stuck.cut { done.countDown() }
+        assertFalse(done.await(2, TimeUnit.SECONDS))
+        assertTrue(done.await(3, TimeUnit.SECONDS))
+        assertEquals(0, panel.open)
+        wireTo("movie").line().open(part(0))
+        assertEquals("${panel.overlaps}", 1, panel.most)
+        // And it opens nothing more, should it wake up.
+        assertThrows(HttpDataSourceException::class.java) { stuck.line().open(part(0)) }
+        assertEquals(listOf("live/film", "movie/film"), panel.asked.toList())
     }
 
     @Test
