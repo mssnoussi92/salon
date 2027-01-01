@@ -4,7 +4,8 @@
 // stays visible through its fade, so on main a tap 120 ms after they hid pressed Pause); the
 // controls a side tap has just shown leave the next tap to the picture while a slow double-tap may
 // still come, then take taps again; keys move the focus as before. The double-tap's plain arrow points the way the head went in both
-// writing directions (CHORE-PLAYER-13). Placeholders only.
+// writing directions (CHORE-PLAYER-13). The keys at the top stand clear of the system's bar. Placeholders
+// only.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
@@ -194,6 +195,37 @@ describe('the double-tap’s arrow (CHORE-PLAYER-13)', () => {
         expect(arrowAfter(right, 350)).toBe(true);
       } finally {
         document.documentElement.removeAttribute('dir');
+      }
+    });
+  }
+});
+
+describe('the keys at the top, under the system’s bar', () => {
+  const INSET = 48;
+  /** From the window's edge to each key of the top row, shown and settled. */
+  const tops = (p: Player): number[] =>
+    [...p.host.querySelectorAll(`.${styles.top ?? 'none'} button`)].map(
+      (key) => key.getBoundingClientRect().top,
+    );
+
+  for (const [layout, width, height] of [
+    ['upright', 412, 915],
+    ['side', 915, 412],
+    ['fold', 884, 1104],
+    ['turned', 1104, 884],
+  ] as const) {
+    it(`${layout} ${String(width)}×${String(height)}: as far from it as from the edge where there is none`, async () => {
+      const p = await film('touch', width, height);
+      expect(p.host.querySelector('[data-layout]')?.getAttribute('data-layout')).toBe(layout);
+      const without = tops(p);
+      expect(without.length).toBeGreaterThan(0);
+      document.documentElement.style.setProperty('--safe-area-top', `${String(INSET)}px`);
+      try {
+        expect(tops(p)).toEqual(without.map((top) => top + INSET));
+        const close = p.button(playerEn['player.close']);
+        expect(reached(close)).toBe(close);
+      } finally {
+        document.documentElement.style.removeProperty('--safe-area-top');
       }
     });
   }
