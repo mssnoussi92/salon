@@ -245,9 +245,10 @@ class PlayerTest : InTheApp() {
         channel(7)
         playing(7)
         // The same page again, while the stream plays; its loads count from 1.
-        page().web.let { web -> web.post { web.reload() } }
+        reload()
         eventually("closed after a reload") { panel.open == 0 }
-        openAndGreet()
+        listen()
+        hello()
         channel(1)
         playing(1)
         // A page that says hello twice, without Android's word between them.
