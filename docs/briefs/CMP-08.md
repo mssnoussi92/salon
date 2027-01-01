@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design) |
+| Status | In progress (PR 1, the design: #269, approved; PR 2: the cache, the match, the order) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -23,7 +23,7 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 - **K4** No record of either file is older than 180 days after a night, whatever the key's state; taking the key away deletes both files.
 - **K5** A number that isn't confirmed (another title, a year two away, a 404) leads to a search by name when the title has a year, by the same rule as without a number. The two answers are remembered apart, so a second copy without a number costs nothing.
 - **K6** With a number, a year one beside the title's is accepted, and then only when the whole titles are the same: `Gala Night 2023` isn't `Gala Night 2024`.
-- **K7** The order: the title's own year is 2020 or later (films and series together, newest added first); then a number that isn't confirmed; then the rest, newest added first; at night only, what was asked 150 days ago. A pass that is stopped goes on where it was.
+- **K7** The order: the title's own year is 2020 or later (films and series together, newest added first); then a number that isn't confirmed; then the rest, newest added first; at night only, what was asked 150 days ago. A pass that is stopped goes on where it was. The log counts the answers of each step, and those that said something, so that the order can be judged.
 
 *The index (PR 3)*
 - **K8** `originOf`: each language of ADR-0024's table gives its one group; the regions, two regions, the Gulf beside another, a country outside the Arab world, no country, no language.

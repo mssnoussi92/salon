@@ -336,7 +336,9 @@ const REASONS = [
 const LOGGED = [
   ...['titles', 'withNumber', 'noGenre', 'noYear', 'noRating', 'filled', 'requests', 'asked'],
   ...['byNumber', 'ownNumber', 'byTitle', 'matched', 'secondLanguage', 'forCountry'],
-  ...['afterNumber', 'foundAfterNumber', 'failed', 'left'],
+  ...['afterNumber', 'foundAfterNumber', 'recentAsked', 'recentFound', 'unconfirmedAsked'],
+  ...['unconfirmedFound', 'othersAsked', 'othersFound', 'againAsked', 'againFound'],
+  ...['failed', 'left'],
 ];
 const MOST_LOG_LINES = 60;
 

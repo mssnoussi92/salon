@@ -62,21 +62,22 @@ const films = (count: number, more: Partial<ItemSummary> = {}): ItemSummary[] =>
   Array.from({ length: count }, (_, at) => film(at + 1, more));
 
 /** `answers.bin` as the release before wrote it (cache.test.ts has its bytes): comedies, asked today. */
-function fileOfBefore(found: readonly ItemSummary[]): Buffer {
+function fileOfBefore(found: readonly ItemSummary[], nothing: readonly ItemSummary[] = []): Buffer {
+  const all = [...found, ...nothing];
   const records = Buffer.concat(
-    found.map((title) => {
+    all.map((title) => {
       const [question] = questionsOf(title, []);
       if (question === undefined) throw new Error('no question');
       const record = Buffer.alloc(16);
       Buffer.from(keyOf(question), 'base64url').copy(record);
       record.writeUInt16LE(Math.floor(clock.now() / DAY), 8);
       record.writeUInt16LE(0b100, 10);
-      record.set([1, 127, 72, 6], 12);
+      record.set(found.includes(title) ? [1, 127, 72, 6] : [2], 12);
       return record;
     }),
   );
   const header = Buffer.from('SALTMDB1--------');
-  header.writeUInt32LE(found.length, 8);
+  header.writeUInt32LE(all.length, 8);
   header.writeUInt32LE(crc32(records), 12);
   return Buffer.concat([header, records]);
 }
@@ -155,6 +156,8 @@ describe('a stretch', () => {
       ...{ files: 1, written: 1, withoutNumbers: 0, requests: 4, kb: 4 },
       ...{ asked: 4, byNumber: 4, ownNumber: 4, byTitle: 0, matched: 4, secondLanguage: 0 },
       ...{ forCountry: 0, afterNumber: 0, foundAfterNumber: 0, failed: 0, left: 0 },
+      ...{ recentAsked: 4, recentFound: 4, unconfirmedAsked: 0, unconfirmedFound: 0 },
+      ...{ othersAsked: 0, othersFound: 0, againAsked: 0, againFound: 0 },
     });
     expect(await withGenre()).toBe(4);
   });
@@ -218,6 +221,31 @@ describe('a stretch', () => {
     const { client } = tmdb({ all: [arabic, invented(2)] });
     expect((await stretch(client)).counts).toMatchObject({
       ...{ asked: 2, requests: 3, forCountry: 1, secondLanguage: 0 },
+    });
+  });
+
+  it('counts the answers of each step of the order, so that it can be judged (K7)', async () => {
+    const old = { ...invented(4), date: '1998-03-01' };
+    const wrong = { tmdbId: 2_000_000_099 };
+    const unconfirmed = item('movie', '6', 'Larkhollow Part 4', {
+      year: 1998,
+      tmdbId: 2_000_000_098,
+    });
+    await putIndex(files, A, [
+      film(1),
+      item('movie', '2', 'Nobody Knows It', { year: 2026 }),
+      item('movie', '4', 'Larkhollow Part 4', { year: 1998, tmdbId: 2_000_000_004 }),
+      item('movie', '5', 'Larkhollow Part 5', { ...wrong, year: 1998 }),
+      unconfirmed,
+    ]);
+    writeFileSync(join(cacheFile, '..', 'answers.bin'), fileOfBefore([], [unconfirmed]));
+    const { client } = tmdb({ all: [invented(1), old] });
+    const { counts } = await stretch(client);
+    expect(counts).toMatchObject({
+      ...{ recentAsked: 2, recentFound: 1 },
+      // By its number, whose rule is another one since, then by its name.
+      ...{ unconfirmedAsked: 2, unconfirmedFound: 1 },
+      ...{ othersAsked: 3, othersFound: 1, againAsked: 0, asked: 7, matched: 3 },
     });
   });
 

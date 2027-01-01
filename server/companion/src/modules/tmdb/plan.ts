@@ -7,8 +7,10 @@ import { yearByte } from '../search-index/facts.ts';
 import type { NextQuestion } from './answer.ts';
 import type { TmdbQuestion } from './question.ts';
 
-const RANKS = ['recent', 'unconfirmed', 'others', 'again'] as const;
+export const RANKS = ['recent', 'unconfirmed', 'others', 'again'] as const;
 type Rank = (typeof RANKS)[number];
+/** For the log: the answers of each of them, and those of these that say something of the title. */
+export type RankCounts = Record<`${Rank}Asked` | `${Rank}Found`, number>;
 
 export interface PlannedQuestion {
   readonly key: string;

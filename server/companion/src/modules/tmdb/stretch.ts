@@ -25,7 +25,14 @@ import { GAP_MS, pause, type TmdbClient, type TmdbFailure } from './client.ts';
 import { checkGenres } from './genres.ts';
 import { countedRating, lookUp, type TmdbFacts } from './look-up.ts';
 import { isNight } from './night.ts';
-import { createPlan, plannedOf, type Plan, type PlannedQuestion } from './plan.ts';
+import {
+  createPlan,
+  plannedOf,
+  RANKS,
+  type Plan,
+  type PlannedQuestion,
+  type RankCounts,
+} from './plan.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
 
 const STRETCH_MS = 60 * 60_000;
@@ -65,8 +72,8 @@ type StretchWhy =
   | 'disk'
   | 'stopped';
 
-/** For the log: numbers, never a title. */
-export interface StretchCounts extends LackCounts {
+/** For the log: numbers, never a title. `asked` and `matched` are also there by rank (plan.ts). */
+export interface StretchCounts extends LackCounts, RankCounts {
   readonly files: number;
   readonly written: number;
   /** Made before the numbers were in the files: left for their next build. */
@@ -119,6 +126,11 @@ export interface StretchDeps {
   readonly onProblem: (indexId: IndexId, problem: FileProblem) => void;
 }
 
+const noRankCounts = (): RankCounts =>
+  Object.fromEntries(
+    RANKS.flatMap((rank) => [`${rank}Asked`, `${rank}Found`].map((name) => [name, 0])),
+  ) as RankCounts;
+
 const fillingOf = (facts: TmdbFacts): Filling => ({
   genres: facts.genres,
   years: facts.year,
@@ -139,6 +151,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   const written = new Set<IndexId>();
   const counts = {
     ...noLackCounts(),
+    ...noRankCounts(),
     withoutNumbers: 0,
     requests: 0,
     kb: 0,
@@ -211,6 +224,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   async function askAbout(
     client: TmdbClient,
     question: TmdbQuestion,
+    rank: PlannedQuestion['rank'],
   ): Promise<{ readonly facts: TmdbFacts | null } | { readonly why: StretchWhy | undefined }> {
     let searches = 0;
     let others = 0;
@@ -232,9 +246,13 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     cache.set(question, facts);
     const isByNumber = 'number' in question.by;
     counts.asked += 1;
+    counts[`${rank}Asked`] += 1;
     counts[isByNumber ? 'byNumber' : 'byTitle'] += 1;
-    if (facts !== null) counts.matched += 1;
-    if (facts !== null && isByNumber) counts.ownNumber += 1;
+    if (facts !== null) {
+      counts.matched += 1;
+      counts[`${rank}Found`] += 1;
+      if (isByNumber) counts.ownNumber += 1;
+    }
     if (searches > 1) counts.secondLanguage += 1;
     if (!isByNumber && others > 0) counts.forCountry += 1;
     return { facts };
@@ -247,16 +265,16 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   /** By the number, then at once by the name when that finds nothing: else a stretch more would. */
   async function askOne(
     client: TmdbClient,
-    { question, otherwise, why }: PlannedQuestion,
+    { question, otherwise, why, rank }: PlannedQuestion,
   ): Promise<StretchWhy | undefined> {
     if (!isToAsk(question)) return undefined;
     let isAfterNumber = why === 'unconfirmed' && !('number' in question.by);
-    let answer = await askAbout(client, question);
+    let answer = await askAbout(client, question, rank);
     if ('why' in answer) return answer.why;
     if (answer.facts === null && otherwise !== undefined && isToAsk(otherwise)) {
       if (signal.aborted) return 'stopped';
       isAfterNumber = true;
-      answer = await askAbout(client, otherwise);
+      answer = await askAbout(client, otherwise, rank);
       if ('why' in answer) return answer.why;
     }
     if (isAfterNumber) counts.afterNumber += 1;
