@@ -72,7 +72,8 @@ export const factOf = (
 /**
  * The one place where a fact comes from elsewhere than the title: it fills what is 0, and changes
  * nothing that is there. In this order, each after the one before: the title itself (`factOf`), the
- * names of its lists (list-facts.ts), and TMDB (`CMP-06`, on a finished file: fill-file.ts).
+ * names of its lists (list-facts.ts), and TMDB (`CMP-06`, on a finished file: fill-file.ts, where its
+ * year goes before a list's).
  */
 export const filledFrom = (
   own: TitleFact,

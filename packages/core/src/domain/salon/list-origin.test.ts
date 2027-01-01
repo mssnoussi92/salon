@@ -10,26 +10,26 @@ const said = (name: string, kind: 'movie' | 'series' = 'movie'): string => {
   const { groups, places } = originOfList(name, kind);
   return [groups.join(' '), places.join(' ')].filter((text) => text !== '').join(': ');
 };
-const all = (names: Readonly<Record<string, string>>, kind?: 'movie' | 'series') => {
-  const read = Object.keys(names).map((name) => [name, said(name, kind)]);
-  expect(Object.fromEntries(read)).toEqual(names);
-};
+/** The same names, each with what it says: to compare with what it should. */
+const read = (names: Readonly<Record<string, string>>) =>
+  Object.fromEntries(Object.keys(names).map((name) => [name, said(name)]));
 
 describe('a list (K9)', () => {
   it('says Arabic, French and English as its language tags do', () => {
-    all({
+    const names = {
       'AR | ACTION': 'ar',
       'FR | ACTION': 'fr',
       'EN | ACTION': 'en',
       'MULTI | FR | EN': 'fr en',
       'DE | ACTION': 'other',
       ACTION: '',
-    });
-    all({ 'Ramadan 2026': 'ar' }, 'series');
+    };
+    expect(read(names)).toEqual(names);
+    expect(said('Ramadan 2026', 'series')).toBe('ar');
   });
 
   it('says Turkish, Asian, Indian and Spanish, whatever language one watches it in', () => {
-    all({
+    const names = {
       'TR | ACTION': 'turkish',
       'AR | Turkish': 'turkish',
       'FR | Turkish': 'turkish',
@@ -42,11 +42,12 @@ describe('a list (K9)', () => {
       'FR | Latino': 'spanish',
       'FR | Italian': 'other',
       'AR | هوليوود': 'en',
-    });
+    };
+    expect(read(names)).toEqual(names);
   });
 
   it('says by a country where its films are from, and which Arab one', () => {
-    all({
+    const names = {
       'Films Egypt': 'ar: egypt',
       'AR | أفلام مصرية': 'ar: egypt',
       'TN | ACTION': 'ar: tunisia',
@@ -57,11 +58,12 @@ describe('a list (K9)', () => {
       'Films USA': 'en',
       'Films France': 'fr',
       'AR | Korea': 'asian',
-    });
+    };
+    expect(read(names)).toEqual(names);
   });
 
   it('is never Arabic when it is subtitled, dubbed or foreign (OD-34), nor French with subtitles', () => {
-    all({
+    const names = {
       'AR | Subtitled': '',
       'أفلام مترجمة': '',
       'أفلام مدبلجة': '',
@@ -71,7 +73,8 @@ describe('a list (K9)', () => {
       'FR | VOSTFR': '',
       'EN | Arabic Sub': 'en',
       'مسلسلات تركية مدبلجة': 'turkish',
-    });
+    };
+    expect(read(names)).toEqual(names);
   });
 });
 

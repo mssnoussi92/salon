@@ -1,5 +1,5 @@
-// What share of the films and series TMDB recognises, from what the companion has on the disk already
-// (CMP-06, US-72): its index files and TMDB's answers. The orchestrator runs it once in the container,
+// What share of the films and series TMDB recognises, and how many were made where and when (CMP-08),
+// from what the companion has on the disk already (CMP-06, US-72): its index files and TMDB's answers. The orchestrator runs it once in the container,
 // through infra/bin/tmdb-share.sh; tmdb-share-build.ts makes one file of it.
 //
 //   node --permission --allow-fs-read=<indexes> --allow-fs-read=<titles.bin> \
@@ -21,14 +21,25 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import {
   ADULT_KEYWORD_RULES,
+  ARAB_PLACES,
+  arabPlaceOf,
   isAdultCategory,
   LANG_TAGS,
+  NO_ORIGIN,
+  ORIGIN_GROUPS,
+  originFrom,
+  originOf,
   readCategory,
   titleFactsOf,
+  type ArabPlace,
   type ItemSummary,
   type LangTag,
+  type Origin,
+  type OriginGroup,
+  type SmartKind,
 } from '@salon/core/domain';
 import { SOURCE_HOST } from '@salon/core/search';
+import { someOf, yearByte } from '../src/modules/search-index/facts.ts';
 import {
   bytesAt,
   check,
@@ -40,6 +51,7 @@ import {
   POSITIONS_AT,
   sum,
 } from '../src/modules/search-index/index-file.ts';
+import { listFactsAmong } from '../src/modules/search-index/list-facts.ts';
 import {
   FILLED,
   itemOf,
@@ -47,12 +59,13 @@ import {
   type FileHeader,
   type ItemRow,
 } from '../src/modules/search-index/rows.ts';
+import { listOriginsAmong, originBits } from '../src/modules/search-index/title-origins.ts';
 import { answerTo } from '../src/modules/tmdb/answer.ts';
 import { CACHE_FILES, openTmdbCache, type TmdbCache } from '../src/modules/tmdb/cache.ts';
+import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
 import { questionsOf, type TmdbQuestion } from '../src/modules/tmdb/question.ts';
 
 /** As fill-file.ts writes them in `FILLED`; tmdb-share.test.ts compares them with a file it filled. */
-const FILLED_YEAR = 2;
 const FILLED_GENRE = 4;
 const FILLED_RATING = 1;
 
@@ -85,17 +98,73 @@ const addTo = (tally: Tally, bits: number, times = 1): void => {
   tally.set(bits, (tally.get(bits) ?? 0) + times);
 };
 
+/** Who says a title's year, the surest first (ADR-0024 §1.2). */
+const YEAR_FROM = ['own', 'tmdb', 'list', 'nobody'] as const;
+/** Where and when a title was made, as fill-file.ts puts it into a file. */
+interface Made {
+  /** `originBits` of what TMDB says, then of what the lists say in its place, then the flags. */
+  readonly origin: number;
+  /** The place in `YEAR_FROM`, then the year's byte. */
+  readonly year: number;
+}
+const ORIGIN_BITS = ORIGIN_GROUPS.length + ARAB_PLACES.length;
+const FLAG = {
+  /** Made in Arabic, by TMDB: a Gulf country beside another Arab one, so not in that region. */
+  gulfMoved: 1 << (2 * ORIGIN_BITS),
+  /** An Arab country beside one outside the Arab world. */
+  besideOutside: 1 << (2 * ORIGIN_BITS + 1),
+  /** A country of a region beside an Arab one of no region. */
+  besideNoRegion: 1 << (2 * ORIGIN_BITS + 2),
+} as const;
+
 /** Of one index, or of all. */
 interface Measured {
   /** By a hash of the kind, the words and the year: no name stays in memory. */
   readonly titles: Map<number, number>;
+  readonly origins: Map<number, number>;
+  readonly years: Map<number, number>;
   readonly copies: Tally;
   adult: number;
 }
-const nothingYet = (): Measured => ({ titles: new Map(), copies: new Map(), adult: 0 });
-const addTitle = ({ titles }: Measured, key: number, bits: number): void => {
-  titles.set(key, (titles.get(key) ?? 0) | bits);
-};
+const nothingYet = (): Measured => ({
+  ...{ titles: new Map(), origins: new Map(), years: new Map(), copies: new Map() },
+  adult: 0,
+});
+function addTitle(to: Measured, key: number, bits: number, { origin, year }: Made): void {
+  to.titles.set(key, (to.titles.get(key) ?? 0) | bits);
+  to.origins.set(key, (to.origins.get(key) ?? 0) | origin);
+  to.years.set(key, Math.min(to.years.get(key) ?? Infinity, year));
+}
+
+/** What the rules of ADR-0024 §1.1 did with the countries of a title in Arabic. */
+function flagsOf(countries: readonly string[]): number {
+  const places = countries.map(arabPlaceOf);
+  const arab = new Set(places.filter((place) => place !== undefined));
+  const hasRegion = [...arab].some((place) => place !== 'elsewhere');
+  return (
+    (arab.has('gulf') && arab.size > 1 ? FLAG.gulfMoved : 0) |
+    (arab.size > 0 && places.includes(undefined) ? FLAG.besideOutside : 0) |
+    (hasRegion && arab.has('elsewhere') ? FLAG.besideNoRegion : 0)
+  );
+}
+
+function originIn(facts: TmdbFacts | null | undefined, lists: Origin): number {
+  const said = facts ? originOf(facts.language, facts.countries) : NO_ORIGIN;
+  const { groups, places } = originFrom(said, lists);
+  // The lists may say the place alone.
+  const ofLists: Origin = {
+    groups: said.groups.length > 0 ? [] : groups,
+    places: said.places.length > 0 ? [] : places,
+  };
+  const flags = facts && said.groups.includes('ar') ? flagsOf(facts.countries) : 0;
+  return originBits(said) | (originBits(ofLists) << ORIGIN_BITS) | flags;
+}
+
+function yearIn(own: number, facts: TmdbFacts | null | undefined, list: number): number {
+  const years = [own, facts?.year ?? 0, list];
+  const from = years.findIndex((year) => year > 0);
+  return from < 0 ? years.length << 8 : (from << 8) | (years[from] as number);
+}
 
 /** None too for a name that hides the provider's host, as in stretch.ts. */
 function askable(item: ItemSummary, tags: readonly LangTag[]): readonly TmdbQuestion[] {
@@ -103,7 +172,16 @@ function askable(item: ItemSummary, tags: readonly LangTag[]): readonly TmdbQues
   return isHidden ? [] : questionsOf(item, tags);
 }
 
-function stateOf(questions: readonly TmdbQuestion[], cache: TmdbCache, lacks: boolean): number {
+/** Whatever its age: one of more than 150 days is still there. */
+const factsIn = (questions: readonly TmdbQuestion[], cache: TmdbCache): TmdbFacts | undefined =>
+  questions.map((question) => cache.get(question)?.facts).find((facts) => !!facts) ?? undefined;
+
+function stateOf(
+  questions: readonly TmdbQuestion[],
+  cache: TmdbCache,
+  facts: TmdbFacts | undefined,
+  lacks: boolean,
+): number {
   const answers = questions.map((question) => cache.get(question));
   if (answers.every((answer) => answer === undefined)) {
     if (!lacks) return BIT.complete;
@@ -113,8 +191,6 @@ function stateOf(questions: readonly TmdbQuestion[], cache: TmdbCache, lacks: bo
     questions[0] !== undefined && 'number' in questions[0].by ? answers[0] : undefined;
   const number =
     ofNumber === undefined ? 0 : ofNumber.facts === null ? BIT.numberNothing : BIT.numberSure;
-  // Whatever its age: one of more than 150 days is still there.
-  const facts = answers.find((answer) => answer !== undefined && answer.facts !== null)?.facts;
   if (facts) return BIT.sure | number | (facts.genres === 0 ? 0 : BIT.tmdbGenre);
   const { next } = answerTo(questions, cache);
   // A number that isn't confirmed is followed by the name.
@@ -176,10 +252,11 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
     const numbers = numbersOf(await listOf(NUMBERS, 4));
     const filled = await listOf(FILLED, 1);
     const ratings = await listOf('ratings', 1);
-    const years = await listOf('years', 1);
     const genres = await listOf('genres', 2);
     const languages = await listOf('languages', 1);
     const categoriesIn = categoriesOf(header);
+    const listFactsOf = listFactsAmong(header.categories);
+    const listOriginOf = listOriginsAmong(header.categories);
 
     let at = 0;
     let blockAt = factsAt + sum(factSizesOf(header));
@@ -202,18 +279,22 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
         const mark = filled[row] as number;
         const has = (list: number, bit: number): boolean => list !== 0 && (mark & bit) === 0;
         const hasRating = has(ratings[row] as number, FILLED_RATING);
-        const hasYear = has(years[row] as number, FILLED_YEAR);
+        const kind = item.kind as SmartKind;
+        const ownYear = yearByte(item.year);
+        const listYear = listFactsOf(kind, item).years;
+        const hasYear = ownYear + listYear > 0;
         const hasGenre = has(genres.readUInt16LE(row * 2), FILLED_GENRE);
         const questions = askable(item, tags);
         const [question] = questions;
         // The question has them already, and reading a name is nearly all the time this takes.
-        const facts = question === undefined ? titleFactsOf(item, tags) : null;
-        const words = question?.words ?? facts?.key ?? item.title;
-        const year = question?.year ?? facts?.year;
+        const named = question === undefined ? titleFactsOf(item, tags) : null;
+        const words = question?.words ?? named?.key ?? item.title;
+        const year = question?.year ?? named?.year;
         const marks = (languages[row] as number) << FIRST_MARK;
+        const facts = factsIn(questions, cache);
         const isArabic = /\p{Script=Arabic}/u.test(item.title);
 
-        let bits = stateOf(questions, cache, !(hasRating && hasYear && hasGenre)) | marks;
+        let bits = stateOf(questions, cache, facts, !(hasRating && hasYear && hasGenre)) | marks;
         if (marks !== 0) bits |= BIT.marked;
         if (item.kind === 'series') bits |= BIT.series;
         if (hasYear && hasGenre) bits |= BIT.yearAndGenre;
@@ -225,7 +306,9 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
         if (tmdbId > 0) bits |= BIT.numbered;
 
         addTo(own.copies, bits);
-        addTitle(own, hashOf(item, words, year), bits);
+        const lists = listOriginOf(kind, item, someOf(LANG_TAGS, languages[row] as number));
+        const made = { origin: originIn(facts, lists), year: yearIn(ownYear, facts, listYear) };
+        addTitle(own, hashOf(item, words, year), bits, made);
       }
     }
     check(at === titles, 'the titles do not add up');
@@ -328,6 +411,121 @@ function tableOf(name: string, tally: Tally): readonly string[] {
   ];
 }
 
+// ---- Where and when they were made (ADR-0024 §1.1, §1.2) ----
+
+const GROUP_NAMES: Readonly<Record<OriginGroup, string>> = {
+  ...{ ar: 'Arabic', fr: 'French', en: 'English', turkish: 'Turkish', asian: 'Asian' },
+  ...{ indian: 'Indian', spanish: 'Spanish', other: 'other' },
+};
+const PLACE_NAMES: Readonly<Record<ArabPlace, string>> = {
+  ...{ egypt: '- Egyptian', tunisia: '- Tunisian', gulf: '- Khaliji' },
+  ...{ levant: '- Syrian, Lebanese', elsewhere: '- other Arab' },
+};
+const NOT_SAID = 'not said';
+const NO_COUNTRY = '- no country said';
+const MANY = { groups: (1 << ORIGIN_GROUPS.length) - 1, all: (1 << ORIGIN_BITS) - 1 } as const;
+
+/** What the rail would file a title under, and who says it. */
+function filed(origin: number) {
+  const tmdb = origin & MANY.all;
+  const lists = (origin >> ORIGIN_BITS) & MANY.all;
+  const byTmdb = (tmdb & MANY.groups) !== 0;
+  const groups = (byTmdb ? tmdb : lists) & MANY.groups;
+  const placesOfTmdb = tmdb >> ORIGIN_GROUPS.length;
+  // One copy may be known by its number, and the other's lists say something else.
+  const isArabic = (groups & 1) !== 0;
+  const placesOfLists = isArabic && placesOfTmdb === 0 ? lists >> ORIGIN_GROUPS.length : 0;
+  return { byTmdb, groups, isArabic, placesOfTmdb, placesOfLists };
+}
+
+interface Counted {
+  /** Each row's titles by TMDB, and by the lists. */
+  readonly rows: Map<string, [tmdb: number, lists: number]>;
+  /** By the name of a year's row, then by the name of a group; `all`, and `not said`. */
+  readonly years: Map<string, Map<string, number>>;
+  readonly yearFrom: number[];
+  readonly flags: Record<keyof typeof FLAG, number>;
+}
+
+const FIRST_YEAR = 2020;
+/** `yearByte` counts from it. */
+const YEAR_BEFORE = 1900 - yearByte(1900);
+const LATER = 'later';
+const NO_YEAR = 'not known';
+function yearRow(byte: number, thisYear: number): string {
+  if (byte === 0) return NO_YEAR;
+  const year = byte + YEAR_BEFORE;
+  if (year > thisYear) return LATER;
+  if (year >= FIRST_YEAR) return String(year);
+  const decade = Math.floor(year / 10) * 10;
+  return `${String(decade)} to ${String(decade + 9)}`;
+}
+function countMade({ titles, origins, years }: Measured, isSeries: boolean, thisYear: number) {
+  const counted: Counted = {
+    ...{ rows: new Map(), years: new Map(), yearFrom: YEAR_FROM.map(() => 0) },
+    flags: { gulfMoved: 0, besideOutside: 0, besideNoRegion: 0 },
+  };
+  const addRow = (name: string, isLists: boolean): void => {
+    const row = counted.rows.get(name) ?? [0, 0];
+    row[isLists ? 1 : 0] += 1;
+    counted.rows.set(name, row);
+  };
+  for (const [key, bits] of titles) {
+    if (has(BIT.series)(bits) !== isSeries) continue;
+    const origin = origins.get(key) as number;
+    const { byTmdb, groups, isArabic, placesOfTmdb, placesOfLists } = filed(origin);
+    const names = someOf(ORIGIN_GROUPS, groups).map((group) => GROUP_NAMES[group]);
+    for (const name of names) addRow(name, !byTmdb);
+    if (names.length === 0) addRow(NOT_SAID, true);
+    for (const place of someOf(ARAB_PLACES, placesOfTmdb)) addRow(PLACE_NAMES[place], false);
+    for (const place of someOf(ARAB_PLACES, placesOfLists)) addRow(PLACE_NAMES[place], true);
+    if (isArabic && (placesOfTmdb | placesOfLists) === 0) addRow(NO_COUNTRY, !byTmdb);
+    for (const flag of Object.keys(FLAG) as (keyof typeof FLAG)[]) {
+      if ((origin & FLAG[flag]) !== 0) counted.flags[flag] += 1;
+    }
+    const year = years.get(key) as number;
+    counted.yearFrom[year >> 8] = (counted.yearFrom[year >> 8] as number) + 1;
+    const name = yearRow(year & 255, thisYear);
+    const row = counted.years.get(name) ?? new Map<string, number>();
+    counted.years.set(name, row);
+    for (const column of ['all', ...(names.length === 0 ? [NOT_SAID] : names)]) {
+      row.set(column, (row.get(column) ?? 0) + 1);
+    }
+  }
+  return counted;
+}
+
+function madeTables(name: string, { rows, years, yearFrom, flags }: Counted): readonly string[] {
+  const places = ARAB_PLACES.map((place) => PLACE_NAMES[place]);
+  const groups = ORIGIN_GROUPS.map((group) => GROUP_NAMES[group]);
+  const [arabic = '', ...others] = groups;
+  const columns = ['all', ...groups, NOT_SAID];
+  // `later` first, then the newest; the years nobody knows last.
+  const inOrder = [...years.keys()].sort((a, b) => {
+    const rank = (row: string): number => (row === LATER ? 0 : row === NO_YEAR ? 2 : 1);
+    return rank(a) - rank(b) || b.localeCompare(a);
+  });
+  const [own = 0, tmdb = 0, list = 0, nobody = 0] = yearFrom;
+  return [
+    '',
+    `== ${name} by where they were made, equal ones counted once`,
+    lineOf(['', 'titles', 'by TMDB', 'by lists']),
+    ...[arabic, ...places, NO_COUNTRY, ...others, NOT_SAID].map((row) => {
+      const [byTmdb, byLists] = rows.get(row) ?? [0, 0];
+      return lineOf([row, sumOf([byTmdb, byLists]), shown(byTmdb), shown(byLists)]);
+    }),
+    `Arabic by TMDB: a Gulf country beside another Arab one, so not under Khaliji ${shown(flags.gulfMoved)}`,
+    `Arabic by TMDB: an Arab country beside one outside the Arab world ${shown(flags.besideOutside)}, a region beside an Arab country of no region ${shown(flags.besideNoRegion)}`,
+    '',
+    `== ${name} by year, and by where they were made`,
+    lineOf(['', ...columns]),
+    ...inOrder.map((row) =>
+      lineOf([row, ...columns.map((column) => shown(years.get(row)?.get(column) ?? 0))]),
+    ),
+    `who says the year: the title ${shown(own)}, TMDB ${shown(tmdb)}, the name of a list ${shown(list)}, nobody ${shown(nobody)}`,
+  ];
+}
+
 const LOG_LINE = 'film database stretch ended';
 const REASONS = [
   ...['done', 'hour', 'wait', 'failures', 'limited', 'refused', 'disk', 'stopped'],
@@ -378,6 +576,8 @@ const LEGEND = [
   'waiting   can be asked, not asked yet; complete: never asked, nothing was missing',
   'cannot    never asked: neither a year nor a number, or no word left of the name',
   'A title is in the row of each mark that one of its copies has.',
+  'by TMDB   the group, or the country, that TMDB says; by lists: TMDB is not sure of the title, or was',
+  '          not asked yet, and the names of its lists say it. A title may be in two rows',
 ];
 const WARNING = [
   '',
@@ -388,6 +588,9 @@ const WARNING = [
   '- "nothing" is also a film that TMDB has twice, or under another year: not only one it lacks.',
   '- A title whose TMDB number from the provider is wrong is then looked for by its name: until that is',
   '  done it is "waiting", and "not confirmed" says how many there are.',
+  '- "by lists" grows small while the pass runs; what is left at its end is what the lists must say.',
+  '- What TMDB said to the release before has no language: such a title counts "by lists" until it is',
+  '  asked again. Two countries of a title are kept, so a third one is in no count.',
 ];
 
 /** By the headers of the two files: one of them may not be there. */
@@ -438,7 +641,10 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
     files += 1;
     all.adult += own.adult;
     for (const [bits, times] of own.copies) addTo(all.copies, bits, times);
-    for (const [key, bits] of own.titles) addTitle(all, key, bits);
+    for (const [key, bits] of own.titles) {
+      const [origin = 0, year = 0] = [own.origins.get(key), own.years.get(key)];
+      addTitle(all, key, bits, { origin, year });
+    }
   }
   const titles: Tally = new Map();
   for (const bits of all.titles.values()) addTo(titles, bits);
@@ -448,6 +654,7 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
       'no answer of the cache belongs to a title: it is broken, or not of these files',
     );
   }
+  const thisYear = new Date().getFullYear();
   const kindOf = (tally: Tally, isSeries: boolean): Tally =>
     new Map([...tally].filter(([bits]) => has(BIT.series)(bits) === isSeries));
   return [
@@ -458,6 +665,8 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
     ...tableOf('SERIES, equal ones counted once', kindOf(titles, true)),
     ...tableOf('FILMS, every copy', kindOf(all.copies, false)),
     ...tableOf('SERIES, every copy', kindOf(all.copies, true)),
+    ...madeTables('FILMS', countMade(all, false, thisYear)),
+    ...madeTables('SERIES', countMade(all, true, thisYear)),
     ...logLinesOf(logGiven()),
     ...WARNING,
   ];
