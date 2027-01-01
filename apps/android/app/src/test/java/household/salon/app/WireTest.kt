@@ -28,9 +28,12 @@ class WireTest {
     private val panel = Panel { film }
     private val ear = Ear()
     private val wires = mutableListOf<Wire>()
+    private val lines = mutableListOf<DataSource>()
 
     @After
     fun close() {
+        // As Media3 does, whatever happened: a place is free once each line is closed.
+        lines.forEach { it.close() }
         wires.forEach(::cut)
         panel.close()
         ear.close()
@@ -42,6 +45,7 @@ class WireTest {
         Way { host -> listOf(InetAddress.getByName(if (host == "localhost") "203.0.113.5" else host)) },
     ).also { wires += it }
     private fun wireTo(way: String, endless: Boolean = false) = wire("${panel.address}/$way/USER/PASS/film", endless)
+    private fun Wire.line() = createDataSource().also { lines += it }
     private fun cut(wire: Wire) = CountDownLatch(1).let { done ->
         wire.cut { done.countDown() }
         assertTrue(done.await(5, TimeUnit.SECONDS))
@@ -63,7 +67,7 @@ class WireTest {
     fun `it reads a film, or a part of it, whatever the server makes of parts`() {
         for (way in listOf("movie", "plain")) {
             for (from in listOf(0, 150_000)) {
-                val line = wireTo(way).createDataSource()
+                val line = wireTo(way).line()
                 assertEquals(way, film.size - from.toLong(), line.open(part(from.toLong())))
                 assertArrayEquals(film.copyOfRange(from, film.size), line.rest())
                 // The parts of a playlist are beside where the answer came from.
@@ -72,21 +76,21 @@ class WireTest {
                 cut(wires.last())
             }
         }
-        val end = wireTo("movie").createDataSource()
+        val end = wireTo("movie").line()
         assertEquals(0, end.open(part(film.size.toLong())))
         assertEquals(C.RESULT_END_OF_INPUT, end.read(ByteArray(9), 0, 9))
     }
 
     @Test
     fun `a channel has no length, whatever its server says`() {
-        val line = wireTo("movie", endless = true).createDataSource()
+        val line = wireTo("movie", endless = true).line()
         assertEquals(C.LENGTH_UNSET.toLong(), line.open(part(0)))
         assertEquals(film.size, line.rest().size)
     }
 
     @Test
     fun `each try asks for the real address, so its token is fresh`() {
-        val line = wireTo("movie").createDataSource()
+        val line = wireTo("movie").line()
         repeat(2) {
             line.open(part(0))
             line.close()
@@ -98,14 +102,14 @@ class WireTest {
     fun `an error has the status, and no address anywhere in it`() {
         val said = mutableListOf<Throwable>()
         val no = wireTo("say-403")
-        said += assertThrows(InvalidResponseCodeException::class.java) { no.createDataSource().open(part(0)) }
+        said += assertThrows(InvalidResponseCodeException::class.java) { no.line().open(part(0)) }
             .also { assertEquals(403, it.responseCode) }
         assertFalse(no.answered)
         cut(no)
         val nobody = wire("http://127.0.0.1:1/USER/PASS")
-        said += assertThrows(HttpDataSourceException::class.java) { nobody.createDataSource().open(part(0)) }
+        said += assertThrows(HttpDataSourceException::class.java) { nobody.line().open(part(0)) }
         cut(nobody)
-        val broken = wireTo("cut").createDataSource()
+        val broken = wireTo("cut").line()
         broken.open(part(0))
         assertTrue(wires.last().answered)
         said += assertThrows(HttpDataSourceException::class.java) { broken.rest() }
@@ -120,10 +124,10 @@ class WireTest {
     fun `a load that has been in public never goes home, its later parts neither`() {
         val public = "http://localhost:${ear.port}"
         assertThrows(HttpDataSourceException::class.java) {
-            wire("$public/to?${ear.address}/home").createDataSource().open(part(0))
+            wire("$public/to?${ear.address}/home").line().open(part(0))
         }
         cut(wires.last())
-        val playlist = wire("$public/list").createDataSource()
+        val playlist = wire("$public/list").line()
         playlist.open(part(0))
         playlist.close()
         assertThrows(HttpDataSourceException::class.java) {
@@ -132,33 +136,34 @@ class WireTest {
         cut(wires.last())
         assertFalse(ear.heard.contains("/home"))
         // From home it may go anywhere: a tuner on the shelf is led out, and a home one stays.
-        wire("${ear.address}/to?$public/there").createDataSource().open(part(0))
+        wire("${ear.address}/to?$public/there").line().open(part(0))
     }
 
     @Test
     fun `cut ends what hangs, and nothing opens after it`() {
         val wire = wireTo("hang")
+        val line = wire.line()
         val ended = CountDownLatch(1)
         thread {
-            runCatching { wire.createDataSource().open(part(0)) }
+            runCatching { line.open(part(0)) }
             ended.countDown()
         }
         while (panel.asked.isEmpty()) Thread.sleep(10)
         cut(wire)
         assertTrue(ended.await(1, TimeUnit.SECONDS))
         assertEquals(0, panel.open)
-        assertThrows(HttpDataSourceException::class.java) { wire.createDataSource().open(part(0)) }
+        assertThrows(HttpDataSourceException::class.java) { wire.line().open(part(0)) }
         assertEquals(1, panel.asked.size)
     }
 
     @Test
     fun `no load connects while another has a place, whoever opened it`() {
-        val first = wireTo("movie").createDataSource()
+        val first = wireTo("movie").line()
         first.open(part(0))
-        val second = wireTo("plain")
+        val second = wireTo("plain").line()
         val opened = CountDownLatch(1)
         thread {
-            second.createDataSource().open(part(0))
+            second.open(part(0))
             opened.countDown()
         }
         assertFalse(opened.await(300, TimeUnit.MILLISECONDS))

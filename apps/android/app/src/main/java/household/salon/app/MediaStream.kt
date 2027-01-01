@@ -50,6 +50,8 @@ internal class MediaStream(
         // good when it stays; and headphones pulled out pause.
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
+        // The screen is kept on instead; the manifest doesn't ask for the permission this takes.
+        .setWakeMode(C.WAKE_MODE_NONE)
         .setUsePlatformDiagnostics(false)
         .build()
 
