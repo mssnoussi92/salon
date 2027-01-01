@@ -678,6 +678,8 @@ function PlayerScreenView({
     // A browser's Back leaves full screen by itself; the app's comes here. A film's controls go first.
     const full = video.under !== undefined && fullscreen.on && !(film && shown);
     if (!full) return model.onBack();
+    // Somebody is there: "Still watching?" counts from here.
+    model.input();
     if (model.autoplay?.cancel() !== true) fullscreen.toggle();
     return true;
   };

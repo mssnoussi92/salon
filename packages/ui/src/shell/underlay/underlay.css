@@ -14,8 +14,9 @@
 }
 
 /* Around the picture the ground is as it was, under the controls, up to the very pixel where the picture
-   ends. It is the one way to leave a hole that moves with the picture's place. The screen cuts it. */
-:root[data-underlay] [data-underlay-stage] {
+   ends. It is the one way to leave a hole that moves with the picture's place. The screen cuts it. Not on a
+   TV, whose picture has the whole window: nobody would see it, and Chromium would still paint it. */
+:root[data-ui='touch'][data-underlay] [data-underlay-stage] {
   box-shadow: 0 0 0 200vmax var(--color-bg-canvas);
 }
 
