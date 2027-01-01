@@ -4,6 +4,7 @@
 // Contract file (CORE-01): a change needs an ADR. The Valibot schemas for these bodies are
 // core/schemas (L3), shared by the client and the server.
 import type {
+  ArabRegion,
   CatalogueKind,
   ErrorCode,
   GenreId,
@@ -11,9 +12,11 @@ import type {
   ItemSummary,
   LangTag,
   SmartKind,
+  SmartLanguage,
   SmartWhere,
   SourceSecrets,
   SourceType,
+  TitleOrigin,
 } from '../domain/index.ts';
 import type { ReadableStore } from './store.ts';
 
@@ -36,6 +39,12 @@ export interface ServerCapabilities {
      * optional parts of {@link TitlesRequest}. Absent is false, as for `titles`.
      */
     readonly salonTitles: boolean;
+    /**
+     * Films and series by where they were made (US-74): `index.shelves`, and what a {@link TitlesRequest}
+     * has for that rail, which are `origins`, `regions` and `undated` in its `where`, and `order`. Absent
+     * is false, as for `titles`.
+     */
+    readonly titleOrigins: boolean;
     readonly relay: boolean;
     readonly sync: boolean;
     readonly catalogueCache: boolean;
@@ -167,6 +176,13 @@ export interface TitlesRequest {
   readonly unsaid?: true;
   /** The answer then says how many titles each genre has: the rows under a year. For a first page. */
   readonly countGenres?: boolean;
+  /**
+   * The best first, for the Top 500 (US-74; ADR-0024 §1.3), instead of the newest. Only the titles that
+   * have a score are in such an answer and in its `total`, whatever part of the request lets them in.
+   * There is no end at 500: an index has a film once for each copy of it, and only the device knows which
+   * copies are one card, so it stops reading at its 500th card. Only while `features.titleOrigins` is true.
+   */
+  readonly order?: 'top';
   /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
   readonly excludeCategoryIds: readonly string[];
   readonly includeAdultItems: boolean;
@@ -176,9 +192,9 @@ export interface TitlesRequest {
 }
 
 /**
- * The answer, the newest added first, under 50 KB: a page may hold fewer titles than its `limit`,
- * and the next one starts after those it got. `source.invalid` stands for the account's own host, as
- * in a {@link SearchHit}.
+ * The answer, the newest added first, or the best (`order`), under 50 KB: a page may hold fewer titles
+ * than its `limit`, and the next one starts after those it got. `source.invalid` stands for the
+ * account's own host, as in a {@link SearchHit}.
  */
 export interface TitlesPage {
   /** The language tags as a hit of the search has them: the categories' and the name's own. */
@@ -192,6 +208,72 @@ export interface TitlesPage {
    * in both, and a genre without a title isn't there.
    */
   readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
+  /**
+   * Only for `order: 'top'`: one whole number for each of `items`, never a larger one after a smaller one.
+   * It puts the pages of several indexes in one order and is for nothing else: no screen shows it, and a
+   * device keeps it in memory alone (ADR-0024 §9).
+   */
+  readonly scores?: readonly number[];
+}
+
+/**
+ * `POST /api/v1/index/<indexId>/shelves` (US-74; ADR-0024 §6.1): all that the rail of films, or the one
+ * of series, needs to know of one index, in one answer. One index a request, as for the titles, so the
+ * companion never learns which accounts belong together.
+ */
+export interface ShelvesRequest {
+  readonly kind: SmartKind;
+  /** The filters that are on, for the whole rail; `{}`: none. */
+  readonly where: Pick<SmartWhere, 'ratingMin' | 'languages' | 'genres'>;
+  /** Of `kind`, and with the meaning that both have in a {@link TitlesRequest}. */
+  readonly excludeCategoryIds: readonly string[];
+  readonly includeAdultItems: boolean;
+  /** The answer then has `markedAdult`. For a household that shows adult titles. */
+  readonly countMarkedAdult?: true;
+}
+
+/**
+ * A group, or a region inside Arabic. Each number is the `total` of the {@link TitlesRequest} that opens
+ * that entry: the same request, its `where` with this `origin`, this `region` and the year. What would be
+ * 0 isn't there.
+ */
+export interface Shelf {
+  readonly origin: TitleOrigin;
+  /** With `ar` alone. The shelf without it has all that is Arabic, of these regions too. */
+  readonly region?: ArabRegion;
+  /** By the year, four digits. The decades are the device's to make. */
+  readonly years: Readonly<Record<string, number>>;
+  /** Those whose year nobody knows. */
+  readonly undated?: number;
+  /** Those with a score, of whatever year: one is enough for the Top 500 to be there. */
+  readonly scored?: number;
+}
+
+/**
+ * The answer, under 50 KB. Every title that the request lets through is on a shelf: on two when it is of
+ * two groups, and on `unsaid` when nobody says where it was made. **So is every title of an index that the
+ * film database hasn't been through:** the names of its lists say the group, as they do for a title that
+ * the database doesn't know. So the answers of several indexes make one rail whatever state each is in.
+ * A count says "there are some": a film that two accounts have is in both, so they aren't added up.
+ */
+export interface Shelves {
+  /** False: by the names of its lists alone, until the film database has been through. */
+  readonly isSorted: boolean;
+  /** As {@link TitlesPage}. */
+  readonly builtAt: number;
+  /** One without a title isn't there. In no order that means anything. */
+  readonly shelves: readonly Shelf[];
+  /**
+   * How many of them all have each language tag, as their cards show it: for the entries "Subtitled" and
+   * "Dubbed into Arabic", and the filters "available in".
+   */
+  readonly languages: Readonly<Partial<Record<SmartLanguage, number>>>;
+  /**
+   * Only for `countMarkedAdult`: how many titles the provider marks as adult one by one, in categories
+   * that aren't excluded and whatever the filters are, as `alsoMarkedAdult` asks for them. They are on
+   * a shelf only with `includeAdultItems`.
+   */
+  readonly markedAdult?: number;
 }
 
 /** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
@@ -237,6 +319,11 @@ export interface CompanionClient {
     search(indexId: IndexId, request: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
     /** The titles that meet a filter, newest first (US-64). Only while `features.titles` is true. */
     titles(indexId: IndexId, request: TitlesRequest, signal?: AbortSignal): Promise<TitlesPage>;
+    /**
+     * What a rail of films or series needs to know of this index (US-74). Only while
+     * `features.titleOrigins` is true. An index that can't answer a filter rejects as `titles` does.
+     */
+    shelves(indexId: IndexId, request: ShelvesRequest, signal?: AbortSignal): Promise<Shelves>;
     /** Huge categories (ADR-0011 §7): offset and limit ≤ 500. */
     items(
       indexId: IndexId,

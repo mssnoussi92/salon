@@ -1156,6 +1156,7 @@ interface ServerCapabilities {
   features: { handoff: boolean; searchIndex: boolean; relay: boolean; sync: boolean; catalogueCache: boolean;
               titles: boolean;                         // index.titles; an older companion doesn't say it: false
               salonTitles: boolean;                    // … and what Salon's own categories ask of it (US-72); the same
+              titleOrigins: boolean;                   // index.shelves, and what that rail asks of `titles` (US-74); the same
               qaSink: boolean };                       // qaSink: staging instance only
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
@@ -1185,6 +1186,8 @@ interface CompanionClient {
     search(indexId: IndexId, req: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
     /** The titles that meet a smart category's filter, newest first, ≤ 100 a page (US-64). */
     titles(indexId: IndexId, req: TitlesRequest, signal?: AbortSignal): Promise<TitlesPage>;
+    /** All that the rail of films, or of series, needs to know of one index, in one answer (US-74). */
+    shelves(indexId: IndexId, req: ShelvesRequest, signal?: AbortSignal): Promise<Shelves>;
     /** Huge categories, ≤ 500 items per page (ADR-0011 §7). */
     items(indexId: IndexId, kind: CatalogueKind, categoryId: string, page: { offset: number; limit: number },
           signal?: AbortSignal): Promise<CategoryItemsPage>;
@@ -1200,20 +1203,37 @@ interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
   alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
+  order?: 'top';                                     // US-74: the best first, and only those with a score; absent: newest first
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
-  genres?: Partial<Record<GenreId, number>> }        // for countGenres
+  genres?: Partial<Record<GenreId, number>>;         // for countGenres
+  scores?: number[] }                                // for 'top', one a title: puts several accounts' pages in one order, never kept
+/** US-74. `where` of a TitlesRequest has for it: origins?: TitleOrigin[], regions?: ArabRegion[], undated?: true. */
+type TitleOrigin = 'ar' | 'fr' | 'en' | 'turkish' | 'asian' | 'indian' | 'spanish' | 'other' | 'unsaid';   // domain/salon
+type ArabRegion = 'egypt' | 'tunisia' | 'gulf' | 'levant';
+interface ShelvesRequest { kind: SmartKind;
+  where: Pick<SmartWhere, 'ratingMin' | 'languages' | 'genres'>;  // the filters that are on, for the whole rail
+  excludeCategoryIds: string[]; includeAdultItems: boolean; countMarkedAdult?: true }
+/** Each number is the `total` of the TitlesRequest that opens that entry. What would be 0 isn't there. */
+interface Shelf { origin: TitleOrigin; region?: ArabRegion;       // without one: all the Arabic ones
+  years: Record<string, number>; undated?: number; scored?: number }
+interface Shelves { isSorted: boolean;               // false: by the names of its lists, until the film database has been through
+  builtAt: number; shelves: Shelf[];
+  languages: Partial<Record<SmartLanguage, number>>; // "Subtitled", "Dubbed into Arabic", "available in"
+  markedAdult?: number }                             // for countMarkedAdult
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search` and `titles` (`US-64`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
 **`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
 
 **`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. Ours answers `true` since `US-72`'s PR 5. A companion from before refuses such a request (400, with the names of the parts): an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
+
+**`features.titleOrigins` is the one flag for films and series by where they were made** (`US-74`; ADR-0024 §6.1): the route `shelves`, and in a request for titles `origins`, `regions` and `undated` of its `where`, and `order`. Ours answers `false`, and 400 to these parts with their names, until `CMP-08`'s PR 5. **Later parts need no new version of the contract:** each is optional, in an answer a device of before drops it, and in a request it is sent only behind a flag of its own.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 

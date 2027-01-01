@@ -6,18 +6,20 @@
 // drift: a change to either is a contract PR (07 §7.2 rule 1).
 import * as v from 'valibot';
 import {
+  ARAB_REGIONS,
   CATALOGUE_KINDS,
   GENRE_IDS,
   LANG_TAGS,
   SOURCE_TYPES,
+  TITLE_ORIGINS,
   foldWords,
   isErrorCode,
   parseIndexId,
   type CatalogueKind,
   type IndexId,
 } from '../domain/index.ts';
-import type { IndexStatus } from '../ports/index.ts';
-import { SmartWhereSchema } from './smart.ts';
+import type { IndexStatus, Shelf } from '../ports/index.ts';
+import { RailWhereSchema, SMART_LANGUAGES, SmartWhereSchema } from './smart.ts';
 
 /**
  * `GET /api/v1/capabilities` → ServerCapabilities (CORE-12; in v0.1 a 404 means no companion).
@@ -34,6 +36,7 @@ export const ServerCapabilitiesSchema = v.object({
     searchIndex: v.boolean(),
     titles: v.exactOptional(v.boolean(), false),
     salonTitles: v.exactOptional(v.boolean(), false),
+    titleOrigins: v.exactOptional(v.boolean(), false),
     relay: v.boolean(),
     sync: v.boolean(),
     catalogueCache: v.boolean(),
@@ -192,7 +195,8 @@ const MOST_ALSO_IN = 1_000;
  * `POST /api/v1/index/<indexId>/titles` (US-64, US-72). Strict, as the filter is: a condition that this
  * companion doesn't know is refused, not passed over, or its answer would be another filter's. The
  * number of hidden categories has no limit of its own, as in a search. Whether this companion answers
- * what Salon's categories ask is `features.salonTitles`' to say, not the schema's.
+ * what Salon's categories ask is `features.salonTitles`' to say, and `features.titleOrigins`', not the
+ * schema's.
  */
 export const TitlesRequestSchema = v.strictObject({
   kind: v.picklist(['movie', 'series']),
@@ -201,10 +205,20 @@ export const TitlesRequestSchema = v.strictObject({
   alsoMarkedAdult: v.exactOptional(v.literal(true)),
   unsaid: v.exactOptional(v.literal(true)),
   countGenres: v.exactOptional(v.boolean()),
+  order: v.exactOptional(v.literal('top')),
   excludeCategoryIds: CategoryIdsSchema,
   includeAdultItems: v.boolean(),
   offset: v.pipe(v.number(), v.integer(), v.minValue(0)),
   limit: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
+});
+
+/** `POST /api/v1/index/<indexId>/shelves` (US-74). Strict, and for the same reason. */
+export const ShelvesRequestSchema = v.strictObject({
+  kind: v.picklist(['movie', 'series']),
+  where: RailWhereSchema,
+  excludeCategoryIds: CategoryIdsSchema,
+  includeAdultItems: v.boolean(),
+  countMarkedAdult: v.exactOptional(v.literal(true)),
 });
 
 /** A title found. Not its `genre` or `tmdbId`: those are the server's, and no device keeps them. */
@@ -244,11 +258,46 @@ export const SearchResultsSchema = v.object({
 
 /**
  * A page of titles that meet a filter (US-64), as hits without a rank. Unknown keys are dropped, and
- * so is a genre that this build doesn't know: it has no name for it.
+ * so is a genre that this build doesn't know: it has no name for it. A score that stands for no title, or
+ * a title without one, would put the others in a wrong place: such a page is refused.
  */
-export const TitlesPageSchema = v.object({
-  items: v.array(v.omit(HitSchema, ['rank'])),
-  total: v.number(),
+export const TitlesPageSchema = v.pipe(
+  v.object({
+    items: v.array(v.omit(HitSchema, ['rank'])),
+    total: v.number(),
+    builtAt: v.number(),
+    genres: v.exactOptional(v.object(v.entriesFromList(GENRE_IDS, v.exactOptional(v.number())))),
+    scores: v.exactOptional(v.array(v.number())),
+  }),
+  v.forward(
+    v.check(({ items, scores }) => scores === undefined || scores.length === items.length),
+    ['scores'],
+  ),
+);
+
+const ShelfSchema = v.object({
+  origin: v.string(),
+  region: v.exactOptional(v.string()),
+  years: v.record(v.pipe(v.string(), v.regex(/^\d{4}$/)), v.number()),
+  undated: v.exactOptional(v.number()),
+  scored: v.exactOptional(v.number()),
+});
+/**
+ * A shelf of a group or a region that this build doesn't know isn't one: it has no name for it. Never
+ * read without its region, or a part of the Arabic films would be taken for all of them.
+ */
+const isKnownShelf = (shelf: v.InferOutput<typeof ShelfSchema>): shelf is Shelf =>
+  TITLE_ORIGINS.some((origin) => origin === shelf.origin) &&
+  (shelf.region === undefined || ARAB_REGIONS.some((region) => region === shelf.region));
+
+/** What a rail needs to know of one index (US-74). Unknown keys are dropped. */
+export const ShelvesSchema = v.object({
+  isSorted: v.boolean(),
   builtAt: v.number(),
-  genres: v.exactOptional(v.object(v.entriesFromList(GENRE_IDS, v.exactOptional(v.number())))),
+  shelves: v.pipe(
+    v.array(ShelfSchema),
+    v.transform((shelves) => shelves.filter(isKnownShelf)),
+  ),
+  languages: v.object(v.entriesFromList(SMART_LANGUAGES, v.exactOptional(v.number()))),
+  markedAdult: v.exactOptional(v.number()),
 });

@@ -29,6 +29,7 @@ const CAPABILITIES: ServerCapabilities = {
     searchIndex: false,
     titles: false,
     salonTitles: false,
+    titleOrigins: false,
     relay: false,
     sync: false,
     catalogueCache: false,

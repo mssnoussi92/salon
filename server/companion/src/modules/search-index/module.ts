@@ -25,7 +25,7 @@ import { pageIn } from './pages.ts';
 import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
-import { titlesIn } from './titles.ts';
+import { notAnsweredIn, titlesIn } from './titles.ts';
 import { createServerDays } from './server-days.ts';
 import type { BuildRequest, FileProblem } from './types.ts';
 
@@ -196,7 +196,11 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
+      ({ params, body }) => {
+        const fields = notAnsweredIn(body);
+        if (fields.length > 0) throw new ApiError(400, 'invalid-body', fields);
+        return answerFrom(params, (index) => titlesIn(index, body));
+      },
     );
 
     app.get<OfCategory>(

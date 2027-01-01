@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #279) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -63,19 +63,21 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 
 **The index file** (`search-index/DESIGN.md` §5), format 2: two optional lists, **not** in `FACT_LISTS`, so that a file without them is whole. `origins`, 2 bytes: bits 0 to 7 the groups (`ar fr en turkish asian indian spanish other`), bits 8 to 12 the regions (`egypt tunisia gulf levant`, another Arab country). `scores`, 2 bytes, hundredths. `tmdbFilled` gets two marks: 8, the origin is TMDB's; 16, the score is.
 
-**For the screens, proposed here, frozen by PR 4** (TL, `core/ports/companion.ts` and its schema):
+**For the screens, frozen by PR 4** (`core/ports/companion.ts`, `core/domain/smart`, their schemas; 03 §3.4.8 has the whole):
 ```ts
-type OriginGroup = 'ar' | 'fr' | 'en' | 'turkish' | 'asian' | 'indian' | 'spanish' | 'other'; // domain/salon
-type ArabRegion = 'egypt' | 'tunisia' | 'gulf' | 'levant';
-interface SmartWhere { /* … */ readonly origins?: readonly OriginGroup[]; readonly regions?: readonly ArabRegion[] }
-interface TitlesRequest { /* … */ readonly order?: 'added' | 'top' } // 'top': 500 titles at most
-interface TitlesPage { /* … */ readonly scores?: readonly number[] } // with 'top': to join pages, never kept
-// POST /api/v1/index/<indexId>/shelves: the rail of one kind, in one answer
-interface ShelvesRequest { kind; excludeCategoryIds; includeAdultItems; where: Pick<SmartWhere, 'genres' | 'ratingMin' | 'languages'> | null }
-interface Shelves { isSorted: boolean; builtAt: string; counts: { origin: OriginGroup | 'unsaid'; region?: ArabRegion; years: Record<string, number> }[] }
-// years['0']: not known. Counts are of one account: "there are some", never added up on a screen.
+type TitleOrigin = OriginGroup | 'unsaid';                       // domain/salon
+interface SmartWhere { /* … */ origins?: TitleOrigin[]; regions?: ArabRegion[]; undated?: true }
+interface TitlesRequest { /* … */ order?: 'top' }                // the best first, only those with a score
+interface TitlesPage { /* … */ scores?: number[] }               // with 'top': joins several accounts' pages, never kept
+// POST /api/v1/index/<indexId>/shelves: the whole rail of one kind, in one answer
+interface ShelvesRequest { kind; where: Pick<SmartWhere, 'ratingMin' | 'languages' | 'genres'>; excludeCategoryIds; includeAdultItems; countMarkedAdult?: true }
+interface Shelf { origin: TitleOrigin; region?: ArabRegion; years: Record<string, number>; undated?: number; scored?: number }
+interface Shelves { isSorted: boolean; builtAt: number; shelves: Shelf[]; languages: Partial<Record<SmartLanguage, number>>; markedAdult?: number }
 // ServerCapabilities.features.titleOrigins: false when a companion doesn't say it
 ```
+- **S1** Each number of a `Shelf` is the `total` of the request for titles that opens its entry. What would be 0 isn't there.
+- **S2** An index that isn't sorted answers by the names of its lists. **S3** The mock's answers hold S1 and S2 (`app/salon/shelves.spec.test.ts`); the server's must too (PR 5).
+- Three changes to what PR 1 proposed: `unsaid` and `undated`, without which the entries "Language not said" and "Year not known" couldn't be opened; no end at 500 on the server, since an index counts copies; `languages`, `scored` and `markedAdult`, for the other entries of the rail without a second question.
 
 ## 4. Doc sections that apply
 ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion/src/modules/search-index/DESIGN.md` §5, §7; ADR-0011 decision 6.
@@ -86,7 +88,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | **1** | This design | BE-2 | Nothing |
 | **2** | **The cache, the match, the order of the pass:** K1 to K7. The pass asks about every film and series. Useful alone: once it is on the server, the long pass starts; the files get what they get today, for more titles | L4, BE-2 | Nothing (stands on 1) |
 | **3** | **The index files and the measure:** `core/domain/salon/origins.ts` (the tables, pure), the two lists, K8 to K14. Then the orchestrator counts, and the tables are corrected before a screen shows them | L3, L4, BE-2 | 2 |
-| 4 | The contract above, and the mock's answers | TL | The count of 3 |
+| 4 | The contract above, and the mock's answers. The count may still change the tables, not the types | BE-2 on the TL's behalf; the orchestrator reviews | 3 |
 | 5 | The companion's two routes, `titleOrigins: true`, the benchmark | L4 | 4 |
 | 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
 | 7 | 05's rules for this rail with pictures, then the screens: the TV first | L6, L5 | 6 |

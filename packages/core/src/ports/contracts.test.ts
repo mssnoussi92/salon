@@ -11,6 +11,7 @@ import type {
   ItemSummary,
   LangTag,
   SmartKind,
+  SmartLanguage,
   SmartWhere,
   SourceSecrets,
   SourceType,
@@ -64,6 +65,9 @@ import {
   type SearchResults,
   type SecretStore,
   type ServerCapabilities,
+  type Shelf,
+  type Shelves,
+  type ShelvesRequest,
   type SourceCallOpts,
   type SourceProvider,
   type StreamLease,
@@ -387,7 +391,7 @@ describe('an index build: its step, its error and a stop (ADR-0011 §1; CORE-01e
   it('adds `cancel` to the calls: an index ID, and nothing to read', () => {
     type Calls = CompanionClient['index'];
     expectTypeOf<keyof Calls>().toEqualTypeOf<
-      'ensure' | 'status' | 'cancel' | 'search' | 'titles' | 'items'
+      'ensure' | 'status' | 'cancel' | 'search' | 'titles' | 'shelves' | 'items'
     >();
     expectTypeOf<Calls['cancel']>().toEqualTypeOf<(indexId: IndexId) => Promise<void>>();
   });
@@ -408,10 +412,17 @@ describe('a title found (ADR-0011 §2; CORE-16)', () => {
 });
 
 describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
-  /** As US-64 made it: what an app from before US-72 sends. */
+  /** As US-64 made them: what an app from before US-72 sends. */
+  interface SmartWhereBefore {
+    readonly ratingMin?: number;
+    readonly yearFrom?: number;
+    readonly yearTo?: number;
+    readonly languages?: readonly SmartLanguage[];
+    readonly genres?: readonly GenreId[];
+  }
   interface TitlesRequestBefore {
     readonly kind: SmartKind;
-    readonly where: SmartWhere;
+    readonly where: SmartWhereBefore;
     readonly excludeCategoryIds: readonly string[];
     readonly includeAdultItems: SearchRequest['includeAdultItems'];
     readonly offset: number;
@@ -429,6 +440,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
       readonly alsoMarkedAdult?: true;
       readonly unsaid?: true;
       readonly countGenres?: boolean;
+      readonly order?: 'top';
       readonly excludeCategoryIds: readonly string[];
       readonly includeAdultItems: SearchRequest['includeAdultItems'];
       readonly offset: number;
@@ -438,7 +450,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
 
   it('adds parts for Salon’s own categories, and a smart category asks as it did (US-72)', () => {
     expectTypeOf<TitlesRequestBefore>().toExtend<TitlesRequest>();
-    expectTypeOf<Omit<TitlesPage, 'genres'>>().toExtend<TitlesPage>();
+    expectTypeOf<Omit<TitlesPage, 'genres' | 'scores'>>().toExtend<TitlesPage>();
     expectTypeOf<TitlesPage['genres']>().toEqualTypeOf<
       Readonly<Partial<Record<GenreId, number>>> | undefined
     >();
@@ -459,6 +471,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
           | 'searchIndex'
           | 'titles'
           | 'salonTitles'
+          | 'titleOrigins'
           | 'relay'
           | 'sync'
           | 'catalogueCache'
@@ -477,6 +490,44 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
   it('has a TMDB number in the same way (CMP-06)', () => {
     expectTypeOf<ItemSummary['tmdbId']>().toEqualTypeOf<number | undefined>();
     expectTypeOf<Omit<ItemSummary, 'tmdbId'>>().toExtend<ItemSummary>();
+  });
+});
+
+describe('the rail of films and of series by origin (ADR-0024 §6.1; US-74)', () => {
+  it('asks one index once, with no place for an account, a device or a name', () => {
+    expectTypeOf<CompanionClient['index']['shelves']>().toEqualTypeOf<
+      (indexId: IndexId, request: ShelvesRequest, signal?: AbortSignal) => Promise<Shelves>
+    >();
+    expectTypeOf<ShelvesRequest>().toEqualTypeOf<{
+      readonly kind: SmartKind;
+      readonly where: {
+        readonly ratingMin?: number;
+        readonly languages?: readonly SmartLanguage[];
+        readonly genres?: readonly GenreId[];
+      };
+      readonly excludeCategoryIds: readonly string[];
+      readonly includeAdultItems: TitlesRequest['includeAdultItems'];
+      readonly countMarkedAdult?: true;
+    }>();
+  });
+
+  it('gives numbers alone: no title, no list, and no fact of the film database', () => {
+    expectTypeOf<keyof Shelves>().toEqualTypeOf<
+      'isSorted' | 'builtAt' | 'shelves' | 'languages' | 'markedAdult'
+    >();
+    expectTypeOf<keyof Shelf>().toEqualTypeOf<
+      'origin' | 'region' | 'years' | 'undated' | 'scored'
+    >();
+  });
+
+  it('names an entry as the request for its titles does', () => {
+    expectTypeOf<Shelf['origin']>().toEqualTypeOf<NonNullable<SmartWhere['origins']>[number]>();
+    expectTypeOf<NonNullable<Shelf['region']>>().toEqualTypeOf<
+      NonNullable<SmartWhere['regions']>[number]
+    >();
+    expectTypeOf<keyof Shelves['languages']>().toEqualTypeOf<
+      NonNullable<SmartWhere['languages']>[number]
+    >();
   });
 });
 
