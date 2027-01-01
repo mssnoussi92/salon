@@ -8,7 +8,7 @@ import type { IndexId, Result } from '@salon/core/domain';
 import type { Logger } from '@salon/core/ports';
 import { collectGarbage } from './collect-garbage.ts';
 import { indexFileOf, openIndexFile, type OpenIndex } from './index-file.ts';
-import type { FileProblem, IndexFiles } from './types.ts';
+import type { FileProblem, IndexFile, IndexFiles } from './types.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -44,13 +44,13 @@ export interface Residents {
 
 export function createResidents(deps: ResidentsDeps): Residents {
   const { dir, files, isOnlyOneAllowed, log, budgetBytes = RESIDENT_BYTES } = deps;
-  /** The longest unused first. */
-  const held = new Map<IndexId, OpenIndex>();
+  /** The longest unused first; each with the writing of the file that it was opened from. */
+  const held = new Map<IndexId, { readonly index: OpenIndex; readonly file: IndexFile }>();
   let lastTurn: Promise<unknown> = Promise.resolve();
 
   const bytes = (): number => {
     let all = 0;
-    for (const index of held.values()) all += index.bytes;
+    for (const { index } of held.values()) all += index.bytes;
     return all;
   };
 
@@ -66,7 +66,7 @@ export function createResidents(deps: ResidentsDeps): Residents {
     work: (index: OpenIndex) => Promise<Result<T, FileProblem>>,
   ): Promise<T | undefined> {
     const file = files.get(indexId);
-    let index = held.get(indexId);
+    const before = held.get(indexId);
     held.delete(indexId);
     if (file === undefined) return undefined;
 
@@ -79,8 +79,10 @@ export function createResidents(deps: ResidentsDeps): Residents {
       return undefined;
     };
 
-    // A build since then has put another file in its place, or the film database has filled it.
-    if (index?.header.builtAt !== file.builtAt || index.header.filledAt !== file.filledAt) {
+    // A build since then has put another file in its place, or a stretch has written it again: also one
+    // that had no fact to put in, only the two lists of the rail (CMP-08), so no date says it.
+    let index = before?.file === file ? before.index : undefined;
+    if (index === undefined) {
       if (isOnlyOneAllowed()) clear();
       const from = performance.now();
       const opened = await openIndexFile(indexFileOf(dir, indexId));
@@ -96,7 +98,7 @@ export function createResidents(deps: ResidentsDeps): Residents {
       log.info('index opened', { ...line, ms, bytes: index.bytes });
     }
     // The last one, so the last to go. One that is over the budget alone stays, alone.
-    held.set(indexId, index);
+    held.set(indexId, { index, file });
     const done = await work(index);
     return done.ok ? done.value : failed(done.error);
   }

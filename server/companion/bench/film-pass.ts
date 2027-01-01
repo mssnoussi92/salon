@@ -1,7 +1,7 @@
 // `pnpm companion:films` (CMP-06; ADR-0011 §6; docs/briefs/CMP-06.md §5, §8): a pass of the film
 // database beside a household that searches, in the real companion process: its memory, and the limits
-// of a search, of a page of titles and of an index opened again; then the memory of a build that comes
-// after it. Exit 1 above any limit.
+// of a search, of a page of titles, of the rail by origin (CMP-08) and of an index opened again; then the
+// memory of a build that comes after it. Exit 1 above any limit.
 //
 //   pnpm build && pnpm companion:films
 //
@@ -30,7 +30,13 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
-import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
+import {
+  itemTitleOf,
+  type Category,
+  type IndexId,
+  type ItemSummary,
+  type SmartKind,
+} from '@salon/core/domain';
 import { build } from 'rolldown';
 import { serverConfig, stretchConfig, workerConfig } from '../rolldown.config.ts';
 import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
@@ -38,13 +44,18 @@ import { CACHE_FILES, openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { questionsOf } from '../src/modules/tmdb/question.ts';
 import { BUDGET } from './budget.ts';
 import {
+  askShelves,
   askTitles,
   buildIndex,
   FILTERS,
+  FILM_RAIL,
+  openedOn,
   PAGE,
   queriesFrom,
+  RAILS,
   searchIndex,
   titlesOf,
+  type AskedRail,
 } from './index-driver.ts';
 import {
   peakDuring,
@@ -69,6 +80,26 @@ const GIVE_UP_MS = 400_000;
 const ALONE_MS = 15_000;
 const SETTLE_MS = 3_000;
 
+/** Of each kind in an account: as the names of lists say where their titles were made, or don't. */
+const LISTS = 200;
+const LIST_NAMES = [
+  ...['AR | New', 'AR | Egyptian', 'AR | Tunisian Series', 'AR | Khaliji', 'AR | DUBBED'],
+  ...['FR | Action', 'FR | VOSTFR', 'FR | Séries Turques', 'EN | Netflix', 'ASIA | Korean'],
+  ...['ES | Estrenos', '4K UHD', 'Collection'],
+] as const;
+const CATEGORIES: readonly Category[] = (['movie', 'series'] as const).flatMap((kind: SmartKind) =>
+  Array.from({ length: LISTS }, (_, at) => ({
+    ...{ kind, id: String(at), order: at, adult: false, langTags: [] },
+    name: `${LIST_NAMES[at % LIST_NAMES.length] as string} ${String(at)}`,
+  })),
+);
+/** What the film database says of most titles, language and country: every group, every region. */
+const MADE_IN = [
+  ...[['ar', 'EG'] as const, ['ar', 'TN'] as const, ['ar', 'SA'] as const, ['ar', 'SY'] as const],
+  ...[['fr', 'FR'] as const, ['en', 'US'] as const, ['tr', 'TR'] as const, ['ko', 'KR'] as const],
+  ...[['hi', 'IN'] as const, ['es', 'MX'] as const, ['it', 'IT'] as const],
+];
+
 /** From a program of the fixtures', as the benchmark's panels are: no code of theirs is imported here. */
 function inventedTitles(): ItemSummary[] {
   const program = new URL('../../../packages/test-fixtures/bench/film-titles.ts', import.meta.url);
@@ -80,7 +111,7 @@ function inventedTitles(): ItemSummary[] {
     return {
       kind,
       ...{ id: String(at + 1), name, ...title, year, addedAt: 1_700_000_000_000 + at },
-      categoryIds: [String(at % 200)],
+      categoryIds: [String(at % LISTS)],
       ...(at % 2 === 0 ? { tmdbId: 2_000_000_000 + at } : {}),
     };
   });
@@ -94,7 +125,7 @@ async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<
     let end = 0;
     return SHARES.findIndex((share) => place < (end += share));
   };
-  const makers = SHARES.map(() => createIndexFileMaker([]));
+  const makers = SHARES.map(() => createIndexFileMaker(CATEGORIES));
   for (const [at, title] of titles.entries()) {
     makers[shareOf(at)]?.add(title.kind === 'series' ? 'series' : 'movie', title);
   }
@@ -108,8 +139,9 @@ async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<
 }
 
 /**
- * The answers about all of them but `LEFT`: comedies of their year, every third one nothing. Then those
- * about titles that no file here has, and the file of the release before: 16 bytes each, cache.ts.
+ * The answers about all of them but `LEFT`: comedies, each of a year, an origin and a vote of its own,
+ * every third one nothing. Then those about titles that no file here has, and the file of the release
+ * before: 16 bytes each, cache.ts.
  */
 async function putAnswers(file: string, before: string, titles: readonly ItemSummary[]) {
   const cache = await openTmdbCache(file, Date.now);
@@ -118,9 +150,17 @@ async function putAnswers(file: string, before: string, titles: readonly ItemSum
     ...{ genres: 0b100, year: 121, rating: 7200, votes: 300 },
     ...{ language: 'en', countries: ['US'], tmdbId: 1, imdbId: 1 },
   };
+  const factsOf = (at: number) => {
+    const [language, country] = MADE_IN[at % MADE_IN.length] as (typeof MADE_IN)[number];
+    return {
+      ...{ ...facts, language, countries: [country], year: 60 + (at % 68) },
+      ...{ rating: 5_000 + ((at * 7) % 4_500), votes: 200 + (at % 9_000) },
+    };
+  };
   for (const [at, title] of titles.entries()) {
     if (at % every === 0) continue;
-    for (const question of questionsOf(title, [])) cache.set(question, at % 3 === 0 ? null : facts);
+    const its = at % 3 === 0 ? null : factsOf(at);
+    for (const question of questionsOf(title, [])) cache.set(question, its);
   }
   for (let at = titles.length; at < CACHED; at += 1) {
     cache.set({ kind: 'movie', words: `film ${String(at)}`, by: { number: at } }, facts);
@@ -173,6 +213,10 @@ interface Used {
   readonly buildMb: number;
   readonly searches: number[];
   readonly pages: number[];
+  /** Of films and of series, by origin: by the names of the lists before a stretch, sorted after it. */
+  readonly rails: number[];
+  /** How many of those were of a sorted index. */
+  readonly sorted: number;
   /** Of the companion's own line for each index that it opened. */
   readonly openings: number[];
   /** The line of the stretch, when there was one. */
@@ -196,6 +240,8 @@ async function useIt(
   try {
     const searches: number[] = [];
     const pages: number[] = [];
+    const rails: number[] = [];
+    let sorted = 0;
     const openings: number[] = [];
     let stretch: Used['stretch'];
     let turns: (at: number) => Promise<void> = () => Promise.resolve();
@@ -225,6 +271,20 @@ async function useIt(
         const { total, ms } = await askTitles(running, id, asked, 0, {});
         const last = await askTitles(running, id, asked, Math.max(0, total - PAGE), {});
         pages.push(ms, last.ms);
+        const { rail, ms: railMs } = await askShelves(
+          running,
+          id,
+          // Not the same rail each time that an account has its turn.
+          RAILS[Math.floor(at / ids.length) % RAILS.length] as AskedRail,
+          {},
+        );
+        rails.push(railMs);
+        if (rail.isSorted) sorted += 1;
+        const entries = openedOn((await askShelves(running, id, FILM_RAIL, {})).rail);
+        const entry = entries[at % entries.length];
+        if (entry === undefined) throw new Error('a rail without an entry to open');
+        const opened = await askTitles(running, id, entry, 0, {});
+        pages.push(opened.ms);
         await pause(50);
       };
       turns = turn;
@@ -240,7 +300,10 @@ async function useIt(
     const beside = async (): Promise<void> => {
       for (let at = 0; isBuilding; at += 1) await turns(at);
     };
-    const measured = { searches: [...searches], pages: [...pages], openings: [...openings] };
+    const measured = {
+      ...{ searches: [...searches], pages: [...pages], openings: [...openings] },
+      ...{ rails: [...rails], sorted },
+    };
     const buildMb = await peakDuring(running, Promise.all([building, beside()]));
     return { peakMb, afterMb, buildMb, ...measured, stretch };
   } finally {
@@ -253,9 +316,10 @@ const inMs = (values: readonly number[]): string =>
   `(${String(values.length)})`;
 const lineOf = (
   name: string,
-  { peakMb, afterMb, buildMb, searches, pages, openings }: Used,
+  { peakMb, afterMb, buildMb, searches, pages, rails, sorted, openings }: Used,
 ): string =>
   `${name}: ${peakMb.toFixed(0)} MB at the peak, ${afterMb.toFixed(0)} after it, ${buildMb.toFixed(0)} in a build that follows; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
+  `rails ${inMs(rails)}, ${String(sorted)} of them sorted; ` +
   `indexes opened ${inMs(openings)}\n`;
 
 async function main(): Promise<number> {
@@ -303,12 +367,14 @@ async function main(): Promise<number> {
 
     const { asked, matched, written, why } = during.stretch ?? {};
     // A stretch that did less than it should would measure nothing.
-    const isWhole = why === 'done' && Number(asked) >= LEFT && matched !== 0 && Number(written) > 0;
+    const hasFilled = Number(asked) >= LEFT && matched !== 0 && Number(written) > 0;
+    const isWhole = why === 'done' && hasFilled && alone.sorted === 0 && during.sorted > 0;
     const isOk =
       isWhole &&
       Math.max(during.peakMb, during.buildMb) <= BUDGET.buildPeakMb &&
       percentile(during.searches, 0.95) <= BUDGET.searchP95Ms &&
       percentile(during.pages, 0.95) <= BUDGET.titlesP95Ms &&
+      [alone, during].every(({ rails }) => percentile(rails, 0.95) <= BUDGET.titlesP95Ms) &&
       Math.max(...during.openings) <= BUDGET.reloadMs;
     process.stdout.write(
       `companion films (ADR-0011 §6), ${String(titles.length)} titles in ${String(ids.length)} ` +

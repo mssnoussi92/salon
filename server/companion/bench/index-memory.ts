@@ -1,9 +1,10 @@
-// `pnpm companion:memory` (QA-15, CMP-03a, CMP-03b, US-64, US-72; ADR-0011 §2, §6, 04 §6.8, gate G20):
+// `pnpm companion:memory` (QA-15, CMP-03a, CMP-03b, US-64, US-72, US-74; ADR-0011 §2, §6, 04 §6.8, gate G20):
 // the memory, the searches and the categories by title of the real companion process against their
 // limits, all of it over its API: idle; an index build; a hundred searches in five accounts; the first
 // and the last page of five smart categories in them, and of four of Salon's own, with a thousand lists
-// named; as many indexes in memory as it keeps; an entry asked of 12 and of 22 accounts at once; and a
-// build beside all that, as staging has it. Exit 1 above any limit.
+// named; the rails of films and series; as many indexes in memory as it keeps; an entry, then a rail,
+// asked of 12 and of 22 accounts at once; and a build beside all that, as staging has it. Exit 1 above
+// any limit.
 //
 //   pnpm build && pnpm companion:memory                     the QA-04 catalogue, from the mock provider
 //   pnpm build && pnpm companion:memory --large-account     lists as large as the largest measured
@@ -18,6 +19,7 @@ import type { CatalogueKind, IndexId } from '@salon/core/domain';
 import { indexFileOf, openIndexFile } from '../src/modules/search-index/index-file.ts';
 import { judge } from './budget.ts';
 import {
+  askShelves,
   askTitles,
   buildIndex,
   entriesOf,
@@ -25,10 +27,12 @@ import {
   FILTERS,
   PAGE,
   queriesFrom,
+  RAILS,
   residentsOf,
   searchIndex,
   titlesOf,
   type Asked,
+  type AskedRail,
   type Hidden,
   type Searched,
 } from './index-driver.ts';
@@ -157,6 +161,13 @@ async function main(args: string[]): Promise<number> {
       sizes.push(answered.bytes);
       return answered;
     };
+    /** By the names of the lists: no film database has been through these indexes. */
+    const rail = async (id: string, turn: number): Promise<number> => {
+      const asked = RAILS[turn % RAILS.length] as AskedRail;
+      const { ms, bytes } = await askShelves(running, id, asked, hidden);
+      sizes.push(bytes);
+      return ms;
+    };
     const everywhere = (ids: readonly string[], q: string) =>
       Promise.all(ids.map((id) => search(id, q)));
 
@@ -200,6 +211,10 @@ async function main(args: string[]): Promise<number> {
     const smart = await pagesOf(FILTERS);
     const entries = entriesOf(named);
     const salon = await pagesOf(entries);
+    const rails: number[] = [];
+    for (let round = 0; round < ROUNDS * RAILS.length; round += 1) {
+      for (const id of household) rails.push(await rail(id, round));
+    }
     const householdMb = (await settled(running)) - before;
     // As many as it keeps, all of them in use.
     for (const id of accounts) await search(id, 'pa');
@@ -208,28 +223,36 @@ async function main(args: string[]): Promise<number> {
       const id = accounts[accounts.length - 1 - (times % kept)] as string;
       await search(id, queries[times % SEARCHES] as string);
       await page(id, times);
+      await rail(id, times);
     }
     let residentIndexesMb = (await settled(running)) - before;
 
-    // An entry of a whole household: the first page of each account, asked at once. The companion
-    // keeps fewer indexes, so nearly every one is opened again.
+    // An entry of a whole household, then its rail: an answer of each account, asked at once. The
+    // companion keeps fewer indexes, so nearly every one is opened again.
     const openings: string[] = [];
-    for (const count of MANY) {
-      const all: number[] = [];
-      const soonest: number[] = [];
-      for (let round = 0; round < OPENINGS; round += 1) {
-        const from = performance.now();
-        const answers = accounts.slice(0, count).map((id) => page(id, round, 0, entries));
-        soonest.push((await Promise.race(answers)).ms);
-        await Promise.all(answers);
-        all.push(performance.now() - from);
+    const questions = {
+      'an entry': async (id: string, round: number) => (await page(id, round, 0, entries)).ms,
+      'a rail': rail,
+    };
+    for (const [what, answerOf] of Object.entries(questions)) {
+      for (const count of MANY) {
+        const all: number[] = [];
+        const soonest: number[] = [];
+        for (let round = 0; round < OPENINGS; round += 1) {
+          const from = performance.now();
+          const answers = accounts.slice(0, count).map((id) => answerOf(id, round));
+          soonest.push(await Promise.race(answers));
+          await Promise.all(answers);
+          all.push(performance.now() - from);
+        }
+        const mb = (await settled(running)) - before;
+        residentIndexesMb = Math.max(residentIndexesMb, mb);
+        openings.push(
+          `${what} of ${String(count)} accounts: the first answer P50 ` +
+            `${inMs([percentile(soonest, 0.5)])} ms, the last ${spread(all)}, ` +
+            `${mb.toFixed(0)} MB above idle`,
+        );
       }
-      const mb = (await settled(running)) - before;
-      residentIndexesMb = Math.max(residentIndexesMb, mb);
-      openings.push(
-        `${String(count)} accounts: the first answer P50 ${inMs([percentile(soonest, 0.5)])} ms, ` +
-          `the last ${spread(all)}, ${mb.toFixed(0)} MB above idle`,
-      );
     }
 
     // Staging has no room for both: what was in memory must be gone when the build needs it, and
@@ -240,6 +263,7 @@ async function main(args: string[]): Promise<number> {
     while (isBuilding) {
       await everywhere(household, queries[during % SEARCHES] as string);
       await Promise.all(household.map((id) => page(id, during)));
+      await Promise.all(household.map((id) => rail(id, during)));
       during += 1;
     }
     const { peakMb: besideMb } = await second;
@@ -251,10 +275,12 @@ async function main(args: string[]): Promise<number> {
       // The fastest: a busy machine makes one slow, a slower file makes all of them slow.
       reloadMs: Math.min(...reloads),
       searchP95Ms: percentile(times, 0.95),
+      // The rail too: it is one pass over the same rows, and has the same limit.
       titlesP95Ms: Math.max(
         ...[smart, salon].flatMap(({ first, last }) =>
           [first, last].map((ms) => percentile(ms, 0.95)),
         ),
+        percentile(rails, 0.95),
       ),
       answerKb: Math.max(...sizes) / 1000,
     });
@@ -262,7 +288,7 @@ async function main(args: string[]): Promise<number> {
       `companion memory and search (ADR-0011 §2, §6), ${name}, ${String(expected)} titles\n  ` +
         `${lines.join('\n  ')}\n` +
         `build peaks: ${first.peakMb.toFixed(0)} MB alone, ${besideMb.toFixed(0)} MB with ` +
-        `${String(during)} searches and as many pages of titles in ${String(ACCOUNTS)} accounts ` +
+        `${String(during)} searches, pages of titles and rails in ${String(ACCOUNTS)} accounts ` +
         `meanwhile\n` +
         `reloads: ${inMs(reloads)} ms; searches: P50 ${inMs([percentile(times, 0.5)])}, ` +
         `longest ${inMs([Math.max(...times)])} ms\n` +
@@ -276,7 +302,8 @@ async function main(args: string[]): Promise<number> {
               `the last ${spread(last)}; the largest ${(largest / 1000).toFixed(0)} KB\n`,
           )
           .join('') +
-        `not judged: an entry asked at once of ${openings.join('; of ')}\n` +
+        `rails of films and series: ${spread(rails)}\n` +
+        `not judged, asked at once: ${openings.join('; ')}\n` +
         `not judged: ${String(ACCOUNTS)} accounts asked at once, P50 and P95 ` +
         `${inMs([percentile(together, 0.5), percentile(together, 0.95)])} ms; ` +
         `their indexes ${householdMb.toFixed(0)} MB above idle, and it keeps ${String(kept)}; ` +

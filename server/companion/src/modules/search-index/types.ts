@@ -127,6 +127,7 @@ export interface IndexFile {
 
 /** The folder of finished files (index-files.ts). Each first line is read once. */
 export interface IndexFiles {
+  /** The same object until the file is written again, by a build or a filling. */
   get(indexId: IndexId): IndexFile | undefined;
   /**
    * Where a build writes. An empty part is there from now on: one that is found at the start says

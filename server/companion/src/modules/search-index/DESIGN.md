@@ -1,4 +1,4 @@
-# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`, `US-72`): design
+# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`, `US-72`, `CMP-08`): design
 
 What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
@@ -28,14 +28,15 @@ What the companion does between "a device sends an account's login" and "a file 
 | `server-days.ts` | main | When each provider's server had its build of the day (§3) | here, tested |
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `fill-file.ts` | the film database's worker | Writes a finished file again, with TMDB's facts where a title says nothing (`CMP-06`), and with where each was made and its score (`CMP-08`) | here, tested |
-| `title-origins.ts` | the film database's worker | Where a title was made, as two bytes, and what the names of its lists say of it | here, tested |
+| `title-origins.ts` | both | Where a title was made, as two bytes, and what the names of its lists say of it; the filter that asks it | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
 | `titles.ts` | main | One page of a smart category, or of one of Salon's own: `pick-titles.ts` over what the household sees, as the contract has it (§12) | here, tested |
+| `shelves.ts` | main | The rail of films or of series in one index: how many titles of each origin, year by year (§12) | here, tested |
 | `pages.ts` | main | One page of a category, in the provider's order (§12) | here, tested |
 | `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
-The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex`, `features.titles` and `features.salonTitles` on. No device calls anything here before `CORE-16`.
+The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex`, `features.titles`, `features.salonTitles` and `features.titleOrigins` on. No device calls anything here before `CORE-16`.
 
 ## 2. The API
 
@@ -46,6 +47,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `POST /api/v1/index/builds/:indexId/cancel` with `{}` | **204**, always |
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
 | `POST /api/v1/index/:indexId/titles` with a `TitlesRequest` | **200** `TitlesPage`: at most 100 titles, how many there are, and `builtAt`. **404** `not-found`: there is no index, or one of format 1 (§5). **400** `invalid-body` (§12) |
+| `POST /api/v1/index/:indexId/shelves` with a `ShelvesRequest` | **200** `Shelves`: how many titles of a kind are in each group, region and year. **404** and **400** as for the titles (§12) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | **200** `CategoryItemsPage`: at most 500 titles, and how many the category has. **404** `not-found`: there is no index, or no such kind. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
@@ -108,7 +110,7 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
   - *Two lists more,* outside `FACT_LISTS`, so no open index keeps them and a build of before passes over them (N4): `tmdbIds`, the number that the provider gives, four bytes a title; and `tmdbFilled`, a byte that says which facts of a title are TMDB's. Without the second an old fact couldn't be taken out: the file doesn't say a title's genres anywhere else.
   - *`filledAt`* in the header is the day of the last writing. `builtAt` stays, since the index is as old as before; the two together say whether the index in memory is still the file's. The modification time stays too, which is the file's last use (§10).
   - *The end of a fact:* none of 170 days or more goes in (CMP-08, K13), a file is written again at once when one leaves, and after 9 days whatever happens. If that fails until the 10th day, the file is removed.
-  - *Where a title was made, and its score* (`CMP-08`; ADR-0024 §6.1): two lists more of two bytes, `origins` and `scores`, and two marks more in `tmdbFilled`, 8 and 16, for those that are TMDB's. They are for every film and series: where TMDB says nothing of the origin, the names of the lists do (`listOriginsAmong`, by `core/domain`'s `originOfList`), read again each time, so that a change of a table needs neither a request nor a build. A file that a build has just made has neither list, and gets them from the first stretch after it. **No open index keeps them yet:** the routes of `CMP-08`'s PR 5 do.
+  - *Where a title was made, and its score* (`CMP-08`; ADR-0024 §6.1): two lists more of two bytes, `origins` and `scores`, and two marks more in `tmdbFilled`, 8 and 16, for those that are TMDB's. They are for every film and series: where TMDB says nothing of the origin, the names of the lists do (`listOriginsAmong`, by `core/domain`'s `originOfList`), read again each time, so that a change of a table needs neither a request nor a build. A file that a build has just made has neither list, and gets them from the first stretch after it. **An open index keeps both,** 4 bytes a title. One without them works the first out from its lists' names, when a rail is first asked for, and keeps that (§12).
   - *A release before this one* passes over the two lists, copies them as they are when it writes the file again, and drops the two marks; the next one of ours finds other marks and writes them anew. After a return to an older release they are then as old as the file, which each account's next build replaces.
   - *The year:* the title's own, then TMDB's, then the list's (ADR-0024 §1.2). So TMDB's takes the place of a list's here, and that one comes back when TMDB's goes.
   - *Its name is `<indexId>.fill`* until the main thread puts it in its place, and never if a build has ended meanwhile. The clean-up removes one that has stood for 10 minutes.
@@ -337,7 +339,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
 - **The limits are the search's:** a body of 64 KB, 50 KB for an answer, 600 requests a minute from one device, counted apart. A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
-- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is. **So it is for what only the rail of films and series asks** (`US-74`): the schema knows those parts since `CMP-08`'s PR 4, nothing answers them before its PR 5, and `features.titleOrigins` is false until then. `notAnsweredIn` (`titles.ts`) refuses them by name, before any index is opened.
+- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
 - **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
 - **Nothing is kept from one page to the next,** and the last page takes as long as the first.
 
