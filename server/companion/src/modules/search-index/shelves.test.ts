@@ -1,4 +1,4 @@
-// The rail of films and of series in one index, and the titles of its entries (CMP-08 PR 5, S1 to S10;
+// The rail of films and of series in one index, and the titles of its entries (CMP-08 PR 5, S1 to S11;
 // US-74; ADR-0024 §6.1), over HTTP, from index files put in the folder: no build runs, and the film
 // database is what each test says. What the two lists of a file are is fill-file.test.ts's. Invented
 // names only.
@@ -33,10 +33,12 @@ import {
   sortIndex,
   withoutFilledAt,
 } from './index.test-support.ts';
-import { indexFileOf } from './index-file.ts';
+import { indexFileOf, openIndexFile } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { SEARCH_BODY_LIMIT, TITLES_PER_MINUTE } from './module.ts';
 import { ANSWER_BYTES } from './search.ts';
+import { shelvesIn } from './shelves.ts';
+import { titlesIn } from './titles.ts';
 import type { IndexFiles } from './types.ts';
 
 const A = 'a'.repeat(32) as IndexId;
@@ -393,4 +395,28 @@ it('S10 the log holds neither a filter, nor a list, nor a number of titles', asy
   ]);
   const words = ['hidden-one', 'egyptian', 'unsaid', GENRE_IDS[0], A];
   expect(foundIn(lines.join('\n'), words)).toEqual([]);
+});
+
+it('S11 both answers say which writing of the file they are from', async () => {
+  // Without HTTP: a companion whose film database is off removes a file with its facts.
+  await put(FILMS, LISTS);
+  const before = Date.now();
+  await sortIndex(files, folder, A, saidOf);
+  const opened = await openIndexFile(indexFileOf(folder, A));
+  if (!opened.ok) throw new Error(opened.error);
+  const index = opened.value;
+  const asked = { ...railOf(), order: 'top', offset: 0, limit: 100 } as const;
+  const answers = [await shelvesIn(index, railOf()), await titlesIn(index, asked)];
+  const writings = answers.map((answer) => {
+    if (!answer.ok || answer.value === undefined) throw new Error('no answer');
+    const { builtAt, filledAt } = answer.value;
+    return { builtAt, filledAt };
+  });
+  const { filledAt = 0 } = index.header;
+  expect(filledAt).toBeGreaterThanOrEqual(before);
+  expect(writings).toEqual([
+    { builtAt: BUILT_AT, filledAt },
+    { builtAt: BUILT_AT, filledAt },
+  ]);
+  test = await testApp();
 });
