@@ -3,11 +3,12 @@
 // opener is in the first download, the other two are not (CHORE-SIZE-17).
 import type { ManagedAccount } from './types.ts';
 
-/** An account a switch would open on something to watch: Active, and not refused in this page. */
+/** An account a switch would open on something to watch: Active, not refused in this page, its login here. */
 export function usable(account: ManagedAccount): boolean {
   return (
     account.status.state === 'active' &&
     account.countdown.band !== 'expired' &&
-    account.checkError?.code !== 'AUTH_REFUSED'
+    account.checkError?.code !== 'AUTH_REFUSED' &&
+    account.checkError?.code !== 'STORAGE_LOST'
   );
 }

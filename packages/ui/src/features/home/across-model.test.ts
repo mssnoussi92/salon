@@ -28,6 +28,7 @@ import {
   fakePlayer,
   favourite,
   inProgress,
+  NO_CATEGORIES,
   played,
   seriesDetail,
 } from './test-support.tsx';
@@ -510,7 +511,7 @@ describe('Live TVâ€™s lists are warmed for every taking-part account (ADR-0020 Â
     for (const { catalogue } of home.members) {
       catalogue.categories.mockImplementation((...[, o]) => {
         asked.push((o as { signal?: AbortSignal }).signal);
-        return new Promise((resolve) => answers.push(() => resolve([])));
+        return new Promise((resolve) => answers.push(() => resolve(NO_CATEGORIES)));
       });
     }
     const { model } = start(home);

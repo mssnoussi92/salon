@@ -4,7 +4,6 @@
 // ./page-series.tsx.
 import type { Episode } from '@salon/core/domain';
 import { derived } from '@salon/core/ports';
-import type { FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { minuteOf } from '../../components/ends-at.tsx';
 import { ErrorPanel } from '../../components/feedback.tsx';
@@ -154,18 +153,6 @@ export function useSeasonFollow(model: SeriesDetailModel): void {
       }),
     [engine, scoped, model],
   );
-}
-
-/** Brings a season into view in its line, its ring whole. */
-export function tabReveal(at: FocusTarget): void {
-  const tab = document.querySelector(`[data-focus-id="${at.id}"]`);
-  const line = tab?.parentElement;
-  if (tab == null || line == null) return;
-  const [to, box] = [tab.getBoundingClientRect(), line.getBoundingClientRect()];
-  // The ring keeps its room.
-  const room = to.height / 2;
-  if (to.left - room < box.left) line.scrollLeft += to.left - room - box.left;
-  else if (to.right + room > box.right) line.scrollLeft += to.right + room - box.right;
 }
 
 /**

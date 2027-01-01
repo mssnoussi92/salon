@@ -25,7 +25,7 @@ import {
   type Device,
   type Started,
 } from './accounts.test-support.ts';
-import { openAccountStorage } from './accounts.ts';
+import { openAccountStorage, startAccounts } from './accounts.ts';
 
 const signal = () => new AbortController().signal;
 const LIBRARY = libraryKeyOf(
@@ -139,6 +139,53 @@ describe('what the login says when no saved account opened', () => {
     expect(libraryRows(on.memory)['accounts']).toHaveLength(1);
     expect(session.problem.get()).toBeNull();
     again.accounts?.dispose();
+  });
+
+  it('one account’s secrets gone: another opens; none readable: not-opened, and the others are kept', async () => {
+    const on = device();
+    await signedIn(on);
+    const second = await startOn(on);
+    const other = { ...FIELDS, server: 'http://other.provider.example:8080' };
+    expect(await signIn(savedSession(second, on.clock), other)).toEqual({ kind: 'signed-in' });
+    const inUse = active(second)?.id ?? '';
+    await second.stored?.db.delete('secrets', inUse);
+    second.accounts?.dispose();
+
+    const again = await startOn(on);
+    expect(active(again)?.id).not.toBe(inUse);
+    expect(active(again)).not.toBeNull();
+    expect(again.accounts?.problem).toBeNull();
+    const session = savedSession(again, on.clock);
+    expect(session.saved.list.get().find(({ id }) => id === inUse)?.checkError?.code).toBe(
+      'STORAGE_LOST',
+    );
+    // Typed again, it is the same account.
+    const checked = await session.check(other, signal());
+    if (checked.kind !== 'checked') throw new Error(checked.kind);
+    expect(await checked.replace?.replace()).toEqual({ kind: 'saved' });
+    expect(active(again)?.id).toBe(inUse);
+    expect(libraryRows(on.memory)['accounts']).toHaveLength(2);
+    expect(libraryRows(on.memory)['secrets']).toHaveLength(2);
+
+    // The Android app's store: each login has a key of its own, and refuses to say when it is lost.
+    const { stored, accounts } = again;
+    if (stored === undefined || accounts === undefined) throw new Error('no library');
+    accounts.services.session.dispose();
+    const refused = (): Promise<never> =>
+      Promise.reject(new AppFailure(appError('STORAGE_LOST', 'load-library')));
+    const lost = await startAccounts(
+      { ...stored, secrets: { ...stored.secrets, get: refused } },
+      {
+        data: again.data,
+        playback: again.playback,
+        clock: on.clock,
+        log: again.log,
+        randomBytes: () => new Uint8Array(16),
+        setSecrets: () => undefined,
+      },
+    );
+    expect(lost.problem).toBe('not-opened');
+    lost.dispose();
   });
 
   it('a session that doesn’t open: not-opened, the account kept', async () => {

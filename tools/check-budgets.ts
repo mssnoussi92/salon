@@ -115,6 +115,12 @@ export const LAZY_PARTS: readonly LazyPart[] = [
     text: 'link.warning.sentence',
     partOf: 'player-screen',
   },
+  // The seasons and the episodes, an episode's alone, in a part beside that one (US-34b).
+  {
+    source: 'packages/ui/src/features/player/episodes-sheet.tsx',
+    text: 'player-episodes',
+    partOf: 'player-screen',
+  },
 ];
 /** The languages' words, a chunk each (packages/ui/src/i18n). */
 const WORDS = /(^|\/)i18n\/[a-z]{2}\.ts$/;

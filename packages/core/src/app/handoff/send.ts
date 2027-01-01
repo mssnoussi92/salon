@@ -121,7 +121,8 @@ export function createSender(deps: HandoffServiceDeps): Pick<HandoffService, 'se
     const server = serverOf(draft, deps.sources);
     const identity = server === null ? null : identityOf(server, draft.secrets.username);
     const saved = server === null ? undefined : await savedOn(new Set([server]), deps);
-    const into = identity === null ? undefined : saved?.get(identity);
+    // Beside one whose login is lost, never in its place: nobody is asked here (ADR-0012 §9).
+    const into = identity === null ? undefined : saved?.known.get(identity);
     const { kept } = await accounts.keepAll([
       { draft, status, nickname, ...(into === undefined ? {} : { into }) },
     ]);

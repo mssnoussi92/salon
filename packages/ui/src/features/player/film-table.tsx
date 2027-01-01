@@ -194,12 +194,33 @@ function TrackKey(props: {
   );
 }
 
+/** The seasons and the episodes (US-34b): in a sheet, where no second page lists them. */
+function EpisodesKey({ model, order }: { readonly model: PlayerModel; readonly order: number }) {
+  const { t } = useTranslator();
+  const app = useApp();
+  const sheets = useSheets();
+  return (
+    <Key
+      id="episodes"
+      icon="list"
+      label={t('player.table.episodes')}
+      word={t('player.table.episodes')}
+      class={styles.worded}
+      order={order}
+      sheet={{}}
+      onPress={() => sheets.openEpisodes((part) => part.openEpisodes(app, model))}
+    />
+  );
+}
+
 /** What goes on from here: the next episode, or the films beside this one in its list. */
 function Onward(props: {
   readonly model: PlayerModel;
   readonly order: number;
   /** The phone's line, which three keys share. */
   readonly short?: boolean;
+  /** Episodes stands after Next episode. */
+  readonly listed?: boolean;
   /** Previous film is a key too: not for the remote, which has it in ⋯ More. */
   readonly back: boolean;
 }) {
@@ -219,6 +240,7 @@ function Onward(props: {
           label={t('player.next')}
           word={t('player.next')}
           ahead
+          class={cx(props.listed === true && styles.worded)}
           order={order}
           onPress={() => model.playNext()}
         />
@@ -257,8 +279,12 @@ export function FilmTable(props: FilmTableProps) {
   const tv = layout === 'tv';
   const tall = isTall(layout);
   const beside = useFilmsBeside(model);
-  /** Previous film and Next film leave no room for a third word. */
-  const both = beside.previous !== null && beside.next !== null;
+  const nextEpisode = useStore(model.next);
+  const listed = useStore(model.season) !== null && layout !== 'fold';
+  /** Previous film and Next film, or Next episode and Episodes, leave no room for a third word. */
+  const both = model.episode
+    ? nextEpisode !== null && listed
+    : beside.previous !== null && beside.next !== null;
   const tracks = wide && halt === null && view.s !== 'stopped';
   return (
     <TableFrame
@@ -272,7 +298,7 @@ export function FilmTable(props: FilmTableProps) {
       pointer={wide && props.keys}
       words={<FilmWordsView {...props} />}
       keysClass={tall ? styles.share : cx(styles.film, layout === 'side' && styles.late)}
-      entry={useFirstKey(model, files, wide, props.keys)}
+      entry={useFirstKey(model, files, wide, listed, props.keys)}
       keys={
         <>
           {!tall && layout !== 'side' && halt === null && props.keys && (
@@ -280,14 +306,15 @@ export function FilmTable(props: FilmTableProps) {
               {runs && <Transport model={model} paused={paused} />}
             </span>
           )}
-          {model.episode && <Onward model={model} order={1} back={props.keys} />}
-          {tracks && <TrackKey model={model} kind="audio" files={files} order={2} />}
-          {tracks && <TrackKey model={model} kind="text" files={files} order={3} />}
-          {!model.episode && <Onward model={model} order={4} short={tall} back={props.keys} />}
-          {wide && more !== null && <MoreKey more={more} order={6} words={tv} />}
+          {model.episode && <Onward model={model} order={1} listed={listed} back={props.keys} />}
+          {model.episode && listed && <EpisodesKey model={model} order={2} />}
+          {tracks && <TrackKey model={model} kind="audio" files={files} order={3} />}
+          {tracks && <TrackKey model={model} kind="text" files={files} order={4} />}
+          {!model.episode && <Onward model={model} order={5} short={tall} back={props.keys} />}
+          {wide && more !== null && <MoreKey more={more} order={7} words={tv} />}
           {fullscreen.enabled && (
-            <span class={styles.full}>
-              <FullKey fullscreen={fullscreen} words={tall && !both} order={7} />
+            <span class={cx(styles.full, both && styles.icon)}>
+              <FullKey fullscreen={fullscreen} words={tall && !both} order={8} />
             </span>
           )}
         </>
@@ -303,6 +330,7 @@ function useFirstKey(
   model: PlayerModel,
   files: FileRows | undefined,
   wide: boolean,
+  listed: boolean,
   keys: boolean,
 ): string {
   const nextEpisode = useStore(model.next);
@@ -310,6 +338,7 @@ function useFirstKey(
   const audio = useTrackMenu({ kind: 'audio', tracks: model.tracks });
   const text = useTrackMenu({ kind: 'text', tracks: model.tracks, files });
   if (nextEpisode !== null) return 'next-episode';
+  if (listed) return 'episodes';
   if (wide && audio.shown) return 'audio';
   if (wide && text.shown) return 'subtitles';
   if (next !== null) return STEP_IDS.next;

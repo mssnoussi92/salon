@@ -116,9 +116,13 @@ export interface FakeSession extends AccountSession {
   checked(status?: AccountStatus): CheckResult;
   /**
    * The check's answer with a Replace (US-08): into `SAVED` ("Trial Monday") by default, on the same
-   * server (`from` null) or another one.
+   * server (`from` null) or another one; `lost`: its login is, so the card asks (AND-03b).
    */
-  replacing(more?: { readonly from?: string | null; readonly id?: AccountId }): CheckResult;
+  replacing(more?: {
+    readonly from?: string | null;
+    readonly id?: AccountId;
+    readonly lost?: true;
+  }): CheckResult;
   /** A failed check: `error`, the provider's status, and the account Save anyway saves. */
   failed(
     error: AppError,
@@ -168,6 +172,7 @@ export function fakeSession(
           id,
           nickname: SAVED.nickname,
           from: more.from ?? null,
+          ...(more.lost === undefined ? {} : { lost: more.lost }),
           replace: () => replaced(id),
         },
       };
