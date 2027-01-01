@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | Release / milestone | Later → step 1 of ADR-0021's delivery; after `AND-01`, beside `AND-02` |
-| Priority, size | M; M, in three pull requests |
+| Priority, size | M; M, in four pull requests |
 | Lane, author | L7 Playback and platform; PLT. The databases' versions with L2 (BE-1's eyes) |
 | Reviewer | A different agent; for the first pull request, one that starts from "how could this lose the accounts?" |
 | Design PR first? | No: the contract is `AND-01`'s |
 | Brief written by, date | PLT, 2026-12-26 |
-| Status | Paused. #249 and #258: the databases, merged; #260: the package. The composition is on `feat/and-03-composition`, without a pull request: it builds and runs in Chromium, but ESLint passes its 4 GB on it. Next: bring that memory down, then the pull request |
+| Status | #249 and #258, the databases: merged. #260, the package: merged. The composition, with its build, its checks and its test on the emulators: in review. Next, from this lane: the field for the home server's address (§3, pull request 4) |
 
 ## 1. Goal
 The web app's screens run inside the Android app: they say hello to it, reach the provider and the home server through it, and take Back, keys and lifecycle from it. Before that, and for the web too: going back to an older build keeps the household's accounts. **The web version doesn't change:** same first download, same behaviour, but for that one database rule.
@@ -43,6 +43,12 @@ The web app's screens run inside the Android app: they say hello to it, reach th
 | The server's address | Typed by the person: `http(s)`, a host, a port, nothing else. Checked by asking its `/api/v1/capabilities`, then kept. None by default, none in the repository |
 
 **Pull request 3: the composition.** `app.ts` takes what depends on the platform from one module, `apps/web/src/platform/`, which only re-exports on the web; the Android build puts its own in that place, with its own entry and worker, into `dist/android`.
+- **The start** (`start.ts`): `hello`, then everything else. Before `hello.ok` no `GET` on `/native/` and no worker (AND-02's review: until then the app may still be ending the calls of the page before). A test holds the app's answer back and looks.
+- **What can't start says so** (`start-failure.ts`), on the wall with its lamp low, in the device's language: the app is too old (the key closes it), something failed (the key tries again), or the page isn't in the app at all (words alone). At most one key, focused from the start, so a remote needs OK alone. Plain elements, no focus engine: it may be what failed. Its stylesheet isn't a `.module.css`, because one more of those would rename the web's classes.
+- **The build:** `pnpm build` makes `dist/android` too, `pnpm build:check` checks it (04 §1.5 B12), and the APK packs it in place of the web's page. hls.js's worker, which no engine of this page uses, is left out.
+- **On the emulators** (`SalonTest.kt`): Salon itself says hello, shows Welcome, signs in to an invented provider on the loopback through `/native/`, lists its categories; Logcat has neither the user name nor the password.
+
+**Pull request 4: the home server's address,** typed by the person, in Settings and where a feature needs the server.
 
 | `NativeHttpFailure` | The app's error (as the web's) |
 |---|---|
@@ -57,7 +63,8 @@ ADR-0021 §2 to §7, §9 to §11 · [AND-01](AND-01.md) §3, §11 · 03 §3.4.2,
 
 ## 5. Files and lane
 - **May write:** `packages/platform-android/**`; `packages/platform-web` (`db` with L2, and exports of `http`); `apps/web/src/platform/`, `apps/web/src/android/`, its Vite configuration; the lines of `app.ts` that name an adapter; `tsconfig.json`, `vitest.config.ts`; `library-db.ts` and its test (comments and the rule); 03 §5.7.
-- **Must not touch:** `apps/android` (`AND-02`), `core/ports/native.ts` and its schemas, `packages/ui`.
+- **Also, for the composition's build and its checks** (L1's and AND-02's files, at the orchestrator's request): `package.json`'s commands, `tools/check-android-build.ts`, `tools/sec08-scan.ts`, `.escheckrc.android`, `knip.json`, `.github/workflows/android.yml`, `apps/android/app/build.gradle.kts` (which page it packs), `apps/android/app/src/{androidTest,ear}`.
+- **Must not touch:** `apps/android/app/src/main` (`AND-02`, `AND-04`), `core/ports/native.ts` and its schemas.
 
 ## 6. Dependencies
 `AND-01` (merged). The Kotlin side of `/native/` and `http.send` is `AND-02c`, by `AND-02`'s author: until then the fake `SalonNative`, and a stand-in for `/native/`.
@@ -66,8 +73,9 @@ ADR-0021 §2 to §7, §9 to §11 · [AND-01](AND-01.md) §3, §11 · 03 §3.4.2,
 - **Real IndexedDB in Chromium:** version 1 of the library written out by hand, as staging has it, with accounts and logins; an invented version 2; old and new builds in turn, twice; the same for `salon-diag` (now 2); the cache rebuilt; the database deleted between the two opens.
 - **Unit, against the fake:** hello, an older, a newer and a stranger app; unknown and malformed messages; answers out of order, twice, of the wrong type; an app that stops answering; aborts; each failure; nothing secret in what is logged or thrown.
 - **The scheduler over `/native/`:** 24, 4 and 4.
-- **The two builds:** the web's files compared byte for byte with `main`'s.
-- **Device checks:** none before `AND-02c`.
+- **The two builds:** the web's files compared byte for byte with `main`'s, both built with one fixed `buildId`. By hand, at each pull request that touches what the two builds share.
+- **The built page in a real Chromium,** with the app's CSP, the fake app and a stand-in for `/native/`: a TV at 1920×1080 and at 960×540 with a density of 2, a phone. By hand.
+- **Device checks:** the emulators only; the owner's devices with `AND-04`'s player.
 
 ## 8. Budgets
 Web first download: no growth from 2 and 3; from 1, the few bytes of the rule (148 of 150 KB today). The Android build has no download budget.
@@ -76,9 +84,13 @@ Web first download: no growth from 2 and 3; from 1, the few bytes of the rule (1
 Rules 2, 5, 11, 12. The real address is in a header of a request to the page's own host, and in `http.send`. Neither is ever logged. `provider.example`, `USER`, `PASS` only.
 
 ## 10. Out of scope
-The player's engine (`AND-04`): until it comes, the app's build plays nothing. Logins in the Keystore, the library's copy (`AND-03b`). Export and another app (`AND-11`). Any Kotlin.
+The player's engine (`AND-04`): until it comes, the app's build plays nothing. Logins in the Keystore, the library's copy (`AND-03b`). Export and another app (`AND-11`). Any Kotlin of the app's own.
 
 ## 11. Open points
-- **The field where the person types the server's address** is a screen, so L6's: this item gives it the check and the keeping. Who takes it: the orchestrator.
+- **The field where the person types the server's address:** pull request 4. Until then no server can be named in the app, so Search stays in what the device has read and a TV can't receive accounts from the phone.
+- **Words that say "this browser" or "reload the page"** (the account form, the check card, "Salon can't start" after a worker that fails) are the web's, and not right in the app. They are in the catalogues of both builds.
+- **Back at Home** still opens "Leave Salon?". 05 §5.2 row 10 (J5) has the app leave without a question.
+- **The check card's "this account doesn't allow HLS"** is the web's too: the app's player takes MPEG-TS (`AND-04`).
+- UNVERIFIED: what `(pointer: coarse)` says in an Android TV's WebView. Only the words of a start that failed before `hello.ok` read it, and a wrong answer changes their size.
 - `insets` reaches the page and no style uses it yet (`AND-05a`).
 - UNVERIFIED: 24 requests open at once through a WebView's `shouldInterceptRequest` (`AND-02c`).
