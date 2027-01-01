@@ -57,6 +57,8 @@ export interface StretchOrder {
   /** Of this pass so far: the keys (cache.ts) of what failed, never asked again in it. */
   readonly failed: readonly string[];
   readonly failuresInRow: number;
+  /** The last of them, when TMDB said to wait each time. */
+  readonly waitsInRow: number;
 }
 
 type StretchWhy =
@@ -66,7 +68,10 @@ type StretchWhy =
   | 'hour'
   /** TMDB asked for a long wait. */
   | 'wait'
+  /** Five in a row: the way to TMDB may be cut. */
   | 'failures'
+  /** Five in a row, and each of them was TMDB's word to wait. */
+  | 'limited'
   | 'refused'
   /** The cache can't be saved: whatever is asked is lost. */
   | 'disk'
@@ -106,6 +111,7 @@ export interface StretchEnd {
   readonly waitMs?: number;
   readonly failed: readonly string[];
   readonly failuresInRow: number;
+  readonly waitsInRow: number;
   readonly counts: StretchCounts;
 }
 
@@ -145,7 +151,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
   const { clock, client, signal, unbroken } = deps;
   const from = clock.monotonic();
   const failed = new Set(order.failed);
-  let failuresInRow = order.failuresInRow;
+  let { failuresInRow, waitsInRow } = order;
   /** TMDB's own word, on the clock that never goes back. */
   let notBefore = -Infinity;
   const written = new Set<IndexId>();
@@ -211,10 +217,13 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     if (failure.code === 'refused') return 'refused';
     counts.failed += 1;
     failuresInRow += 1;
+    waitsInRow = failure.code === 'limited' ? waitsInRow + 1 : 0;
     const wait = failure.code === 'limited' ? failure.waitMs : 0;
     // Before anything ends the stretch: the next one has another client, which knows of no wait.
     if (wait > 0) notBefore = clock.monotonic() + wait;
-    if (failuresInRow >= MOST_FAILURES) return 'failures';
+    if (failuresInRow >= MOST_FAILURES) {
+      return waitsInRow >= MOST_FAILURES ? 'limited' : 'failures';
+    }
     if (wait > LONGEST_PAUSE_MS) return 'wait';
     await pause(clock, Math.max(AFTER_FAILURE_MS, wait), signal);
     return undefined;
@@ -242,6 +251,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
       return { why };
     }
     failuresInRow = 0;
+    waitsInRow = 0;
     const facts = answer.value;
     cache.set(question, facts);
     const isByNumber = 'number' in question.by;
@@ -329,7 +339,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     why,
     ...(waitMs > 0 ? { waitMs } : {}),
     failed: [...failed],
-    failuresInRow,
+    ...{ failuresInRow, waitsInRow },
     counts: { ...counts, files: order.indexes.length, written: written.size },
   };
 }
