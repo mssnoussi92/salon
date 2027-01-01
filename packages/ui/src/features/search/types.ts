@@ -19,6 +19,11 @@ export interface SearchDeps {
   readonly player: PlayerLauncher;
   /** Where the channels found are kept with their rows, as Live TV's (US-67b). */
   readonly zap: Pick<GroupedZapLists, 'keep'>;
+  /**
+   * The Android app without a home server (AND-03): where its address is typed. Then the page says what a
+   * server would add, before anything is typed and when nothing is found.
+   */
+  readonly server?: string;
 }
 
 /** The filter: everything, a part of each kind, or one kind, whole (05 §4.10). */

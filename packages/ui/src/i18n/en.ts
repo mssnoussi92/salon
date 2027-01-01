@@ -9,6 +9,7 @@ import { diagnosticsEn } from '../features/diagnostics/messages.en.ts';
 import { errorsEn } from '../features/errors/messages.en.ts';
 import { receiveEn } from '../features/handoff/receive-messages.en.ts';
 import { handoffSendEn } from '../features/handoff/send-messages.en.ts';
+import { homeServerEn } from '../features/home-server/messages.en.ts';
 import { homeEn } from '../features/home/messages.en.ts';
 import { languagesEn } from '../features/languages/messages.en.ts';
 import { liveEn } from '../features/live/messages.en.ts';
@@ -47,6 +48,8 @@ export const en = combine(
   receiveEn,
   handoffSendEn,
   searchEn,
+  // The Android app alone: folded away on the web (assets.d.ts).
+  ...((import.meta.env.SALON_ANDROID ? [homeServerEn] : []) as [typeof homeServerEn]),
 );
 
 /** Every message: a string, or a function of its parameters that returns one. */

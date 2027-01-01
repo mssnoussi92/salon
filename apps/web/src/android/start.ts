@@ -9,7 +9,7 @@ import type { DataWorkerPort } from '@salon/core/worker';
 import { createKeptStorage, createNativeBridge, listenForAborts } from '@salon/platform-android';
 import { createIdbStorage, createWebClock } from '@salon/platform-web';
 import { startApp, type App, type AppParts, type Browser } from '../app.ts';
-import { enterApp } from './platform.ts';
+import { enterApp, homeServer } from './platform.ts';
 import { showStartFailure } from './start-failure.ts';
 
 export interface AndroidPage {
@@ -48,6 +48,7 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
         listenForAborts(worker, bridge);
         return worker;
       },
+      homeServer: homeServer(() => browser.location.reload()),
       storage,
     });
     if (app !== undefined) {

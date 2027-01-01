@@ -43,7 +43,10 @@ const CAPABILITIES = {
   appOrigins: {},
 };
 
-function setup(answer: Partial<{ status: number; finalUrl: string; body: string }> | Error = {}) {
+type Answer = Partial<{ status: number; finalUrl: string; body: string }> | Error;
+
+/** `https`: what the `https` address answers, when it isn't the same. */
+function setup(answer: Answer = {}, https: Answer = answer) {
   let value: unknown;
   const asked: HttpRequest[] = [];
   const http: HttpTransport = {
@@ -51,11 +54,12 @@ function setup(answer: Partial<{ status: number; finalUrl: string; body: string 
     canSetRestrictedHeaders: false,
     send(request) {
       asked.push(request);
-      if (answer instanceof Error) return Promise.reject(answer);
+      const said = request.url.startsWith('https:') ? https : answer;
+      if (said instanceof Error) return Promise.reject(said);
       return Promise.resolve({
-        status: answer.status ?? 200,
-        finalUrl: answer.finalUrl ?? request.url,
-        text: () => Promise.resolve(answer.body ?? JSON.stringify(CAPABILITIES)),
+        status: said.status ?? 200,
+        finalUrl: said.finalUrl ?? request.url,
+        text: () => Promise.resolve(said.body ?? JSON.stringify(CAPABILITIES)),
       });
     },
   };
@@ -96,6 +100,44 @@ describe('createServerAddress', () => {
     const { address, write } = setup(answer);
     await expect(address.use(HOME)).resolves.toBe(result);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  const NOTHING = fail('PROVIDER_UNREACHABLE', 'probe-companion');
+  it.each([
+    ['http, when both answer', {}, {}, 'http://salon.example'],
+    ['https, when http says nothing', NOTHING, {}, 'https://salon.example'],
+    [
+      'https, when http sends there',
+      { finalUrl: 'https://salon.example/api/v1/capabilities' },
+      {},
+      'https://salon.example',
+    ],
+  ])('without a scheme, keeps %s', async (_what, http, https, origin) => {
+    const { address, asked } = setup(http, https);
+    await expect(address.use('salon.example')).resolves.toBe('kept');
+    expect(asked.map(({ url }) => new URL(url).origin)).toEqual([
+      'http://salon.example',
+      'https://salon.example',
+    ]);
+    expect(address.origin()).toBe(origin);
+  });
+
+  it('asks only the scheme that was typed, and only the port that was typed or is usual', async () => {
+    const { address, asked } = setup(NOTHING);
+    await address.use('https://salon.example');
+    await address.use('http://salon.example');
+    await address.use('salon.example:8080');
+    expect(asked.map(({ url }) => new URL(url).origin)).toEqual([
+      'https://salon.example',
+      'http://salon.example',
+      'http://salon.example:8080',
+      'https://salon.example:8080',
+    ]);
+  });
+
+  it('with two refusals, tells the one that helps more', async () => {
+    const { address } = setup(NOTHING, { status: 404 });
+    await expect(address.use('salon.example')).resolves.toBe('not-salon');
   });
 
   it('asks nothing for what is no address, and keeps nothing once given up', async () => {

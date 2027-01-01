@@ -26,7 +26,9 @@ export const receiveFr = {
   'handoff.receive.unavailable.sentence': 'Vous pouvez toujours saisir les informations.',
   'handoff.receive.retry': 'Réessayer',
   'handoff.receive.unreadable': 'Salon n’a pas pu lire l’envoi de votre téléphone.',
-  'handoff.receive.unreadable.sentence': 'Rechargez Salon sur les deux appareils, puis réessayez.',
+  'handoff.receive.unreadable.sentence': import.meta.env.SALON_ANDROID
+    ? 'Fermez Salon et rouvrez-le sur les deux appareils, puis réessayez.'
+    : 'Rechargez Salon sur les deux appareils, puis réessayez.',
 
   'handoff.receive.received': (n: number) =>
     plural('fr', n, { one: '# compte reçu', other: '# comptes reçus' }),

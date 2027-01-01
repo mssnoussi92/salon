@@ -12,8 +12,9 @@ export const accountsFr = {
   'accounts.intro.tv':
     'Appuyez sur OK sur un compte pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.list': 'Comptes enregistrés',
-  'accounts.page':
-    'Ce navigateur ne laisse pas Salon enregistrer de données : ce compte ne reste que jusqu’au rechargement de la page.',
+  'accounts.page': import.meta.env.SALON_ANDROID
+    ? 'Cet appareil ne laisse pas Salon enregistrer de données\u202f: ce compte ne reste que jusqu’à la fermeture de Salon.'
+    : 'Ce navigateur ne laisse pas Salon enregistrer de données : ce compte ne reste que jusqu’au rechargement de la page.',
   'accounts.empty': 'Aucun compte n’est enregistré sur cet appareil.',
   'accounts.empty.secondary': 'Ajoutez-en un pour commencer à regarder.',
 
