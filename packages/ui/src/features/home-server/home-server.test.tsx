@@ -17,6 +17,9 @@ import { homeServerFr as fr } from './messages.fr.ts';
 import { RESTART_AFTER_MS } from './server-model.ts';
 import type { HomeServerAddress, ServerOutcome } from './types.ts';
 
+// The Android app's words and rows: read as the modules load, so before them (ui/src/assets.d.ts).
+vi.hoisted(() => void vi.stubEnv('SALON_ANDROID', '1'));
+
 warmUp(() => import('./server-screen.tsx'));
 afterEach(stopSettings);
 
@@ -42,8 +45,8 @@ async function start({ uiMode = 'tv', locale, kept, open = '/settings/server' }:
     open,
     clock,
     ...(locale === undefined ? {} : { locale }),
-    pages: { server: homeServerPage(server) },
-    homeServer: server.origin,
+    pages: { homeserver: homeServerPage(server) },
+    serverAddress: server.origin,
   });
   return { s, server, clock, outcome };
 }
@@ -70,7 +73,7 @@ describe('the home server in Settings', () => {
     expect(words(s)).toContain(en['server.none']);
     s.press('right');
     s.press('down');
-    expect(s.focused()).toBe('row.server');
+    expect(s.focused()).toBe('row.homeserver');
     expect(s.heading()).toBe(en['server.title']);
     expect(s.wall()).toBe(en['server.hint']);
     s.press('ok');

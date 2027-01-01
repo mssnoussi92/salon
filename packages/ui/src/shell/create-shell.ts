@@ -60,8 +60,8 @@ export interface ShellOptions {
   readonly focus: FocusKeeper;
   readonly platform?: Platform;
   /**
-   * "Leave Salon?" → Leave (ADR-0006 §4 step 4): the platform's exit; on the web the input source's
-   * (back past its history trap). True: the page is going. False: it can't, so the device's next
+   * Back from Home in the Android app; "Leave Salon?" → Leave in a browser (ADR-0006 §4 step 4): the
+   * platform's exit; on the web the input source's (back past its history trap). True: the page is going. False: it can't, so the device's next
    * Back leaves and a toast says so. Absent: Leave only closes the dialog.
    */
   readonly exit?: () => boolean;
@@ -122,7 +122,9 @@ export interface Shell {
   /**
    * Back, steps 2 to 4 of 03 §3.6, for a `back` the focused node didn't consume (step 1): closes
    * the top dialog (`'overlay'`), else goes to the top line of a section (`'top-line'`, the TV's Live TV,
-   * Movies and Series), else pops the screen and gives its focus back (`'screen'`), else opens "Leave Salon?" with Stay focused (`'root'`, US-12 AC3). The address bar is written again.
+   * Movies and Series), else pops the screen and gives its focus back (`'screen'`), else leaves the
+   * Android app, or in a browser opens "Leave Salon?" with Stay focused (`'root'`, US-12 AC3). The address
+   * bar is written again.
    */
   back(): BackOutcome;
   /** Renders the shell into `element` and opens the first screen. */
@@ -226,6 +228,9 @@ export function createShell(options: ShellOptions): Shell {
       options.engine.focus(HEADER_SCOPE);
       outcome = 'top-line';
     } else if (navigation.back()) outcome = 'screen';
+    // Home or Welcome, and nothing under it: the Android app leaves, as Android's own do; a browser asks
+    // first (05 §5.2 row 10, J5).
+    else if (import.meta.env.SALON_ANDROID) options.exit?.();
     else openLeaveDialog(overlays, options.i18n, options.exit);
     navigation.mirror();
     return outcome;

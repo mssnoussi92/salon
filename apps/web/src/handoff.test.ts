@@ -6,7 +6,7 @@ import type { AccountServices, AccountView, AppLogger, KeptAccounts } from '@sal
 import type { AccountChange, WelcomeProblem } from '@salon/ui';
 import { accountIdFromBytes, appError } from '@salon/core/domain';
 import { writable, type ServerCapabilities } from '@salon/core/ports';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   handoffParts,
   keepingAfterLoss,
@@ -117,6 +117,8 @@ function sendOf(parts: ReturnType<typeof handoffParts>) {
   return parts.send;
 }
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('when Receive from my phone shows (US-05 AC7)', () => {
   it('only while the companion offers the handoff and accounts can be saved here', () => {
     const { accounts } = fakeAccounts(null, 1);
@@ -137,6 +139,7 @@ describe('when Receive from my phone shows (US-05 AC7)', () => {
   });
 
   it('the Android app without a server: Receive leads to where its address is typed (AND-03)', () => {
+    vi.stubEnv('SALON_ANDROID', '1');
     const way = (known: boolean) => ({ path: '/settings/server', known, silent: writable(false) });
     const { accounts } = fakeAccounts(null, 1);
     const none = partsWith(null, accounts, way(false)).parts;

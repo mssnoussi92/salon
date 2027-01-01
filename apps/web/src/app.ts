@@ -1032,10 +1032,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         licences: fetchLicences,
         health,
         ...(import.meta.env.SALON_ANDROID &&
-          homeServer !== undefined && { homeServer: () => homeServer.origin() }),
+          homeServer !== undefined && { serverAddress: () => homeServer.origin() }),
         pages: {
           ...(import.meta.env.SALON_ANDROID &&
-            homeServer !== undefined && { server: homeServerPage(homeServer) }),
+            homeServer !== undefined && { homeserver: homeServerPage(homeServer) }),
           tracks: trackSettingsPage,
           // Content languages (US-63b): the step's screen in its Settings variant; with two or more
           // saved accounts, for each server (US-68).

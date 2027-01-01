@@ -9,8 +9,8 @@ export const PAGE_PATHS = {
   tracks: '/settings/audio',
   languages: '/settings/languages',
   diagnostics: '/diagnostics',
-  ...((import.meta.env.SALON_ANDROID && { server: SERVER_PATH }) as {
-    readonly server: typeof SERVER_PATH;
+  ...((import.meta.env.SALON_ANDROID && { homeserver: SERVER_PATH }) as {
+    readonly homeserver: typeof SERVER_PATH;
   }),
 } as const;
 

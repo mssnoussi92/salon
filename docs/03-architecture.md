@@ -1309,7 +1309,8 @@ flowchart TD
   O -->|"yes"| C["Close the overlay, restore focus"]
   O -->|"no"| S{"Navigation stack depth > 1?"}
   S -->|"yes"| P["Pop the screen, restore its model and focus snapshot"]
-  S -->|"no, on Home"| Q["Dialog 'Leave Salon?' with Stay focused"]
+  S -->|"no, on Home, in a browser"| Q["Dialog 'Leave Salon?' with Stay focused"]
+  S -->|"no, on Home, in the Android app (J5)"| E
   Q -->|"Leave"| E["platform.exit() or go back past the trap entry"]
 ```
 

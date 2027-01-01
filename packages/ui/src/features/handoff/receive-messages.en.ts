@@ -31,7 +31,9 @@ export const receiveEn = {
   'handoff.receive.retry': 'Try again',
   /** What came can't be read (ADR-0012 §3): nothing of it is kept. */
   'handoff.receive.unreadable': 'Salon couldn’t read what your phone sent.',
-  'handoff.receive.unreadable.sentence': 'Reload Salon on both devices, then try again.',
+  'handoff.receive.unreadable.sentence': import.meta.env.SALON_ANDROID
+    ? 'Close Salon and open it again on both devices, then try again.'
+    : 'Reload Salon on both devices, then try again.',
 
   /** The accounts received (05 §4.3.1). */
   'handoff.receive.received': (n: number) =>

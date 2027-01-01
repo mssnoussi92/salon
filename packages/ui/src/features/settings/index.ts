@@ -29,7 +29,7 @@ export function settingsFeature({ data, salon, ...deps }: SettingsDeps): Feature
     'tracks',
     'languages',
     'diagnostics',
-    ...(import.meta.env.SALON_ANDROID ? (['server'] as const) : []),
+    ...(import.meta.env.SALON_ANDROID ? (['homeserver'] as const) : []),
   ] as const;
   for (const id of ids) {
     const load = pages[id];

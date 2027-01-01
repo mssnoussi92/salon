@@ -15,6 +15,8 @@ import { screenName, warmUpScreens, WELCOME } from '../screens.test-support.ts';
 import * as android from './platform.ts';
 import { startAndroid } from './start.ts';
 
+// The Android app's words and rows: read as the modules load, so before them (ui/src/assets.d.ts).
+vi.hoisted(() => void vi.stubEnv('SALON_ANDROID', '1'));
 vi.mock('../platform/index.ts', () => import('./platform.ts'));
 vi.mock('../platform/companion-base.ts', () => import('./platform.ts'));
 warmUpScreens();
@@ -107,18 +109,13 @@ it.each(['tv', 'touch'] as const)('opens the web’s screens on a %s, by the app
   expect(native.refused).toEqual([]);
 });
 
-it('asks before it leaves, then says so to the app', async () => {
+it('leaves at once when Back has nowhere to go, without a question (05 §5.2 row 10)', async () => {
   const { native } = await start();
   await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
-  native.back();
-  const leave = await vi.waitFor(() => {
-    const found = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Leave');
-    if (found === undefined) throw new Error('no dialog');
-    return found;
-  });
   expect(native.left).toBe(false);
-  leave.click();
+  native.back();
   await vi.waitFor(() => expect(native.left).toBe(true));
+  expect(document.body.textContent).not.toContain('Leave Salon?');
 });
 
 it('asks the home server that this device keeps, through the app, at every start', async () => {

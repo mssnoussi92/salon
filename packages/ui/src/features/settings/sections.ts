@@ -57,8 +57,8 @@ function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
       return [
         ...(deps.accounts === undefined ? [] : (['accounts'] as const)),
         ...(liveTogether(deps) ? (['live-together'] as const) : []),
-        ...(import.meta.env.SALON_ANDROID && pages.server !== undefined
-          ? (['server'] as const)
+        ...(import.meta.env.SALON_ANDROID && pages.homeserver !== undefined
+          ? (['homeserver'] as const)
           : []),
       ];
     case 'playback':

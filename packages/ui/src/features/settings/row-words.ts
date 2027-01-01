@@ -31,7 +31,9 @@ export const SECTION_TITLE = {
 const LABEL = {
   accounts: 'settings.accounts',
   'live-together': 'settings.live',
-  ...((import.meta.env.SALON_ANDROID && { server: 'server.title' }) as { server: 'server.title' }),
+  ...((import.meta.env.SALON_ANDROID && { homeserver: 'server.title' }) as {
+    homeserver: 'server.title';
+  }),
   start: 'settings.start',
   autoplay: 'settings.autoplay',
   'other-sources': 'settings.sources',
@@ -55,7 +57,9 @@ const LABEL = {
 const HINT = {
   accounts: 'settings.accounts.hint',
   'live-together': 'settings.live.hint',
-  ...((import.meta.env.SALON_ANDROID && { server: 'server.hint' }) as { server: 'server.hint' }),
+  ...((import.meta.env.SALON_ANDROID && { homeserver: 'server.hint' }) as {
+    homeserver: 'server.hint';
+  }),
   start: 'settings.start.hint',
   autoplay: 'settings.autoplay.hint',
   tracks: 'settings.tracks.hint',
@@ -116,8 +120,8 @@ export function useRowWords(model: SettingsModel, row: RowId): Words {
   const summary = useStore(model.languagesSummary);
   const scope = useStore(model.dataScope);
   const label = t(LABEL[row]);
-  if (import.meta.env.SALON_ANDROID && row === 'server') {
-    return { label, hint: t(HINT[row]), state: model.homeServer?.() ?? t('server.none') };
+  if (import.meta.env.SALON_ANDROID && row === 'homeserver') {
+    return { label, hint: t(HINT[row]), state: model.serverAddress?.() ?? t('server.none') };
   }
   switch (row) {
     case 'other-sources':

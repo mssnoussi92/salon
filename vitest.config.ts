@@ -32,9 +32,6 @@ export default defineConfig({
         test: {
           name: 'focus-ui',
           environment: 'happy-dom',
-          // What the web never has of the interface is there too (packages/ui/src/assets.d.ts); a test of
-          // the web's own look takes it away with `vi.stubEnv`.
-          env: { SALON_ANDROID: '1' },
           include: [
             '{packages/focus,packages/ui,packages/platform-android,apps/web}/src/**/*.test.{ts,tsx}',
           ],
@@ -81,7 +78,6 @@ export default defineConfig({
         test: {
           name: 'ui-layout',
           include: ['packages/ui/src/**/*.browser.test.tsx'],
-          env: { SALON_ANDROID: '1' },
           // Every stylesheet, the CSS Modules and the global one read `?raw` (the test injects it:
           // this package has no Vite types for a side-effect CSS import).
           css: { include: [/\.css(\?raw)?$/] },

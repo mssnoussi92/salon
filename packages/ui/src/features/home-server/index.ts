@@ -6,6 +6,6 @@ import type { HomeServerAddress } from './types.ts';
 
 export type { HomeServerAddress, ServerOutcome } from './types.ts';
 
-/** Its loader, a lazy chunk, for `settingsFeature({ pages: { server } })`. */
+/** Its loader, a lazy chunk, for `settingsFeature({ pages: { homeserver } })`. */
 export const homeServerPage = (server: HomeServerAddress) => (): Promise<ScreenModule> =>
   import('./server-screen.tsx').then((m) => m.serverScreen(server));

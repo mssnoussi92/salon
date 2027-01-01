@@ -15,8 +15,9 @@ interface ImportMetaEnv {
   /**
    * The Android app's page (ADR-0021 §2); on the web it is a literal `false`, so the build drops what it
    * guards and the web's files have nothing of it (apps/web/vite.config.ts). Only for a word or a row that
-   * the web never has: everything else is one interface. Write it as a spread in a list or an object, or as
-   * an early return: those leave no byte.
+   * the web never has: everything else is one interface. Write it as a spread in a list or an object, as an
+   * early return, or as `SALON_ANDROID ? <the app's> : <the web's>`: those leave no byte. Tests see the web;
+   * one of the app's calls `vi.stubEnv('SALON_ANDROID', '1')`, before its imports for words (`vi.hoisted`).
    */
   readonly SALON_ANDROID: boolean;
   /** Vite's own, for the tests. */
