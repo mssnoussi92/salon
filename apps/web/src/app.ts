@@ -758,7 +758,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             salonCategories: () => groupedLive?.choices.reload() ?? Promise.resolve(),
           },
           parseLanguage: parseLanguageChoice,
-          buildId: runningBuild(),
+          buildId: import.meta.env.SALON_ANDROID ? import.meta.env.SALON_BUILD_ID : runningBuild(),
           randomBytes,
           clock,
           log,
