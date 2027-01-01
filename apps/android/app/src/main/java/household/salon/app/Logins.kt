@@ -7,6 +7,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -32,13 +33,19 @@ internal object AndroidKeyRing : KeyRing {
     private const val PROVIDER = "AndroidKeyStore"
     private const val PREFIX = "login."
 
+    /**
+     * A key's name says nothing of the account: Android writes it in its own log (Android 11 does, each time
+     * a key goes).
+     */
+    fun alias(name: String) = PREFIX + UUID.nameUUIDFromBytes(name.toByteArray())
+
     private val store get() = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
-    override fun find(name: String) = store.getKey(PREFIX + name, null) as? SecretKey
+    override fun find(name: String) = store.getKey(alias(name), null) as? SecretKey
 
     override fun make(name: String): SecretKey = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER).run {
         init(
-            KeyGenParameterSpec.Builder(PREFIX + name, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias(name), KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setKeySize(256)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -47,7 +54,7 @@ internal object AndroidKeyRing : KeyRing {
         generateKey()
     }
 
-    override fun drop(name: String) = store.deleteEntry(PREFIX + name)
+    override fun drop(name: String) = store.deleteEntry(alias(name))
 
     override fun dropAll() = store.run {
         aliases().toList().filter { it.startsWith(PREFIX) }.forEach(::deleteEntry)

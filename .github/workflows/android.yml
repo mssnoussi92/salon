@@ -260,13 +260,13 @@ jobs:
       - name: What the app keeps outlives its process
         if: startsWith(matrix.tests, '-e notClass')
         run: |
-          for step in write read; do
+          for test in signsInAndListsTheCategoriesAndLogsNoLogin theAccountOutlivesTheProcessThenTheWebViewsStorage; do
             adb -s emulator-5554 shell am force-stop household.salon.app.check
-            timeout 120 adb -s emulator-5554 shell am instrument -w -r -e kept "${step}" \
-              -e class "household.salon.app.KeptAcrossTest#${step}" \
-              household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "${step}.txt"
-            grep -qE '^OK \(1 test\)' "${step}.txt"
-            if grep -q 'STATUS_CODE: -4' "${step}.txt"; then exit 1; fi
+            timeout 240 adb -s emulator-5554 shell am instrument -w -r -e twoRuns true \
+              -e class "household.salon.app.SalonTest#${test}" \
+              household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "${test}.txt"
+            grep -qE '^OK \(1 test\)' "${test}.txt"
+            if grep -q 'STATUS_CODE: -4' "${test}.txt"; then exit 1; fi
           done
 
       - name: The last words, when something failed

@@ -9,7 +9,11 @@
 //   at the start. Until it has, the plain one is the one in use: only an older build writes it, so it is
 //   the newer of the two.
 // - Nothing is ever written there again, whatever the app answers.
-import { LIBRARY_STORES, createLibrarySecretStore } from '@salon/core/app';
+import {
+  LIBRARY_STORES,
+  createLibrarySecretStore,
+  type LibrarySecretStoreDeps,
+} from '@salon/core/app';
 import {
   fail,
   type AccountId,
@@ -20,10 +24,9 @@ import {
 import type { Db, Logger, SecretStore } from '@salon/core/ports';
 import { NativeRefused, type NativeBridge } from '../bridge/index.ts';
 
-export interface NativeSecretStoreDeps {
+/** `db` is `salon-library`, where an older build left logins. */
+export interface NativeSecretStoreDeps extends LibrarySecretStoreDeps {
   readonly bridge: Pick<NativeBridge, 'ask'>;
-  /** `salon-library`, where an older build left logins. */
-  readonly db: Db;
 }
 
 /** A refusal of the app's, as the error of `op`: its code is no secret. */
@@ -86,7 +89,7 @@ const same = (a: SourceSecrets, b: SourceSecrets | undefined): boolean =>
  * didn't move stays where it was, is used from there, and is tried again at the next start.
  */
 export async function moveLogins(
-  deps: NativeSecretStoreDeps & { readonly log: Logger },
+  deps: NativeSecretStoreDeps & { readonly db: Db; readonly log: Logger },
 ): Promise<void> {
   const { bridge, db, log } = deps;
   const app = keystore(bridge);

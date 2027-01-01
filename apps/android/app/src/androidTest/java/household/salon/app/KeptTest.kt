@@ -54,21 +54,21 @@ class KeptTest : InTheApp() {
         assertEquals("secrets.value null", get(one))
         assertEquals("ok", set(one, "SALONPASS"))
         assertEquals(loginWith("SALONPASS"), get(one))
-        val key = requireNotNull(store.getKey("login.$one", null))
+        val key = requireNotNull(store.getKey(AndroidKeyRing.alias(one), null))
         assertNull(key.encoded)
         assertEquals(listOf(one), folder.list().orEmpty().toList())
         assertFalse(String(File(folder, one).readBytes(), Charsets.ISO_8859_1).contains("SALON"))
 
         assertEquals("ok", ask("type: 'secrets.delete', account: '$one'"))
         assertEquals("secrets.value null", get(one))
-        assertFalse(store.containsAlias("login.$one"))
+        assertFalse(store.containsAlias(AndroidKeyRing.alias(one)))
     }
 
     @Test
     fun aKeyThatIsGoneLosesItsOwnLoginOnly() {
         set(one, "SALONPASS1")
         set(two, "SALONPASS2")
-        store.deleteEntry("login.$one")
+        store.deleteEntry(AndroidKeyRing.alias(one))
         assertEquals("error \"failed\"", get(one))
         assertEquals(loginWith("SALONPASS2"), get(two))
         // Typed again.
@@ -103,7 +103,7 @@ class KeptTest : InTheApp() {
         shell("logcat -c")
         set(one, "SALONPASS")
         get(one)
-        store.deleteEntry("login.$one")
+        store.deleteEntry(AndroidKeyRing.alias(one))
         get(one)
         set(one, "SALONPASS")
         ask("type: 'secrets.delete', account: '$one'")

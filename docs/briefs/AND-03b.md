@@ -8,7 +8,7 @@
 | Reviewer | A different agent, one that starts from "how could this lose the accounts, or show a login?" |
 | Design PR first? | no: ADR-0021 §2 and §10 and the contract of `AND-01` |
 | Brief written by, date | PLT for the orchestrator, 2027-01-01 |
-| Status | In progress; stands on `AND-04`'s branch (#267). The wiring (§3) comes after `AND-03` (#266) |
+| Status | In review: #273, which stands on `AND-04`'s branch (#267) |
 
 ## 1. Goal
 In the Android app, an account's login is encrypted with a key that Android keeps and never gives out, and the page's database has only the account's id. The app also keeps a copy of the library in its own files, so a WebView that loses its storage loses neither the accounts nor the favourites, places and settings.
@@ -20,7 +20,7 @@ In the Android app, an account's login is encrypted with a key that Android keep
 | # | Check | Proved by |
 |---|---|---|
 | 1 | AES-256-GCM, a key that can't be exported, one file and one key for each account, a new IV each time, the account's id as associated data | unit, emulator |
-| 2 | Write, kill the app, read | emulator, two processes |
+| 2 | An account survives the app being stopped, then the loss of the WebView's storage; its login is in none of the page's databases | page; emulator, two processes |
 | 3 | A key that is gone, a damaged file, a file moved to another account: that login is `failed`, the others read on, nothing is deleted; typed again, it works | unit, emulator, page |
 | 4 | Never plain text, whatever the app answers | unit, page |
 | 5 | The copy: whole or not at all, the one before it kept, no login in it | unit, emulator, page |
@@ -32,7 +32,7 @@ In the Android app, an account's login is encrypted with a key that Android keep
 ## 3. Contracts and types
 **Frozen:** `secrets.*`, `library.*` (`core/ports/native.ts`), `SecretStore`, `StorageFactory`.
 
-**The logins** (`Logins.kt`). `noBackupFilesDir/logins/<account>` holds a version, the IV and the login, under the key `login.<account>` of the Android Keystore. One key each, so a broken one costs one login and removing an account destroys its key. The keys ask for no screen lock: a TV has none.
+**The logins** (`Logins.kt`). `noBackupFilesDir/logins/<account>` holds a version, the IV and the login, under a key of its own in the Android Keystore, whose name doesn't say the account's id (Android 11 logs it). One key each, so a broken one costs one login and removing an account destroys its key. The keys ask for no screen lock: a TV has none.
 
 | What happens | The app says | The page does |
 |---|---|---|
@@ -49,30 +49,25 @@ In the Android app, an account's login is encrypted with a key that Android keep
 - **On the disk:** gzip, whose checksum tells damage. The new one is on the disk before the last becomes the one before. A damaged last is never kept; the one before serves. An empty copy erases both.
 - **Reset app** empties the copy first, then deletes the library, then the logins. If the copy can't be emptied, nothing is deleted.
 
-**The wiring, after `AND-03`** (`apps/web`; not in this pull request):
-1. `platform/index.ts`: `export { createLibrarySecretStore as createSecretStore } from '@salon/core/app';`, and `accounts.ts` takes `createSecretStore` from there.
-2. `android/platform.ts`: `export const createSecretStore: typeof Web.createSecretStore = ({ db }) => createNativeSecretStore({ bridge: app().bridge, db });`. **The port's `db` is then a `Db`, not a promise of one.**
-3. `android/start.ts`: `const storage = createKeptStorage({ storage: page.storage ?? createIdbStorage({ clock }), bridge, clock, buildId });`, given to `startApp` as `storage`, and `storage.logTo(app.log)` beside `bridge.logTo(app.log)`.
-
-2 and 3 go together: 3 moves the logins that 2 reads.
+**The wiring** (`apps/web`). `accounts.ts` takes `createLibrarySecretStore` from `platform/index.ts`, and the app's `android/platform.ts` gives the Keystore's under that name. `android/start.ts` gives `startApp` the kept storage. **The two go together:** the second moves the logins that the first reads.
 
 ## 4. Doc sections that apply
 ADR-0021 §2, §7.4, §10, §11 · 03 §5.4, §5.6, §6.5 · [AND-03](AND-03.md) §3 (what can't be lost goes in a new store: the mark is a new record of `meta`, and no record gains a field).
 
 ## 5. Files and lane
-- **May write:** new files in `apps/android` and `packages/platform-android`; the lines of `Bridge.kt` and `MainActivity.kt` that hand the messages over; `no_backup.xml`; `android.yml` (the two runs of check 2).
+- **May write:** new files in `apps/android` and `packages/platform-android`; the lines of `Bridge.kt` and `MainActivity.kt` that hand the messages over; `no_backup.xml`; `android.yml` (the two runs of check 2); the few lines of the wiring in `apps/web/src/{platform,android}`.
 - **Other lanes, small:** `core/app/accounts/account-service.ts` (L3): a replace no longer needs to read the old login. `core/app/library/backup-types.ts` (L3): the type asks only for what is read. `apps/web/src/accounts.ts` (L5): the next row.
 - **A trap that was there:** with one login missing, the start said `storage-lost`, and then the next account saved removes **all** the others first. It now says so only when no account has its login.
-- **Must not touch:** `apps/web/src/android` (`AND-03`), `packages/ui`, the contract.
+- **Must not touch:** `packages/ui`, the contract.
 
 ## 6. Dependencies
-`AND-02` (merged), `AND-04`'s branch. The page's side is tested with the fake app.
+`AND-02`, `AND-03` (#266), both merged; `AND-04`'s branch.
 
 ## 7. Test plan
 - **JVM:** `KeptRulesTest` (real files and AES, keys in memory), `BridgeRulesTest` (order, log lines).
-- **Emulators:** `KeptTest`, through the page, and `KeptAcrossTest`, in two runs with the app stopped in between.
-- **Page:** real `salon-library` on the in-memory storage and the fake app: loss, start after start, refusals, a stop between two writes, Reset app.
-- **Device checks** (Fold 4, CHiQ; after the wiring): an account opens after a restart; a film's place after a power cut.
+- **Emulators:** `KeptTest` asks the bridge. `SalonTest` is Salon itself: it signs in, and looks for the login in every database of the page; then, in a second run with the app stopped in between, the account is there, and there again once the WebView's storage is deleted.
+- **Page:** real `salon-library` on the in-memory storage and the fake app: loss, start after start, refusals, a stop between two writes, Reset app. `apps/web/src/android/kept.test.ts`: the same through the app's own start.
+- **Device checks** (Fold 4, CHiQ): an account opens after a restart; a film's place after a power cut.
 
 ## 8. Budgets
 The web's first download grows by the few bytes of `accounts.ts`. On the TV: how long one Keystore answer and one copy of a large library take is UNVERIFIED.
@@ -81,7 +76,7 @@ The web's first download grows by the few bytes of `accounts.ts`. On the TV: how
 Rules 2, 12 and 13. A bridge message is logged by its type and number. A failure is a code: an exception's own words could hold an account's id or a path. The copy says which provider the household uses; it stays in the app's private files.
 
 ## 10. Out of scope
-The wiring; the home server's vault; other words on the Welcome screen; a list of the logins kept (the contract has none).
+The home server's vault; other words on the Welcome screen; a list of the logins kept (the contract has none).
 
 ## 11. Open points
 - **Typed as a new account** instead of Replace, a login that can't be read gives a second account on the same server: without its user name nobody can tell that they are one. Its favourites are the server's, so both show them; the dead one can be removed.

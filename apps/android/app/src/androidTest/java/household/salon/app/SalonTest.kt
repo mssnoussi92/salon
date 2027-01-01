@@ -3,11 +3,15 @@ package household.salon.app
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -15,11 +19,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SalonTest : InTheApp() {
     private val provider = Ear(::panel)
+    private val started = System.currentTimeMillis()
+    private val kept = InstrumentationRegistry.getInstrumentation().targetContext.noBackupFilesDir
+
+    /** One of the two runs of android.yml, each a process of its own: the sign-in, then what is left of it. */
+    private val twoRuns = InstrumentationRegistry.getArguments().getString("twoRuns") == "true"
+    private var leaveTheAccount = false
 
     /** The other tests find the app as it was installed. */
     @After
     fun forgetTheAccount() {
         provider.close()
+        if (leaveTheAccount) return
+        loseTheStorage()
+        for (folder in listOf("logins", "library")) File(kept, folder).deleteRecursively()
+    }
+
+    /** What a WebView that loses its storage does. */
+    private fun loseTheStorage() {
         openCheckPage()
         jsLater(
             "indexedDB.databases().then(all => Promise.all(all.map(({ name }) => new Promise(done => { " +
@@ -62,7 +79,39 @@ class SalonTest : InTheApp() {
         // Without its start, a line with the login could be gone too.
         assertTrue("the log lost its start", log.contains("the start of Salon's noise"))
         assertEquals(emptyList<String>(), log.lines().filter { it.contains("SALONUSER") || it.contains("SALONPASS") })
+
+        // The page's own databases have the account, not its login: that is in the Keystore (AND-03b).
+        val databases = databases()
+        assertTrue(databases.contains(provider.address))
+        assertFalse(databases.contains("SALONUSER") || databases.contains("SALONPASS"))
+        leaveTheAccount = twoRuns
     }
+
+    @Test
+    fun theAccountOutlivesTheProcessThenTheWebViewsStorage() {
+        assumeTrue(twoRuns)
+        press("Movies")
+
+        // Once after each start, and at the latest when it is hidden, the page gives the app its copy.
+        app.moveToState(Lifecycle.State.CREATED)
+        eventually("the library's copy") { File(kept, "library/last").lastModified() > started }
+        app.moveToState(Lifecycle.State.RESUMED)
+        loseTheStorage()
+        eventually("the storage is empty") { databases() == "[]" }
+        val page = page()
+        page.web.post { page.open() }
+        press("Movies")
+        assertTrue(databases().contains("http://127.0.0.1:"))
+    }
+
+    /** All that the page's databases hold. */
+    private fun databases(): String = jsLater(
+        "indexedDB.databases().then(all => Promise.all(all.map(({ name }) => new Promise((done, no) => { " +
+            "const open = indexedDB.open(name); open.onerror = no; open.onsuccess = () => { const db = open.result; " +
+            "Promise.all([...db.objectStoreNames].map(store => new Promise((rows, no) => { " +
+            "const all = db.transaction(store).objectStore(store).getAll(); all.onerror = no; all.onsuccess = () => rows(all.result); })))" +
+            ".then(rows => { db.close(); done(rows); }, no); }; })))).then(JSON.stringify)",
+    ) as String
 
     private fun shown(): String = js("document.getElementById('app').innerText") as String
 
