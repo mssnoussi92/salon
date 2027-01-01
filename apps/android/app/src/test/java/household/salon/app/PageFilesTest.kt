@@ -25,7 +25,7 @@ class PageFilesTest {
     }
 
     @Test
-    fun `every file the page names is there, under its build's address`() {
+    fun `every file the page names is there`() {
         val page = answer("/").data.reader().readText()
         val named = Regex("(?:src|href)=\"(/[^\"]+)\"").findAll(page).map { it.groupValues[1] }.toList()
         assertTrue(named.any { it.endsWith(".js") })
@@ -43,7 +43,7 @@ class PageFilesTest {
 
     @Test
     fun `what isn't there is a 404 of ours, never a question to the network`() {
-        for (path in listOf("/nothing.js", "/api/v1/version", "/.vite/manifest.json", "/../AndroidManifest.xml", "/%2e%2e/x.js")) {
+        for (path in listOf("/nothing.js", "/r/any/index.html", "/api/v1/version", "/.vite/manifest.json", "/../AndroidManifest.xml", "/%2e%2e/x.js")) {
             assertEquals(path, 404, answer(path).statusCode)
         }
         assertEquals(404, files.answer(Uri.parse("https://appassets.androidplatform.net/")).statusCode)
