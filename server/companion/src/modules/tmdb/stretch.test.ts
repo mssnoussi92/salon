@@ -8,9 +8,11 @@ import { crc32 } from 'node:zlib';
 import type { IndexId, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
-import { category, item, putIndex } from '../search-index/index.test-support.ts';
+import { category, item, pairsIn, putIndex } from '../search-index/index.test-support.ts';
 import { indexFileOf, openIndexFile } from '../search-index/index-file.ts';
 import { createIndexFiles } from '../search-index/index-files.ts';
+import { ORIGINS, SCORES } from '../search-index/rows.ts';
+import { originBits } from '../search-index/title-origins.ts';
 import type { IndexFiles } from '../search-index/types.ts';
 import { keyOf } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
@@ -152,7 +154,7 @@ describe('a stretch', () => {
     expect(numbers()).toEqual([1, 2, 3, 4]);
     expect(end).toMatchObject({ why: 'done', failed: [], failuresInRow: 0 });
     expect(end.counts).toEqual({
-      ...{ titles: 4, withNumber: 4, noGenre: 3, noYear: 0, noRating: 3, filled: 3 },
+      ...{ titles: 4, withNumber: 4, noGenre: 3, noYear: 0, noRating: 3, filled: 4 },
       ...{ files: 1, written: 1, withoutNumbers: 0, requests: 4, kb: 4 },
       ...{ asked: 4, byNumber: 4, ownNumber: 4, byTitle: 0, matched: 4, secondLanguage: 0 },
       ...{ forCountry: 0, afterNumber: 0, foundAfterNumber: 0, failed: 0, left: 0 },
@@ -262,6 +264,16 @@ describe('a stretch', () => {
     const next = tmdb();
     await stretch(next.client);
     expect(next.asked).toEqual([]);
+  });
+
+  it('puts where a title was made and its score in the file, as TMDB says them (CMP-08)', async () => {
+    const tunisian = { ...invented(1), language: 'ar', countries: ['TN'] };
+    await putIndex(files, A, [film(1)]);
+    await stretch(tmdb({ all: [tunisian] }).client);
+    const path = indexFileOf(dir, A);
+    const bits = originBits({ groups: ['ar'], places: ['tunisia'] });
+    expect(pairsIn(path, ORIGINS)).toEqual([bits]);
+    expect(pairsIn(path, SCORES)).toEqual([685]);
   });
 
   it('asks once about a title of two accounts, and fills both', async () => {
