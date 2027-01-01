@@ -7,8 +7,13 @@ name: Android
 on:
   pull_request:
     branches: [main]
+    # The app's own half of the page too; the screens it shares with the web are tried on the web.
     paths: &paths
       - apps/android/**
+      - apps/web/src/android/**
+      - apps/web/src/platform/**
+      - apps/web/vite*.config.ts
+      - packages/platform-android/**
       - packages/core/src/ports/native.ts
       - packages/core/src/schemas/native.ts
       - packages/test-fixtures/salon-native/messages.json
@@ -43,8 +48,8 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
-      - name: The web build, as shipped
-        run: pnpm build
+      - name: The app's page, as shipped
+        run: pnpm --filter @salon/web build:android && pnpm build:check:android
 
       - name: Gradle, by its checksum
         run: |
